@@ -1839,3 +1839,10 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
   - [ ] `Vary: Accept-Encoding` presente en la respuesta.
   - [ ] Tamaño transferido < tamaño del asset sin comprimir.
 - **No-goals**: no se precomprime en el build; no se cambia `nginx.conf`.
+
+## 16. Integridad del registry en el lockfile (change `ci-build-registry-integrity`)
+
+- **`.npmrc` raíz** declara `registry=https://registry.npmjs.org/` explícito (defensa en profundidad; no pinea scopes).
+- **Gate CI** (`lockfile-audit` job, step "Verify registry integrity of resolved URLs"): falla si algún `resolved` del `package-lock.json` es una URL absoluta distinta de `https://registry.npmjs.org/`. Se excluyen `git+`, `file:` y paths de workspace (`apps/*`, `e2e`).
+- **No-goals**: no registro privado, no scopes, no cambio de gestor de paquetes, no toca pipeline de imagen.
+- **Falsos negativos**: el gate detecta drift de fuente, no sustituye a `npm audit`/OSV ni valida `integrity`.
