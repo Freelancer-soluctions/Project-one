@@ -3803,6 +3803,47 @@ jobs:
   # SUBSTAGE AGGREGATORS — Prebuild Complete (STAGE 2)
   # One aggregator per substage 2A/2B/2C/2D; ci-complete depends on these.
   # ═══════════════════════════════════════════════════════════════
+  # Drift de configuración de build (change `ci-build-config-drift`, PW.6.2).
+  # Compara el SHA256 de la config aprobada contra `.github/config-baseline.json`.
+  # Cableado a `prebuild-governance-complete` (required check del ruleset).
+  # Actualizar el baseline exige PR con revisión devops (ver docs/CONTEXT-CICD.md).
+  config-drift:
+    name: 'Prebuild Governance: Config Drift'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Verify build config matches approved baseline
+        run: |
+          set -euo pipefail
+          node - <<'NODEJS'
+          const crypto = require('crypto');
+          const fs = require('fs');
+          const baseline = JSON.parse(fs.readFileSync('.github/config-baseline.json', 'utf8'));
+          const failures = [];
+          for (const [file, expected] of Object.entries(baseline)) {
+            if (!fs.existsSync(file)) {
+              failures.push(`${file}: ausente`);
+              continue;
+            }
+            const actual = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+            if (actual !== expected) {
+              failures.push(`${file}: actual ${actual} != baseline ${expected}`);
+            }
+          }
+          if (failures.length) {
+            for (const f of failures) console.error(`::error::Drift de configuración: ${f}`);
+            console.error('::error::Si el cambio es intencional, actualiza .github/config-baseline.json en el mismo PR (review devops).');
+            process.exit(1);
+          }
+          console.log('Config drift OK: todas las rutas coinciden con el baseline.');
+          NODEJS
+
   prebuild-governance-complete:
     # REQUIRED CHECK del ruleset 21227644 — SIN gate `CI_MINIMAL` (task 2.4 del
     # change `ci-gaps-priority-1-2`, G4). Con la cláusula anterior, poner
@@ -3828,6 +3869,8 @@ jobs:
       # comentario de alcance en el job `sast`). El job sigue fuera de
       # `ci-complete.needs` por diseño.
       - sast
+      # change ci-build-config-drift: sin esta entrada el job no bloquea ningún merge.
+      - config-drift
     permissions:
       contents: read
     steps:

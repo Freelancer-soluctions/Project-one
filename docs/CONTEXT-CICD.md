@@ -1846,3 +1846,16 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
 - **Gate CI** (`lockfile-audit` job, step "Verify registry integrity of resolved URLs"): falla si algún `resolved` del `package-lock.json` es una URL absoluta distinta de `https://registry.npmjs.org/`. Se excluyen `git+`, `file:` y paths de workspace (`apps/*`, `e2e`).
 - **No-goals**: no registro privado, no scopes, no cambio de gestor de paquetes, no toca pipeline de imagen.
 - **Falsos negativos**: el gate detecta drift de fuente, no sustituye a `npm audit`/OSV ni valida `integrity`.
+
+## 17. Drift de configuración de build (change `ci-build-config-drift`, PW.6.2)
+
+- **Rutas vigiladas** (`.github/config-baseline.json`): `apps/server/Dockerfile`, `apps/server/tsconfig.build.json`, `tsconfig.base.json`.
+- **Propiedad**: `@Freelancer-soluctions/devops-team` en `.github/CODEOWNERS` (al final del archivo, last-match-wins).
+- **Gate**: job `config-drift` en `ci.yml`, cableado a `prebuild-governance-complete` (required check del ruleset). Falla si el SHA256 de alguna ruta difiere del baseline o si la ruta falta.
+- **Alcance**: solo PR/merge queue. No detecta drift post-merge (no hay ejecución programada).
+- **Modelo de amenaza**: un PR puede cambiar config y baseline juntos. La garantía real es que `.github/**` exige revisión de devops; el job por sí solo no lo impide.
+- **Actualizar el baseline (cambio intencional de config)**:
+  1. Modificar el archivo y regenerar el hash: `git cat-file blob HEAD:<ruta>` no sirve para el cambio local; usa `sha256sum <ruta>` sobre el worktree (los archivos están normalizados a LF por `.gitattributes`).
+  2. Actualizar la entrada en `.github/config-baseline.json` en el mismo PR.
+  3. Solicitar review de `@Freelancer-soluctions/devops-team`.
+- **Regenerar desde HEAD** (verificación): `git cat-file blob HEAD:<ruta> | sha256sum`.
