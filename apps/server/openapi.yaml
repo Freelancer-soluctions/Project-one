@@ -184,6 +184,14 @@ components:
           example: 2500.5
           minimum: 0
           type: number
+        salaryType:
+          default: MONTHLY
+          enum:
+            - MONTHLY
+            - HOURLY
+            - PER_PROJECT
+          example: MONTHLY
+          type: string
         startDate:
           example: 2020-01-01T00:00:00Z
           format: date-time
@@ -240,6 +248,14 @@ components:
           example: 2500.5
           minimum: 0
           type: number
+        salaryType:
+          default: MONTHLY
+          enum:
+            - MONTHLY
+            - HOURLY
+            - PER_PROJECT
+          example: MONTHLY
+          type: string
         startDate:
           example: 2020-01-01T00:00:00Z
           format: date-time
@@ -288,34 +304,34 @@ components:
           example: New Marketing Campaign
           maxLength: 255
           type: string
-        status:
+        paymentMethod:
           enum:
-            - RENTAL
-            - UTILITIES
-            - SALARIES
-            - SUPPLIES
-            - TRANSPORT
-            - MAINTENANCE
-            - MARKETING
-            - SOFTWARE
-            - PROFESSIONAL_SERVICES
-            - TAXES
-            - BANK_FEES
-            - TRAVEL
-            - TRAINING
+            - CASH
+            - CARD
+            - TRANSFER
             - OTHER
-          example: MARKETING
+          example: TRANSFER
+          nullable: true
+          type: string
+        providerId:
+          example: 1
+          nullable: true
+          type: integer
+        receiptUrl:
+          example: https://files.example.com/receipts/123.pdf
+          format: uri
+          maxLength: 2048
+          nullable: true
           type: string
         total:
           example: 500.75
-          format: float
+          format: decimal
           minimum: 0.01
           type: number
       required:
         - description
         - total
         - category
-        - status
       type: object
     BodyExpensePatch:
       description: "PATCH: todos los campos son opcionales."
@@ -342,6 +358,25 @@ components:
         description:
           example: New Marketing Campaign
           maxLength: 255
+          nullable: true
+          type: string
+        paymentMethod:
+          enum:
+            - CASH
+            - CARD
+            - TRANSFER
+            - OTHER
+          example: TRANSFER
+          nullable: true
+          type: string
+        providerId:
+          example: 1
+          nullable: true
+          type: integer
+        receiptUrl:
+          example: https://files.example.com/receipts/123.pdf
+          format: uri
+          maxLength: 2048
           nullable: true
           type: string
         total:
@@ -444,6 +479,11 @@ components:
           example: 2500.5
           minimum: 1
           type: number
+        bonuses:
+          example: 100
+          minimum: 0
+          nullable: true
+          type: number
         deductions:
           example: 80
           minimum: 0
@@ -456,11 +496,38 @@ components:
           example: 120.5
           minimum: 0
           type: number
+        imss:
+          example: 50
+          minimum: 0
+          nullable: true
+          type: number
+        infonavit:
+          example: 10
+          minimum: 0
+          nullable: true
+          type: number
+        isr:
+          example: 20
+          minimum: 0
+          nullable: true
+          type: number
         month:
           example: 6
           maximum: 12
           minimum: 1
           type: integer
+        otherDeductions:
+          example: 5
+          minimum: 0
+          nullable: true
+          type: number
+        paymentStatus:
+          enum:
+            - DRAFT
+            - PAID
+            - CANCELLED
+          example: DRAFT
+          type: string
         totalPayment:
           example: 2541
           minimum: 1
@@ -1249,6 +1316,11 @@ components:
           format: date-time
           nullable: true
           type: string
+        userId:
+          description: Usuario vinculado (1:1, opcional). null = sin cuenta de acceso.
+          example: 3
+          nullable: true
+          type: integer
       type: object
     EmployeeFilters:
       properties:
@@ -1263,6 +1335,10 @@ components:
           example: ana.perez@example.com
           format: email
           type: string
+        hasAccount:
+          description: true = empleados con cuenta vinculada; false = sin cuenta.
+          example: true
+          type: boolean
         lastName:
           example: Pérez
           maxLength: 100
@@ -1377,25 +1453,6 @@ components:
           minimum: 0
           nullable: true
           type: number
-        status:
-          enum:
-            - RENTAL
-            - UTILITIES
-            - SALARIES
-            - SUPPLIES
-            - TRANSPORT
-            - MAINTENANCE
-            - MARKETING
-            - SOFTWARE
-            - PROFESSIONAL_SERVICES
-            - TAXES
-            - BANK_FEES
-            - TRAVEL
-            - TRAINING
-            - OTHER
-          example: SUPPLIES
-          nullable: true
-          type: string
         toDate:
           description: Filter expenses up to this date
           format: date-time
@@ -1699,6 +1756,12 @@ components:
           type: string
         id:
           type: integer
+        leadTimeDays:
+          nullable: true
+          type: integer
+        minOrderQuantity:
+          nullable: true
+          type: integer
         name:
           type: string
         price:
@@ -1711,6 +1774,9 @@ components:
           type: integer
         sku:
           type: string
+        taxRate:
+          nullable: true
+          type: number
         updatedOn:
           format: date-time
           nullable: true
@@ -1925,6 +1991,40 @@ components:
           format: date-time
           nullable: true
           type: string
+      type: object
+    ResponseEmployeeLinkedUser:
+      properties:
+        email:
+          example: ana.perez@example.com
+          format: email
+          type: string
+        id:
+          example: 1
+          type: integer
+        lastName:
+          example: Pérez
+          type: string
+        name:
+          example: Ana
+          type: string
+        user:
+          nullable: true
+          properties:
+            email:
+              example: ana.perez@example.com
+              format: email
+              type: string
+            id:
+              example: 3
+              type: integer
+            name:
+              example: Ana Pérez
+              type: string
+          type: object
+        userId:
+          example: 3
+          nullable: true
+          type: integer
       type: object
     ResponseEventCreateUpdate:
       properties:
@@ -2178,6 +2278,10 @@ components:
           example: Pérez
           maxLength: 100
           type: string
+        linkedUserName:
+          example: Ana Pérez
+          nullable: true
+          type: string
         name:
           example: Ana
           maxLength: 100
@@ -2218,6 +2322,10 @@ components:
           example: null
           nullable: true
           type: string
+        userId:
+          example: 3
+          nullable: true
+          type: integer
       type: object
     ResponseGetEvents:
       properties:
@@ -5086,6 +5194,43 @@ paths:
       summary: Create a new employee
       tags:
         - Employees
+  /api/v1/employees/me:
+    get:
+      description: Self-service (RN-EU-005/6). Solo requiere autenticación; 404 si el
+        usuario no tiene empleado vinculado.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Employee"
+                  error:
+                    example: false
+                    type: boolean
+                  statusCode:
+                    example: 200
+                    type: integer
+                type: object
+          description: Own employee record
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: No employee linked to the user
+      security:
+        - bearerAuth: []
+      summary: Get the employee record of the authenticated user
+      tags:
+        - Employees
   /api/v1/employees/{id}:
     delete:
       parameters:
@@ -5170,6 +5315,205 @@ paths:
       security:
         - bearerAuth: []
       summary: Partially update an employee by ID
+      tags:
+        - Employees
+  /api/v1/employees/{id}/create-account:
+    post:
+      description: "RN-EU-009/10/11: hashea la contraseña y nunca la devuelve."
+      parameters:
+        - description: Employee ID
+          in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                password:
+                  example: S3cr3t-Pass
+                  maxLength: 100
+                  minLength: 8
+                  type: string
+                roleId:
+                  example: 2
+                  minimum: 1
+                  type: integer
+              required:
+                - password
+                - roleId
+              type: object
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    properties:
+                      email:
+                        example: ana.perez@example.com
+                        format: email
+                        type: string
+                      id:
+                        example: 3
+                        type: integer
+                      name:
+                        example: Ana Pérez
+                        type: string
+                    type: object
+                  error:
+                    example: false
+                    type: boolean
+                  statusCode:
+                    example: 201
+                    type: integer
+                type: object
+          description: Account created and linked
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing canLinkEmployeeUser
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Employee not found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Employee already linked or email already in use
+      security:
+        - bearerAuth: []
+      summary: Create a user account for an employee and link it
+      tags:
+        - Employees
+  /api/v1/employees/{id}/link:
+    delete:
+      parameters:
+        - description: Employee ID
+          in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ResponseEmployeeLinkedUser"
+                  error:
+                    example: false
+                    type: boolean
+                  statusCode:
+                    example: 200
+                    type: integer
+                type: object
+          description: Employee unlinked
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing canLinkEmployeeUser
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Employee not found
+      security:
+        - bearerAuth: []
+      summary: Unlink the user account of an employee
+      tags:
+        - Employees
+    post:
+      parameters:
+        - description: Employee ID
+          in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                userId:
+                  example: 3
+                  minimum: 1
+                  type: integer
+              required:
+                - userId
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ResponseEmployeeLinkedUser"
+                  error:
+                    example: false
+                    type: boolean
+                  statusCode:
+                    example: 200
+                    type: integer
+                type: object
+          description: Employee linked
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing canLinkEmployeeUser
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Employee or user not found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Employee or user already linked
+      security:
+        - bearerAuth: []
+      summary: Link an employee to an existing user account
       tags:
         - Employees
   /api/v1/events:
@@ -6079,9 +6423,7 @@ paths:
                 - month
                 - year
                 - baseSalary
-                - extraHours
                 - deductions
-                - totalPayment
               type: object
         required: true
       responses:
@@ -6129,6 +6471,41 @@ paths:
       security:
         - bearerAuth: []
       summary: Partially update a payroll record
+      tags:
+        - Payroll
+  /api/v1/payroll/{id}/status:
+    patch:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                paymentStatus:
+                  enum:
+                    - DRAFT
+                    - PAID
+                    - CANCELLED
+                  type: string
+              required:
+                - paymentStatus
+              type: object
+        required: true
+      responses:
+        "200":
+          description: Nómina con el estado resultante (paymentDate al pasar a PAID)
+        "400":
+          description: Transición no permitida (PAID y CANCELLED son terminales)
+        "404":
+          description: Nómina no encontrada
+      security:
+        - bearerAuth: []
+      summary: Cambia el estado de pago de la nómina (DRAFT→PAID, DRAFT→CANCELLED)
       tags:
         - Payroll
   /api/v1/performance-evaluations:

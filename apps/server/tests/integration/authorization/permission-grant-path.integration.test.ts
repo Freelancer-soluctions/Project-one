@@ -62,13 +62,24 @@ const getUsers = async () => {
 };
 
 const grantViewEvents = async () => {
-  await prisma.userPermits.create({
-    data: { userId: userWithPermitId, permissionId },
+  // `upsert`: una ejecución abortada puede dejar la fila y `create` fallaría
+  // con la restricción única (userId, permissionId).
+  await prisma.userPermits.upsert({
+    where: { userId_permissionId: { userId: userWithPermitId, permissionId } },
+    update: {},
+    create: { userId: userWithPermitId, permissionId },
   });
 };
 
+/**
+ * Revoca SOLO el permiso de este test. `user2` es compartido con otras suites
+ * de integration (vacation-gaps le concede canEditPermission/…): borrar todos
+ * sus `userPermits` las dejaba con 403 cuando ambas corrían en paralelo.
+ */
 const revokeViewEvents = async () => {
-  await prisma.userPermits.deleteMany({ where: { userId: userWithPermitId } });
+  await prisma.userPermits.deleteMany({
+    where: { userId: userWithPermitId, permissionId },
+  });
 };
 
 describe('permission grant path (integration, BD real) — GET /api/v1/events', () => {

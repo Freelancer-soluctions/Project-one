@@ -40,6 +40,11 @@ export const getAllPayroll = async (
   if (filters.year) {
     whereClauses.push(Prisma.sql`p."year" = ${Number(filters.year)}`);
   }
+  if (filters.paymentStatus) {
+    whereClauses.push(
+      Prisma.sql`p."paymentStatus"::text = ${filters.paymentStatus}`
+    );
+  }
 
   const whereSql = whereClauses.length
     ? Prisma.sql`WHERE ${Prisma.join(whereClauses, ' AND ')}`
@@ -78,6 +83,10 @@ export const getAllPayroll = async (
       ...(filters.year && {
         year: Number(filters.year),
       }),
+
+      ...(filters.paymentStatus && {
+        paymentStatus: filters.paymentStatus,
+      }),
     },
   });
 
@@ -110,6 +119,13 @@ export const createPayroll = async (
       extraHours: data.extraHours,
       deductions: data.deductions,
       totalPayment: data.totalPayment,
+      ...(data.bonuses !== undefined && { bonuses: data.bonuses }),
+      ...(data.imss !== undefined && { imss: data.imss }),
+      ...(data.isr !== undefined && { isr: data.isr }),
+      ...(data.infonavit !== undefined && { infonavit: data.infonavit }),
+      ...(data.otherDeductions !== undefined && {
+        otherDeductions: data.otherDeductions,
+      }),
       createdOn: data.createdOn,
 
       employee: {
@@ -145,6 +161,7 @@ export const createPayroll = async (
 export const updatePayrollById = async (
   id: number | string,
   data: UpdatePayrollData
+  // eslint-disable-next-line complexity
 ): Promise<Payroll> => {
   return await prisma.payroll.update({
     where: { id: parseInt(String(id), 10) },
@@ -157,6 +174,17 @@ export const updatePayrollById = async (
       ...(data.totalPayment !== undefined && {
         totalPayment: data.totalPayment,
       }),
+      ...(data.bonuses !== undefined && { bonuses: data.bonuses }),
+      ...(data.imss !== undefined && { imss: data.imss }),
+      ...(data.isr !== undefined && { isr: data.isr }),
+      ...(data.infonavit !== undefined && { infonavit: data.infonavit }),
+      ...(data.otherDeductions !== undefined && {
+        otherDeductions: data.otherDeductions,
+      }),
+      ...(data.paymentStatus !== undefined && {
+        paymentStatus: data.paymentStatus,
+      }),
+      ...(data.paymentDate !== undefined && { paymentDate: data.paymentDate }),
       ...(data.updatedOn !== undefined && { updatedOn: data.updatedOn }),
       ...(data.employeeId !== undefined && {
         employee: { connect: { id: data.employeeId } },
@@ -187,4 +215,20 @@ export const deletePayrollById = async (id: number): Promise<Payroll> => {
  */
 export const getPayrollById = async (id: number): Promise<Payroll | null> => {
   return await prisma.payroll.findUnique({ where: { id } });
+};
+
+/**
+ * Tipo de salario del empleado (null si no existe). Lo usa payroll para elegir la
+ * fórmula de cálculo (RN-ST-003/004).
+ *
+ * @param {number} employeeId - Empleado.
+ */
+export const findEmployeeSalaryType = async (
+  employeeId: number
+): Promise<string | null> => {
+  const row = await prisma.employees.findUnique({
+    where: { id: employeeId },
+    select: { salaryType: true },
+  });
+  return row?.salaryType ?? null;
 };

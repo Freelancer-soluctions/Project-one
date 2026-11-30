@@ -2,6 +2,24 @@ import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/dataTable';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
+import { Badge } from '@/components/ui/badge';
+
+const STATUS_VARIANTS = {
+  DRAFT: 'warning',
+  PAID: 'success',
+  CANCELLED: 'destructive',
+};
+const getStatusVariant = (status) => STATUS_VARIANTS[status] ?? 'secondary';
+
+function StatusBadgeCell({ status }) {
+  const { t } = useTranslation();
+  return (
+    <Badge variant={getStatusVariant(status)}>
+      {t('status_' + status.toLowerCase())}
+    </Badge>
+  );
+}
+StatusBadgeCell.propTypes = { status: PropTypes.string };
 
 /** Cell renderer for uppercase text. */
 const buildUppercaseCell = (info) => info.getValue()?.toUpperCase();

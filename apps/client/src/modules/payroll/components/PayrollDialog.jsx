@@ -53,6 +53,14 @@ const mapRowToFormValues = (row) => ({
   extraHours: row.extraHours ?? '0', // Handle null/undefined
   deductions: row.deductions ?? '0', // Handle null/undefined
   totalPayment: row.totalPayment,
+  salaryType: row.salaryType,
+  bonuses: row.bonuses ?? '0',
+  imss: row.imss ?? '0',
+  isr: row.isr ?? '0',
+  infonavit: row.infonavit ?? '0',
+  otherDeductions: row.otherDeductions ?? '0',
+  paymentStatus: row.paymentStatus ?? 'DRAFT',
+  paymentDate: row.paymentDate,
   createdOn: row.createdOn,
   updatedOn: row.updatedOn,
   userPayrollCreatedName: row.userPayrollCreatedName,
@@ -67,6 +75,7 @@ const EMPTY_FORM_VALUES = {
   extraHours: '0',
   deductions: '0',
   totalPayment: '',
+  salaryType: 'MONTHLY',
 };
 
 /** Converts form values to numeric submission data. */
@@ -77,11 +86,16 @@ const toSubmissionValues = (data) => ({
   baseSalary: Number(data.baseSalary),
   extraHours: Number(data.extraHours),
   deductions: Number(data.deductions),
-  totalPayment: Number(data.totalPayment),
+  bonuses: Number(data.bonuses),
+  imss: Number(data.imss),
+  isr: Number(data.isr),
+  infonavit: Number(data.infonavit),
+  otherDeductions: Number(data.otherDeductions),
+  // totalPayment se omite: lo calcula el servidor (RN-ST-006).
 });
 
 /** Employee select field. */
-function PayrollEmployeeField({ control, dataEmployees }) {
+function PayrollEmployeeField({ control, dataEmployees, form }) {
   const { t } = useTranslation();
   return (
     <FormField
@@ -91,7 +105,15 @@ function PayrollEmployeeField({ control, dataEmployees }) {
         <FormItem>
           <FormLabel>{t('employee')}*</FormLabel>
           <Select
-            onValueChange={field.onChange}
+            onValueChange={(value) => {
+              field.onChange(value);
+              const emp = dataEmployees.find(
+                (e) => String(e.id) === String(value)
+              );
+              form.setValue('salaryType', emp?.salaryType ?? 'MONTHLY', {
+                shouldValidate: true,
+              });
+            }}
             value={field.value?.toString() ?? ''}
           >
             <FormControl>
@@ -117,6 +139,7 @@ function PayrollEmployeeField({ control, dataEmployees }) {
 PayrollEmployeeField.propTypes = {
   control: PropTypes.object.isRequired,
   dataEmployees: PropTypes.array.isRequired,
+  form: PropTypes.object,
 };
 
 /** Month select field. */
@@ -195,6 +218,7 @@ function PayrollNumberField({
   labelKey,
   placeholderKey,
   emptyValue = '',
+  disabled = false,
 }) {
   const { t } = useTranslation();
   return (
@@ -215,6 +239,7 @@ function PayrollNumberField({
               type="number"
               step="0.01"
               min="0"
+              disabled={disabled}
               {...field}
               value={field.value ?? emptyValue}
             />
@@ -232,6 +257,7 @@ PayrollNumberField.propTypes = {
   labelKey: PropTypes.string.isRequired,
   placeholderKey: PropTypes.string.isRequired,
   emptyValue: PropTypes.string,
+  disabled: PropTypes.bool,
 };
 
 /** Disabled text field for audit data (created/updated by). */
@@ -334,6 +360,7 @@ function buildAuditPair({ form, nameKey, dateKey, byLabelKey, onLabelKey }) {
 }
 
 /** Grid of dialog form fields in display order. */
+// eslint-disable-next-line max-lines-per-function
 function buildPayrollFields({ form, dataEmployees, hasCreated, hasUpdated }) {
   return (
     <div className="grid grid-cols-2 gap-6 py-4 auto-rows-auto">
@@ -341,6 +368,7 @@ function buildPayrollFields({ form, dataEmployees, hasCreated, hasUpdated }) {
       <PayrollEmployeeField
         control={form.control}
         dataEmployees={dataEmployees}
+        form={form}
       />
 
       {/* Month Select */}
@@ -375,12 +403,58 @@ function buildPayrollFields({ form, dataEmployees, hasCreated, hasUpdated }) {
         emptyValue="0"
       />
 
-      {/* Total Payment */}
+      {/* Bonuses */}
+      <PayrollNumberField
+        control={form.control}
+        name="bonuses"
+        labelKey="bonuses"
+        placeholderKey="bonuses_placeholder"
+        emptyValue="0"
+      />
+
+      {/* IMSS */}
+      <PayrollNumberField
+        control={form.control}
+        name="imss"
+        labelKey="imss"
+        placeholderKey="imss_placeholder"
+        emptyValue="0"
+      />
+
+      {/* ISR */}
+      <PayrollNumberField
+        control={form.control}
+        name="isr"
+        labelKey="isr"
+        placeholderKey="isr_placeholder"
+        emptyValue="0"
+      />
+
+      {/* Infonavit */}
+      <PayrollNumberField
+        control={form.control}
+        name="infonavit"
+        labelKey="infonavit"
+        placeholderKey="infonavit_placeholder"
+        emptyValue="0"
+      />
+
+      {/* Other deductions */}
+      <PayrollNumberField
+        control={form.control}
+        name="otherDeductions"
+        labelKey="other_deductions"
+        placeholderKey="other_deductions_placeholder"
+        emptyValue="0"
+      />
+
+      {/* Total Payment (calculado por el servidor, solo lectura) */}
       <PayrollNumberField
         control={form.control}
         name="totalPayment"
         labelKey="total_payment"
         placeholderKey="total_payment_placeholder"
+        disabled
       />
 
       {/* Created By/On Fields */}

@@ -1446,6 +1446,15 @@
  *           type: string
  *         barCode:
  *           type: string
+ *         minOrderQuantity:
+ *           type: integer
+ *           nullable: true
+ *         leadTimeDays:
+ *           type: integer
+ *           nullable: true
+ *         taxRate:
+ *           type: number
+ *           nullable: true
  *         productCategoryId:
  *           type: integer
  *         productProviderId:
@@ -2281,11 +2290,6 @@
  *           maxLength: 100
  *           nullable: true
  *           example: "Stationery"
- *         status:
- *           type: string
- *           enum: [RENTAL, UTILITIES, SALARIES, SUPPLIES, TRANSPORT, MAINTENANCE, MARKETING, SOFTWARE, PROFESSIONAL_SERVICES, TAXES, BANK_FEES, TRAVEL, TRAINING, OTHER]
- *           nullable: true
- *           example: "SUPPLIES"
  *         fromDate:
  *           type: string
  *           format: date-time # Or date if only date part is used
@@ -2363,7 +2367,6 @@
  *         - description
  *         - total
  *         - category
- *         - status
  *       properties:
  *         description:
  *           type: string
@@ -2371,17 +2374,28 @@
  *           example: "New Marketing Campaign"
  *         total:
  *           type: number
- *           format: float
+ *           format: decimal
  *           minimum: 0.01 # Expenses should be positive
  *           example: 500.75
  *         category:
  *           type: string
  *           maxLength: 100
  *           example: "Advertising"
- *         status:
+ *         paymentMethod:
  *           type: string
- *           enum: [RENTAL, UTILITIES, SALARIES, SUPPLIES, TRANSPORT, MAINTENANCE, MARKETING, SOFTWARE, PROFESSIONAL_SERVICES, TAXES, BANK_FEES, TRAVEL, TRAINING, OTHER]
- *           example: "MARKETING"
+ *           enum: [CASH, CARD, TRANSFER, OTHER]
+ *           nullable: true
+ *           example: "TRANSFER"
+ *         providerId:
+ *           type: integer
+ *           nullable: true
+ *           example: 1
+ *         receiptUrl:
+ *           type: string
+ *           format: uri
+ *           maxLength: 2048
+ *           nullable: true
+ *           example: "https://files.example.com/receipts/123.pdf"
  *
  *     ResponseExpenseCreateUpdate: # Can be the same as ResponseGetExpense if all fields are returned
  *       allOf: # Or define it explicitly if there are differences

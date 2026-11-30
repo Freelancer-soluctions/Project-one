@@ -12,6 +12,7 @@ import {
   useCreateExpenseMutation,
   useDeleteExpenseByIdMutation,
 } from '../api/expensesApi';
+import { useGetAllProvidersFiltersQuery } from '@/modules/providers/api/providersAPI';
 import { useQueryData, useLoadingState } from '@/hooks';
 import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
 import { Spinner } from '@/components/loader/Spinner';
@@ -213,6 +214,8 @@ function useExpensesPageState() {
   const [deleteExpenseById, { isLoading: isLoadingDelete }] =
     useDeleteExpenseByIdMutation();
 
+  const { data: dataProviders } = useGetAllProvidersFiltersQuery();
+
   /**
    * Este efecto es la única fuente de verdad para disparar la consulta
    * al backend: se ejecuta al montar y cuando cambian página, tamaño de
@@ -249,6 +252,7 @@ function useExpensesPageState() {
     setPagination,
     setFilters,
     dataExpenses,
+    dataProviders,
     isLoadingPage,
     updateExpenseById,
     createExpense,
@@ -295,6 +299,7 @@ const buildExpensesLayout = ({
           onSubmit={saveHandler}
           onDeleteById={deleteHandler}
           actionDialog={page.actionDialog}
+          providers={page.dataProviders?.data ?? page.dataProviders ?? []}
         />
 
         <AlertDialogComponent

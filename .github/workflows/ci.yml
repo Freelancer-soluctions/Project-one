@@ -113,7 +113,7 @@ jobs:
               - 'manifest-allowlist.json'
               # Configs de import boundaries (dependency-cruiser): cambiarlos
               # dispara los jobs `*-import-bounds` de ambos workspaces.
-              - '.dependency-cruiser.cjs'
+              - '.config/.dependency-cruiser.cjs'
               - 'apps/client/.dependency-cruiser.cjs'
               - 'apps/server/.dependency-cruiser.cjs'
               # Fallback transversal — task 1.1 del change `tia-enterprise-gaps`.
@@ -538,10 +538,10 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: npx commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+        run: npx commitlint --config .config/commitlint.config.js --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
       - name: Lint squash commit (merge queue)
         if: github.event_name == 'merge_group'
-        run: npx commitlint --last --verbose
+        run: npx commitlint --config .config/commitlint.config.js --last --verbose
   # `pr-title-lint` (job `PR Title Lint`) EMIGRÓ a `.github/workflows/pr-metadata.yml`
   # (change `pr-metadata-workflow`, migración ATÓMICA en un solo commit).
   # Motivo: el título se re-valida en el evento `edited` sin re-ejecutar el
@@ -3268,7 +3268,7 @@ jobs:
       - name: Publish docs lint summary
         if: always()
         run: |
-          COUNT=$(npx markdownlint "docs/**/*.md" "docs/*.md" 2>/dev/null | wc -l || echo 0)
+          COUNT=$(npx markdownlint --config .config/.markdownlint.json "docs/**/*.md" "docs/*.md" 2>/dev/null | wc -l || echo 0)
           echo "## Docs Validation (advisory, fase 1)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "markdownlint violations: ${COUNT##* } (fase 1: NO bloquea el PR)" >> $GITHUB_STEP_SUMMARY
@@ -3342,6 +3342,13 @@ jobs:
       # `build` de build.yml (no `tsc -b`: el repo no tiene project references).
       - name: Compile server (tsc emit)
         run: npx tsc -p apps/server/tsconfig.build.json
+      - name: Verify clean tree after build (repo-hygiene 6.4)
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::Working tree not clean after build:"
+            git status --porcelain
+            exit 1
+          fi
 
   # ═══════════════════════════════════════════════════════════════
   # STAGE 4: POST-BUILD — INTEGRATE (requieren artifact compilado)

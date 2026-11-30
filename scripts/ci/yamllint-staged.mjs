@@ -10,7 +10,7 @@
  *   seguridad que SÍ bloquea para todos es el job `validate-pipeline` de
  *   `ci.yml`, que instala yamllint fijado por versión.
  *
- * La configuración es SIEMPRE `-c .yamllint.yml` (fuente única, raíz del repo):
+ * La configuración es SIEMPRE `-c .config/.yamllint.yml` (fuente única):
  * sin el flag, yamllint usaría su default y marcaría ~600 hallazgos cosméticos.
  *
  * Uso (lo invoca lint-staged): node scripts/ci/yamllint-staged.mjs <archivos...>
@@ -47,9 +47,7 @@ if (probe.error || probe.status !== 0) {
 }
 
 if (!existsSync(CONFIG)) {
-  console.error(
-    '❌ falta .yamllint.yml en la raíz del repo (config obligatoria).'
-  );
+  console.error('❌ falta .config/.yamllint.yml (config obligatoria).');
   process.exit(1);
 }
 

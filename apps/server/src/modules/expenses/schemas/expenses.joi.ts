@@ -18,13 +18,17 @@ const expenseCategoryEnumValues = [
   'OTHER',
 ];
 
+// Reuses the Prisma `paymentMethod` enum (schema.prisma).
+const paymentMethodEnumValues = ['CASH', 'CARD', 'TRANSFER', 'OTHER'];
+
+// Receipt is a URL to the payment evidence; file upload is out of scope (v1).
+const receiptUrlSchema = Joi.string()
+  .uri({ scheme: ['http', 'https'] })
+  .max(2048);
+
 export const expenseFiltersSchema = Joi.object({
   description: Joi.string().max(255).allow('').optional(),
   category: Joi.string().max(100).allow('').optional(),
-  status: Joi.string()
-    .valid(...expenseCategoryEnumValues)
-    .allow('')
-    .optional(),
   // Optional date filters
   fromDate: Joi.date().iso().optional(),
   toDate: Joi.date().iso().min(Joi.ref('fromDate')).optional(),
@@ -47,6 +51,12 @@ export const expenseCreateSchema = Joi.object({
   category: Joi.string()
     .valid(...expenseCategoryEnumValues)
     .required(),
+  paymentMethod: Joi.string()
+    .valid(...paymentMethodEnumValues)
+    .allow(null)
+    .optional(),
+  providerId: Joi.number().integer().positive().allow(null).optional(),
+  receiptUrl: receiptUrlSchema.allow('', null).optional(),
 });
 
 export const expenseUpdateSchema = Joi.object({
@@ -55,5 +65,10 @@ export const expenseUpdateSchema = Joi.object({
   category: Joi.string()
     .valid(...expenseCategoryEnumValues)
     .allow(null, ''),
+  paymentMethod: Joi.string()
+    .valid(...paymentMethodEnumValues)
+    .allow(null),
+  providerId: Joi.number().integer().positive().allow(null),
+  receiptUrl: receiptUrlSchema.allow('', null),
 }).min(1);
 // {{ Expense Schemas END }}

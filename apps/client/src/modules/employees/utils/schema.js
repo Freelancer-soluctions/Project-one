@@ -39,8 +39,33 @@ export const EmployeeSchema = z
     salary: z.string().min(1, {
       error: getZodErrorMessage('zod.employees.salary.empty'),
     }),
+    salaryType: z
+      .enum(['MONTHLY', 'HOURLY', 'PER_PROJECT'], {
+        error: getZodErrorMessage('zod.employees.salaryType.required'),
+      })
+      .default('MONTHLY'),
   })
   .passthrough(); // Permite otros campos
+
+/**
+ * Cuenta de acceso del empleado (employee-user-linkage). Se valida aparte del
+ * formulario de empleado: `password`/`roleId` NUNCA viajan en el POST/PATCH
+ * del empleado (el Joi del servidor rechaza campos desconocidos), sino en
+ * `POST /employees/:id/create-account`.
+ */
+export const EmployeeAccountSchema = z.object({
+  password: z.string().min(8, {
+    error: getZodErrorMessage('zod.employees.account.password.short'),
+  }),
+  roleId: z
+    .number({
+      error: getZodErrorMessage('zod.employees.account.role.required'),
+    })
+    .int()
+    .positive({
+      error: getZodErrorMessage('zod.employees.account.role.required'),
+    }),
+});
 
 export const EmployeeFiltersSchema = z.object({
   name: z.string().optional(),
@@ -65,4 +90,6 @@ export const EmployeeFiltersSchema = z.object({
       error: getZodErrorMessage('zod.employees.email.invalid'),
     })
     .optional(),
+  // 'true' = con cuenta vinculada, 'false' = sin cuenta (undefined = todas).
+  hasAccount: z.enum(['true', 'false']).optional(),
 });

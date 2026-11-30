@@ -10,6 +10,11 @@ export const ProductsCreate = Joi.object({
   description: Joi.string().max(2000).allow(null, ''),
   productStatusId: Joi.number().integer().required(),
   barCode: Joi.string().max(25).allow(null, ''),
+  // Reorder hints (product-reorder-and-tax-fields): supplier MOQ and lead time.
+  minOrderQuantity: Joi.number().integer().min(0).allow(null),
+  leadTimeDays: Joi.number().integer().min(0).allow(null),
+  // Tax rate in percent, 2 decimals max. Not applied to totals (no invoicing).
+  taxRate: Joi.number().precision(2).min(0).max(100).allow(null),
 });
 
 export const ProductsFilters = Joi.object({
@@ -31,6 +36,9 @@ export const ProductsUpdate = Joi.object({
   description: Joi.string().max(2000).optional().allow(null, ''),
   productStatusId: Joi.number().integer().optional(),
   barCode: Joi.string().max(25).optional().allow(null, ''),
+  minOrderQuantity: Joi.number().integer().min(0).optional().allow(null),
+  leadTimeDays: Joi.number().integer().min(0).optional().allow(null),
+  taxRate: Joi.number().precision(2).min(0).max(100).optional().allow(null),
 });
 
 export const ProductAttributes = Joi.array().items(

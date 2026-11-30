@@ -188,6 +188,8 @@ export const PERMISSIONCODES = {
   canEditEmployee: 'canEditEmployee',
   canViewEmployee: 'canViewEmployee',
   canDeleteEmployee: 'canDeleteEmployee',
+  // employee-user-linkage: vincular/desvincular la cuenta de acceso de un empleado.
+  canLinkEmployeeUser: 'canLinkEmployeeUser',
   canCreateAttendance: 'canCreateAttendance',
   canViewAttendance: 'canViewAttendance',
   canEditAttendance: 'canEditAttendance',

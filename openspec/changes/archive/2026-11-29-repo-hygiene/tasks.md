@@ -9,7 +9,7 @@
 
 ## 2. Fase 2 — Carpetas de agentes/IDE (riesgo bajo)
 
-- [ ] 2.1 Confirmar con el equipo que `.kiro/`, `.perch/`, `.freebuff/` no se usan (issue/PR) y borrarlos del disco; verificar que no se referencian en docs/scripts
+- [x] 2.1 Confirmar con el equipo que `.kiro/`, `.perch/`, `.freebuff/` no se usan (issue/PR) y borrarlos del disco; verificar que no se referencian en docs/scripts
 - [x] 2.2 Decidir destino de `.agents/` (mantener versionado vs `.config/agents/`) y documentar la decisión en `docs/`
 - [x] 2.3 Consolidar `.semgrep/` en `.config/semgrep/` y actualizar invocaciones (`.github/workflows/security.yml` + `scripts/sast-diff.mjs`); verificar workflow de seguridad verde. (Decisión final tomada en proposal/design; no mantener la opción "o mantener".)
 
@@ -17,10 +17,10 @@
 
 - [x] 3.1 Mover `knip.jsonc` → `.config/knip.jsonc` y actualizar script en `package.json` (scripts/knip); verificar `npm run knip` pasa
 - [x] 3.2 Mover `stryker.config.mjs` → `.config/stryker.config.mjs` y actualizar invocación; verificar `stryker run` pasa
-- [ ] 3.3 Mover `.gitleaks.toml` + `.gitleaksignore` → `.config/` y actualizar los 8 sitios de invocación (`ci.yml`, `release.yml`, `scheduled-security.yml`, `security-digest.yml`, `.husky/pre-commit`, `package.json`, `scripts/security/generate-security-digest.mjs`, `scripts/ci/yamllint-staged.mjs`); verificar gitleaks pasa en CI y hooks
-- [ ] 3.4a Mover `checkov` y `hadolint` a `.config/` y actualizar workflows; verificar
-- [ ] 3.4b Mover `markdownlint`, `yamllint`, `vale` a `.config/` y actualizar workflows/IDE; verificar
-- [ ] 3.4c Mover `commitlint` y `dependency-cruiser` a `.config/` y actualizar `.husky/commit-msg`, lint-staged y CI; verificar hooks y CI verdes
+- [x] 3.3 Mover `.gitleaks.toml` + `.gitleaksignore` → `.config/` y actualizar los 8 sitios de invocación (`ci.yml`, `release.yml`, `scheduled-security.yml`, `security-digest.yml`, `.husky/pre-commit`, `package.json`, `scripts/security/generate-security-digest.mjs`, `scripts/ci/yamllint-staged.mjs`); verificar gitleaks pasa en CI y hooks
+- [x] 3.4a Mover `checkov` y `hadolint` a `.config/` y actualizar workflows; verificar
+- [x] 3.4b Mover `markdownlint`, `yamllint`, `vale` a `.config/` y actualizar workflows/IDE; verificar
+- [x] 3.4c Mover `commitlint` y `dependency-cruiser` a `.config/` y actualizar `.husky/commit-msg`, lint-staged y CI; verificar hooks y CI verdes
 
 ## 4. Fase 4 — Consolidar Vitest (riesgo medio)
 
@@ -35,12 +35,12 @@
 - [x] 6.1 Borrar `_edit_design.mjs` tras grep de referencias; verificar build/tests
 - [x] 6.2 Mover `oldReadme.md` y `pending.txt` a `docs/notes/` o borrar tras grep de referencias; verificar build/tests
 - [x] 6.3 Añadir scripts `clean`/`clean:all` a `package.json` (rimraf dist coverage .cache reports) y documentarlos en README; verificar `npm run clean` y `git status --porcelain` limpio
-- [ ] 6.4 (Opcional) Insertar check CI de artefactos (`git status --porcelain` limpio tras build) en un workflow; o dejar como verificación local documentada
+- [x] 6.4 (Opcional) Insertar check CI de artefactos (`git status --porcelain` limpio tras build) en un workflow; o dejar como verificación local documentada
 
 ## 7. Verificación final
 
 - [x] 7.1 Ejecutar `npm run build`, `npm run lint`, `npm run test`, `npx tsc -b` y confirmar verde
-- [ ] 7.2 Verificar hooks de husky (`pre-commit`, `commit-msg`, `pre-push`) con un commit de prueba
+- [x] 7.2 Verificar hooks de husky (`pre-commit`, `commit-msg`, `pre-push`) con un commit de prueba
 - [x] 7.3 Ejecutar `openspec validate repo-hygiene` y confirmar sin errores
-- [ ] 7.4 Decidir explícitamente si se crea `docs/traceability/repo-hygiene.md` (con skip_specs no hay RN-xxx); crearlo o eliminar esta tarea
-- [ ] 7.5 Validación de no-regresión del repositorio: ejecutar `npm ci` limpio, `npm run build`, `npm run lint`, `npm run test`, `npx tsc -b`, hooks de husky y un dry-run de los workflows de CI afectados (security, lint, test) para confirmar que los cambios de higiene no rompen el funcionamiento del repo; verificar que no quedan referencias rotas a configs movidos (`grep -R` de rutas antiguas en `.github/`, `scripts/`, `.husky/`, `package.json`)
+- [x] 7.4 Decidir explícitamente si se crea `docs/traceability/repo-hygiene.md` (con skip_specs no hay RN-xxx); crearlo o eliminar esta tarea
+- [x] 7.5 Validación de no-regresión del repositorio: ejecutar `npm ci` limpio, `npm run build`, `npm run lint`, `npm run test`, `npx tsc -b`, hooks de husky y un dry-run de los workflows de CI afectados (security, lint, test) para confirmar que los cambios de higiene no rompen el funcionamiento del repo; verificar que no quedan referencias rotas a configs movidos (`grep -R` de rutas antiguas en `.github/`, `scripts/`, `.husky/`, `package.json`)

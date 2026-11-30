@@ -45,6 +45,15 @@ const payrollApi = createApi({
       }),
       invalidatesTags: ['Payroll'],
     }),
+
+    updatePayrollStatus: builder.mutation({
+      query: ({ id, paymentStatus }) => ({
+        url: `/payroll/${id}/status`,
+        method: 'PATCH',
+        body: { paymentStatus },
+      }),
+      invalidatesTags: ['Payroll'],
+    }),
   }),
 });
 
@@ -55,6 +64,7 @@ export const {
   useUpdatePayrollByIdMutation,
   useCreatePayrollMutation,
   useDeletePayrollByIdMutation,
+  useUpdatePayrollStatusMutation,
 } = payrollApi;
 
 export default payrollApi;

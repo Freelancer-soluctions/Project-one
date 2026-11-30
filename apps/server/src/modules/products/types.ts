@@ -64,7 +64,10 @@ export interface ProductCreateData {
   productProviderId: number;
   productStatusId: number;
   /** Accepted for compatibility with the create payload; quantities live in `stock`. */
-  stock?: number;
+  stock?: number | string;
+  minOrderQuantity?: number | string | null;
+  leadTimeDays?: number | string | null;
+  taxRate?: number | string | null;
 }
 
 /** Payload used to update a product. */
@@ -75,6 +78,9 @@ export interface ProductUpdateData {
   cost?: number | string;
   description?: string | null;
   barCode?: string | null;
+  minOrderQuantity?: number | string | null;
+  leadTimeDays?: number | string | null;
+  taxRate?: number | string | null;
   updatedOn?: Date;
   updatedBy?: number;
   productCategoryId?: number;
@@ -94,6 +100,9 @@ export interface ProductInput {
   description?: string | null;
   productStatusId: number | string;
   barCode?: string | null;
+  minOrderQuantity?: number | string | null;
+  leadTimeDays?: number | string | null;
+  taxRate?: number | string | null;
 }
 
 /** Product attribute payload (create when `id` is absent, update otherwise). */

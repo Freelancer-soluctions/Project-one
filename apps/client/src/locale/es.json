@@ -119,6 +119,9 @@
     "initial_stock": "Inventario Inicial",
     "detailed_product_description_placeholder": "Descripción detallada del producto",
     "barcode": "Código de Barras",
+    "min_order_quantity": "Cantidad Mín. de Pedido (MOQ)",
+    "lead_time_days": "Tiempo de Entrega (días)",
+    "tax_rate": "Tasa de Impuesto (%)",
     "generate_barcode_automatically_placeholder": "Generar código de barras automáticamente",
     "generate": "Generar",
     "attribute_name_placeholder": "Ej.: Color, Tamaño, Material",
@@ -321,7 +324,7 @@
     "access_configuration": "Configuración de acceso",
     "access_news": "Acceder a noticias",
     "edit": "Editar",
-    "select_role": "Seleccione un rol",
+    "select_role": "Seleccionar un rol",
     "error_occurred_message": "Ocurrió un error al procesar su solicitud. Por favor, inténtelo de nuevo más tarde.",
     "delete_failed_message": "No se pudo eliminar el registro. Por favor, inténtelo de nuevo más tarde.",
     "expense_category_rental": "Alquiler",
@@ -645,6 +648,17 @@
         },
         "salary": {
           "empty": "El salario es obligatorio."
+        },
+        "salaryType": {
+          "required": "El tipo de salario es obligatorio."
+        },
+        "account": {
+          "password": {
+            "short": "La contraseña debe tener al menos 8 caracteres."
+          },
+          "role": {
+            "required": "El rol es obligatorio."
+          }
         }
       },
       "employeeCatalogs": {
@@ -703,7 +717,8 @@
         },
         "extraHours": {
           "invalid": "Valor de horas extras inválido.",
-          "nonnegative": "Las horas extras deben ser no negativas."
+          "nonnegative": "Las horas extras deben ser no negativas.",
+          "requiredForHourly": "Las horas extra son obligatorias para empleados por hora."
         },
         "deductions": {
           "invalid": "Valor de deducciones inválido.",
@@ -855,6 +870,10 @@
         },
         "category": {
           "empty": "La categoría del gasto es obligatoria."
+        },
+        "receiptUrl": {
+          "invalid": "La URL del recibo debe ser válida.",
+          "maxLength": "La URL del recibo debe tener como máximo 2048 caracteres."
         }
       },
       "notes": {
@@ -974,6 +993,42 @@
     "status_PENDING": "Pendiente",
     "status_APPROVED": "Aprobado",
     "status_REJECTED": "Rechazado",
-    "status_CANCELLED": "Cancelado"
+    "status_CANCELLED": "Cancelado",
+    "salary_type": "Tipo de salario",
+    "monthly": "Mensual",
+    "hourly": "Por hora",
+    "per_project": "Por proyecto",
+    "select_salary_type": "Seleccionar tipo de salario",
+    "login_status": "Estado de acceso",
+    "has_account": "Tiene cuenta",
+    "no_account": "Sin cuenta",
+    "linked_user": "Usuario vinculado",
+    "link_user": "Vincular usuario",
+    "unlink_user": "Desvincular",
+    "create_account": "Crear cuenta",
+    "account_created": "Cuenta creada y vinculada",
+    "account_linked": "Cuenta de usuario vinculada",
+    "account_unlinked": "Cuenta desvinculada",
+    "select_user": "Seleccionar un usuario",
+    "account_status": "Estado de cuenta",
+    "all_accounts": "Todas las cuentas",
+    "linked": "Vinculado",
+    "unlinked": "Sin vincular",
+    "account_forbidden": "No tienes permiso para gestionar cuentas de empleados",
+    "account_action_failed": "No se pudo completar la acción sobre la cuenta",
+    "role": "Rol",
+    "bonuses": "Bonos",
+    "imss": "IMSS",
+    "isr": "ISR",
+    "infonavit": "Infonavit",
+    "other_deductions": "Otras deducciones",
+    "bonuses_placeholder": "Ingresar bonos",
+    "imss_placeholder": "Ingresar IMSS",
+    "isr_placeholder": "Ingresar ISR",
+    "infonavit_placeholder": "Ingresar Infonavit",
+    "other_deductions_placeholder": "Ingresar otras deducciones",
+    "status_draft": "Borrador",
+    "payment_status": "Estado de pago",
+    "payment_date": "Fecha de pago"
   }
 }

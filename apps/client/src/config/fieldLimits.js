@@ -94,6 +94,11 @@ export const FIELD_LIMITS = {
     extraHours: 128,
     deductions: 128,
     totalPayment: 128,
+    bonuses: 128,
+    imss: 128,
+    isr: 128,
+    infonavit: 128,
+    otherDeductions: 128,
   },
   performanceEvaluation: {
     comments: 200,
@@ -112,6 +117,7 @@ export const FIELD_LIMITS = {
   },
   expenses: {
     description: 255,
+    receiptUrl: 2048,
   },
   providerOrder: {
     notes: 200,

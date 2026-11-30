@@ -4,12 +4,18 @@ import {
   createEmployee as createEmployeeService,
   updateEmployeeById as updateEmployeeByIdService,
   deleteEmployeeById as deleteEmployeeByIdService,
+  getEmployeeMe as getEmployeeMeService,
+  linkEmployeeUser as linkEmployeeUserService,
+  unlinkEmployeeUser as unlinkEmployeeUserService,
+  createEmployeeUserAccount as createEmployeeUserAccountService,
 } from './service.js';
 import handleCatchErrorAsync from '../../utils/responses&Errors/handleCatchErrorAsync.js';
 import globalResponse from '../../utils/responses&Errors/globalResponse.js';
 import type {
   CreateEmployeeInput,
   EmployeeFilters,
+  LinkEmployeeUserInput,
+  CreateEmployeeAccountInput,
   UpdateEmployeeInput,
 } from './types.js';
 
@@ -114,3 +120,75 @@ export const deleteEmployeeById = handleCatchErrorAsync(async (req, res) => {
   await deleteEmployeeByIdService(Number(req.params['id']));
   globalResponse(res, 200, { message: 'Employee deleted successfully' });
 });
+
+/**
+ * Get the employee record of the authenticated user (self-service).
+ *
+ * @param {Object} req - The HTTP request object.
+ * @param {string} req.userId - Authenticated user ID from token verification
+ * @param {Object} res - The HTTP response object.
+ * @returns {Promise<void>} Returns the employee linked to the token user (404 if none)
+ */
+export const getEmployeeMe = handleCatchErrorAsync(async (req, res) => {
+  const employee = await getEmployeeMeService(req.userId as number);
+  globalResponse(res, 200, employee);
+});
+
+/**
+ * Link an employee to an existing user account.
+ *
+ * @param {Object} req - The HTTP request object.
+ * @param {Object} req.params - Request parameters
+ * @param {string} req.params.id - Employee ID from URL
+ * @param {Object} req.body - Request body validated by Joi
+ * @param {number} req.body.userId - User ID to link
+ * @param {Object} res - The HTTP response object.
+ * @returns {Promise<void>} Returns the employee with the linked user
+ */
+export const linkEmployeeUser = handleCatchErrorAsync(async (req, res) => {
+  const body = req.body as LinkEmployeeUserInput;
+  const employee = await linkEmployeeUserService(
+    Number(req.params['id']),
+    body
+  );
+  globalResponse(res, 200, employee);
+});
+
+/**
+ * Remove the user link of an employee.
+ *
+ * @param {Object} req - The HTTP request object.
+ * @param {Object} req.params - Request parameters
+ * @param {string} req.params.id - Employee ID from URL
+ * @param {Object} res - The HTTP response object.
+ * @returns {Promise<void>} Returns the employee with `userId: null`
+ */
+export const unlinkEmployeeUser = handleCatchErrorAsync(async (req, res) => {
+  const employee = await unlinkEmployeeUserService(Number(req.params['id']));
+  globalResponse(res, 200, employee);
+});
+
+/**
+ * Create a user account for an employee and link it.
+ *
+ * @param {Object} req - The HTTP request object.
+ * @param {Object} req.params - Request parameters
+ * @param {string} req.params.id - Employee ID from URL
+ * @param {Object} req.body - Request body validated by Joi
+ * @param {string} req.body.password - Plain password (hashed before persisting)
+ * @param {number} req.body.roleId - Role assigned to the new account
+ * @param {string} req.userId - Authenticated user ID from token verification
+ * @param {Object} res - The HTTP response object.
+ * @returns {Promise<void>} Returns the created user without the password
+ */
+export const createEmployeeUserAccount = handleCatchErrorAsync(
+  async (req, res) => {
+    const body = req.body as CreateEmployeeAccountInput;
+    const user = await createEmployeeUserAccountService(
+      Number(req.params['id']),
+      body,
+      req.userId as number
+    );
+    globalResponse(res, 201, user);
+  }
+);

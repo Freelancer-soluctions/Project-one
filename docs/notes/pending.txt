@@ -220,9 +220,9 @@ Dev Containers / Nix / Mise / Homebrew: Se define un único archivo de configura
 
 
 ci-mise-toolchain-parity x
-repo-hygiene
+repo-hygiene x
 employee-position-department-catalogs x
-employee-salary-type 
+employee-salary-type x
 employee-user-linkage
 vacation-permission-full x
 payroll-payment-tracking-and-deductions

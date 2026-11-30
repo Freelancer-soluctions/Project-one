@@ -61,6 +61,58 @@ export const ProductsSchema = z
             error: getZodErrorMessage('zod.products.cost.multipleOf'),
           })
       ),
+    minOrderQuantity: z
+      .string()
+      .optional()
+      .transform((val) =>
+        val === '' || val === undefined ? undefined : Number(val)
+      )
+      .pipe(
+        z
+          .number()
+          .int({
+            error: getZodErrorMessage(
+              'zod.products.min_order_quantity.integer'
+            ),
+          })
+          .min(0, {
+            error: getZodErrorMessage('zod.products.min_order_quantity.min'),
+          })
+          .optional()
+      ),
+    leadTimeDays: z
+      .string()
+      .optional()
+      .transform((val) =>
+        val === '' || val === undefined ? undefined : Number(val)
+      )
+      .pipe(
+        z
+          .number()
+          .int({
+            error: getZodErrorMessage('zod.products.lead_time_days.integer'),
+          })
+          .min(0, {
+            error: getZodErrorMessage('zod.products.lead_time_days.min'),
+          })
+          .optional()
+      ),
+    taxRate: z
+      .string()
+      .optional()
+      .transform((val) =>
+        val === '' || val === undefined ? undefined : Number(val)
+      )
+      .pipe(
+        z
+          .number()
+          .min(0, { error: getZodErrorMessage('zod.products.tax_rate.min') })
+          .max(100, { error: getZodErrorMessage('zod.products.tax_rate.max') })
+          .multipleOf(0.01, {
+            error: getZodErrorMessage('zod.products.tax_rate.multipleOf'),
+          })
+          .optional()
+      ),
   })
   .passthrough();
 

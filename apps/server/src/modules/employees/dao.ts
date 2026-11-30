@@ -3,11 +3,13 @@ import { hashValue } from '../../common/crypto/index.js';
 import { decryptResults } from '../../utils/prisma/prisma-query.js';
 import { escapeLike } from '../../utils/sql/escapeLike.js';
 import type {
+  CreateEmployeeAccountData,
   CreateEmployeeData,
   Employee,
   EmployeeDaoFilters,
   EmployeeListRow,
   EmployeeServiceResult,
+  LinkedUserSummary,
   UpdateEmployeeData,
 } from './types.js';
 
@@ -56,6 +58,12 @@ const buildEmployeeWhereClauses = (
     whereClauses.push(Prisma.sql`e."positionId" = ${filters.positionId}`);
   }
 
+  if (filters.hasAccount === true) {
+    whereClauses.push(Prisma.sql`e."userId" IS NOT NULL`);
+  } else if (filters.hasAccount === false) {
+    whereClauses.push(Prisma.sql`e."userId" IS NULL`);
+  }
+
   return whereClauses;
 };
 
@@ -102,6 +110,8 @@ export const getAllEmployees = async (
      e."positionId",
      e."departmentId",
      e."salary",
+     e."salaryType",
+     e."userId",
      e."createdBy",
      e."updatedBy",
      e."createdOn",
@@ -109,12 +119,14 @@ export const getAllEmployees = async (
      p."name" AS "position",
      d."name" AS "department",
      u."name" AS "userEmployeeCreatedName",
-     uu."name" AS "userEmployeeUpdatedName"
+     uu."name" AS "userEmployeeUpdatedName",
+     uacc."name" AS "linkedUserName"
    FROM "employees" e
    LEFT JOIN "positions" p ON e."positionId" = p."id"
    LEFT JOIN "departments" d ON e."departmentId" = d."id"
    LEFT JOIN "users" u ON e."createdBy" = u.id
    LEFT JOIN "users" uu ON e."updatedBy" = uu.id
+   LEFT JOIN "users" uacc ON e."userId" = uacc.id
    ${whereSql}
    ORDER BY e."createdOn" DESC
    LIMIT ${take}
@@ -177,6 +189,7 @@ export const createEmployee = async (
       position: { connect: { id: data.positionId } },
       department: { connect: { id: data.departmentId } },
       salary: data.salary,
+      ...(data.salaryType !== undefined && { salaryType: data.salaryType }),
       createdOn: data.createdOn,
       userEmployeeCreated: {
         connect: {
@@ -232,6 +245,7 @@ export const updateEmployeeById = async (
         department: { connect: { id: data.departmentId } },
       }),
       ...(data.salary !== undefined && { salary: data.salary }),
+      ...(data.salaryType !== undefined && { salaryType: data.salaryType }),
       updatedOn: data.updatedOn,
       userEmployeeUpdated: {
         ...(data.updatedBy !== undefined && {
@@ -253,6 +267,147 @@ export const updateEmployeeById = async (
 export const deleteEmployeeById = async (id: number): Promise<Employee> => {
   return prisma.employees.delete({
     where: { id },
+  });
+};
+
+/**
+ * Get an employee by id (scalar row, no relations).
+ *
+ * @param {number} id - Employee id.
+ * @returns {Promise<Object|null>} The employee or null.
+ */
+export const getEmployeeById = async (id: number): Promise<Employee | null> => {
+  return prisma.employees.findUnique({ where: { id } });
+};
+
+/**
+ * Get the employee linked to a user id (1:1 relation).
+ *
+ * @param {number} userId - User id.
+ * @returns {Promise<Object|null>} The employee or null when the user has no link.
+ */
+export const getEmployeeByUserId = async (
+  userId: number
+): Promise<Employee | null> => {
+  return prisma.employees.findUnique({ where: { userId } });
+};
+
+/**
+ * Get the public fields of a user (never `password`).
+ *
+ * @param {number} id - User id.
+ * @returns {Promise<Object|null>} `{ id, name, email }` or null.
+ */
+export const getLinkedUserById = async (
+  id: number
+): Promise<LinkedUserSummary | null> => {
+  return prisma.users.findUnique({
+    where: { id },
+    select: { id: true, name: true, email: true },
+  });
+};
+
+/**
+ * Look up a user by email (email is unique).
+ *
+ * @param {string} email - Email address.
+ * @returns {Promise<Object|null>} `{ id }` or null.
+ */
+export const getUserIdByEmail = async (
+  email: string
+): Promise<{ id: number } | null> => {
+  return prisma.users.findUnique({ where: { email }, select: { id: true } });
+};
+
+/**
+ * Get a role by id.
+ *
+ * @param {number} id - Role id.
+ * @returns {Promise<Object|null>} The role or null.
+ */
+export const getRoleById = async (
+  id: number
+): Promise<{ id: number; code: string } | null> => {
+  return prisma.roles.findUnique({
+    where: { id },
+    select: { id: true, code: true },
+  });
+};
+
+/**
+ * Get an active user status row.
+ *
+ * @returns {Promise<Object|null>} The ACTIVE status (code C01) or null.
+ */
+export const getActiveUserStatus = async (): Promise<{
+  id: number;
+} | null> => {
+  return prisma.userStatus.findUnique({
+    where: { code: 'C01' },
+    select: { id: true },
+  });
+};
+
+/**
+ * Link an employee to a user account.
+ *
+ * @param {number} employeeId - Employee id.
+ * @param {number} userId - User id.
+ * @returns {Promise<Object>} The updated employee.
+ */
+export const linkEmployeeUser = async (
+  employeeId: number,
+  userId: number
+): Promise<Employee> => {
+  return prisma.employees.update({
+    where: { id: employeeId },
+    data: { userId },
+  });
+};
+
+/**
+ * Remove the user link of an employee.
+ *
+ * @param {number} employeeId - Employee id.
+ * @returns {Promise<Object>} The updated employee.
+ */
+export const unlinkEmployeeUser = async (
+  employeeId: number
+): Promise<Employee> => {
+  return prisma.employees.update({
+    where: { id: employeeId },
+    data: { userId: null },
+  });
+};
+
+/**
+ * Create the user account for an employee (password already hashed).
+ * The response never selects `password`.
+ *
+ * @param {Object} data - User fields derived from the employee.
+ * @returns {Promise<Object>} Created user without the password.
+ */
+export const createEmployeeUserAccount = async (
+  data: CreateEmployeeAccountData
+): Promise<{ id: number; name: string; email: string }> => {
+  return prisma.users.create({
+    data: {
+      name: data.name,
+      email: data.email,
+      password: data.password,
+      birthday: data.birthday,
+      roleId: data.roleId,
+      statusId: data.statusId,
+      socialSecurity: data.socialSecurity,
+      startDate: data.startDate,
+      state: data.state,
+      telephone: data.telephone,
+      zipcode: data.zipcode,
+      document: data.document,
+      lastUpdatedBy: data.lastUpdatedBy,
+      lastUpdatedOn: new Date(),
+    },
+    select: { id: true, name: true, email: true },
   });
 };
 

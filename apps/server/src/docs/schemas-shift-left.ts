@@ -40,6 +40,11 @@
  *         createdOn: { type: string, format: date-time, example: "2024-03-15T10:30:00Z" }
  *         updatedBy: { type: integer, nullable: true, example: null }
  *         updatedOn: { type: string, format: date-time, nullable: true, example: null }
+ *         userId:
+ *           type: integer
+ *           nullable: true
+ *           description: "Usuario vinculado (1:1, opcional). null = sin cuenta de acceso."
+ *           example: 3
  */
 
 /**
@@ -115,6 +120,10 @@
  *         email: { type: string, format: email, example: "ana.perez@example.com" }
  *         departmentId: { type: integer, example: 1 }
  *         positionId: { type: integer, example: 1 }
+ *         hasAccount:
+ *           type: boolean
+ *           description: "true = empleados con cuenta vinculada; false = sin cuenta."
+ *           example: true
  *         limit: { type: integer, minimum: 1, example: 20 }
  *         page: { type: integer, minimum: 1, example: 1 }
  *
@@ -140,6 +149,24 @@
  *         updatedOn: { type: string, format: date-time, nullable: true, example: null }
  *         userEmployeeCreatedName: { type: string, nullable: true, example: "Admin" }
  *         userEmployeeUpdatedName: { type: string, nullable: true, example: null }
+ *         userId: { type: integer, nullable: true, example: 3 }
+ *         linkedUserName: { type: string, nullable: true, example: "Ana Pérez" }
+ *
+ *     ResponseEmployeeLinkedUser:
+ *       type: object
+ *       properties:
+ *         id: { type: integer, example: 1 }
+ *         name: { type: string, example: "Ana" }
+ *         lastName: { type: string, example: "Pérez" }
+ *         email: { type: string, format: email, example: "ana.perez@example.com" }
+ *         userId: { type: integer, nullable: true, example: 3 }
+ *         user:
+ *           type: object
+ *           nullable: true
+ *           properties:
+ *             id: { type: integer, example: 3 }
+ *             name: { type: string, example: "Ana Pérez" }
+ *             email: { type: string, format: email, example: "ana.perez@example.com" }
  *
  *     BodyEmployeeCreate:
  *       type: object
@@ -155,6 +182,7 @@
  *         positionId: { type: integer, minimum: 1, example: 1 }
  *         departmentId: { type: integer, minimum: 1, example: 1 }
  *         salary: { type: number, minimum: 0, example: 2500.5 }
+ *         salaryType: { type: string, enum: [MONTHLY, HOURLY, PER_PROJECT], default: MONTHLY, example: MONTHLY }
  *
  *     BodyEmployeeUpdate:
  *       type: object
@@ -170,6 +198,7 @@
  *         positionId: { type: integer, minimum: 1, example: 1 }
  *         departmentId: { type: integer, minimum: 1, example: 1 }
  *         salary: { type: number, minimum: 0, example: 2500.5 }
+ *         salaryType: { type: string, enum: [MONTHLY, HOURLY, PER_PROJECT], default: MONTHLY, example: MONTHLY }
  *
  *     ResponseEmployeeCreateUpdate:
  *       type: object
@@ -360,6 +389,9 @@
  *             - TRAINING
  *             - OTHER
  *           example: MARKETING
+ *         paymentMethod: { type: string, enum: [CASH, CARD, TRANSFER, OTHER], nullable: true, example: TRANSFER }
+ *         providerId: { type: integer, nullable: true, example: 1 }
+ *         receiptUrl: { type: string, format: uri, maxLength: 2048, nullable: true, example: "https://files.example.com/receipts/123.pdf" }
  *
  *     NewsUpdatePartial:
  *       type: object
@@ -381,6 +413,12 @@
  *         extraHours: { type: number, minimum: 0, example: 120.5 }
  *         deductions: { type: number, minimum: 0, example: 80 }
  *         totalPayment: { type: number, minimum: 1, example: 2541 }
+ *         bonuses: { type: number, minimum: 0, nullable: true, example: 100 }
+ *         imss: { type: number, minimum: 0, nullable: true, example: 50 }
+ *         isr: { type: number, minimum: 0, nullable: true, example: 20 }
+ *         infonavit: { type: number, minimum: 0, nullable: true, example: 10 }
+ *         otherDeductions: { type: number, minimum: 0, nullable: true, example: 5 }
+ *         paymentStatus: { type: string, enum: [DRAFT, PAID, CANCELLED], example: DRAFT }
  *
  *     BodyProviderPatch:
  *       type: object

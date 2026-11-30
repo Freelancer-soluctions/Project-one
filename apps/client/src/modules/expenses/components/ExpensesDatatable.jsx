@@ -3,6 +3,7 @@ import { DataTable } from '@/components/dataTable';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
 
+// eslint-disable-next-line max-lines-per-function
 export const ExpensesDatatable = ({
   dataExpenses,
   onEditDialog,
@@ -23,6 +24,31 @@ export const ExpensesDatatable = ({
       accessorKey: 'total',
       header: t('total'),
       cell: (info) => info.getValue(),
+    },
+    {
+      accessorKey: 'paymentMethod',
+      header: t('payment_method'),
+      cell: (info) => {
+        const v = info.getValue();
+        return v ? t(v.toLowerCase()) : null;
+      },
+    },
+    {
+      accessorKey: 'providerName',
+      header: t('supplier'),
+      cell: (info) => info.getValue(),
+    },
+    {
+      accessorKey: 'receiptUrl',
+      header: t('receipt_url'),
+      cell: (info) => {
+        const v = info.getValue();
+        return v ? (
+          <a href={v} target="_blank" rel="noopener noreferrer">
+            {t('view_receipt')}
+          </a>
+        ) : null;
+      },
     },
     {
       accessorKey: 'category',

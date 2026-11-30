@@ -6,15 +6,28 @@ import {
   deleteEmployeeById as deleteEmployeeByIdDao,
   positionExists as positionExistsDao,
   departmentExists as departmentExistsDao,
+  getEmployeeById as getEmployeeByIdDao,
+  getEmployeeByUserId as getEmployeeByUserIdDao,
+  getLinkedUserById as getLinkedUserByIdDao,
+  getUserIdByEmail as getUserIdByEmailDao,
+  getRoleById as getRoleByIdDao,
+  getActiveUserStatus as getActiveUserStatusDao,
+  linkEmployeeUser as linkEmployeeUserDao,
+  unlinkEmployeeUser as unlinkEmployeeUserDao,
+  createEmployeeUserAccount as createEmployeeUserAccountDao,
 } from './dao.js';
 import type {
   CreateEmployeeInput,
   Employee,
   EmployeeFilters,
   EmployeeServiceResult,
+  EmployeeWithLinkedUser,
+  LinkEmployeeUserInput,
+  CreateEmployeeAccountInput,
   UpdateEmployeeInput,
 } from './types.js';
 import { getSafePagination } from '../../utils/pagination/pagination.js';
+import { encryptPassword } from '../../utils/bcrypt/encrypt.js';
 import ClientError from '../../utils/responses&Errors/errors.js';
 
 /**
@@ -142,4 +155,121 @@ export const deleteEmployeeById = async (
   id: number | string
 ): Promise<Employee> => {
   return deleteEmployeeByIdDao(Number(id));
+};
+
+/**
+ * Get the employee record of the authenticated user (self-service, RN-EU-005/6).
+ *
+ * @param {number} userId - Authenticated user id (from the verified token).
+ * @returns {Promise<Object>} The employee linked to the user.
+ * @throws {ClientError} 404 when the user has no linked employee.
+ */
+export const getEmployeeMe = async (userId: number): Promise<Employee> => {
+  const employee = await getEmployeeByUserIdDao(userId);
+  if (!employee) {
+    throw new ClientError('No employee linked to the authenticated user', 404);
+  }
+  return employee;
+};
+
+/**
+ * Link an employee to an existing user account (RN-EU-001/2/3/8).
+ *
+ * @param {number} employeeId - Employee id.
+ * @param {Object} data - `{ userId }` validated by Joi.
+ * @returns {Promise<Object>} Employee with the linked user (no password).
+ * @throws {ClientError} 404 employee/user missing; 409 already linked.
+ */
+export const linkEmployeeUser = async (
+  employeeId: number,
+  data: LinkEmployeeUserInput
+): Promise<EmployeeWithLinkedUser> => {
+  const employee = await getEmployeeByIdDao(employeeId);
+  if (!employee) throw new ClientError('Employee not found', 404);
+
+  const user = await getLinkedUserByIdDao(data.userId);
+  if (!user) throw new ClientError('User not found', 404);
+
+  // 1:1 (RN-EU-003): un usuario no puede quedar vinculado a dos empleados.
+  const linkedEmployee = await getEmployeeByUserIdDao(data.userId);
+  if (linkedEmployee && linkedEmployee.id !== employeeId) {
+    throw new ClientError('User is already linked to another employee', 409);
+  }
+  if (employee.userId != null && employee.userId !== data.userId) {
+    throw new ClientError('Employee already has a different linked user', 409);
+  }
+
+  const updated = await linkEmployeeUserDao(employeeId, data.userId);
+  return { ...updated, user };
+};
+
+/**
+ * Remove the user link of an employee (RN-EU-002).
+ *
+ * @param {number} employeeId - Employee id.
+ * @returns {Promise<Object>} Employee with `userId: null` and `user: null`.
+ * @throws {ClientError} 404 when the employee does not exist.
+ */
+export const unlinkEmployeeUser = async (
+  employeeId: number
+): Promise<EmployeeWithLinkedUser> => {
+  const employee = await getEmployeeByIdDao(employeeId);
+  if (!employee) throw new ClientError('Employee not found', 404);
+
+  const updated = await unlinkEmployeeUserDao(employeeId);
+  return { ...updated, user: null };
+};
+
+/**
+ * Create a user account for an employee and link it (RN-EU-009/10/11).
+ *
+ * The `users` table requires fields an employee does not carry (birthday,
+ * state, zipcode…); they are derived from the employee record with neutral
+ * fallbacks. Password is hashed with bcrypt and never returned.
+ *
+ * @param {number} employeeId - Employee id.
+ * @param {Object} data - `{ password, roleId }` validated by Joi.
+ * @param {number} createdBy - Authenticated user id.
+ * @returns {Promise<Object>} Created user without the password.
+ * @throws {ClientError} 404 employee missing; 409 already linked / email in use; 400 invalid role.
+ */
+export const createEmployeeUserAccount = async (
+  employeeId: number,
+  data: CreateEmployeeAccountInput,
+  createdBy: number
+): Promise<{ id: number; name: string; email: string }> => {
+  const employee = await getEmployeeByIdDao(employeeId);
+  if (!employee) throw new ClientError('Employee not found', 404);
+  if (employee.userId != null) {
+    throw new ClientError('Employee already has a linked user', 409);
+  }
+
+  const existingUser = await getUserIdByEmailDao(employee.email);
+  if (existingUser) throw new ClientError('Email already in use', 409);
+
+  const role = await getRoleByIdDao(data.roleId);
+  if (!role) throw new ClientError('Role not found', 400);
+
+  const activeStatus = await getActiveUserStatusDao();
+  if (!activeStatus) throw new ClientError('Active user status not found', 400);
+
+  const user = await createEmployeeUserAccountDao({
+    name: `${employee.name} ${employee.lastName}`.trim(),
+    email: employee.email,
+    password: await encryptPassword(data.password),
+    // `birthday` es NOT NULL en `users` y el empleado no lo guarda.
+    birthday: employee.startDate,
+    roleId: role.id,
+    statusId: activeStatus.id,
+    socialSecurity: employee.dni,
+    startDate: employee.startDate,
+    state: '',
+    telephone: employee.phone ?? '',
+    zipcode: '',
+    document: employee.dni,
+    lastUpdatedBy: createdBy,
+  });
+
+  await linkEmployeeUserDao(employeeId, user.id);
+  return user;
 };

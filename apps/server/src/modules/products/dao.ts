@@ -172,6 +172,9 @@ export const createRow = async (data: ProductCreateData) => {
       cost: data.cost,
       description: data.description,
       barCode: data.barCode,
+      minOrderQuantity: data.minOrderQuantity ?? null,
+      leadTimeDays: data.leadTimeDays ?? null,
+      taxRate: data.taxRate ?? 0,
       createdOn: data.createdOn,
 
       // Claves foráneas
@@ -224,6 +227,13 @@ export const updateRow = async (
       ...(data.cost !== undefined && { cost: data.cost }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.barCode !== undefined && { barCode: data.barCode }),
+      ...(data.minOrderQuantity !== undefined && {
+        minOrderQuantity: data.minOrderQuantity,
+      }),
+      ...(data.leadTimeDays !== undefined && {
+        leadTimeDays: data.leadTimeDays,
+      }),
+      ...(data.taxRate !== undefined && { taxRate: data.taxRate }),
       ...(data.updatedOn !== undefined && { updatedOn: data.updatedOn }),
 
       // Claves foráneas - solo conectar si el campo está definido

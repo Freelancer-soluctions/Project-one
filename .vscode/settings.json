@@ -21,9 +21,9 @@
   "explorer.fileNesting.patterns": {
     "package.json": "package-lock.json, .npmrc, .nvmrc, .tool-versions",
     "tsconfig.json": "tsconfig.*.json, *.tsbuildinfo",
-    "eslint.config.js": ".prettierrc*, .editorconfig, .markdownlint*, .yamllint.yml, vale.ini",
+    "eslint.config.js": ".prettierrc*, .editorconfig, .config/.markdownlint*, .config/.yamllint.yml, .config/.vale.ini",
     "README.md": "AGENTS.md, CONTEXT.md, CONTRIBUTING.md",
-    ".gitleaks.toml": ".gitleaksignore, checkov.yml, hadolint.yaml, scancode.yml, .semgrepignore",
+    ".config/.gitleaks.toml": ".config/.gitleaksignore, .config/.checkov.yml, .config/.hadolint.yaml, scancode.yml, .semgrepignore",
     ".config/stryker.config.mjs": "stryker-baseline.json",
     ".config/knip.jsonc": "manifest-allowlist.json"
   }

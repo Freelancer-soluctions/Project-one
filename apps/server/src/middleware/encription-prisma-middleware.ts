@@ -50,9 +50,30 @@ console.log('✅ Encryption middleware cargado correctamente');
 // Configuración: Campos sensibles por modelo
 // ============================================
 
-const ENCRYPTED_FIELDS: Record<string, string[]> = {
-  Payroll: ['baseSalary', 'extraHours', 'deductions', 'totalPayment'],
-  payroll: ['baseSalary', 'extraHours', 'deductions', 'totalPayment'],
+// Campos cifrados por modelo. Exportado para que los tests comprueben la lista.
+export const ENCRYPTED_FIELDS: Record<string, string[]> = {
+  Payroll: [
+    'baseSalary',
+    'extraHours',
+    'deductions',
+    'totalPayment',
+    'bonuses',
+    'imss',
+    'isr',
+    'infonavit',
+    'otherDeductions',
+  ],
+  payroll: [
+    'baseSalary',
+    'extraHours',
+    'deductions',
+    'totalPayment',
+    'bonuses',
+    'imss',
+    'isr',
+    'infonavit',
+    'otherDeductions',
+  ],
   Employees: ['socialSecurity', 'document', 'salary'],
   employees: ['socialSecurity', 'document', 'salary', 'dni'],
   User: ['email'],

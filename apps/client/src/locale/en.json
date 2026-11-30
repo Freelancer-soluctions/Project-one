@@ -119,6 +119,9 @@
     "initial_stock": "Initial Stock",
     "detailed_product_description_placeholder": "Detailed product description",
     "barcode": "Barcode",
+    "min_order_quantity": "Min Order Qty (MOQ)",
+    "lead_time_days": "Lead Time (days)",
+    "tax_rate": "Tax Rate (%)",
     "generate_barcode_automatically_placeholder": "Generate barcode automatically",
     "generate": "Generate",
     "attribute_name_placeholder": "E.g.: Color, Size, Material",
@@ -645,6 +648,17 @@
         },
         "salary": {
           "empty": "Salary is required."
+        },
+        "salaryType": {
+          "required": "Salary type is required."
+        },
+        "account": {
+          "password": {
+            "short": "Password must be at least 8 characters."
+          },
+          "role": {
+            "required": "Role is required."
+          }
         }
       },
       "employeeCatalogs": {
@@ -703,7 +717,8 @@
         },
         "extraHours": {
           "invalid": "Invalid extra hours value.",
-          "nonnegative": "Extra hours must be non-negative."
+          "nonnegative": "Extra hours must be non-negative.",
+          "requiredForHourly": "Extra hours are required for hourly employees."
         },
         "deductions": {
           "invalid": "Invalid deductions value.",
@@ -859,6 +874,10 @@
         },
         "category": {
           "empty": "Expense category is required."
+        },
+        "receiptUrl": {
+          "invalid": "Receipt URL must be a valid URL.",
+          "maxLength": "Receipt URL must be at most 2048 characters."
         }
       },
       "notes": {
@@ -976,6 +995,42 @@
     "status_PENDING": "Pending",
     "status_APPROVED": "Approved",
     "status_REJECTED": "Rejected",
-    "status_CANCELLED": "Cancelled"
+    "status_CANCELLED": "Cancelled",
+    "salary_type": "Salary type",
+    "monthly": "Monthly",
+    "hourly": "Hourly",
+    "per_project": "Per project",
+    "select_salary_type": "Select salary type",
+    "login_status": "Login status",
+    "has_account": "Has account",
+    "no_account": "No account",
+    "linked_user": "Linked user",
+    "link_user": "Link user",
+    "unlink_user": "Unlink",
+    "create_account": "Create account",
+    "account_created": "Account created and linked",
+    "account_linked": "User account linked",
+    "account_unlinked": "Account unlinked",
+    "select_user": "Select a user",
+    "account_status": "Account status",
+    "all_accounts": "All accounts",
+    "linked": "Linked",
+    "unlinked": "Unlinked",
+    "account_forbidden": "You do not have permission to manage employee accounts",
+    "account_action_failed": "The account action could not be completed",
+    "role": "Role",
+    "bonuses": "Bonuses",
+    "imss": "IMSS",
+    "isr": "ISR",
+    "infonavit": "Infonavit",
+    "other_deductions": "Other deductions",
+    "bonuses_placeholder": "Enter bonuses",
+    "imss_placeholder": "Enter IMSS",
+    "isr_placeholder": "Enter ISR",
+    "infonavit_placeholder": "Enter Infonavit",
+    "other_deductions_placeholder": "Enter other deductions",
+    "status_draft": "Draft",
+    "payment_status": "Payment status",
+    "payment_date": "Payment date"
   }
 }

@@ -3,6 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EmployeesDialog } from './EmployeesDialog';
 
+// Mock hoisted: el panel de cuenta llama a la mutación de vínculo.
+const { linkEmployeeUserMock } = vi.hoisted(() => ({
+  linkEmployeeUserMock: vi.fn(() => ({
+    unwrap: () => Promise.resolve({ id: 9 }),
+  })),
+}));
+
 // Los selects cargan los catálogos desde RTK Query; aquí se sustituyen por
 // fixtures para probar el cableado del diálogo sin red.
 vi.mock('../api/employeesApi', () => ({
@@ -26,6 +33,38 @@ vi.mock('../api/employeesApi', () => ({
       },
     },
   }),
+  // Cuenta de acceso (employee-user-linkage): el panel solo aparece en edición.
+  useUnlinkEmployeeUserMutation: () => [vi.fn(), { isLoading: false }],
+  useCreateEmployeeUserAccountMutation: () => [vi.fn(), { isLoading: false }],
+  useLinkEmployeeUserMutation: () => [
+    linkEmployeeUserMock,
+    { isLoading: false },
+  ],
+}));
+
+// El panel de cuenta consulta los roles de usuarios; sin Provider se mockea.
+vi.mock('@/modules/users/api/usersApi', () => ({
+  useGetAllUsersRolQuery: () => ({
+    data: {
+      data: [
+        { id: 1, code: 'C01', description: 'admin' },
+        { id: 2, code: 'C02', description: 'user' },
+      ],
+    },
+  }),
+  useLazyGetAllUsersQuery: () => [
+    vi.fn(),
+    {
+      data: {
+        data: {
+          dataList: [
+            { id: 9, name: 'Existing User', email: 'existing@example.com' },
+          ],
+        },
+      },
+      isFetching: false,
+    },
+  ],
 }));
 
 // Radix Select usa APIs de puntero y scroll que jsdom no implementa.
@@ -57,6 +96,8 @@ const EMPLOYEE_ROW = {
   updatedOn: null,
   userEmployeeCreatedName: 'Admin',
   userEmployeeUpdatedName: '',
+  userId: 3,
+  linkedUserName: 'Ana Pérez',
 };
 
 const renderDialog = (props = {}) => {
@@ -146,6 +187,27 @@ describe('EmployeesDialog - catalog selects', () => {
     expect(screen.getByText('Department is required.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('links an existing user account from the dialog', async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      selectedRow: { ...EMPLOYEE_ROW, userId: null, linkedUserName: null },
+    });
+
+    await user.click(screen.getByRole('button', { name: /^link user$/i }));
+    await user.click(screen.getByLabelText(/^link user$/i));
+    await user.click(
+      await screen.findByRole('option', { name: /existing user/i })
+    );
+    await user.click(
+      screen.getAllByRole('button', { name: /^link user$/i })[1]
+    );
+
+    await waitFor(() =>
+      expect(linkEmployeeUserMock).toHaveBeenCalledWith({ id: 7, userId: 9 })
+    );
+    expect(await screen.findByText('User account linked')).toBeInTheDocument();
   });
 
   it('prefills the selects on edit and PATCHes only the changed catalog', async () => {
