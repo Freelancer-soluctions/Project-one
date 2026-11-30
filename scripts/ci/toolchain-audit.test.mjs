@@ -68,3 +68,48 @@ describe('toolchain-audit — no marca lo correcto', () => {
     expect(auditWorkflowText('ci.yml', text)).toEqual([]);
   });
 });
+
+// Change ci-build-tool-integrity (tareas 1.1-1.2): la instalación en CI debe ser
+// reproducible. `npm install` y `mise install` sin `--locked` en un comando
+// real de un workflow son violaciones; `npm ci` y `mise install --locked` son válidos.
+describe('toolchain-audit — instalación no reproducible', () => {
+  it('marca `npm install` en posición de comando dentro de run:', () => {
+    const text = '        run: npm install --ignore-scripts';
+    expect(auditWorkflowText('ci.yml', text).map((x) => x.rule)).toEqual([
+      'npm-install',
+    ]);
+  });
+
+  it('marca `npm i` en una línea de bloque run: y tras `&&`', () => {
+    const text = [
+      '          cd apps/server && npm i lodash',
+      '          npm i',
+    ].join('\n');
+    expect(auditWorkflowText('ci.yml', text).map((x) => x.rule)).toEqual([
+      'npm-install',
+      'npm-install',
+    ]);
+  });
+
+  it('marca `mise install` sin --locked', () => {
+    const text = '        run: mise install';
+    expect(auditWorkflowText('ci.yml', text).map((x) => x.rule)).toEqual([
+      'mise-install-unlocked',
+    ]);
+  });
+
+  it('acepta `mise install --locked`', () => {
+    const text = '        run: mise install --locked';
+    expect(auditWorkflowText('ci.yml', text)).toEqual([]);
+  });
+
+  it('acepta `npm ci`', () => {
+    const text = '        run: npm ci --ignore-scripts';
+    expect(auditWorkflowText('ci.yml', text)).toEqual([]);
+  });
+
+  it('no marca el texto de un mensaje echo que menciona `npm install` (lockfile-audit, ci.yml:2012)', () => {
+    const text = `            echo "::error::Ejecuta 'npm install --package-lock-only' y commitea el lockfile."`;
+    expect(auditWorkflowText('ci.yml', text)).toEqual([]);
+  });
+});
