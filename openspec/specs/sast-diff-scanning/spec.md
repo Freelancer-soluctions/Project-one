@@ -72,20 +72,27 @@ severity filter, same exclusions, and the same `--baseline-commit` flag — and 
 
 ### Requirement: Single pinned Semgrep version
 
-The Semgrep version SHALL be pinned and defined exactly once in the repository, inside the shared script, and
-SHALL be used by the `pre-push` hook, the CI `sast` job and the full-scan script. A floating tag (`latest`) SHALL
-NOT be used for any scan.
+The Semgrep version SHALL be pinned and defined exactly once in the repository, as the `"pipx:semgrep"` entry of
+`mise.toml`, and locked with checksums in `mise.lock`. The shared script SHALL read that pin at runtime and SHALL
+use it for the `pre-push` hook, the CI `sast` job and the full-scan script. A floating tag (`latest`) SHALL NOT be
+used for any scan. Semgrep SHALL run natively through Mise (`mise exec -- semgrep`); no Docker image is involved.
 
 #### Scenario: One source of truth for the version
 
 - **WHEN** the Semgrep version is searched across the repository
-- **THEN** it appears once as a constant in `scripts/sast-diff.mjs`
-- **AND** no hook, workflow or script references `semgrep/semgrep:latest`
+- **THEN** it appears once as the pin in `mise.toml`, and the script reads it from there
+- **AND** no hook, workflow or script references `semgrep/semgrep` or `semgrep/semgrep:latest`
 
 #### Scenario: Local and CI scan the same version
 
-- **WHEN** the hook and the CI job resolve the image tag
-- **THEN** both resolve to the same pinned version, so the same rules produce the same findings
+- **WHEN** the hook and the CI job run the scan
+- **THEN** both invoke the Semgrep version resolved from `mise.lock`, so the same rules produce the same findings
+
+#### Scenario: Installed version differs from the pin
+
+- **WHEN** the Semgrep binary reports a version different from the `mise.toml` pin
+- **THEN** the scan is classified as a broken tool (not a finding)
+- **AND** the output names both versions and the remediation `mise install --locked`
 
 ### Requirement: Single rule-set source for hook and CI
 
@@ -108,14 +115,14 @@ modes, before the registry packs.
 
 `scripts/security/semgrep.ps1` (invoked through `npm run sast:semgrep:full`) SHALL be preserved as a deliberate,
 documented exception to the single-rule-source rule: it keeps its individual `r/...` rule list for on-demand
-full-repository scans. That file SHALL be deduplicated (no repeated `--config`) and SHALL pin its image tag to the
-same version as the shared script. Hook and CI SHALL NOT use that rule list.
+full-repository scans. That file SHALL be deduplicated (no repeated `--config`) and SHALL run Semgrep through Mise at
+the same pinned version as the shared script. Hook and CI SHALL NOT use that rule list.
 
 #### Scenario: Full scan stays available and deduplicated
 
 - **WHEN** `npm run sast:semgrep:full` is executed
 - **THEN** it scans the repository with the individual `r/...` rules and no repeated `--config` entry
-- **AND** it uses the pinned Semgrep version instead of `latest`
+- **AND** it runs `mise exec -- semgrep` at the pinned version instead of `latest` or a Docker image
 
 #### Scenario: The exception is documented, not implicit
 
@@ -241,14 +248,15 @@ the mode's failure policy, never reported as a security finding.
 
 ### Requirement: Local mode fails open on tool failure
 
-In local mode, a broken tool (Docker not running, image pull failure, timeout, no network) SHALL NOT block the
-push: the script SHALL print a visible warning stating that no scan ran and why, and SHALL exit successfully.
+In local mode, a broken tool (Semgrep not installed through Mise, version mismatch, timeout, no network) SHALL NOT
+block the push: the script SHALL print a visible warning stating that no scan ran and why, and SHALL exit
+successfully.
 
 #### Scenario: Docker is unavailable
 
-- **WHEN** the developer pushes with Docker stopped
+- **WHEN** the scan runtime is unavailable (the title is kept from the previous spec: Semgrep no longer uses Docker, so this covers any broken runtime, including Semgrep missing from the pinned toolchain)
 - **THEN** the push proceeds
-- **AND** a visible warning states that the SAST scan could not run
+- **AND** a visible warning states that the SAST scan could not run and names `mise install --locked` as the remediation
 
 #### Scenario: Rules cannot be fetched
 
@@ -323,13 +331,13 @@ The hook SHALL NOT reintroduce a DCO re-check.
 
 ### Requirement: Portability across Windows and ubuntu
 
-The script SHALL run unmodified on Windows (Git Bash / MSYS2) and on the ubuntu CI runner, relying only on Node
-and Docker invocations valid on both platforms. It SHALL NOT depend on PowerShell.
+The script SHALL run unmodified on Windows (Git Bash / MSYS2) and on the ubuntu CI runner, relying only on Node and
+Mise invocations valid on both platforms. It SHALL NOT depend on PowerShell or Docker.
 
 #### Scenario: Node script on the CI runner
 
 - **WHEN** the `sast` job runs on `ubuntu-latest`
-- **THEN** `node scripts/sast-diff.mjs` executes without a shell-specific shim
+- **THEN** `node scripts/sast-diff.mjs` executes after `mise install --locked`, without a shell-specific shim
 
 #### Scenario: Same script on Windows
 
@@ -366,4 +374,4 @@ scan ran and why. No path SHALL silently report success as if a scan had been pe
 #### Scenario: Broken-tool warning includes remediation
 
 - **WHEN** the skip is caused by a broken tool
-- **THEN** the warning names the missing capability (for example Docker) so the developer can restore the local gate
+- **THEN** the warning names the missing capability (for example Semgrep through Mise) so the developer can restore the local gate

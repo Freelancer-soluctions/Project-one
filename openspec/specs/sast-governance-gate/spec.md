@@ -13,7 +13,9 @@ The system SHALL execute a Semgrep SAST scan as a job named `Governance: SAST (S
 #### Scenario: PR triggers SAST scan
 
 - **WHEN** a pull request is opened, synchronized, or reopened targeting `main`
-- **THEN** the `sast` job in `ci.yml` executes using the `semgrep/semgrep:1.176.1` Docker image
+- **THEN** the `sast` job in `ci.yml` runs `mise install --locked` and then the shared script `SAST_MODE=ci node scripts/sast-diff.mjs`
+- **AND** the script invokes Semgrep through `mise exec -- semgrep`, with the version pinned in `mise.toml` and `mise.lock`
+- **AND** the job does not run any `docker run` for Semgrep
 
 #### Scenario: Merge queue does not trigger SAST
 
@@ -238,14 +240,24 @@ The job SHALL participate in the existing `ci.yml` concurrency group (`pr-<numbe
 - **WHEN** a developer pushes a new commit to a PR that already has a running CI
 - **THEN** the previous CI run is cancelled and the new run starts
 
-### Requirement: Docker image pinned to specific tag
+### Requirement: Semgrep version pinned via Mise lockfile
 
-The `semgrep/semgrep` Docker image SHALL be pinned to a specific version tag (`semgrep/semgrep:1.176.1`) rather than `latest`, ensuring reproducible scans.
+Semgrep SHALL be pinned to a single exact version declared as `"pipx:semgrep"` in `mise.toml` and locked with checksums in `mise.lock`, and it SHALL be the same version used by local hooks (`pre-push`) and by every CI job that runs Semgrep. Floating tags and `latest` SHALL NOT be used.
 
 #### Scenario: Deterministic scan version
 
-- **WHEN** the job runs on any given day
-- **THEN** it uses the exact Semgrep version `1.176.1`, not whatever `latest` resolves to
+- **WHEN** any job or hook runs Semgrep on any given day
+- **THEN** it uses the exact version pinned in `mise.toml` (currently `1.176.1`), installed through `mise install --locked`, not whatever `latest` resolves to
+
+#### Scenario: Local and CI parity
+
+- **WHEN** a developer runs the `pre-push` hook and a CI job runs the `sast` job for the same commit
+- **THEN** both invoke the same Semgrep version resolved from `mise.lock`
+
+#### Scenario: Lockfile drift is blocked
+
+- **WHEN** `mise.lock` is missing an entry for Semgrep or its checksum does not match
+- **THEN** `mise install --locked` fails and the Semgrep scan does not run
 
 ### Requirement: Timeout protection
 

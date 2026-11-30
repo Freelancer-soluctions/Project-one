@@ -9,7 +9,7 @@
 //
 // Modes (SAST_MODE, RF-PAR-02):
 //   local (default)  fail-open on broken tool (RF-FAIL-02): the hook is
-//                    feedback; a stopped Docker daemon must not block a push.
+//                    feedback; a missing or broken Semgrep (Mise) must not block a push.
 //   ci               fail-closed on broken tool (RF-FAIL-03): CI is the
 //                    enforcement point; a broken tool fails the job.
 //   A finding (exit code 1 from Semgrep) blocks in BOTH modes.
@@ -50,7 +50,7 @@
 // tool is broken" are distinguishable from the log alone (describeToolFailure
 // + localRemediation).
 //
-// Portability (RNF-01): Node + Docker only, no PowerShell, runs unmodified on
+// Portability (RNF-01): Node + Mise only, no PowerShell, runs unmodified on
 // Windows (Git Bash / MSYS2) and ubuntu-latest.
 // ---------------------------------------------------------------------------
 
@@ -61,10 +61,10 @@ import { fileURLToPath } from 'node:url';
 
 // -- Single source of truth for the Semgrep version (RF-PAR-03, RNF-02) -----
 // mise.toml (`pipx:semgrep`) is the repo-wide SSOT (change
-// ci-mise-toolchain-parity). This script keeps Docker as the scan runtime but
-// derives the image tag from that pin, so hook, CI and full scan cannot
-// diverge. Fail-closed: a missing/unparsable pin must never yield a floating
-// or empty image tag.
+// ci-mise-toolchain-parity). This script runs Semgrep natively through Mise and
+// checks the installed version against that pin, so hook, CI and full scan
+// cannot diverge. Fail-closed: a missing/unparsable pin must never yield a
+// floating or empty version.
 const MISE_TOML_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -74,12 +74,33 @@ const miseToml = fs.readFileSync(MISE_TOML_PATH, 'utf8');
 const semgrepPin = miseToml.match(/"pipx:semgrep"\s*=\s*"([^"]+)"/);
 if (!semgrepPin) {
   console.error(
-    `[sast-diff] Could not read "pipx:semgrep" pin from ${MISE_TOML_PATH} — refusing to run with an unpinned Semgrep image.`
+    `[sast-diff] Could not read "pipx:semgrep" pin from ${MISE_TOML_PATH} — refusing to run with an unpinned Semgrep version.`
   );
   process.exit(2);
 }
 export const SEMGREP_VERSION = semgrepPin[1];
-const SEMGREP_IMAGE = `semgrep/semgrep:${SEMGREP_VERSION}`;
+/**
+ * Semgrep launcher (change ci-mise-toolchain-parity, tareas 2.6/3.2). Semgrep
+ * corre NATIVO a través de Mise: `mise exec -- semgrep`, con la versión de
+ * mise.toml y los checksums de mise.lock. Sin Docker, sin montajes, sin imagen.
+ * SAST_SEMGREP_BIN (+ SAST_SEMGREP_PREFIX como array JSON) sustituye el
+ * launcher: solo para tests de fallo de herramienta y de versión.
+ */
+export function semgrepLauncher(env = process.env) {
+  if (env.SAST_SEMGREP_BIN) {
+    let prefix = [];
+    if (env.SAST_SEMGREP_PREFIX) {
+      try {
+        const parsed = JSON.parse(env.SAST_SEMGREP_PREFIX);
+        if (Array.isArray(parsed)) prefix = parsed;
+      } catch {
+        /* prefijo de override inválido: se usa vacío */
+      }
+    }
+    return { bin: env.SAST_SEMGREP_BIN, prefix };
+  }
+  return { bin: 'mise', prefix: ['exec', '--', 'semgrep'] };
+}
 
 // -- Single source of truth for the rule set (RF-PAR-04, H-1/M-3) -----------
 // The 9 registry packs, used verbatim by hook AND CI job. The on-demand full
@@ -302,7 +323,7 @@ export function resolveMode(env = process.env) {
 // Command construction (RF-PAR-05, H-1 priority: custom rules BEFORE packs)
 // ---------------------------------------------------------------------------
 
-/** Repo root as reported by git (docker mount + git commands run there). */
+/** Repo root as reported by git (Semgrep runs natively from there). */
 export function repoRoot() {
   const res = spawnSync('git', ['rev-parse', '--show-toplevel'], {
     encoding: 'utf8',
@@ -351,7 +372,7 @@ export function resolveBaseline(mode, root, env = process.env) {
 
 /** `.semgrep/rules` exists and has rules? Absent/empty must not fail (spec). */
 function hasCustomRules(root) {
-  const dir = path.join(root, '.semgrep', 'rules');
+  const dir = path.join(root, '.config', 'semgrep', 'rules');
   try {
     return fs
       .readdirSync(dir)
@@ -377,143 +398,14 @@ function hasCustomRules(root) {
 // container-root vs host-file ownership mismatches — the very same refusal.
 
 /** Log phrase for the normal case (no git-specific mounts needed). */
-export const GIT_STRATEGY_INSIDE = 'git dir: dentro del árbol';
-/** Log phrase when `git rev-parse` fails: no mounts, and the run will fail. */
-export const GIT_STRATEGY_UNAVAILABLE =
-  'git NO disponible (sin mounts: el scan fallará como herramienta rota)';
-
-/** Repo-root-relative path of the ephemeral config, lockstep with REPORT_PATH. */
-export const GIT_CONFIG_PATH = `${path.posix.dirname(REPORT_PATH)}/sast-gitconfig`;
-/** Same path as seen FROM THE CONTAINER (root is mounted at /src). */
-export const GIT_CONFIG_CONTAINER_PATH = `/src/${GIT_CONFIG_PATH}`;
-
-function gitRevParse(root, args) {
-  const res = spawnSync('git', ['rev-parse', ...args], {
-    cwd: root,
-    encoding: 'utf8',
-  });
-  if (res.status !== 0 || !res.stdout || !res.stdout.trim()) return null;
-  return res.stdout.trim();
-}
-
 /**
- * Resolve the git-dir / common-dir layout of `root` (spawnSync, cwd: root).
- * `insideRoot` decides the docker strategy; `strategy` is the human-readable
- * phrase printed on every run so a worktree skip can never be silent again.
+ * Argumentos del `semgrep scan` (sin el launcher). Reproducible: se imprime en
+ * cada corrida y el reporte CI lo referencia. Sin `=` en ningún flag (H-1/M-3).
  */
-export function resolveGitDirs(root) {
-  // Normalize to native separators: git emits C:/..., tests and callers compare
-  // against fs paths (C:...), and path.relative() already tolerates both.
-  const norm = (p) => (p ? path.resolve(root, p) : null);
-  const gitDir = norm(gitRevParse(root, ['--absolute-git-dir']));
-  let commonDir = gitRevParse(root, [
-    '--path-format=absolute',
-    '--git-common-dir',
-  ]);
-  if (commonDir === null) {
-    // git < 2.31 has no --path-format: the plain value is relative to cwd.
-    const raw = gitRevParse(root, ['rev-parse', '--git-common-dir']);
-    if (raw) commonDir = path.resolve(root, raw);
-  }
-  commonDir = norm(commonDir);
-  if (!commonDir) {
-    // Review L-4: distinguish "git indisponible" from "git dir dentro del árbol".
-    // Antes ambos casos devolvían la misma frase, así que un fallo de git dentro
-    // del contenedor no se podía atribuir desde el log.
-    return {
-      gitDir,
-      commonDir: null,
-      insideRoot: true,
-      strategy: GIT_STRATEGY_UNAVAILABLE,
-    };
-  }
-  const rel = path.relative(root, commonDir);
-  const insideRoot =
-    rel === '' ||
-    (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-  return {
-    gitDir,
-    commonDir,
-    insideRoot,
-    strategy: insideRoot
-      ? GIT_STRATEGY_INSIDE
-      : `compactado desde ${commonDir}`,
-  };
-}
-
-/**
- * Write the ephemeral `[safe]` global config for the container.
- * Scoped to the two mount points the container actually sees (`/src`, `/git`)
- * instead of a blanket `*` (review L-3): a global wildcard would also trust any
- * other path that ends up mounted by mistake.
- * Best-effort by contract (RF-SEC-05-style): a write failure is reported via
- * `ok: false` and NEVER changes the verdict — the caller warns and continues.
- */
-export function writeGitSafeConfig(root) {
-  const target = path.join(root, GIT_CONFIG_PATH);
-  try {
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(
-      target,
-      '[safe]\n\tdirectory = /src\n\tdirectory = /git\n'
-    );
-    return { ok: true, target, containerPath: GIT_CONFIG_CONTAINER_PATH };
-  } catch (err) {
-    return { ok: false, target, error: err.message };
-  }
-}
-
-/**
- * Build the `docker run ... semgrep scan ...` argument vector (no `=` form on
- * any flag). Reproducible snapshot of the effective command: printed on every
- * run and recorded in tasks.md (L-1).
- * `gitDirs` / `gitConfig` are optional (resolveGitDirs / writeGitSafeConfig);
- * when omitted the command is the pre-worktree one, unchanged.
- */
-export function buildScanArgs({
-  root,
-  baseline,
-  containerName,
-  gitDirs = null,
-  gitConfig = null,
-}) {
-  const args = [
-    'run',
-    '--rm',
-    '-v',
-    `${root}:/src`,
-    '-w',
-    '/src',
-    '--name',
-    containerName,
-  ];
-  // Linked worktree: the common dir lives outside the mounted root (defect B).
-  if (gitDirs && !gitDirs.insideRoot) {
-    // In a linked worktree HEAD lives in <common>/worktrees/<name>, so GIT_DIR
-    // must point THERE (not at the common dir): pointing at the common dir makes
-    // git read the main worktree's HEAD against /src and abort with exit 2.
-    const relGitDir = path.relative(gitDirs.commonDir, gitDirs.gitDir);
-    const containerGitDir = relGitDir
-      ? `/git/${relGitDir.split(path.sep).join('/')}`
-      : '/git';
-    args.push(
-      '-v',
-      `${gitDirs.commonDir.replace(/\\/g, '/')}:/git`,
-      '-e',
-      `GIT_DIR=${containerGitDir}`,
-      '-e',
-      'GIT_COMMON_DIR=/git',
-      '-e',
-      'GIT_WORK_TREE=/src'
-    );
-  }
-  // Ephemeral safe.directory config, in BOTH cases (ownership mismatch).
-  if (gitConfig && gitConfig.ok) {
-    args.push('-e', `GIT_CONFIG_GLOBAL=${gitConfig.containerPath}`);
-  }
-  args.push(SEMGREP_IMAGE, 'semgrep', 'scan', '--baseline-commit', baseline);
+export function buildScanArgs({ root, baseline }) {
+  const args = ['scan', '--baseline-commit', baseline];
   if (hasCustomRules(root)) {
-    args.push('--config', '.semgrep/rules'); // BEFORE the packs: local priority
+    args.push('--config', '.config/semgrep/rules'); // ANTES de los packs: prioridad local
   }
   for (const pack of PACKS) args.push('--config', pack);
   for (const exclusion of EXCLUSIONS) args.push('--exclude', exclusion);
@@ -562,7 +454,7 @@ export function diffTouchesScannedFiles(root, baseline) {
 // Exit-code contract + failure policy (RF-FAIL-01/02/03)
 // ---------------------------------------------------------------------------
 
-/** Semgrep/docker exit code -> classification. Never reports broken tool as finding. */
+/** Semgrep exit code -> classification. Never reports broken tool as finding. */
 export function classifyExitCode(code, timedOut = false) {
   if (timedOut) return 'tool-broken';
   if (code === 0) return 'clean';
@@ -629,168 +521,65 @@ export function writeReport(
 }
 
 // ---------------------------------------------------------------------------
-// Scan runner: docker + own timeout + orphan-container cleanup (design D15)
-// ---------------------------------------------------------------------------
-
-/**
- * Is the pinned Semgrep image present locally? DIAGNOSTIC ONLY (local mode):
- * its answer never changes the verdict. `true` / `false`, or `null` when the
- * answer is UNKNOWN (docker binary missing, daemon down, inspect error) — an
- * unknown answer must never be reported as "image absent" (that would blame
- * a pull that never happened).
- */
-export function probeImagePresent(
-  dockerBin = process.env.SAST_DOCKER_BIN || 'docker',
-  image = SEMGREP_IMAGE
+// Scan runner (change ci-mise-toolchain-parity, tareas 2.6/3.2): Semgrep nativo
+// vía Mise. Pre-flight: el binario responde y su versión coincide con el pin de
+// mise.toml; si no, es herramienta rota (la política de modo decide: fail-open
+// local, fail-closed CI). Timeout propio con SIGKILL del proceso.
+export function probeSemgrep(
+  launcher = semgrepLauncher(),
+  cwd = process.cwd()
 ) {
-  const res = spawnSync(dockerBin, ['image', 'inspect', image], {
+  const res = spawnSync(launcher.bin, [...launcher.prefix, '--version'], {
+    cwd,
     encoding: 'utf8',
-    timeout: 30 * 1000,
+    timeout: 60 * 1000,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  if (!res.error && res.status === 0) return true;
-  if (!res.error && /No such (image|object)/i.test(res.stderr || ''))
-    return false;
-  return null;
-}
-
-/**
- * Human-readable reason for a broken-tool verdict (RF-FAIL-01, task 2.8).
- * A scan killed by the own timeout MUST be reported as such: "exited with
- * code null" is opaque and hides the real cause from the triage.
- * Since 2026-10-23 the timeout reason names the STALL CLASS (fix B): a
- * healthy scan needs < 120 s on this repo (see LOCAL_TIMEOUT_MS), so hitting
- * the net means a stall — "image pull ate the budget" / "daemon was cold" /
- * "container produced no output" / "mid-scan under contention" are four
- * different problems with four different remediations, and the operator must
- * be able to tell "my machine is slow" from "the tool is broken".
- */
-export function describeToolFailure(result, timeoutMs) {
-  if (result.timedOut) {
-    const secs = Math.round(timeoutMs / 1000);
-    if (result.imagePresent === false)
-      return (
-        `scan timed out after ${secs}s while PULLING the Semgrep image ` +
-        `(${SEMGREP_IMAGE} was not present locally: the ~1.1 GB pull can exhaust the whole budget on its own)`
-      );
-    const stdoutBytes = (result.stdout || '').length;
-    const stderrBytes = (result.stderr || '').length;
-    if (stdoutBytes + stderrBytes === 0) {
-      const preflight =
-        result.preflightMs != null
-          ? `; docker info preflight took ${result.preflightMs} ms (warm daemon: <1 s)`
-          : '';
-      return (
-        `scan timed out after ${secs}s with NO output from the container ` +
-        `(stalled before Semgrep started: cold Docker Desktop or a hung registry fetch, NOT a slow scan${preflight})`
-      );
-    }
-    const lastStderrLine = (result.stderr || '')
-      .trim()
-      .split('\n')
-      .filter(Boolean)
-      .pop();
-    return (
-      `scan timed out after ${secs}s mid-scan (output produced, budget exhausted: slow machine / CPU contention) ` +
-      `[container output: ${stdoutBytes} stdout / ${stderrBytes} stderr bytes` +
-      (lastStderrLine
-        ? `; last stderr line: ${lastStderrLine.slice(0, 120)}]`
-        : ']')
-    );
+  if (res.error || res.status !== 0) {
+    const launchError = res.error
+      ? res.error.message
+      : `exit ${res.status}: ${(res.stderr || '').trim().split('\n').pop() || 'no output'}`;
+    return { ok: false, toolMissing: true, launchError, found: null };
   }
-  if (result.daemonDown && result.preflightTimedOut)
-    return (
-      `\`${result.dockerBin || 'docker'} info\` did not answer within 30s ` +
-      '(daemon still starting: Docker Desktop cold start)'
-    );
-  if (result.daemonDown)
-    return `Docker daemon is not reachable (\`${result.dockerBin || 'docker'} info\` failed)`;
-  if (result.launchError)
-    return `could not launch "${result.dockerBin || 'docker'}": ${result.launchError}`;
-  return `docker run exited with code ${result.code}`;
+  // Semgrep puede anteponer avisos (p. ej. "A new version is available"):
+  // se toma la primera versión semver de stdout, no la salida entera.
+  const semver = (res.stdout || '').match(/\d+\.\d+\.\d+/);
+  const found = semver ? semver[0] : (res.stdout || '').trim();
+  if (found !== SEMGREP_VERSION) {
+    return { ok: false, versionMismatch: true, found, launchError: null };
+  }
+  return { ok: true, found, launchError: null };
 }
 
-/**
- * Reason-specific remediation for the LOCAL fail-open verdict (2026-10-23
- * debt: one generic line hid why the gate contributed nothing, so a slow
- * machine and a broken tool were indistinguishable). Never changes the exit
- * code — display only.
- */
-function localRemediation(result) {
-  if (result.daemonDown && result.preflightTimedOut)
-    return 'Docker Desktop was still starting; wait until `docker info` answers and re-run `node scripts/sast-diff.mjs`.';
-  if (result.imagePresent === false)
-    return `pre-warm the image once (\`docker pull ${SEMGREP_IMAGE}\`) and re-run \`node scripts/sast-diff.mjs\`.`;
-  if (
-    result.timedOut &&
-    !(result.stdout || '').trim() &&
-    !(result.stderr || '').trim()
-  )
-    return 'the container stalled with no output (cold Docker Desktop or a hung registry fetch); re-run `node scripts/sast-diff.mjs` once to see whether it is transient.';
-  if (result.timedOut)
-    return 'the scan exceeded the budget mid-run (slow machine / CPU contention); re-run when idle, or measure the real cost with `SAST_TIMEOUT_MS=600000 node scripts/sast-diff.mjs`.';
-  return 'start Docker (or restore network access) to restore the local gate.';
-}
-
-function runDockerScan(args, timeoutMs, containerName) {
-  const dockerBin = process.env.SAST_DOCKER_BIN || 'docker';
-
-  // Pre-flight: a stopped/unreachable daemon must classify as broken tool on
-  // EVERY platform. `docker run` exits 125-127 on daemon connection failure on
-  // some platforms but 1 on others, and exit 1 MUST mean "finding" (RF-FAIL-01).
-  const probeStart = Date.now();
-  const probe = spawnSync(dockerBin, ['info'], {
-    encoding: 'utf8',
-    timeout: 30 * 1000,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const preflightMs = Date.now() - probeStart;
-  if (probe.error || probe.status !== 0) {
+function runNativeScan(launcher, args, timeoutMs, root) {
+  const probe = probeSemgrep(launcher, root);
+  const base = { bin: launcher.bin, timedOut: false, code: null, stdout: '' };
+  if (!probe.ok) {
     return Promise.resolve({
-      code: null,
-      stdout: '',
-      stderr: `${(probe.stderr || '').trim()}\nDocker daemon not reachable (\`${dockerBin} info\` exit ${probe.status}).`,
-      timedOut: false,
-      daemonDown: true,
-      // spawnSync surfaces ITS timeout as an ETIMEDOUT error: the daemon
-      // socket exists but the engine never answered within 30 s — a cold,
-      // waking Docker Desktop, NOT an absent daemon. Distinct triage reason
-      // (describeToolFailure), so a cold start is never reported as "Docker
-      // is not running".
-      preflightMs,
-      preflightTimedOut: Boolean(
-        probe.error &&
-        (probe.error.code === 'ETIMEDOUT' ||
-          /ETIMEDOUT/i.test(probe.error.message || ''))
-      ),
-      dockerBin,
-      launchError: probe.error ? probe.error.message : null,
+      ...base,
+      stderr:
+        probe.launchError ||
+        `found Semgrep ${probe.found}, pinned ${SEMGREP_VERSION}`,
+      toolMissing: Boolean(probe.toolMissing),
+      versionMismatch: Boolean(probe.versionMismatch),
+      found: probe.found ?? null,
+      launchError: probe.launchError ?? null,
     });
   }
 
   return new Promise((resolve) => {
-    const proc = spawn(dockerBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn(launcher.bin, [...launcher.prefix, ...args], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let stdout = '';
     let stderr = '';
-    // The timeout MUST be observable in the verdict: a scan killed by the
-    // timeout is a broken tool, not a finding, and the reason reported to the
-    // user has to say "timed out" instead of the opaque "exited with code
-    // null" (task 2.8).
+    // Timeout observable en el veredicto: un scan cortado por el presupuesto es
+    // herramienta rota, nunca un hallazgo.
     let timedOut = false;
-
     const timer = setTimeout(() => {
       timedOut = true;
       proc.kill('SIGKILL');
-      // Force-remove the named container: killing the docker CLI does NOT
-      // stop the container it started. Best-effort, never throws.
-      try {
-        spawnSync(dockerBin, ['rm', '-f', containerName], {
-          stdio: 'ignore',
-          timeout: 15 * 1000,
-        });
-      } catch {
-        /* cleanup is best-effort */
-      }
     }, timeoutMs);
 
     proc.stdout.on('data', (d) => {
@@ -802,32 +591,82 @@ function runDockerScan(args, timeoutMs, containerName) {
     proc.on('error', (err) => {
       clearTimeout(timer);
       resolve({
-        code: null,
+        ...base,
         stdout,
         stderr: `${stderr}\n${err.message}`,
         timedOut,
-        daemonDown: false,
-        preflightMs,
-        preflightTimedOut: false,
-        dockerBin,
+        toolMissing: false,
+        versionMismatch: false,
+        found: null,
         launchError: err.message,
       });
     });
     proc.on('close', (code) => {
       clearTimeout(timer);
       resolve({
+        ...base,
         code,
         stdout,
         stderr,
         timedOut,
-        daemonDown: false,
-        preflightMs,
-        preflightTimedOut: false,
-        dockerBin,
+        toolMissing: false,
+        versionMismatch: false,
+        found: null,
         launchError: null,
       });
     });
   });
+}
+
+export function describeToolFailure(result, timeoutMs) {
+  if (result.timedOut) {
+    const secs = Math.round(timeoutMs / 1000);
+    const stdoutBytes = (result.stdout || '').length;
+    const stderrBytes = (result.stderr || '').length;
+    if (stdoutBytes + stderrBytes === 0) {
+      return (
+        `scan timed out after ${secs}s with NO output ` +
+        '(stalled before Semgrep started: a hung rule-pack fetch or a cold Mise install, NOT a slow scan)'
+      );
+    }
+    const lastStderrLine = (result.stderr || '')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .pop();
+    return (
+      `scan timed out after ${secs}s mid-scan (output produced, budget exhausted: slow machine / CPU contention) ` +
+      `[output: ${stdoutBytes} stdout / ${stderrBytes} stderr bytes` +
+      (lastStderrLine
+        ? `; last stderr line: ${lastStderrLine.slice(0, 120)}]`
+        : ']')
+    );
+  }
+  if (result.versionMismatch)
+    return `Semgrep ${result.found} is installed but mise.toml pins ${SEMGREP_VERSION} (run \`mise install --locked\`)`;
+  if (result.toolMissing)
+    return `Semgrep is not available through Mise (${result.launchError || 'not installed'})`;
+  if (result.launchError)
+    return `could not launch "${result.bin}": ${result.launchError}`;
+  return `semgrep scan exited with code ${result.code}`;
+}
+
+/**
+ * Reason-specific remediation for the LOCAL fail-open verdict. Display only:
+ * never changes the exit code.
+ */
+function localRemediation(result) {
+  if (result.toolMissing || result.versionMismatch)
+    return 'install the pinned toolchain with `mise install --locked` (docs/learning/ci-cd/25-mise-toolchain.md) and re-run `node scripts/sast-diff.mjs`.';
+  if (
+    result.timedOut &&
+    !(result.stdout || '').trim() &&
+    !(result.stderr || '').trim()
+  )
+    return 'the scan stalled with no output (hung rule-pack fetch or cold start); re-run `node scripts/sast-diff.mjs` once to see whether it is transient.';
+  if (result.timedOut)
+    return 'the scan exceeded the budget mid-run (slow machine / CPU contention); re-run when idle, or measure the real cost with `SAST_TIMEOUT_MS=600000 node scripts/sast-diff.mjs`.';
+  return 'restore network access (the rule packs are fetched at scan time) and re-run `node scripts/sast-diff.mjs`.';
 }
 
 // ---------------------------------------------------------------------------
@@ -921,54 +760,18 @@ async function main() {
   }
 
   // -- Build + run ------------------------------------------------------------
-  const containerName = `sast-diff-${process.pid}`;
-  const gitDirs = resolveGitDirs(root);
-  const gitConfig = writeGitSafeConfig(root);
-  if (!gitConfig.ok) {
-    console.warn(
-      `⚠️  Ephemeral git config could NOT be written to ${GIT_CONFIG_PATH}: ${gitConfig.error}`
-    );
-    console.warn(
-      '   Continuing without it (best-effort): the container may refuse the repo on an ownership mismatch.'
-    );
-  }
-  const args = buildScanArgs({
-    root,
-    baseline,
-    containerName,
-    gitDirs,
-    gitConfig,
-  });
-  console.log(`   Command: docker ${args.join(' ')}`);
-  // Always print the git strategy so a worktree/ownership failure can never
-  // degrade to a silent fail-open without leaving a trace (defect B).
-  console.log(`   Git strategy in container: ${gitDirs.strategy}`);
-
-  // Local-only image pre-flight (diagnostic, never changes the verdict): a
-  // missing image makes `docker run` pull ~1.1 GB, and that pull alone can
-  // exhaust the local budget (root-cause candidate of the 300 s trips
-  // reported 2026-10-23). Surface it BEFORE the (possibly long) run so the
-  // operator can pre-warm. ci mode is untouched (H-1): CI pulls by design and
-  // this probe must not alter the enforcement path.
-  const imagePresent = mode === 'local' ? probeImagePresent() : null;
+  // Semgrep corre NATIVO vía Mise (change ci-mise-toolchain-parity): sin
+  // contenedor ni imagen. La versión y el binario salen de mise.toml/mise.lock.
+  const launcher = semgrepLauncher();
+  const args = buildScanArgs({ root, baseline });
   console.log(
-    `   Semgrep image cache: ${
-      imagePresent === true
-        ? 'present'
-        : imagePresent === false
-          ? 'ABSENT (docker run will pull ~1.1 GB first)'
-          : 'unknown (probe unavailable)'
-    }`
+    `   Command: ${launcher.bin} ${[...launcher.prefix, ...args].join(' ')}`
   );
-  if (imagePresent === false) {
-    console.warn(
-      `⚠️  The pinned image ${SEMGREP_IMAGE} is NOT present locally: the pull alone may exhaust the ${Math.round(timeoutMs / 1000)}s budget before the scan starts.`
-    );
-    console.warn(`   Pre-warm (recommended): docker pull ${SEMGREP_IMAGE}`);
-  }
+  console.log(
+    `   Runtime: native via Mise (Semgrep ${SEMGREP_VERSION}, pinned in mise.toml / mise.lock)`
+  );
 
-  const result = await runDockerScan(args, timeoutMs, containerName);
-  result.imagePresent = imagePresent; // consumed by describeToolFailure/localRemediation
+  const result = await runNativeScan(launcher, args, timeoutMs, root);
   const classification = classifyExitCode(result.code, result.timedOut);
 
   // -- Report first (ci mode, ALWAYS - the artifact needs its input) ----------

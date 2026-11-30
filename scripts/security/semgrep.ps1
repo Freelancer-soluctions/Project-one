@@ -21,17 +21,21 @@ $Version  = if ($Match) { $Match.Matches[0].Groups[1].Value } else { $null }
 # Falla ruidosa si la versión no se pudo resolver: un tag vacío
 # (`semgrep/semgrep:`) oculta el bug y arrastra el scan entero.
 if (-not $Version) {
-  Write-Error "Could not read `"pipx:semgrep`" pin from $MiseToml - refusing to run docker with an empty image tag."
+  Write-Error "Could not read `"pipx:semgrep`" pin from $MiseToml - refusing to run semgrep with an empty version."
   exit 1
 }
 Write-Host "   Semgrep version: $Version (single source: mise.toml)" -ForegroundColor DarkGray
 
+# Semgrep corre NATIVO vía Mise (change ci-mise-toolchain-parity): sin Docker.
+# `mise exec` usa el binario de mise.lock; se comprueba que coincide con el pin.
+$Installed = (mise exec -- semgrep --version 2>$null | Select-String -Pattern '\d+\.\d+\.\d+' | Select-Object -First 1)
+$InstalledVersion = if ($Installed) { $Installed.Matches[0].Value } else { $null }
+if ($InstalledVersion -ne $Version) {
+  Write-Error "Semgrep instalado ($InstalledVersion) no coincide con el pin de mise.toml ($Version). Ejecuta: mise install --locked"
+  exit 1
+}
 
-docker run --rm `
-  -v "${PWD}:/src" `
-  -w /src `
-  semgrep/semgrep:$Version `
-  semgrep scan `
+mise exec -- semgrep scan `
     --config="r/javascript.browser.security.open-redirect.js-open-redirect" `
     --config="r/javascript.browser.security.open-redirect-from-function.js-open-redirect-from-function" `
     --config="r/javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage" `

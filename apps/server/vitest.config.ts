@@ -1,7 +1,7 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import sharedConfig from '../../vitest.shared.js';
+import sharedConfig from '../../config/vitest/vitest.shared.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

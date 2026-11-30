@@ -88,7 +88,7 @@ jobs:
             workflows:
               - '.github/workflows/**'
               - '.github/dependabot.yml'
-              - '.yamllint.yml'
+              - '.config/.yamllint.yml'
             # Manifiestos que el lockfile raíz debe resolver (task 1.2 del
             # change `sca-lockfile-compliance`): un cambio aquí sin cambio en
             # `lockfile` falla el guard del job `lockfile-audit`.
@@ -122,8 +122,8 @@ jobs:
               # que el cambio afecta a TODOS los tests (schema/migraciones,
               # configs globales de Vite/Vitest, setup files y tsconfig raíz).
               - 'tsconfig.json'
-              - 'vitest.shared.js'
-              - 'vitest.sequencer.js'
+              - 'config/vitest/vitest.shared.js'
+              - 'config/vitest/vitest.sequencer.js'
               - 'apps/client/vite*'
               - 'apps/client/vitest*'
               - 'apps/server/vitest*'
@@ -1740,7 +1740,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
-          mise exec -- gitleaks git --log-opts="--no-merges --first-parent ${BASE_SHA}^..${HEAD_SHA}" --redact --verbose
+          mise exec -- gitleaks git --log-opts="--no-merges --first-parent ${BASE_SHA}^..${HEAD_SHA}" --redact --verbose --config .config/.gitleaks.toml --gitleaks-ignore-path .config
         shell: bash
       - name: Scan for secrets (licensed action - optional)
         # gitleaks-action v3 escanea pull requests: en `merge_group` no existe el
@@ -2140,7 +2140,7 @@ jobs:
       - name: Run Checkov IaC scan (SARIF)
         id: checkov-sarif
         run: |
-          mise exec -- checkov -d . --config-file .checkov.yml --framework dockerfile terraform kubernetes --output sarif --output-file-path checkov-out || true
+          mise exec -- checkov -d . --config-file .config/.checkov.yml --framework dockerfile terraform kubernetes --output sarif --output-file-path checkov-out || true
           test -s checkov-out/results_sarif.sarif || { echo 'checkov SARIF vacío'; exit 1; }
           mv checkov-out/results_sarif.sarif checkov-report.sarif
           jq -e . checkov-report.sarif > /dev/null || { echo 'checkov SARIF no parseable'; exit 1; }
@@ -2209,7 +2209,7 @@ jobs:
       - name: Run Hadolint Containerfile lint (SARIF)
         id: hadolint-sarif
         run: |
-          mise exec -- hadolint --config .hadolint.yaml --format sarif apps/server/Dockerfile > hadolint.sarif || true
+          mise exec -- hadolint --config .config/.hadolint.yaml --format sarif apps/server/Dockerfile > hadolint.sarif || true
           test -s hadolint.sarif || { echo 'hadolint.sarif vacio'; exit 1; }
           jq -e . hadolint.sarif > /dev/null || { echo 'hadolint.sarif no parseable'; exit 1; }
         shell: bash
@@ -3139,7 +3139,7 @@ jobs:
           echo "$RUNNER_TEMP/yamllint-venv/bin" >> "$GITHUB_PATH"
         shell: bash
       - name: yamllint (workflows + dependabot)
-        run: yamllint -c .yamllint.yml -f parsable .github/workflows/*.yml .github/dependabot.yml
+        run: yamllint -c .config/.yamllint.yml -f parsable .github/workflows/*.yml .github/dependabot.yml
         shell: bash
       - name: Cache mise downloads-cas
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -4017,7 +4017,7 @@ jobs:
           iac=false
           if has '(^|/)Dockerfile[^/]*$|\.dockerfile$|\.tf(vars)?$|(^|/)(k8s|kubernetes|helm|terraform|infra)/'; then iac=true; fi
           containerfile=false
-          if has '^apps/server/Dockerfile$|^\.hadolint\.yaml$'; then containerfile=true; fi
+          if has '^apps/server/Dockerfile$|^\.config/\.hadolint\.yaml$'; then containerfile=true; fi
           workflows=false
           if has '^\.github/workflows/[^/]+\.ya?ml$|^\.github/actionlint\.ya?ml$|^\.github/actionlint-sarif\.tmpl$|^\.github/zizmor\.yml$'; then workflows=true; fi
           typosquat=false

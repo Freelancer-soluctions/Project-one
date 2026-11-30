@@ -106,6 +106,22 @@ if [ "$SIGNATURE_GATE" -eq 1 ]; then
   echo "✅ Commit signatures verified."
 fi
 
+# --- Toolchain version check (change ci-mise-toolchain-parity, tarea 3.4) ---
+# Local: si falta alguna herramienta pineada en mise.toml, aviso visible
+# (fail-open). CI: el job toolchain-verify es fail-closed.
+if ! command -v mise >/dev/null 2>&1; then
+  echo "⚠️  mise not installed — toolchain version check skipped (install: https://mise.jdx.dev)."
+else
+  missing_tools="$(mise ls --current --missing 2>/dev/null || true)"
+  if [ -n "$missing_tools" ]; then
+    echo "⚠️  Herramientas pineadas sin instalar (fail-open local; CI bloquea):"
+    echo "$missing_tools"
+    echo "   Run: mise install --locked"
+  else
+    echo "✅ Toolchain pinned and installed (mise ls --current --missing)."
+  fi
+fi
+
 # --- Typecheck + import boundaries (shift-left, change
 # `ci-quality-gates-blocking-hardening` P0.3) ---------------------------
 # Mismos gates que el CI (`client-typecheck`/`server-typecheck` y

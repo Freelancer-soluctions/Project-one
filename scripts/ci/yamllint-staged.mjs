@@ -25,7 +25,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // El binario puede ser `yamllint` (venv/PATH) o `yamllint.exe` (pip en Windows);
 // spawnSync ya resuelve PATHEXT vía CreateProcess, así que se usa el nombre base.
 const BINARY = 'yamllint';
-const CONFIG = join(repoRoot, '.yamllint.yml');
+const CONFIG = join(repoRoot, '.config', '.yamllint.yml');
 
 // lint-staged pasa los archivos staged como argumentos; sin archivos no hay nada
 // que validar (p. ej. si el patrón no seleccionó ninguno).

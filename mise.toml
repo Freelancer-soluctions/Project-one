@@ -30,5 +30,5 @@ locked_require_checksum = true
 enable_backends = ["core", "aqua", "pipx"]
 # .nvmrc sigue siendo el SSOT del runtime Node; mise no lo lee como
 # idiomatic file (node ya está declarado arriba por paridad).
-# .tool-versions se excluye vía .miserc.toml (ignored_config_paths).
+# .tool-versions eliminado en la tarea 7.5 (Mise es el único SSOT).
 legacy_version_file = false

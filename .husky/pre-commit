@@ -9,13 +9,17 @@ echo "🔍 Running pre-commit checks..."
 echo "🔧 Running lint-staged..."
 NODE_OPTIONS="--max-old-space-size=4096" npm exec lint-staged -- --concurrent=false || { echo "❌ lint-staged failed"; exit 1; }
 
+# Herramientas vía Mise (change ci-mise-toolchain-parity, tarea 3.1): `mise which`
+# indica si la herramienta pineada está instalada; si no, fail-open local con aviso.
+mise_has() { command -v mise >/dev/null 2>&1 && mise which "$1" >/dev/null 2>&1; }
+
 # 2. Secret detection staged-only
 echo "🔐 Starting secret detection (staged content only)..."
-if ! command -v gitleaks > /dev/null 2>&1; then
-  echo "⚠️  gitleaks binary not found in PATH — NO secret scan ran for this commit."
-  echo "   Fail-open policy: the commit proceeds (tooling problem, not a finding)."
+if ! mise_has gitleaks; then
+  echo "⚠️  gitleaks not installed via mise — NO secret scan ran for this commit."
+  echo "   Fail-open policy: the commit proceeds (tooling problem, not a finding). Run: mise install --locked"
 else
-  SECRETS_OUT=$(npm run security:secrets 2>&1) && SECRETS_EXIT=0 || SECRETS_EXIT=$?
+  SECRETS_OUT=$(mise exec -- npm run security:secrets 2>&1) && SECRETS_EXIT=0 || SECRETS_EXIT=$?
   if [ "$SECRETS_EXIT" -eq 0 ]; then
     echo "✅ Staged secret scan passed."
   elif [ "$SECRETS_EXIT" -eq 1 ]; then
@@ -28,18 +32,31 @@ else
   fi
 fi
 
-# 3. CI-parity layers: blocking when the tool is available, fail-open if missing.
+# 3. CI-parity layers (change ci-mise-toolchain-parity, tareas 3.1/3.3):
+# las herramientas se resuelven vía `mise exec` con el pin de mise.lock.
+# Fail-open SOLO para herramientas opcionales en local (no instaladas o fuera
+# de plataforma): el aviso es visible. En CI el mismo gate es fail-closed
+# (job toolchain-verify + jobs con `mise install --locked`).
 echo "🧱 Checkov IaC..."
-if command -v checkov >/dev/null 2>&1; then checkov -d . --config-file .checkov.yml; else echo "⚠️  checkov not installed — skipping"; fi
+# Mise's pipx shim points at core python 3.13 on Windows, but checkov's venv
+# is 3.12 (mise.toml pins python = "3.12" for pipx:checkov). Use the venv
+# interpreter directly so the scan actually runs (shifting-left, task 3.1).
+_checkov_py="$(mise where pipx:checkov 2>/dev/null)/.mise-uv/.venv/Scripts/python.exe"
+_checkov_bin="$(mise where pipx:checkov 2>/dev/null)/bin/checkov"
+if [ -x "$_checkov_py" ] && [ -f "$_checkov_bin" ]; then
+  "$_checkov_py" "$_checkov_bin" -d . --config-file .config/.checkov.yml
+else
+  echo "⚠️  checkov not installed via mise — skipping (fail-open local; CI bloquea)"
+fi
 
 echo "🐳 Hadolint Containerfile..."
-if command -v hadolint >/dev/null 2>&1; then hadolint -c .hadolint.yaml --failure-threshold warning apps/server/Dockerfile; else echo "⚠️  hadolint not installed — skipping"; fi
+if mise_has hadolint; then mise exec -- hadolint -c .config/.hadolint.yaml --failure-threshold warning apps/server/Dockerfile; else echo "⚠️  hadolint not installed via mise — skipping (fail-open local; CI bloquea)"; fi
 
 echo "🔧 ActionLint workflows..."
-if command -v actionlint >/dev/null 2>&1; then actionlint -config-file .github/actionlint.yaml; else echo "⚠️  actionlint not installed — skipping"; fi
+if mise_has actionlint; then mise exec -- actionlint -config-file .github/actionlint.yaml; else echo "⚠️  actionlint not installed via mise — skipping (fail-open local; CI bloquea)"; fi
 
 echo "🛡️ Zizmor workflows..."
-if command -v zizmor >/dev/null 2>&1; then zizmor -c .github/zizmor.yml .github/workflows/; else echo "⚠️  zizmor not installed — skipping"; fi
+if mise_has zizmor; then mise exec -- zizmor -c .github/zizmor.yml .github/workflows/; else echo "⚠️  zizmor not installed via mise — skipping (fail-open local; CI bloquea)"; fi
 
 echo "📦 Root manifest hygiene..."
 node scripts/check-root-manifest.mjs

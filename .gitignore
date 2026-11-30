@@ -73,6 +73,16 @@ opencode copy.jsonc
 # OpenCode runtime audit logs (output-contracts plugin)
 .opencode/logs/
 
+# Accidental tool/version artifact directory (created by `--version` flag misuse)
+--version/
+
+# Mutation testing temp
+.stryker-tmp/
+
+# Test result directories
+test-results/
+.vitest-reports/
+
 # Test output artifacts
 test-results/
 # ESLint cache (`--cache-location .cache/eslint/` en los scripts de workspace)
