@@ -1824,3 +1824,18 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
 - Client (`apps/client`): statements 84%, branches 49%, functions 63%, lines 85% (Jul 2026)
 - Server (`apps/server`): statements 39%, branches 18%, functions 7%, lines 39% (Jul 2026)
 - Nota: thresholds configurados en cambio `ci-test-integration`; deben ser ≤ baselines.
+
+## 15. Compresión (gzip/brotli) — delegación al CDN (change `ci-build-compression-verify`)
+
+- **nginx no comprime**: `apps/server/nginx.conf` no declara `gzip`; la imagen base `nginx:alpine` sirve los assets sin `Content-Encoding`. La compresión se delega al CDN (CloudFront).
+- **Smoke test (`frontend-headers-smoke`)**: verifica que nginx sirve los assets **sin** `Content-Encoding` incluso con `Accept-Encoding: gzip`, confirmando que nginx no comprime.
+- **Configuración requerida en CloudFront** (manual/periódica hasta tener IaC):
+  - Habilitar compresión automática (gzip + brotli) en la distribución.
+  - Comportamiento por defecto: `Compress objects automatically` = Yes.
+  - `Accept-Encoding` debe estar en la cache policy (o forwarded) para que el CDN sirva la variante correcta.
+- **Checklist de verificación manual del CDN**:
+  - [ ] `curl -sI -H "Accept-Encoding: gzip,br" https://<cdn-host>/assets/<asset>.js` devuelve `Content-Encoding: gzip` (o `br`).
+  - [ ] Sin `Accept-Encoding`, la respuesta no incluye `Content-Encoding`.
+  - [ ] `Vary: Accept-Encoding` presente en la respuesta.
+  - [ ] Tamaño transferido < tamaño del asset sin comprimir.
+- **No-goals**: no se precomprime en el build; no se cambia `nginx.conf`.

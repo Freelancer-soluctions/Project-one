@@ -166,13 +166,35 @@ jobs:
       - name: Build client
         run: npm run build --workspace=apps/client
 
+      # nginx.conf (montado como default.conf) declara el bloque 443 con
+      # certificados en /etc/nginx/ssl y un upstream `api:3000`. Sin esto nginx
+      # aborta al cargar la config (cannot load certificate / host not found in
+      # upstream). Aquí: certificado autofirmado efímero y `api` -> loopback.
+      # Solo se verifican assets y index.html; /api y /socket.io no se llaman.
       - name: Start nginx with repo config
         run: |
-          docker run -d --name nginx-smoke -p 8080:80             -v "$PWD/apps/server/nginx.conf:/etc/nginx/conf.d/default.conf:ro"             -v "$PWD/apps/client/dist:/usr/share/nginx/html:ro"             nginx:alpine
+          set -euo pipefail
+          TLS_DIR="$RUNNER_TEMP/nginx-tls"
+          mkdir -p "$TLS_DIR"
+          openssl req -x509 -nodes -days 1 -newkey rsa:2048 \
+            -subj "/CN=localhost" \
+            -keyout "$TLS_DIR/nginx.key" -out "$TLS_DIR/nginx.crt"
+          docker run -d --name nginx-smoke -p 8443:443 \
+            --add-host api:127.0.0.1 \
+            -v "$PWD/apps/server/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$TLS_DIR:/etc/nginx/ssl:ro" \
+            -v "$PWD/apps/client/dist:/usr/share/nginx/html:ro" \
+            nginx:alpine
           for i in $(seq 1 30); do
-            curl -sf http://localhost:8080/ >/dev/null && break
+            if curl -skf https://localhost:8443/ >/dev/null; then
+              echo "nginx listo"
+              exit 0
+            fi
             sleep 1
           done
+          echo "::error::nginx no responde tras 30s"
+          docker logs nginx-smoke
+          exit 1
 
       - name: Verify Cache-Control headers
         run: |
@@ -180,15 +202,23 @@ jobs:
           ASSET=$(ls apps/client/dist/assets/*.js | head -1 | xargs -n1 basename)
           echo "Asset: $ASSET"
 
-          HEADERS=$(curl -sI "http://localhost:8080/assets/$ASSET")
+          HEADERS=$(curl -skI -H "Accept-Encoding: gzip" "https://localhost:8443/assets/$ASSET")
           echo "$HEADERS"
           echo "$HEADERS" | grep -iq "Cache-Control:.*immutable" || { echo "::error::asset sin Cache-Control immutable"; exit 1; }
 
-          HEADERS=$(curl -sI "http://localhost:8080/index.html")
+          # nginx no comprime (gzip deshabilitado): ni con Accept-Encoding: gzip
+          # debe aparecer Content-Encoding. Compresión delegada al CDN.
+          # Ver change ci-build-compression-verify.
+          if echo "$HEADERS" | grep -iq "Content-Encoding:"; then
+            echo "::error::nginx sirve Content-Encoding (debe delegarse al CDN)"
+            exit 1
+          fi
+
+          HEADERS=$(curl -skI "https://localhost:8443/index.html")
           echo "$HEADERS"
           echo "$HEADERS" | grep -iq "Cache-Control:.*no-cache" || { echo "::error::index.html sin Cache-Control no-cache"; exit 1; }
 
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/assets/${ASSET}.map")
+          STATUS=$(curl -sk -o /dev/null -w "%{http_code}" "https://localhost:8443/assets/${ASSET}.map")
           echo "map status: $STATUS"
           [ "$STATUS" = "404" ] || { echo "::error::.map no devuelve 404 (got $STATUS)"; exit 1; }
 
@@ -288,8 +318,12 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
+          # Caché Docker (anti cache-poisoning, igual que "Sin cache npm"): la
+          # LECTURA (cache-from) sigue activa en PRs; la ESCRITURA (cache-to) solo
+          # en push/merge queue. Un PR (incluidos forks) no escribe capas que luego
+          # consuma un run de main.
           cache-from: type=gha,scope=server-image
-          cache-to: type=gha,mode=max,scope=server-image
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=server-image' || '' }}
 
       # Atestación SOLO en push a main: la atestación vincula el commit
       # que aterrizó en main, no el commit efímero de la merge queue

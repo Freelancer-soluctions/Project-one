@@ -618,6 +618,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # Semgrep corre NATIVO vía Mise (change ci-mise-toolchain-parity): sin
+      # Docker. El script resuelve `mise exec -- semgrep` con el pin de
+      # mise.toml/mise.lock y comprueba que la versión instalada coincide.
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+      - name: Setup Mise toolchain (locked)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          cache: false # el cache interno cubre installs; D4 exige downloads-cas
+          install_args: --locked
       - name: Run diff-scoped Semgrep scan (shared script)
         env:
           # Baseline = pull-request base commit (design D13). El hook local usa
@@ -1999,6 +2012,34 @@ jobs:
             echo "::error::Un manifiesto (package.json) cambió sin actualizar package-lock.json. Ejecuta 'npm install --package-lock-only' y commitea el lockfile."
             exit 1
           fi
+
+      # change ci-build-registry-integrity: todas las URLs `resolved` del lockfile
+      # deben apuntar a registry.npmjs.org (o ser paths de workspace / git+ / file:).
+      - name: Verify registry integrity of resolved URLs
+        run: |
+          set -euo pipefail
+          node - <<'NODEJS'
+          const fs = require('fs');
+          const lock = JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const bad = [];
+          function check(obj) {
+            if (!obj || typeof obj !== 'object') return;
+            if (typeof obj.resolved === 'string') {
+              const r = obj.resolved;
+              if (/^https?:\/\//.test(r) && !r.startsWith('https://registry.npmjs.org/')) {
+                bad.push(r);
+              }
+            }
+            for (const k of Object.keys(obj)) check(obj[k]);
+          }
+          check(lock);
+          if (bad.length) {
+            console.error('::error::URLs resolved fuera de registry.npmjs.org:');
+            for (const b of [...new Set(bad)]) console.error('  ' + b);
+            process.exit(1);
+          }
+          console.log('Registry integrity OK.');
+          NODEJS
 
       - name: Audit resolved lockfile (npm audit)
         id: audit-json
@@ -3774,6 +3815,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs:
+      - toolchain-verify
       - verify-signatures
       - commit-lint
       # `pr-title-lint`/`pr-body-lint` NO pueden aparecer aquí: viven en
