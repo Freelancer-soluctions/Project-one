@@ -288,8 +288,12 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
+          # Caché Docker (anti cache-poisoning, igual que "Sin cache npm"): la
+          # LECTURA (cache-from) sigue activa en PRs; la ESCRITURA (cache-to) solo
+          # en push/merge queue. Un PR (incluidos forks) no escribe capas que luego
+          # consuma un run de main.
           cache-from: type=gha,scope=server-image
-          cache-to: type=gha,mode=max,scope=server-image
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=server-image' || '' }}
 
       # Atestación SOLO en push a main: la atestación vincula el commit
       # que aterrizó en main, no el commit efímero de la merge queue
