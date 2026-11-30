@@ -1,8 +1,12 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023"],
-    "types": ["node"],
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "esModuleInterop": true,
@@ -29,6 +33,7 @@
     "sourceMap": true,
     "composite": true,
     "incremental": true,
-    "noEmitOnError": true
+    "noEmitOnError": true,
+    "__driftTest": true
   }
 }
