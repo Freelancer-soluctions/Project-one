@@ -185,7 +185,7 @@ jobs:
             -v "$TLS_DIR:/etc/nginx/ssl:ro" \
             -v "$PWD/apps/client/dist:/usr/share/nginx/html:ro" \
             nginx:alpine
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -skf https://localhost:8443/ >/dev/null; then
               echo "nginx listo"
               exit 0
