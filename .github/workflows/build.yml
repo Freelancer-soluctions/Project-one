@@ -199,7 +199,7 @@ jobs:
       - name: Verify Cache-Control headers
         run: |
           set -e
-          ASSET=$(ls apps/client/dist/assets/*.js | head -1 | xargs -n1 basename)
+          ASSET=$(find apps/client/dist/assets -maxdepth 1 -name '*.js' -printf '%f\n' | sort | head -1)
           echo "Asset: $ASSET"
 
           HEADERS=$(curl -skI -H "Accept-Encoding: gzip" "https://localhost:8443/assets/$ASSET")
