@@ -282,7 +282,7 @@ exports[`ProductsDatatable - UI snapshot > renders each column header with its f
     role="button"
     tabindex="0"
   >
-    Created by
+    Min Order Qty (MOQ)
     <svg
       class="inline-block"
       fill="none"
@@ -321,7 +321,7 @@ exports[`ProductsDatatable - UI snapshot > renders each column header with its f
     role="button"
     tabindex="0"
   >
-    Updated by
+    Lead Time (days)
     <svg
       class="inline-block"
       fill="none"
@@ -352,6 +352,123 @@ exports[`ProductsDatatable - UI snapshot > renders each column header with its f
 `;
 
 exports[`ProductsDatatable - UI snapshot > renders each column header with its filter > column header 10 with sort and filter 1`] = `
+<th
+  class="h-10 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-3 border"
+>
+  <div
+    class="cursor-pointer select-none text-center"
+    role="button"
+    tabindex="0"
+  >
+    Tax Rate (%)
+    <svg
+      class="inline-block"
+      fill="none"
+      height="15"
+      viewBox="0 0 15 15"
+      width="15"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        clip-rule="evenodd"
+        d="M4.93179 5.43179C4.75605 5.60753 4.75605 5.89245 4.93179 6.06819C5.10753 6.24392 5.39245 6.24392 5.56819 6.06819L7.49999 4.13638L9.43179 6.06819C9.60753 6.24392 9.89245 6.24392 10.0682 6.06819C10.2439 5.89245 10.2439 5.60753 10.0682 5.43179L7.81819 3.18179C7.73379 3.0974 7.61933 3.04999 7.49999 3.04999C7.38064 3.04999 7.26618 3.0974 7.18179 3.18179L4.93179 5.43179ZM10.0682 9.56819C10.2439 9.39245 10.2439 9.10753 10.0682 8.93179C9.89245 8.75606 9.60753 8.75606 9.43179 8.93179L7.49999 10.8636L5.56819 8.93179C5.39245 8.75606 5.10753 8.75606 4.93179 8.93179C4.75605 9.10753 4.75605 9.39245 4.93179 9.56819L7.18179 11.8182C7.35753 11.9939 7.64245 11.9939 7.81819 11.8182L10.0682 9.56819Z"
+        fill="currentColor"
+        fill-rule="evenodd"
+      />
+    </svg>
+  </div>
+  <div
+    class="pt-2 "
+  >
+    <input
+      class="flex h-9 border-input bg-transparent px-3 py-1 text-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 w-full border rounded shadow"
+      placeholder="Search..."
+      type="text"
+      value=""
+    />
+  </div>
+</th>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each column header with its filter > column header 11 with sort and filter 1`] = `
+<th
+  class="h-10 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-3 border"
+>
+  <div
+    class="cursor-pointer select-none text-center"
+    role="button"
+    tabindex="0"
+  >
+    Created by
+    <svg
+      class="inline-block"
+      fill="none"
+      height="15"
+      viewBox="0 0 15 15"
+      width="15"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        clip-rule="evenodd"
+        d="M4.93179 5.43179C4.75605 5.60753 4.75605 5.89245 4.93179 6.06819C5.10753 6.24392 5.39245 6.24392 5.56819 6.06819L7.49999 4.13638L9.43179 6.06819C9.60753 6.24392 9.89245 6.24392 10.0682 6.06819C10.2439 5.89245 10.2439 5.60753 10.0682 5.43179L7.81819 3.18179C7.73379 3.0974 7.61933 3.04999 7.49999 3.04999C7.38064 3.04999 7.26618 3.0974 7.18179 3.18179L4.93179 5.43179ZM10.0682 9.56819C10.2439 9.39245 10.2439 9.10753 10.0682 8.93179C9.89245 8.75606 9.60753 8.75606 9.43179 8.93179L7.49999 10.8636L5.56819 8.93179C5.39245 8.75606 5.10753 8.75606 4.93179 8.93179C4.75605 9.10753 4.75605 9.39245 4.93179 9.56819L7.18179 11.8182C7.35753 11.9939 7.64245 11.9939 7.81819 11.8182L10.0682 9.56819Z"
+        fill="currentColor"
+        fill-rule="evenodd"
+      />
+    </svg>
+  </div>
+  <div
+    class="pt-2 "
+  >
+    <input
+      class="flex h-9 border-input bg-transparent px-3 py-1 text-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 w-full border rounded shadow"
+      placeholder="Search..."
+      type="text"
+      value=""
+    />
+  </div>
+</th>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each column header with its filter > column header 12 with sort and filter 1`] = `
+<th
+  class="h-10 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-3 border"
+>
+  <div
+    class="cursor-pointer select-none text-center"
+    role="button"
+    tabindex="0"
+  >
+    Updated by
+    <svg
+      class="inline-block"
+      fill="none"
+      height="15"
+      viewBox="0 0 15 15"
+      width="15"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        clip-rule="evenodd"
+        d="M4.93179 5.43179C4.75605 5.60753 4.75605 5.89245 4.93179 6.06819C5.10753 6.24392 5.39245 6.24392 5.56819 6.06819L7.49999 4.13638L9.43179 6.06819C9.60753 6.24392 9.89245 6.24392 10.0682 6.06819C10.2439 5.89245 10.2439 5.60753 10.0682 5.43179L7.81819 3.18179C7.73379 3.0974 7.61933 3.04999 7.49999 3.04999C7.38064 3.04999 7.26618 3.0974 7.18179 3.18179L4.93179 5.43179ZM10.0682 9.56819C10.2439 9.39245 10.2439 9.10753 10.0682 8.93179C9.89245 8.75606 9.60753 8.75606 9.43179 8.93179L7.49999 10.8636L5.56819 8.93179C5.39245 8.75606 5.10753 8.75606 4.93179 8.93179C4.75605 9.10753 4.75605 9.39245 4.93179 9.56819L7.18179 11.8182C7.35753 11.9939 7.64245 11.9939 7.81819 11.8182L10.0682 9.56819Z"
+        fill="currentColor"
+        fill-rule="evenodd"
+      />
+    </svg>
+  </div>
+  <div
+    class="pt-2 "
+  >
+    <input
+      class="flex h-9 border-input bg-transparent px-3 py-1 text-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 w-full border rounded shadow"
+      placeholder="Search..."
+      type="text"
+      value=""
+    />
+  </div>
+</th>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each column header with its filter > column header 13 with sort and filter 1`] = `
 <th
   class="h-10 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-3 border"
 >
@@ -488,13 +605,33 @@ exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
-  >
-    OLIVER OPS
-  </div>
+  />
 </td>
 `;
 
 exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 1 cell 9 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  />
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 1 cell 10 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  />
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 1 cell 11 1`] = `
 <td
   class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
 >
@@ -507,7 +644,20 @@ exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fix
 </td>
 `;
 
-exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 1 cell 10 1`] = `
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 1 cell 12 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  >
+    OLIVER OPS
+  </div>
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 1 cell 13 1`] = `
 <td
   class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
 >
@@ -618,9 +768,7 @@ exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
-  >
-    IVY INSPECTOR
-  </div>
+  />
 </td>
 `;
 
@@ -636,6 +784,41 @@ exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fix
 `;
 
 exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 2 cell 10 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  />
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 2 cell 11 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  >
+    IVY INSPECTOR
+  </div>
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 2 cell 12 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  />
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 2 cell 13 1`] = `
 <td
   class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
 >
@@ -744,13 +927,46 @@ exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
+  />
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 3 cell 9 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  />
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 3 cell 10 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
+  />
+</td>
+`;
+
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 3 cell 11 1`] = `
+<td
+  class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
+>
+  <div
+    class="truncate"
+    data-state="closed"
   >
     OLIVER OPS
   </div>
 </td>
 `;
 
-exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 3 cell 9 1`] = `
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 3 cell 12 1`] = `
 <td
   class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
 >
@@ -763,7 +979,7 @@ exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fix
 </td>
 `;
 
-exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 3 cell 10 1`] = `
+exports[`ProductsDatatable - UI snapshot > renders each frozen fixture row > fixture row 3 cell 13 1`] = `
 <td
   class="align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] p-2 text-center border cursor-pointer select-none"
 >
