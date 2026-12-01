@@ -68,7 +68,7 @@ export const accrueMonthly = async (
         FOR UPDATE
       `;
       if (locked[0]) {
-        balance = { ...balance, ...locked[0] };
+        balance = { ...balance, ...locked[0] } as typeof balance;
       }
     }
     const current = balance ? Number(balance.accrued) : 0;
