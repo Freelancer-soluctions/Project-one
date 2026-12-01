@@ -81,7 +81,7 @@
     "depcruise": "depcruise apps/client/src apps/server/src e2e/tests --config .config/.dependency-cruiser.cjs",
     "depcruise:client": "depcruise apps/client/src --config .config/.dependency-cruiser.cjs",
     "depcruise:server": "depcruise apps/server/src --config .config/.dependency-cruiser.cjs",
-    "depcruise:ci": "npm run depcruise -- --output-type err --ignore-known",
+    "depcruise:ci": "npm run depcruise -- --output-type err --ignore-known=.config/.dependency-cruiser-known-violations.json",
     "depcruise:report": "npm run depcruise -- --output-type err-html -f reports/dependency-cruiser.html --ignore-known",
     "depcruise:baseline": "depcruise apps/client/src apps/server/src e2e/tests --config .config/.dependency-cruiser.cjs --baseline .config/.dependency-cruiser-known-violations.json --baseline-mode shrink-only",
     "type-check": "tsc --noEmit -p apps/server",
