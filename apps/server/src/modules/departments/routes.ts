@@ -31,6 +31,8 @@ router.use(verifyToken);
  *     tags:
  *       - Departments
  *     summary: Get all departments with optional filters
+ *     description: Returns a paginated list of departments filtered by code, name, or active status.
+ *     operationId: getDepartments
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -88,6 +90,8 @@ router.get(
  *     tags:
  *       - Departments
  *     summary: Create a new department
+ *     description: Creates a department with a unique code.
+ *     operationId: createDepartment
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -142,6 +146,8 @@ router.post(
  *     tags:
  *       - Departments
  *     summary: Partially update a department by ID
+ *     description: Updates one or more editable fields of a department.
+ *     operationId: updateDepartment
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -210,6 +216,8 @@ router.patch(
  *     tags:
  *       - Departments
  *     summary: Delete a department by ID
+ *     description: Deletes a department that is not assigned to any employee.
+ *     operationId: deleteDepartment
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -262,6 +270,8 @@ router.delete(
  *     tags:
  *       - Departments
  *     summary: All departments as id/name pairs for select inputs (not paginated)
+ *     description: Returns every department, including inactive rows, for employee select inputs.
+ *     operationId: getDepartmentOptions
  *     security:
  *       - bearerAuth: []
  *     responses:

@@ -31,6 +31,8 @@ router.use(verifyToken);
  *     tags:
  *       - Positions
  *     summary: Get all positions with optional filters
+ *     description: Returns a paginated list of positions filtered by code, name, or active status.
+ *     operationId: getPositions
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -88,6 +90,8 @@ router.get(
  *     tags:
  *       - Positions
  *     summary: Create a new position
+ *     description: Creates a position with a unique code.
+ *     operationId: createPosition
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -142,6 +146,8 @@ router.post(
  *     tags:
  *       - Positions
  *     summary: Partially update a position by ID
+ *     description: Updates one or more editable fields of a position.
+ *     operationId: updatePosition
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -210,6 +216,8 @@ router.patch(
  *     tags:
  *       - Positions
  *     summary: Delete a position by ID
+ *     description: Deletes a position that is not assigned to any employee.
+ *     operationId: deletePosition
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -262,6 +270,8 @@ router.delete(
  *     tags:
  *       - Positions
  *     summary: All positions as id/name pairs for select inputs (not paginated)
+ *     description: Returns every position, including inactive rows, for employee select inputs.
+ *     operationId: getPositionOptions
  *     security:
  *       - bearerAuth: []
  *     responses:
