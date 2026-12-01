@@ -11,6 +11,6 @@
 
 ## 2. Verificación
 
-- [ ] 2.1 Ejecutar un PR de prueba que introduzca `npm install` en un `run:` y confirmar que `toolchain-verify` falla
-- [ ] 2.2 Confirmar en un PR no relacionado que `Prebuild Governance Complete` sigue en éxito
+- [x] 2.1 Ejecutar un PR de prueba que introduzca `npm install` en un `run:` y confirmar que `toolchain-verify` falla
+- [x] 2.2 Confirmar en un PR no relacionado que `Prebuild Governance Complete` sigue en éxito
 - [x] 2.3 Ejecutar `openspec validate ci-build-tool-integrity` y confirmar que pasa

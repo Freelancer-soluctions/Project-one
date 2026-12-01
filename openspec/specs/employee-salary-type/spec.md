@@ -22,7 +22,7 @@ The system SHALL store a `salaryType` (`MONTHLY`, `HOURLY`, `PER_PROJECT`) on ev
 
 ### Requirement: Payroll computation
 
-The system SHALL compute `totalPayment` server-side from `baseSalary`, `extraHours`, `deductions`, and `salaryType`; a client-supplied `totalPayment` is ignored. Formula: MONTHLY → baseSalary + extraHours - deductions; HOURLY → baseSalary × extraHours - deductions; PER_PROJECT → baseSalary - deductions. `extraHours` is required for HOURLY.
+The system SHALL compute `totalPayment` server-side from `baseSalary`, `extraHours`, `deductions`, and `salaryType`; a client-supplied `totalPayment` is ignored. Formula: MONTHLY → baseSalary + extraHours - deductions; HOURLY → baseSalary × extraHours - deductions; PER_PROJECT → baseSalary - deductions. `extraHours` is required for HOURLY. Totals are rounded to two decimals and clamped to a minimum of `0`.
 
 #### Scenario: hourly (RN-ST-003)
 
