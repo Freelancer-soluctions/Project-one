@@ -6,6 +6,10 @@ export const roles = {
 
 export type RoleName = (typeof roles)[keyof typeof roles];
 
+export const USER_STATUS_CODE = {
+  ACTIVE: 'C01',
+} as const;
+
 export const ROLESCODES = {
   ADMIN: 'C01',
   USER: 'C02',

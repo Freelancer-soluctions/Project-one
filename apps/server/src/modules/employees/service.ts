@@ -14,7 +14,9 @@ import {
   getActiveUserStatus as getActiveUserStatusDao,
   linkEmployeeUser as linkEmployeeUserDao,
   unlinkEmployeeUser as unlinkEmployeeUserDao,
-  createEmployeeUserAccount as createEmployeeUserAccountDao,
+  createEmployeeUserAccountAndLink as createEmployeeUserAccountAndLinkDao,
+  getUnlinkedUsers as getUnlinkedUsersDao,
+  getAssignableRoles as getAssignableRolesDao,
 } from './dao.js';
 import type {
   CreateEmployeeInput,
@@ -29,6 +31,7 @@ import type {
 import { getSafePagination } from '../../utils/pagination/pagination.js';
 import { encryptPassword } from '../../utils/bcrypt/encrypt.js';
 import ClientError from '../../utils/responses&Errors/errors.js';
+import { ROLESCODES } from '../../utils/constants/enums.js';
 
 /**
  * Ensures every referenced catalog id exists (spec RN-EC-005: invalid
@@ -164,12 +167,18 @@ export const deleteEmployeeById = async (
  * @returns {Promise<Object>} The employee linked to the user.
  * @throws {ClientError} 404 when the user has no linked employee.
  */
-export const getEmployeeMe = async (userId: number): Promise<Employee> => {
+export const getEmployeeMe = async (
+  userId: number
+): Promise<Omit<Employee, 'salary' | 'dni' | 'dni_hash'>> => {
   const employee = await getEmployeeByUserIdDao(userId);
   if (!employee) {
     throw new ClientError('No employee linked to the authenticated user', 404);
   }
-  return employee;
+  const safe = { ...employee };
+  delete (safe as Partial<Employee>).salary;
+  delete (safe as Partial<Employee>).dni;
+  delete (safe as Partial<Employee>).dni_hash;
+  return safe as Omit<Employee, 'salary' | 'dni' | 'dni_hash'>;
 };
 
 /**
@@ -199,7 +208,15 @@ export const linkEmployeeUser = async (
     throw new ClientError('Employee already has a different linked user', 409);
   }
 
-  const updated = await linkEmployeeUserDao(employeeId, data.userId);
+  let updated: Employee;
+  try {
+    updated = await linkEmployeeUserDao(employeeId, data.userId);
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'P2002') {
+      throw new ClientError('User is already linked to another employee', 409);
+    }
+    throw error;
+  }
   return { ...updated, user };
 };
 
@@ -236,7 +253,8 @@ export const unlinkEmployeeUser = async (
 export const createEmployeeUserAccount = async (
   employeeId: number,
   data: CreateEmployeeAccountInput,
-  createdBy: number
+  createdBy: number,
+  actorRoleCode?: string
 ): Promise<{ id: number; name: string; email: string }> => {
   const employee = await getEmployeeByIdDao(employeeId);
   if (!employee) throw new ClientError('Employee not found', 404);
@@ -249,27 +267,47 @@ export const createEmployeeUserAccount = async (
 
   const role = await getRoleByIdDao(data.roleId);
   if (!role) throw new ClientError('Role not found', 400);
+  if (role.code === ROLESCODES.ADMIN && actorRoleCode !== ROLESCODES.ADMIN) {
+    throw new ClientError('Only an ADMIN can assign the ADMIN role', 403);
+  }
 
   const activeStatus = await getActiveUserStatusDao();
   if (!activeStatus) throw new ClientError('Active user status not found', 400);
 
-  const user = await createEmployeeUserAccountDao({
-    name: `${employee.name} ${employee.lastName}`.trim(),
-    email: employee.email,
-    password: await encryptPassword(data.password),
-    // `birthday` es NOT NULL en `users` y el empleado no lo guarda.
-    birthday: employee.startDate,
-    roleId: role.id,
-    statusId: activeStatus.id,
-    socialSecurity: employee.dni,
-    startDate: employee.startDate,
-    state: '',
-    telephone: employee.phone ?? '',
-    zipcode: '',
-    document: employee.dni,
-    lastUpdatedBy: createdBy,
-  });
+  let user: { id: number; name: string; email: string };
+  try {
+    user = await createEmployeeUserAccountAndLinkDao(employeeId, {
+      name: `${employee.name} ${employee.lastName}`.trim(),
+      email: employee.email,
+      password: await encryptPassword(data.password),
+      birthday: employee.startDate,
+      roleId: role.id,
+      statusId: activeStatus.id,
+      socialSecurity: employee.dni,
+      startDate: employee.startDate,
+      state: '',
+      telephone: employee.phone ?? '',
+      zipcode: '',
+      document: employee.dni,
+      lastUpdatedBy: createdBy,
+    });
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'P2002') {
+      throw new ClientError('Email already in use', 409);
+    }
+    throw error;
+  }
 
-  await linkEmployeeUserDao(employeeId, user.id);
   return user;
+};
+
+export const getEmployeeAccountOptions = async (
+  actorRoleCode: string
+): Promise<{
+  users: Array<{ id: number; name: string; email: string; roleCode: string }>;
+  roles: Array<{ id: number; code: string; description: string }>;
+}> => {
+  const users = await getUnlinkedUsersDao();
+  const roles = await getAssignableRolesDao(actorRoleCode === ROLESCODES.ADMIN);
+  return { users, roles };
 };

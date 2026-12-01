@@ -108,6 +108,9 @@ afterAll(async () => {
     await prisma.employees.deleteMany({ where: { id: { in: employeeIds } } });
   }
   if (createdUserIds.length) {
+    await prisma.userPermits.deleteMany({
+      where: { userId: { in: createdUserIds } },
+    });
     await prisma.users.deleteMany({ where: { id: { in: createdUserIds } } });
   }
   if (positionId) {
@@ -322,6 +325,112 @@ describe('employee-user-linkage', () => {
     expect(forbiddenAccount.status).toBe(403);
 
     const unauthenticated = await request(app).get('/api/v1/employees/me');
+    expect(unauthenticated.status).toBe(401);
+  });
+
+  it('does not leak encrypted employee fields through /me (RN-EU-005)', async () => {
+    const employeeId = await createEmployee(`eu-me-safe-${suffix}@example.com`);
+
+    await request(app)
+      .post(`/api/v1/employees/${employeeId}/link`)
+      .set(adminAuth)
+      .send({ userId });
+
+    const me = await request(app).get('/api/v1/employees/me').set(userAuth);
+
+    expect(me.status).toBe(200);
+    expect(me.body.data.id).toBe(employeeId);
+    expect(me.body.data.salary).toBeUndefined();
+    expect(me.body.data.dni).toBeUndefined();
+    expect(me.body.data.dni_hash).toBeUndefined();
+    expect(me.body.data.socialSecurity).toBeUndefined();
+    expect(me.body.data.document).toBeUndefined();
+
+    await request(app)
+      .delete(`/api/v1/employees/${employeeId}/link`)
+      .set(adminAuth);
+  });
+
+  it('rejects ADMIN role assignment by a non-admin caller (RN-EU-012)', async () => {
+    const adminRole = await prisma.roles.findUnique({
+      where: { code: 'C01' },
+    });
+    const managerRole = await prisma.roles.findUnique({
+      where: { code: 'C03' },
+    });
+    const permission = await prisma.permissions.findUnique({
+      where: { code: 'canLinkEmployeeUser' },
+    });
+    if (!adminRole || !managerRole || !permission) {
+      throw new Error('Faltan roles/permiso sembrados');
+    }
+
+    const manager = await prisma.users.create({
+      data: {
+        name: 'Manager Account',
+        email: `eu-manager-account-${suffix}@example.com`,
+        password: 'x',
+        birthday: new Date('1990-01-01'),
+        roleId: managerRole.id,
+        statusId: 1,
+        socialSecurity: '1',
+        startDate: new Date('2020-01-01'),
+        state: '',
+        telephone: '',
+        zipcode: '',
+        lastUpdatedBy: adminId,
+      },
+    });
+    createdUserIds.push(manager.id);
+    const grant = await prisma.userPermits.create({
+      data: { userId: manager.id, permissionId: permission.id },
+    });
+
+    const employeeId = await createEmployee(
+      `eu-admin-role-${suffix}@example.com`
+    );
+    const managerAuth = authAs(tokenFor(manager.id));
+
+    const forbidden = await request(app)
+      .post(`/api/v1/employees/${employeeId}/create-account`)
+      .set(managerAuth)
+      .send({ password: 'Str0ngPass!123', roleId: adminRole.id });
+
+    expect(forbidden.status).toBe(403);
+
+    const storedUser = await prisma.users.findUnique({
+      where: { email: `eu-admin-role-${suffix}@example.com` },
+    });
+    expect(storedUser).toBeNull();
+
+    await prisma.userPermits.delete({ where: { id: grant.id } });
+    await request(app)
+      .delete(`/api/v1/employees/${employeeId}/link`)
+      .set(adminAuth);
+  });
+
+  it('returns account options for authorized callers', async () => {
+    const authorized = await request(app)
+      .get('/api/v1/employees/account-options')
+      .set(adminAuth);
+
+    expect(authorized.status).toBe(200);
+    expect(Array.isArray(authorized.body.data.users)).toBe(true);
+    expect(Array.isArray(authorized.body.data.roles)).toBe(true);
+    expect(
+      authorized.body.data.users.every(
+        (user: { password?: string }) => user.password === undefined
+      )
+    ).toBe(true);
+
+    const forbidden = await request(app)
+      .get('/api/v1/employees/account-options')
+      .set(userAuth);
+    expect(forbidden.status).toBe(403);
+
+    const unauthenticated = await request(app).get(
+      '/api/v1/employees/account-options'
+    );
     expect(unauthenticated.status).toBe(401);
   });
 });

@@ -1661,23 +1661,65 @@ components:
       type: object
     Permission:
       properties:
+        approvedAt:
+          description: Date and time when the permission was approved/rejected
+          example: 2024-03-25T10:00:00Z
+          format: date-time
+          type: string
+        approvedBy:
+          description: ID of the user who approved the permission (asignado por el servidor)
+          example: 2
+          readOnly: true
+          type: integer
+        approver:
+          $ref: "#/components/schemas/ResponseGetUser"
+        comments:
+          description: Comentarios del aprobador
+          example: Aprobado
+          maxLength: 1000
+          type: string
+        createdOn:
+          description: Creation date and time
+          example: 2024-03-25T09:00:00Z
+          format: date-time
+          type: string
         employee:
           $ref: "#/components/schemas/Employee"
         employeeId:
+          description: The ID of the employee requesting permission
           example: 1
           type: integer
         endDate:
+          description: End date of the permission
           example: 2024-08-15T00:00:00Z
           format: date-time
           type: string
         id:
+          description: The permission ID
           example: 1
           type: integer
+        paid:
+          default: true
+          description: false = permiso sin goce; se descuenta de la nómina
+          example: true
+          type: boolean
+        reason:
+          description: Reason for requesting permission
+          example: Medical appointment
+          type: string
+        rejectedBy:
+          description: ID of the user who rejected the permission (asignado por el servidor)
+          example: null
+          nullable: true
+          readOnly: true
+          type: integer
         startDate:
+          description: Start date of the permission
           example: 2024-08-01T00:00:00Z
           format: date-time
           type: string
         status:
+          description: Current status of the permission
           enum:
             - PENDING
             - APPROVED
@@ -1686,6 +1728,54 @@ components:
           example: PENDING
           type: string
         type:
+          description: The type of permission
+          enum:
+            - SICK
+            - PERSONAL
+            - MATERNITY
+            - PATERNITY
+            - OTHER
+          example: SICK
+          type: string
+        updatedOn:
+          description: Last update date and time
+          example: 2024-03-25T10:00:00Z
+          format: date-time
+          type: string
+      required:
+        - employeeId
+        - type
+        - startDate
+        - endDate
+        - reason
+      type: object
+    PermissionFilters:
+      properties:
+        employeeId:
+          description: Filter by employee ID
+          example: 1
+          type: integer
+        fromDate:
+          description: Filter by start date (inclusive)
+          example: 2024-03-01
+          format: date
+          type: string
+        status:
+          description: Filter by permission status
+          enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+            - CANCELLED
+          example: PENDING
+          type: string
+        toDate:
+          description: Filter by end date (inclusive)
+          example: 2024-03-31
+          format: date
+          type: string
+        type:
+          description: Filter by permission type
           enum:
             - SICK
             - PERSONAL
@@ -2300,6 +2390,84 @@ components:
         salary:
           example: "2500.50"
           maxLength: 128
+          type: string
+        startDate:
+          example: 2020-01-01T00:00:00Z
+          format: date-time
+          type: string
+        updatedBy:
+          example: null
+          nullable: true
+          type: integer
+        updatedOn:
+          example: null
+          format: date-time
+          nullable: true
+          type: string
+        userEmployeeCreatedName:
+          example: Admin
+          nullable: true
+          type: string
+        userEmployeeUpdatedName:
+          example: null
+          nullable: true
+          type: string
+        userId:
+          example: 3
+          nullable: true
+          type: integer
+      type: object
+    ResponseGetEmployeeSelf:
+      properties:
+        address:
+          example: null
+          maxLength: 120
+          nullable: true
+          type: string
+        createdBy:
+          example: 1
+          type: integer
+        createdOn:
+          example: 2024-03-15T10:30:00Z
+          format: date-time
+          type: string
+        departmentId:
+          example: 1
+          type: integer
+        email:
+          example: ana.perez@example.com
+          format: email
+          type: string
+        id:
+          example: 1
+          type: integer
+        lastName:
+          example: P�rez
+          maxLength: 100
+          type: string
+        linkedUserName:
+          example: Ana P�rez
+          nullable: true
+          type: string
+        name:
+          example: Ana
+          maxLength: 100
+          type: string
+        phone:
+          example: null
+          maxLength: 15
+          nullable: true
+          type: string
+        positionId:
+          example: 1
+          type: integer
+        salaryType:
+          default: MONTHLY
+          enum:
+            - MONTHLY
+            - HOURLY
+            - PER_PROJECT
+          example: MONTHLY
           type: string
         startDate:
           example: 2020-01-01T00:00:00Z
@@ -4898,6 +5066,9 @@ paths:
         - Clients
   /api/v1/departments:
     get:
+      description: Returns a paginated list of departments filtered by code, name, or
+        active status.
+      operationId: getDepartments
       parameters:
         - description: Filtros opcionales para buscar departamentos.
           in: query
@@ -4941,6 +5112,8 @@ paths:
       tags:
         - Departments
     post:
+      description: Creates a department with a unique code.
+      operationId: createDepartment
       requestBody:
         content:
           application/json:
@@ -4982,6 +5155,9 @@ paths:
         - Departments
   /api/v1/departments/options:
     get:
+      description: Returns every department, including inactive rows, for employee
+        select inputs.
+      operationId: getDepartmentOptions
       responses:
         "200":
           content:
@@ -5017,6 +5193,8 @@ paths:
         - Departments
   /api/v1/departments/{id}:
     delete:
+      description: Deletes a department that is not assigned to any employee.
+      operationId: deleteDepartment
       parameters:
         - description: Department ID
           in: path
@@ -5055,6 +5233,8 @@ paths:
       tags:
         - Departments
     patch:
+      description: Updates one or more editable fields of a department.
+      operationId: updateDepartment
       parameters:
         - description: Department ID
           in: path
@@ -5194,6 +5374,60 @@ paths:
       summary: Create a new employee
       tags:
         - Employees
+  /api/v1/employees/account-options:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    properties:
+                      roles:
+                        items:
+                          properties:
+                            code:
+                              example: C02
+                              type: string
+                            description:
+                              example: user
+                              type: string
+                            id:
+                              example: 2
+                              type: integer
+                          type: object
+                        type: array
+                      users:
+                        items:
+                          $ref: "#/components/schemas/ResponseEmployeeLinkedUser"
+                        type: array
+                    type: object
+                  error:
+                    example: false
+                    type: boolean
+                  statusCode:
+                    example: 200
+                    type: integer
+                type: object
+          description: Account options
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing canLinkEmployeeUser
+      security:
+        - bearerAuth: []
+      summary: Get unlinked users and assignable roles for account creation
+      tags:
+        - Employees
   /api/v1/employees/me:
     get:
       description: Self-service (RN-EU-005/6). Solo requiere autenticación; 404 si el
@@ -5205,7 +5439,7 @@ paths:
               schema:
                 properties:
                   data:
-                    $ref: "#/components/schemas/Employee"
+                    $ref: "#/components/schemas/ResponseGetEmployeeSelf"
                   error:
                     example: false
                     type: boolean
@@ -6823,6 +7057,9 @@ paths:
         - Permissions
   /api/v1/positions:
     get:
+      description: Returns a paginated list of positions filtered by code, name, or
+        active status.
+      operationId: getPositions
       parameters:
         - description: Filtros opcionales para buscar puestos.
           in: query
@@ -6866,6 +7103,8 @@ paths:
       tags:
         - Positions
     post:
+      description: Creates a position with a unique code.
+      operationId: createPosition
       requestBody:
         content:
           application/json:
@@ -6907,6 +7146,9 @@ paths:
         - Positions
   /api/v1/positions/options:
     get:
+      description: Returns every position, including inactive rows, for employee
+        select inputs.
+      operationId: getPositionOptions
       responses:
         "200":
           content:
@@ -6942,6 +7184,8 @@ paths:
         - Positions
   /api/v1/positions/{id}:
     delete:
+      description: Deletes a position that is not assigned to any employee.
+      operationId: deletePosition
       parameters:
         - description: Position ID
           in: path
@@ -6980,6 +7224,8 @@ paths:
       tags:
         - Positions
     patch:
+      description: Updates one or more editable fields of a position.
+      operationId: updatePosition
       parameters:
         - description: Position ID
           in: path

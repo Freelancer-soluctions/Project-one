@@ -5,6 +5,7 @@ import {
   updateEmployeeById as updateEmployeeByIdService,
   deleteEmployeeById as deleteEmployeeByIdService,
   getEmployeeMe as getEmployeeMeService,
+  getEmployeeAccountOptions as getEmployeeAccountOptionsService,
   linkEmployeeUser as linkEmployeeUserService,
   unlinkEmployeeUser as unlinkEmployeeUserService,
   createEmployeeUserAccount as createEmployeeUserAccountService,
@@ -134,6 +135,15 @@ export const getEmployeeMe = handleCatchErrorAsync(async (req, res) => {
   globalResponse(res, 200, employee);
 });
 
+export const getEmployeeAccountOptions = handleCatchErrorAsync(
+  async (req, res) => {
+    const options = await getEmployeeAccountOptionsService(
+      req.userRole as string
+    );
+    globalResponse(res, 200, options);
+  }
+);
+
 /**
  * Link an employee to an existing user account.
  *
@@ -187,7 +197,8 @@ export const createEmployeeUserAccount = handleCatchErrorAsync(
     const user = await createEmployeeUserAccountService(
       Number(req.params['id']),
       body,
-      req.userId as number
+      req.userId as number,
+      req.userRole as string
     );
     globalResponse(res, 201, user);
   }

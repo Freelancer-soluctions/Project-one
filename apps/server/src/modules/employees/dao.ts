@@ -1,9 +1,9 @@
 import { prisma, Prisma } from '../../config/db.js';
 import { hashValue } from '../../common/crypto/index.js';
 import { decryptResults } from '../../utils/prisma/prisma-query.js';
+import { USER_STATUS_CODE } from '../../utils/constants/enums.js';
 import { escapeLike } from '../../utils/sql/escapeLike.js';
 import type {
-  CreateEmployeeAccountData,
   CreateEmployeeData,
   Employee,
   EmployeeDaoFilters,
@@ -343,7 +343,7 @@ export const getActiveUserStatus = async (): Promise<{
   id: number;
 } | null> => {
   return prisma.userStatus.findUnique({
-    where: { code: 'C01' },
+    where: { code: USER_STATUS_CODE.ACTIVE },
     select: { id: true },
   });
 };
@@ -377,37 +377,6 @@ export const unlinkEmployeeUser = async (
   return prisma.employees.update({
     where: { id: employeeId },
     data: { userId: null },
-  });
-};
-
-/**
- * Create the user account for an employee (password already hashed).
- * The response never selects `password`.
- *
- * @param {Object} data - User fields derived from the employee.
- * @returns {Promise<Object>} Created user without the password.
- */
-export const createEmployeeUserAccount = async (
-  data: CreateEmployeeAccountData
-): Promise<{ id: number; name: string; email: string }> => {
-  return prisma.users.create({
-    data: {
-      name: data.name,
-      email: data.email,
-      password: data.password,
-      birthday: data.birthday,
-      roleId: data.roleId,
-      statusId: data.statusId,
-      socialSecurity: data.socialSecurity,
-      startDate: data.startDate,
-      state: data.state,
-      telephone: data.telephone,
-      zipcode: data.zipcode,
-      document: data.document,
-      lastUpdatedBy: data.lastUpdatedBy,
-      lastUpdatedOn: new Date(),
-    },
-    select: { id: true, name: true, email: true },
   });
 };
 

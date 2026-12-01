@@ -152,6 +152,28 @@
  *         userId: { type: integer, nullable: true, example: 3 }
  *         linkedUserName: { type: string, nullable: true, example: "Ana PÃ©rez" }
  *
+ *     ResponseGetEmployeeSelf:
+ *       type: object
+ *       properties:
+ *         id: { type: integer, example: 1 }
+ *         name: { type: string, maxLength: 100, example: "Ana" }
+ *         lastName: { type: string, maxLength: 100, example: "Pérez" }
+ *         phone: { type: string, maxLength: 15, nullable: true, example: null }
+ *         email: { type: string, format: email, example: "ana.perez@example.com" }
+ *         address: { type: string, maxLength: 120, nullable: true, example: null }
+ *         startDate: { type: string, format: date-time, example: "2020-01-01T00:00:00Z" }
+ *         positionId: { type: integer, example: 1 }
+ *         departmentId: { type: integer, example: 1 }
+ *         salaryType: { type: string, enum: [MONTHLY, HOURLY, PER_PROJECT], default: MONTHLY, example: MONTHLY }
+ *         createdBy: { type: integer, example: 1 }
+ *         createdOn: { type: string, format: date-time, example: "2024-03-15T10:30:00Z" }
+ *         updatedBy: { type: integer, nullable: true, example: null }
+ *         updatedOn: { type: string, format: date-time, nullable: true, example: null }
+ *         userEmployeeCreatedName: { type: string, nullable: true, example: "Admin" }
+ *         userEmployeeUpdatedName: { type: string, nullable: true, example: null }
+ *         userId: { type: integer, nullable: true, example: 3 }
+ *         linkedUserName: { type: string, nullable: true, example: "Ana Pérez" }
+ *
  *     ResponseEmployeeLinkedUser:
  *       type: object
  *       properties:

@@ -78,6 +78,12 @@ const employeeEndpoints = (builder) => ({
     query: () => ({ url: `/employees/me` }),
     providesTags: ['Employees'],
   }),
+
+  /** Usuarios no vinculados y roles asignables para crear/vincular cuenta. */
+  getEmployeeAccountOptions: builder.query({
+    query: () => ({ url: `/employees/account-options` }),
+    providesTags: ['Employees'],
+  }),
 });
 
 /**
@@ -203,6 +209,7 @@ export const {
   useCreateEmployeeUserAccountMutation,
   useLazyGetEmployeeMeQuery,
   useGetEmployeeMeQuery,
+  useGetEmployeeAccountOptionsQuery,
 } = employeesApi;
 
 export default employeesApi;

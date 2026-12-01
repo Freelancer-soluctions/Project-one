@@ -49,11 +49,8 @@ import {
   useUnlinkEmployeeUserMutation,
   useCreateEmployeeUserAccountMutation,
   useLinkEmployeeUserMutation,
+  useGetEmployeeAccountOptionsQuery,
 } from '../api/employeesApi';
-import {
-  useGetAllUsersRolQuery,
-  useLazyGetAllUsersQuery,
-} from '@/modules/users/api/usersApi';
 import { LuUsersRound } from 'react-icons/lu';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
 
@@ -248,10 +245,8 @@ AccountFeedback.propTypes = {
 };
 
 /** Create-account fields: password + role (validated by EmployeeAccountSchema). */
-function EmployeeAccountForm({ form }) {
+function EmployeeAccountForm({ form, roles = [] }) {
   const { t } = useTranslation();
-  const { data: rolesData } = useGetAllUsersRolQuery();
-  const roles = rolesData?.data ?? [];
 
   return (
     <div className="grid grid-cols-2 gap-4 pt-3">
@@ -309,6 +304,7 @@ function EmployeeAccountForm({ form }) {
 
 EmployeeAccountForm.propTypes = {
   form: PropTypes.object.isRequired,
+  roles: PropTypes.array,
 };
 
 /** Pick an existing user account to link (users loaded on demand). */
@@ -398,9 +394,10 @@ function useEmployeeAccountActions({ employeeId, selectedRow, t }) {
     useLinkEmployeeUserMutation();
   const [createEmployeeUserAccount, { isLoading: isCreating }] =
     useCreateEmployeeUserAccountMutation();
-  const [loadUsers, { data: usersData, isFetching: usersLoading }] =
-    useLazyGetAllUsersQuery();
-  const users = usersData?.data?.dataList ?? [];
+  const { data: accountOptionsData, isFetching: usersLoading } =
+    useGetEmployeeAccountOptionsQuery();
+  const users = accountOptionsData?.data?.users ?? [];
+  const roles = accountOptionsData?.data?.roles ?? [];
   const busy = isUnlinking || isCreating || isLinking;
 
   const run = (action, successText) =>
@@ -435,7 +432,6 @@ function useEmployeeAccountActions({ employeeId, selectedRow, t }) {
     }, t('account_created'));
 
   const toggleLink = () => {
-    if (!showLink) loadUsers({ page: 1, limit: 100 });
     setShowLink((value) => !value);
   };
 
@@ -450,6 +446,7 @@ function useEmployeeAccountActions({ employeeId, selectedRow, t }) {
     selectedUserId,
     setSelectedUserId,
     users,
+    roles,
     usersLoading,
     busy,
     handleUnlink,
@@ -527,7 +524,7 @@ function EmployeeAccountPanel({ employeeId, selectedRow }) {
       {!isLinked && showCreate && (
         <Form {...accountForm}>
           <div>
-            <EmployeeAccountForm form={accountForm} />
+            <EmployeeAccountForm form={accountForm} roles={state.roles} />
             <Button
               type="button"
               className="mt-3"
@@ -553,6 +550,19 @@ EmployeeAccountPanel.propTypes = {
   selectedRow: PropTypes.object.isRequired,
 };
 
+/**
+ * Keeps the employee's current catalog visible even when the options request
+ * fails. The list endpoint already returns the catalog name on each row.
+ */
+const withCurrentCatalogItem = (items, currentValue, currentName) => {
+  if (currentValue == null || !currentName) return items;
+
+  const exists = items.some((item) => String(item.id) === String(currentValue));
+  return exists
+    ? items
+    : [{ id: currentValue, name: currentName, active: true }, ...items];
+};
+
 /** Catalog select (position/department): stores the catalog id as a number. */
 function EmployeeCatalogSelectField({
   control,
@@ -560,41 +570,52 @@ function EmployeeCatalogSelectField({
   labelKey,
   placeholderKey,
   items,
+  currentName,
 }) {
   const { t } = useTranslation();
   return (
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel htmlFor={name}>{t(labelKey)}*</FormLabel>
-          <Select
-            onValueChange={(value) => field.onChange(Number(value))}
-            value={field.value != null ? String(field.value) : ''}
-          >
-            <FormControl>
-              <SelectTrigger
-                id={name}
-                className={cn(
-                  'w-full',
-                  field.value == null && 'text-muted-foreground'
+      render={({ field }) => {
+        const availableItems = withCurrentCatalogItem(
+          items,
+          field.value,
+          currentName
+        );
+
+        return (
+          <FormItem>
+            <FormLabel htmlFor={name}>{t(labelKey)}*</FormLabel>
+            <Select
+              onValueChange={(value) => field.onChange(Number(value))}
+              value={field.value != null ? String(field.value) : ''}
+            >
+              <FormControl>
+                <SelectTrigger
+                  id={name}
+                  className={cn(
+                    'w-full',
+                    field.value == null && 'text-muted-foreground'
+                  )}
+                >
+                  <SelectValue placeholder={t(placeholderKey)} />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {selectableCatalogItems(availableItems, field.value).map(
+                  (item) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      {item.name}
+                    </SelectItem>
+                  )
                 )}
-              >
-                <SelectValue placeholder={t(placeholderKey)} />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {selectableCatalogItems(items, field.value).map((item) => (
-                <SelectItem key={item.id} value={String(item.id)}>
-                  {item.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      )}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        );
+      }}
     />
   );
 }
@@ -605,6 +626,7 @@ EmployeeCatalogSelectField.propTypes = {
   labelKey: PropTypes.string.isRequired,
   placeholderKey: PropTypes.string.isRequired,
   items: PropTypes.array.isRequired,
+  currentName: PropTypes.string,
 };
 
 /** Start date picker (dates before 1900 disabled). */
@@ -822,6 +844,7 @@ function buildEmployeeFields({
         labelKey="position"
         placeholderKey="select_position"
         items={positions}
+        currentName={selectedRow?.position}
       />
       <EmployeeCatalogSelectField
         control={form.control}
@@ -829,6 +852,7 @@ function buildEmployeeFields({
         labelKey="department"
         placeholderKey="select_department"
         items={departments}
+        currentName={selectedRow?.department}
       />
       <EmployeeSalaryField control={form.control} />
       <EmployeeSalaryTypeField control={form.control} />

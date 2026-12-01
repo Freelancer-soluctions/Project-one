@@ -6,6 +6,7 @@ import {
   updateEmployeeById,
   deleteEmployeeById,
   getEmployeeMe,
+  getEmployeeAccountOptions,
   linkEmployeeUser,
   unlinkEmployeeUser,
   createEmployeeUserAccount,
@@ -124,7 +125,7 @@ router.get(
  *                   type: integer
  *                   example: 200
  *                 data:
- *                   $ref: "#/components/schemas/Employee"
+ *                   $ref: "#/components/schemas/ResponseGetEmployeeSelf"
  *       401:
  *         description: Unauthorized
  *         content:
@@ -140,6 +141,65 @@ router.get(
  */
 router.get('/me', getEmployeeMe);
 
+/**
+ * @openapi
+ * /v1/employees/account-options:
+ *   get:
+ *     tags:
+ *       - Employees
+ *     summary: Get unlinked users and assignable roles for account creation
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Account options
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: boolean
+ *                   example: false
+ *                 statusCode:
+ *                   type: integer
+ *                   example: 200
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     users:
+ *                       type: array
+ *                       items:
+ *                         $ref: "#/components/schemas/ResponseEmployeeLinkedUser"
+ *                     roles:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id: { type: integer, example: 2 }
+ *                           code: { type: string, example: "C02" }
+ *                           description: { type: string, example: "user" }
+ *       401:
+ *         description: Unauthorized
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Unauthorized'
+ *       403:
+ *         description: Missing canLinkEmployeeUser
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get(
+  '/account-options',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER],
+    permissions: [PERMISSIONCODES.canLinkEmployeeUser],
+  }),
+  getEmployeeAccountOptions
+);
 /**
  * @openapi
  * /v1/employees:
