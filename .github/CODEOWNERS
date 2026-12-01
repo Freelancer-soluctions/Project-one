@@ -68,3 +68,11 @@ scripts/ci/check-coverage.mjs @Freelancer-soluctions/devops-team
 /scripts/ci/                 @Freelancer-soluctions/devops-team
 /docs/learning/quality-policy.md    @Freelancer-soluctions/devops-team
 /docs/learning/quality-exceptions.md @Freelancer-soluctions/devops-team
+
+# Drift de configuración de build (change `ci-build-config-drift`, PW.6.2).
+# AL FINAL por last-match-wins: la propiedad pasa a devops aunque `apps/server/`
+# (línea 8) y `*` (línea 2) cubran estas rutas. El baseline `.github/config-baseline.json`
+# ya hereda cobertura por `.github/`.
+apps/server/Dockerfile                @Freelancer-soluctions/devops-team
+apps/server/tsconfig.build.json       @Freelancer-soluctions/devops-team
+/tsconfig.base.json                   @Freelancer-soluctions/devops-team

@@ -254,6 +254,7 @@ reported`, un mensaje que no sugiere en absoluto que la causa sea un nombre. Pre
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | repo-discovery                                                                           | Detect Changes                                                                        | N/A (no check)                                                        | -                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | verify-signatures                                                                        | **Verify Commit Signatures**                                                          | ❌ (no bound; bloquea vía `Prebuild Governance Complete`)             | ❌                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| toolchain-verify                                                                         | **Toolchain Verify**                                                                  | ❌ (bloquea vía `Prebuild Governance Complete`)                       | ❌ (`toolchain-audit.mjs`: invocaciones fuera de Mise + `npm install` / `mise install` sin `--locked`)                                                                                                                                                                                                                                                                                                                       |
 | commit-lint                                                                              | **Commit Lint (Conventional Commits)**                                                | ❌ (no bound; bloquea vía `Prebuild Governance Complete`)             | ❌                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | pr-title-lint (en `pr-metadata.yml`)                                                     | **PR Title Lint**                                                                     | ❌ (**no lo exige nada** — DEBT NOTE §3.2)                            | ❌ (bloqueante desde 2026-08-31; emigrado de `ci.yml` 2026-10-20)                                                                                                                                                                                                                                                                                                                                                            |
 | pr-body-lint (en `pr-metadata.yml`)                                                      | **Governance: PR Body Lint**                                                          | ✅ ruleset (FASE 3, 2026-10-22)                                       | ❌ (blocking desde su 1er commit)                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -1824,3 +1825,61 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
 - Client (`apps/client`): statements 84%, branches 49%, functions 63%, lines 85% (Jul 2026)
 - Server (`apps/server`): statements 39%, branches 18%, functions 7%, lines 39% (Jul 2026)
 - Nota: thresholds configurados en cambio `ci-test-integration`; deben ser ≤ baselines.
+
+## 15. Compresión (gzip/brotli) — delegación al CDN (change `ci-build-compression-verify`)
+
+- **nginx no comprime**: `apps/server/nginx.conf` no declara `gzip`; la imagen base `nginx:alpine` sirve los assets sin `Content-Encoding`. La compresión se delega al CDN (CloudFront).
+- **Smoke test (`frontend-headers-smoke`)**: verifica que nginx sirve los assets **sin** `Content-Encoding` incluso con `Accept-Encoding: gzip`, confirmando que nginx no comprime.
+- **Configuración requerida en CloudFront** (manual/periódica hasta tener IaC):
+  - Habilitar compresión automática (gzip + brotli) en la distribución.
+  - Comportamiento por defecto: `Compress objects automatically` = Yes.
+  - `Accept-Encoding` debe estar en la cache policy (o forwarded) para que el CDN sirva la variante correcta.
+- **Checklist de verificación manual del CDN**:
+  - [ ] `curl -sI -H "Accept-Encoding: gzip,br" https://<cdn-host>/assets/<asset>.js` devuelve `Content-Encoding: gzip` (o `br`).
+  - [ ] Sin `Accept-Encoding`, la respuesta no incluye `Content-Encoding`.
+  - [ ] `Vary: Accept-Encoding` presente en la respuesta.
+  - [ ] Tamaño transferido < tamaño del asset sin comprimir.
+- **No-goals**: no se precomprime en el build; no se cambia `nginx.conf`.
+
+## 16. Integridad del registry en el lockfile (change `ci-build-registry-integrity`)
+
+- **`.npmrc` raíz** declara `registry=https://registry.npmjs.org/` explícito (defensa en profundidad; no pinea scopes).
+- **Gate CI** (`lockfile-audit` job, step "Verify registry integrity of resolved URLs"): falla si algún `resolved` del `package-lock.json` es una URL absoluta distinta de `https://registry.npmjs.org/`. Se excluyen `git+`, `file:` y paths de workspace (`apps/*`, `e2e`).
+- **No-goals**: no registro privado, no scopes, no cambio de gestor de paquetes, no toca pipeline de imagen.
+- **Falsos negativos**: el gate detecta drift de fuente, no sustituye a `npm audit`/OSV ni valida `integrity`.
+
+## 17. Drift de configuración de build (change `ci-build-config-drift`, PW.6.2)
+
+- **Rutas vigiladas** (`.github/config-baseline.json`): `apps/server/Dockerfile`, `apps/server/tsconfig.build.json`, `tsconfig.base.json`.
+- **Propiedad**: `@Freelancer-soluctions/devops-team` en `.github/CODEOWNERS` (al final del archivo, last-match-wins).
+- **Gate**: job `config-drift` en `ci.yml`, cableado a `prebuild-governance-complete` (required check del ruleset). Falla si el SHA256 de alguna ruta difiere del baseline o si la ruta falta.
+- **Alcance**: solo PR/merge queue. No detecta drift post-merge (no hay ejecución programada).
+- **Modelo de amenaza**: un PR puede cambiar config y baseline juntos. La garantía real es que `.github/**` exige revisión de devops; el job por sí solo no lo impide.
+- **Actualizar el baseline (cambio intencional de config)**:
+  1. Modificar el archivo y regenerar el hash: `git cat-file blob HEAD:<ruta>` no sirve para el cambio local; usa `sha256sum <ruta>` sobre el worktree (los archivos están normalizados a LF por `.gitattributes`).
+  2. Actualizar la entrada en `.github/config-baseline.json` en el mismo PR.
+  3. Solicitar review de `@Freelancer-soluctions/devops-team`.
+- **Regenerar desde HEAD** (verificación): `git cat-file blob HEAD:<ruta> | sha256sum`.
+
+## 18. Integridad de herramientas de build (change `ci-build-tool-integrity`, PW.6.1)
+
+**Política de instalación en CI (obligatoria):**
+
+- `mise install --locked` (o `jdx/mise-action` con `install_args: --locked`; `MISE_LOCKED=1` ya está en `ci.yml`). Nunca `mise install` sin `--locked` en un `run:`.
+- `npm ci` (no `npm install`). `npm ci` valida el sha512 de cada entrada de `package-lock.json`. Aplica a los jobs que instalan dependencias (vía `.github/actions/setup-monorepo` o `npm ci` directo); no todos los workflows instalan dependencias.
+- Actualizar el lockfile de Mise o de npm es un cambio intencional en PR: `mise lock` / `npm install --package-lock-only`, con el lockfile commiteado.
+
+**Gates vigentes que cubren esta política:**
+
+| Gate                                       | Dónde                                                            | Qué bloquea                                                                                                                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toolchain-verify` (`ci.yml`)              | `mise lock --check`, paridad de versiones, `toolchain-audit.mjs` | Drift de `mise.lock`; herramientas fuera de Mise; `npm install` / `mise install` sin `--locked` (regla `npm-install` / `mise-install-unlocked`, change `ci-build-tool-integrity`) |
+| `MISE_LOCKED=1` + `install_args: --locked` | `ci.yml` (todos los usos de `jdx/mise-action`)                   | Instalación de herramientas distinta del lock                                                                                                                                     |
+| zizmor `unpinned-uses: hash-pin`           | `.github/zizmor.yml`                                             | Acciones sin SHA                                                                                                                                                                  |
+| `permissions: {}` global                   | `ci.yml`                                                         | Permisos implícitos del `GITHUB_TOKEN`                                                                                                                                            |
+
+**Cómo se verifica localmente:** `npm run test:scripts -- scripts/ci/toolchain-audit.test.mjs` y `node scripts/ci/toolchain-audit.mjs`.
+
+**Excepción:** si un workflow necesita legítimamente `npm install`, no se desactiva la regla: se documenta la excepción en este apartado y se revisa con devops.
+
+**Fuera de alcance:** verificación de hash por binario individual (mise y npm ya cubren la cadena).

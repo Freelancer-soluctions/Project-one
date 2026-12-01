@@ -44,6 +44,17 @@ const RULES = [
     rule: 'tool-action',
     re: new RegExp(`^\\s*(?:-\\s*)?uses:\\s*\\S*(?:${TOOL_ALT})\\S*@`, 'i'),
   },
+  // Change ci-build-tool-integrity (D2): la instalación debe ser reproducible.
+  // Solo cuenta como comando real: inicio de línea de run:, o tras ; && || | ( `.
+  // Así no coincide con texto entrecomillado (p. ej. mensajes echo).
+  {
+    rule: 'npm-install',
+    re: /(?:^|[;&|(`]|\brun:)\s*npm\s+(?:install|i)\b/,
+  },
+  {
+    rule: 'mise-install-unlocked',
+    re: /(?:^|[;&|(`]|\brun:)\s*mise\s+install\b(?![^\n]*--locked)/,
+  },
 ];
 
 /**
