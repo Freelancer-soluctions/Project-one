@@ -401,3 +401,98 @@ export const departmentExists = async (id: number): Promise<boolean> => {
   const count = await prisma.departments.count({ where: { id } });
   return count > 0;
 };
+
+/**
+ * Create the user account for an employee and link it atomically.
+ *
+ * @param {number} employeeId - Employee id.
+ * @param {Object} data - User fields derived from the employee.
+ * @returns {Promise<Object>} Created user without the password.
+ */
+export const createEmployeeUserAccountAndLink = async (
+  employeeId: number,
+  data: {
+    name: string;
+    email: string;
+    password: string;
+    birthday: Date;
+    roleId: number;
+    statusId: number;
+    socialSecurity: string;
+    startDate: Date;
+    state: string;
+    telephone: string;
+    zipcode: string;
+    document: string;
+    lastUpdatedBy: number;
+  }
+): Promise<{ id: number; name: string; email: string }> => {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.users.create({
+      data: {
+        name: data.name,
+        email: data.email,
+        password: data.password,
+        birthday: data.birthday,
+        roleId: data.roleId,
+        statusId: data.statusId,
+        socialSecurity: data.socialSecurity,
+        startDate: data.startDate,
+        state: data.state,
+        telephone: data.telephone,
+        zipcode: data.zipcode,
+        document: data.document,
+        lastUpdatedBy: data.lastUpdatedBy,
+        lastUpdatedOn: new Date(),
+      },
+      select: { id: true, name: true, email: true },
+    });
+    await tx.employees.update({
+      where: { id: employeeId },
+      data: { userId: user.id },
+    });
+    return user;
+  });
+};
+
+/**
+ * Get users that are not linked to any employee (for account-options).
+ *
+ * @returns {Promise<Array>} Users without `employees.userId` reference.
+ */
+export const getUnlinkedUsers = async (): Promise<
+  Array<{ id: number; name: string; email: string; roleCode: string }>
+> => {
+  const users = await prisma.users.findMany({
+    where: { employeeAccount: null },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      roles: { select: { code: true } },
+    },
+    orderBy: { name: 'asc' },
+  });
+  return users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    roleCode: user.roles.code,
+  }));
+};
+
+/**
+ * Get roles assignable when creating an employee account.
+ *
+ * @param {boolean} isAdmin - Whether the actor is an ADMIN.
+ * @returns {Promise<Array>} Assignable roles.
+ */
+export const getAssignableRoles = async (
+  isAdmin: boolean
+): Promise<Array<{ id: number; code: string; description: string }>> => {
+  return prisma.roles.findMany({
+    where: isAdmin ? {} : { code: { not: 'C01' } },
+    select: { id: true, code: true, description: true },
+    orderBy: { code: 'asc' },
+  });
+};
