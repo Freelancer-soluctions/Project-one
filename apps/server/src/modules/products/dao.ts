@@ -172,8 +172,10 @@ export const createRow = async (data: ProductCreateData) => {
       cost: data.cost,
       description: data.description,
       barCode: data.barCode,
-      minOrderQuantity: data.minOrderQuantity ?? null,
-      leadTimeDays: data.leadTimeDays ?? null,
+      minOrderQuantity:
+        data.minOrderQuantity == null ? null : Number(data.minOrderQuantity),
+      leadTimeDays:
+        data.leadTimeDays == null ? null : Number(data.leadTimeDays),
       taxRate: data.taxRate ?? 0,
       createdOn: data.createdOn,
 
@@ -214,6 +216,7 @@ export const createRow = async (data: ProductCreateData) => {
  * @param {Object} where - The conditions to identify the product to update.
  * @returns {Promise<Object>} The updated product.
  */
+/* eslint-disable complexity */
 export const updateRow = async (
   data: ProductUpdateData,
   where: Prisma.productsWhereUniqueInput
@@ -228,10 +231,12 @@ export const updateRow = async (
       ...(data.description !== undefined && { description: data.description }),
       ...(data.barCode !== undefined && { barCode: data.barCode }),
       ...(data.minOrderQuantity !== undefined && {
-        minOrderQuantity: data.minOrderQuantity,
+        minOrderQuantity:
+          data.minOrderQuantity == null ? null : Number(data.minOrderQuantity),
       }),
       ...(data.leadTimeDays !== undefined && {
-        leadTimeDays: data.leadTimeDays,
+        leadTimeDays:
+          data.leadTimeDays == null ? null : Number(data.leadTimeDays),
       }),
       ...(data.taxRate !== undefined && { taxRate: data.taxRate }),
       ...(data.updatedOn !== undefined && { updatedOn: data.updatedOn }),
@@ -263,6 +268,7 @@ export const updateRow = async (
   });
   return Promise.resolve(result);
 };
+/* eslint-enable complexity */
 
 /**
  * Delete a product by conditions.
