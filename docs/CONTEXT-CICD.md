@@ -1883,3 +1883,28 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
 **Excepción:** si un workflow necesita legítimamente `npm install`, no se desactiva la regla: se documenta la excepción en este apartado y se revisa con devops.
 
 **Fuera de alcance:** verificación de hash por binario individual (mise y npm ya cubren la cadena).
+
+## 19. SLSA target: L2 (push a main) — change `ci-build-slsa-declaration`
+
+**Criterio de aceptación:** los artefactos publicados en `push` a `main` cumplen SLSA L2:
+
+- Build en plataforma alojada: los jobs de `build.yml` usan `runs-on: ubuntu-latest`; no hay self-hosted runners.
+- Provenance firmada por la plataforma: `actions/attest-build-provenance` (SHA-pineado, `build.yml`) con `subject-digest` del push. Firma keyless vía OIDC; no hay secreto de firma.
+- Permisos mínimos: `permissions: {}` global (`build.yml:40`, `ci.yml:3`).
+
+**Alcance y excepciones:**
+
+- `push` a `main`: attestation SLSA (`if: github.event_name == 'push'`).
+- `merge_group`: la imagen se publica en GHCR (`build.yml` push y login) pero **sin attestation SLSA**. Motivo (`build.yml:330-331`): el commit de la merge queue es efímero y puede ser eyectado; la attestation vincularía un commit que no aterrizó en main.
+- `pull_request`: no se publica, no se attesta.
+
+**Por qué L3 queda fuera:** L3 exige aislar la generación de provenance de los pasos de build. Hoy `id-token: write` y `attestations: write` están a nivel de job en `image` (`build.yml`), así que cualquier step del job puede solicitar tokens OIDC, incluidos `run:` de usuario y acciones de terceros. No hay secreto de firma que aislar: el problema es la identidad OIDC compartida, no una clave. Referencia: G5 en `docs/learning/build-gap-analysis.md`.
+
+**Condiciones para reconsiderar L3:**
+
+- Distribución externa de artefactos (o requisito contractual de L3).
+- Mover la attestation a un job o reusable workflow separado, sin `id-token` en el job de build.
+
+**Entorno de build:** GitHub-hosted efímero. No se introducirán self-hosted runners sin hardening previo: OIDC, aislamiento y runners efímeros.
+
+**Verificación de la declaración:** `gh attestation verify` sobre el digest de una imagen publicada en `push` a `main` (pendiente hasta la primera ejecución en `main` tras el cambio de documentación).

@@ -4,5 +4,27 @@
   "editor.formatOnPaste": false,
   "[jsonc]": {
     "editor.defaultFormatter": "vscode.json-language-features"
+  },
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/.cache": true,
+    "**/dist": true,
+    "**/coverage": true,
+    "**/.vitest-reports": true,
+    "**/reports": true,
+    "**/test-results": true,
+    "**/*.tsbuildinfo": true,
+    "**/*.log": true,
+    "**/--version": true
+  },
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "package.json": "package-lock.json, .npmrc, .nvmrc, .tool-versions",
+    "tsconfig.json": "tsconfig.*.json, *.tsbuildinfo",
+    "eslint.config.js": ".prettierrc*, .editorconfig, .config/.markdownlint*, .config/.yamllint.yml, .config/.vale.ini",
+    "README.md": "AGENTS.md, CONTEXT.md, CONTRIBUTING.md",
+    ".config/.gitleaks.toml": ".config/.gitleaksignore, .config/.checkov.yml, .config/.hadolint.yaml, scancode.yml, .semgrepignore",
+    ".config/stryker.config.mjs": "stryker-baseline.json",
+    ".config/knip.jsonc": "manifest-allowlist.json"
   }
 }

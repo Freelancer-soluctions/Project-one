@@ -2883,29 +2883,46 @@ Además de los gates puntuales de GOVERNANCE que aparecen dentro de cada stage (
       │ (all green)
       ▼
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
-│  STAGE 3: BUILD (compilación, empaquetado, artifact)                                 │
+│  STAGE 3: BUILD (compilación, empaquetado, artifact) — Enterprise build stage        │
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  BUILD                                                                         │  │
-│  │  ├─ Reproducible install (npm ci / yarn --frozen-lockfile)                     │  │
-│  │  ├─ Compilation (Vite build / tsc / webpack) — [AWS: "2. Code build"]          │  │
-│  │  ├─ Bundling + minification + compression (gzip/brotli)                        │  │
-│  │  ├─ Docker image build multi-arch (docker buildx / kaniko)                     │  │
-│  │  ├─ Hermetic build (Bazel/Nix — build reproducible)                            │  │
-│  │  ├─ Build caching remote (Turborepo/Nx/BuildKit)                               │  │
-│  │  └─ Codegen artifacts (OpenAPI client, GraphQL codegen)                        │  │
+│  │  ├─ Reproducible install (npm ci --ignore-scripts) — lockfile gate + no scripts │  │
+│  │  ├─ Fuente de dependencias: .npmrc + check URLs lockfile apuntan al registro   │  │
+│  │  ├─ Codegen artifacts (OpenAPI/GraphQL) versionados + gate de drift pre-build   │  │
+│  │  ├─ Compilation: backend tsc -b noEmitOnError; frontend vite build              │  │
+│  │  ├─ Bundling + minification (solo frontend, dentro de vite build)              │  │
+│  │  ├─ Compression (gzip/brotli) fuera del build — nginx/CloudFront al servir     │  │
+│  │  ├─ Docker image build (buildx + BuildKit, multi-stage, base por digest)        │  │
+│  │  ├─ Multi-arch: solo linux/amd64 hasta existir destino ARM                     │  │
+│  │  ├─ Hermetic build pragmático (lockfile + base digest + versiones fijas)       │  │
+│  │  ├─ Build caching (BuildKit, cache-to solo desde main; no escribir desde forks) │  │
+│  │  └─ Metadatos de build: version.json (commit + fecha commit) + etiquetas OCI    │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY (build-time)                                                         │  │
-│  │  ├─ Container Image Scan (Trivy image/Grype/Anchore) — [SLSA L0]               │  │
+│  │  ├─ Container Image Scan (Trivy CRITICAL+HIGH blocking, advisory full)         │  │
 │  │  ├─ SBOM Generation CycloneDX/SPDX (Syft/Trivy sbom) — EO 14028                │  │
-│  │  └─ Base-image hardening check (digest pin, distroless)                        │  │
+│  │  ├─ Base-image hardening (digest pin, distroless/alpine, no root UID 1001)     │  │
+│  │  ├─ Secretos durante build: NO entran en el artifact (regla del stage)         │  │
+│  │  └─ Integridad de herramientas (PW.6.1): versiones exactas + hash              │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (build-time)                                                          │  │
-│  │  ├─ Bundle Size Analysis (size-limit / source-map-explorer)                    │  │
-│  │  ├─ Tree-shaking Verification (rollup-plugin-visualizer)                       │  │
-│  │  └─ Schema Contract Validation (Spectral / protoc)                             │  │
+│  │  ├─ Bundle Size Analysis (size-limit) + Tree-shaking Verification             │  │
+│  │  ├─ Schema Contract Validation (Spectral / OpenAPI drift)                      │  │
+│  │  └─ Verificación de configuración aprobada (PW.6.2): tsconfig/Dockerfile drift │  │
+│  └────────────────────────────────────────────────────────────────────────────────┘  │
+│  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+│  │  SUPPLY CHAIN / GOVERNANCE (build-time)                                        │  │
+│  │  ├─ Entorno de build controlado: runners efímeros alojados por GitHub         │  │
+│  │  ├─ Objetivo SLSA declarado: L2 (hosted + firma procedencia), L3 fuera de     │  │
+│  │  │   alcance hasta reusable workflow + firma aislada                           │  │
+│  │  ├─ Entrega al Stage 4: mismo artefacto construido, sin reconstruir (pull por  │  │
+│  │  │   digest) — prohibir rebuild en deploy                                     │  │
+│  │  ├─ Actualización base/actions: Dependabot semanal (docker + github-actions)  │  │
+│  │  └─ Decisión pendiente resuelta: multi-arch solo amd64, env vars nunca en      │  │
+│  │     artifact (Stage 6 las inyecta al desplegar)                                │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -10630,3 +10647,7 @@ _Documento de referencia técnica CI/CD empresarial para el proyecto. Última ac
 ## Integridad de herramientas de build
 
 La política de instalación reproducible (`mise install --locked`, `npm ci`) y el inventario de gates de integridad (`toolchain-verify`, zizmor hash-pin, `permissions: {}`) están en [`docs/CONTEXT-CICD.md` §18](../CONTEXT-CICD.md#18-integridad-de-herramientas-de-build-change-ci-build-tool-integrity-pw61).
+
+## Nivel SLSA declarado
+
+El nivel SLSA aceptado es **L2 para artefactos publicados en `push` a `main`**. Las imágenes de `merge_group` no tienen attestation SLSA. La declaración completa, con alcance, excepciones y motivo de no apuntar a L3, está en [`docs/CONTEXT-CICD.md` §19](../CONTEXT-CICD.md#19-slsa-target-l2-push-a-main--change-ci-build-slsa-declaration). La caja SUPPLY CHAIN / GOVERNANCE del diagrama se mantiene sin cambios.

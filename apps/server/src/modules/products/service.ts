@@ -87,6 +87,22 @@ export const createOne = async (userId: number, data: ProductInput) => {
     description: data.description ? String(data.description) : null,
     productStatusId: Number(data.productStatusId),
     barCode: data.barCode ? String(data.barCode) : null, // Opcional
+    minOrderQuantity:
+      data.minOrderQuantity === undefined ||
+      data.minOrderQuantity === null ||
+      data.minOrderQuantity === ''
+        ? null
+        : Number(data.minOrderQuantity),
+    leadTimeDays:
+      data.leadTimeDays === undefined ||
+      data.leadTimeDays === null ||
+      data.leadTimeDays === ''
+        ? null
+        : Number(data.leadTimeDays),
+    taxRate:
+      data.taxRate === undefined || data.taxRate === null || data.taxRate === ''
+        ? 0
+        : Number(data.taxRate),
     createdOn: new Date(),
     createdBy: Number(userId),
   };

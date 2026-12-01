@@ -43,6 +43,47 @@ const employeeEndpoints = (builder) => ({
     }),
     invalidatesTags: ['Employees'], // Invalida el cache de 'Employees' para volver a consultar
   }),
+
+  /** Vincula un empleado a una cuenta de usuario existente. */
+  linkEmployeeUser: builder.mutation({
+    query: ({ id, userId }) => ({
+      url: `/employees/${id}/link`,
+      method: 'POST',
+      body: { userId },
+    }),
+    invalidatesTags: ['Employees'],
+  }),
+
+  /** Desvincula la cuenta de usuario de un empleado. */
+  unlinkEmployeeUser: builder.mutation({
+    query: (id) => ({
+      url: `/employees/${id}/link`,
+      method: 'DELETE',
+    }),
+    invalidatesTags: ['Employees'],
+  }),
+
+  /** Crea la cuenta de acceso de un empleado y la vincula. */
+  createEmployeeUserAccount: builder.mutation({
+    query: ({ id, data }) => ({
+      url: `/employees/${id}/create-account`,
+      method: 'POST',
+      body: data,
+    }),
+    invalidatesTags: ['Employees'],
+  }),
+
+  /** Self-service: empleado del usuario autenticado (backend-only en v1). */
+  getEmployeeMe: builder.query({
+    query: () => ({ url: `/employees/me` }),
+    providesTags: ['Employees'],
+  }),
+
+  /** Usuarios no vinculados y roles asignables para crear/vincular cuenta. */
+  getEmployeeAccountOptions: builder.query({
+    query: () => ({ url: `/employees/account-options` }),
+    providesTags: ['Employees'],
+  }),
 });
 
 /**
@@ -163,6 +204,12 @@ export const {
   useUpdateEmployeeByIdMutation,
   useCreateEmployeeMutation,
   useDeleteEmployeeByIdMutation,
+  useLinkEmployeeUserMutation,
+  useUnlinkEmployeeUserMutation,
+  useCreateEmployeeUserAccountMutation,
+  useLazyGetEmployeeMeQuery,
+  useGetEmployeeMeQuery,
+  useGetEmployeeAccountOptionsQuery,
 } = employeesApi;
 
 export default employeesApi;

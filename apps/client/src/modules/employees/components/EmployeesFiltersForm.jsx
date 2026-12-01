@@ -114,6 +114,12 @@ FilterCatalogSelectField.propTypes = {
   items: PropTypes.array.isRequired,
 };
 
+/** Account-linkage filter options: linked ('true') / unlinked ('false'). */
+const buildAccountOptions = (t) => [
+  { id: 'true', name: t('linked') },
+  { id: 'false', name: t('unlinked') },
+];
+
 /** Search / add / clear action buttons row. */
 function buildFilterButtons({ t, handleAdd, handleResetFilter }) {
   return (
@@ -216,6 +222,13 @@ export const EmployeesFiltersForm = ({ onSubmit, onAddDialog }) => {
             labelKey="department"
             allLabelKey="all_departments"
             items={departments}
+          />
+          <FilterCatalogSelectField
+            control={form.control}
+            name="hasAccount"
+            labelKey="account_status"
+            allLabelKey="all_accounts"
+            items={buildAccountOptions(t)}
           />
         </div>
         {/* buttons */}

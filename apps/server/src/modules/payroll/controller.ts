@@ -91,3 +91,24 @@ export const updatePayrollByIdPartial = handleCatchErrorAsync(
     globalResponse(res, 200, payroll, 'Payroll partially updated successfully');
   }
 );
+
+/**
+ * Cambia el estado de pago de una nómina (`PATCH /payroll/:id/status`). RN-PP-001/002.
+ *
+ * @param {Object} req.params - { id } de la nómina.
+ * @param {Object} req.body - { paymentStatus: 'DRAFT' | 'PAID' | 'CANCELLED' }.
+ */
+export const transitionPayrollStatus = handleCatchErrorAsync(
+  async (req, res) => {
+    const { id } = req.params;
+    const { paymentStatus } = req.body as {
+      paymentStatus: 'DRAFT' | 'PAID' | 'CANCELLED';
+    };
+    const data = await payrollService.transitionPayrollStatus(
+      Number(id),
+      paymentStatus,
+      req.userId as number
+    );
+    return globalResponse(res, 200, data);
+  }
+);

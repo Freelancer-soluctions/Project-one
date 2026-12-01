@@ -44,7 +44,7 @@ The system SHALL run each aggregator in all circumstances when `CI_MINIMAL=false
 
 ### Requirement: prebuild-governance-complete
 
-The `prebuild-governance-complete` aggregator SHALL depend on exactly `[verify-signatures, commit-lint, dco, sast]`.
+The `prebuild-governance-complete` aggregator SHALL depend on exactly `[toolchain-verify, verify-signatures, commit-lint, dco, sast]`.
 The `sast` entry reflects its FASE 2 graduation (2026-10-20, change `sast-shift-left-hooks-parity`): a new ERROR
 finding blocks the merge through this aggregator. The metadata checks `pr-title-lint` and `pr-body-lint` SHALL NOT be
 included: both are defined in `.github/workflows/pr-metadata.yml`, and a GitHub Actions `needs` entry can only
@@ -55,7 +55,7 @@ directly and `Governance: PR Title Lint` is emitted without being bound at all.
 #### Scenario: Governance aggregator needs resolution
 
 - **When** `prebuild-governance-complete` runs
-- **Then** its `needs` array contains exactly `verify-signatures`, `commit-lint`, `dco`, `sast` — no more, no less
+- **Then** its `needs` array contains exactly `toolchain-verify`, `verify-signatures`, `commit-lint`, `dco`, `sast` — no more, no less
 - **And** it contains no metadata job id, because those jobs live in another workflow
 
 #### Scenario: Metadata failure reaches the PR without the aggregator

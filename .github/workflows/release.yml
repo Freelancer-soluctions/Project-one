@@ -65,7 +65,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mise exec -- gitleaks git --log-opts="--all" --redact --verbose
+          mise exec -- gitleaks git --log-opts="--all" --redact --verbose --config .config/.gitleaks.toml --gitleaks-ignore-path .config
         shell: bash
 
       # Misma capa de verificación que `security.yml` (change `ci-shifting-left` A6):

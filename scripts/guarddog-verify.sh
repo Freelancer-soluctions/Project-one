@@ -59,15 +59,33 @@ fi
 # stderr se captura aparte: el llamador redirige stdout al .sarif, así que un
 # error de mise NUNCA debe acabar ahí (lo vería upload-sarif como SARIF roto);
 # se reemite por stderr para que quede en el log del job.
+#
+# GuardDog no se ejecuta nativamente en Windows: su sandbox (nono-py) solo
+# publica wheels Linux/macOS (ver mise.windows.toml, que desactiva la tool).
+# Si no está disponible vía Mise, se intenta el fallback a Docker; si tampoco
+# está, el hook hace fail-open local con aviso.
+GUARDDOG_RUNNER=""  # "mise" or "docker"
 guarddog_stderr="$(mktemp)"
 guarddog_version="$(mise exec -- guarddog --version 2>"${guarddog_stderr}" || true)"
 case "${guarddog_version}" in
-  *"${GUARDDOG_PIN}"*) : ;;
+  *"${GUARDDOG_PIN}"*) GUARDDOG_RUNNER="mise" ;;
   *)
-    cat "${guarddog_stderr}" >&2 || :
-    echo "ERROR: guarddog version mismatch (esperado ${GUARDDOG_PIN}, obtenido: '${guarddog_version}')" >&2
-    rm -f "${guarddog_stderr}"
-    exit 1
+    if command -v docker >/dev/null 2>&1; then
+      guarddog_version="$(docker run --rm ghcr.io/datadog/guarddog:latest --version 2>/dev/null || true)"
+      case "${guarddog_version}" in
+        *"${GUARDDOG_PIN}"*) GUARDDOG_RUNNER="docker" ;;
+        *)
+          echo "⚠️  GuardDog no disponible (ni Mise ni Docker) — fail-open local. En CI el gate es fail-closed." >&2
+          rm -f "${guarddog_stderr}"
+          exit 0
+          ;;
+      esac
+    else
+      echo "⚠️  GuardDog no disponible vía Mise (fail-open local; en CI el gate es fail-closed)." >&2
+      cat "${guarddog_stderr}" >&2 || :
+      rm -f "${guarddog_stderr}"
+      exit 0
+    fi
     ;;
 esac
 rm -f "${guarddog_stderr}"
@@ -160,4 +178,14 @@ for rule in "${GUARDDOG_RULES[@]}"; do RULE_ARGS+=(--rules "${rule}"); done
 # mise exec se resuelve desde la raíz del repo (config discovery); el bash
 # interno hace cd al espejo CON el PATH ya resuelto, para que las URIs del
 # SARIF sigan siendo relativas al árbol escaneado.
-( cd "${REPO_ROOT}" && mise exec -- bash -c 'cd "$1" && shift && guarddog npm verify . --output-format sarif "$@"' _ "${GUARDDOG_SCOPE}" "${RULE_ARGS[@]}" "$@" )
+# En Windows (GUARDDOG_RUNNER=docker) se usa el contenedor directamente.
+if [ "${GUARDDOG_RUNNER}" = "docker" ]; then
+  # MSYS_NO_PATHCONV=1 evita que Git Bash traduzca /src a C:/Program Files/Git/src.
+  MSYS_NO_PATHCONV=1 docker run --rm \
+    -v "${GUARDDOG_SCOPE}:/src" \
+    -w /src \
+    ghcr.io/datadog/guarddog:latest \
+    npm verify . --output-format sarif "${RULE_ARGS[@]}" "$@"
+else
+  ( cd "${REPO_ROOT}" && mise exec -- bash -c 'cd "$1" && shift && guarddog npm verify . --output-format sarif "$@"' _ "${GUARDDOG_SCOPE}" "${RULE_ARGS[@]}" "$@" )
+fi

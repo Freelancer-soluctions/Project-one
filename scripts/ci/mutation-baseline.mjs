@@ -210,7 +210,7 @@ export function renderMutationSummary({
 function parseArgs(argv) {
   const options = {
     report: resolve(ROOT, 'reports/mutation/mutation.json'),
-    baseline: resolve(ROOT, 'stryker-baseline.json'),
+    baseline: resolve(ROOT, '.config', 'stryker-baseline.json'),
     update: resolve(ROOT, 'reports/mutation/stryker-baseline.proposed.json'),
     summary: resolve(ROOT, 'reports/mutation/mutation-summary.md'),
     tolerance: 0.5,

@@ -306,14 +306,14 @@ describe('nómina: descuento de permisos no remunerados (RN-VP-009)', () => {
       .set(adminAuth)
       .send({ ...body, month: 2 });
     expect(unpaid.status).toBe(201);
-    expect(Number(unpaid.body.data.totalPayment)).toBe(2400);
+    expect(Number(unpaid.body.data.totalPayment)).toBe(2700);
 
     const paid = await request(app)
       .post('/api/v1/payroll')
       .set(adminAuth)
       .send({ ...body, month: 3 });
     expect(paid.status).toBe(201);
-    expect(Number(paid.body.data.totalPayment)).toBe(2700);
+    expect(Number(paid.body.data.totalPayment)).toBe(3000);
   });
 });
 

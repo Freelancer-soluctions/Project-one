@@ -87,6 +87,7 @@ export default defineConfig([
       // Fixtures de reglas Semgrep de ejemplo: se prueban con semgrep,
       // no con ESLint; además contienen intencionalmente código vulnerable.
       '.semgrep/rules/tests/**',
+      '.config/semgrep/rules/tests/**',
     ],
   },
 
@@ -286,9 +287,9 @@ export default defineConfig([
   // ---------------------------------------------------------------------------
   {
     files: [
-      'vitest.shared.js',
-      'vitest.sequencer.js',
-      'vitest.scripts.config.js',
+      'config/vitest/vitest.shared.js',
+      'config/vitest/vitest.sequencer.js',
+      'config/vitest/vitest.scripts.config.js',
     ],
     languageOptions: {
       ecmaVersion: 'latest',

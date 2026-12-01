@@ -99,6 +99,15 @@ describe('employee catalogs — positions', () => {
 
     expect(res.status).toBe(409);
   });
+
+  it('rejects an empty update body with 400', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/positions/${positionId}`)
+      .set(auth())
+      .send({});
+
+    expect(res.status).toBe(400);
+  });
 });
 
 describe('employee catalogs — departments', () => {
@@ -124,6 +133,15 @@ describe('employee catalogs — departments', () => {
       .send({ code: departmentCode, name: 'Duplicate' });
 
     expect(res.status).toBe(409);
+  });
+
+  it('rejects an empty update body with 400', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/departments/${departmentId}`)
+      .set(auth())
+      .send({});
+
+    expect(res.status).toBe(400);
   });
 });
 

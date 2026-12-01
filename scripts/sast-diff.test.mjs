@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 // sast-shift-left-hooks-parity). Cubren las 4 superficies exigidas:
 // resolución de modo, mapeo de exit codes, matchers de skip y
 // redacción del reporte — sin Docker: los caminos de "herramienta rota"
-// se fuerzan con un binario inexistente (SAST_DOCKER_BIN), que es
+// se fuerzan con un binario inexistente (SAST_SEMGREP_BIN), que es
 // exactamente la clasificación que el contrato RF-FAIL-01 prevé.
 
 import {
@@ -19,28 +19,61 @@ import {
   REPORT_PATH,
   LOCAL_TIMEOUT_MS,
   CI_TIMEOUT_MS,
-  GIT_STRATEGY_INSIDE,
-  GIT_STRATEGY_UNAVAILABLE,
-  GIT_CONFIG_PATH,
   resolveMode,
   classifyExitCode,
   policyExitCode,
   parseFindings,
   writeReport,
   buildScanArgs,
-  resolveGitDirs,
-  writeGitSafeConfig,
   isWorkingTreeDirty,
   diffTouchesScannedFiles,
   describeToolFailure,
-  probeImagePresent,
+  semgrepLauncher,
+  probeSemgrep,
 } from './sast-diff.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..');
 const SCRIPT = path.join(REPO, 'scripts', 'sast-diff.mjs');
 
-const NO_DOCKER = path.join(os.tmpdir(), 'definitely-not-a-docker-binary');
+// Binario inexistente: fuerza la clasificación "herramienta rota" (RF-FAIL-01)
+// sin depender de que Semgrep esté o no instalado en la máquina.
+const NO_SEMGREP = path.join(os.tmpdir(), 'definitely-not-a-semgrep-binary');
+
+/**
+ * Semgrep falso (script Node) con la versión/salida/código pedidos. Se pasa al
+ * script como SAST_SEMGREP_BIN=<node> + SAST_SEMGREP_PREFIX=[<fichero>], así que
+ * el mismo runner nativo lo ejecuta sin shell y de forma portable.
+ */
+function fakeLauncher({
+  version = SEMGREP_VERSION,
+  exit = 0,
+  json = '{"results":[]}',
+  notice = '',
+} = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sast-fake-semgrep-'));
+  cleanups.push(dir);
+  const file = path.join(dir, 'fake-semgrep.mjs');
+  fs.writeFileSync(
+    file,
+    [
+      'const args = process.argv.slice(2);',
+      `if (args.includes('--version')) { ${notice ? `process.stdout.write(${JSON.stringify(notice)} + '\\n');` : ''} process.stdout.write(${JSON.stringify(version)} + '\\n'); process.exit(0); }`,
+      `if (args.includes('scan')) { process.stdout.write(${JSON.stringify(json)}); process.exit(${Number(exit)}); }`,
+      'process.exit(2);',
+      '',
+    ].join('\n')
+  );
+  return { bin: process.execPath, prefix: [file] };
+}
+
+/** Env que hace que el script use el Semgrep falso indicado. */
+function fakeEnv(launcher) {
+  return {
+    SAST_SEMGREP_BIN: launcher.bin,
+    SAST_SEMGREP_PREFIX: JSON.stringify(launcher.prefix),
+  };
+}
 
 function runScript(args, env = {}) {
   const cleanEnv = { ...process.env };
@@ -56,7 +89,7 @@ function runScript(args, env = {}) {
 
 /** Env para corridas E2E en un fixture repo: modo ci SIN baseline. */
 function ciEnvWithoutBaseline() {
-  const env = { ...process.env, SAST_MODE: 'ci', SAST_DOCKER_BIN: NO_DOCKER };
+  const env = { ...process.env, SAST_MODE: 'ci', SAST_SEMGREP_BIN: NO_SEMGREP };
   delete env.SAST_BASELINE_COMMIT;
   delete env.GITHUB_ACTIONS;
   delete env.SAST_TIMEOUT_MS;
@@ -94,6 +127,7 @@ function makeFixtureRepo() {
  * delante de `origin/main` MÁS un worktree detachado a HEAD — el escenario que
  * rompía el gate (`docker run -v <worktree>:/src` no monta el git común).
  */
+// eslint-disable-next-line no-unused-vars
 function makeFixtureWorktree() {
   const { dir, baseSha } = makeFixtureRepo();
   const git = (...a) => {
@@ -187,25 +221,14 @@ describe('sast-diff.mjs — política de fallos por modo (task 2.6, RF-FAIL-02/0
 
 describe('sast-diff.mjs — timeout propio (task 2.8, RF-PP-06)', () => {
   it('el default local es la red de seguridad de 300 s (NO el objetivo de 60 s)', () => {
-    // Re-medición 2026-10-20 (Windows + Docker Desktop, imagen cacheada,
-    // 385 archivos / 81 reglas): 135 s (clon limpio) / 149 s (worktree) /
-    // 207 s (worktree con la máquina cargada por otro proceso). Re-medición
-    // 2026-10-23 (Windows 11, Docker Desktop 29.0.1 WSL2, imagen cacheada,
-    // linked worktree en 7e1b66b0, diff de 18 archivos, `time node
-    // scripts/sast-diff.mjs`): 65 s / 69 s (calientes), 104 s (primer run
-    // del worktree), 117 s (VM Docker en frío tras `wsl --shutdown`); el
-    // fetch de los 9 packs por sí solo: 3-6 s. Con el viejo techo de 60 s
-    // TODO scan sano en Windows se cortaba -> tool-broken -> fail-open,
-    // es decir el gate local nunca bloqueaba. RF-PP-06 fija un objetivo de
-    // rendimiento (< 60 s), no un techo de ejecución: la red debe quedar
-    // por encima del peor caso observado (207 s), no del típico. Los viajes
-    // a la red de seguridad observados en campo (2026-10-23) NO se
-    // reprodujeron con ningún arranque en frío medible, así que se eligió
-    // la opción B (viaje honesto con motivo específico) en vez de subir el
-    // presupuesto con una cifra no medida.
+    // Medido con el runner anterior (Docker) en 2026-10-20 y 2026-10-23: scans
+    // sanos de 65-207 s en Windows. Con el techo de 60 s todo scan sano se
+    // cortaba -> herramienta rota -> fail-open. La red queda por encima del
+    // peor caso observado. Con el runner nativo (Mise) el coste de arranque
+    // baja, pero el presupuesto se mantiene: no se ha medido aún sin Docker.
     expect(LOCAL_TIMEOUT_MS).toBe(300 * 1000);
-    expect(LOCAL_TIMEOUT_MS).toBeGreaterThan(207 * 1000); // margen sobre el peor caso medido
-    expect(LOCAL_TIMEOUT_MS).toBeGreaterThan(117 * 1000); // margen sobre el peor caso re-medido (VM en frío)
+    expect(LOCAL_TIMEOUT_MS).toBeGreaterThan(207 * 1000);
+    expect(LOCAL_TIMEOUT_MS).toBeGreaterThan(117 * 1000);
     // El override sigue disponible y CI conserva su propio presupuesto.
     expect(CI_TIMEOUT_MS).toBe(13 * 60 * 1000);
   });
@@ -218,15 +241,6 @@ describe('sast-diff.mjs — timeout propio (task 2.8, RF-PP-06)', () => {
     expect(reason).toMatch(/^scan timed out after 60s/);
     expect(reason).toContain('NO output'); // sin salida: arranque en frío / fetch colgado
     expect(reason).not.toContain('null');
-  });
-
-  it('timeout con imagen ausente nombra el PULL como causa (fix B, 2026-10-23)', () => {
-    const reason = describeToolFailure(
-      { timedOut: true, code: null, imagePresent: false },
-      300 * 1000
-    );
-    expect(reason).toMatch(/^scan timed out after 300s while PULLING/);
-    expect(reason).toContain(SEMGREP_VERSION); // la imagen pineada, por su tag
   });
 
   it('timeout a mitad de escaneo lleva huella de la salida (dato para fijar el presupuesto)', () => {
@@ -244,62 +258,102 @@ describe('sast-diff.mjs — timeout propio (task 2.8, RF-PP-06)', () => {
     expect(reason).toContain('last stderr line: semgrep core error');
   });
 
-  it('el preflight de docker info que no contesta se distingue del daemon caído', () => {
-    expect(
-      describeToolFailure(
-        {
-          timedOut: false,
-          daemonDown: true,
-          preflightTimedOut: true,
-          dockerBin: 'docker',
-        },
-        60_000
-      )
-    ).toContain('did not answer within 30s');
-    // El caso clásico (daemon caído) conserva su mensaje exacto.
-    expect(
-      describeToolFailure(
-        { timedOut: false, daemonDown: true, dockerBin: 'docker' },
-        60_000
-      )
-    ).toContain('not reachable');
-  });
-
   it('el timeout se clasifica como herramienta rota y la politica por modo aplica', () => {
     expect(classifyExitCode(null, true)).toBe('tool-broken');
     expect(policyExitCode('local', 'tool-broken')).toBe(0); // fail-open local
     expect(policyExitCode('ci', 'tool-broken')).toBe(1); // fail-closed CI
   });
+});
 
-  it('otros fallos de herramienta mantienen su motivo especifico', () => {
+describe('sast-diff.mjs — Semgrep nativo vía Mise (change ci-mise-toolchain-parity)', () => {
+  it('por defecto el launcher es `mise exec -- semgrep`, sin Docker', () => {
+    expect(semgrepLauncher({})).toEqual({
+      bin: 'mise',
+      prefix: ['exec', '--', 'semgrep'],
+    });
+  });
+
+  it('SAST_SEMGREP_BIN / SAST_SEMGREP_PREFIX sustituyen el launcher (override de test)', () => {
+    expect(
+      semgrepLauncher({
+        SAST_SEMGREP_BIN: '/opt/semgrep',
+        SAST_SEMGREP_PREFIX: '["--flag"]',
+      })
+    ).toEqual({ bin: '/opt/semgrep', prefix: ['--flag'] });
+  });
+
+  it('prefijo de override no-JSON cae a prefijo vacío (no lanza)', () => {
+    expect(
+      semgrepLauncher({
+        SAST_SEMGREP_BIN: '/opt/semgrep',
+        SAST_SEMGREP_PREFIX: '{roto',
+      })
+    ).toEqual({ bin: '/opt/semgrep', prefix: [] });
+  });
+
+  it('sin binario disponible la sonda responde toolMissing, NUNCA ok', () => {
+    const probe = probeSemgrep({ bin: NO_SEMGREP, prefix: [] }, REPO);
+    expect(probe.ok).toBe(false);
+    expect(probe.toolMissing).toBe(true);
+    expect(probe.launchError).toBeTruthy();
+  });
+
+  it('versión instalada distinta a la pineada en mise.toml -> versionMismatch con la versión hallada', () => {
+    const probe = probeSemgrep(fakeLauncher({ version: '0.0.1' }), REPO);
+    expect(probe.ok).toBe(false);
+    expect(probe.versionMismatch).toBe(true);
+    expect(probe.found).toBe('0.0.1');
+  });
+
+  it('ruido en stdout de --version (aviso de actualización) no rompe la sonda', () => {
+    const launcher = fakeLauncher({
+      version: SEMGREP_VERSION,
+      notice:
+        'A new version of Semgrep is available. See https://semgrep.dev/docs/upgrading',
+    });
+    const probe = probeSemgrep(launcher, REPO);
+    expect(probe.ok).toBe(true);
+    expect(probe.found).toBe(SEMGREP_VERSION);
+  });
+
+  it('versión igual a la pineada -> ok', () => {
+    const probe = probeSemgrep(
+      fakeLauncher({ version: SEMGREP_VERSION }),
+      REPO
+    );
+    expect(probe.ok).toBe(true);
+    expect(probe.found).toBe(SEMGREP_VERSION);
+  });
+
+  it('describeToolFailure nombra Mise cuando Semgrep no está disponible', () => {
     expect(
       describeToolFailure(
-        { timedOut: false, daemonDown: true, dockerBin: 'docker' },
+        { timedOut: false, toolMissing: true, launchError: 'ENOENT' },
         60_000
       )
-    ).toContain('not reachable');
+    ).toContain('not available through Mise');
+  });
+
+  it('describeToolFailure nombra la versión hallada y la pineada en mismatch', () => {
+    const reason = describeToolFailure(
+      { timedOut: false, versionMismatch: true, found: '0.0.1' },
+      60_000
+    );
+    expect(reason).toContain('0.0.1');
+    expect(reason).toContain(SEMGREP_VERSION);
+    expect(reason).toContain('mise install --locked');
+  });
+
+  it('describeToolFailure: launchError y código de salida usan el nombre de Semgrep (sin docker)', () => {
     expect(
       describeToolFailure(
-        { timedOut: false, launchError: 'ENOENT', dockerBin: 'x' },
+        { timedOut: false, launchError: 'ENOENT', bin: 'x' },
         60_000
       )
     ).toContain('could not launch');
     expect(describeToolFailure({ timedOut: false, code: 125 }, 60_000)).toBe(
-      'docker run exited with code 125'
+      'semgrep scan exited with code 125'
     );
-  });
-});
-
-describe('sast-diff.mjs — sonda de imagen (fix B, 2026-10-23)', () => {
-  it('sin binario docker responde null (desconocido), NUNCA false', () => {
-    // null = "no se puede saber" (docker ausente / daemon caído): reportar
-    // false culparía a un pull que jamás ocurrió.
-    expect(probeImagePresent(NO_DOCKER)).toBeNull();
-  });
-
-  it('con el docker real del entorno la respuesta es booleana o null, jamás lanza', () => {
-    const answer = probeImagePresent('docker');
-    expect([true, false, null]).toContain(answer);
   });
 });
 
@@ -383,12 +437,9 @@ describe('sast-diff.mjs — parseo de findings y redacción del reporte (task 2.
 });
 
 describe('sast-diff.mjs — comando efectivo (task 2.3/2.4, RF-PAR-05)', () => {
-  it('9 packs + .semgrep/rules primero + 8 exclusiones sin `=` + flags del gate', () => {
-    const args = buildScanArgs({
-      root: REPO,
-      baseline: 'abc1234',
-      containerName: 'sast-test',
-    });
+  it('scan nativo: 9 packs + .semgrep/rules primero + 8 exclusiones sin `=` + flags del gate', () => {
+    const args = buildScanArgs({ root: REPO, baseline: 'abc1234' });
+    expect(args[0]).toBe('scan');
     expect(args).toContain('--baseline-commit');
     expect(args[args.indexOf('--baseline-commit') + 1]).toBe('abc1234');
 
@@ -396,7 +447,7 @@ describe('sast-diff.mjs — comando efectivo (task 2.3/2.4, RF-PAR-05)', () => {
       (acc, a, i) => (a === '--config' ? acc.concat(args[i + 1]) : acc),
       []
     );
-    expect(configFlags[0]).toBe('.semgrep/rules'); // prioridad de reglas custom (H-1)
+    expect(configFlags[0]).toBe('.config/semgrep/rules'); // prioridad de reglas custom (H-1)
     expect(configFlags.slice(1)).toEqual(PACKS);
     expect(configFlags.filter((c) => c.startsWith('p/'))).toHaveLength(9);
 
@@ -407,133 +458,15 @@ describe('sast-diff.mjs — comando efectivo (task 2.3/2.4, RF-PAR-05)', () => {
     expect(excludeFlags).toEqual(EXCLUSIONS);
     expect(excludeFlags).toHaveLength(8);
 
-    // forma sin `=` (H-1/M-3): jamás --config=... ni --exclude=... Los `-e
-    // KEY=value` del soporte de worktree (defecto B) NO son flags: solo se
-    // prohíbe la forma `--flag=value`.
+    // forma sin `=` (H-1/M-3): jamás --config=... ni --exclude=...
     expect(args.some((a) => a.startsWith('--') && a.includes('='))).toBe(false);
     expect(args.join(' ')).toContain('--severity ERROR --error --metrics off');
-    expect(args.join(' ')).toContain(`semgrep/semgrep:${SEMGREP_VERSION}`);
-    expect(args.join(' ')).toContain('--json');
+    expect(args).toContain('--json');
+    // Sin contenedor: ningún flag ni imagen Docker en el comando efectivo.
+    expect(args.join(' ')).not.toMatch(/docker|semgrep\/semgrep|-v |--name/);
     // lista única: sin packs duplicados
     expect(new Set(PACKS).size).toBe(PACKS.length);
     expect(new Set(EXCLUSIONS).size).toBe(EXCLUSIONS.length);
-  });
-});
-
-describe('sast-diff.mjs — git en el contenedor / linked worktree (defecto B, 2026-10-20)', () => {
-  it('repo normal: common dir DENTRO de la raíz -> estrategia "dentro del árbol"', () => {
-    const { dir } = makeFixtureRepo();
-    cleanups.push(dir);
-    const gitDirs = resolveGitDirs(dir);
-    expect(gitDirs.insideRoot).toBe(true);
-    expect(gitDirs.strategy).toBe(GIT_STRATEGY_INSIDE);
-    expect(gitDirs.commonDir).toBeTruthy();
-  });
-
-  it('sin git: la estrategia lo dice explícitamente (review L-4)', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sast-diff-nogit-'));
-    cleanups.push(root);
-    const gitDirs = resolveGitDirs(root);
-    // No hay mounts que añadir (mismo comando que antes), pero el log ya no
-    // confunde "git ausente" con "git dir dentro del árbol".
-    expect(gitDirs.insideRoot).toBe(true);
-    expect(gitDirs.commonDir).toBeNull();
-    expect(gitDirs.strategy).toBe(GIT_STRATEGY_UNAVAILABLE);
-    expect(gitDirs.strategy).not.toBe(GIT_STRATEGY_INSIDE);
-  });
-
-  it('linked worktree: common dir FUERA de la raíz -> estrategia "compactado desde <commonDir>"', () => {
-    const { dir, wt } = makeFixtureWorktree();
-    cleanups.push(dir);
-    cleanups.push(wt);
-    const gitDirs = resolveGitDirs(wt);
-    expect(gitDirs.insideRoot).toBe(false);
-    expect(gitDirs.strategy).toMatch(/^compactado desde /);
-    expect(gitDirs.strategy).toContain(gitDirs.commonDir);
-    // El common dir del worktree es el .git del repo principal, fuera del árbol.
-    expect(gitDirs.commonDir.startsWith(dir)).toBe(true);
-    expect(gitDirs.gitDir).not.toBe(gitDirs.commonDir);
-  });
-
-  it('buildScanArgs: fuera de la raíz monta commonDir + GIT_DIR/GIT_WORK_TREE; dentro, no', () => {
-    const { dir, wt } = makeFixtureWorktree();
-    cleanups.push(dir);
-    cleanups.push(wt);
-    const gitConfig = writeGitSafeConfig(wt);
-    expect(gitConfig.ok).toBe(true);
-
-    const outside = buildScanArgs({
-      root: wt,
-      baseline: 'abc1234',
-      containerName: 'sast-test-outside',
-      gitDirs: resolveGitDirs(wt),
-      gitConfig,
-    });
-    const outsideJoined = outside.join(' ');
-    expect(outsideJoined).toContain(
-      `-v ${resolveGitDirs(wt).commonDir.replace(/\\/g, '/')}:/git`
-    );
-    // GIT_DIR must point at the worktree's OWN gitdir, not the common dir.
-    const outsideGitDir = outside.find((a) => a.startsWith('GIT_DIR='));
-    expect(outsideGitDir).toBeDefined();
-    expect(outsideGitDir.startsWith('GIT_DIR=/git/worktrees/')).toBe(true);
-    expect(outside).toContain('GIT_COMMON_DIR=/git');
-    expect(outside).toContain('GIT_WORK_TREE=/src');
-    // El config efímero se pasa en AMBOS casos (ownership mismatch).
-    expect(outside).toContain('GIT_CONFIG_GLOBAL=/src/.tmp/sast-gitconfig');
-    // Los mounts/env van ANTES de la imagen.
-    expect(outside.indexOf(outsideGitDir)).toBeLessThan(
-      outside.indexOf(`semgrep/semgrep:${SEMGREP_VERSION}`)
-    );
-
-    const inside = buildScanArgs({
-      root: dir,
-      baseline: 'abc1234',
-      containerName: 'sast-test-inside',
-      gitDirs: resolveGitDirs(dir),
-      gitConfig,
-    });
-    expect(inside).not.toContain('GIT_DIR=/git');
-    expect(inside).not.toContain('GIT_WORK_TREE=/src');
-    expect(inside).toContain('GIT_CONFIG_GLOBAL=/src/.tmp/sast-gitconfig');
-  });
-
-  it('writeGitSafeConfig acota [safe] a /src y /git (review L-3)', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sast-diff-gitcfg-'));
-    cleanups.push(root);
-    const res = writeGitSafeConfig(root);
-    expect(res.ok).toBe(true);
-    expect(GIT_CONFIG_PATH).toBe('.tmp/sast-gitconfig'); // lockstep con REPORT_PATH
-    expect(fs.readFileSync(res.target, 'utf8')).toBe(
-      '[safe]\n\tdirectory = /src\n\tdirectory = /git\n'
-    );
-    // Best-effort: ruta no escribible -> ok:false SIN lanzar (no cambia el veredicto)
-    const fileInWay = path.join(root, 'file-in-the-way');
-    fs.writeFileSync(fileInWay, 'x');
-    const blocked = writeGitSafeConfig(fileInWay);
-    expect(blocked.ok).toBe(false);
-    expect(blocked.error).toBeTruthy();
-  });
-
-  it('E2E sin Docker: en un worktree real resuelve y anuncia la estrategia (fail-open visible)', () => {
-    const { dir, wt } = makeFixtureWorktree();
-    cleanups.push(dir);
-    cleanups.push(wt);
-    // El script corre DESDE el worktree (cwd), con el binario docker inexistente:
-    // debe pasar los skips, resolver los git dirs y degradar a fail-open con
-    // el comando y la estrategía impresos (nunca un skip silencioso).
-    const res = spawnSync(process.execPath, [SCRIPT], {
-      cwd: wt,
-      encoding: 'utf8',
-      env: { ...process.env, SAST_MODE: 'local', SAST_DOCKER_BIN: NO_DOCKER },
-    });
-    expect(res.status).toBe(0); // fail-open por herramienta rota (RF-FAIL-02)
-    expect(res.stderr).toContain('fail-open');
-    expect(res.stdout).toContain('Git strategy in container: compactado desde');
-    expect(res.stdout).toContain('GIT_DIR=/git');
-    expect(res.stdout).toContain('GIT_CONFIG_GLOBAL=/src/.tmp/sast-gitconfig');
-    // El baseline se resuelve en el host SIN romper el worktree.
-    expect(res.stdout).toContain('Baseline commit:');
   });
 });
 
@@ -606,21 +539,21 @@ describe('sast-diff.mjs — ejecución end-to-end sin Docker (tasks 2.6/2.7/2.12
     expect(res.stderr).toContain('SAST_MODE');
   });
 
-  it('local + working tree sucio: exit 0 con aviso visible y sin docker (RF-PP-04)', () => {
+  it('local + working tree sucio: exit 0 con aviso visible y sin Semgrep (RF-PP-04)', () => {
     const { dir } = makeFixtureRepo();
     cleanups.push(dir);
     fs.writeFileSync(path.join(dir, 'src.ts'), 'export const x = 1;\n'); // dirty, untracked
     const res = spawnSync(process.execPath, [SCRIPT], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, SAST_MODE: 'local', SAST_DOCKER_BIN: NO_DOCKER },
+      env: { ...process.env, SAST_MODE: 'local', SAST_SEMGREP_BIN: NO_SEMGREP },
     });
     expect(res.status).toBe(0);
     expect(res.stdout).toContain('skipped');
     expect(res.stdout).toContain('dirty working tree');
   });
 
-  it('local + diff solo .md: exit 0 con aviso y sin invocar docker (RF-PP-03)', () => {
+  it('local + diff solo .md: exit 0 con aviso y sin invocar Semgrep (RF-PP-03)', () => {
     const { dir, baseSha } = makeFixtureRepo();
     cleanups.push(dir);
     const git = (...a) =>
@@ -631,14 +564,14 @@ describe('sast-diff.mjs — ejecución end-to-end sin Docker (tasks 2.6/2.7/2.12
     const res = spawnSync(process.execPath, [SCRIPT], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, SAST_MODE: 'local', SAST_DOCKER_BIN: NO_DOCKER },
+      env: { ...process.env, SAST_MODE: 'local', SAST_SEMGREP_BIN: NO_SEMGREP },
     });
     expect(res.status).toBe(0);
     expect(res.stdout).toContain('skipped');
     expect(baseSha).toBeTruthy();
   });
 
-  it('local + docker inaccesible: fail-open, exit 0 con aviso (RF-FAIL-02)', () => {
+  it('local + herramienta inaccesible: fail-open, exit 0 con aviso (RF-FAIL-02)', () => {
     const { dir, baseSha } = makeFixtureRepo();
     cleanups.push(dir);
     const git = (...a) =>
@@ -649,7 +582,7 @@ describe('sast-diff.mjs — ejecución end-to-end sin Docker (tasks 2.6/2.7/2.12
     const res = spawnSync(process.execPath, [SCRIPT], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, SAST_MODE: 'local', SAST_DOCKER_BIN: NO_DOCKER },
+      env: { ...process.env, SAST_MODE: 'local', SAST_SEMGREP_BIN: NO_SEMGREP },
     });
     expect(res.status).toBe(0);
     expect(res.stderr).toContain('fail-open');
@@ -661,7 +594,7 @@ describe('sast-diff.mjs — ejecución end-to-end sin Docker (tasks 2.6/2.7/2.12
     expect(baseSha).toBeTruthy();
   });
 
-  it('ci + docker inaccesible: fail-closed, exit 1 distinguible de un hallazgo + reporte (RF-FAIL-03, RF-CI-02)', () => {
+  it('ci + herramienta inaccesible: fail-closed, exit 1 distinguible de un hallazgo + reporte (RF-FAIL-03, RF-CI-02)', () => {
     const { dir, baseSha } = makeFixtureRepo();
     cleanups.push(dir);
     const git = (...a) =>
@@ -676,7 +609,7 @@ describe('sast-diff.mjs — ejecución end-to-end sin Docker (tasks 2.6/2.7/2.12
         ...process.env,
         SAST_MODE: 'ci',
         SAST_BASELINE_COMMIT: baseSha,
-        SAST_DOCKER_BIN: NO_DOCKER,
+        SAST_SEMGREP_BIN: NO_SEMGREP,
       },
     });
     expect(res.status).toBe(1);
@@ -745,7 +678,7 @@ describe('sast-diff.mjs — ejecución end-to-end sin Docker (tasks 2.6/2.7/2.12
   });
 });
 
-describe('sast-diff.mjs — imagen pineada (task 2.2, RNF-02)', () => {
+describe('sast-diff.mjs — pin único y sin Docker (task 2.2/2.6, RNF-02)', () => {
   it('la versión se deriva del pin de mise.toml (SSOT) y no hay latest', () => {
     const src = fs.readFileSync(SCRIPT, 'utf8');
     const miseToml = fs.readFileSync(
@@ -757,8 +690,103 @@ describe('sast-diff.mjs — imagen pineada (task 2.2, RNF-02)', () => {
     expect(SEMGREP_VERSION).toBe(pin[1]); // el export relee el SSOT en runtime
     // El literal de versión ya NO vive en el script (única fuente: mise.toml).
     expect(src).not.toContain(`'${SEMGREP_VERSION}'`);
-    // tag flotante prohibido (RNF-02); el literal se construye para que el
-    // propio test no deje la cadena `latest` en el repo (verificación 6.5).
+    // tag flotante prohibido (RNF-02).
     expect(src).not.toContain(['semgrep/semgrep', 'latest'].join(':'));
+  });
+
+  it('el script no invoca docker en ninguna ruta (ni run, ni info, ni image)', () => {
+    const src = fs.readFileSync(SCRIPT, 'utf8');
+    expect(src).not.toMatch(/['"]docker['"]/);
+    expect(src).not.toMatch(/SEMGREP_IMAGE|semgrep\/semgrep/);
+    expect(src).not.toMatch(/docker (run|info|image|pull|rm)/);
+  });
+});
+
+describe('sast-diff.mjs — ejecución end-to-end con Semgrep falso vía Mise (task 2.6)', () => {
+  function tsChangeRepo() {
+    const { dir, baseSha } = makeFixtureRepo();
+    cleanups.push(dir);
+    const git = (...a) =>
+      spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8' });
+    fs.writeFileSync(path.join(dir, 'src.ts'), 'export const x = 1;\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'ts change');
+    return { dir, baseSha };
+  }
+
+  function runCi(dir, baseSha, launcher) {
+    return spawnSync(process.execPath, [SCRIPT], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        SAST_MODE: 'ci',
+        SAST_BASELINE_COMMIT: baseSha,
+        ...fakeEnv(launcher),
+      },
+    });
+  }
+
+  it('ci + Semgrep limpio (misma versión pineada): exit 0 y reporte clean', () => {
+    const { dir, baseSha } = tsChangeRepo();
+    const res = runCi(dir, baseSha, fakeLauncher({ exit: 0 }));
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain('no blocking');
+    const report = JSON.parse(
+      fs.readFileSync(path.join(dir, REPORT_PATH), 'utf8')
+    );
+    expect(report.classification).toBe('clean');
+  });
+
+  it('ci + Semgrep con hallazgo ERROR (exit 1): bloquea y el reporte lo registra como finding', () => {
+    const { dir, baseSha } = tsChangeRepo();
+    const json = JSON.stringify({
+      results: [
+        {
+          check_id: 'javascript.rule.demo',
+          path: 'src.ts',
+          start: { line: 1 },
+          extra: { severity: 'ERROR', message: 'SECRET-VALUE-MUST-NOT-LEAK' },
+        },
+      ],
+    });
+    const res = runCi(dir, baseSha, fakeLauncher({ exit: 1, json }));
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain('blocking ERROR finding');
+    const report = JSON.parse(
+      fs.readFileSync(path.join(dir, REPORT_PATH), 'utf8')
+    );
+    expect(report.classification).toBe('finding');
+    expect(report.findings).toHaveLength(1);
+    expect(JSON.stringify(report)).not.toContain('SECRET-VALUE-MUST-NOT-LEAK');
+  });
+
+  it('ci + versión distinta a mise.toml: fail-closed (exit 1) con motivo de versión, NO hallazgo', () => {
+    const { dir, baseSha } = tsChangeRepo();
+    const res = runCi(dir, baseSha, fakeLauncher({ version: '0.0.1' }));
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain('NOT a security finding');
+    expect(res.stderr).toContain('0.0.1');
+    expect(res.stderr).toContain(SEMGREP_VERSION);
+    const report = JSON.parse(
+      fs.readFileSync(path.join(dir, REPORT_PATH), 'utf8')
+    );
+    expect(report.classification).toBe('tool-broken');
+  });
+
+  it('local + versión distinta a mise.toml: fail-open (exit 0) con aviso que nombra la versión', () => {
+    const { dir } = tsChangeRepo();
+    const res = spawnSync(process.execPath, [SCRIPT], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        SAST_MODE: 'local',
+        ...fakeEnv(fakeLauncher({ version: '0.0.1' })),
+      },
+    });
+    expect(res.status).toBe(0);
+    expect(res.stderr).toContain('fail-open');
+    expect(res.stderr).toContain('0.0.1');
   });
 });

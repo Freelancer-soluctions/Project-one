@@ -66,7 +66,7 @@ Decisiones tomadas al implementar; quedan registradas aquí para revisión.
 - **Salir de APPROVED devuelve los días.** Aplica a `REJECTED`, `CANCELLED` y `PENDING` (RN-VP-008). Re-aprobar re-estampa y re-descuenta; el neto es cero.
 - **Estado `CANCELLED`.** Se añade a `vacationStatus` y `permissionStatus` (migración `20261128002504_vacation_permission_cancelled`). Se estampa como rechazo y exige `canApprove*` (RN-VP-010).
 - **Nómina: descuento = salario / 30 × días no remunerados del periodo.** Solo vacaciones (`paid = false`, `APPROVED`). Se resta de `totalPayment` con tope en 0. Los permisos de `permission` no descuentan.
-- **Nómina en PATCH.** Si el PATCH trae `totalPayment` (bruto), se recalcula con el empleado y periodo efectivos. Si cambia empleado o periodo sin `totalPayment`, responde 400.
+- **Nómina en PATCH.** Si el PATCH trae `totalPayment` (bruto), se recalcula con el empleado y periodo efectivos. Si cambia empleado o periodo sin `totalPayment`, el servicio recalcula con los valores efectivos guardados (no responde 400).
 - **Devengo a todos los empleados.** El modelo no tiene flag de activo. Idempotente por (empleado, periodo, ACCRUAL). Solo ADMIN.
 - **Capacidad de aprobación en UI.** `GET /vacation/approval-access` devuelve solo booleanos. Es un endpoint adicional a la especificación original, para que la UI no necesite conocer los permisos del usuario.
 - **Filtros (5.5).** Fuera de alcance: los filtros no cambian y los campos nuevos no son filtrables.

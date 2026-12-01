@@ -20,7 +20,6 @@ import type {
  * @param {number} [req.safeQuery.page] - Page number for pagination
  * @param {number} [req.safeQuery.limit] - Number of items per page
  * @param {string} [req.safeQuery.category] - Filter by expense category
- * @param {string} [req.safeQuery.status] - Filter by expense status
  * @param {Date} [req.safeQuery.startDate] - Filter by start date
  * @param {Date} [req.safeQuery.endDate] - Filter by end date
  * @param {Object} res - The HTTP response object.
@@ -44,7 +43,9 @@ export const getAllExpenses = handleCatchErrorAsync(async (req, res) => {
  * @param {string} req.body.description - Expense description
  * @param {number} req.body.total - Expense total amount
  * @param {string} req.body.category - Expense category
- * @param {string} req.body.status - Expense status (PENDING, APPROVED, REJECTED, PAID)
+ * @param {string} [req.body.paymentMethod] - Payment method (CASH, CARD, TRANSFER, OTHER)
+ * @param {number} [req.body.providerId] - Supplier id (productProviders)
+ * @param {string} [req.body.receiptUrl] - URL to the payment evidence
  * @param {string} req.userId - Authenticated user ID from token verification
  * @param {Object} res - The HTTP response object.
  * @returns {Promise<void>} Creates new expense and returns expense object

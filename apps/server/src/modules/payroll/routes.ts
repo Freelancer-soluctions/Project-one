@@ -4,12 +4,14 @@ import {
   createPayroll,
   deletePayrollById,
   updatePayrollByIdPartial,
+  transitionPayrollStatus,
 } from './controller.js';
 
 import {
   payrollFiltersSchema,
   payrollCreateSchema,
   payrollUpdateSchema,
+  payrollStatusSchema,
 } from './schemas/payroll.joi.js';
 import {
   verifyToken,
@@ -131,9 +133,7 @@ router.get(
  *               - month
  *               - year
  *               - baseSalary
- *               - extraHours
  *               - deductions
- *               - totalPayment
  *             properties:
  *               employeeId:
  *                 type: integer
@@ -234,6 +234,50 @@ router.patch(
   validatePathParam,
   validateSchema(payrollUpdateSchema),
   updatePayrollByIdPartial
+);
+
+/**
+ * @swagger
+ * /v1/payroll/{id}/status:
+ *   patch:
+ *     summary: Cambia el estado de pago de la nómina (DRAFT→PAID, DRAFT→CANCELLED)
+ *     tags: [Payroll]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [paymentStatus]
+ *             properties:
+ *               paymentStatus:
+ *                 type: string
+ *                 enum: [DRAFT, PAID, CANCELLED]
+ *     responses:
+ *       200:
+ *         description: Nómina con el estado resultante (paymentDate al pasar a PAID)
+ *       400:
+ *         description: Transición no permitida (PAID y CANCELLED son terminales)
+ *       404:
+ *         description: Nómina no encontrada
+ */
+router.patch(
+  '/:id/status',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER],
+    permissions: [PERMISSIONCODES.canEditPayroll],
+  }),
+  validatePathParam,
+  validateSchema(payrollStatusSchema),
+  transitionPayrollStatus
 );
 
 export default router;

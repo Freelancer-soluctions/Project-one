@@ -81,7 +81,7 @@ jobs:
           # Lookups de config contra la API de GitHub — 403 sin token
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mise exec -- gitleaks git --log-opts="--all" --report-format=json --report-path=gitleaks-report.json --redact
+          mise exec -- gitleaks git --log-opts="--all" --report-format=json --report-path=gitleaks-report.json --redact --config .config/.gitleaks.toml --gitleaks-ignore-path .config
         shell: bash
 
       - name: Upload Gitleaks JSON report
@@ -99,7 +99,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mise exec -- gitleaks git --log-opts="--all" --report-format=sarif --report-path=gitleaks.sarif --redact
+          mise exec -- gitleaks git --log-opts="--all" --report-format=sarif --report-path=gitleaks.sarif --redact --config .config/.gitleaks.toml --gitleaks-ignore-path .config
         shell: bash
 
       - name: Upload SARIF to Security tab
@@ -389,7 +389,7 @@ jobs:
         # Checkov vía binario resuelto por mise (pin 3.2.0 en mise.toml/mise.lock;
         # antes imagen bridgecrew/checkov:3 sin pin de patch).
         run: |
-          mise exec -- checkov -d . --config-file .checkov.yml --framework dockerfile terraform kubernetes --output sarif --output-file-path checkov-weekly.sarif || true
+          mise exec -- checkov -d . --config-file .config/.checkov.yml --framework dockerfile terraform kubernetes --output sarif --output-file-path checkov-weekly.sarif || true
           # checkov escribe junto al path dado; normalizar a la raíz si aplica
           if [ ! -f checkov-weekly.sarif ] && [ -f checkov-weekly/checkov-weekly.sarif ]; then
             mv checkov-weekly/checkov-weekly.sarif checkov-weekly.sarif
@@ -448,7 +448,7 @@ jobs:
         # Hadolint vía binario resuelto por mise (pin 2.15.1, change
         # ci-mise-toolchain-parity; antes imagen hadolint/hadolint:v2.15.1).
         run: |
-          mise exec -- hadolint --config .hadolint.yaml --format sarif apps/server/Dockerfile > hadolint-weekly.sarif || true
+          mise exec -- hadolint --config .config/.hadolint.yaml --format sarif apps/server/Dockerfile > hadolint-weekly.sarif || true
         shell: bash
 
       - name: Upload Hadolint SARIF to Code Scanning

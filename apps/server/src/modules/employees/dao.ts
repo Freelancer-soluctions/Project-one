@@ -1,6 +1,7 @@
 import { prisma, Prisma } from '../../config/db.js';
 import { hashValue } from '../../common/crypto/index.js';
 import { decryptResults } from '../../utils/prisma/prisma-query.js';
+import { USER_STATUS_CODE } from '../../utils/constants/enums.js';
 import { escapeLike } from '../../utils/sql/escapeLike.js';
 import type {
   CreateEmployeeData,
@@ -8,6 +9,7 @@ import type {
   EmployeeDaoFilters,
   EmployeeListRow,
   EmployeeServiceResult,
+  LinkedUserSummary,
   UpdateEmployeeData,
 } from './types.js';
 
@@ -56,6 +58,12 @@ const buildEmployeeWhereClauses = (
     whereClauses.push(Prisma.sql`e."positionId" = ${filters.positionId}`);
   }
 
+  if (filters.hasAccount === true) {
+    whereClauses.push(Prisma.sql`e."userId" IS NOT NULL`);
+  } else if (filters.hasAccount === false) {
+    whereClauses.push(Prisma.sql`e."userId" IS NULL`);
+  }
+
   return whereClauses;
 };
 
@@ -102,6 +110,8 @@ export const getAllEmployees = async (
      e."positionId",
      e."departmentId",
      e."salary",
+     e."salaryType",
+     e."userId",
      e."createdBy",
      e."updatedBy",
      e."createdOn",
@@ -109,12 +119,14 @@ export const getAllEmployees = async (
      p."name" AS "position",
      d."name" AS "department",
      u."name" AS "userEmployeeCreatedName",
-     uu."name" AS "userEmployeeUpdatedName"
+     uu."name" AS "userEmployeeUpdatedName",
+     uacc."name" AS "linkedUserName"
    FROM "employees" e
    LEFT JOIN "positions" p ON e."positionId" = p."id"
    LEFT JOIN "departments" d ON e."departmentId" = d."id"
    LEFT JOIN "users" u ON e."createdBy" = u.id
    LEFT JOIN "users" uu ON e."updatedBy" = uu.id
+   LEFT JOIN "users" uacc ON e."userId" = uacc.id
    ${whereSql}
    ORDER BY e."createdOn" DESC
    LIMIT ${take}
@@ -177,6 +189,7 @@ export const createEmployee = async (
       position: { connect: { id: data.positionId } },
       department: { connect: { id: data.departmentId } },
       salary: data.salary,
+      ...(data.salaryType !== undefined && { salaryType: data.salaryType }),
       createdOn: data.createdOn,
       userEmployeeCreated: {
         connect: {
@@ -232,6 +245,7 @@ export const updateEmployeeById = async (
         department: { connect: { id: data.departmentId } },
       }),
       ...(data.salary !== undefined && { salary: data.salary }),
+      ...(data.salaryType !== undefined && { salaryType: data.salaryType }),
       updatedOn: data.updatedOn,
       userEmployeeUpdated: {
         ...(data.updatedBy !== undefined && {
@@ -257,6 +271,116 @@ export const deleteEmployeeById = async (id: number): Promise<Employee> => {
 };
 
 /**
+ * Get an employee by id (scalar row, no relations).
+ *
+ * @param {number} id - Employee id.
+ * @returns {Promise<Object|null>} The employee or null.
+ */
+export const getEmployeeById = async (id: number): Promise<Employee | null> => {
+  return prisma.employees.findUnique({ where: { id } });
+};
+
+/**
+ * Get the employee linked to a user id (1:1 relation).
+ *
+ * @param {number} userId - User id.
+ * @returns {Promise<Object|null>} The employee or null when the user has no link.
+ */
+export const getEmployeeByUserId = async (
+  userId: number
+): Promise<Employee | null> => {
+  return prisma.employees.findUnique({ where: { userId } });
+};
+
+/**
+ * Get the public fields of a user (never `password`).
+ *
+ * @param {number} id - User id.
+ * @returns {Promise<Object|null>} `{ id, name, email }` or null.
+ */
+export const getLinkedUserById = async (
+  id: number
+): Promise<LinkedUserSummary | null> => {
+  return prisma.users.findUnique({
+    where: { id },
+    select: { id: true, name: true, email: true },
+  });
+};
+
+/**
+ * Look up a user by email (email is unique).
+ *
+ * @param {string} email - Email address.
+ * @returns {Promise<Object|null>} `{ id }` or null.
+ */
+export const getUserIdByEmail = async (
+  email: string
+): Promise<{ id: number } | null> => {
+  return prisma.users.findUnique({ where: { email }, select: { id: true } });
+};
+
+/**
+ * Get a role by id.
+ *
+ * @param {number} id - Role id.
+ * @returns {Promise<Object|null>} The role or null.
+ */
+export const getRoleById = async (
+  id: number
+): Promise<{ id: number; code: string } | null> => {
+  return prisma.roles.findUnique({
+    where: { id },
+    select: { id: true, code: true },
+  });
+};
+
+/**
+ * Get an active user status row.
+ *
+ * @returns {Promise<Object|null>} The ACTIVE status (code C01) or null.
+ */
+export const getActiveUserStatus = async (): Promise<{
+  id: number;
+} | null> => {
+  return prisma.userStatus.findUnique({
+    where: { code: USER_STATUS_CODE.ACTIVE },
+    select: { id: true },
+  });
+};
+
+/**
+ * Link an employee to a user account.
+ *
+ * @param {number} employeeId - Employee id.
+ * @param {number} userId - User id.
+ * @returns {Promise<Object>} The updated employee.
+ */
+export const linkEmployeeUser = async (
+  employeeId: number,
+  userId: number
+): Promise<Employee> => {
+  return prisma.employees.update({
+    where: { id: employeeId },
+    data: { userId },
+  });
+};
+
+/**
+ * Remove the user link of an employee.
+ *
+ * @param {number} employeeId - Employee id.
+ * @returns {Promise<Object>} The updated employee.
+ */
+export const unlinkEmployeeUser = async (
+  employeeId: number
+): Promise<Employee> => {
+  return prisma.employees.update({
+    where: { id: employeeId },
+    data: { userId: null },
+  });
+};
+
+/**
  * Check whether a position catalog row exists.
  *
  * @param {number} id - Position ID.
@@ -276,4 +400,99 @@ export const positionExists = async (id: number): Promise<boolean> => {
 export const departmentExists = async (id: number): Promise<boolean> => {
   const count = await prisma.departments.count({ where: { id } });
   return count > 0;
+};
+
+/**
+ * Create the user account for an employee and link it atomically.
+ *
+ * @param {number} employeeId - Employee id.
+ * @param {Object} data - User fields derived from the employee.
+ * @returns {Promise<Object>} Created user without the password.
+ */
+export const createEmployeeUserAccountAndLink = async (
+  employeeId: number,
+  data: {
+    name: string;
+    email: string;
+    password: string;
+    birthday: Date;
+    roleId: number;
+    statusId: number;
+    socialSecurity: string;
+    startDate: Date;
+    state: string;
+    telephone: string;
+    zipcode: string;
+    document: string;
+    lastUpdatedBy: number;
+  }
+): Promise<{ id: number; name: string; email: string }> => {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.users.create({
+      data: {
+        name: data.name,
+        email: data.email,
+        password: data.password,
+        birthday: data.birthday,
+        roleId: data.roleId,
+        statusId: data.statusId,
+        socialSecurity: data.socialSecurity,
+        startDate: data.startDate,
+        state: data.state,
+        telephone: data.telephone,
+        zipcode: data.zipcode,
+        document: data.document,
+        lastUpdatedBy: data.lastUpdatedBy,
+        lastUpdatedOn: new Date(),
+      },
+      select: { id: true, name: true, email: true },
+    });
+    await tx.employees.update({
+      where: { id: employeeId },
+      data: { userId: user.id },
+    });
+    return user;
+  });
+};
+
+/**
+ * Get users that are not linked to any employee (for account-options).
+ *
+ * @returns {Promise<Array>} Users without `employees.userId` reference.
+ */
+export const getUnlinkedUsers = async (): Promise<
+  Array<{ id: number; name: string; email: string; roleCode: string }>
+> => {
+  const users = await prisma.users.findMany({
+    where: { employeeAccount: null },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      roles: { select: { code: true } },
+    },
+    orderBy: { name: 'asc' },
+  });
+  return users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    roleCode: user.roles.code,
+  }));
+};
+
+/**
+ * Get roles assignable when creating an employee account.
+ *
+ * @param {boolean} isAdmin - Whether the actor is an ADMIN.
+ * @returns {Promise<Array>} Assignable roles.
+ */
+export const getAssignableRoles = async (
+  isAdmin: boolean
+): Promise<Array<{ id: number; code: string; description: string }>> => {
+  return prisma.roles.findMany({
+    where: isAdmin ? {} : { code: { not: 'C01' } },
+    select: { id: true, code: true, description: true },
+    orderBy: { code: 'asc' },
+  });
 };

@@ -42,11 +42,17 @@ function decrypt(ciphertext: unknown) {
 }
 
 // Lista de TODOS los campos sensibles
-const SENSITIVE_FIELDS = [
+// Exportado para que los tests comprueben la lista de campos descifrados.
+export const SENSITIVE_FIELDS = [
   'baseSalary',
   'extraHours',
   'deductions',
   'totalPayment',
+  'bonuses',
+  'imss',
+  'isr',
+  'infonavit',
+  'otherDeductions',
   'socialSecurity',
   'document',
   'salary',

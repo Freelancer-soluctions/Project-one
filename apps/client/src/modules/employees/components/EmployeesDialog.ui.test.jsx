@@ -1,31 +1,69 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmployeesDialog } from './EmployeesDialog';
+
+// Mocks hoisted: catálogos configurables y mutación de vínculo de cuenta.
+const { linkEmployeeUserMock, positionOptionsMock, departmentOptionsMock } =
+  vi.hoisted(() => ({
+    linkEmployeeUserMock: vi.fn(() => ({
+      unwrap: () => Promise.resolve({ id: 9 }),
+    })),
+    positionOptionsMock: vi.fn(),
+    departmentOptionsMock: vi.fn(),
+  }));
 
 // Los selects cargan los catálogos desde RTK Query; aquí se sustituyen por
 // fixtures para probar el cableado del diálogo sin red.
 vi.mock('../api/employeesApi', () => ({
-  useGetPositionOptionsQuery: () => ({
+  useGetPositionOptionsQuery: () => positionOptionsMock(),
+  useGetDepartmentOptionsQuery: () => departmentOptionsMock(),
+  useGetEmployeeAccountOptionsQuery: () => ({
     data: {
       data: {
-        dataList: [
-          { id: 1, name: 'Analista' },
-          { id: 2, name: 'Gerente' },
+        users: [
+          { id: 9, name: 'Existing User', email: 'existing@example.com' },
+        ],
+        roles: [
+          { id: 1, code: 'C01', description: 'admin' },
+          { id: 2, code: 'C02', description: 'user' },
         ],
       },
     },
+    isFetching: false,
   }),
-  useGetDepartmentOptionsQuery: () => ({
+  // Cuenta de acceso (employee-user-linkage): el panel solo aparece en edición.
+  useUnlinkEmployeeUserMutation: () => [vi.fn(), { isLoading: false }],
+  useCreateEmployeeUserAccountMutation: () => [vi.fn(), { isLoading: false }],
+  useLinkEmployeeUserMutation: () => [
+    linkEmployeeUserMock,
+    { isLoading: false },
+  ],
+}));
+
+// El panel de cuenta consulta los roles de usuarios; sin Provider se mockea.
+vi.mock('@/modules/users/api/usersApi', () => ({
+  useGetAllUsersRolQuery: () => ({
     data: {
-      data: {
-        dataList: [
-          { id: 1, name: 'Operaciones' },
-          { id: 2, name: 'Ventas' },
-        ],
-      },
+      data: [
+        { id: 1, code: 'C01', description: 'admin' },
+        { id: 2, code: 'C02', description: 'user' },
+      ],
     },
   }),
+  useLazyGetAllUsersQuery: () => [
+    vi.fn(),
+    {
+      data: {
+        data: {
+          dataList: [
+            { id: 9, name: 'Existing User', email: 'existing@example.com' },
+          ],
+        },
+      },
+      isFetching: false,
+    },
+  ],
 }));
 
 // Radix Select usa APIs de puntero y scroll que jsdom no implementa.
@@ -41,6 +79,30 @@ beforeAll(() => {
   };
 });
 
+beforeEach(() => {
+  positionOptionsMock.mockReturnValue({
+    data: {
+      data: {
+        dataList: [
+          { id: 1, name: 'Analista' },
+          { id: 2, name: 'Gerente' },
+        ],
+      },
+    },
+  });
+  departmentOptionsMock.mockReturnValue({
+    data: {
+      data: {
+        dataList: [
+          { id: 1, name: 'Operaciones' },
+          { id: 2, name: 'Ventas' },
+        ],
+      },
+    },
+  });
+  linkEmployeeUserMock.mockClear();
+});
+
 const EMPLOYEE_ROW = {
   id: 7,
   name: 'Ana',
@@ -51,12 +113,16 @@ const EMPLOYEE_ROW = {
   address: '',
   startDate: '2024-01-01T00:00:00.000Z',
   positionId: 1,
+  position: 'Analista',
   departmentId: 1,
+  department: 'Operaciones',
   salary: '2500.50',
   createdOn: '2024-01-02T00:00:00.000Z',
   updatedOn: null,
   userEmployeeCreatedName: 'Admin',
   userEmployeeUpdatedName: '',
+  userId: 3,
+  linkedUserName: 'Ana Pérez',
 };
 
 const renderDialog = (props = {}) => {
@@ -146,6 +212,39 @@ describe('EmployeesDialog - catalog selects', () => {
     expect(screen.getByText('Department is required.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('links an existing user account from the dialog', async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      selectedRow: { ...EMPLOYEE_ROW, userId: null, linkedUserName: null },
+    });
+
+    await user.click(screen.getByRole('button', { name: /^link user$/i }));
+    await user.click(screen.getByLabelText(/^link user$/i));
+    await user.click(
+      await screen.findByRole('option', { name: /existing user/i })
+    );
+    await user.click(
+      screen.getAllByRole('button', { name: /^link user$/i })[1]
+    );
+
+    await waitFor(() =>
+      expect(linkEmployeeUserMock).toHaveBeenCalledWith({ id: 7, userId: 9 })
+    );
+    expect(await screen.findByText('User account linked')).toBeInTheDocument();
+  });
+
+  it('keeps the current catalog labels visible when options fail to load', () => {
+    positionOptionsMock.mockReturnValue({ error: { status: 500 } });
+    departmentOptionsMock.mockReturnValue({ error: { status: 500 } });
+
+    renderDialog({ selectedRow: EMPLOYEE_ROW });
+
+    expect(screen.getByLabelText(/position/i)).toHaveTextContent('Analista');
+    expect(screen.getByLabelText(/department/i)).toHaveTextContent(
+      'Operaciones'
+    );
   });
 
   it('prefills the selects on edit and PATCHes only the changed catalog', async () => {

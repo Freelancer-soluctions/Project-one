@@ -217,7 +217,21 @@ export const updateVacationWithBalance = async (
       throw new ClientError('Vacation not found', 404);
     }
 
-    if (current.status === 'APPROVED') {
+    // Solo se toca el saldo cuando cambian el estado, el empleado o las fechas;
+    // un PATCH que solo actualiza comments/reason no debe bloquear ni reescribir el saldo.
+    const touchesBalance =
+      data.status !== undefined ||
+      data.employeeId !== undefined ||
+      data.startDate !== undefined ||
+      data.endDate !== undefined;
+
+    const nextStart = data.startDate ?? current.startDate;
+    const nextEnd = data.endDate ?? current.endDate;
+    if (nextEnd < nextStart) {
+      throw new ClientError('endDate must be on or after startDate', 400);
+    }
+
+    if (touchesBalance && current.status === 'APPROVED') {
       await restoreVacationBalance(
         tx,
         current.employeeId,
@@ -227,12 +241,12 @@ export const updateVacationWithBalance = async (
     }
 
     const nextStatus = data.status ?? current.status;
-    if (nextStatus === 'APPROVED') {
+    if (touchesBalance && nextStatus === 'APPROVED') {
       await deductVacationBalance(
         tx,
         data.employeeId ?? current.employeeId,
-        data.startDate ?? current.startDate,
-        data.endDate ?? current.endDate
+        nextStart,
+        nextEnd
       );
     }
 

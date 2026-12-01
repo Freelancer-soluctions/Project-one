@@ -413,6 +413,9 @@ function useProductBasicInfoForm({ selectedRow, onSubmitCreateEdit }) {
       barcode: '',
       price: '',
       cost: '',
+      minOrderQuantity: '',
+      leadTimeDays: '',
+      taxRate: '',
       category: null,
       provider: null,
       status: null,
@@ -516,6 +519,30 @@ export const ProductBasicInfo = ({
             {buildCatalogRow({ form, dataCategory, dataProviders, datastatus })}
 
             {buildPriceCostRow({ form })}
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="space-y-2">
+                <ProductNumberField
+                  control={form.control}
+                  name="minOrderQuantity"
+                  labelKey="min_order_quantity"
+                />
+              </div>
+              <div className="space-y-2">
+                <ProductNumberField
+                  control={form.control}
+                  name="leadTimeDays"
+                  labelKey="lead_time_days"
+                />
+              </div>
+              <div className="space-y-2">
+                <ProductNumberField
+                  control={form.control}
+                  name="taxRate"
+                  labelKey="tax_rate"
+                />
+              </div>
+            </div>
 
             <div className="space-y-2">
               <ProductDescriptionField control={form.control} />

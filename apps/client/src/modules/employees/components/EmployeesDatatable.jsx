@@ -30,6 +30,15 @@ const buildRowNameCell = (rowKey) => (info) => {
   return name ? name.toUpperCase() : null; // null mantiene la celda vacía
 };
 
+/** Cell renderer for the login/account column (linked user or "no account"). */
+const buildAccountCell = (t) => (info) => {
+  const row = info.row.original;
+  if (!row.userId) return t('no_account');
+  return row.linkedUserName
+    ? row.linkedUserName.toUpperCase()
+    : t('has_account');
+};
+
 /** Column definitions for the employees table. */
 const buildEmployeesColumns = (t) => [
   {
@@ -51,6 +60,11 @@ const buildEmployeesColumns = (t) => [
     accessorKey: 'email',
     header: t('email'),
     cell: buildUppercaseCell,
+  },
+  {
+    accessorKey: 'linkedUserName',
+    header: t('linked_user'),
+    cell: buildAccountCell(t),
   },
   {
     accessorKey: 'position',

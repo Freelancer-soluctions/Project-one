@@ -5,6 +5,7 @@ const currentYear = new Date().getFullYear();
 
 export const PayrollSchema = z
   .object({
+    salaryType: z.enum(['MONTHLY', 'HOURLY', 'PER_PROJECT']).default('MONTHLY'),
     employeeId: z.preprocess(
       (val) => (val === '' ? undefined : Number(val)),
       z
@@ -47,7 +48,7 @@ export const PayrollSchema = z
         })
     ),
     extraHours: z.preprocess(
-      (val) => (val === '' ? 0 : Number(val)), // Default to 0 if empty
+      (val) => (val === '' || val == null ? undefined : Number(val)),
       z
         .number({
           error: getZodErrorMessage('zod.payroll.extraHours.invalid'),
@@ -56,7 +57,6 @@ export const PayrollSchema = z
           error: getZodErrorMessage('zod.payroll.extraHours.nonnegative'),
         })
         .optional()
-        .default(0)
     ),
     deductions: z.preprocess(
       (val) => (val === '' ? 0 : Number(val)), // Default to 0 if empty
@@ -71,7 +71,10 @@ export const PayrollSchema = z
         .default(0)
     ),
     totalPayment: z.preprocess(
-      (val) => (val === '' ? undefined : Number(val)),
+      (val) =>
+        val === '' || val == null || Number.isNaN(val)
+          ? undefined
+          : Number(val),
       z
         .number({
           error: getZodErrorMessage('zod.payroll.totalPayment.required'),
@@ -79,11 +82,42 @@ export const PayrollSchema = z
         .positive({
           error: getZodErrorMessage('zod.payroll.totalPayment.positive'),
         })
+        .optional()
     ),
+    bonuses: z.preprocess(
+      (val) => (val === '' ? undefined : Number(val)),
+      z.number().nonnegative().optional()
+    ),
+    imss: z.preprocess(
+      (val) => (val === '' ? undefined : Number(val)),
+      z.number().nonnegative().optional()
+    ),
+    isr: z.preprocess(
+      (val) => (val === '' ? undefined : Number(val)),
+      z.number().nonnegative().optional()
+    ),
+    infonavit: z.preprocess(
+      (val) => (val === '' ? undefined : Number(val)),
+      z.number().nonnegative().optional()
+    ),
+    otherDeductions: z.preprocess(
+      (val) => (val === '' ? undefined : Number(val)),
+      z.number().nonnegative().optional()
+    ),
+    paymentStatus: z.enum(['DRAFT', 'PAID', 'CANCELLED']).optional(),
   })
-  // Optional: Add refine logic if totalPayment needs calculation validation
-  // .refine((data) => data.totalPayment === data.baseSalary + data.extraHours - data.deductions, {
-  //   message: "Total payment calculation is incorrect",
-  //   path: ["totalPayment"],
-  // })
+  .refine(
+    (data) => {
+      // extraHours es obligatorio cuando el empleado es HOURLY (RN-ST-003).
+      // El tipo se deriva de dataEmployees en el diálogo; aquí solo validamos el campo.
+      if (data.salaryType === 'HOURLY' && data.extraHours == null) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: getZodErrorMessage('zod.payroll.extraHours.requiredForHourly'),
+      path: ['extraHours'],
+    }
+  )
   .passthrough(); // Allows other fields not defined in the schema

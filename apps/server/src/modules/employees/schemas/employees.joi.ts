@@ -7,6 +7,8 @@ export const employeeFiltersSchema = Joi.object({
   email: Joi.string().email().allow(''),
   departmentId: Joi.number().integer().positive(),
   positionId: Joi.number().integer().positive(),
+  // true = con cuenta vinculada, false = sin cuenta (employee-user-linkage).
+  hasAccount: Joi.boolean(),
   limit: Joi.number().integer(),
   page: Joi.number().integer(),
 });
@@ -22,6 +24,18 @@ export const employeeCreateSchema = Joi.object({
   positionId: Joi.number().integer().positive().required(),
   departmentId: Joi.number().integer().positive().required(),
   salary: Joi.number().precision(2).positive().required(),
+  salaryType: Joi.string().valid('MONTHLY', 'HOURLY', 'PER_PROJECT').optional(),
+});
+
+/** Body de POST /employees/:id/link (employee-user-linkage). */
+export const employeeLinkUserSchema = Joi.object({
+  userId: Joi.number().integer().positive().required(),
+});
+
+/** Body de POST /employees/:id/create-account (employee-user-linkage). */
+export const employeeCreateAccountSchema = Joi.object({
+  password: Joi.string().min(8).max(100).required(),
+  roleId: Joi.number().integer().positive().required(),
 });
 
 export const employeeUpdateSchema = Joi.object({
@@ -35,4 +49,5 @@ export const employeeUpdateSchema = Joi.object({
   positionId: Joi.number().integer().positive().optional(),
   departmentId: Joi.number().integer().positive().optional(),
   salary: Joi.number().precision(2).positive().optional(),
+  salaryType: Joi.string().valid('MONTHLY', 'HOURLY', 'PER_PROJECT').optional(),
 });

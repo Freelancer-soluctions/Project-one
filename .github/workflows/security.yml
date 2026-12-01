@@ -209,7 +209,7 @@ jobs:
       - name: Run Semgrep full scan (JSON report)
         id: scan-json
         continue-on-error: true
-        run: mise exec -- semgrep scan --config .semgrep/rules --config p/owasp-top-ten --config p/security-audit --exclude node_modules --exclude dist --exclude build --exclude coverage --exclude .env --exclude '*.min.js' --exclude prisma/generated --exclude e2e --json --json-output semgrep-report.json --error --metrics off
+        run: mise exec -- semgrep scan --config .config/semgrep/rules --config p/owasp-top-ten --config p/security-audit --exclude node_modules --exclude dist --exclude build --exclude coverage --exclude .env --exclude '*.min.js' --exclude prisma/generated --exclude e2e --json --json-output semgrep-report.json --error --metrics off
 
       - name: Upload Semgrep JSON report artifact (retention 30d)
         if: always()
@@ -223,7 +223,7 @@ jobs:
       - name: Run Semgrep full scan (SARIF report)
         id: scan-sarif
         continue-on-error: true
-        run: mise exec -- semgrep scan --config .semgrep/rules --config p/owasp-top-ten --config p/security-audit --exclude node_modules --exclude dist --exclude build --exclude coverage --exclude .env --exclude '*.min.js' --exclude prisma/generated --exclude e2e --sarif-output semgrep.sarif --error --metrics off
+        run: mise exec -- semgrep scan --config .config/semgrep/rules --config p/owasp-top-ten --config p/security-audit --exclude node_modules --exclude dist --exclude build --exclude coverage --exclude .env --exclude '*.min.js' --exclude prisma/generated --exclude e2e --sarif-output semgrep.sarif --error --metrics off
 
       - name: Upload Semgrep SARIF artifact (retention 90d)
         if: always()

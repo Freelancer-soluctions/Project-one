@@ -56,6 +56,18 @@ const buildProductsColumns = (t) => [
     header: t('cost'),
   },
   {
+    accessorKey: 'minOrderQuantity',
+    header: t('min_order_quantity'),
+  },
+  {
+    accessorKey: 'leadTimeDays',
+    header: t('lead_time_days'),
+  },
+  {
+    accessorKey: 'taxRate',
+    header: t('tax_rate'),
+  },
+  {
     accessorKey: 'userProductCreatedName',
     header: t('created_by'),
     cell: buildRowNameCell('userProductCreatedName'),

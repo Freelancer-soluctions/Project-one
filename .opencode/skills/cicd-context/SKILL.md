@@ -41,6 +41,15 @@ quick facts and where to look.
 - Commit signing: `docs/learning/ci-cd/05b-commit-signing.md`
 - DCO: `docs/learning/dco.md`
 
+## Toolchain Mise (parity rules)
+
+- Pins y checksums: `mise.toml` + `mise.lock`. Instala con `mise install --locked`.
+- Ejecuta herramientas de lint/seguridad con `mise exec -- <tool>`. No uses
+  `docker://`, `docker run`, `uvx` ni actions de herramienta para ellas.
+- Auditoría: `node scripts/ci/toolchain-audit.mjs` (también en `toolchain-verify`).
+- Node sigue con `.nvmrc` como SSOT del runtime.
+- Onboarding, air-gapped y troubleshooting: `docs/learning/ci-cd/25-mise-toolchain.md`.
+
 ## Active Changes
 
 OpenSpec changes touching CI/CD live under `openspec/changes/`. Check `openspec list` for current state before assuming something is live.

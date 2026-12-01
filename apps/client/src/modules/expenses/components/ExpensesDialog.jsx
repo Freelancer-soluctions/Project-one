@@ -44,12 +44,19 @@ import { LuTrendingDown } from 'react-icons/lu'; // Changed icon
 import PropTypes from 'prop-types';
 import { ExpenseSchema, expenseCategories } from '../utils';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+import {
+  PAYMENT_METHOD_OPTIONS,
+  paymentMethodLabelKey,
+} from '@/utils/salePurchaseStatus';
 
 /** Normalizes a raw row to form values (audit names from object or string). */
 const mapRowToFormValues = (row) => ({
   description: row.description,
   total: row.total,
   category: row.category,
+  paymentMethod: row.paymentMethod ?? '',
+  providerId: row.providerId != null ? String(row.providerId) : '',
+  receiptUrl: row.receiptUrl ?? '',
   createdOn: row.createdOn,
   updatedOn: row.updatedOn,
   // Adapt these if the related user data comes differently for expenses
@@ -63,12 +70,21 @@ const EMPTY_FORM_VALUES = {
   description: '',
   total: '',
   category: '',
+  paymentMethod: '',
+  providerId: '',
+  receiptUrl: '',
 };
 
 /** Converts the total string to a number for submission. */
 const toSubmissionValues = (data) => ({
   ...data,
   total: parseFloat(data.total) || 0,
+  providerId:
+    data.providerId === '' || data.providerId == null
+      ? null
+      : Number(data.providerId),
+  paymentMethod: data.paymentMethod === '' ? null : data.paymentMethod,
+  receiptUrl: data.receiptUrl === '' ? null : data.receiptUrl,
 });
 
 /** Total numeric input field. */
@@ -143,6 +159,113 @@ function ExpenseCategoryField({ control }) {
 ExpenseCategoryField.propTypes = {
   control: PropTypes.object.isRequired,
 };
+
+/** Payment method select (optional). */
+function ExpensePaymentMethodField({ control }) {
+  const { t } = useTranslation();
+  return (
+    <FormField
+      control={control}
+      name="paymentMethod"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel htmlFor="paymentMethod">{t('payment_method')}</FormLabel>
+          <Select
+            onValueChange={(v) => field.onChange(v === 'NONE' ? '' : v)}
+            value={field.value || 'NONE'}
+          >
+            <FormControl>
+              <SelectTrigger id="paymentMethod">
+                <SelectValue placeholder={t('select_payment_method')} />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              <SelectItem value="NONE">{t('none')}</SelectItem>
+              {PAYMENT_METHOD_OPTIONS.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {t(paymentMethodLabelKey(m))}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+ExpensePaymentMethodField.propTypes = { control: PropTypes.object.isRequired };
+
+/** Supplier select (optional) fed from the providers list. */
+function ExpenseProviderField({ control, providers = [] }) {
+  const { t } = useTranslation();
+  return (
+    <FormField
+      control={control}
+      name="providerId"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel htmlFor="providerId">{t('supplier')}</FormLabel>
+          <Select
+            onValueChange={(v) => field.onChange(v === 'NONE' ? '' : v)}
+            value={field.value || 'NONE'}
+          >
+            <FormControl>
+              <SelectTrigger id="providerId">
+                <SelectValue placeholder={t('select_supplier')} />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              <SelectItem value="NONE">{t('none')}</SelectItem>
+              {providers.map((p) => (
+                <SelectItem key={p.id} value={String(p.id)}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+ExpenseProviderField.propTypes = {
+  control: PropTypes.object.isRequired,
+  providers: PropTypes.array,
+};
+
+/** Receipt URL input (optional). */
+function ExpenseReceiptUrlField({ control }) {
+  const { t } = useTranslation();
+  return (
+    <FormField
+      control={control}
+      name="receiptUrl"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel htmlFor="receiptUrl">{t('receipt_url')}</FormLabel>
+          <FormControl>
+            <Input
+              id="receiptUrl"
+              name="receiptUrl"
+              type="url"
+              placeholder={t('receipt_url_placeholder')}
+              maxLength={FIELD_LIMITS.expenses.receiptUrl}
+              {...field}
+              value={field.value ?? ''}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+ExpenseReceiptUrlField.propTypes = { control: PropTypes.object.isRequired };
 
 /** Description textarea spanning the grid. */
 function ExpenseDescriptionField({ control }) {
@@ -259,7 +382,7 @@ ExpenseAuditFieldPair.propTypes = {
 };
 
 /** Grid of dialog form fields in display order. */
-function buildExpenseFields({ form, hasCreated, hasUpdated }) {
+function buildExpenseFields({ form, hasCreated, hasUpdated, providers }) {
   return (
     <div className="grid grid-cols-1 gap-6 py-4 md:grid-cols-2 auto-rows-auto">
       <ExpenseTotalField control={form.control} />
@@ -267,6 +390,12 @@ function buildExpenseFields({ form, hasCreated, hasUpdated }) {
       <ExpenseCategoryField control={form.control} />
 
       <ExpenseDescriptionField control={form.control} />
+
+      <ExpensePaymentMethodField control={form.control} />
+
+      <ExpenseProviderField control={form.control} providers={providers} />
+
+      <ExpenseReceiptUrlField control={form.control} />
 
       {/* Fields for createdOn, updatedOn, etc. - adapting from ClientsDialog */}
       {hasCreated && (
@@ -400,6 +529,7 @@ export const ExpensesDialog = ({
   onSubmit,
   onDeleteById,
   actionDialog,
+  providers = [],
 }) => {
   const { t } = useTranslation();
   const { form, expenseId, handleSubmit, handleDelete } = useExpenseDialogForm({
@@ -425,7 +555,7 @@ export const ExpensesDialog = ({
             onSubmit={form.handleSubmit(handleSubmit)}
             className="flex flex-col flex-wrap gap-5"
           >
-            {buildExpenseFields({ form, hasCreated, hasUpdated })}
+            {buildExpenseFields({ form, hasCreated, hasUpdated, providers })}
 
             {buildDialogFooter({ t, expenseId, handleDelete })}
           </form>
@@ -443,4 +573,5 @@ ExpensesDialog.propTypes = {
   onSubmit: PropTypes.func.isRequired,
   onDeleteById: PropTypes.func.isRequired,
   actionDialog: PropTypes.string.isRequired,
+  providers: PropTypes.array,
 };

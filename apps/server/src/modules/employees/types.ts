@@ -11,7 +11,20 @@ export type EmployeeListRow = Employee & {
   department: string | null;
   userEmployeeCreatedName: string | null;
   userEmployeeUpdatedName: string | null;
+  /** Nombre del usuario vinculado (null si el empleado no tiene cuenta). */
+  linkedUserName: string | null;
 };
+
+/** Body de `POST /employees/:id/link` (`employeeLinkUserSchema`). */
+export interface LinkEmployeeUserInput {
+  userId: number;
+}
+
+/** Body de `POST /employees/:id/create-account` (`employeeCreateAccountSchema`). */
+export interface CreateEmployeeAccountInput {
+  password: string;
+  roleId: number;
+}
 
 /** Body de `POST /employees` + autor inyectado por el controller. */
 export interface CreateEmployeeInput {
@@ -32,6 +45,8 @@ export interface CreateEmployeeInput {
    * (aquí manda el schema, que es la fuente de verdad del tipo).
    */
   salary: string;
+  /** Tipo de salario (RN-ST-001). Por defecto MONTHLY en la base. */
+  salaryType?: 'MONTHLY' | 'HOURLY' | 'PER_PROJECT';
   createdBy: number;
 }
 
@@ -48,6 +63,7 @@ export interface UpdateEmployeeInput {
   departmentId?: number;
   /** VarChar(128) en el schema Prisma (misma inconsistencia que en la creación). */
   salary?: string;
+  salaryType?: 'MONTHLY' | 'HOURLY' | 'PER_PROJECT';
   updatedBy?: number;
 }
 
@@ -59,6 +75,8 @@ export interface EmployeeFilters {
   email?: string;
   departmentId?: number;
   positionId?: number;
+  /** Con cuenta vinculada (true) o sin ella (false). */
+  hasAccount?: boolean;
   page?: number;
   limit?: number;
 }
@@ -76,4 +94,33 @@ export type UpdateEmployeeData = UpdateEmployeeInput & { updatedOn: Date };
 export interface EmployeeServiceResult {
   dataList: EmployeeListRow[];
   total: number;
+}
+
+/** Datos mínimos públicos del usuario vinculado (nunca incluye `password`). */
+export interface LinkedUserSummary {
+  id: number;
+  name: string;
+  email: string;
+}
+
+/** Resultado de `link`/`unlink`: empleado actualizado + usuario vinculado. */
+export interface EmployeeWithLinkedUser extends Employee {
+  user: LinkedUserSummary | null;
+}
+
+/** Datos para crear la cuenta de acceso de un empleado (ya hasheada). */
+export interface CreateEmployeeAccountData {
+  name: string;
+  email: string;
+  password: string;
+  birthday: Date;
+  roleId: number;
+  statusId: number;
+  socialSecurity: string;
+  startDate: Date;
+  state: string;
+  telephone: string;
+  zipcode: string;
+  document: string;
+  lastUpdatedBy: number;
 }

@@ -18,4 +18,4 @@ export const departmentUpdateSchema = Joi.object({
   code: Joi.string().max(20).optional().min(1),
   name: Joi.string().max(100).optional().min(1),
   active: Joi.boolean().optional(),
-});
+}).min(1);

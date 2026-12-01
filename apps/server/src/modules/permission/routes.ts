@@ -89,10 +89,6 @@ router.use(verifyToken);
  *           format: date-time
  *           description: Date and time when the permission was approved/rejected
  *           example: "2024-03-25T10:00:00Z"
- *         comments:
- *           type: string
- *           description: Additional comments about the permission
- *           example: "Approved with conditions"
  *         createdOn:
  *           type: string
  *           format: date-time

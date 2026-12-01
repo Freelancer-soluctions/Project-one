@@ -62,6 +62,10 @@ const permissions = [
   { code: 'canEditEmployee', description: 'Puede editar empleados' },
   { code: 'canViewEmployee', description: 'Puede ver empleados' },
   { code: 'canDeleteEmployee', description: 'Puede eliminar empleados' },
+  {
+    code: 'canLinkEmployeeUser',
+    description: 'Puede vincular cuentas de usuario a empleados',
+  },
 
   { code: 'canCreateClient', description: 'Puede crear clientes' },
   { code: 'canEditClient', description: 'Puede editar clientes' },

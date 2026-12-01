@@ -18,4 +18,4 @@ else
 fi
 
 # Conventional Commits validation (runs last, after DCO passes)
-npx --no -- commitlint --edit "$1"
+npx --no -- commitlint --edit "$1" --config .config/commitlint.config.js

@@ -219,16 +219,24 @@ Dev Containers / Nix / Mise / Homebrew: Se define un único archivo de configura
 • Configuración centralizada: Se mantienen archivos .hadolint.yaml y configuraciones de actionlint estandarizadas para toda la organización (por ejemplo, prohibiendo imágenes base no autorizadas o exigiendo permisos mínimos en GITHUB_TOKEN).
 
 
-ci-mise-toolchain-parity
-repo-hygiene
-employee-position-department-catalogs x
-employee-salary-type 
-employee-user-linkage
-vacation-permission-full x
-payroll-payment-tracking-and-deductions
-expenses-payment-supplier-receipt-decimal
-product-reorder-and-tax-fields
+ci-mise-toolchain-parity xx
+repo-hygiene xx
+employee-position-department-catalogs xx
+employee-salary-type xx
+employee-user-linkage xx
+vacation-permission-full xx
+payroll-payment-tracking-and-deductions x
+expenses-payment-supplier-receipt-decimal x
+product-reorder-and-tax-fields x
 product-multi-provider-offers
 stock-unit-cost-per-batch
 docs-reorganize-by-area (review)
 docs-cleanup (review)
+
+
+1. ci-build-cache-poisoning — mayor impacto/riesgo (Gap #1), 1 línea, cero riesgo. Toca build.yml (step Build and push).
+2. ci-build-compression-verify — también toca build.yml (job frontend-headers-smoke). Hacerlo justo después para consolidar cambios en build.yml en un solo PR o PRs consecutivos.
+3. ci-build-registry-integrity — primer job nuevo en ci.yml. Toca .npmrc + ci.yml.
+4. ci-build-config-drift — segundo job nuevo en ci.yml. Toca CODEOWNERS + baseline + ci.yml.
+5. ci-build-tool-integrity — tercer job/step en ci.yml. Toca ci.yml + docs.
+6. ci-build-slsa-declaration — solo docs, puede ir en cualquier momento. Mejor al final porque consolida la documentación (incluye fila 14).

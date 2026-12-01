@@ -33,6 +33,7 @@ export interface AccrueMonthlyInput {
  * Idempotente por (employeeId, period, ACCRUAL): reejecutar no duplica días.
  * Nota: no hay flag de empleado activo en el modelo; se devenga a todos los empleados.
  */
+/* eslint-disable complexity, max-lines-per-function */
 export const accrueMonthly = async (
   tx: TxClient,
   { period, userId, now = new Date() }: AccrueMonthlyInput
@@ -57,6 +58,19 @@ export const accrueMonthly = async (
     let balance = await tx.vacationBalance.findUnique({
       where: { employeeId_year: { employeeId, year } },
     });
+    // Bloquea la fila existente antes de calcular el devengo (RN-VP-013 / D3).
+    if (balance) {
+      const locked = await tx.$queryRaw<
+        Array<{ id: number; accrued: unknown }>
+      >`
+        SELECT id, accrued FROM "vacationBalance"
+        WHERE "employeeId" = ${employeeId} AND year = ${year}
+        FOR UPDATE
+      `;
+      if (locked[0]) {
+        balance = { ...balance, ...locked[0] } as typeof balance;
+      }
+    }
     const current = balance ? Number(balance.accrued) : 0;
     const days = accrualAmount(current);
     if (days <= 0) {
@@ -64,17 +78,47 @@ export const accrueMonthly = async (
       continue;
     }
 
-    if (!balance) {
-      balance = await tx.vacationBalance.create({
+    try {
+      await tx.vacationAccrualRecord.create({
         data: {
           employeeId,
-          year,
-          accrued: 0,
-          used: 0,
-          remaining: 0,
+          period,
+          days,
+          type: 'ACCRUAL',
           createdOn: now,
+          createdBy: userId,
         },
       });
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        skipped++;
+        continue;
+      }
+      throw error;
+    }
+
+    if (!balance) {
+      try {
+        balance = await tx.vacationBalance.create({
+          data: {
+            employeeId,
+            year,
+            accrued: 0,
+            used: 0,
+            remaining: 0,
+            createdOn: now,
+          },
+        });
+      } catch (error) {
+        if ((error as { code?: string })?.code === 'P2002') {
+          balance = await tx.vacationBalance.findUnique({
+            where: { employeeId_year: { employeeId, year } },
+          });
+          if (!balance) throw error;
+        } else {
+          throw error;
+        }
+      }
     }
 
     await tx.vacationBalance.update({
@@ -85,18 +129,10 @@ export const accrueMonthly = async (
         updatedOn: now,
       },
     });
-    await tx.vacationAccrualRecord.create({
-      data: {
-        employeeId,
-        period,
-        days,
-        type: 'ACCRUAL',
-        createdOn: now,
-        createdBy: userId,
-      },
-    });
     accrued++;
   }
 
   return { accrued, skipped };
 };
+
+/* eslint-enable complexity, max-lines-per-function */

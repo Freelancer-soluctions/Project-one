@@ -13,25 +13,38 @@ export type PayrollListRow = Payroll & {
   userPayrollUpdatedName: string | null;
 };
 
-/** Body de `POST /payroll` (`period`/`status` viajan aunque no existan como columnas). */
-export interface CreatePayrollInput {
+/** Estado de pago (enum `payrollStatus`). */
+export type PayrollPaymentStatusValue = 'DRAFT' | 'PAID' | 'CANCELLED';
+
+/**
+ * Montos opcionales de la nómina (cifrados en reposo). Se aceptan como número o
+ * texto porque el service los normaliza con `String(...)` (VarChar(128)).
+ */
+export interface PayrollExtraAmounts {
+  bonuses?: number | string | undefined;
+  imss?: number | string | undefined;
+  isr?: number | string | undefined;
+  infonavit?: number | string | undefined;
+  otherDeductions?: number | string | undefined;
+}
+
+/** Body de `POST /payroll`. `totalPayment` se acepta pero el servidor lo recalcula. */
+export interface CreatePayrollInput extends PayrollExtraAmounts {
   employeeId: number;
   /** Columna Int del schema. */
   month: number;
   /** Columna Int del schema. */
   year: number;
-  /** Importes: el service los normaliza con `String(...)` (VarChar(128)). */
   baseSalary: number | string;
-  extraHours: number | string;
+  extraHours?: number | string | undefined;
   deductions: number | string;
-  totalPayment: number | string;
-  period?: string;
-  status?: string;
+  totalPayment?: number | string | undefined;
 }
 
 /**
  * Body de `PATCH /payroll/:id`. Los importes se declaran `string` porque el dao
  * los escribe tal cual en columnas VarChar(128) (mismo criterio que el schema).
+ * El estado de pago NO es editable aquí: va por `PATCH /payroll/:id/status`.
  */
 export interface UpdatePayrollInput {
   employeeId?: number;
@@ -41,6 +54,11 @@ export interface UpdatePayrollInput {
   extraHours?: string;
   deductions?: string;
   totalPayment?: string;
+  bonuses?: string;
+  imss?: string;
+  isr?: string;
+  infonavit?: string;
+  otherDeductions?: string;
   /** Autor inyectado por el controller. */
   updatedBy?: number;
 }
@@ -50,8 +68,7 @@ export interface PayrollFilters {
   employeeId?: number;
   month?: number;
   year?: number;
-  period?: string;
-  status?: string;
+  paymentStatus?: PayrollPaymentStatusValue;
   page?: number;
   limit?: number;
 }
@@ -59,7 +76,7 @@ export interface PayrollFilters {
 /** Subconjunto de filtros que llega al dao (sin paginación). */
 export type PayrollDaoFilters = Pick<
   PayrollFilters,
-  'employeeId' | 'month' | 'year'
+  'employeeId' | 'month' | 'year' | 'paymentStatus'
 >;
 
 /** Datos de creación ya normalizados por el service (importes + timestamps). */
@@ -71,14 +88,21 @@ export interface CreatePayrollData {
   extraHours: string;
   deductions: string;
   totalPayment: string;
+  bonuses?: string | undefined;
+  imss?: string | undefined;
+  isr?: string | undefined;
+  infonavit?: string | undefined;
+  otherDeductions?: string | undefined;
   createdOn: Date;
   createdBy: number;
-  period?: string;
-  status?: string;
 }
 
 /** Datos de actualización ya normalizados por el service (timestamp + autor). */
-export type UpdatePayrollData = UpdatePayrollInput & { updatedOn?: Date };
+export type UpdatePayrollData = UpdatePayrollInput & {
+  updatedOn?: Date;
+  paymentStatus?: PayrollPaymentStatusValue;
+  paymentDate?: Date | null;
+};
 
 /** Resultado paginado del listado de nóminas. */
 export interface PayrollServiceResult {

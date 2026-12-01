@@ -2,7 +2,7 @@ import { defineConfig, mergeConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import sharedConfig from '../../vitest.shared.js';
+import sharedConfig from '../../config/vitest/vitest.shared.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const srcPath = path.resolve(__dirname, './src');

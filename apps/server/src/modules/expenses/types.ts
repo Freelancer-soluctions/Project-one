@@ -1,4 +1,4 @@
-import type { expenseCategory, Prisma } from '@prisma/client';
+import type { expenseCategory, paymentMethod, Prisma } from '@prisma/client';
 
 /**
  * Contratos de dominio del módulo `expenses` — AUTOCONTENIDO.
@@ -23,18 +23,25 @@ export type ExpenseCategory = expenseCategory;
 export type ExpenseListRow = Expense & {
   userExpenseCreatedName: string | null;
   userExpenseUpdatedName: string | null;
+  providerName: string | null;
 };
+
+/** Medio de pago: enum `paymentMethod` del schema Prisma. */
+export type ExpensePaymentMethod = paymentMethod;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. Inputs de escritura — cuerpos validados por Joi (contrato de API)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Body de `POST /expenses` (`status` viaja en el body aunque no exista columna). */
+/** Body de `POST /expenses`. */
 export interface CreateExpenseInput {
   description: string;
   total: number;
   category: ExpenseCategory;
-  status?: string;
+  paymentMethod?: ExpensePaymentMethod | null;
+  /** Proveedor (productProviders.id); null/undefined = sin proveedor. */
+  providerId?: number | null;
+  receiptUrl?: string | null;
 }
 
 /** Body de `PATCH /expenses/:id` (todos los campos opcionales). */
@@ -42,7 +49,9 @@ export interface UpdateExpenseInput {
   description?: string;
   total?: number;
   category?: ExpenseCategory;
-  status?: string;
+  paymentMethod?: ExpensePaymentMethod | null;
+  providerId?: number | null;
+  receiptUrl?: string | null;
   updatedBy?: number;
 }
 
@@ -54,7 +63,6 @@ export interface UpdateExpenseInput {
 export interface ExpenseFilters {
   description?: string;
   category?: ExpenseCategory;
-  status?: string;
   startDate?: Date;
   endDate?: Date;
   page?: number;
@@ -64,7 +72,7 @@ export interface ExpenseFilters {
 /** Subconjunto de filtros que llega al dao (sin paginación ni rango de fechas). */
 export type ExpenseDaoFilters = Pick<
   ExpenseFilters,
-  'description' | 'category' | 'status'
+  'description' | 'category'
 >;
 
 // ─────────────────────────────────────────────────────────────────────────────

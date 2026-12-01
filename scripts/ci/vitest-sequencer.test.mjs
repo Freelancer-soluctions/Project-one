@@ -11,7 +11,7 @@ import HistorySequencer, {
   orderSpecs,
   seededShuffle,
   shouldShuffleFiles,
-} from '../../vitest.sequencer.js';
+} from '../../config/vitest/vitest.sequencer.js';
 
 const TMP = [];
 

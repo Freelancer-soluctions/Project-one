@@ -48,5 +48,12 @@ export const VacationSchema = z
       .nullable(),
     paid: z.boolean().default(true),
   })
-
+  .refine(
+    (data) =>
+      !data.startDate || !data.endDate || data.endDate >= data.startDate,
+    {
+      message: 'End date must be on or after start date',
+      path: ['endDate'],
+    }
+  )
   .passthrough(); // Allows other fields not defined in the schema

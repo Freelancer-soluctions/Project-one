@@ -30,8 +30,9 @@ baseline commit (`--baseline-commit`), which does not exist at commit time — i
 Defined **once**, in `scripts/sast-diff.mjs`, and consumed verbatim by both gates:
 
 - **Pinned version.** `SEMGREP_VERSION` is a single constant in the shared script (currently
-  `1.176.1`); the CI job, the hook and the full scan all resolve that same value. A floating image
-  tag is never used (RNF-02).
+  `1.176.1`, pinned in `mise.toml` and locked in `mise.lock`); the CI job, the hook and the full scan
+  all run that same version through Mise. A floating tag is never used (RNF-02). Semgrep runs natively
+  (`mise exec -- semgrep`); no Docker image is involved (change `ci-mise-toolchain-parity`).
 - **Registry packs** (the governing rule set): `p/owasp-top-ten`, `p/security-audit`, `p/secrets`,
   `p/nodejs`, `p/expressjs`, `p/sql-injection`, `p/command-injection`, `p/react`, `p/xss`.
 - **Versioned custom rules** (`.semgrep/rules/*.yml`, each with fixtures under
@@ -50,7 +51,7 @@ Defined **once**, in `scripts/sast-diff.mjs`, and consumed verbatim by both gate
 (93 unique rules, deduplicated from 98 entries with the effective set unchanged) for full-repository
 scans on demand. The rationale is cost: 93 `--config "r/..."` flags mean one registry request per
 rule — inviable inside a hook (measured as finding H5 of the PRD) but acceptable in a manual scan.
-The file **reads its image tag from `SEMGREP_VERSION`** at runtime, so the version still has a
+The file **reads its version from the `mise.toml` pin** at runtime (`mise exec -- semgrep`), so the version still has a
 single source. Neither the hook nor the CI job uses this list.
 
 ### Severity note: the gate is ERROR-only
@@ -66,14 +67,14 @@ mapping.
 
 The script interprets the scan result through a fixed contract (RF-FAIL-01):
 
-| Semgrep/docker result                 | Classification         | `local` (pre-push)                            | `ci` (job `sast`)                                                                                                         |
+| Semgrep result                        | Classification         | `local` (pre-push)                            | `ci` (job `sast`)                                                                                                         |
 | ------------------------------------- | ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | exit `0`                              | no blocking finding    | ✅ push proceeds                              | ✅ step green                                                                                                             |
 | exit `1`                              | blocking ERROR finding | 🛑 push blocked                               | ❌ step fails; FASE 1: merge still allowed (`continue-on-error`), FASE 2: blocks via `prebuild-governance-complete.needs` |
 | any other exit, launch error, timeout | broken tool            | ⚠️ visible warning, push proceeds (fail-open) | ❌ step fails (fail-closed), message distinguishes tool failure from a finding                                            |
 
-- **Local is fail-open on tool failure** (RF-FAIL-02): a stopped Docker daemon, a timeout or no
-  network must not block a push for an environment problem.
+- **Local is fail-open on tool failure** (RF-FAIL-02): Semgrep missing from the Mise toolchain, a
+  version different from the pin, a timeout or no network must not block a push for an environment problem.
 - **CI is fail-closed** (RF-FAIL-03): a broken tool fails the job; it is never reported as a
   passing scan.
 - **Local-only skips, both with a visible notice and exit 0**: dirty working tree (RF-PP-04) and a

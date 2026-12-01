@@ -33,6 +33,8 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-05T10:00:00',
     userEmployeeUpdatedName: 'Oliver Ops',
     updatedOn: '2026-01-06T10:00:00',
+    userId: 3,
+    linkedUserName: 'Alice Anders',
   },
   {
     id: 2,
@@ -47,6 +49,8 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-06T10:00:00',
     userEmployeeUpdatedName: null,
     updatedOn: null,
+    userId: null,
+    linkedUserName: null,
   },
   {
     id: 3,
@@ -61,6 +65,8 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-07T10:00:00',
     userEmployeeUpdatedName: 'Ivy Inspector',
     updatedOn: '2026-01-08T10:00:00',
+    userId: 5,
+    linkedUserName: null,
   },
 ];
 

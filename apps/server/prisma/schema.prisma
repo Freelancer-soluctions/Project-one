@@ -31,6 +31,8 @@ model users {
   telephone      String     @db.VarChar(15)
   zipcode        String     @db.VarChar(9)
 
+  employeeAccount employees? @relation("employeeUserAccount")
+
   newsClosed                       news[]                  @relation("userNewsClosed")
   newsCreated                      news[]                  @relation("userNewsCreated")
   newsPending                      news[]                  @relation("userNewsPending")
@@ -350,6 +352,9 @@ model products {
   productStatus       productStatus         @relation("productStatus", fields: [productStatusId], references: [id])
   productStatusId     Int                   @db.Integer
   barCode             String?               @unique @db.VarChar(25)
+  minOrderQuantity    Int?                  @db.Integer
+  leadTimeDays        Int?                  @db.Integer
+  taxRate             Decimal?              @default(0) @db.Decimal(5, 2)
   userProductCreated  users                 @relation("userProductCreated", fields: [createdBy], references: [id])
   createdBy           Int                   @db.Integer
   createdOn           DateTime              @db.Timestamp(3)
@@ -392,6 +397,7 @@ model productProviders {
   products             products[]      @relation("productProviders")
   purchase             purchase[]      @relation("purchaseProvider")
   providerOrder        providerOrder[] @relation("providerOrder")
+  expenses             expenses[]      @relation("expenseProvider")
 }
 
 model productStatus {
@@ -634,10 +640,15 @@ model employees {
   department             departments             @relation("employeeDepartment", fields: [departmentId], references: [id], onDelete: Restrict)
   departmentId           Int                     @db.Integer
   salary                 String                  @db.VarChar(128)
+  salaryType             SalaryType              @default(MONTHLY)
   userEmployeeCreated    users                   @relation("userEmployeeCreated", fields: [createdBy], references: [id]) // Relación opcional con Usuario
   createdBy              Int                     @db.Integer // Si el empleado tiene una cuenta de usuario, se almacena aquí
   userEmployeeUpdated    users?                  @relation("userEmployeeUpdated", fields: [updatedBy], references: [id]) // Relación opcional con Usuario
   updatedBy              Int?                    @db.Integer // Si el empleado tiene una cuenta de usuario, se almacena aquí
+  // Cuenta de acceso 1:1 opcional (employee-user-linkage): no todo empleado
+  // tiene usuario. `SetNull` al borrar el usuario deja el empleado sin cuenta.
+  userAccount            users?                  @relation("employeeUserAccount", fields: [userId], references: [id], onDelete: SetNull)
+  userId                 Int?                    @unique @db.Integer
   attendance             attendance[]            @relation("attendanceEmployee")
   payroll                payroll[]               @relation("payrollEmployee")
   performanceEvaluations performanceEvaluation[] @relation("performanceEvaluationEmployee")
@@ -671,21 +682,29 @@ model attendance {
 
 // nomina
 model payroll {
-  id                 Int       @id @default(autoincrement())
-  employeeId         Int       @db.Integer
-  month              Int       @db.Integer
-  year               Int       @db.Integer
-  baseSalary         String    @db.VarChar(128)
-  extraHours         String    @db.VarChar(128)
-  deductions         String    @db.VarChar(128)
-  totalPayment       String    @db.VarChar(128)
-  employee           employees @relation("payrollEmployee", fields: [employeeId], references: [id])
-  createdOn          DateTime  @db.Timestamp(3)
-  updatedOn          DateTime? @db.Timestamp(3)
-  userPayrollCreated users     @relation("userPayrollCreated", fields: [createdBy], references: [id])
-  createdBy          Int       @db.Integer
-  userPayrollUpdated users?    @relation("userPayrollUpdated", fields: [updatedBy], references: [id])
-  updatedBy          Int?      @db.Integer
+  id                 Int           @id @default(autoincrement())
+  employeeId         Int           @db.Integer
+  month              Int           @db.Integer
+  year               Int           @db.Integer
+  baseSalary         String        @db.VarChar(128)
+  extraHours         String        @db.VarChar(128)
+  deductions         String        @db.VarChar(128)
+  totalPayment       String        @db.VarChar(128)
+  // Montos adicionales y desglose de deducciones: cifrados en reposo (RN-PP-003/004/005).
+  bonuses            String?       @db.VarChar(128)
+  imss               String?       @db.VarChar(128)
+  isr                String?       @db.VarChar(128)
+  infonavit          String?       @db.VarChar(128)
+  otherDeductions    String?       @db.VarChar(128)
+  paymentStatus      payrollStatus @default(DRAFT)
+  paymentDate        DateTime?     @db.Timestamp(3)
+  employee           employees     @relation("payrollEmployee", fields: [employeeId], references: [id])
+  createdOn          DateTime      @db.Timestamp(3)
+  updatedOn          DateTime?     @db.Timestamp(3)
+  userPayrollCreated users         @relation("userPayrollCreated", fields: [createdBy], references: [id])
+  createdBy          Int           @db.Integer
+  userPayrollUpdated users?        @relation("userPayrollUpdated", fields: [updatedBy], references: [id])
+  updatedBy          Int?          @db.Integer
 }
 
 // evaluacion de desempeño
@@ -726,6 +745,20 @@ model vacation {
   rejectedBy           Int?           @db.Integer
   rejectedAt           DateTime?      @db.Timestamp(3)
   userVacationRejected users?         @relation("userVacationRejected", fields: [rejectedBy], references: [id])
+}
+
+// Tipo de salario del empleado (RN-ST-001/002). Determina la fórmula de nómina.
+enum SalaryType {
+  MONTHLY
+  HOURLY
+  PER_PROJECT
+}
+
+// Estado de pago de la nómina (RN-PP-001/002). PAID y CANCELLED son terminales.
+enum payrollStatus {
+  DRAFT
+  PAID
+  CANCELLED
 }
 
 enum vacationStatus {
@@ -869,16 +902,22 @@ model providerOrderDetail {
 }
 
 model expenses {
-  id                 Int             @id @default(autoincrement())
+  id                 Int               @id @default(autoincrement())
   description        String
-  total              Float
-  createdBy          Int             @db.Integer
-  userExpenseCreated users           @relation("userExpenseCreated", fields: [createdBy], references: [id])
-  updatedBy          Int?            @db.Integer
-  userExpenseUpdated users?          @relation("userExpenseUpdated", fields: [updatedBy], references: [id])
-  createdOn          DateTime        @db.Timestamp(3)
-  updatedOn          DateTime?       @db.Timestamp(3)
+  total              Decimal           @db.Decimal(18, 2)
+  createdBy          Int               @db.Integer
+  userExpenseCreated users             @relation("userExpenseCreated", fields: [createdBy], references: [id])
+  updatedBy          Int?              @db.Integer
+  userExpenseUpdated users?            @relation("userExpenseUpdated", fields: [updatedBy], references: [id])
+  createdOn          DateTime          @db.Timestamp(3)
+  updatedOn          DateTime?         @db.Timestamp(3)
   category           expenseCategory
+  paymentMethod      paymentMethod?
+  providerId         Int?              @db.Integer
+  expenseProvider    productProviders? @relation("expenseProvider", fields: [providerId], references: [id], onDelete: Restrict)
+  receiptUrl         String?           @db.VarChar(2048)
+
+  @@index([providerId])
 }
 
 enum expenseCategory {

@@ -1,13 +1,20 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { pickDirty } from '@/utils/pickDirty';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import PropTypes from 'prop-types';
 
-import { EmployeeSchema } from '../utils';
+import { EmployeeSchema, EmployeeAccountSchema } from '../utils';
 import { selectableCatalogItems } from '../utils/catalog-options';
 
 import {
@@ -34,18 +41,15 @@ import {
 } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon } from '@radix-ui/react-icons';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
   useGetDepartmentOptionsQuery,
   useGetPositionOptionsQuery,
+  useUnlinkEmployeeUserMutation,
+  useCreateEmployeeUserAccountMutation,
+  useLinkEmployeeUserMutation,
+  useGetEmployeeAccountOptionsQuery,
 } from '../api/employeesApi';
 import { LuUsersRound } from 'react-icons/lu';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
@@ -62,6 +66,7 @@ const mapRowToFormValues = (row) => ({
   positionId: row.positionId ?? null,
   departmentId: row.departmentId ?? null,
   salary: row.salary.toString(),
+  salaryType: row.salaryType ?? 'MONTHLY',
   createdOn: row.createdOn,
   updatedOn: row.updatedOn,
   userEmployeeCreatedName: row.userEmployeeCreatedName || '',
@@ -80,6 +85,7 @@ const getEmptyFormValues = () => ({
   positionId: null,
   departmentId: null,
   salary: '',
+  salaryType: 'MONTHLY',
   createdOn: '',
   updatedOn: '',
   userEmployeeCreatedName: '',
@@ -135,6 +141,43 @@ EmployeeTextField.propTypes = {
 };
 
 /** Salary numeric input (decimals allowed, no max length). */
+function EmployeeSalaryTypeField({ control }) {
+  const { t } = useTranslation();
+  return (
+    <FormField
+      control={control}
+      name="salaryType"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel htmlFor="salaryType">{t('salary_type')}</FormLabel>
+          <FormControl>
+            <Select
+              onValueChange={field.onChange}
+              value={field.value ?? 'MONTHLY'}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={t('select_salary_type')} />
+              </SelectTrigger>
+              <SelectContent>
+                {['MONTHLY', 'HOURLY', 'PER_PROJECT'].map((st) => (
+                  <SelectItem key={st} value={st}>
+                    {t(st.toLowerCase())}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+EmployeeSalaryTypeField.propTypes = {
+  control: PropTypes.object.isRequired,
+};
+
 function EmployeeSalaryField({ control }) {
   const { t } = useTranslation();
   return (
@@ -168,6 +211,358 @@ EmployeeSalaryField.propTypes = {
   control: PropTypes.object.isRequired,
 };
 
+/**
+ * Human-readable message for a failed account action: 403 is called out
+ * explicitly (RN-EU-008/011), any other status falls back to the server message.
+ */
+const resolveAccountActionError = (t, err) => {
+  if (err?.status === 403) return t('account_forbidden');
+  if (typeof err?.data === 'string') return err.data;
+  return err?.data?.message || t('account_action_failed');
+};
+
+/** Inline feedback for account actions (success/error). */
+function AccountFeedback({ feedback }) {
+  if (!feedback) return null;
+  return (
+    <p
+      role={feedback.type === 'error' ? 'alert' : 'status'}
+      className={cn(
+        'text-sm',
+        feedback.type === 'error' ? 'text-destructive' : 'text-emerald-600'
+      )}
+    >
+      {feedback.text}
+    </p>
+  );
+}
+
+AccountFeedback.propTypes = {
+  feedback: PropTypes.shape({
+    type: PropTypes.oneOf(['success', 'error']).isRequired,
+    text: PropTypes.string.isRequired,
+  }),
+};
+
+/** Create-account fields: password + role (validated by EmployeeAccountSchema). */
+function EmployeeAccountForm({ form, roles = [] }) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="grid grid-cols-2 gap-4 pt-3">
+      <FormField
+        control={form.control}
+        name="password"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel htmlFor="account-password">{t('password')}*</FormLabel>
+            <FormControl>
+              <Input
+                id="account-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                maxLength={FIELD_LIMITS.users.password}
+                {...field}
+                value={field.value ?? ''}
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="roleId"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel htmlFor="account-roleId">{t('role')}*</FormLabel>
+            <Select
+              onValueChange={(value) => field.onChange(Number(value))}
+              value={field.value != null ? String(field.value) : ''}
+            >
+              <FormControl>
+                <SelectTrigger id="account-roleId" className="w-full">
+                  <SelectValue placeholder={t('select_role')} />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {roles.map((role) => (
+                  <SelectItem key={role.id} value={String(role.id)}>
+                    {role.description}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    </div>
+  );
+}
+
+EmployeeAccountForm.propTypes = {
+  form: PropTypes.object.isRequired,
+  roles: PropTypes.array,
+};
+
+/** Pick an existing user account to link (users loaded on demand). */
+function EmployeeLinkUserForm({
+  t,
+  users,
+  loading,
+  value,
+  onChange,
+  onLink,
+  busy,
+}) {
+  return (
+    <div className="flex flex-wrap items-end gap-3 pt-3">
+      <div className="flex flex-col flex-1 min-w-[220px]">
+        <label htmlFor="account-link-user" className="text-sm font-medium">
+          {t('link_user')}
+        </label>
+        <Select value={value} onValueChange={onChange} disabled={loading}>
+          <SelectTrigger id="account-link-user" className="w-full mt-1">
+            <SelectValue placeholder={t('select_user')} />
+          </SelectTrigger>
+          <SelectContent>
+            {users.map((user) => (
+              <SelectItem key={user.id} value={String(user.id)}>
+                {`${user.name} (${user.email})`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <Button
+        type="button"
+        variant="info"
+        onClick={onLink}
+        disabled={!value || busy}
+      >
+        {t('link_user')}
+      </Button>
+    </div>
+  );
+}
+
+EmployeeLinkUserForm.propTypes = {
+  t: PropTypes.func.isRequired,
+  users: PropTypes.array.isRequired,
+  loading: PropTypes.bool.isRequired,
+  value: PropTypes.string.isRequired,
+  onChange: PropTypes.func.isRequired,
+  onLink: PropTypes.func.isRequired,
+  busy: PropTypes.bool.isRequired,
+};
+
+/** Runs an account action and turns the outcome into panel feedback. */
+const runAccountAction = async ({ action, successText, t, setFeedback }) => {
+  setFeedback(null);
+  try {
+    await action();
+    setFeedback({ type: 'success', text: successText });
+  } catch (err) {
+    setFeedback({ type: 'error', text: resolveAccountActionError(t, err) });
+  }
+};
+
+/**
+ * Account state + actions of one employee: link an existing user, create an
+ * account, or unlink. Kept out of the panel to keep both small.
+ */
+function useEmployeeAccountActions({ employeeId, selectedRow, t }) {
+  const [showCreate, setShowCreate] = useState(false);
+  const [showLink, setShowLink] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [feedback, setFeedback] = useState(null);
+  // Estado local del vínculo: la fila seleccionada es una foto del listado y
+  // no se refresca al vincular/desvincular desde este panel.
+  const [account, setAccount] = useState({
+    userId: selectedRow?.userId ?? null,
+    name: selectedRow?.linkedUserName ?? null,
+  });
+  const accountForm = useForm({
+    resolver: zodResolver(EmployeeAccountSchema),
+    defaultValues: { password: '', roleId: null },
+  });
+  const [unlinkEmployeeUser, { isLoading: isUnlinking }] =
+    useUnlinkEmployeeUserMutation();
+  const [linkEmployeeUser, { isLoading: isLinking }] =
+    useLinkEmployeeUserMutation();
+  const [createEmployeeUserAccount, { isLoading: isCreating }] =
+    useCreateEmployeeUserAccountMutation();
+  const { data: accountOptionsData, isFetching: usersLoading } =
+    useGetEmployeeAccountOptionsQuery();
+  const users = accountOptionsData?.data?.users ?? [];
+  const roles = accountOptionsData?.data?.roles ?? [];
+  const busy = isUnlinking || isCreating || isLinking;
+
+  const run = (action, successText) =>
+    runAccountAction({ action, successText, t, setFeedback });
+
+  const handleUnlink = () =>
+    run(async () => {
+      await unlinkEmployeeUser(employeeId).unwrap();
+      setAccount({ userId: null, name: null });
+    }, t('account_unlinked'));
+
+  const handleLink = () => {
+    const userId = Number(selectedUserId);
+    return run(async () => {
+      await linkEmployeeUser({ id: employeeId, userId }).unwrap();
+      const user = users.find((item) => item.id === userId);
+      setAccount({ userId, name: user?.name ?? null });
+      setSelectedUserId('');
+      setShowLink(false);
+    }, t('account_linked'));
+  };
+
+  const handleCreate = (values) =>
+    run(async () => {
+      const user = await createEmployeeUserAccount({
+        id: employeeId,
+        data: values,
+      }).unwrap();
+      accountForm.reset();
+      setShowCreate(false);
+      setAccount({ userId: user.id, name: user.name });
+    }, t('account_created'));
+
+  const toggleLink = () => {
+    setShowLink((value) => !value);
+  };
+
+  return {
+    account,
+    feedback,
+    accountForm,
+    showCreate,
+    setShowCreate,
+    showLink,
+    toggleLink,
+    selectedUserId,
+    setSelectedUserId,
+    users,
+    roles,
+    usersLoading,
+    busy,
+    handleUnlink,
+    handleLink,
+    handleCreate,
+  };
+}
+
+/**
+ * Login-status panel of an existing employee: shows whether it has an account
+ * and lets an authorized user link an existing user, create one, or unlink.
+ */
+function EmployeeAccountPanel({ employeeId, selectedRow }) {
+  const { t } = useTranslation();
+  const state = useEmployeeAccountActions({ employeeId, selectedRow, t });
+  const { account, feedback, accountForm, showCreate, showLink } = state;
+  const isLinked = Boolean(account.userId);
+
+  return (
+    <div className="col-span-2 rounded-md border p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">{t('login_status')}</p>
+          <p className="text-sm text-muted-foreground">
+            {isLinked
+              ? `${t('has_account')}${account.name ? `: ${account.name}` : ''}`
+              : t('no_account')}
+          </p>
+        </div>
+        {isLinked && (
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={state.handleUnlink}
+            disabled={state.busy}
+          >
+            {t('unlink_user')}
+          </Button>
+        )}
+      </div>
+
+      {!isLinked && (
+        <div className="flex flex-wrap gap-3 pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={state.toggleLink}
+            disabled={state.busy}
+          >
+            {t('link_user')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => state.setShowCreate((value) => !value)}
+            disabled={state.busy}
+          >
+            {t('create_account')}
+          </Button>
+        </div>
+      )}
+
+      {!isLinked && showLink && (
+        <EmployeeLinkUserForm
+          t={t}
+          users={state.users}
+          loading={state.usersLoading}
+          value={state.selectedUserId}
+          onChange={state.setSelectedUserId}
+          onLink={state.handleLink}
+          busy={state.busy}
+        />
+      )}
+
+      {!isLinked && showCreate && (
+        <Form {...accountForm}>
+          <div>
+            <EmployeeAccountForm form={accountForm} roles={state.roles} />
+            <Button
+              type="button"
+              className="mt-3"
+              variant="info"
+              disabled={state.busy}
+              onClick={accountForm.handleSubmit(state.handleCreate)}
+            >
+              {t('create_account')}
+            </Button>
+          </div>
+        </Form>
+      )}
+
+      <div className="mt-3">
+        <AccountFeedback feedback={feedback} />
+      </div>
+    </div>
+  );
+}
+
+EmployeeAccountPanel.propTypes = {
+  employeeId: PropTypes.number.isRequired,
+  selectedRow: PropTypes.object.isRequired,
+};
+
+/**
+ * Keeps the employee's current catalog visible even when the options request
+ * fails. The list endpoint already returns the catalog name on each row.
+ */
+const withCurrentCatalogItem = (items, currentValue, currentName) => {
+  if (currentValue == null || !currentName) return items;
+
+  const exists = items.some((item) => String(item.id) === String(currentValue));
+  return exists
+    ? items
+    : [{ id: currentValue, name: currentName, active: true }, ...items];
+};
+
 /** Catalog select (position/department): stores the catalog id as a number. */
 function EmployeeCatalogSelectField({
   control,
@@ -175,41 +570,52 @@ function EmployeeCatalogSelectField({
   labelKey,
   placeholderKey,
   items,
+  currentName,
 }) {
   const { t } = useTranslation();
   return (
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel htmlFor={name}>{t(labelKey)}*</FormLabel>
-          <Select
-            onValueChange={(value) => field.onChange(Number(value))}
-            value={field.value != null ? String(field.value) : ''}
-          >
-            <FormControl>
-              <SelectTrigger
-                id={name}
-                className={cn(
-                  'w-full',
-                  field.value == null && 'text-muted-foreground'
+      render={({ field }) => {
+        const availableItems = withCurrentCatalogItem(
+          items,
+          field.value,
+          currentName
+        );
+
+        return (
+          <FormItem>
+            <FormLabel htmlFor={name}>{t(labelKey)}*</FormLabel>
+            <Select
+              onValueChange={(value) => field.onChange(Number(value))}
+              value={field.value != null ? String(field.value) : ''}
+            >
+              <FormControl>
+                <SelectTrigger
+                  id={name}
+                  className={cn(
+                    'w-full',
+                    field.value == null && 'text-muted-foreground'
+                  )}
+                >
+                  <SelectValue placeholder={t(placeholderKey)} />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {selectableCatalogItems(availableItems, field.value).map(
+                  (item) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      {item.name}
+                    </SelectItem>
+                  )
                 )}
-              >
-                <SelectValue placeholder={t(placeholderKey)} />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {selectableCatalogItems(items, field.value).map((item) => (
-                <SelectItem key={item.id} value={String(item.id)}>
-                  {item.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      )}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        );
+      }}
     />
   );
 }
@@ -220,6 +626,7 @@ EmployeeCatalogSelectField.propTypes = {
   labelKey: PropTypes.string.isRequired,
   placeholderKey: PropTypes.string.isRequired,
   items: PropTypes.array.isRequired,
+  currentName: PropTypes.string,
 };
 
 /** Start date picker (dates before 1900 disabled). */
@@ -424,6 +831,8 @@ function buildEmployeeFields({
   hasUpdated,
   positions,
   departments,
+  employeeId,
+  selectedRow,
 }) {
   return (
     <div className="grid grid-cols-2 gap-6 py-4 auto-rows-auto">
@@ -435,6 +844,7 @@ function buildEmployeeFields({
         labelKey="position"
         placeholderKey="select_position"
         items={positions}
+        currentName={selectedRow?.position}
       />
       <EmployeeCatalogSelectField
         control={form.control}
@@ -442,8 +852,19 @@ function buildEmployeeFields({
         labelKey="department"
         placeholderKey="select_department"
         items={departments}
+        currentName={selectedRow?.department}
       />
       <EmployeeSalaryField control={form.control} />
+      <EmployeeSalaryTypeField control={form.control} />
+
+      {/* Login status + account actions (edit only) */}
+      {employeeId && (
+        <EmployeeAccountPanel
+          key={employeeId}
+          employeeId={employeeId}
+          selectedRow={selectedRow}
+        />
+      )}
 
       {/* Created By/On Fields */}
       {hasCreated &&
@@ -608,6 +1029,8 @@ export const EmployeesDialog = ({
               hasUpdated,
               positions,
               departments,
+              employeeId,
+              selectedRow,
             })}
             {buildDialogFooter({ t, employeeId, handleDelete })}
           </form>
