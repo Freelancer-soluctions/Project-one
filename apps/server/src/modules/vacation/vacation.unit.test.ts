@@ -216,3 +216,36 @@ describe('CANCELLED en Joi (RN-VP-008)', () => {
     ).toBeUndefined();
   });
 });
+
+describe('vacation date order (RN-VP-004/006)', () => {
+  const base = { employeeId: 1 };
+
+  it('rejects a create with endDate before startDate', () => {
+    expect(
+      vacationCreateSchema.validate({
+        ...base,
+        startDate: '2026-01-05',
+        endDate: '2026-01-01',
+      }).error
+    ).toBeDefined();
+  });
+
+  it('accepts equal start and end dates', () => {
+    expect(
+      vacationCreateSchema.validate({
+        ...base,
+        startDate: '2026-01-01',
+        endDate: '2026-01-01',
+      }).error
+    ).toBeUndefined();
+  });
+
+  it('rejects an update with endDate before startDate', () => {
+    expect(
+      vacationUpdateSchema.validate({
+        startDate: '2026-01-05',
+        endDate: '2026-01-01',
+      }).error
+    ).toBeDefined();
+  });
+});

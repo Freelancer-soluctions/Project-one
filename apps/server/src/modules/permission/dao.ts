@@ -43,10 +43,8 @@ export const getAllPermissions = async (
   }
 
   if (filters.status) {
-    // Using ILIKE for case-insensitive search for description
-    whereClauses.push(
-      Prisma.sql`pe."status" ILIKE ${'%' + filters.status + '%'}`
-    );
+    // `status` es un enum: comparación exacta (mismo criterio que el count tipado).
+    whereClauses.push(Prisma.sql`pe."status" = ${filters.status}`);
   }
   if (filters.type) {
     // Using ILIKE for case-insensitive search for description
@@ -146,7 +144,7 @@ export const createPermission = async (
       ...(data.rejectedAt !== undefined && { rejectedAt: data.rejectedAt }),
     },
     include: {
-      employee: true,
+      employee: { select: { id: true, name: true, lastName: true } },
     },
   });
 };
@@ -183,7 +181,7 @@ export const updatePermissionById = async (
       ...(data.updatedBy !== undefined && { updatedBy: data.updatedBy }),
     },
     include: {
-      employee: true,
+      employee: { select: { id: true, name: true, lastName: true } },
     },
   });
 };

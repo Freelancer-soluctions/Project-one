@@ -111,10 +111,7 @@ export const createPayroll = async (
   const employeeId = Number(data.employeeId);
   const salaryType = await requireSalaryType(employeeId);
 
-  if (
-    salaryType === 'HOURLY' &&
-    (data.extraHours as number | undefined) === undefined
-  ) {
+  if (salaryType === 'HOURLY' && data.extraHours == null) {
     throw new ClientError('extraHours is required for HOURLY employees', 400);
   }
 

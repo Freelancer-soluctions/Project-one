@@ -53,7 +53,7 @@ const mapRowToFormValues = (row) => ({
   extraHours: row.extraHours ?? '0', // Handle null/undefined
   deductions: row.deductions ?? '0', // Handle null/undefined
   totalPayment: row.totalPayment,
-  salaryType: row.salaryType,
+  salaryType: row.salaryType ?? 'MONTHLY',
   bonuses: row.bonuses ?? '0',
   imss: row.imss ?? '0',
   isr: row.isr ?? '0',
@@ -74,25 +74,35 @@ const EMPTY_FORM_VALUES = {
   baseSalary: '',
   extraHours: '0',
   deductions: '0',
-  totalPayment: '',
+  bonuses: '0',
+  imss: '0',
+  isr: '0',
+  infonavit: '0',
+  otherDeductions: '0',
   salaryType: 'MONTHLY',
 };
 
 /** Converts form values to numeric submission data. */
-const toSubmissionValues = (data) => ({
-  ...data,
-  month: Number(data.month),
-  year: Number(data.year),
-  baseSalary: Number(data.baseSalary),
-  extraHours: Number(data.extraHours),
-  deductions: Number(data.deductions),
-  bonuses: Number(data.bonuses),
-  imss: Number(data.imss),
-  isr: Number(data.isr),
-  infonavit: Number(data.infonavit),
-  otherDeductions: Number(data.otherDeductions),
-  // totalPayment se omite: lo calcula el servidor (RN-ST-006).
-});
+const toSubmissionValues = (data) => {
+  const submission = { ...data };
+  // El total y el tipo de salario son responsabilidad exclusiva del servidor.
+  delete submission.totalPayment;
+  delete submission.salaryType;
+
+  return {
+    ...submission,
+    month: Number(data.month),
+    year: Number(data.year),
+    baseSalary: Number(data.baseSalary),
+    extraHours: Number(data.extraHours),
+    deductions: Number(data.deductions),
+    bonuses: Number(data.bonuses),
+    imss: Number(data.imss),
+    isr: Number(data.isr),
+    infonavit: Number(data.infonavit),
+    otherDeductions: Number(data.otherDeductions),
+  };
+};
 
 /** Employee select field. */
 function PayrollEmployeeField({ control, dataEmployees, form }) {

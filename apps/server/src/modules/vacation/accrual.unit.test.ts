@@ -17,6 +17,11 @@ const makeTx = (opts: {
   const ledger = opts.existingLedger ?? new Set<number>();
   const balances = opts.balances ?? new Map<number, number>();
   const tx = {
+    $queryRaw: vi.fn(async () => {
+      const id = opts.employees[0]?.id;
+      const accrued = id === undefined ? undefined : opts.balances?.get(id);
+      return accrued === undefined ? [] : [{ id, accrued }];
+    }),
     employees: { findMany: vi.fn().mockResolvedValue(opts.employees) },
     vacationAccrualRecord: {
       findUnique: vi.fn(

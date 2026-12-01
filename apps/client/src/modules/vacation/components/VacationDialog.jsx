@@ -123,7 +123,7 @@ VacationEmployeeField.propTypes = {
 };
 
 /** Status select field. */
-function VacationStatusField({ control, canApprove }) {
+function VacationStatusField({ control, canApprove, vacationId }) {
   const { t } = useTranslation();
   return (
     <FormField
@@ -135,7 +135,7 @@ function VacationStatusField({ control, canApprove }) {
           <Select
             onValueChange={field.onChange}
             value={field.value ?? 'PENDING'}
-            disabled={!canApprove}
+            disabled={!vacationId || !canApprove}
           >
             <FormControl>
               <SelectTrigger>
@@ -161,6 +161,7 @@ function VacationStatusField({ control, canApprove }) {
 VacationStatusField.propTypes = {
   canApprove: PropTypes.bool,
   control: PropTypes.object.isRequired,
+  vacationId: PropTypes.oneOfType([PropTypes.number, PropTypes.oneOf([null])]),
 };
 
 /** Date picker field (endDate disables dates before startDate). */
@@ -421,6 +422,7 @@ function buildVacationFields({
   hasCreated,
   hasUpdated,
   canApprove,
+  vacationId,
   balanceInfo,
 }) {
   return (
@@ -432,7 +434,11 @@ function buildVacationFields({
       />
 
       {/* Status Select */}
-      <VacationStatusField control={form.control} canApprove={canApprove} />
+      <VacationStatusField
+        control={form.control}
+        canApprove={canApprove}
+        vacationId={vacationId}
+      />
 
       <VacationDetailFields control={form.control} />
 
@@ -619,7 +625,9 @@ export const VacationDialog = ({
   const { data: balance } = useGetVacationBalanceQuery(
     {
       employeeId: Number(employeeValue),
-      year: startValue ? startValue.getFullYear() : new Date().getFullYear(),
+      year: startValue
+        ? startValue.getUTCFullYear()
+        : new Date().getUTCFullYear(),
     },
     { skip: !employeeValue || !startValue }
   );
@@ -650,6 +658,7 @@ export const VacationDialog = ({
               hasCreated,
               hasUpdated,
               canApprove,
+              vacationId,
               balanceInfo: (
                 <VacationBalanceInfo
                   balance={balance}

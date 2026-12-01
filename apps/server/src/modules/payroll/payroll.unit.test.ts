@@ -102,6 +102,15 @@ describe('createPayroll — total calculado por el servidor (RN-ST-003/004/006)'
     expect(payrollDao.createPayroll).not.toHaveBeenCalled();
   });
 
+  it('HOURLY with null extraHours is rejected with 400', async () => {
+    vi.mocked(payrollDao.findEmployeeSalaryType).mockResolvedValue('HOURLY');
+
+    await expect(
+      createPayroll(createInput({ baseSalary: 5, extraHours: null }), 9)
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(payrollDao.createPayroll).not.toHaveBeenCalled();
+  });
+
   it('PER_PROJECT: baseSalary - deductions, extraHours ignored', async () => {
     vi.mocked(payrollDao.findEmployeeSalaryType).mockResolvedValue(
       'PER_PROJECT'

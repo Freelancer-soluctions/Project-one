@@ -16,10 +16,8 @@ export const vacationFiltersSchema = Joi.object({
 export const vacationCreateSchema = Joi.object({
   employeeId: Joi.number().integer().required(),
   startDate: Joi.date().required(),
-  endDate: Joi.date().required(),
-  status: Joi.string()
-    .valid('PENDING', 'APPROVED', 'REJECTED')
-    .default('PENDING'),
+  endDate: Joi.date().min(Joi.ref('startDate')).required(),
+  status: Joi.string().valid('PENDING').default('PENDING'),
   reason: Joi.string().max(500).allow('', null),
   comments: Joi.string().max(1000).allow('', null),
   paid: Joi.boolean().default(true),
@@ -35,6 +33,11 @@ export const vacationUpdateSchema = Joi.object({
   reason: Joi.string().max(500).allow('', null).optional(),
   comments: Joi.string().max(1000).allow('', null).optional(),
   paid: Joi.boolean().optional(),
+}).custom((value, helpers) => {
+  if (value?.startDate && value?.endDate && value.endDate < value.startDate) {
+    return helpers.error('any.invalid');
+  }
+  return value;
 });
 
 export const vacationAccrualSchema = Joi.object({

@@ -48,7 +48,7 @@ export const PayrollSchema = z
         })
     ),
     extraHours: z.preprocess(
-      (val) => (val === '' ? 0 : Number(val)), // Default to 0 if empty
+      (val) => (val === '' || val == null ? undefined : Number(val)),
       z
         .number({
           error: getZodErrorMessage('zod.payroll.extraHours.invalid'),
@@ -57,7 +57,6 @@ export const PayrollSchema = z
           error: getZodErrorMessage('zod.payroll.extraHours.nonnegative'),
         })
         .optional()
-        .default(0)
     ),
     deductions: z.preprocess(
       (val) => (val === '' ? 0 : Number(val)), // Default to 0 if empty
@@ -72,7 +71,10 @@ export const PayrollSchema = z
         .default(0)
     ),
     totalPayment: z.preprocess(
-      (val) => (val === '' ? undefined : Number(val)),
+      (val) =>
+        val === '' || val == null || Number.isNaN(val)
+          ? undefined
+          : Number(val),
       z
         .number({
           error: getZodErrorMessage('zod.payroll.totalPayment.required'),
@@ -108,10 +110,7 @@ export const PayrollSchema = z
     (data) => {
       // extraHours es obligatorio cuando el empleado es HOURLY (RN-ST-003).
       // El tipo se deriva de dataEmployees en el diálogo; aquí solo validamos el campo.
-      if (
-        data.salaryType === 'HOURLY' &&
-        (data.extraHours === undefined || data.extraHours === 0)
-      ) {
+      if (data.salaryType === 'HOURLY' && data.extraHours == null) {
         return false;
       }
       return true;
