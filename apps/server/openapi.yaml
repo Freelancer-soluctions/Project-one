@@ -297,7 +297,22 @@ components:
     BodyExpenseCreateUpdate:
       properties:
         category:
-          example: Advertising
+          enum:
+            - RENTAL
+            - UTILITIES
+            - SALARIES
+            - SUPPLIES
+            - TRANSPORT
+            - MAINTENANCE
+            - MARKETING
+            - SOFTWARE
+            - PROFESSIONAL_SERVICES
+            - TAXES
+            - BANK_FEES
+            - TRAVEL
+            - TRAINING
+            - OTHER
+          example: MARKETING
           maxLength: 100
           type: string
         description:
@@ -2526,6 +2541,24 @@ components:
         id:
           example: 1
           type: integer
+        paymentMethod:
+          enum:
+            - CASH
+            - CARD
+            - TRANSFER
+            - OTHER
+          nullable: true
+          type: string
+        providerId:
+          nullable: true
+          type: integer
+        providerName:
+          nullable: true
+          type: string
+        receiptUrl:
+          format: uri
+          nullable: true
+          type: string
         speaker:
           example: John Doe
           nullable: true
@@ -2566,27 +2599,8 @@ components:
           example: clxkj234s0000m9qr8p5hfg8a
           format: cuid
           type: string
-        status:
-          enum:
-            - RENTAL
-            - UTILITIES
-            - SALARIES
-            - SUPPLIES
-            - TRANSPORT
-            - MAINTENANCE
-            - MARKETING
-            - SOFTWARE
-            - PROFESSIONAL_SERVICES
-            - TAXES
-            - BANK_FEES
-            - TRAVEL
-            - TRAINING
-            - OTHER
-          example: RENTAL
-          type: string
         total:
           example: 1200.5
-          format: float
           type: number
         updatedBy:
           example: 2
@@ -3096,6 +3110,10 @@ components:
           type: integer
         totalCost:
           description: Costo total del stock
+          type: number
+        unitCost:
+          description: Costo unitario del lote
+          nullable: true
           type: number
         unitMeasure:
           description: Unidad de medida

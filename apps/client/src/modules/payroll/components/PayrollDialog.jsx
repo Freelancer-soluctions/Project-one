@@ -40,6 +40,7 @@ import {
 import { Calendar } from '@/components/ui/calendar'; // Keep for potential date fields if needed later
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { CalendarIcon } from '@radix-ui/react-icons'; // Using FileTextIcon for payroll
 import { LuFile } from 'react-icons/lu';
 import { pickDirty } from '@/utils/pickDirty';
@@ -97,10 +98,17 @@ const toSubmissionValues = (data) => {
     extraHours: Number(data.extraHours),
     deductions: Number(data.deductions),
     bonuses: Number(data.bonuses),
-    imss: Number(data.imss),
-    isr: Number(data.isr),
-    infonavit: Number(data.infonavit),
-    otherDeductions: Number(data.otherDeductions),
+    imss:
+      data.imss === '' || Number(data.imss) === 0 ? null : Number(data.imss),
+    isr: data.isr === '' || Number(data.isr) === 0 ? null : Number(data.isr),
+    infonavit:
+      data.infonavit === '' || Number(data.infonavit) === 0
+        ? null
+        : Number(data.infonavit),
+    otherDeductions:
+      data.otherDeductions === '' || Number(data.otherDeductions) === 0
+        ? null
+        : Number(data.otherDeductions),
   };
 };
 
@@ -491,12 +499,22 @@ function buildPayrollFields({ form, dataEmployees, hasCreated, hasUpdated }) {
 }
 
 /** Dialog header: file icon, action title and edit/add description. */
-function buildDialogHeader({ t, actionDialog, payrollId }) {
+function buildDialogHeader({ t, actionDialog, payrollId, paymentStatus }) {
+  const variants = {
+    DRAFT: 'secondary',
+    PAID: 'default',
+    CANCELLED: 'destructive',
+  };
   return (
     <DialogHeader>
       <DialogTitle className="flex items-center gap-2">
         <LuFile className="inline mr-3 w-7 h-7" />
         {actionDialog}
+        {paymentStatus ? (
+          <Badge variant={variants[paymentStatus] ?? 'secondary'}>
+            {t('status_' + paymentStatus.toLowerCase())}
+          </Badge>
+        ) : null}
       </DialogTitle>
       <DialogDescription>
         {payrollId ? t('edit_message') : t('add_message')}
@@ -617,7 +635,12 @@ export const PayrollDialog = ({
       }}
     >
       <DialogContent className="sm:max-w-[600px]">
-        {buildDialogHeader({ t, actionDialog, payrollId })}
+        {buildDialogHeader({
+          t,
+          actionDialog,
+          payrollId,
+          paymentStatus: selectedRow?.paymentStatus,
+        })}
         <Form {...form}>
           <form
             method="post"

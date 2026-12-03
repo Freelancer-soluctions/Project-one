@@ -5,14 +5,15 @@ import PropTypes from 'prop-types';
 import { Badge } from '@/components/ui/badge';
 
 const STATUS_VARIANTS = {
-  DRAFT: 'warning',
-  PAID: 'success',
+  DRAFT: 'secondary',
+  PAID: 'default',
   CANCELLED: 'destructive',
 };
 const getStatusVariant = (status) => STATUS_VARIANTS[status] ?? 'secondary';
 
 function StatusBadgeCell({ status }) {
   const { t } = useTranslation();
+  if (!status) return null;
   return (
     <Badge variant={getStatusVariant(status)}>
       {t('status_' + status.toLowerCase())}
@@ -72,6 +73,16 @@ const buildPayrollColumns = (t) => [
     accessorKey: 'totalPayment',
     header: t('total_payment'),
     cell: (info) => info.getValue(),
+  },
+  {
+    accessorKey: 'paymentStatus',
+    header: t('payment_status'),
+    cell: (info) => <StatusBadgeCell status={info.getValue()} />,
+  },
+  {
+    accessorKey: 'paymentDate',
+    header: t('payment_date'),
+    cell: buildFormattedDateCell,
   },
   {
     accessorKey: 'userPayrollCreatedName',

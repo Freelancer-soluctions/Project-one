@@ -39,3 +39,25 @@ describe('PayrollSchema — salaryType (RN-ST-003)', () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe('PayrollSchema — deduction breakdown (RN-PP-007)', () => {
+  it('accepts deductions equal to the sum of the breakdown', () => {
+    const result = PayrollSchema.safeParse({
+      ...basePayroll,
+      deductions: 50,
+      imss: 30,
+      isr: 20,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects deductions that do not match the breakdown', () => {
+    const result = PayrollSchema.safeParse({
+      ...basePayroll,
+      deductions: 100,
+      imss: 30,
+      isr: 20,
+    });
+    expect(result.success).toBe(false);
+  });
+});

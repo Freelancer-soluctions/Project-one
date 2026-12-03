@@ -61,13 +61,22 @@ export interface ProductCreateData {
   createdOn: Date;
   createdBy: number;
   productCategoryId: number;
-  productProviderId: number;
+  productProviderId: number | null;
   productStatusId: number;
   /** Accepted for compatibility with the create payload; quantities live in `stock`. */
   stock?: number | string;
   minOrderQuantity?: number | string | null;
   leadTimeDays?: number | string | null;
   taxRate?: number | string | null;
+  offers?: Array<{
+    providerId: number;
+    price: number | string;
+    cost: number | string;
+    minOrderQuantity?: number | string | null;
+    leadTimeDays?: number | string | null;
+    isPrimary?: boolean;
+    active?: boolean;
+  }>;
 }
 
 /** Payload used to update a product. */
@@ -93,7 +102,7 @@ export interface ProductInput {
   sku: string | number;
   name: string;
   productCategoryId: number | string;
-  productProviderId: number | string;
+  productProviderId?: number | string;
   price: number | string;
   cost: number | string;
   stock?: number | string;
@@ -103,6 +112,15 @@ export interface ProductInput {
   minOrderQuantity?: number | string | null;
   leadTimeDays?: number | string | null;
   taxRate?: number | string | null;
+  offers?: Array<{
+    providerId: number | string;
+    price: number | string;
+    cost: number | string;
+    minOrderQuantity?: number | string | null;
+    leadTimeDays?: number | string | null;
+    isPrimary?: boolean;
+    active?: boolean;
+  }>;
 }
 
 /** Product attribute payload (create when `id` is absent, update otherwise). */

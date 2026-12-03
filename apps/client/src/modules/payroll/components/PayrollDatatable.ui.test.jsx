@@ -32,6 +32,8 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-05T10:00:00',
     userPayrollUpdatedName: 'Oliver Ops',
     updatedOn: '2026-01-06T10:00:00',
+    paymentStatus: 'DRAFT',
+    paymentDate: '2026-01-06T10:00:00',
   },
   {
     id: 2,
@@ -46,6 +48,8 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-06T10:00:00',
     userPayrollUpdatedName: null,
     updatedOn: null,
+    paymentStatus: 'PAID',
+    paymentDate: '2026-01-06T09:15:00',
   },
   {
     id: 3,
@@ -60,6 +64,8 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-07T10:00:00',
     userPayrollUpdatedName: 'Ivy Inspector',
     updatedOn: '2026-01-08T10:00:00',
+    paymentStatus: 'CANCELLED',
+    paymentDate: null,
   },
 ];
 

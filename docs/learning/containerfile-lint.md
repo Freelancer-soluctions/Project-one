@@ -9,26 +9,26 @@
 
 - `grep -rni hadolint .github/workflows/` → **0 matches**: no existe job de Containerfile lint.
 - `find . -name Dockerfile -not -path '*/node_modules/*'` → **1 archivo**: `apps/server/Dockerfile` (build context = raíz del monorepo).
-- `security.yml` `dependency-scan` (Trivy, activo, `aquasecurity/trivy-action@0.36.0`) corre `scan-type: fs` **sin input `scanners`** → default de trivy-action = `vuln,secret` (verificado en README oficial). **NO ejecuta `misconfig`** → no cubre lint/misconfig de `Dockerfile`. Cobertura actual de `Dockerfile` en el repo = solo `checkov-iac` (framework `dockerfile` vía `.checkov.yml`).
+- `security.yml` `dependency-scan` (Trivy, activo, `aquasecurity/trivy-action@0.36.0`) corre `scan-type: fs` **sin input `scanners`** → default de trivy-action = `''` (empty → effective default `vuln,secret` via Trivy CLI; verificado en action.yaml + README). **NO ejecuta `misconfig`** → no cubre lint/misconfig de `Dockerfile`. Cobertura actual de `Dockerfile` en el repo = solo `checkov-iac` (framework `dockerfile` vía `.checkov.yml`).
 - Capas vecinas ya activas: SAST (CodeQL/Semgrep), SCA (`dependency-review`, `lockfile-audit`, Trivy), IaC (`checkov-iac`), licencias (`scancode-license-pr-diff`), secretos (`gitleaks`).
 
 **Gap real**: no hay lint de _best practices_ de Dockerfile (ShellCheck sobre `RUN`, pin de versiones, capas consolidadas, registry allowlist). Checkov cubre misconfig de seguridad (CKV*DOCKER*\*); Hadolint cubre higiene/Calidad del Dockerfile — capas complementarias, no sinónimos (§3).
 
 ## 2. Referencias oficiales verificadas (2026-09-27)
 
-| Referencia                                          | Estado                    | Verificación                                                                         |
-| --------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------ |
-| `github.com/hadolint/hadolint`                      | 200 OK                    | README completo leído; 12.4k stars, GPL-3.0                                          |
-| `hadolint.github.io/hadolint` (online linter)       | 200 OK                    | sitio oficial funcional                                                              |
-| Última release                                      | **v2.15.1** (31 Jul 2026) | `releases/latest` → tag `v2.15.1`, fix DL3066                                        |
-| `hadolint --version` / `--help`                     | OK                        | flags oficiales (§2.1)                                                               |
-| `.hadolint.yaml` config                             | OK                        | §2.2 (esquema oficial completo)                                                      |
-| `docker run --rm -i hadolint/hadolint < Dockerfile` | OK                        | README oficial (también `ghcr.io/hadolint/hadolint`, variantes `-debian`/`-alpine`)  |
-| `hadolint/hadolint-action`                          | 200 OK                    | v3.1.0, inputs §2.3                                                                  |
-| `goodwithtech/dockle`                               | 200 OK                    | **3.3k stars**, Apache-2.0 archivo + badge AGPLv3                                    |
-| `coveyour/dockle`                                   | **404**                   | corrección: la org correcta es `goodwithtech`, no `coveyour`                         |
-| `aquasecurity/trivy-action@0.36.0`                  | OK                        | input `scanners`, default `vuln,secret`, valores `vuln,secret,misconfig,license`     |
-| Trivy misconfiguration docs                         | OK                        | "Misconfiguration detection is **not enabled by default** in `image`, `fs` y `repo`" |
+| Referencia                                          | Estado                    | Verificación                                                                                                                    |
+| --------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `github.com/hadolint/hadolint`                      | 200 OK                    | README completo leído; 12.4k stars, GPL-3.0                                                                                     |
+| `hadolint.github.io/hadolint` (online linter)       | 200 OK                    | sitio oficial funcional                                                                                                         |
+| Última release                                      | **v2.15.1** (31 Jul 2026) | `releases/latest` → tag `v2.15.1`, fix DL3066                                                                                   |
+| `hadolint --version` / `--help`                     | OK                        | flags oficiales (§2.1)                                                                                                          |
+| `.hadolint.yaml` config                             | OK                        | §2.2 (esquema oficial completo)                                                                                                 |
+| `docker run --rm -i hadolint/hadolint < Dockerfile` | OK                        | README oficial (también `ghcr.io/hadolint/hadolint`, variantes `-debian`/`-alpine`)                                             |
+| `hadolint/hadolint-action`                          | 200 OK                    | v3.1.0, inputs §2.3                                                                                                             |
+| `goodwithtech/dockle`                               | 200 OK                    | **3.3k stars**, Apache-2.0 archivo + badge AGPLv3                                                                               |
+| `coveyour/dockle`                                   | **404**                   | corrección: la org correcta es `goodwithtech`, no `coveyour`                                                                    |
+| `aquasecurity/trivy-action@0.36.0`                  | OK                        | input `scanners`, default `''` (empty → effective default `vuln,secret` via Trivy CLI), valores `vuln,secret,misconfig,license` |
+| Trivy misconfiguration docs                         | OK                        | "Misconfiguration detection is **not enabled by default** in `image`, `fs` y `repo`"                                            |
 
 ### 2.1 CLI Hadolint (extracto oficial de `hadolint --help`)
 
@@ -235,7 +235,7 @@ Coherentes con `openspec/changes/archive/2026-09-27-sca-lockfile-compliance/desi
 - https://github.com/hadolint/hadolint-action (inputs oficiales, v3.1.0)
 - https://github.com/goodwithtech/dockle (Dockle real; `coveyour/dockle` → 404)
 - https://aquasecurity.github.io/trivy/latest/docs/scanner/misconfiguration/ (misconfig no default en fs/image/repo)
-- https://github.com/aquasecurity/trivy-action (input `scanners`, default `vuln,secret`)
+- https://github.com/aquasecurity/trivy-action (input `scanners`, default `''` empty → effective default `vuln,secret` via Trivy CLI)
 - Repo: `.github/workflows/{ci.yml,security.yml,scheduled-security.yml}`, `.husky/pre-commit`, `.checkov.yml`, `apps/server/Dockerfile`, `docs/learning/quality-gates.md`, `openspec/changes/iac-scanning/`, `openspec/changes/archive/2026-09-27-sca-lockfile-compliance/`
 
 ## 8. Estado

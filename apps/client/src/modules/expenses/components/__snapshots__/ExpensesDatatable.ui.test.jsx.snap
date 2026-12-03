@@ -126,7 +126,7 @@ exports[`ExpensesDatatable - UI snapshot > renders each column header with its f
     role="button"
     tabindex="0"
   >
-    supplier
+    Supplier
     <svg
       class="inline-block"
       fill="none"
@@ -165,7 +165,7 @@ exports[`ExpensesDatatable - UI snapshot > renders each column header with its f
     role="button"
     tabindex="0"
   >
-    receipt_url
+    Receipt URL
     <svg
       class="inline-block"
       fill="none"
@@ -411,7 +411,7 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
     class="truncate"
     data-state="closed"
   >
-    150.5
+    $ 151
   </div>
 </td>
 `;
@@ -423,7 +423,9 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
-  />
+  >
+    Card
+  </div>
 </td>
 `;
 
@@ -434,7 +436,9 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
-  />
+  >
+    Acme
+  </div>
 </td>
 `;
 
@@ -445,7 +449,15 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
-  />
+  >
+    <a
+      href="https://example.com/r.pdf"
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      View receipt
+    </a>
+  </div>
 </td>
 `;
 
@@ -535,7 +547,7 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
     class="truncate"
     data-state="closed"
   >
-    80
+    $ 80
   </div>
 </td>
 `;
@@ -655,7 +667,7 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
     class="truncate"
     data-state="closed"
   >
-    320.75
+    $ 321
   </div>
 </td>
 `;
@@ -667,7 +679,9 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
-  />
+  >
+    Transfer
+  </div>
 </td>
 `;
 
@@ -678,7 +692,9 @@ exports[`ExpensesDatatable - UI snapshot > renders each frozen fixture row > fix
   <div
     class="truncate"
     data-state="closed"
-  />
+  >
+    Globex
+  </div>
 </td>
 `;
 

@@ -63,6 +63,8 @@ export interface UpdateExpenseInput {
 export interface ExpenseFilters {
   description?: string;
   category?: ExpenseCategory;
+  paymentMethod?: ExpensePaymentMethod | null;
+  providerId?: number | null;
   startDate?: Date;
   endDate?: Date;
   page?: number;
@@ -72,7 +74,7 @@ export interface ExpenseFilters {
 /** Subconjunto de filtros que llega al dao (sin paginación ni rango de fechas). */
 export type ExpenseDaoFilters = Pick<
   ExpenseFilters,
-  'description' | 'category'
+  'description' | 'category' | 'paymentMethod' | 'providerId'
 >;
 
 // ─────────────────────────────────────────────────────────────────────────────

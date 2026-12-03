@@ -1,0 +1,11 @@
+{
+  "$comment": "Lista de imagenes base aprobadas (NIST 800-190 4.1.5). Cambiar una entrada de este archivo requiere review de @Freelancer-soluctions/devops-team (CODEOWNERS). Validado por scripts/ci/validate-base-image.mjs en el job `config-drift` de ci.yml.",
+  "images": [
+    {
+      "image": "node:22-alpine",
+      "digest": "sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a",
+      "owner": "@Freelancer-soluctions/devops-team",
+      "approved": "2026-12-01"
+    }
+  ]
+}

@@ -3812,6 +3812,8 @@ jobs:
   # ═══════════════════════════════════════════════════════════════
   # Drift de configuración de build (change `ci-build-config-drift`, PW.6.2).
   # Compara el SHA256 de la config aprobada contra `.github/config-baseline.json`.
+  # También valida la imagen base contra `.github/approved-base-images.json`
+  # (change `ci-build-base-image-allowlist`).
   # Cableado a `prebuild-governance-complete` (required check del ruleset).
   # Actualizar el baseline exige PR con revisión devops (ver docs/CONTEXT-CICD.md).
   config-drift:
@@ -3850,6 +3852,14 @@ jobs:
           }
           console.log('Config drift OK: todas las rutas coinciden con el baseline.');
           NODEJS
+
+      # Lista explícita de imágenes base aprobadas (change
+      # `ci-build-base-image-allowlist`, NIST 800-190 4.1.5). Verifica
+      # imagen + digest de la primera `FROM` contra `.github/approved-base-images.json`.
+      # Fail-closed: lista ausente/ilegible, base no listada o digest cambiado → exit 1.
+      # El hash del Dockerfile lo cubre el step anterior; este step dice POR QUÉ cambió.
+      - name: Verify base image is in the approved allowlist
+        run: node scripts/ci/validate-base-image.mjs
 
   prebuild-governance-complete:
     # REQUIRED CHECK del ruleset 21227644 — SIN gate `CI_MINIMAL` (task 2.4 del
