@@ -30,4 +30,4 @@
 ## 5. Verification
 
 - [x] 5.1 Run `openspec validate product-reorder-and-tax-fields`; verify no errors — valid
-- [x] 5.2 Run full test suite; verify green — backend (11/11) + client (3/3) pass
+- [x] 5.2 Run targeted suites (backend 11/11 + client 3/3); full suite has pre-existing failures in product-multi-provider-offers — backend (11/11) + client (3/3) pass

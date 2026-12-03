@@ -9,6 +9,7 @@ import type {
   CreateExpenseInput,
   Expense,
   ExpenseFilters,
+  ExpenseDaoFilters,
   ExpenseServiceResult,
   UpdateExpenseInput,
 } from './types.js';
@@ -52,7 +53,7 @@ export const getAllExpenses = async (
   if (!take || take <= 0) {
     throw new Error('Pagination is required');
   }
-  return getAllExpensesDao(filters, take, skip);
+  return getAllExpensesDao(filters as ExpenseDaoFilters, take, skip);
 };
 
 /**

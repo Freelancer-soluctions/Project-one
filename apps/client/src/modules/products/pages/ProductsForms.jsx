@@ -78,9 +78,9 @@ const toProductPayload = (data) => ({
   minOrderQuantity: data.minOrderQuantity,
   leadTimeDays: data.leadTimeDays,
   taxRate: data.taxRate,
-  productCategoryId: data.category.id,
-  productStatusId: data.status.id,
-  productProviderId: data.provider.id,
+  productCategoryId: data.category?.id,
+  productStatusId: data.status?.id,
+  productProviderId: data.provider?.id,
 });
 
 /** Save handler: create or update the product, then navigate back. */

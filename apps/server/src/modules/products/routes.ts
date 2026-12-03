@@ -4,6 +4,7 @@ import {
   ProductsFilters,
   ProductAttributes,
   ProductsUpdate,
+  ProductOfferCreate,
 } from './schemas/products.joi.js';
 import * as productsController from './controller.js';
 import {
@@ -115,6 +116,47 @@ router.delete(
   }),
   validatePathParam,
   productsController.deleteProductsAttributeById
+);
+
+router.get(
+  '/:id/offers',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER, ROLESCODES.USER],
+    permissions: [PERMISSIONCODES.canViewProduct],
+  }),
+  validatePathParam,
+  productsController.getProductOffers
+);
+
+router.post(
+  '/:id/offers',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER],
+    permissions: [PERMISSIONCODES.canCreateProduct],
+  }),
+  validatePathParam,
+  validateSchema(ProductOfferCreate),
+  productsController.createProductOffer
+);
+
+router.delete(
+  '/:id/offers/:offerId',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER],
+    permissions: [PERMISSIONCODES.canDeleteProduct],
+  }),
+  validatePathParam,
+  productsController.deleteProductOffer
+);
+
+router.post(
+  '/:id/offers/:offerId/primary',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER],
+    permissions: [PERMISSIONCODES.canEditProduct],
+  }),
+  validatePathParam,
+  productsController.setPrimaryProductOffer
 );
 
 export default router;

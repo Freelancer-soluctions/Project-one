@@ -104,6 +104,7 @@
     "updated_on": "Updated on",
     "updated_by": "Updated by",
     "price": "Price ($)",
+    "unit_cost": "Unit Cost ($)",
     "cost": "Cost ($)",
     "stock": "Stock",
     "new_product": "New Product",
@@ -122,6 +123,10 @@
     "min_order_quantity": "Min Order Qty (MOQ)",
     "lead_time_days": "Lead Time (days)",
     "tax_rate": "Tax Rate (%)",
+    "offer": "Offer",
+    "offers": "Offers",
+    "add_offer": "Add offer",
+    "primary": "Primary",
     "generate_barcode_automatically_placeholder": "Generate barcode automatically",
     "generate": "Generate",
     "attribute_name_placeholder": "E.g.: Color, Size, Material",
@@ -264,6 +269,12 @@
     "payment_method": "Payment method",
     "select_payment_method": "Select a payment method",
     "payment_method_none": "No payment method",
+    "receipt_url": "Receipt URL",
+    "receipt_url_placeholder": "https://...",
+    "view_receipt": "View receipt",
+    "supplier": "Supplier",
+    "select_supplier": "Select a supplier",
+    "none": "None",
     "invoice_number": "Invoice number",
     "invoice_number_placeholder": "Enter the invoice number",
     "paid_at": "Paid at",
@@ -492,6 +503,21 @@
           "empty": "Cost is required.",
           "positive": "Cost must be a positive number.",
           "multipleOf": "Cost must be in valid monetary format."
+        },
+        "min_order_quantity": {
+          "integer": "Min order quantity must be an integer.",
+          "min": "Min order quantity must be non-negative.",
+          "multipleOf": "Min order quantity must be valid."
+        },
+        "lead_time_days": {
+          "integer": "Lead time days must be an integer.",
+          "min": "Lead time days must be non-negative.",
+          "multipleOf": "Lead time days must be valid."
+        },
+        "tax_rate": {
+          "multipleOf": "Tax rate must have at most 2 decimals.",
+          "min": "Tax rate must be non-negative.",
+          "max": "Tax rate must be at most 100."
         },
         "attributes": {
           "name": {
@@ -722,7 +748,8 @@
         },
         "deductions": {
           "invalid": "Invalid deductions value.",
-          "nonnegative": "Deductions must be non-negative."
+          "nonnegative": "Deductions must be non-negative.",
+          "breakdownMismatch": "Deductions must equal the sum of the breakdown."
         },
         "totalPayment": {
           "required": "Total payment is required.",

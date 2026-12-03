@@ -4,11 +4,11 @@
 
 Para los artefactos publicados en `push` a `main`, el pipeline cumple los requisitos de SLSA L2:
 
-- Build en plataforma alojada: los jobs de `build.yml` usan `runs-on: ubuntu-latest` (lo verificado: 7 jobs, ninguno self-hosted).
+- Build en plataforma alojada: los jobs de `build.yml` usan `runs-on: ubuntu-latest` (lo verificado: 6 jobs, ninguno self-hosted).
 - Provenance generada y firmada por la plataforma: `actions/attest-build-provenance` (SHA-pineado, `build.yml:334`) con `subject-digest` del push (`build.yml:337`), firma keyless vía OIDC. No hay secreto de firma.
 - Permisos mínimos: `permissions: {}` global (`build.yml:40`, `ci.yml:3`); el job `image` concede `id-token: write` y `attestations: write` (`build.yml:244-245`).
 
-Alcance real de la attestation: solo `if: github.event_name == 'push'` (`build.yml:332-333`). Las imágenes de `merge_group` se publican (`build.yml:316`, login en `build.yml:247-249`) sin attestation SLSA; las de PR no se publican.
+Alcance real de la attestation: solo `if: github.event_name == 'push'` (`build.yml:332-333`). Las imágenes de `merge_group` se publican (`build.yml:316`, login en `build.yml:279` (job image) y `build.yml:471` (job trivy)) sin attestation SLSA; las de PR no se publican.
 
 ## Goals / Non-Goals
 

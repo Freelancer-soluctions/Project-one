@@ -36,6 +36,11 @@ const buildStockColumns = (t) => [
     cell: buildCopCurrencyCell,
   },
   {
+    accessorKey: 'unitCost',
+    header: t('unit_cost'),
+    cell: buildCopCurrencyCell,
+  },
+  {
     accessorKey: 'quantity',
     header: t('quantity'),
   },

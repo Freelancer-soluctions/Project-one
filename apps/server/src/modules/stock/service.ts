@@ -101,6 +101,7 @@ export const createStock = async (
     quantity: Number(data.quantity),
     minimum: Number(data.minimum),
     maximum: data.maximum ?? null,
+    unitCost: data.unitCost === undefined ? null : (data.unitCost ?? null),
     lot: data.lot ?? null,
     unitMeasure: data.unitMeasure as unitMeasureStock,
     expirationDate: data.expirationDate ? new Date(data.expirationDate) : null,

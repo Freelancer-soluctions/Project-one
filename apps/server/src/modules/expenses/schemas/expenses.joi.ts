@@ -29,6 +29,11 @@ const receiptUrlSchema = Joi.string()
 export const expenseFiltersSchema = Joi.object({
   description: Joi.string().max(255).allow('').optional(),
   category: Joi.string().max(100).allow('').optional(),
+  paymentMethod: Joi.string()
+    .valid(...paymentMethodEnumValues)
+    .allow('')
+    .optional(),
+  providerId: Joi.number().integer().positive().allow('').optional(),
   // Optional date filters
   fromDate: Joi.date().iso().optional(),
   toDate: Joi.date().iso().min(Joi.ref('fromDate')).optional(),

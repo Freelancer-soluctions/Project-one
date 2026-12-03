@@ -58,6 +58,10 @@ const toCreateStockPayload = (result) => ({
   expirationDate: result.expirationDate,
   productId: Number(result.productId),
   warehouseId: Number(result.warehouseId),
+  unitCost:
+    result.unitCost === '' || result.unitCost == null
+      ? null
+      : Number(result.unitCost),
 });
 
 /** Save handler: create or update, then show the success alert. */
