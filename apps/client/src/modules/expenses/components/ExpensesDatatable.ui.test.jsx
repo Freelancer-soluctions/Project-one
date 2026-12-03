@@ -29,6 +29,9 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-05T10:00:00',
     userExpenseUpdatedName: 'Oliver Ops',
     updatedOn: '2026-01-06T10:00:00',
+    paymentMethod: 'CARD',
+    providerName: 'Acme',
+    receiptUrl: 'https://example.com/r.pdf',
   },
   {
     id: 2,
@@ -39,6 +42,9 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-06T10:00:00',
     userExpenseUpdatedName: null,
     updatedOn: null,
+    paymentMethod: null,
+    providerName: null,
+    receiptUrl: null,
   },
   {
     id: 3,
@@ -49,6 +55,9 @@ const FIXTURE_ROWS = [
     createdOn: '2026-01-07T10:00:00',
     userExpenseUpdatedName: 'Ivy Inspector',
     updatedOn: '2026-01-08T10:00:00',
+    paymentMethod: 'TRANSFER',
+    providerName: 'Globex',
+    receiptUrl: null,
   },
 ];
 

@@ -41,8 +41,8 @@ Auth fail-closed; no PII leak; encrypted fields preserved.
 - Zod schema: new monetary fields + cross-field refine.
 - payrollApi: updatePayrollStatus mutation + hook.
 - PayrollDialog: mapRow/empty/submission/fields for new fields; totalPayment read-only (server computed); paymentStatus display.
-- PayrollDatatable: paymentStatus (StatusBadge) + paymentDate + monetary columns.
+- PayrollDatatable: paymentStatus (StatusBadge) + paymentDate. Monetary columns (bonuses/imss/isr/infonavit/otherDeductions) remain available in the dialog; datatable shows status/date only.
 - fieldLimits.payroll: new fields (128).
 - i18n (en/es): zod.payroll keys + status_draft + status labels.
-- PayrollFiltersForm: optional filter by paymentStatus.
+- PayrollFiltersForm: filter by paymentStatus marked out of scope for this change (backend supports it); can be added later.
 - UI tests: fixtures + snapshots.

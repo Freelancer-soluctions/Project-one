@@ -23,6 +23,7 @@ export const stockCreateSchema = Joi.object({
   expirationDate: Joi.date().allow(null),
   productId: Joi.number().integer().required(),
   warehouseId: Joi.number().integer().required(),
+  unitCost: Joi.number().precision(2).min(0).allow(null).optional(),
 });
 
 export const stockUpdateSchema = Joi.object({
@@ -36,4 +37,5 @@ export const stockUpdateSchema = Joi.object({
   expirationDate: Joi.date().allow(null).optional(),
   productId: Joi.number().integer().optional(),
   warehouseId: Joi.number().integer().optional(),
+  unitCost: Joi.number().precision(2).min(0).allow(null).optional(),
 }).min(1);

@@ -120,4 +120,16 @@ export const PayrollSchema = z
       path: ['extraHours'],
     }
   )
+  .refine(
+    (data) => {
+      const parts = [data.imss, data.isr, data.infonavit, data.otherDeductions];
+      if (parts.every((v) => v == null)) return true;
+      const sum = parts.reduce((acc, v) => acc + (v ?? 0), 0);
+      return Math.abs(sum - (data.deductions ?? 0)) <= 0.005;
+    },
+    {
+      message: getZodErrorMessage('zod.payroll.deductions.breakdownMismatch'),
+      path: ['deductions'],
+    }
+  )
   .passthrough(); // Allows other fields not defined in the schema

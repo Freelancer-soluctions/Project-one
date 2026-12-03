@@ -1,12 +1,13 @@
 #!/usr/bin/env node
+ 
 // ============================================================================
 // stage-aggregator-verdict.mjs — veredicto estricto de los 3 agregadores de
 // stage/raíz (change `ci-gaps-priority-1-2`, G2+G3)
 // ============================================================================
-// `postbuild-tests-complete`, `postbuild-analysis-complete` y `ci-complete`
-// comparten el mismo contrato que `build-complete`: cualquier resultado
-// distinto de `success` falla (`failure`, `cancelled` o `skipped`), salvo los
-// skips legítimos de cada stage:
+// `postbuild-tests-complete`, `postbuild-analysis-complete`, `ci-complete` y
+// `build-security-complete` comparten el mismo contrato que `build-complete`:
+// cualquier resultado distinto de `success` falla (`failure`, `cancelled` o
+// `skipped`), salvo los skips legítimos de cada stage:
 //   - postbuild-tests: `test-integration`/`test-smoke` son path-scoped a
 //     `server`/`shared` (autorizados solo si el área no cambió, fail-closed si
 //     falta el output de `repo-discovery`) y `e2e` vive en `if: false` por
@@ -14,14 +15,18 @@
 //   - postbuild-analysis: los 4 jobs de análisis viven en `if: false`
 //     (SonarQube sin credenciales, DepCheck incremental);
 //   - ci-complete: TODOS sus `needs` corren cuando él corre, así que ningún
-//     skip es autorizado.
+//     skip es autorizado;
+//   - build-security: `trivy` vive en `if: github.event_name != 'pull_request'`,
+//     así que su skip solo se autoriza en PRs (necesita `EVENT_NAME`;
+//     fail-closed si el evento falta).
 //
 // Vive fuera del YAML para poder testear el veredicto sin ejecutar Actions
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
 //
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
-//   mode ∈ postbuild-tests | postbuild-analysis | ci-complete
-// Entrada (env): NEEDS (JSON de `toJSON(needs)`).
+//   mode ∈ postbuild-tests | postbuild-analysis | ci-complete | build-security
+// Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
+// solo lo usa build-security para autorizar el skip de `trivy` en PRs).
 // Salida: una línea `<job>: <result>` por entrada problemática; exit 1 si hay
 // alguna, 0 si todo es success o un skipped autorizado.
 // ============================================================================
@@ -39,6 +44,18 @@ const DISABLED_JOBS = {
     'server-depcheck',
   ]),
   'ci-complete': new Set(),
+  'build-security': new Set(),
+};
+
+/**
+ * Skips que solo están autorizados para un `github.event_name` concreto.
+ * `build-security`: el job `trivy` de `build.yml` corre en `push`/`merge_group`
+ * (`if: github.event_name != 'pull_request'`); en PRs no hay imagen publicada que
+ * escanear y su skip es el comportamiento esperado. En cualquier otro evento, un
+ * `trivy` skipped es un fallo.
+ */
+const EVENT_SCOPED_SKIPS = {
+  'build-security': new Map([['trivy', 'pull_request']]),
 };
 
 /** Jobs de testing con path-scoping server|shared (solo postbuild-tests). */
@@ -48,6 +65,7 @@ const MODE_LABELS = {
   'postbuild-tests': 'POSTBUILD TESTS',
   'postbuild-analysis': 'POSTBUILD ANALYSIS',
   'ci-complete': 'CI COMPLETE',
+  'build-security': 'BUILD SECURITY',
 };
 
 /**
@@ -68,14 +86,18 @@ function inScope(value) {
  * @param {string} mode
  * @param {string} job
  * @param {{server?: string, shared?: string}} [areas]
+ * @param {string} [event] `github.event_name`
  * @returns {boolean}
  */
-function isSkipAuthorized(mode, job, areas = {}) {
+function isSkipAuthorized(mode, job, areas = {}, event = '') {
   const disabled = DISABLED_JOBS[mode];
   if (disabled?.has(job)) return true;
   if (mode === 'postbuild-tests' && SCOPED_TESTING_JOBS.has(job)) {
     return !(inScope(areas.server) || inScope(areas.shared));
   }
+  const eventScoped = EVENT_SCOPED_SKIPS[mode];
+  if (eventScoped?.has(job))
+    return event !== '' && event === eventScoped.get(job);
   return false;
 }
 
@@ -83,17 +105,19 @@ function isSkipAuthorized(mode, job, areas = {}) {
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-analysis'|'ci-complete'} input.mode
+ * @param {'postbuild-tests'|'postbuild-analysis'|'ci-complete'|'build-security'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
+ * @param {string} [input.event] `github.event_name` (solo build-security)
  * @returns {string[]} entradas problemáticas (`<job>: <result>`)
  */
-export function evaluateStageAggregator({ mode, needs }) {
+export function evaluateStageAggregator({ mode, needs, event = '' }) {
   const areas = needs?.['repo-discovery']?.outputs ?? {};
 
   return Object.entries(needs ?? {}).flatMap(([job, value]) => {
     const result = value?.result;
     if (result === 'success') return [];
-    if (result === 'skipped' && isSkipAuthorized(mode, job, areas)) return [];
+    if (result === 'skipped' && isSkipAuthorized(mode, job, areas, event))
+      return [];
     return [`${job}: ${result ?? 'missing'}`];
   });
 }
@@ -116,7 +140,11 @@ function main() {
     process.exit(1);
   }
 
-  const problematic = evaluateStageAggregator({ mode, needs });
+  const problematic = evaluateStageAggregator({
+    mode,
+    needs,
+    event: process.env.EVENT_NAME ?? '',
+  });
 
   if (problematic.length > 0) {
     console.error(
@@ -124,7 +152,8 @@ function main() {
     );
     for (const line of problematic) console.error(`   ${line}`);
     console.error(
-      '   Un skip solo se tolera si el job está desactivado por diseño o (en postbuild-tests) si el área no cambió.'
+      '   Un skip solo se tolera si el job está desactivado por diseño, si (postbuild-tests) el área no cambió, ' +
+        'o si (build-security) el evento es pull_request.'
     );
     process.exit(1);
   }

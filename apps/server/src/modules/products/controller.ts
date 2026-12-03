@@ -196,3 +196,38 @@ export const deleteProductsAttributeById = handleCatchErrorAsync(
     globalResponse(res, 200, { message: 'Item deleted successfully' });
   }
 );
+
+export const getProductOffers = handleCatchErrorAsync(async (req, res) => {
+  const offers = await productsService.getProductOffers(
+    Number(req.params['id'])
+  );
+  globalResponse(res, 200, offers);
+});
+
+export const createProductOffer = handleCatchErrorAsync(async (req, res) => {
+  const offer = await productsService.createProductOffer(
+    Number(req.params['id']),
+    req.body,
+    req.userId as number
+  );
+  globalResponse(res, 201, offer);
+});
+
+export const deleteProductOffer = handleCatchErrorAsync(async (req, res) => {
+  await productsService.deleteProductOffer(
+    Number(req.params['offerId']),
+    Number(req.params['id'])
+  );
+  globalResponse(res, 200, { message: 'Offer deleted' });
+});
+
+export const setPrimaryProductOffer = handleCatchErrorAsync(
+  async (req, res) => {
+    const offer = await productsService.setPrimaryProductOffer(
+      Number(req.params['id']),
+      Number(req.params['offerId']),
+      req.userId as number
+    );
+    globalResponse(res, 200, offer);
+  }
+);

@@ -7,12 +7,13 @@ const SCRIPT = fileURLToPath(
   new URL('./stage-aggregator-verdict.mjs', import.meta.url)
 );
 
-/** Ejecuta el CLI con un modo y un `needs` dados. */
-function runCli({ mode, needs, rawNeeds }) {
+/** Ejecuta el CLI con un modo, un `needs` y (opcional) un evento dados. */
+function runCli({ mode, needs, rawNeeds, event }) {
   return execFileSync(process.execPath, [SCRIPT, mode], {
     env: {
       ...process.env,
       NEEDS: rawNeeds ?? JSON.stringify(needs ?? {}),
+      ...(event === undefined ? {} : { EVENT_NAME: event }),
     },
     stdio: 'pipe',
     encoding: 'utf8',
@@ -326,5 +327,103 @@ describe('stage-aggregator-verdict (CLI)', () => {
 
     expect(status).toBe(1);
     expect(stderr).toContain('NEEDS no es JSON válido');
+  });
+});
+
+describe('stage-aggregator-verdict (build-security)', () => {
+  const needs = (overrides = {}) => ({
+    image: success,
+    trivy: success,
+    ...overrides,
+  });
+
+  it('passes when image and trivy succeed (push)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: needs(),
+        event: 'push',
+      })
+    ).toEqual([]);
+  });
+
+  it('authorizes the trivy skip on pull_request (job runs push/merge_group only)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: needs({ trivy: skipped }),
+        event: 'pull_request',
+      })
+    ).toEqual([]);
+  });
+
+  it('does not authorize the trivy skip on push or merge_group', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: needs({ trivy: skipped }),
+        event: 'push',
+      })
+    ).toEqual(['trivy: skipped']);
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: needs({ trivy: skipped }),
+        event: 'merge_group',
+      })
+    ).toEqual(['trivy: skipped']);
+  });
+
+  it('fails closed when the event is missing', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: needs({ trivy: skipped }),
+      })
+    ).toEqual(['trivy: skipped']);
+  });
+
+  it('fails on image failure, cancellation or skip on any event', () => {
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'build-security',
+          needs: needs({ image: { result } }),
+          event: 'pull_request',
+        })
+      ).toEqual([`image: ${result}`]);
+    }
+  });
+
+  it('reports every problematic entry', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: { image: { result: 'failure' }, trivy: { result: 'cancelled' } },
+        event: 'push',
+      })
+    ).toEqual(['image: failure', 'trivy: cancelled']);
+  });
+
+  it('CLI: exits 0 on pull_request with trivy skipped', () => {
+    const { status, stdout } = runCliResult({
+      mode: 'build-security',
+      needs: needs({ trivy: skipped }),
+      event: 'pull_request',
+    });
+
+    expect(status).toBe(0);
+    expect(stdout).toContain('BUILD SECURITY succeeded');
+  });
+
+  it('CLI: exits 1 on push with trivy skipped', () => {
+    const { status, stderr } = runCliResult({
+      mode: 'build-security',
+      needs: needs({ trivy: skipped }),
+      event: 'push',
+    });
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('trivy: skipped');
   });
 });

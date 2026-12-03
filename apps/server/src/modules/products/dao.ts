@@ -38,7 +38,7 @@ export const getAllProducts = async (
   }
   if (productProviderCode) {
     whereClauses.push(
-      Prisma.sql`p."productProviderCode" = ${productProviderCode}`
+      Prisma.sql`EXISTS (SELECT 1 FROM "productProviderOffer" o JOIN "productProviders" pp ON pp.id = o."providerId" WHERE o."productId" = p.id AND pp.code = ${productProviderCode})`
     );
   }
   if (productCategoryCode) {
@@ -55,7 +55,11 @@ export const getAllProducts = async (
     : Prisma.empty;
 
   const products = await prisma.$queryRaw<ProductListItem[]>`
-    SELECT p.*, 
+    SELECT p.*,
+    COALESCE((SELECT o.price FROM "productProviderOffer" o WHERE o."productId" = p.id AND o."isPrimary" = true LIMIT 1), p.price) AS "effectivePrice",
+    COALESCE((SELECT o.cost FROM "productProviderOffer" o WHERE o."productId" = p.id AND o."isPrimary" = true LIMIT 1), p.cost) AS "effectiveCost",
+    (SELECT COUNT(*)::int FROM "productProviderOffer" o WHERE o."productId" = p.id) AS "offerCount",
+    p."primaryOfferId" AS "primaryOfferId",
     pc.id AS "categoryId", 
     pc.code AS "categoryCode",     
     pc.description AS "categoryDescription",
@@ -81,28 +85,15 @@ export const getAllProducts = async (
     OFFSET ${skip}
 
   `;
-  const total = await prisma.products.count({
-    where: {
-      ...(name && {
-        name: {
-          contains: name,
-          mode: 'insensitive', // equivale a ILIKE
-        },
-      }),
-
-      ...(productProviderCode && {
-        productProviderCode,
-      }),
-
-      ...(productCategoryCode && {
-        productCategoryCode,
-      }),
-
-      ...(statusCode && {
-        statusCode,
-      }),
-    },
-  });
+  const countRows = await prisma.$queryRaw<Array<{ total: number }>>`
+    SELECT COUNT(*)::int AS "total"
+    FROM "products" p
+    LEFT JOIN "productCategories" pc ON p."productCategoryId" = pc.id
+    LEFT JOIN "productProviders" pt ON p."productProviderId" = pt.id
+    LEFT JOIN "productStatus" ps ON p."productStatusId" = ps.id
+    ${whereSql}
+  `;
+  const total = countRows[0]?.total ?? 0;
 
   return { dataList: products, total };
 };
@@ -183,9 +174,11 @@ export const createRow = async (data: ProductCreateData) => {
       productCategories: {
         connect: { id: data.productCategoryId },
       },
-      productProviders: {
-        connect: { id: data.productProviderId },
-      },
+      ...(data.productProviderId != null && {
+        productProviders: {
+          connect: { id: data.productProviderId },
+        },
+      }),
       productStatus: {
         connect: { id: data.productStatusId },
       },
@@ -345,3 +338,75 @@ export const saveProductAttributes = async (
 export const deleteProductsAttributeById = async (
   where: Prisma.productAttributesWhereUniqueInput
 ) => prismaService.deleteRow(tableName2, where);
+
+export const getProductOffers = async (productId: number) => {
+  const rows = await prisma.productProviderOffer.findMany({
+    where: { productId },
+    include: { provider: { select: { code: true, name: true } } },
+    orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }],
+  });
+  return rows.map((r: Record<string, unknown>) => ({
+    ...r,
+    providerCode: (r['provider'] as { code?: string } | null)?.code ?? null,
+  }));
+};
+
+export const createProductOffer = async (data: {
+  productId: number;
+  providerId: number;
+  price: number;
+  cost: number;
+  minOrderQuantity?: number | null;
+  leadTimeDays?: number | null;
+  isPrimary?: boolean;
+  active?: boolean;
+  createdBy: number;
+}) => {
+  return prisma.productProviderOffer.create({
+    data: {
+      productId: data.productId,
+      providerId: data.providerId,
+      price: data.price,
+      cost: data.cost,
+      minOrderQuantity: data.minOrderQuantity ?? null,
+      leadTimeDays: data.leadTimeDays ?? null,
+      isPrimary: data.isPrimary ?? false,
+      active: data.active ?? true,
+      createdOn: new Date(),
+      createdBy: data.createdBy,
+    },
+    include: { provider: { select: { code: true, name: true } } },
+  });
+};
+
+export const deleteProductOffer = async (id: number, productId: number) => {
+  return prisma.productProviderOffer.deleteMany({ where: { id, productId } });
+};
+
+export const setPrimaryProductOffer = async (
+  productId: number,
+  offerId: number,
+  userId: number
+) => {
+  return prisma.$transaction(async (tx) => {
+    await tx.productProviderOffer.updateMany({
+      where: { productId },
+      data: { isPrimary: false },
+    });
+    const offer = await tx.productProviderOffer.update({
+      where: { id: offerId, productId },
+      data: { isPrimary: true, updatedOn: new Date(), updatedBy: userId },
+      include: { provider: { select: { code: true, name: true } } },
+    });
+    await tx.products.update({
+      where: { id: productId },
+      data: {
+        primaryOfferId: offer.id,
+        productProviderId: offer.providerId,
+        price: offer.price,
+        cost: offer.cost,
+      },
+    });
+    return offer;
+  });
+};

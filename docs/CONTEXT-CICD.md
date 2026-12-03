@@ -204,6 +204,11 @@ undefined`, verificado con `--debug`) — usar siempre los scripts raíz `npm ru
   Si cualquiera falla, `CI Complete` falla → merge bloqueado.
 - Los sub-agregadores individuales NO están vinculados al ruleset: su enforcement llega transitivamente a través
   de `CI Complete`.
+- **Excepción estructural** (change `ci-build-security-aggregator`): `Build Security Complete` (job
+  `build-security-complete` en `build.yml`) agrega los controles de seguridad de STAGE 3 (`image`, `trivy`) y
+  **no puede** llegar a `CI Complete` — `needs` no cruza workflows. Su enforcement exige un binding
+  **independiente** al ruleset 21227644 (task 1.4 del change, pendiente de un run real + confirmación del owner);
+  hasta entonces se reporta y no bloquea. Ver §29.6.
 - `Governance: PR Body Lint` (emitido por `pr-metadata.yml`) se mantiene como required check independiente
   (no está en `ci.yml`, por lo que no puede agregarse a `CI Complete`).
 - Integration ID: `15368` (origen: config del ruleset vía API).
@@ -286,6 +291,7 @@ reported`, un mensaje que no sugiere en absoluto que la causa sea un nombre. Pre
 | actionlint-advisory (SARIF, FASE 2 blocking)                                             | Security: ActionLint (SARIF)                                                          | ❌                                                                    | ✅ sin COE (FASE 2 blocking 2026-11-10; uploads step-COE); plantilla versionada `.github/actionlint-sarif.tmpl` como `-format`; ÚNICA capa de lint de workflows — no existe job `actionlint` bloqueante (corregido 2026-10-23, `ci-stage-aggregator-topology`)                                                                                                                                                               |
 | zizmor-advisory (unpinned-uses, FASE 2 blocking)                                         | Security: Zizmor (unpinned-uses)                                                      | ❌                                                                    | ✅ sin COE (FASE 2 blocking 2026-11-10; gate scopeado a `unpinned-uses`); `setup-uv` SHA-pinned + `uvx zizmor@1.30.1` + version check; política `.github/zizmor.yml` incondicional (mismo change)                                                                                                                                                                                                                            |
 | typosquat-guarddog (GuardDog v3.2.0, advisory FASE 1)                                    | Security: Typosquat GuardDog (advisory, FASE 1)                                       | ❌                                                                    | ✅ job-COE; wrapper único `scripts/guarddog-verify.sh` (pin + devDeps + sandbox); SARIF `category: guarddog` + artifact 14d (change `typosquatting-detection`)                                                                                                                                                                                                                                                               |
+| build-security-complete (build.yml)                                                      | Build Security Complete                                                               | ❌                                                                    | N/A (`if: always()`) — agregador de seguridad de STAGE 3; `needs: [image, trivy]`; veredicto ESTRICTO en `scripts/ci/stage-aggregator-verdict.mjs` (modo `build-security`); único skip autorizado: `trivy` en `pull_request`; enforcement vía required check independiente (§29.6)                                                                                                                                           |
 | build-complete                                                                           | Build Complete                                                                        | ❌                                                                    | N/A (`if: always()`) — agregador de STAGE 3; `needs: [client-build, server-build]`                                                                                                                                                                                                                                                                                                                                           |
 | postbuild-tests-complete                                                                 | Postbuild Tests Complete                                                              | ❌                                                                    | N/A (`if: always()`) — agregador STAGE 4 (testing); `needs: [repo-discovery, build-complete, test-integration, test-smoke, e2e]`; veredicto ESTRICTO desde `ci-gaps-priority-1-2` (G2+G3) en `scripts/ci/stage-aggregator-verdict.mjs` (testeado por `npm run test:scripts`): falla `failure`/`cancelled`/`skipped` no autorizado (solo `test-integration`/`test-smoke` fuera de `server`/`shared`, y `e2e` por `if: false`) |
 | postbuild-analysis-complete                                                              | Postbuild Analysis Complete                                                           | ❌                                                                    | N/A (`if: always()`) — agregador STAGE 4 (analysis); `needs: [repo-discovery, build-complete, client-sonarqube, server-sonarqube, client-depcheck, server-depcheck]`; veredicto ESTRICTO desde `ci-gaps-priority-1-2`: solo los 4 jobs `if: false` tienen skip autorizado                                                                                                                                                    |
@@ -330,6 +336,7 @@ pertenece un check sin abrir el YAML.
 | TESTS post-build          | `Tests:`              | `e2e`, `test-integration`, `test-smoke`                                                        | 0         |
 | SUBSTAGE AGGREGATORS      | `Prebuild … Complete` | `prebuild-{governance,quality,security,tests}-complete`                                        | 0         |
 | STAGE AGGREGATORS         | `<Stage> Complete`    | `build-complete`, `postbuild-tests-complete`, `postbuild-analysis-complete`                    | 0         |
+| STAGE 3 SECURITY AGG.     | `Build … Complete`    | `build-security-complete` (`build.yml`)                                                        | 0         |
 
 \* **Excepciones por rol, no por descuido.** Hay cuatro categorías de jobs que legítimamente no llevan prefijo de bloque:
 
@@ -342,7 +349,11 @@ pertenece un check sin abrir el YAML.
    pertenece a ningún substage.
 4. **El agregador raíz** (`ci-complete` → `CI Complete`): por definición no pertenece a un substage. Los agregadores
    de substage sí llevan el patrón `Prebuild <Substage> Complete`.
-5. **Los 3 agregadores de stage** (change `ci-stage-aggregator-topology`): `build-complete` → `Build Complete`
+5. **El agregador de seguridad de STAGE 3** (change `ci-build-security-aggregator`): `build-security-complete` →
+   `Build Security Complete` en `build.yml`. Sigue la misma familia que los de stage (`<Stage> … Complete`) pero
+   agrega **solo** los controles de seguridad del stage, no el stage entero; detalle y limitación cross-workflow en
+   §29.6.
+6. **Los 3 agregadores de stage** (change `ci-stage-aggregator-topology`): `build-complete` → `Build Complete`
    (STAGE 3), `postbuild-tests-complete` → `Postbuild Tests Complete` y `postbuild-analysis-complete` →
    `Postbuild Analysis Complete` (las dos ramas de STAGE 4). **Son hermanos de STAGE, no de substage:** el prefijo
    `Prebuild ` nombra un substage de STAGE 2, y anteponerlo a un veredicto de STAGE 3/4 lo metería en la familia
@@ -1853,6 +1864,7 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
 - **Rutas vigiladas** (`.github/config-baseline.json`): `apps/server/Dockerfile`, `apps/server/tsconfig.build.json`, `tsconfig.base.json`.
 - **Propiedad**: `@Freelancer-soluctions/devops-team` en `.github/CODEOWNERS` (al final del archivo, last-match-wins).
 - **Gate**: job `config-drift` en `ci.yml`, cableado a `prebuild-governance-complete` (required check del ruleset). Falla si el SHA256 de alguna ruta difiere del baseline o si la ruta falta.
+- **Base image allowlist** (change `ci-build-base-image-allowlist`): el mismo job ejecuta `node scripts/ci/validate-base-image.mjs`, que compara la primera `FROM` de `apps/server/Dockerfile` (imagen + digest) contra `.github/approved-base-images.json`. Detalle en §29.3.
 - **Alcance**: solo PR/merge queue. No detecta drift post-merge (no hay ejecución programada).
 - **Modelo de amenaza**: un PR puede cambiar config y baseline juntos. La garantía real es que `.github/**` exige revisión de devops; el job por sí solo no lo impide.
 - **Actualizar el baseline (cambio intencional de config)**:
@@ -1895,10 +1907,10 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
 **Alcance y excepciones:**
 
 - `push` a `main`: attestation SLSA (`if: github.event_name == 'push'`).
-- `merge_group`: la imagen se publica en GHCR (`build.yml` push y login) pero **sin attestation SLSA**. Motivo (`build.yml:330-331`): el commit de la merge queue es efímero y puede ser eyectado; la attestation vincularía un commit que no aterrizó en main.
+- `merge_group`: la imagen se publica en GHCR (`build.yml` push y login) pero **sin attestation SLSA**. Motivo (`build.yml:340-343`): el commit de la merge queue es efímero y puede ser eyectado; la attestation vincularía un commit que no aterrizó en main.
 - `pull_request`: no se publica, no se attesta.
 
-**Por qué L3 queda fuera:** L3 exige aislar la generación de provenance de los pasos de build. Hoy `id-token: write` y `attestations: write` están a nivel de job en `image` (`build.yml`), así que cualquier step del job puede solicitar tokens OIDC, incluidos `run:` de usuario y acciones de terceros. No hay secreto de firma que aislar: el problema es la identidad OIDC compartida, no una clave. Referencia: G5 en `docs/learning/build-gap-analysis.md`.
+**Por qué L3 queda fuera:** L3 exige aislar la generación de provenance de los pasos de build. Hoy `id-token: write` y `attestations: write` están a nivel de job en `image` (`build.yml:243-244`), así que cualquier step del job puede solicitar tokens OIDC, incluidos `run:` de usuario y acciones de terceros. No hay secreto de firma que aislar: el problema es la identidad OIDC compartida, no una clave. Referencia: G5 en `docs/learning/build-gap-analysis.md:88-96`.
 
 **Condiciones para reconsiderar L3:**
 
@@ -1907,4 +1919,168 @@ Medidos `npm run test:coverage`; alimentan thresholds `ci-test-integration`.
 
 **Entorno de build:** GitHub-hosted efímero. No se introducirán self-hosted runners sin hardening previo: OIDC, aislamiento y runners efímeros.
 
-**Verificación de la declaración:** `gh attestation verify` sobre el digest de una imagen publicada en `push` a `main` (pendiente hasta la primera ejecución en `main` tras el cambio de documentación).
+**Verificación de la declaración:** attestation creada en CI run 46743391639 (push a `main`, commit a2d934a6...): step "Attest build provenance" = success, subject-digest sha256:f2ad4a4c9891c6124086cd8e551dcb8936f1ccf6087fe645242650a7dafd7bbb, attestation 74853404. Verificación vía API pública de attestations confirma subject, workflow (`build.yml`), repo, evento `push` y runner `github-hosted`. El comando `gh attestation verify` contra GHCR no se pudo ejecutar porque el manifest ya fue recolectado (MANIFEST_UNKNOWN); para una verificación literal futura sobre una imagen vigente: `gh attestation verify oci://ghcr.io/freelancer-soluciones/project-one:<tag> --repo Freelancer-soluciones/Project-one`.
+
+## 20. Instalación reproducible (change `ci-build-workflow`)
+
+- **`npm ci --ignore-scripts`** en todos los jobs que instalan dependencias (`build.yml:74,114,164,678`; `setup-monorepo/action.yml:24`; `Dockerfile:54`). `--ignore-scripts` evita ejecutar lifecycle scripts de dependencias en el runner (superficie de ataque).
+- **Lockfile gate** (`ci.yml:2004-2014`, job `lockfile-audit`): falla si un `package.json` cambió sin actualizar `package-lock.json`. `npm ci` valida sha512 contra el lockfile.
+- **Prisma generate explícito** (reemplaza el `postinstall` omitido por `--ignore-scripts`): `npx prisma generate` en `build.yml:80,682` y `Dockerfile:54`.
+
+## 21. Codegen artifacts (OpenAPI) + gate de drift (change `ci-shifting-left`)
+
+- **Artefacto versionado**: `apps/server/openapi.yaml` commiteado en el repo (fuente de verdad del contrato).
+- **Gate pre-build** (`ci.yml:2958-2986`, job `api-contract`): ejecuta `npm run openapi:generate` y falla si `git diff --exit-code apps/server/openapi.yaml` detecta drift (el YAML regenerado no coincide con el commiteado).
+- **No hay codegen GraphQL** en el repo (GraphQL solo aparece como dependencia transitiva).
+- Cableado a `prebuild-quality-complete` (change `ci-shifting-left`).
+
+## 22. Compilación (change `ci-build-workflow` / `ci-typescript-strict-config`)
+
+- **Backend**: `npx tsc -p apps/server/tsconfig.build.json` (`build.yml:88`; `Dockerfile:81`). `noEmitOnError` heredado de `tsconfig.base.json:32`. El script npm `build` de `apps/server` usa `tsc -b` (project references), pero el CI usa `-p` para paridad con el Dockerfile.
+- **Frontend**: `npm run build --workspace=apps/client` (`vite build`, `build.yml:117,126,167`).
+- **Determinismo**: job `frontend-determinism` (`build.yml:95-139`) ejecuta dos builds seguidos y compara SHA256 de los assets; falla si difieren.
+
+## 23. Bundling + minificación (change `ci-build-workflow`)
+
+- **Solo frontend**: minificación dentro de `vite build` (esbuild default, `apps/client/vite.config.js:14-20` solo configura `sourcemap: 'hidden'`; no deshabilita `build.minify`).
+- **Backend**: no hay bundler; `tsc` emite JS a `dist/`. No se minifica.
+- **Source maps**: `sourcemap: 'hidden'` genera `.map` pero no los referencia en el JS (verificado por `frontend-headers-smoke`: los `.map` devuelven 404 en nginx).
+
+## 24. Docker image build (change `ci-build-workflow`)
+
+- **Multi-stage Dockerfile** (`apps/server/Dockerfile`): etapa `base` (23), `deps` (27), `build` (59), `runtime` (87).
+- **Buildx + BuildKit**: `docker/setup-buildx-action` (`build.yml:272`) + `docker/build-push-action` (`build.yml:306-325`).
+- **Base por digest**: `FROM node:22-alpine@sha256:1314fb30...` (`Dockerfile:23`) — digest pineado, no tag mutable.
+- **Publicación**: solo en `push` a `main`/tags y `merge_group` (`push: ${{ github.event_name != 'pull_request' }}`, `build.yml:315`). PRs construyen pero no publican.
+
+## 25. Multi-arch (decisión documentada)
+
+- **Solo `linux/amd64`**: no hay clave `platforms:` en `build-push-action` (`build.yml:306-325`), así que buildx usa el host (ubuntu-latest = amd64). No hay target ARM en ningún workflow.
+- **Justificación**: no existe destino ARM en producción hoy. Documentado en el diagrama §23.3 ("Multi-arch: solo linux/amd64 hasta existir destino ARM").
+- **Reconsiderar cuando** exista un destino ARM (ECS Graviton, etc.).
+
+## 26. Hermetic build pragmático (change `ci-build-workflow`)
+
+- **Lockfile**: `npm ci` valida sha512 contra `package-lock.json` (no `npm install`).
+- **Base por digest**: imagen base pineada por SHA256 (`Dockerfile:23`).
+- **Versiones fijas**: actions pineadas por SHA completo con comentario de versión (`build.yml:59,65,272,290,307`); `.nvmrc` = única fuente de verdad de Node (§7 regla 10); `mise.lock` para herramientas.
+- **Reproducibilidad**: `SOURCE_DATE_EPOCH` = fecha del commit (`build.yml:264-270`); `version.json` usa commit + fecha del commit, nunca `Date.now()` (`scripts/write-version.mjs:43-65` aborta si no hay SHA/epoch válido).
+- **Pragmático**: no es hermético al 100% (no se fijan todas las dependencias transitivas por hash, ni se usa un registry privado). Suficiente para detectar drift de fuente.
+
+## 27. Build caching (change `ci-build-cache-poisoning`)
+
+- **`cache-from: type=gha,scope=server-image`** incondicional (`build.yml:324`): los PRs (incluidos forks) leen caché → builds rápidos.
+- **`cache-to` condicionado** (`build.yml:325`): `${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=server-image' || '' }}` — solo `push` a main/tags y `merge_group` escriben caché. Los PRs nunca escriben capas que luego consuma un run de `main`.
+- **Cache npm deshabilitado** en todo el workflow (`package-manager-cache: false`, `build.yml:68,111,161,672`) por el mismo motivo (anti cache-poisoning).
+- **Verificado**: PR de prueba confirmó `cache-from` activo y `cache-to` vacío en los logs de `build-push-action` (run 46562231902, job `Build: Server Image`).
+
+## 28. Metadatos de build (changes `ci-write-version-metadatos` / `ci-image-oci-labels`)
+
+- **`version.json`** generado en build con `GITHUB_SHA` (commit) y `SOURCE_DATE_EPOCH` (fecha del commit) como build-args (`build.yml:313-315`); escrito en el Dockerfile (`Dockerfile:82-83`) vía `scripts/write-version.mjs`.
+- **Etiquetas OCI** (`build.yml:298-304`): `org.opencontainers.image.revision` (= commit), `created` (= fecha del commit), `version` (= package.json version), `source`, `title`, `description`.
+- **Tags de imagen**: `type=sha,format=long` (siempre), `type=semver` (solo en tags `v*.*.*`), `type=ref,event=branch` (solo en push a branch). Los despliegues usan el **digest**, no los tags mutables.
+- **Attestation SLSA L2** vincula el digest al commit y workflow (§19).
+
+## 29. Escaneo de imagen de contenedor (Trivy) + SBOM (changes `ci-build-workflow` / `ci-slsa-declaration` / `ci-build-sbom-validation` / `ci-build-trivy-hardening` / `ci-build-scan-evidence` / `ci-build-malware-scan` / `ci-build-security-aggregator`)
+
+### 29.1 Escaneo de imagen (Trivy)
+
+- **Job `trivy`** en `build.yml:362-615`, corre después de `image`, solo en `push` a `main`/tags y `merge_group` (`if: github.event_name != 'pull_request'`).
+- **Blocking**: `scan-type: image`, `severity: CRITICAL,HIGH`, `ignore-unfixed: 'true'`, `exit-code: '1'`, formato SARIF → `trivy-image-blocking.sarif`. Sube a Security tab.
+- **Advisory**: `if: always()`, `continue-on-error: true`, todas las severidades, `exit-code: '0'` → `trivy-image-advisory.sarif`.
+- **Autenticación**: `TRIVY_USERNAME/TRIVY_PASSWORD` con `GITHUB_TOKEN` para pull de GHCR.
+- **Ajustes verificados** (researcher, 2026-12-01):
+  - `--ignore-unfixed` es shorthand de `--ignore-status affected,will_not_fix,fix_deferred,end_of_life`, así que ese grupo **no llega al gate bloqueante**.
+- **Cierre del hueco `will_not_fix`/EOL** (change `ci-build-trivy-hardening`): dos steps nuevos en el job `trivy`, después del scan bloqueante y con `if: always()` (el job ya es rojo si el bloqueante falla; estos steps añaden el diagnóstico del grupo sin-fix).
+  - `Trivy scan (JSON — inventario sin filtro de fix)`: `trivy image --format json --severity CRITICAL,HIGH --skip-db-update` sobre el mismo digest (`$IMAGE_REF` por `env`, nunca interpolado en `run:`), con la BD ya descargada.
+  - `Verify will_not_fix / EOL findings`: `node scripts/ci/validate-trivy-unfixed.mjs trivy-image-unfixed.json` (blocking, fail-closed). Filtra `Severity ∈ {CRITICAL, HIGH}` y `Status ∈ {will_not_fix, fix_deferred, end_of_life}`; cada hallazgo debe estar cubierto por una excepción **activa** en `security/exceptions.yml` (`tool: trivy`, `finding: <CVE>`, `expires ≥ hoy`). Sin excepción → exit 1 con la lista de CVEs. Si el JSON no existe, está vacío o no parsea → exit 1.
+  - **Excepción válida** (el schema completo — `id`, `scope`, `reason`, `owner`, `created`, `expires` ≤ 90 días, `ticket` — lo valida `security-exceptions-check`, que corre en `ci.yml` job `config-drift`): el `finding` es el id de la vulnerabilidad (`CVE-…` o `GHSA-…`) tal cual lo emite Trivy, y `scope` documenta dónde aplica (informativo para este gate).
+  - **Realidad verificada (Trivy 0.77, 2026-12-02)**: `will_not_fix` y `fix_deferred` solo los emiten Debian y RHEL; Alpine (base actual, `node:22-alpine`) produce `fixed`/`affected`, y `end_of_life` tampoco aparece. Con la base actual el step pasa con 0 hallazgos en el grupo (verificado con BD del 2026-12-02: `trivy image --skip-db-update --severity CRITICAL,HIGH node:22-alpine` → 35 hallazgos, todos `fixed`). El gate es fail-closed para el día en que la base cambie a una distro que sí emite esos estados; no sustituye al scan bloqueante.
+  - **Descarga de la BD con retry**: `aquasecurity/setup-trivy` (pineado a SHA, v0.2.6) instala Trivy **v0.70.0** — la misma versión que usa `trivy-action` por default — y `trivy image --download-db-only` se reintenta 3 veces (10s/20s de espera); si se agota → exit 1 (`FATAL failed to download vulnerability DB` deja de ser un fallo intermitente). `TRIVY_CACHE_DIR=$GITHUB_WORKSPACE/.cache/trivy` (mismo default que `trivy-action`) y `cache: 'false'` en ambos `trivy-action` para que ningún snapshot restaurado sobrescriba la BD recién descargada.
+  - **El job necesita `actions/checkout`** (antes solo usaba `trivy-action` + `upload-sarif`): los steps nuevos leen `scripts/ci/validate-trivy-unfixed.mjs` y `security/exceptions.yml`.
+  - **No hay `.trivyignore`** en el repo y este gate no lo lee. Si se añade uno, debe vincularse a `security/exceptions.yml` (máx 90 días, `security-exceptions-check`) y documentarse aquí; si no, `.trivyignore` sería una supresión invisible para el gate.
+- **Evidencia de escaneo atestable** (change `ci-build-scan-evidence`, NIST 800-204D DEPLOY-REQ-4): ver §29.4.
+- **Secretos**: Trivy intenta detectar la imagen base y **omite esas capas** durante el secret scan. Cubre las capas propias del Dockerfile, no la base.
+- **SLA de remediación**: la política del repo (`security/SLA.md`) establece CRITICAL 7d / HIGH 30d / MEDIUM 90d (+24-72h explotación activa). El reporte de investigación recomendaba 24h/7d/30d; la discrepancia se trackea como deuda de política (fuera de scope de estos changes). Los gates de seguridad de build (Trivy, SBOM, etc.) siguen la política del repo.
+- **Registros (registries)**: el allowlist de registros está cubierto por `trustedRegistries: [docker.io, ghcr.io]` en `.hadolint.yaml` (DL3026, change `containerfile-lint`). El change `ci-build-base-image-allowlist` cubre la lista de imágenes base (digest + owner + fecha). Ambos son complementarios.
+- **Malware embebido**: escaneo ClamAV implementado en este job (change `ci-build-malware-scan`); ver §29.5. GuardDog (typosquat-guarddog) sigue cubriendo metadatos de paquetes npm, no las capas de la imagen.
+
+### 29.2 SBOM (Software Bill of Materials)
+
+- **`sbom: true`** en `docker/build-push-action` (`build.yml:319`) + `provenance: mode=max`. Genera SBOM y provenance firmados por la plataforma.
+- **Jobs SBOM en `security.yml`**: `sbom` y `security-digest.yml` `sbom` usan `anchore/sbom-action` → CycloneDX JSON, `dependency-snapshot: true` (GitHub Dependency Submission API).
+- **Validación implementada** (change `ci-build-sbom-validation`): `scripts/ci/validate-sbom.mjs` verifica los elementos mínimos CISA 2026: `serialNumber`, `version`, `components` (non-empty; cada componente con `name` non-empty; `version`/`purl` non-empty en componentes de dependencia), `metadata.timestamp`, `metadata.tools` (array legacy o `{ components: [] }` de CycloneDX ≥1.5, con al menos una tool con `name` non-empty). Fail-closed: si el SBOM no existe, no parsea o falta un campo → exit 1. El step corre en el job `image` de `build.yml` después de `Build and push`, antes de `Attest build provenance` (blocking, sin `continue-on-error`).
+- **Formato real verificado con Trivy 0.77 + CycloneDX 1.7**: `metadata.tools` es un objeto `{ components: [...] }` (no array); Trivy añade entradas tipo `application`/`container` para el sujeto del BOM (p.ej. el `package-lock.json` escaneado) sin `version`/`purl` → se validan solo por `name`. `supplier` no se exige (ver deviation D6 en el design del change): Trivy no lo emite y la lista CISA 2026 versionada aquí (§29.7) no lo incluye; el autor/supplier se cubre vía attestation SLSA L2.
+- **Validación previa (legacy)**: `generate-security-digest.mjs` solo verificaba que `sbom.components` existe y contaba componentes/licencias. Ahora complementada por `validate-sbom.mjs`.
+- **Firma digital (ADR)**: la validación es presence-only sobre el SBOM generado por `trivy sbom` (fs scan). La firma se verifica por separado vía attestation SLSA L2 (`actions/attest-build-provenance`). Si en el futuro se requiere validación de firma del SBOM standalone, se añadirá un step `cosign verify-attestation`.
+- **Deviation documentada (D5)**: el SBOM validado es el fs-scan SBOM (Trivy `scan-type: fs`), NO el SBOM de la imagen construida (que se genera con `sbom: true` en build-push-action y se pusha como attestation). El fs-scan SBOM no incluye paquetes del OS base (Alpine). La validación del SBOM de la imagen se hace indirectamente vía la attestation SLSA L2.
+- **EO 14028**: SBOM requerido para transparencia de componentes. El repo genera SBOM por imagen pero no valida su completitud.
+
+### 29.3 Base-image hardening
+
+- **Digest pin**: `FROM node:22-alpine@sha256:1314fb30...` (`Dockerfile:23`) — pineado por SHA256, no tag mutable. Dependabot bumps it.
+- **Non-root**: `USER app` (UID/GID 1001) en la etapa `runtime` (`Dockerfile:87+`).
+- **Sin SSH**: no se instala SSH en la imagen. `ENTRYPOINT dumb-init` (PID 1 correcto).
+- **Alpine, no distroless**: imagen base `node:22-alpine`. Aceptable por el diagrama ("distroless/alpine").
+- **Lista aprobada de bases/registros**: implementada en dos capas complementarias. (1) Registros: `trustedRegistries: [docker.io, ghcr.io]` en `.hadolint.yaml` (DL3026). (2) Imágenes base: `.github/approved-base-images.json` (change `ci-build-base-image-allowlist`) lista imagen + digest + owner + fecha de aprobación; el step "Verify base image is in the approved allowlist" del job `config-drift` (`ci.yml`) valida la PRIMERA `FROM` del Dockerfile con `scripts/ci/validate-base-image.mjs` (blocking, fail-closed: lista ausente/no parseable, base no listada o digest cambiado → exit 1). Propiedad de la lista: `@Freelancer-soluctions/devops-team` (§17).
+- **Aprobar una base nueva o un bump de digest**: actualizar `.github/approved-base-images.json` (imagen, digest, owner, fecha) y `.github/config-baseline.json` (hash del Dockerfile) en el MISMO PR, con review devops. Solo se verifica el stage `base`: las etapas internas (`FROM base AS deps|runtime`) heredan la base ya validada.
+- **Límite**: la lista dice qué base está aprobada, no que el digest sea el último publicado; el bump lo propone Dependabot (§26).
+- **Single variant**: solo `linux/amd64` (sin `platforms:` en build-push-action).
+
+### 29.4 Evidencia de escaneo atestable + verificación
+
+- **Implementado** (change `ci-build-scan-evidence`): dos steps en el job `trivy` de `build.yml`, después de los gates y antes del SARIF advisory.
+  - `Generate scan evidence (cosign-vuln)`: `trivy image --format cosign-vuln --output trivy-vuln.json --scanners vuln --skip-db-update` sobre el mismo digest (`$IMAGE_REF` por `env`), reusando la BD descargada con retry. Guarda fail-closed: `test -s` + `node -e` que exige `scanner.result` (un fichero vacío o corrupto no llega a cosign, que aceptaría cualquier JSON). Sin `continue-on-error`.
+  - `Attest scan evidence`: `cosign attest --yes --type vuln --predicate trivy-vuln.json "$IMAGE_REF"`, **solo en `push`** (no `merge_group`): igual que `Attest build provenance` en el job `image`, la atestación vincula el escaneo al commit que aterrizó en main, no al commit sintético de la merge queue.
+- **Formato real verificado** (Trivy 0.77, 2026-12-02): `--format cosign-vuln` emite **solo el predicate** in-toto — claves `invocation`, `scanner`, `metadata`, con los resultados de Trivy dentro de `scanner.result` (no es el JSON de `trivy image -f json`: no tiene `Results` en la raíz ni `predicateType`). `cosign attest --type vuln` añade el `predicateType` `https://cosign.sigstore.dev/attestation/vuln/v1`.
+- **Cosign**: `sigstore/cosign-installer@881c63b…` (v4.1.4) con `cosign-release: v3.1.6` fijado. Cosign v3 publica la atestación como referrer OCI 1.1; GHCR **no** expone la Referrers API, así que cosign mantiene automáticamente el tag índice `sha256-<digest>` como fallback (no hay `.att`). El job necesita `id-token: write` (keyless Fulcio/Rekor), `packages: write` (publicar en GHCR) y un `docker/login-action` previo; `--yes` porque el runner no tiene TTY.
+- **Verificar una atestación de escaneo** (keyless, requiere `--certificate-identity-regexp` y `--certificate-oidc-issuer`):
+
+  ```bash
+  cosign verify-attestation \
+    --type vuln \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-identity-regexp '^https://github.com/Freelancer-soluctions/Project-one/.github/workflows/build.yml@refs/heads/main$' \
+    ghcr.io/freelancer-soluctions/project-one@sha256:<digest>
+  ```
+
+- **Límite**: la atestación existe y es descubrible solo en imágenes publicadas en `push` (main/tags). En `merge_group` el escaneo corre y genera la evidencia local, pero no se atesta.
+- **`gh attestation verify`**: pendiente de ejecutar contra una imagen vigente en GHCR (el manifest del digest anterior fue recolectado). Ver procedimiento en `tasks.md` del change `ci-build-slsa-declaration` (archivado 2026-12-01).
+
+### 29.5 Escaneo de malware embebido (ClamAV)
+
+- **Implementado** (change `ci-build-malware-scan`, NIST 800-190 3.1.3/4.1.3): cuatro steps en el job `trivy` (push/merge_group), después de la atestación de evidencia y antes del SARIF advisory. Blocking desde el primer día; sin `continue-on-error`.
+- **Por qué en `trivy` y no en el job `image`** (deviation del design): la imagen se construye con buildx (driver `docker-container`) y `push: true`, así que **nunca entra en el daemon del job `image`**; aquí se pulea por `$IMAGE_REF` (digest), que es exactamente el artefacto publicado. Evita un segundo build solo para escanear.
+- **Pipeline**: `docker pull` → `docker create` + `docker export | tar -xf` a `$RUNNER_TEMP/malware-scan-rootfs` (filesystem aplanado: los tar de capa no son legibles por un scanner de firmas) → `freshclam` (3 intentos, fail-closed) → `clamscan -r --infected --no-summary /scan` con `--user root` (si no, `/etc/shadow` y similares quedan sin leer).
+- **Veredicto**: `scripts/ci/validate-clamav-scan.mjs` parsea las líneas `... FOUND`, quita el prefijo `/scan` y exige una excepción **activa** en `security/exceptions.yml` (`tool: clamav`, `finding` = nombre de la firma, `expires ≥ hoy`) por cada detección; sin excepción → exit 1. Fail-closed: reporte inexistente, línea inesperada, YAML inválido, o `clamscan` con exit ≥ 2 → exit 1 (un error del motor nunca se interpreta como "limpio").
+- **Medido localmente** (ClamAV 1.5.5, imagen de `apps/server` extraída, ~580 MB): `freshclam` ~6 s con BD del día (~40-60 s con volumen vacío), `clamscan` **2 min 34 s**, 0 detecciones. Coste añadido al job: ~3-4 min → `timeout-minutes: 25`.
+- **Firmas vs motor**: el motor va pineado por digest (`clamav/clamav@sha256:5d5e5c41…`, 1.5.5 debian13-slim); la BD se actualiza en cada run y **no** se cachea entre runs (firmas viejas + cache poisoning): si `freshclam` falla, el gate falla en vez de escanear con firmas caducadas.
+- **Límite**: detección por firmas sobre el filesystem aplanado; no cubre análisis en memoria ni ejecución, ni reglas YARA custom. No corre en PRs (el job `trivy` tampoco).
+
+### 29.6 Agregador de seguridad de BUILD (`Build Security Complete`)
+
+- **Qué es** (change `ci-build-security-aggregator`): job `build-security-complete` en `build.yml`, `if: always()`, `needs: [image, trivy]`, veredicto ESTRICTO en `scripts/ci/stage-aggregator-verdict.mjs` (modo `build-security`, testeado con `npm run test:scripts`). Falla ante `failure`, `cancelled` o `skipped` no autorizado.
+- **Skip autorizado**: `trivy` **solo** en `pull_request` (su `if` es `github.event_name != 'pull_request'`: en PRs no se publica imagen que escanear). El modo recibe `EVENT_NAME` por `env`; si el evento falta, el skip NO se autoriza (fail-closed). `image` nunca tiene skip autorizado: si el build falla, este agregador también se pone rojo.
+- **Limitación estructural (por qué NO está en `build-complete.needs`)**: `needs` **no cruza workflows**. `build-complete` vive en `ci.yml` y `build-security-complete` en `build.yml`, así que la agregación transitiva por `needs` (patrón de `ci-complete`) es imposible sin mover los controles de seguridad de build a `ci.yml` (refactor fuera de scope de este change). Se descartó `workflow_run`: no permite expresar un `needs` y no bloquea el merge por sí mismo.
+- **Enforcement real**: required check **independiente** del ruleset 21227644 (task 1.4 del change), mismo mecanismo que `Governance: PR Body Lint` (§3.2). Mientras no se bindee, el check se reporta pero **no** bloquea.
+- **Procedimiento de binding** (exige ≥1 run real del job y confirmación del owner):
+  1. Confirmar que el contexto ya se reportó: `gh api repos/{owner}/{repo}/commits/<sha>/check-runs --jq '.check_runs[].name' | grep 'Build Security Complete'`.
+  2. `GET /repos/{owner}/{repo}/rulesets/21227644` y añadir `Build Security Complete` a `required_status_checks[].parameters.required_status_checks[]` (context + `integration_id: 15368`).
+  3. `PUT /repos/{owner}/{repo}/rulesets/21227644` con el cuerpo completo del ruleset.
+  4. Verificar con el PR de prueba (task 2.1): un `trivy` rojo debe dejar el merge bloqueado.
+- **Riesgo de binding prematuro**: un contexto required que nunca se reporta deja **todos** los PRs bloqueados. Por eso el binding va después de un run real, y el `name:` (`Build Security Complete`) es intocable una vez bindeado.
+
+### 29.7 Fuentes (investigación 2026-12-01)
+
+- [NIST SP 800-204D](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204D.pdf) — DEPLOY-REQ-3 (desplegar solo artefactos del build seguro), DEPLOY-REQ-4 (evidencia de escaneo utilizable en el despliegue), DEPLOY-REQ-5 (escanear imágenes tan pronto como se construyen, antes de subirlas a un registro)
+- [NIST SP 800-190](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf) — §4.1.1 (gestión de vulnerabilidades, todas las capas, bloqueo por umbral), §4.1.2 (bases mínimas y de confianza, usuario sin privilegios, sin SSH, bloquear imágenes no conformes), §4.1.4 (secretos no en imágenes, se inyectan en ejecución), §4.1.5 (listas aprobadas de imágenes y registros), §3.1.3 y §4.1.3 (malware embebido, monitorización con firmas)
+- [NSA/CISA, Defending CI/CD Environments](https://media.defense.gov/2023/Jun/28/2003249466/-1/-1/0/CSI_DEFENDING_CI_CD_ENVIRONMENTS.PDF) — escanear cada imagen; SBOM junto con SCA; bases y registros permitidos
+- [Help Net Security, CISA SBOM guidance updated](https://www.helpnetsecurity.com/2026/07/30/cisa-sbom-guidance-updated/) — guía CISA 2026 de elementos mínimos de SBOM (hashes, licencias, herramienta generadora, contexto de generación, firma digital)
+- [Trivy, filtrado e ignorados](https://trivy.dev/docs/dev/configuration/filtering/) — `--ignore-unfixed` = shorthand de `--ignore-status affected,will_not_fix,fix_deferred,end_of_life`
+- [Trivy, escaneo de secretos](https://trivy.dev/docs/latest/scanner/secret/) — intenta detectar la imagen base y omite esas capas durante el secret scan
+- [Trivy, resolución de problemas](https://trivy.dev/docs/latest/references/troubleshooting/) — `FATAL failed to download vulnerability DB`
+- [Trivy, `trivy image`](https://trivy.dev/docs/dev/references/configuration/cli/trivy_image/) — formato `cosign-vuln` para evidencia atestable
+- [aquasecurity/trivy-action@v0.36.0](https://github.com/aquasecurity/trivy-action) — input `scanners`, default `''` (empty → effective default `vuln,secret` via Trivy CLI v0.70.0)
+- [ClamAV, `clamscan(1)`](https://manpages.ubuntu.com/manpages/resolute/man1/clamscan.1.html) — return codes: `0` sin virus, `1` virus encontrado, `2` error(es) (base del gate fail-closed de §29.5)
+- [clamav/clamav (Docker Hub)](https://hub.docker.com/r/clamav/clamav) — entrypoint `clamd`; el escaneo one-shot se hace con `--entrypoint clamscan` / `--entrypoint freshclam`
+- [NIST SSDF (PW.6.1)](https://csrc.nist.gov/pubs/sp/800/218/final) — usar solo herramientas y artefactos de fuentes de confianza (según resumen de Anchore)

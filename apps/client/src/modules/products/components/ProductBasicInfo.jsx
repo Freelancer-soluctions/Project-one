@@ -23,7 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ProductsSchema, generateRandomBarcode } from '../utils';
 import { useNavigate } from 'react-router';
@@ -419,6 +419,7 @@ function useProductBasicInfoForm({ selectedRow, onSubmitCreateEdit }) {
       category: null,
       provider: null,
       status: null,
+      offers: [],
     },
   });
   const {
@@ -447,6 +448,7 @@ function useProductBasicInfoForm({ selectedRow, onSubmitCreateEdit }) {
           code: selectedRow.providerCode,
           description: selectedRow.providerDescription,
         },
+        offers: selectedRow.offers ?? [],
       });
     } else {
       form.reset();
@@ -476,6 +478,7 @@ function useProductBasicInfoForm({ selectedRow, onSubmitCreateEdit }) {
   return { form, productId, handleGenerateBarcode, submitForm };
 }
 
+/* eslint-disable max-lines-per-function */
 export const ProductBasicInfo = ({
   onSubmitCreateEdit,
   onDelete,
@@ -489,6 +492,12 @@ export const ProductBasicInfo = ({
 
   const { form, productId, handleGenerateBarcode, submitForm } =
     useProductBasicInfoForm({ selectedRow, onSubmitCreateEdit });
+
+  const {
+    fields: offerFields,
+    append: appendOffer,
+    remove: removeOffer,
+  } = useFieldArray({ control: form.control, name: 'offers' });
 
   const handleDelete = (id) => {
     onDelete(id);
@@ -545,6 +554,55 @@ export const ProductBasicInfo = ({
             </div>
 
             <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">{t('offers')}</span>
+                <button
+                  type="button"
+                  className="text-sm text-blue-600"
+                  onClick={() =>
+                    appendOffer({
+                      providerId: '',
+                      price: '',
+                      cost: '',
+                      isPrimary: false,
+                      active: true,
+                    })
+                  }
+                >
+                  {t('add_offer')}
+                </button>
+              </div>
+              {offerFields.map((field, index) => (
+                <div key={field.id} className="grid grid-cols-4 gap-2">
+                  <input
+                    {...form.register(`offers.${index}.providerId`, {
+                      valueAsNumber: true,
+                    })}
+                    placeholder={t('select_supplier')}
+                    className="border rounded px-2 py-1"
+                  />
+                  <input
+                    {...form.register(`offers.${index}.price`, {
+                      valueAsNumber: true,
+                    })}
+                    placeholder="price"
+                    className="border rounded px-2 py-1"
+                  />
+                  <input
+                    {...form.register(`offers.${index}.cost`, {
+                      valueAsNumber: true,
+                    })}
+                    placeholder="cost"
+                    className="border rounded px-2 py-1"
+                  />
+                  <button type="button" onClick={() => removeOffer(index)}>
+                    x
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2">
               <ProductDescriptionField control={form.control} />
             </div>
 
@@ -569,3 +627,5 @@ ProductBasicInfo.propTypes = {
   datastatus: PropTypes.array,
   selectedRow: PropTypes.object,
 };
+
+/* eslint-enable max-lines-per-function */

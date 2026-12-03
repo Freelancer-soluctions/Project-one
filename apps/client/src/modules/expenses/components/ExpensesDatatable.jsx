@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/dataTable';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
+import { paymentMethodLabelKey } from '@/utils/salePurchaseStatus';
 
 // eslint-disable-next-line max-lines-per-function
 export const ExpensesDatatable = ({
@@ -23,14 +24,19 @@ export const ExpensesDatatable = ({
     {
       accessorKey: 'total',
       header: t('total'),
-      cell: (info) => info.getValue(),
+      cell: (info) => {
+        const v = info.getValue();
+        return typeof v === 'number'
+          ? v.toLocaleString('es-CO', { style: 'currency', currency: 'COP' })
+          : v;
+      },
     },
     {
       accessorKey: 'paymentMethod',
       header: t('payment_method'),
       cell: (info) => {
         const v = info.getValue();
-        return v ? t(v.toLowerCase()) : null;
+        return v ? t(paymentMethodLabelKey(v)) : null;
       },
     },
     {

@@ -339,35 +339,60 @@ model eventTypes {
 }
 
 model products {
-  id                  Int                   @id @default(autoincrement())
-  sku                 String                @unique @db.VarChar(16)
-  name                String                @db.VarChar(80)
-  productCategories   productCategories     @relation("productCategories", fields: [productCategoryId], references: [id])
-  productCategoryId   Int                   @db.Integer
-  productProviders    productProviders      @relation("productProviders", fields: [productProviderId], references: [id])
-  productProviderId   Int                   @db.Integer
-  price               Decimal               @db.Decimal(10, 2)
-  cost                Decimal               @db.Decimal(10, 2)
-  description         String?               @db.VarChar(2000)
-  productStatus       productStatus         @relation("productStatus", fields: [productStatusId], references: [id])
-  productStatusId     Int                   @db.Integer
-  barCode             String?               @unique @db.VarChar(25)
-  minOrderQuantity    Int?                  @db.Integer
-  leadTimeDays        Int?                  @db.Integer
-  taxRate             Decimal?              @default(0) @db.Decimal(5, 2)
-  userProductCreated  users                 @relation("userProductCreated", fields: [createdBy], references: [id])
-  createdBy           Int                   @db.Integer
-  createdOn           DateTime              @db.Timestamp(3)
-  updatedOn           DateTime?             @db.Timestamp(3)
-  userProductUpdated  users?                @relation("userProductUpdated", fields: [updatedBy], references: [id])
-  updatedBy           Int?                  @db.Integer
-  productAttributes   productAttributes[]   @relation("productAttributes")
-  stock               stock[]               @relation("stockProduct")
-  inventoryMovement   inventoryMovement[]   @relation("inventoryMovementProduct")
-  purchaseDetail      purchaseDetail[]      @relation("purchaseDetailProduct")
-  saleDetail          saleDetail[]          @relation("saleDetailProduct")
-  clientOrderDetail   clientOrderDetail[]   @relation("clientOrderDetailProduct")
-  providerOrderDetail providerOrderDetail[] @relation("providerOrderDetailProduct")
+  id                  Int                    @id @default(autoincrement())
+  sku                 String                 @unique @db.VarChar(16)
+  name                String                 @db.VarChar(80)
+  productCategories   productCategories      @relation("productCategories", fields: [productCategoryId], references: [id])
+  productCategoryId   Int                    @db.Integer
+  productProviders    productProviders?      @relation("productProviders", fields: [productProviderId], references: [id])
+  productProviderId   Int?                   @db.Integer
+  primaryOfferId      Int?                   @unique
+  primaryOffer        productProviderOffer?  @relation("primaryOffer", fields: [primaryOfferId], references: [id], onDelete: SetNull)
+  offers              productProviderOffer[] @relation("productOffers")
+  price               Decimal                @db.Decimal(10, 2)
+  cost                Decimal                @db.Decimal(10, 2)
+  description         String?                @db.VarChar(2000)
+  productStatus       productStatus          @relation("productStatus", fields: [productStatusId], references: [id])
+  productStatusId     Int                    @db.Integer
+  barCode             String?                @unique @db.VarChar(25)
+  minOrderQuantity    Int?                   @db.Integer
+  leadTimeDays        Int?                   @db.Integer
+  taxRate             Decimal?               @default(0) @db.Decimal(5, 2)
+  userProductCreated  users                  @relation("userProductCreated", fields: [createdBy], references: [id])
+  createdBy           Int                    @db.Integer
+  createdOn           DateTime               @db.Timestamp(3)
+  updatedOn           DateTime?              @db.Timestamp(3)
+  userProductUpdated  users?                 @relation("userProductUpdated", fields: [updatedBy], references: [id])
+  updatedBy           Int?                   @db.Integer
+  productAttributes   productAttributes[]    @relation("productAttributes")
+  stock               stock[]                @relation("stockProduct")
+  inventoryMovement   inventoryMovement[]    @relation("inventoryMovementProduct")
+  purchaseDetail      purchaseDetail[]       @relation("purchaseDetailProduct")
+  saleDetail          saleDetail[]           @relation("saleDetailProduct")
+  clientOrderDetail   clientOrderDetail[]    @relation("clientOrderDetailProduct")
+  providerOrderDetail providerOrderDetail[]  @relation("providerOrderDetailProduct")
+}
+
+model productProviderOffer {
+  id               Int              @id @default(autoincrement())
+  productId        Int
+  product          products         @relation("productOffers", fields: [productId], references: [id], onDelete: Cascade)
+  primaryFor       products?        @relation("primaryOffer")
+  providerId       Int
+  provider         productProviders @relation(fields: [providerId], references: [id])
+  price            Decimal          @db.Decimal(10, 2)
+  cost             Decimal          @db.Decimal(10, 2)
+  minOrderQuantity Int?
+  leadTimeDays     Int?
+  isPrimary        Boolean          @default(false)
+  active           Boolean          @default(true)
+  createdOn        DateTime         @db.Timestamp(3)
+  createdBy        Int
+  updatedOn        DateTime?        @db.Timestamp(3)
+  updatedBy        Int?
+
+  @@unique([productId, providerId])
+  @@index([productId, isPrimary])
 }
 
 model productCategories {
@@ -380,24 +405,25 @@ model productCategories {
 }
 
 model productProviders {
-  id                   Int             @id @default(autoincrement())
-  code                 String          @unique @db.VarChar(3)
-  name                 String          @unique @db.VarChar(100)
-  createdOn            DateTime        @db.Timestamp(3)
-  userProvidersCreated users?          @relation("userProvidersCreated", fields: [createdBy], references: [id])
-  createdBy            Int             @db.Integer
-  userProvidersUpdated users?          @relation("userProvidersUpdated", fields: [updatedBy], references: [id])
-  updatedBy            Int?            @db.Integer
-  updatedOn            DateTime?       @db.Timestamp(3)
-  status               Boolean         @default(true)
-  contactName          String?         @db.VarChar(60)
-  contactEmail         String?         @unique @db.VarChar(80)
-  contactPhone         String?         @db.VarChar(15)
-  address              String?         @db.VarChar(120)
-  products             products[]      @relation("productProviders")
-  purchase             purchase[]      @relation("purchaseProvider")
-  providerOrder        providerOrder[] @relation("providerOrder")
-  expenses             expenses[]      @relation("expenseProvider")
+  id                   Int                    @id @default(autoincrement())
+  code                 String                 @unique @db.VarChar(3)
+  name                 String                 @unique @db.VarChar(100)
+  createdOn            DateTime               @db.Timestamp(3)
+  userProvidersCreated users?                 @relation("userProvidersCreated", fields: [createdBy], references: [id])
+  createdBy            Int                    @db.Integer
+  userProvidersUpdated users?                 @relation("userProvidersUpdated", fields: [updatedBy], references: [id])
+  updatedBy            Int?                   @db.Integer
+  updatedOn            DateTime?              @db.Timestamp(3)
+  status               Boolean                @default(true)
+  contactName          String?                @db.VarChar(60)
+  contactEmail         String?                @unique @db.VarChar(80)
+  contactPhone         String?                @db.VarChar(15)
+  address              String?                @db.VarChar(120)
+  products             products[]             @relation("productProviders")
+  offers               productProviderOffer[]
+  purchase             purchase[]             @relation("purchaseProvider")
+  providerOrder        providerOrder[]        @relation("providerOrder")
+  expenses             expenses[]             @relation("expenseProvider")
 }
 
 model productStatus {
@@ -442,6 +468,7 @@ model stock {
   quantity         Int              @default(0)
   minimum          Int              @default(0)
   maximum          Int?             @db.Integer
+  unitCost         Decimal?         @db.Decimal(10, 2)
   lot              String?          @db.VarChar(50) // identificador
   unitMeasure      unitMeasureStock @default(PIECES)
   expirationDate   DateTime?        @db.Timestamp(3)

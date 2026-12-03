@@ -63,6 +63,7 @@ export const ProductsUpdate = Joi.object({
   minOrderQuantity: Joi.number().integer().min(0).optional().allow(null),
   leadTimeDays: Joi.number().integer().min(0).optional().allow(null),
   taxRate: Joi.number().precision(2).min(0).max(100).optional().allow(null),
+  offers: Joi.array().items(ProductOfferUpdate),
 });
 
 export const ProductAttributes = Joi.array().items(
