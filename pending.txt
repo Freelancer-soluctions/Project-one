@@ -229,7 +229,7 @@ payroll-payment-tracking-and-deductions xx
 expenses-payment-supplier-receipt-decimal xx
 product-reorder-and-tax-fields xx
 product-multi-provider-offers xx
-stock-unit-cost-per-batch
+stock-unit-cost-per-batch xx
 docs-reorganize-by-area (review)
 docs-cleanup (review)
 
