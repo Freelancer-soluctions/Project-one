@@ -56,6 +56,7 @@ export interface StockUpdateData {
   lot?: string | null;
   unitMeasure?: unitMeasureStock | undefined;
   expirationDate?: Date | null | undefined;
+  unitCost?: number | null;
   updatedOn: Date;
   updatedBy: number;
   warehouseId?: number | undefined;
