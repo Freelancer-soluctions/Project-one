@@ -225,10 +225,10 @@ employee-position-department-catalogs xx
 employee-salary-type xx
 employee-user-linkage xx
 vacation-permission-full xx
-payroll-payment-tracking-and-deductions x
-expenses-payment-supplier-receipt-decimal x
-product-reorder-and-tax-fields x
-product-multi-provider-offers
+payroll-payment-tracking-and-deductions xx
+expenses-payment-supplier-receipt-decimal xx
+product-reorder-and-tax-fields xx
+product-multi-provider-offers xx
 stock-unit-cost-per-batch
 docs-reorganize-by-area (review)
 docs-cleanup (review)
@@ -240,3 +240,10 @@ docs-cleanup (review)
 4. ci-build-config-drift — segundo job nuevo en ci.yml. Toca CODEOWNERS + baseline + ci.yml.
 5. ci-build-tool-integrity — tercer job/step en ci.yml. Toca ci.yml + docs.
 6. ci-build-slsa-declaration — solo docs, puede ir en cualquier momento. Mejor al final porque consolida la documentación (incluye fila 14).
+
+1. Primero: ci-build-sbom-validation (ya hecho ✅)
+2. Segundo: ci-build-base-image-allowlist (más simple)
+3. Tercero: ci-build-trivy-hardening (modifica trivy existente)
+4. Cuarto: ci-build-scan-evidence (añade steps post-attestation)
+5. Quinto (opcional): ci-build-malware-scan (nueva herramienta)
+6. Último: ci-build-security-aggregator (agrega todo)
