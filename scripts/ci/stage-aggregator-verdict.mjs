@@ -30,7 +30,7 @@
 //
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
 //   mode ∈ postbuild-tests | postbuild-analysis | ci-complete | build-security |
-//          build-quality
+//          build-quality | build-substage | build-complete
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
 // Salida: una línea `<job>: <result>` por entrada problemática; exit 1 si hay
@@ -52,6 +52,8 @@ const DISABLED_JOBS = {
   'ci-complete': new Set(),
   'build-security': new Set(),
   'build-quality': new Set(),
+  'build-substage': new Set(),
+  'build-complete': new Set(),
 };
 
 /**
@@ -74,6 +76,8 @@ const MODE_LABELS = {
   'ci-complete': 'CI COMPLETE',
   'build-security': 'BUILD SECURITY',
   'build-quality': 'BUILD QUALITY',
+  'build-substage': 'BUILD SUBSTAGE',
+  'build-complete': 'BUILD COMPLETE',
 };
 
 /**
@@ -113,7 +117,7 @@ function isSkipAuthorized(mode, job, areas = {}, event = '') {
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'} input.mode
+ * @param {'postbuild-tests'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @returns {string[]} entradas problemáticas (`<job>: <result>`)

@@ -38,9 +38,9 @@ The CI pipeline SHALL run Lighthouse CI against the deployed client with a `budg
 - **THEN** the Lighthouse CI check SHALL pass
 - **AND** the PR check SHALL report success
 
-### Requirement: Lighthouse CI as required status check
+### Requirement: Lighthouse CI as blocking gate via CI Complete
 
-The Lighthouse CI check SHALL be a required status check on `main` branch protection, so PRs that regress performance cannot be merged.
+The Lighthouse CI check SHALL be a blocking gate enforced transitively via `CI Complete` (the only required status check on `main` branch protection), so PRs that regress performance cannot be merged. The `frontend-budgets` job fails the pipeline (exit code 1) when Lighthouse budgets are exceeded, which propagates to `Prebuild Quality Complete` → `CI Complete`, blocking the merge.
 
 #### Scenario: PR with performance regression
 

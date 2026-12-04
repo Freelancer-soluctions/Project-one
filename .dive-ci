@@ -20,9 +20,12 @@ rules:
   # Ratio 0-1: falla si efficiency < umbral.
   lowestEfficiency: 0.9
 
-  # 50 MiB de bytes desperdiciados. Falla si wastedBytes > umbral.
+  # 50 MiB de bytes desperdiciados. Falla si wastedBytes > umbral (con el
+  # umbral EXACTAMENTE igualado dive da PASS: las tres comparaciones son
+  # estrictas, verificado con 0.13.1).
   highestWastedBytes: 50MiB
 
   # Ratio 0-1 sobre los bytes añadidos por las capas propias (la base no
-  # cuenta). Falla si se alcanza o supera el umbral.
+  # cuenta). Falla solo si SUPERA el umbral; el comentario "at least" del
+  # README de dive es engañoso.
   highestUserWastedPercent: 0.2

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change tia-enterprise-gaps. Update Purpose after archive.
+Defines the test impact analysis (TIA) enterprise gaps that must be addressed for the CI pipeline to correctly run only affected tests in merge queue and pull request contexts, including full-suite fallback when TIA maps are unavailable.
 
 ## Requirements
 

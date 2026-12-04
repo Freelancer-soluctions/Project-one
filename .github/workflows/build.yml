@@ -14,13 +14,21 @@
 # (`push: github.event_name != 'pull_request'`); el GITHUB_TOKEN de
 # un fork es read-only y ningún step de publicación se ejecuta.
 #
-# Agregadores: `build-complete` vive en ci.yml (change
-# `ci-stage-aggregator-topology`); aquí NO se duplica ese nombre. Los
-# propios son `build-security-complete` (`Build Security Complete`:
-# `image` + `trivy`) y `build-quality-complete` (`Build Quality Complete`:
-# `image` + `artifact-content-validation` + `oci-labels-version-coherence` +
-# `image-layer-efficiency`), required checks independientes — CONTEXT-CICD
-# §29.6 y §29.7.
+# Agregadores (Opción B — agregador de agregadores, change
+# `ci-build-stage-aggregator`):
+#   - `build-substage-complete` (Build Substage Complete): build + frontend-determinism
+#     + frontend-headers-smoke + image + validate
+#   - `build-security-complete` (Build Security Complete): image + trivy
+#   - `build-quality-complete` (Build Quality Complete): image + artifact-content-validation
+#     + oci-labels-version-coherence + image-layer-efficiency
+#   - `build-complete` (Build Complete): agregador GLOBAL — consolida los tres substages
+#     anteriores en un único required check del ruleset 21227644.
+# `build-complete` vive AQUÍ (build.yml), no en ci.yml. No se duplica el nombre
+# `build-complete` de ci.yml (que cubre Stage 1+2). Los nombres congelados al
+# bindearse al ruleset: `Build Substage Complete`, `Build Security Complete`,
+# `Build Quality Complete`, `Build Complete`.
+# `Build Complete` es el ÚNICO required check del Stage 3; los substages son
+# informativos (se reportan pero no bloquean el merge por sí solos).
 # ============================================================
 
 name: Build
@@ -268,9 +276,11 @@ jobs:
         id: version
         run: |
           epoch="$(git log -1 --format=%ct)"
-          echo "epoch=${epoch}" >> "$GITHUB_OUTPUT"
-          echo "created=$(date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          {
+            echo "epoch=${epoch}"
+            echo "created=$(date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ)"
+            echo "version=$(node -p 'require("./package.json").version')"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -425,26 +435,37 @@ jobs:
 
       # CST solo acepta rutas literales: `.env.*`, `*.test.*` y `*.spec.*` se
       # recorren sobre las capas del mismo tar (streams, sin extraer a disco).
+      # El `node_modules` de TERCEROS queda fuera del veredicto (solo se lista):
+      # el paquete publicado de `bcrypt` —dep de producción— trae
+      # `test/*.test.js`, así que un barrido sin exclusiones fallaría siempre en
+      # la imagen real. El objetivo del gate es el código propio.
       - name: Glob absence sweep (CST no expresa patrones)
         run: |
           set -o pipefail
           TAR="${{ runner.temp }}/server-image.tar"
           pattern='(^|/)\.env(\.[^/]*)?$|\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs)$'
-          hits=0
+          third_party='^app/(apps/server/)?node_modules/'
+          matches="$RUNNER_TEMP/sweep-matches.txt"
+          : > "$matches"
           {
             echo ""
             echo "== Glob absence sweep (.env*, *.test.*, *.spec.*) =="
+            echo "   (node_modules de terceros se lista como IGNORED; no falla el gate)"
           } | tee -a reports/cst-report.txt
           while IFS= read -r layer; do
-            if tar -xOf "$TAR" "$layer" | tar -tf - | grep -E "$pattern" | tee -a reports/cst-report.txt; then
-              hits=1
-            fi
+            tar -xOf "$TAR" "$layer" | tar -tf - | grep -E "$pattern" >> "$matches" || true
           done < <(tar -tf "$TAR" | grep -E '\.tar$')
-          if [ "$hits" -ne 0 ]; then
+          own="$(grep -Ev "$third_party" "$matches" || true)"
+          ignored="$(grep -E "$third_party" "$matches" || true)"
+          if [ -n "$ignored" ]; then
+            printf '%s\n' "$ignored" | sed 's/^/IGNORED (terceros): /' | tee -a reports/cst-report.txt
+          fi
+          if [ -n "$own" ]; then
+            printf '%s\n' "$own" | tee -a reports/cst-report.txt
             echo "::error::archivos prohibidos dentro de la imagen (.env* / *.test.* / *.spec.*)"
             exit 1
           fi
-          echo "OK: sin coincidencias"
+          echo "OK: sin coincidencias en el código propio" | tee -a reports/cst-report.txt
 
       - name: Upload CST report (retention 7d)
         if: always()
@@ -528,12 +549,18 @@ jobs:
           name: image-version-json
           path: ${{ runner.temp }}
 
+      # Los valores llegan por `env` (no interpolados en el script): evita
+      # template injection y el `\` seguido de comentario, que rompía la
+      # continuación de línea y dejaba el step en rojo desde el primer run.
       - name: Verify version.json vs commit (todos los eventos)
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+          EXPECTED_CREATED: ${{ steps.expect.outputs.created }}
         run: |
           node scripts/ci/verify-image-metadata.mjs \
             --version-json "${{ runner.temp }}/version.json" \
-            --revision "${{ github.sha }}" \ # zizmor: ignore[template-injection]
-            --created "${{ steps.expect.outputs.created }}" # zizmor: ignore[template-injection]
+            --revision "$EXPECTED_REVISION" \
+            --created "$EXPECTED_CREATED"
 
       - name: Login to GHCR
         if: github.event_name != 'pull_request'
@@ -547,6 +574,9 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GITHUB_REF_TYPE: ${{ github.ref_type }}
+          EXPECTED_REVISION: ${{ github.sha }}
+          EXPECTED_CREATED: ${{ steps.expect.outputs.created }}
+          EXPECTED_SOURCE: ${{ steps.expect.outputs.source }}
         run: |
           set -euo pipefail
           REF="${{ needs.image.outputs.image }}@${{ needs.image.outputs.digest }}" # zizmor: ignore[template-injection]
@@ -557,9 +587,9 @@ jobs:
           args=(
             --version-json "$RUNNER_TEMP/version.json"
             --labels-json "$RUNNER_TEMP/labels.json"
-            --revision "${{ github.sha }}"
-            --created "${{ steps.expect.outputs.created }}"
-            --source "${{ steps.expect.outputs.source }}" # zizmor: ignore[template-injection]
+            --revision "$EXPECTED_REVISION"
+            --created "$EXPECTED_CREATED"
+            --source "$EXPECTED_SOURCE"
           )
           # En releases, la label `version` (de package.json) debe coincidir con
           # el TAG (`v1.4.2` → `1.4.2`). Compararla con package.json sería
@@ -666,11 +696,10 @@ jobs:
   # `artifact-content-validation` solo se skipea si `image` falló, y eso ya es
   # un fallo del agregador. Separa quality gates de los security gates
   # (`build-security-complete`).
-  # Misma limitación de topología que `build-security-complete`: vive en
-  # `build.yml`, así que no puede entrar en `build-complete.needs` (workflows
-  # distintos); su enforcement es un required check independiente del ruleset
-  # 21227644 (binding PENDIENTE, docs/CONTEXT-CICD.md §29.7).
-  # `name:` CONGELADO al bindearse: renombrarlo rompe el binding.
+  # Sub-agregador del Stage 3 (substage Quality). Su enforcement es TRANSITIVO
+  # vía `build-complete` (agregador global): si este falla, `build-complete` falla.
+  # No se bindea al ruleset por sí solo — solo `Build Complete` lo está.
+  # `name:` CONGELADO: renombrarlo rompe el binding del agregador global.
   # ═══════════════════════════════════════════════════════════════
   build-quality-complete:
     name: Build Quality Complete
@@ -694,6 +723,34 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci/stage-aggregator-verdict.mjs build-quality
+
+  # ═══════════════════════════════════════════════════════════════
+  # Agregador GLOBAL del STAGE 3 (Opción B — agregador de agregadores).
+  # Consolida los tres substages (build-substage, security, quality) en un
+  # único required check: `Build Complete`. Cada sub-agregador se evalúa
+  # de forma independiente; si alguno falla, el global falla (fail-closed).
+  # Binding al ruleset 21227644: nombre congelado `Build Complete`.
+  # ═══════════════════════════════════════════════════════════════
+  build-complete:
+    name: Build Complete
+    needs:
+      - build-substage-complete
+      - build-security-complete
+      - build-quality-complete
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs build-complete
 
   # ═══════════════════════════════════════════════════════════════
   # Escaneo de la imagen publicada (task 2.1)
@@ -1099,16 +1156,46 @@ jobs:
         run: docker logs build-server
 
   # ═══════════════════════════════════════════════════════════════
+  # Agregador del substage BUILD (compilación + determinismo + imagen + validación).
+  # ESTRICTO y sin skips autorizados: un fallo, cancelación o skip no autorizado
+  # teñe el agregador. `build` y `validate` son path-scoped (si: always() con
+  # guard de repo-discovery en el job); `image` se skipea si `build` falla.
+  # ═══════════════════════════════════════════════════════════════
+  build-substage-complete:
+    name: Build Substage Complete
+    needs:
+      - build
+      - frontend-determinism
+      - frontend-headers-smoke
+      - image
+      - validate
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs build-substage
+
+  # ═══════════════════════════════════════════════════════════════
   # Agregador de seguridad de STAGE 3 (change `ci-build-security-aggregator`)
   # ESTRICTO: falla ante failure/cancelled/skipped NO autorizado.
   # Único skip autorizado: `trivy` en `pull_request` (su `if` es
   # `github.event_name != 'pull_request'`: en PRs no hay imagen publicada que
   # escanear). Fail-closed si el evento falta.
   # LIMITACIÓN REAL: este job vive en `build.yml`, así que NO puede entrar en
-  # `build-complete.needs` (workflows distintos). Su enforcement es un required
-  # check independiente del ruleset 21227644 (task 1.4 del change; procedimiento
-  # en docs/CONTEXT-CICD.md §29.6).
-  # `name:` CONGELADO al bindearse al ruleset: renombrarlo rompe el binding.
+  # `build.yml`, así que no puede entrar en `build-complete.needs` (workflows
+  # distintos). Su enforcement es TRANSITIVO vía `build-complete` (agregador
+  # global): si este falla, `build-complete` falla. No se bindea al ruleset
+  # por sí solo — solo `Build Complete` lo está.
+  # `name:` CONGELADO: renombrarlo rompe el binding del agregador global.
   # ═══════════════════════════════════════════════════════════════
   build-security-complete:
     name: Build Security Complete

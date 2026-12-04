@@ -89,7 +89,7 @@ plataforma en `mise.lock`; en CI se instala con `mise install --locked` tras `jd
 
 `needs` no cruza workflows: `build-complete` vive en `ci.yml` y este agregador en `build.yml`. Su enforcement es un
 required check independiente del ruleset 21227644. Nombre congelado: `Build Quality Complete`. Procedimiento en
-`docs/CONTEXT-CICD.md` §29.8. **Binding pendiente** (requiere ≥1 run real y confirmación del owner).
+`docs/CONTEXT-CICD.md` §29.7. **Binding pendiente** (requiere ≥1 run real y confirmación del owner).
 
 ## Verification evidence (2026-12-03, local)
 
@@ -133,7 +133,7 @@ does`, `env var NODE_ENV value development does not match`, `Image user root doe
   mismo scope `server-image`; coste real a medir en el primer run.
 - [Riesgo] `outputs: type=docker` con `provenance`/`sbom` podría chocar en versiones futuras de buildx. → Se fijan
   explícitamente a `false`.
-- [Riesgo] Sin binding, el gate se reporta pero no bloquea. → Conocido y documentado (§29.8); el agregador ya falla
+- [Riesgo] Sin binding, el gate se reporta pero no bloquea. → Conocido y documentado (§29.7); el agregador ya falla
   fail-closed cuando se le consulte.
 
 ## Migration Plan

@@ -93,7 +93,7 @@ directorios padres (verificado con `reports/` ausente).
   `reports/bundle/` para no publicar el grafo de módulos con el artifact desplegable (D6).
 - **V2 — allowlist innecesaria.** Task 1.2 se resuelve como "no cambió el manifest raíz": el guard pasa sin tocar
   `manifest-allowlist.json` (D4).
-- **V3 — versión del plugin.** Se instaló la última (7.3.0, `^7.3.0`), que exige Node ≥ 22; el repo y la CI ya usan
+- **V3 — versión del plugin.** Se instaló la última (7.3.0, exacto sin caret), que exige Node ≥ 22; el repo y la CI ya usan
   22.23.1 por `.nvmrc`. No se hace downgrade.
 - **V4 — "Item 2" no existe.** La caja ASCII de QUALITY (build-time) ya listaba "Bundle Analysis" como INFORMATIVO y
   no hay items numerados. El estado se documentó en `docs/ci-cd/ci-cd-pipeline-empresarial.md` (fila §23.4 + fila y

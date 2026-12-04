@@ -44,7 +44,7 @@
 
 ## 4. Binding al ruleset (gate real)
 
-- [x] 4.1 Procedimiento documentado en `docs/CONTEXT-CICD.md` **§29.8** (GET → modify → PUT, nombre congelado
+- [x] 4.1 Procedimiento documentado en `docs/CONTEXT-CICD.md` **§29.7** (GET → modify → PUT, nombre congelado
       `Build Quality Complete`, confirmar el contexto reportado, riesgo de binding prematuro)
 - [ ] 4.2 **NO ejecutado**: verificar el binding con un PR de prueba requiere ≥1 run real y confirmación del owner, y el
       `PUT` sobre el ruleset 21227644 es una mutación externa fuera del repo. Hoy el agregador se reporta pero **no**
@@ -55,7 +55,7 @@
 - [x] 5.1 `docs/ci-cd/ci-cd-pipeline-empresarial.md`: caja ASCII QUALITY con `— BLOQUEANTE` en Artifact Content
       Validation (88 columnas intactas; la premisa "Item 4" no existía, no hay items numerados), fila de §23.4
       actualizada, fila nueva en §23.5 y nota de estado implementado con el binding como pendiente
-- [x] 5.2 `docs/CONTEXT-CICD.md` §29.8 con job, agregador, decisión de rebuild, limitación estructural, binding y estado
+- [x] 5.2 `docs/CONTEXT-CICD.md` §29.7 con job, agregador, decisión de rebuild, limitación estructural, binding y estado
       real de CST
 - [x] 5.3 `docs/learning/quality-policy.md` §2: fila del job + agregador (blocking, binding pendiente)
 
@@ -70,3 +70,13 @@
       pudo construir ni validar localmente
 - [x] 6.5 Fail-closed del agregador verificado por test unitario (`build-quality` con `failure`/`cancelled`/`skipped`/
       `missing` → exit 1); no ejecutado todavía en un run real de Actions
+
+## Correcciones post-revisión (2026-12-03)
+
+- **Glob sweep con falso positivo sobre `node_modules` de terceros (bloqueante).** El sweep aplicaba el patrón a todas
+  las capas, `app/node_modules` incluido. El paquete publicado de `bcrypt` 6.0.0 —dependencia de producción del
+  server— trae `test/*.test.js` (5 archivos verificados en `node_modules/bcrypt/test/`), así que el gate habría fallado
+  en **todos** los runs sobre la imagen real y habría teñido de rojo `Build Quality Complete`. Corregido: las rutas
+  bajo `app/(apps/server/)?node_modules/` se listan como `IGNORED (terceros)` y no deciden el veredicto; las
+  violaciones del código propio (`.env`, `*.test.*`, `*.spec.*`) siguen fallando. Verificado con tars sintéticos:
+  solo el archivo de terceros → exit 0; `apps/server/.env` + `dist/foo.test.js` → exit 1.

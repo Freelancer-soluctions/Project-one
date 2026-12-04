@@ -3,7 +3,7 @@
 ## 1. Añadir dependencia y configurar plugin
 
 - [x] 1.1 Añadir `rollup-plugin-visualizer` a `apps/client` devDependencies
-      (`npm install --save-dev rollup-plugin-visualizer --workspace=apps/client`) → instalado **7.3.0** (`^7.3.0`);
+      (`npm install --save-dev rollup-plugin-visualizer --workspace=apps/client`) → instalado **7.3.0** (exacto, sin caret);
       solo cambian `apps/client/package.json` y `package-lock.json`
 - [x] 1.2 Verificar el impacto en el root-manifest-guard. **No requiere allowlist:** el guard valida solo las
       `dependencies` del `package.json` raíz contra los requisitos directos de los workspaces, y esta es una

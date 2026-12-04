@@ -330,6 +330,140 @@ describe('stage-aggregator-verdict (CLI)', () => {
   });
 });
 
+describe('stage-aggregator-verdict (build-substage)', () => {
+  const needs = (overrides = {}) => ({
+    build: success,
+    'frontend-determinism': success,
+    'frontend-headers-smoke': success,
+    image: success,
+    validate: success,
+    ...overrides,
+  });
+
+  it('passes when all jobs succeed', () => {
+    expect(
+      evaluateStageAggregator({ mode: 'build-substage', needs: needs() })
+    ).toEqual([]);
+  });
+
+  it('does not authorize any skip (never event-scoped nor disabled)', () => {
+    for (const event of ['pull_request', 'push', 'merge_group']) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'build-substage',
+          needs: needs({ validate: skipped }),
+          event,
+        })
+      ).toEqual(['validate: skipped']);
+    }
+  });
+
+  it('fails on any non-success and reports every problematic entry', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-substage',
+        needs: {
+          build: { result: 'failure' },
+          'frontend-determinism': { result: 'cancelled' },
+          'frontend-headers-smoke': success,
+          image: success,
+          validate: success,
+        },
+      })
+    ).toEqual(['build: failure', 'frontend-determinism: cancelled']);
+  });
+
+  it('fails closed on a missing result', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-substage',
+        needs: { build: success, 'frontend-determinism': {} },
+      })
+    ).toEqual(['frontend-determinism: missing']);
+  });
+
+  it('CLI: exits 0 on success and 1 on failure', () => {
+    const ok = runCliResult({ mode: 'build-substage', needs: needs() });
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toContain('BUILD SUBSTAGE succeeded');
+
+    const bad = runCliResult({
+      mode: 'build-substage',
+      needs: needs({ validate: { result: 'failure' } }),
+    });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain('validate: failure');
+  });
+});
+
+describe('stage-aggregator-verdict (build-complete)', () => {
+  const needs = (overrides = {}) => ({
+    'build-substage-complete': success,
+    'build-security-complete': success,
+    'build-quality-complete': success,
+    ...overrides,
+  });
+
+  it('passes when all sub-aggregators succeed', () => {
+    expect(
+      evaluateStageAggregator({ mode: 'build-complete', needs: needs() })
+    ).toEqual([]);
+  });
+
+  it('does not authorize any skip (never event-scoped nor disabled)', () => {
+    for (const event of ['pull_request', 'push', 'merge_group']) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'build-complete',
+          needs: needs({ 'build-quality-complete': skipped }),
+          event,
+        })
+      ).toEqual(['build-quality-complete: skipped']);
+    }
+  });
+
+  it('fails on any non-success and reports every problematic entry', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-complete',
+        needs: {
+          'build-substage-complete': { result: 'failure' },
+          'build-security-complete': { result: 'cancelled' },
+          'build-quality-complete': success,
+        },
+      })
+    ).toEqual([
+      'build-substage-complete: failure',
+      'build-security-complete: cancelled',
+    ]);
+  });
+
+  it('fails closed on a missing result', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-complete',
+        needs: {
+          'build-substage-complete': success,
+          'build-security-complete': {},
+        },
+      })
+    ).toEqual(['build-security-complete: missing']);
+  });
+
+  it('CLI: exits 0 on success and 1 on failure', () => {
+    const ok = runCliResult({ mode: 'build-complete', needs: needs() });
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toContain('BUILD COMPLETE succeeded');
+
+    const bad = runCliResult({
+      mode: 'build-complete',
+      needs: needs({ 'build-quality-complete': { result: 'failure' } }),
+    });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain('build-quality-complete: failure');
+  });
+});
+
 describe('stage-aggregator-verdict (build-quality)', () => {
   const needs = (overrides = {}) => ({
     image: success,

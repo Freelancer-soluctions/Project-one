@@ -2209,7 +2209,7 @@ jobs:
       - name: Run Hadolint Containerfile lint (SARIF)
         id: hadolint-sarif
         run: |
-          mise exec -- hadolint --config .config/.hadolint.yaml --format sarif apps/server/Dockerfile > hadolint.sarif || true
+          mise exec -- hadolint --config .config/.hadolint.yaml --format sarif apps/server/Dockerfile | jq -s '.[0]' > hadolint.sarif || true
           test -s hadolint.sarif || { echo 'hadolint.sarif vacio'; exit 1; }
           jq -e . hadolint.sarif > /dev/null || { echo 'hadolint.sarif no parseable'; exit 1; }
         shell: bash
@@ -2655,7 +2655,7 @@ jobs:
       # Gate: corre desde la RAÍZ (config raíz + regex `^apps/...`);
       # --ignore-known respeta el baseline (.dependency-cruiser-known-violations.json).
       - name: Check import boundaries (gate)
-        run: npm run depcruise:client -- --output-type err --ignore-known
+        run: npm run depcruise:client -- --output-type err --ignore-known .config/.dependency-cruiser-known-violations.json
       # Report no-blocking del grafo combinado (siempre corre, exit code
       # ignorado aquí): el HTML queda como artefacto para inspección del grafo.
       - name: Import boundaries report (no-blocking)

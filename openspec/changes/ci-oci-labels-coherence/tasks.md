@@ -3,7 +3,7 @@
 ## 1. Job en build.yml
 
 - [x] 1.1 Job `oci-labels-version-coherence` (`Build: OCI Labels & Version Coherence`), `needs: [image,
-    artifact-content-validation]`, `timeout-minutes: 10`, `permissions: { contents: read, packages: read }`,
+artifact-content-validation]`, `timeout-minutes: 10`, `permissions: { contents: read, packages: read }`,
       checkout SHA-pinned con `persist-credentials: false` y `fetch-depth: 0`, `download-artifact` y `login-action`
       SHA-pinned
 - [x] 1.2 Fuente de la imagen: **no** existe tar del job `image` (no puede pushear y exportar a la vez). Se extrae
@@ -29,7 +29,7 @@
 ## 3. Documentación
 
 - [x] 3.1 `docs/ci-cd/ci-cd-pipeline-empresarial.md`: caja ASCII QUALITY con `— BLOQUEANTE (PR: version.json;
-    push/merge queue: + labels)` (88 columnas intactas; no hay "Item 5", la caja no usa items numerados), fila de
+push/merge queue: + labels)` (88 columnas intactas; no hay "Item 5", la caja no usa items numerados), fila de
       §23.4 actualizada, fila nueva en §23.5 y nota de estado implementado
 - [x] 3.2 `docs/CONTEXT-CICD.md`: bullet en §28 (metadatos de build), detalle del job y del agregador en §29.7, y fila
       en el registro de jobs
@@ -46,3 +46,12 @@
       `artifact-content-validation` / del propio job → exit 1); no ejecutado todavía en un run real de Actions
 - [x] 4.4 `npx vitest run --config config/vitest/vitest.scripts.config.js` → **493 tests / 31 archivos** en verde
       (21 nuevos de `verify-image-metadata`, incluido el caso `Config.Labels = null` → fail-closed)
+
+## Correcciones post-revisión (2026-12-03)
+
+- **Continuación de línea rota en el step de `version.json` (bloqueante).** `--revision "${{ github.sha }}" \ # zizmor:
+ignore[template-injection]` cerraba el comando: el `\` escapaba el espacio y el comentario pasaba a ser argumento,
+  así que el step habría fallado en el primer run. Corregido con indirección por `env`
+  (`EXPECTED_REVISION`/`EXPECTED_CREATED`/`EXPECTED_SOURCE`), que es además la mitigación recomendada de zizmor: el
+  mismo cambio baja los hallazgos de 22 a 17 en `build.yml`. Verificado: `version.json` coherente → exit 0; sha
+  distinto → exit 1; actionlint/yamllint 0.

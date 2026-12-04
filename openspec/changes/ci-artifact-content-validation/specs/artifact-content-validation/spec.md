@@ -36,12 +36,13 @@ The CI pipeline SHALL include an `artifact-content-validation` job that validate
 - **AND** the job exits with code 1
 - **AND** the `build-quality-complete` aggregator fails
 
-#### Scenario: Metadata validation
+#### Scenario: Metadata validation (acotada)
 
-- **GIVEN** the Docker image has OCI labels (org.opencontainers.image.revision, .created, .source, .version)
+- **GIVEN** the Docker image has metadata (user: app, envVars: NODE_ENV=production, unboundEnvVars: secret names)
 - **WHEN** the `artifact-content-validation` job runs
-- **THEN** the metadata tests verify the labels are present and non-empty
-- **AND** the job passes if all labels are correct
+- **THEN** the metadata tests verify user is non-root (app), NODE_ENV is production, and no secret values leak into envVars
+- **AND** OCI labels (revision, created, source, version) are NOT validated here (validated in `oci-labels-version-coherence` job)
+- **AND** the job passes if all metadata checks are correct
 
 #### Scenario: Driver tar (no Docker daemon)
 
@@ -51,19 +52,21 @@ The CI pipeline SHALL include an `artifact-content-validation` job that validate
 - **AND** file existence and metadata tests pass (commandTests are NOT supported with tar driver)
 - **AND** the job exits with code 0 (pass) or 1 (fail)
 
-#### Scenario: YAML generated with commit SHA
+#### Scenario: Static config with dynamic SHA injection
 
-- **GIVEN** the pipeline generates the CST YAML in a step
-- **WHEN** the YAML is created
-- **THEN** the YAML includes `${{ github.sha }}` in the expected revision field
-- **AND** the YAML is not static (generated per-run)
+- **GIVEN** the CST configuration is static in `apps/server/cst-config.yaml`
+- **WHEN** the `artifact-content-validation` job runs
+- **THEN** the config validates file existence (expected/absent) and metadata (user, env, unboundEnvVars)
+- **AND** the config does not use `commandTests` (not supported with tar driver)
+- **AND** the config does not assert OCI labels (those are validated in `oci-labels-version-coherence` job)
 
-#### Scenario: CST in maintenance mode (risk accepted)
+#### Scenario: CST active (v1.22.1, not in maintenance)
 
-- **GIVEN** container-structure-test is in maintenance mode
+- **GIVEN** container-structure-test is actively maintained (v1.22.1 as of Dec 2025)
 - **WHEN** the job is implemented
-- **THEN** the implementation documents this limitation
-- **AND** Trivy config check is documented as fallback alternative
+- **THEN** CST is installed via Mise (aqua backend) with version pinned in mise.toml and mise.lock
+- **AND** the config uses the tar driver (no Docker daemon required)
+- **AND** commandTests are NOT used (not supported with tar driver)
 
 ### Requirement: Build Quality Aggregator
 
@@ -73,8 +76,8 @@ The CI pipeline SHALL include a `build-quality-complete` aggregator in build.yml
 
 - **GIVEN** the `artifact-content-validation` job fails (exit code 1)
 - **WHEN** the `build-quality-complete` aggregator runs
-- **THEN** the aggregator fails
-- **AND** the pipeline is blocked
+- **THEN** the aggregator fails (fail-closed)
+- **AND** the pipeline is blocked only after the aggregator is bound as required check in ruleset 21227644
 
 #### Scenario: Aggregator passes on all success
 

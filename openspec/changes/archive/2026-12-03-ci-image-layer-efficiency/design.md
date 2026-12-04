@@ -2,7 +2,7 @@
 
 ## Context
 
-Este change implementa el job `image-layer-efficiency` en build.yml usando dive con `.dive-ci` config. dive es "beta quality" y el README no documenta el código de salida (confirmado en código fuente y empíricamente: exit 0 pass / exit 1 fail). El job construye la imagen localmente y ejecuta dive con `--ci`.
+Este change implementa el job `image-layer-efficiency` en build.yml usando dive con `.dive-ci` config. dive es "beta quality" y el README no documenta el código de salida (verificado empíricamente con 0.13.1: exit 0 pass / exit 1 fail). El job construye la imagen localmente y ejecuta dive con `--ci`.
 
 ## Goals / Non-Goals
 
@@ -17,7 +17,6 @@ Este change implementa el job `image-layer-efficiency` en build.yml usando dive 
 **Non-Goals:**
 
 - No modificar el Dockerfile.
-- No añadir dive a Mise toolchain (fase 2).
 - No calibrar thresholds (fase 2, después de 2-4 semanas de datos).
 
 ## Decisions
@@ -57,6 +56,12 @@ plataforma, instalado en el job con `mise install --locked`.
 descarga directa desde GitHub releases como "excepción a Mise", pero aqua publica dive con checksums para
 linux/macos/windows — igual que se hizo con container-structure-test — así que la excepción no hace falta.
 
+### D5: `.dive-ci` en la raíz
+
+**Decisión:** Archivo `.dive-ci` versionado en la raíz del repo.
+
+**Rationale:** Consistencia entre local y CI. El desarrollador puede ejecutar `dive --ci` localmente.
+
 ### D6: Gate e informe en steps separados
 
 **Decisión:** ejecutar dive **dos veces**: `--ci --ci-config .dive-ci` (gate, exit 1 si falla) y `--json`
@@ -66,17 +71,11 @@ linux/macos/windows — igual que se hizo con container-structure-test — así 
 devuelve **0 sin evaluar reglas** (verificado con 0.13.1). Un solo step habría dejado el gate permanentemente verde.
 También se verificó que sin el wrapper `rules:` dive ignora los umbrales.
 
-### D5: `.dive-ci` en la raíz
-
-**Decisión:** Archivo `.dive-ci` versionado en la raíz del repo.
-
-**Rationale:** Consistencia entre local y CI. El desarrollador puede ejecutar `dive --ci` localmente.
-
 ## Risks / Trade-offs
 
 - [Riesgo] dive es "beta quality" → puede ser flaky. → Mitigación: calibrar thresholds, rollback path de 2 líneas.
 - [Riesgo] Build local es pesado (~10-20 min). → Mitigación: cache de BuildKit layers.
-- [Riesgo] README no documenta exit code (confirmado en código fuente y empíricamente). → Mitigación: documentar en el job.
+- [Riesgo] README no documenta exit code (verificado empíricamente con 0.13.1). → Mitigación: documentar en el job.
 
 ## Migration Plan
 
@@ -87,7 +86,9 @@ También se verificó que sin el wrapper `rules:` dive ignora los umbrales.
 
 ## Open Questions
 
-- ¿Se debe añadir dive a Mise toolchain? **Resuelto (diferido a fase 2):** No se añade en fase 1. La instalación se hace por descarga directa desde GitHub releases con verificación de checksum (`sha256sum -c`), documentada como excepción al SSOT de Mise. Si se adopta Mise para herramientas de CI en fase 2, migrar a aqua backend.
+- ¿Se debe añadir dive a Mise toolchain? **Resuelto: sí** — `aqua:wagoodman/dive` en `mise.toml` + `mise.lock`
+  (D4). El plan original lo aparcaba a fase 2 con descarga manual y `sha256sum -c`; comprobado que aqua publica dive
+  con checksums por plataforma, la excepción al SSOT no hacía falta.
 
 ## Verification Evidence (2026-12-03)
 
@@ -99,6 +100,9 @@ sintetizados a mano (`.tmp/`):
   `highestUserWastedPercent=+Inf > 0.2`;
 - tar ilegible → **exit 1** (fail-closed);
 - `highestWastedBytes: 100000` falla y `1MiB` se parsea como 1 048 576 bytes (misma semántica);
+- comparaciones **estrictas**: con `highestWastedBytes: 3145728` (exactamente los bytes desperdiciados medidos) y
+  `lowestEfficiency: 0` (exactamente la eficiencia medida) dive da **PASS**; el comentario del README ("at least")
+  sugiere lo contrario, así que los comentarios de `.dive-ci` siguen al binario, no al README;
 - `--ci --json report.json` sobre la imagen mala → **exit 0** (motivo de D6).
 
 ## Rollback Path (documentado)

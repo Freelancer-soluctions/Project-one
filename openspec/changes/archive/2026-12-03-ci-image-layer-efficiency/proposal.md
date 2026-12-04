@@ -2,7 +2,7 @@
 
 ## Why
 
-El pipeline no analiza la eficiencia de las capas de la imagen Docker. No hay verificación de que la imagen no desperdicie bytes (capas redundantes, archivos duplicados). `dive` es la herramienta verificada que analiza la eficiencia de capas y sale con exit code 1 cuando una regla se incumple. dive es "beta quality" según su README y el README no documenta el código de salida (confirmado en código fuente y empíricamente). El doc lista "Image layer efficiency (dive CI)" como item de la caja QUALITY (build-time).
+El pipeline no analiza la eficiencia de las capas de la imagen Docker. No hay verificación de que la imagen no desperdicie bytes (capas redundantes, archivos duplicados). `dive` es la herramienta verificada que analiza la eficiencia de capas y sale con exit code 1 cuando una regla se incumple. dive es "beta quality" según su README y el README no documenta el código de salida (verificado empíricamente con 0.13.1: 0 = pass, 1 = regla incumplida o imagen ilegible). El doc lista "Image layer efficiency (dive CI)" como item de la caja QUALITY (build-time).
 
 ## What Changes
 
@@ -33,7 +33,7 @@ El pipeline no analiza la eficiencia de las capas de la imagen Docker. No hay ve
 
 - No modificar el Dockerfile (solo análisis).
 - No subir a `continue-on-error: true` inicialmente (es blocking desde el día 1, con rollback documentado).
-- No añadir dive a Mise toolchain (fase 2).
+- No calibrar los umbrales de `.dive-ci` (fase 2, después de observar runs reales).
 
 ## Riesgos
 

@@ -227,13 +227,10 @@ quedan pendientes validaciones de pr y verificacion final
 5. Quinto (opcional): ci-build-malware-scan (nueva herramienta)
 6. Último: ci-build-security-aggregator (agrega todo)
 
- ci-oasdiff-breaking-gate
- docs-changelog-validation
- docs-normalize
- ci-quality-build-time-box
 
 
- 1. ci-bundle-size-budget — solo binding en ruleset (ya implementado)
+
+1. ci-bundle-size-budget — solo binding en ruleset (ya implementado)
 2. ci-bundle-analysis — baja complejidad, nueva devDep
 3. ci-source-maps-hygiene — sin deps nuevas
 4. ci-artifact-content-validation — crea el agregador build-quality-complete
