@@ -95,7 +95,7 @@ Ask the user for (or infer from context):
 ## References
 
 - Templates: `docs/requirements-engineering/business-rules/TEMPLATE.md`, `docs/requirements-engineering/user-story-bdd/TEMPLATE.md`, `docs/requirements-engineering/definition-of-ready/TEMPLATE.md`, `docs/requirements-engineering/traceability-matrix/TEMPLATE.md`, `docs/requirements-engineering/non-functional-requirements/TEMPLATE.md`, `docs/requirements-engineering/threat-model/TEMPLATE.md`
-- Flujo operativo: `docs/requirements-engineering-flow.md` (Etapa 3)
+- Flujo operativo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (Etapa 3)
 - Flujo completo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (Etapa 3)
 - Índice de templates: `docs/requirements-engineering/README.md`
 

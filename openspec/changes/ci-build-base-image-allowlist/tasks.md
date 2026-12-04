@@ -9,5 +9,5 @@
 
 ## 2. Verificación
 
-- [ ] 2.1 Ejecutar el job `config-drift` en un PR de prueba y confirmar que pasa con la base actual
+- [x] 2.1 Ejecutar el job `config-drift` en un PR de prueba y confirmar que pasa con la base actual
 - [x] 2.2 Ejecutar `openspec validate ci-build-base-image-allowlist` y confirmar que pasa

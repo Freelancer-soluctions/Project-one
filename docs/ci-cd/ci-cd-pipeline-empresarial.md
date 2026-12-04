@@ -3408,7 +3408,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Etiquetas OCI y version.json coherentes con el commit (revision, created,  │  │
 │  │  │    source, version) — aserción de diseño propio — BLOQUEANTE (PR:           │  │
 │  │  │    version.json; push/merge queue: + labels de la imagen publicada)         │  │
-│  │  └─ Image layer efficiency (dive, tar sin daemon) — BLOQUEANTE                               │  │
+│  │  └─ Image layer efficiency (dive, tar sin daemon) — BLOQUEANTE                 │  │
 │  │                                                                                │  │
 │  │  Stage 2: Spectral, Hadolint, tsconfig. oasdiff: implementado (breaking)       │  │
 │  │  No añadido por solape: Dockle (ya lo cubren Trivy y Hadolint)                 │  │

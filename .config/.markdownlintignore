@@ -21,3 +21,6 @@ reports/
 # Lockfiles y generado
 package-lock.json
 apps/server/prisma/generated/
+
+.opencode/skills/**
+openspec/**

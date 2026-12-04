@@ -104,7 +104,7 @@ Ask the user for (or infer from context):
 ## References
 
 - Templates: `docs/requirements-engineering/adr/TEMPLATE.md`, `docs/requirements-engineering/api-design/TEMPLATE.md`, `docs/requirements-engineering/rollback-plan/TEMPLATE.md`
-- Flujo operativo: `docs/requirements-engineering-flow.md` (Etapa 5 + Handoff)
+- Flujo operativo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (Etapa 5 + Handoff)
 - Flujo completo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (Etapa 5)
 - Índice de templates: `docs/requirements-engineering/README.md`
 

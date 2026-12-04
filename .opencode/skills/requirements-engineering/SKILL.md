@@ -97,7 +97,7 @@ Las templates (vacías) viven en `docs/requirements-engineering/<artefacto>/TEMP
 
 ## Referencias
 
-- Flujo operativo: `docs/requirements-engineering-flow.md`
+- Flujo operativo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md`
 - Flujo completo (conceptual): `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md`
 - Índice de templates: `docs/requirements-engineering/README.md`
 - Contexto de la app: `docs/application-context.md`
