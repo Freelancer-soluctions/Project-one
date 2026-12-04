@@ -330,6 +330,66 @@ describe('stage-aggregator-verdict (CLI)', () => {
   });
 });
 
+describe('stage-aggregator-verdict (build-quality)', () => {
+  const needs = (overrides = {}) => ({
+    image: success,
+    'artifact-content-validation': success,
+    ...overrides,
+  });
+
+  it('passes when image and artifact-content-validation succeed', () => {
+    expect(
+      evaluateStageAggregator({ mode: 'build-quality', needs: needs() })
+    ).toEqual([]);
+  });
+
+  it('does not authorize any skip (never event-scoped nor disabled)', () => {
+    for (const event of ['pull_request', 'push', 'merge_group']) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'build-quality',
+          needs: needs({ 'artifact-content-validation': skipped }),
+          event,
+        })
+      ).toEqual(['artifact-content-validation: skipped']);
+    }
+  });
+
+  it('fails on CST failure and reports every problematic entry', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-quality',
+        needs: {
+          image: { result: 'failure' },
+          'artifact-content-validation': { result: 'cancelled' },
+        },
+      })
+    ).toEqual(['image: failure', 'artifact-content-validation: cancelled']);
+  });
+
+  it('fails closed on a missing result', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-quality',
+        needs: { image: success, 'artifact-content-validation': {} },
+      })
+    ).toEqual(['artifact-content-validation: missing']);
+  });
+
+  it('CLI: exits 0 on success and 1 when the CST gate fails', () => {
+    const ok = runCliResult({ mode: 'build-quality', needs: needs() });
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toContain('BUILD QUALITY succeeded');
+
+    const bad = runCliResult({
+      mode: 'build-quality',
+      needs: needs({ 'artifact-content-validation': { result: 'failure' } }),
+    });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain('artifact-content-validation: failure');
+  });
+});
+
 describe('stage-aggregator-verdict (build-security)', () => {
   const needs = (overrides = {}) => ({
     image: success,

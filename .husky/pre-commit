@@ -61,6 +61,13 @@ if mise_has zizmor; then mise exec -- zizmor -c .github/zizmor.yml .github/workf
 echo "📦 Root manifest hygiene..."
 node scripts/check-root-manifest.mjs
 
+echo "📝 Docs lint (advisory, shift-left)..."
+if ! npm run docs:lint; then
+  echo "⚠️  Docs (markdownlint) has findings — advisory in pre-commit (blocking in pre-push/CI)."
+else
+  echo "✅ Docs (markdownlint) passed."
+fi
+
 echo "🐍 GuardDog typosquat..."
 if command -v bash >/dev/null 2>&1; then bash scripts/guarddog-verify.sh > .tmp/guarddog.sarif 2>/dev/null || echo "⚠️  guarddog not available or findings — see .tmp/guarddog.sarif"; fi
 

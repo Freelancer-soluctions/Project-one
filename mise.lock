@@ -2,6 +2,41 @@
 
 lockfile_version = 4
 
+[[tools."aqua:GoogleContainerTools/container-structure-test"]]
+version = "1.22.1"
+backend = "aqua:GoogleContainerTools/container-structure-test"
+specifiers = ["1.22.1"]
+
+[tools."aqua:GoogleContainerTools/container-structure-test"."platforms.linux-arm64"]
+checksum = "sha256:801826ed107222120eb6df8c143b7de752cfebbe3aebfeea576e7098486917c2"
+checksum_source = "mise-versions"
+url = "https://github.com/GoogleContainerTools/container-structure-test/releases/download/v1.22.1/container-structure-test-linux-arm64"
+url_api = "https://api.github.com/repos/GoogleContainerTools/container-structure-test/releases/assets/329508270"
+
+[tools."aqua:GoogleContainerTools/container-structure-test"."platforms.linux-x64"]
+checksum = "sha256:fa35e89512a8978585f76cf41397956d2e3a30c62c2ad3fb857b1597074d14ca"
+checksum_source = "mise-versions"
+url = "https://github.com/GoogleContainerTools/container-structure-test/releases/download/v1.22.1/container-structure-test-linux-amd64"
+url_api = "https://api.github.com/repos/GoogleContainerTools/container-structure-test/releases/assets/329508272"
+
+[tools."aqua:GoogleContainerTools/container-structure-test"."platforms.macos-arm64"]
+checksum = "sha256:ba00172029ecec3afda7fd93a5eee7cdaef710196df7103689da3386eba56b0a"
+checksum_source = "mise-versions"
+url = "https://github.com/GoogleContainerTools/container-structure-test/releases/download/v1.22.1/container-structure-test-darwin-arm64"
+url_api = "https://api.github.com/repos/GoogleContainerTools/container-structure-test/releases/assets/329508265"
+
+[tools."aqua:GoogleContainerTools/container-structure-test"."platforms.macos-x64"]
+checksum = "sha256:1ca7265ed9061785a39cda83d5a8104c769bbf432dab40a269596ea6f1a13c45"
+checksum_source = "mise-versions"
+url = "https://github.com/GoogleContainerTools/container-structure-test/releases/download/v1.22.1/container-structure-test-darwin-amd64"
+url_api = "https://api.github.com/repos/GoogleContainerTools/container-structure-test/releases/assets/329508267"
+
+[tools."aqua:GoogleContainerTools/container-structure-test"."platforms.windows-x64"]
+checksum = "sha256:91d30f3cea928024663b04de9e66ef4d0fc17b2e5d00fdee268b1fe5daac1260"
+checksum_source = "mise-versions"
+url = "https://github.com/GoogleContainerTools/container-structure-test/releases/download/v1.22.1/container-structure-test-windows-amd64.exe"
+url_api = "https://api.github.com/repos/GoogleContainerTools/container-structure-test/releases/assets/329508264"
+
 [[tools."aqua:gitleaks/gitleaks"]]
 version = "8.30.1"
 backend = "aqua:gitleaks/gitleaks"
@@ -106,6 +141,71 @@ checksum = "sha256:6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f
 url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_windows_amd64.zip"
 url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924919"
 provenance = "github-attestations"
+
+[[tools."aqua:vale-cli/vale"]]
+version = "3.22.0"
+backend = "aqua:vale-cli/vale"
+specifiers = ["3.22.0"]
+
+[tools."aqua:vale-cli/vale"."platforms.linux-arm64"]
+checksum = "sha256:18f57dfe023e804159b2bb307f00274d801d426c518a8a0cc25d4f98bf035e73"
+checksum_source = "mise-versions"
+url = "https://github.com/vale-cli/vale/releases/download/v3.22.0/vale_3.22.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/570522680"
+
+[tools."aqua:vale-cli/vale"."platforms.linux-x64"]
+checksum = "sha256:52f5cd0314a1b7384cac6aa102a68193977312f6ba9c9f3ae001b5deec8e3a10"
+checksum_source = "mise-versions"
+url = "https://github.com/vale-cli/vale/releases/download/v3.22.0/vale_3.22.0_Linux_64-bit.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/570522733"
+
+[tools."aqua:vale-cli/vale"."platforms.macos-arm64"]
+checksum = "sha256:7dea014d6586101f6f695105f2e8825b7297236df0af9e68e193bcb4e4d25f7e"
+checksum_source = "mise-versions"
+url = "https://github.com/vale-cli/vale/releases/download/v3.22.0/vale_3.22.0_macOS_arm64.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/570522684"
+
+[tools."aqua:vale-cli/vale"."platforms.macos-x64"]
+checksum = "sha256:e54a94b86d45f8bdd751f31ad3d06d6ae04da1154e720a006ed0f2e03a675fff"
+checksum_source = "mise-versions"
+url = "https://github.com/vale-cli/vale/releases/download/v3.22.0/vale_3.22.0_macOS_64-bit.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/570522678"
+
+[tools."aqua:vale-cli/vale"."platforms.windows-x64"]
+checksum = "sha256:7e55b39881f48ced8cf27406129c065a20247800e82e816a9e79d06c4b1a199e"
+checksum_source = "mise-versions"
+url = "https://github.com/vale-cli/vale/releases/download/v3.22.0/vale_3.22.0_Windows_64-bit.zip"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/570522682"
+
+[[tools."aqua:wagoodman/dive"]]
+version = "0.13.1"
+backend = "aqua:wagoodman/dive"
+specifiers = ["0.13.1"]
+
+[tools."aqua:wagoodman/dive"."platforms.linux-arm64"]
+checksum = "sha256:2fcd2cf20f634ccdb41efac44048b204bfc867c115641f37a7420693ed480a18"
+url = "https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/wagoodman/dive/releases/assets/241842459"
+
+[tools."aqua:wagoodman/dive"."platforms.linux-x64"]
+checksum = "sha256:0970549eb4a306f8825a84145a2534153badb4d7dcf3febd1967c706367c3d0e"
+url = "https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/wagoodman/dive/releases/assets/241842462"
+
+[tools."aqua:wagoodman/dive"."platforms.macos-arm64"]
+checksum = "sha256:38b7fa95a13e7f4d0b3060c875fe7427c2a0613ecff674bb45156eb34bca0b09"
+url = "https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/wagoodman/dive/releases/assets/241842465"
+
+[tools."aqua:wagoodman/dive"."platforms.macos-x64"]
+checksum = "sha256:04e4c1bac21be3aef99799cf0e470149a072ea4786be50718aa846cd13746523"
+url = "https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/wagoodman/dive/releases/assets/241842456"
+
+[tools."aqua:wagoodman/dive"."platforms.windows-x64"]
+checksum = "sha256:3e764ff28c7b89f4da679deac80483249fbbae3a1d512c103d54609eec09086a"
+url = "https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_windows_amd64.zip"
+url_api = "https://api.github.com/repos/wagoodman/dive/releases/assets/241842460"
 
 [[tools."aqua:zizmorcore/zizmor"]]
 version = "1.30.1"

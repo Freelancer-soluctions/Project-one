@@ -1,0 +1,35 @@
+# .oasdiff.yaml — política de compatibilidad del contrato OpenAPI
+# (change `ci-oasdiff-breaking-gate`, capability `api-breaking-changes-gate`).
+#
+# Lo leen las tres capas, con la misma respuesta:
+#   - local: `oasdiff breaking origin/main:apps/server/openapi.yaml HEAD:apps/server/openapi.yaml`
+#   - CI: job `api-breaking-changes` de `.github/workflows/ci.yml` (oasdiff-action
+#     lo busca en la raíz del workspace del runner)
+#   - pre-commit opcional de cada dev, sin flags extra
+#
+# Precedencia: input `with:` de la action > este archivo > defaults de oasdiff.
+# En CI el job declara además `fail-on: ERR` en el input, para que un PR no pueda
+# rebajar el gate editando este archivo en el mismo diff que introduce el
+# breaking change. Los dos valores se cambian juntos o no se cambia ninguno.
+#
+# Niveles: `ERR` = rompe clientes con certeza (campo obligatorio eliminado, tipo
+# cambiado, endpoint o código de respuesta quitados); `WARN` = puede romperlos,
+# el spec no alcanza para decidir; `INFO` = no rompe. El gate bloquea desde ERR:
+# se aceptan cambios aditivos y deprecaciones con ventana (ver
+# `deprecation-days-stable`, hoy sin usar).
+fail-on: ERR
+
+# Excepciones: hoy no hay ninguna. Cuando haga falta, una excepción es deuda con
+# fecha de retirada, no un permiso permanente:
+#
+#   err-ignore: ./oasdiff-err-ignore.txt
+#
+# Formato real de ese archivo: un patrón regex por línea (las líneas que ignoran
+# un cambio de nivel ERR). oasdiff NO soporta fechas de expiración — la caducidad
+# la sostiene el PR que añade el patrón (issue de referencia + fecha de retirada
+# en el propio archivo) y la revisión periódica del gate.
+#
+# Antes de ignorar un check, preferir bajar su nivel con
+# `severity-levels: ./oasdiff-levels.txt` (`<check-id> none`, un check por
+# línea) o deprecar el elemento antes de eliminarlo: eso es lo que el gate mide,
+# e ignorar cambios rompe el propósito del gate.

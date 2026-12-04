@@ -15,6 +15,15 @@ uv = "0.13.10"
 "aqua:rhysd/actionlint" = "1.7.12"
 "aqua:zizmorcore/zizmor" = "1.30.1"
 "aqua:gitleaks/gitleaks" = "8.30.1"
+# Vale (prosa) — paridad local/CI (docs-changelog-validation)
+"aqua:vale-cli/vale" = "3.22.0"
+# container-structure-test (contenido/estructura de la imagen Docker) — change
+# `ci-artifact-content-validation`. Driver `tar`: no necesita daemon Docker.
+"aqua:GoogleContainerTools/container-structure-test" = "1.22.1"
+# dive (eficiencia de capas de la imagen Docker) — change
+# `ci-image-layer-efficiency`. `--source docker-archive`: lee un tar de
+# `docker save`/buildx, sin daemon Docker.
+"aqua:wagoodman/dive" = "0.13.1"
 
 # Paquetes Python vía pipx (aislados, wheels verificadas)
 # checkov 3.2.0 pinea rustworkx==0.13.2 (sin wheels cp313) → intérprete 3.12.

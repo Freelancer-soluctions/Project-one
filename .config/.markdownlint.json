@@ -10,5 +10,11 @@
   "MD024": {
     "siblings_only": true
   },
-  "MD036": false
+  "MD036": false,
+  "MD046": {
+    "style": "fenced"
+  },
+  "MD049": {
+    "style": "underscore"
+  }
 }

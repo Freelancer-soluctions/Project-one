@@ -143,6 +143,23 @@ if ! npm run deps:boundaries; then
 fi
 echo "✅ Import boundaries passed."
 
+# --- Docs validation (shift-left, change docs-changelog-validation) -----------
+# Paridad con el job `docs-validation` de CI: markdownlint (config .config/.markdownlint.json
+# + .markdownlintignore) y vale (config .config/.vale.ini). Blocking en push.
+echo "📝 Linting docs (markdownlint)..."
+if ! npm run docs:check; then
+  echo "❌ Docs (markdownlint) failed. Run 'npm run docs:lint' to auto-fix."
+  exit 1
+fi
+echo "✅ Docs (markdownlint) passed."
+
+echo "📝 Linting docs prose (vale)..."
+if ! mise exec -- npm run docs:vale; then
+  echo "❌ Docs (vale) failed. Review the findings above."
+  exit 1
+fi
+echo "✅ Docs (vale) passed."
+
 # --- SAST diff-scoped stage ------------------------------------------------
 # Diff-scoped SAST via the SHARED script (capability sast-diff-scanning):
 # mismo script, versión pineada, packs y exclusiones que el job `sast` del CI

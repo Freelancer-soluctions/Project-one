@@ -87,7 +87,8 @@
     "type-check": "tsc --noEmit -p apps/server",
     "typecheck": "tsc --noEmit -p apps/client && tsc --noEmit -p apps/server",
     "deps:boundaries": "npm run depcruise:ci",
-    "docs:lint": "markdownlint \"docs/**/*.md\" \"docs/*.md\"",
+    "docs:lint": "markdownlint --fix --config .config/.markdownlint.json --ignore-path .config/.markdownlintignore \"docs/**/*.md\" \"docs/*.md\"",
+    "docs:check": "markdownlint --config .config/.markdownlint.json --ignore-path .config/.markdownlintignore \"docs/**/*.md\" \"docs/*.md\"",
     "docs:vale": "vale --config .config/.vale.ini --minAlertLevel=error docs/",
     "test:tia": "npm run test:tia --workspace=apps/client && npm run test:tia --workspace=apps/server",
     "test:tia:audit": "npm run test:tia:audit --workspace=apps/client && npm run test:tia:audit --workspace=apps/server",
@@ -135,7 +136,12 @@
     "yaml": "2.9.1"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx,cjs,mjs,json,jsonc,md}": "prettier --write",
+    "*.{js,jsx,ts,tsx,cjs,mjs,json,jsonc}": "prettier --write",
+    "*.{md,mdx}": [
+      "prettier --write",
+      "markdownlint --fix --config .config/.markdownlint.json --ignore-path .config/.markdownlintignore",
+      "mise exec -- vale --config .config/.vale.ini --minAlertLevel=error"
+    ],
     "*.{js,jsx,ts,cts,mts,cjs,mjs}": "eslint --fix --max-warnings 0 --no-warn-ignored",
     "*.{js,jsx,ts,tsx,cjs,mjs}": "depcruise --config .config/.dependency-cruiser.lintstaged.cjs --output-type err-long --max-depth 1 --ignore-known=.config/.dependency-cruiser-known-violations.json",
     "apps/server/prisma/schema.prisma": "node scripts/ci/prisma-schema-check.mjs",

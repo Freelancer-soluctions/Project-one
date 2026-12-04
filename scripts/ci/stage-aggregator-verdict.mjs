@@ -1,11 +1,13 @@
 #!/usr/bin/env node
- 
+
 // ============================================================================
-// stage-aggregator-verdict.mjs — veredicto estricto de los 3 agregadores de
-// stage/raíz (change `ci-gaps-priority-1-2`, G2+G3)
+// stage-aggregator-verdict.mjs — veredicto estricto de los agregadores de
+// stage/raíz (change `ci-gaps-priority-1-2`, G2+G3; `build-quality-complete`
+// añadido por `ci-artifact-content-validation`)
 // ============================================================================
-// `postbuild-tests-complete`, `postbuild-analysis-complete`, `ci-complete` y
-// `build-security-complete` comparten el mismo contrato que `build-complete`:
+// `postbuild-tests-complete`, `postbuild-analysis-complete`, `ci-complete`,
+// `build-security-complete` y `build-quality-complete` comparten el mismo
+// contrato que `build-complete`:
 // cualquier resultado distinto de `success` falla (`failure`, `cancelled` o
 // `skipped`), salvo los skips legítimos de cada stage:
 //   - postbuild-tests: `test-integration`/`test-smoke` son path-scoped a
@@ -18,13 +20,17 @@
 //     skip es autorizado;
 //   - build-security: `trivy` vive en `if: github.event_name != 'pull_request'`,
 //     así que su skip solo se autoriza en PRs (necesita `EVENT_NAME`;
-//     fail-closed si el evento falta).
+//     fail-closed si el evento falta);
+//   - build-quality: ningún skip es autorizado (`artifact-content-validation` e
+//     `image-layer-efficiency` nunca se skipean si `image` tuvo éxito; un skip
+//     significa que `image` falló o se canceló, y eso debe teñir el agregador).
 //
 // Vive fuera del YAML para poder testear el veredicto sin ejecutar Actions
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
 //
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
-//   mode ∈ postbuild-tests | postbuild-analysis | ci-complete | build-security
+//   mode ∈ postbuild-tests | postbuild-analysis | ci-complete | build-security |
+//          build-quality
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
 // Salida: una línea `<job>: <result>` por entrada problemática; exit 1 si hay
@@ -45,6 +51,7 @@ const DISABLED_JOBS = {
   ]),
   'ci-complete': new Set(),
   'build-security': new Set(),
+  'build-quality': new Set(),
 };
 
 /**
@@ -66,6 +73,7 @@ const MODE_LABELS = {
   'postbuild-analysis': 'POSTBUILD ANALYSIS',
   'ci-complete': 'CI COMPLETE',
   'build-security': 'BUILD SECURITY',
+  'build-quality': 'BUILD QUALITY',
 };
 
 /**
@@ -105,7 +113,7 @@ function isSkipAuthorized(mode, job, areas = {}, event = '') {
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-analysis'|'ci-complete'|'build-security'} input.mode
+ * @param {'postbuild-tests'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @returns {string[]} entradas problemáticas (`<job>: <result>`)

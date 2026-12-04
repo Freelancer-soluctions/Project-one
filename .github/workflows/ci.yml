@@ -2498,7 +2498,7 @@ jobs:
         shell: bash
 
   # ═══════════════════════════════════════════════════════════════
-  # SUBSTAGE 2B: CODE QUALITY — lint, format-check, typecheck, complexity, dead-code, import-bounds, e2e-lint, db-contract, validate-pipeline, api-contract, frontend-budgets, openspec-validate, docs-validation (advisory)
+  # SUBSTAGE 2B: CODE QUALITY — lint, format-check, typecheck, complexity, dead-code, import-bounds, e2e-lint, db-contract, validate-pipeline, api-contract, frontend-budgets, bundle-analysis (advisory), frontend-sourcemaps-hygiene (advisory), openspec-validate, docs-validation (markdownlint bloqueante, vale advisory)
   # ═══════════════════════════════════════════════════════════════
   # --- Client Pre-Build ---
   client-lint:
@@ -2677,10 +2677,11 @@ jobs:
   # por `vite preview`.
   #
   # Gate BLOCKING: el build entró en el budget (200 375 B de `total-byte-weight`
-  # contra 204 800 B, con LCP 211 ms y TBT 0 ms) al lazy-loadear `Home` en
-  # `App.jsx`. El job está en `prebuild-quality-complete.needs`; el último paso
-  # pendiente es marcarlo como required status check en branch protection de
-  # `main` (se configura fuera del repo).
+  # contra 230 400 B = 225 KB, con LCP 211 ms y TBT 0 ms) al lazy-loadear `Home`
+  # en `App.jsx`. El job está en `prebuild-quality-complete.needs` y ese agregador
+  # cuelga de `CI Complete`, único required check del ruleset 21227644: el gate de
+  # merge es efectivo sin binding adicional (verificado 2026-12-03, change
+  # `ci-bundle-size-budget`).
   frontend-budgets:
     if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
     name: 'Prebuild Quality: Frontend Budgets'
@@ -2709,6 +2710,106 @@ jobs:
         with:
           name: lighthouse-report-pr
           path: apps/client/reports/lighthouse
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Informe de análisis de bundle (change `ci-bundle-analysis`): treemap HTML +
+  # JSON `raw-data` (`rollup-plugin-visualizer`, gateado por `ANALYZE=true` en
+  # `apps/client/vite.config.js`) con tamaños por módulo/chunk e imports
+  # parciales. Es INFORMATIVO: `continue-on-error: true` y FUERA de
+  # `prebuild-quality-complete.needs` (mismo patrón que `eslint-v10-advisory`).
+  # El gate de tamaño es `frontend-budgets` (size-limit), no este job.
+  bundle-analysis:
+    if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
+    name: 'Prebuild Quality: Bundle Analysis'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+      - name: Build client con informe de bundle (ANALYZE=true)
+        run: npm run build --workspace=apps/client
+        env:
+          ANALYZE: 'true'
+      - name: Upload bundle analysis report (retention 14d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bundle-analysis-report
+          path: |
+            apps/client/reports/bundle/stats.html
+            apps/client/reports/bundle/stats.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Higiene de source maps (change `ci-source-maps-hygiene`): el build de Vite
+  # usa `sourcemap: 'hidden'`, así que debe emitir los `.map` en `dist/assets/`
+  # SIN comentario `sourceMappingURL` en el JS publicado. nginx ya responde 404
+  # a `*.map` (`frontend-headers-smoke` en build.yml); este job verifica el
+  # artefacto en sí. INFORMATIVO: `continue-on-error: true` y fuera de
+  # `prebuild-quality-complete.needs` (ZAP 200009 = Risk: Low). El step SÍ sale
+  # 1 si falla una condición: el check se ve en rojo sin bloquear el merge.
+  frontend-sourcemaps-hygiene:
+    if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
+    name: 'Prebuild Quality: Source Maps Hygiene'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+      - name: Build client
+        run: npm run build --workspace=apps/client
+      - name: Verificar source maps (generados + sin sourceMappingURL)
+        shell: bash
+        # Sin `set -e`: `grep -rl` sale 1 cuando no encuentra nada (que es el
+        # resultado esperado) y no debe abortar el step antes de escribir el
+        # reporte. El veredicto se decide explícitamente al final.
+        run: |
+          set -uo pipefail
+          DIST=apps/client/dist
+          REPORT=apps/client/reports/sourcemaps-hygiene.txt
+          mkdir -p "$(dirname "$REPORT")"
+          if [ ! -d "$DIST" ]; then
+            echo "::error::no existe $DIST (el build no dejó output)"
+            exit 1
+          fi
+          maps=$(find "$DIST" -name '*.map' | wc -l | tr -d ' ')
+          refs=$(grep -rl sourceMappingURL "$DIST" --include='*.js' | wc -l | tr -d ' ')
+          status=OK
+          if [ "$maps" -lt 1 ] || [ "$refs" -ne 0 ]; then status=FAIL; fi
+          {
+            echo "# Source Maps Hygiene"
+            echo ""
+            echo "- dist: \`$DIST\`"
+            echo "- \`.map\` generados: $maps (esperado >= 1)"
+            echo "- archivos \`.js\` con \`sourceMappingURL\`: $refs (esperado 0)"
+            echo "- estado: $status"
+          } | tee "$REPORT"
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" = FAIL ]; then
+            echo "::error::source maps hygiene FAIL (.map=$maps, sourceMappingURL=$refs)"
+            exit 1
+          fi
+      - name: Upload source maps hygiene report (retention 14d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sourcemaps-hygiene-pr
+          path: apps/client/reports/sourcemaps-hygiene.txt
           if-no-files-found: warn
           retention-days: 14
 
@@ -2985,6 +3086,82 @@ jobs:
       - name: Lint OpenAPI contract (Spectral)
         run: npm run lint:api --workspace=apps/server
 
+  # Breaking changes del contrato (change `ci-oasdiff-breaking-gate`, capability
+  # `api-breaking-changes-gate`): Spectral valida la calidad del spec NUEVO; este
+  # job valida el DELTA contra la base del PR (`origin/<base_ref>`), que es lo que
+  # rompe a los consumidores existentes (campo obligatorio eliminado, tipo
+  # cambiado, endpoint o código de respuesta quitado). Gate BLOCKING desde el día
+  # 1: `fail-on: ERR`.
+  #
+  # `fail-on` aparece DOS veces a propósito: en `.oasdiff.yaml` (paridad
+  # local/CI) y en el input de la action (el input gana — precedencia documentada
+  # por oasdiff-action). Así un PR no puede rebajar el gate editando el YAML de
+  # política en el mismo diff que introduce el breaking change.
+  api-breaking-changes:
+    if: needs.repo-discovery.outputs.server == 'true' && github.event_name == 'pull_request'
+    name: 'Prebuild Quality: API Breaking Changes'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Comentario con el enlace al review side-by-side en el PR. En PRs desde
+      # forks el token es de solo lectura: la action omite el comentario y deja
+      # el enlace en el job summary; el veredicto del job no cambia.
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          # oasdiff compara `origin/<base_ref>:…` contra `HEAD:…`, así que la rama
+          # base tiene que estar en el clon. `fetch-depth: 0` la trae (mismo
+          # patrón que `api-contract`); con el checkout shallow por defecto el
+          # guard daría `exists=false` y el gate quedaría inerte en silencio.
+          fetch-depth: 0
+      # El guard separa dos casos que NO son lo mismo:
+      #   - rama base ausente en el clon → error de configuración (falla: sin base
+      #     no hay comparación posible y un verde sería falso);
+      #   - spec ausente en la base → primera publicación del contrato, no hay
+      #     delta que pueda romper a nadie (skip autorizado + `notice`).
+      - name: Resolve base spec availability
+        id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          # Los contextos van por `env`, nunca interpolados en el script (PRD regla #5).
+          if ! git rev-parse --verify --quiet "origin/${BASE_REF}" > /dev/null; then
+            echo "::error::origin/${BASE_REF} no existe en el clon: el gate no puede comparar contra la base."
+            exit 1
+          fi
+          if git cat-file -e "origin/${BASE_REF}:apps/server/openapi.yaml" 2> /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "exists=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::apps/server/openapi.yaml no existe en origin/${BASE_REF}: primera publicación del contrato, sin delta que comparar."
+        shell: bash
+      - name: Check for breaking API changes (oasdiff)
+        if: steps.base.outputs.exists == 'true'
+        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        with:
+          base: 'origin/${{ github.base_ref }}:apps/server/openapi.yaml'
+          revision: 'HEAD:apps/server/openapi.yaml'
+          fail-on: ERR
+          # Evidencia del gate. El entrypoint de la action escribe el archivo
+          # solo cuando encuentra breaking changes (Run 1 tolera el exit 1 y
+          # renderiza el reporte antes de fallar): justo el caso que necesita
+          # auditoría. `hashFiles` del step siguiente evita que el upload falle
+          # cuando no existe, sin cambiar el veredicto del job.
+          output-to-file: oasdiff-report.txt
+      - name: Upload oasdiff report (retention 30d)
+        if: always() && hashFiles('oasdiff-report.txt') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: oasdiff-breaking-report
+          path: oasdiff-report.txt
+          retention-days: 30
+
   # --- E2E Pre-Build ---
   # Lint estático del workspace e2e (sin navegador): specs, page objects y
   # playwright.config.js. Mismo patrón que client-lint/server-lint; el umbral
@@ -3225,11 +3402,10 @@ jobs:
         run: npm run test:scripts
 
   # change ci-security-substage-alignment (2026-09-30): reubicado a 2B quality (D8) — job quality que quedó al cierre del stage 2
-  # Job advisory de validación de documentación (change `quality-gates`, fase 1):
-  # markdownlint (estructura) + publication de reporte. NO entra en
-  # `prebuild-quality-complete.needs` — un hallazgo de docs NO bloquea el PR;
-  # el reporte debe sobrevivir (`if: always()`) aunque el job "falle".
-  # Fase 2 (bloqueante) queda fuera de este change hasta que docs/ pase limpio.
+  # Job de validación de documentación (change `docs-changelog-validation`):
+  # markdownlint (estructura, bloqueante) + vale (prosa, advisory) sobre docs/.
+  # Listado en `prebuild-quality-complete.needs`; un hallazgo de markdownlint
+  # bloquea el PR. El resumen sobrevive (`if: always()`).
   docs-validation:
     if: github.event_name == 'pull_request'
     name: 'Quality: Docs Validation'
@@ -3244,13 +3420,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-monorepo
       - name: Lint markdown structure (markdownlint)
-        run: npm run docs:lint
+        run: npm run docs:check
       # Vale advisory (change `ci-quality-gates-blocking-hardening`, P1.5):
-      # prosa/ortografía sobre `docs/`. Se instala la release PINNEADA desde
-      # GitHub (el paquete npm `vale` está huérfano). El job entero es advisory
-      # (`continue-on-error: true`), así que un fallo de descarga o un hallazgo
-      # no bloquean el PR; el objetivo es visibilizar la deuda antes de la
-      # fase 2 (ver docs/learning/docs-changelog-validation.md §6.3).
+      # prosa sobre `docs/`. Se instala la release PINNEADA desde GitHub (el
+      # paquete npm `vale` está huérfano). Solo los dos steps de vale son
+      # advisory (`continue-on-error: true`): un fallo de descarga o un hallazgo
+      # no bloquean el PR. markdownlint arriba sí bloquea. Alcance y deuda de
+      # fase 1: docs/learning/docs-changelog-validation.md §5.2.
       - name: Install Vale (pinned)
         continue-on-error: true
         run: |
@@ -3268,11 +3444,11 @@ jobs:
       - name: Publish docs lint summary
         if: always()
         run: |
-          COUNT=$(npx markdownlint --config .config/.markdownlint.json "docs/**/*.md" "docs/*.md" 2>/dev/null | wc -l || echo 0)
-          echo "## Docs Validation (advisory, fase 1)" >> $GITHUB_STEP_SUMMARY
+          COUNT=$(npx markdownlint --config .config/.markdownlint.json --ignore-path .config/.markdownlintignore "docs/**/*.md" "docs/*.md" 2>/dev/null | wc -l || echo 0)
+          echo "## Docs Validation" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "markdownlint violations: ${COUNT##* } (fase 1: NO bloquea el PR)" >> $GITHUB_STEP_SUMMARY
-          echo "Config: .markdownlint.json (JSON estricto) + .markdownlintignore (grandfathering del inventario legacy, 2026-09-29) · vale v3.22.0 advisory (fase 1, ver docs/learning/docs-changelog-validation.md)" >> $GITHUB_STEP_SUMMARY
+          echo "markdownlint violations: ${COUNT##* } (bloqueante: tumba este job y `Prebuild Quality Complete`)" >> $GITHUB_STEP_SUMMARY
+          echo "Config: .config/.markdownlint.json (JSON estricto) + .config/.markdownlintignore (solo rutas no-doc: node_modules, dist, build, coverage, storybook-static, .github/styles, reports, lockfiles, generado) · vale v3.22.0 advisory (fase 1: repeticiones + front-matter; ver docs/learning/docs-changelog-validation.md §5.2)" >> $GITHUB_STEP_SUMMARY
 
   # ═══════════════════════════════════════════════════════════════
   # STAGE 3: BUILD (compilación, empaquetado, artifact)
@@ -3940,6 +4116,11 @@ jobs:
       # Contrato OpenAPI: regeneración determinista + Spectral sin errores
       # (path-scoped a `server`, tolera skipped fuera de PRs de server).
       - api-contract
+      # Delta del contrato contra la base del PR (oasdiff, `fail-on: ERR`):
+      # misma lógica path-scoped que `api-contract` (change
+      # `ci-oasdiff-breaking-gate`; `api-breaking-changes` está en
+      # `SERVER_JOBS` de `scripts/ci/quality-aggregator-verdict.mjs`).
+      - api-breaking-changes
       # Budgets del cliente (size-limit + Lighthouse LCP/TBT/total). La ruta `/`
       # entra por debajo del budget (200 375 B medidos vs 204 800 B).
       - frontend-budgets
