@@ -21,7 +21,7 @@
 
 ## 1. Architecture Overview
 
-```
+```text
               ┌──────────────────┐
               │   Orchestrator   │
               │  (coordinator)   │
@@ -81,7 +81,7 @@ Three commands cover the full card lifecycle:
 
 Creates a card by parsing `$ARGUMENTS` as `key:"value"` pairs.
 
-```
+```text
 /trello-create-card name:"Implement login" list:"Sprint Backlog" desc:"Add JWT auth"
 /trello-create-card name:"Bug fix" list:"In Progress" labels:"Bugs" members:"johangarcia6"
 ```
@@ -99,7 +99,7 @@ Creates a card by parsing `$ARGUMENTS` as `key:"value"` pairs.
 
 Updates card fields or moves it to another list.
 
-```
+```text
 /trello-update-card card:"Implement login" list:"In Progress"
 /trello-update-card card:"Bug fix" name:"Bug fix - completed" labels:"Verified on staging"
 /trello-update-card card:"Old task" closed:"true"
@@ -117,7 +117,7 @@ Updates card fields or moves it to another list.
 
 Permanently deletes a card. If the card is open, archives it first.
 
-```
+```text
 /trello-delete-card card:"Implement login"
 ```
 
@@ -178,7 +178,8 @@ Stores board mappings so commands can resolve friendly names to Trello IDs witho
 }
 ```
 
-If a board, list, label, or member is NOT in the context file, commands fall back to querying Trello dynamically via Composio — keeping them resilient and up-to-date.
+If a board, list, label, or member is NOT in the context file, commands fall back to querying Trello dynamically via
+Composio — keeping them resilient and up-to-date.
 
 ---
 
@@ -188,7 +189,7 @@ The orchestrator delegates Trello work to the **project-manager** subagent.
 
 ### In the orchestrator prompt
 
-```
+```text
 @project-manager: /trello-create-card name:"Implement login" list:"Sprint Backlog"
 @project-manager: /trello-update-card jwt-auth
 @project-manager: /trello-delete-card jwt-auth
@@ -286,7 +287,7 @@ Direct tool access (for reference, but prefer using commands).
 
 ### 6.1 Always use commands over direct tool calls
 
-```
+```text
 ✅ /trello-create-card name:"Task" list:"Backlog"
 ❌ Calling TRELLO_ADD_CARDS directly with raw IDs
 ```
@@ -295,18 +296,19 @@ Commands handle name→ID resolution, context lookup, and fallback logic automat
 
 ### 6.2 Use specific fields, never "all"
 
-```
+```text
 ✅ /trello-update-card card:"x" name:"New title"
 ❌ Fetching card with fields:"all" just to update one field
 ```
 
 ### 6.3 Cache board context
 
-The `.opencode/trello-context.json` file eliminates the need to query Trello for list/label/member IDs on every command. Keep it updated when the board structure changes.
+The `.opencode/trello-context.json` file eliminates the need to query Trello for list/label/member IDs on every command.
+Keep it updated when the board structure changes.
 
 ### 6.4 Search before enumerating
 
-```
+```text
 ✅ TRELLO_GET_SEARCH(query:"card name", cards_limit:5) → 1 call
 ❌ TRELLO_GET_BOARDS_CARDS_BY_ID_BOARD → 1+ calls, full board data
 ```
@@ -332,7 +334,7 @@ The `.opencode/trello-context.json` file eliminates the need to query Trello for
 
 ### 7.1 Title Format
 
-```
+```text
 [Area] Action-verb + short description
 ```
 
@@ -405,14 +407,14 @@ Why now? What problem does it solve?
 
 **Bien:**
 
-```
+```text
 - [ ] GIVEN soft-deleted event WHEN GET /events THEN excluded from results
 - [ ] GIVEN invalid date range (start > end) WHEN submitting THEN 400 error
 ```
 
 **Mal:**
 
-```
+```text
 - [ ] The feature should work correctly
 - [ ] Proper error handling
 ```
@@ -442,7 +444,7 @@ Cada card lleva al menos 1 label de área.
 
 En el campo `desc`, sección **Dependencies**:
 
-```
+```text
 - Blocked by: [Nombre de la Card] (link)
 - Blocks: [Nombre de la Card] (link)
 ```

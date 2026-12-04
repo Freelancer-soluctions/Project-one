@@ -1,7 +1,8 @@
 # 04 — Docker Básico para CI/CD: Imágenes, Multi-stage, Compose y Floci
 
-> **Guía 04 de 5 del nivel Fundamentos** | Prerequisitos: [`03-secrets-variables.md`](03-secrets-variables.md) completada | Siguiente: Volver al **[fundamentos-README.md](./fundamentos-README.md)** (última guía del nivel)
-
+> **Guía 04 de 5 del nivel Fundamentos** | Prerequisitos: [`03-secrets-variables.md`](03-secrets-variables.md)
+> completada | Siguiente: Volver al **[fundamentos-README.md](./fundamentos-README.md)** (última guía del nivel)
+>
 > ⚠️ **Actualización (change `ci-dockerfile-multi-stage`, 2026-11-12):** el `apps/server/Dockerfile`
 > del proyecto ahora es **multi-stage** con runtime de JS compilado (`node dist/bin/index.js`) y
 > base `node:22-alpine` fijada por digest. Esta guía conserva la explicación conceptual del
@@ -29,7 +30,8 @@ Al terminar esta guía, serás capaz de:
 2. ✅ **Conceptos básicos de Linux** — Sabes qué es un proceso, filesystem, puerto, variable de entorno
 3. ✅ **Terminal cómoda** — Ejecutas comandos, entiendes stdout/stderr, pipes básicos
 
-> **Si no completaste la guía 03:** Vuelve a [`03-secrets-variables.md`](03-secrets-variables.md) — el flujo CD (ECR, ECS, task defs, secrets inyectados) se da por sentado aquí.
+> **Si no completaste la guía 03:** Vuelve a [`03-secrets-variables.md`](03-secrets-variables.md) — el flujo CD (ECR,
+> ECS, task defs, secrets inyectados) se da por sentado aquí.
 
 ---
 
@@ -39,7 +41,7 @@ Al terminar esta guía, serás capaz de:
 
 Imagina la industria del transporte **antes** de los contenedores estándar:
 
-```
+```text
 ❌ SIN CONTENEDORES (desarrollo tradicional)
 ├── Caja de madera para libros
 ├── Barril para líquidos
@@ -48,7 +50,7 @@ Imagina la industria del transporte **antes** de los contenedores estándar:
 └── Cada uno: tamaño distinto, manipulación distinta, barco distinto
 ```
 
-```
+```text
 ✅ CON CONTENEDORES ESTÁNDAR (Docker)
 ├── Contenedor 20ft estándar (TEU)
 ├── Contenedor 40ft estándar (FEU)
@@ -66,7 +68,8 @@ Imagina la industria del transporte **antes** de los contenedores estándar:
 | **Puerto de carga**        | **Registry (ECR, GHCR, Docker Hub)** | Almacenar y distribuir imágenes                                   |
 | **Contenedor en tránsito** | **Contenedor corriendo**             | Instancia viva de la imagen (proceso aislado)                     |
 
-> 💡 **Clave**: Docker no es una VM. **No virtualiza hardware** — usa _namespaces_ y _cgroups_ del kernel Linux para aislar procesos. Overhead mínimo (~1-2%), arranque en segundos.
+> 💡 **Clave**: Docker no es una VM. **No virtualiza hardware** — usa _namespaces_ y _cgroups_ del kernel Linux para
+> aislar procesos. Overhead mínimo (~1-2%), arranque en segundos.
 
 ---
 
@@ -145,7 +148,8 @@ INSTRUCCION argumento
 | `USER`        | Usuario para correr comandos              | No (metadato) |
 | `HEALTHCHECK` | Comando para verificar salud              | No (metadato) |
 
-> **Capas**: Cada `FROM`, `COPY`, `RUN` crea una **capa** (layer). Las capas se cachean — si no cambian, `docker build` las reusa (build rápido). **Ordena de menos a más frecuente cambio**.
+> **Capas**: Cada `FROM`, `COPY`, `RUN` crea una **capa** (layer). Las capas se cachean — si no cambian, `docker build`
+> las reusa (build rápido). **Ordena de menos a más frecuente cambio**.
 
 ---
 
@@ -228,11 +232,15 @@ CMD ["node", "src/bin/index.js"]
 
 ## 3. Multi-Stage Builds — Concepto Genérico (Profundización Teórica)
 
-> ⚠️ **NOTA IMPORTANTE**: El Dockerfile real del proyecto (`apps/server/Dockerfile`) es **SINGLE-STAGE** (39 líneas, optimizado con `npm prune --omit=dev`). La especificación de la tarea 6.3 menciona "multi-stage builds", pero el proyecto **no lo usa actualmente**. Aquí enseñas el concepto genérico (estándar de la industria) y luego explicas honestamente la implementación real.
+> ⚠️ **NOTA IMPORTANTE**: El Dockerfile real del proyecto (`apps/server/Dockerfile`) es **SINGLE-STAGE** (39 líneas,
+> optimizado con `npm prune --omit=dev`). La especificación de la tarea 6.3 menciona "multi-stage builds", pero el
+> proyecto **no lo usa actualmente**. Aquí enseñas el concepto genérico (estándar de la industria) y luego explicas
+> honestamente la implementación real.
 
 ### 3.1 ¿Qué es Multi-Stage Build?
 
-**Problema**: Imagen de build incluye: código fuente + deps de build (TypeScript, compilers, test runners) + herramientas → **imagen enorme** con superficie de ataque grande.
+**Problema**: Imagen de build incluye: código fuente + deps de build (TypeScript, compilers, test runners) +
+herramientas → **imagen enorme** con superficie de ataque grande.
 
 **Solución**: Separar **build stage** (pesado, con tools) de **runtime stage** (ligero, solo artifact + runtime).
 
@@ -384,7 +392,9 @@ services:
 
 > **Source**: `../../../apps/server/docker-compose.yml` (111 líneas completas)
 
-El archivo real incluye **7 servicios** (api, db/postgres:17, pgAdmin, nginx, prometheus, grafana, floci) con redes, volúmenes y `env_file: .env`. Abajo se muestra un **extracto honesto de los servicios clave** (api, postgres, floci) — ver archivo completo en la ruta indicada.
+El archivo real incluye **7 servicios** (api, db/postgres:17, pgAdmin, nginx, prometheus, grafana, floci) con redes,
+volúmenes y `env_file: .env`. Abajo se muestra un **extracto honesto de los servicios clave** (api, postgres, floci) —
+ver archivo completo en la ruta indicada.
 
 ```yaml
 # Source: ../../../apps/server/docker-compose.yml (extracto: api, db, floci)
@@ -447,7 +457,9 @@ volumes:
   grafana_data:
 ```
 
-> **Servicios completos en el archivo real (111 líneas):** `db` (postgres:17), `pgAdmin`, `api` (build: . + env_file), `nginx`, `prometheus`, `grafana`, `floci`. Todos en red `app-network` con volúmenes persistentes para DB, Prometheus y Grafana.
+> **Servicios completos en el archivo real (111 líneas):** `db` (postgres:17), `pgAdmin`, `api` (build: . + env_file),
+> `nginx`, `prometheus`, `grafana`, `floci`. Todos en red `app-network` con volúmenes persistentes para DB, Prometheus y
+> Grafana.
 
 ---
 
@@ -480,7 +492,8 @@ volumes:
 | **Persistencia**   | Volumes nombrados (`prometheus_data`, `grafana_data`, bind `./db/postgres`)   | **Stateless** — service containers efímeros, sin persistencia                              |
 | **Red**            | `app-network` bridge (7 servicios)                                            | Job `services:` comparten `localhost`; ECS usa `awsvpc` network mode                       |
 
-> **Regla de oro**: Compose = **solo desarrollo local**. CI/CD usa **imágenes inmutables** + **infraestructura real**. Nunca uses `docker-compose up` en pipeline de producción.
+> **Regla de oro**: Compose = **solo desarrollo local**. CI/CD usa **imágenes inmutables** + **infraestructura real**.
+> Nunca uses `docker-compose up` en pipeline de producción.
 
 ---
 
@@ -539,7 +552,8 @@ services:
 
 ### 5.1 ¿Qué es Floci?
 
-**Floci** = Fork de **LocalStack** mantenido por el equipo del proyecto. Emula **APIs de AWS localmente** (S3, DynamoDB, Secrets Manager, ECS, etc.) para testing de integración sin cuenta AWS real.
+**Floci** = Fork de **LocalStack** mantenido por el equipo del proyecto. Emula **APIs de AWS localmente** (S3, DynamoDB,
+Secrets Manager, ECS, etc.) para testing de integración sin cuenta AWS real.
 
 ```mermaid
 flowchart LR
@@ -577,7 +591,8 @@ flowchart LR
 
 > 🔗 **Docs de referencia para profundización (Nivel Avanzado):**
 >
-> - [`../../aws-learning-with-floci.md`](../../ci-cd/aws-learning-with-floci.md) — Aprendizaje AWS usando Floci (incluye el setup dev-local)
+> - [`../../aws-learning-with-floci.md`](../../ci-cd/aws-learning-with-floci.md) — Aprendizaje AWS usando Floci (incluye
+>   el setup dev-local)
 > - [`../../aws-deploy-architecture.md`](../../ci-cd/aws-deploy-architecture.md) — Arquitectura despliegue AWS + ECS
 > - [`../../aws-cd-learning-path.md`](../../ci-cd/aws-cd-learning-path.md) — Ruta aprendizaje AWS/CD
 
@@ -626,8 +641,10 @@ flowchart LR
 
 1. **Evita features Node 22+** en código que corre en contenedor (usa transpilación TypeScript → ES2022/ES2023 target)
 2. **Testea en contenedor** antes de merge: `docker build -f apps/server/Dockerfile . && docker run ...`
-3. **Pipeline de validación**: `deploy.yml` job `docker-build` corre smoke tests **dentro del contenedor Node 20** — catcha drift temprano
-4. **Plan de migración**: Tras Node 20 EOL (abril 2026) → evaluar actualizar Dockerfile a `node:22-alpine` o `node:24-alpine` + test exhaustivo (no automático; decisión basada en compatibilidad)
+3. **Pipeline de validación**: `deploy.yml` job `docker-build` corre smoke tests **dentro del contenedor Node 20** —
+   catcha drift temprano
+4. **Plan de migración**: Tras Node 20 EOL (abril 2026) → evaluar actualizar Dockerfile a `node:22-alpine` o
+   `node:24-alpine` + test exhaustivo (no automático; decisión basada en compatibilidad)
 
 > 📝 **Nota para el aprendiz**: Esta discrepancia es **común en la industria**. Lo importante es:
 >
@@ -643,7 +660,7 @@ flowchart LR
 
 **Dado** el `apps/server/Dockerfile`, lista qué líneas crean capas y su orden:
 
-```
+```text
 Capa 1: FROM node:20-alpine
 Capa 2: WORKDIR /app (metadato, no capa)
 Capa 3: COPY package.json package-lock.json ./
@@ -689,7 +706,8 @@ EXPOSE 3000
 CMD ["node", "src/bin/index.js"]
 ```
 
-**Diferencias clave vs real**: Separación física de build vs runtime, `USER node` (seguridad), no `npm prune` (devDeps nunca copiadas).
+**Diferencias clave vs real**: Separación física de build vs runtime, `USER node` (seguridad), no `npm prune` (devDeps
+nunca copiadas).
 
 ---
 
@@ -718,9 +736,11 @@ CMD ["node", "src/bin/index.js"]
 | `docker-build` job        | 20 (en contenedor) | ❌ **FALLA** — `Object.groupBy` no existe en Node 20 |
 | Staging/Prod runtime      | 20                 | ❌ **FALLA** en runtime                              |
 
-**¿Cómo catcha el pipeline?** El job `docker-build` corre `npm run test:smoke` **dentro del contenedor Node 20** — el test falla antes de push a ECR.
+**¿Cómo catcha el pipeline?** El job `docker-build` corre `npm run test:smoke` **dentro del contenedor Node 20** — el
+test falla antes de push a ECR.
 
-**Fix correcto**: Usar polyfill o alternativa compatible (`lodash.groupby`, o implementación manual), o transpilar con TypeScript target ES2022.
+**Fix correcto**: Usar polyfill o alternativa compatible (`lodash.groupby`, o implementación manual), o transpilar con
+TypeScript target ES2022.
 
 ---
 
@@ -744,31 +764,42 @@ CMD ["node", "src/bin/index.js"]
 
 ### ¿Por qué el Dockerfile usa `COPY apps/server/. .` al final?
 
-Para copiar el **código fuente fresco** después de instalar dependencias. Si copiaras todo al inicio, cualquier cambio en código invalidaría la capa de `npm ci` (reinstall deps en cada build). **Orden = cache optimization**.
+Para copiar el **código fuente fresco** después de instalar dependencias. Si copiaras todo al inicio, cualquier cambio
+en código invalidaría la capa de `npm ci` (reinstall deps en cada build). **Orden = cache optimization**.
 
 ### ¿Qué hace `--ignore-scripts` en `npm ci`?
 
-Evita ejecutar scripts `prepare`, `postinstall`, etc. definidos en `package.json`. El root `package.json` tiene `prepare: husky install` que **falla en Docker** (no hay Git, no hay `.husky`). `--ignore-scripts` lo saltea.
+Evita ejecutar scripts `prepare`, `postinstall`, etc. definidos en `package.json`. El root `package.json` tiene
+`prepare: husky install` que **falla en Docker** (no hay Git, no hay `.husky`). `--ignore-scripts` lo saltea.
 
 ### ¿Por qué `npm prune --omit=dev` en vez de `npm ci --omit=dev`?
 
-`npm ci --omit=dev` **no existe** (npm ci siempre instala todo del lockfile). El patrón correcto: `npm ci` (todo) → `npm prune --omit=dev` (elimina devDeps). Esto garantiza reproducible install + imagen ligera.
+`npm ci --omit=dev` **no existe** (npm ci siempre instala todo del lockfile). El patrón correcto: `npm ci` (todo) →
+`npm prune --omit=dev` (elimina devDeps). Esto garantiza reproducible install + imagen ligera.
 
 ### ¿Puedo usar `docker-compose.yml` en CI para integration tests?
 
-**No recomendado**. CI usa `services:` en workflow (native, más rápido, mejor integración con GitHub Actions). Compose en CI añade complejidad (instalar compose, parsear YAML, network modes). El proyecto usa `services:` en `ci.yml` (Postgres) y `deploy.yml` (Floci + Postgres).
+**No recomendado**. CI usa `services:` en workflow (native, más rápido, mejor integración con GitHub Actions). Compose
+en CI añade complejidad (instalar compose, parsear YAML, network modes). El proyecto usa `services:` en `ci.yml`
+(Postgres) y `deploy.yml` (Floci + Postgres).
 
 ### ¿Floci reemplaza a LocalStack completamente?
 
-**Para este proyecto: sí**. Floci es un fork mantenido por el equipo con fixes específicos para su uso (Secrets Manager, ECS mock). Upstream LocalStack se usa como base. En nivel Avanzado verás cómo contribuir a Floci.
+**Para este proyecto: sí**. Floci es un fork mantenido por el equipo con fixes específicos para su uso (Secrets Manager,
+ECS mock). Upstream LocalStack se usa como base. En nivel Avanzado verás cómo contribuir a Floci.
 
 ### ¿Por qué la imagen base es `node:20-alpine` y no `node:22-alpine`?
 
-Estabilidad y testing. Node 20 LTS hasta **abril 2026 (EOL programado)**. Alpine 20 sigue recibiendo security patches tras EOL upstream. Migrar a Node 22 Alpine requiere validar: native deps (si las hubiera), musl libc compatibility, performance. El pipeline valida con smoke tests en Node 20 — si pasas, estás seguro. La migración se evaluará tras EOL, no es automática.
+Estabilidad y testing. Node 20 LTS hasta **abril 2026 (EOL programado)**. Alpine 20 sigue recibiendo security patches
+tras EOL upstream. Migrar a Node 22 Alpine requiere validar: native deps (si las hubiera), musl libc compatibility,
+performance. El pipeline valida con smoke tests en Node 20 — si pasas, estás seguro. La migración se evaluará tras EOL,
+no es automática.
 
 ### ¿Qué pasa si `docker build` falla en `npm ci` por lockfile desactualizado?
 
-**CI previene esto**: `ci.yml` job `build` corre `npm run build --ws --if-present` que hace `npm ci` implícito. Si lockfile fuera incorrecto, CI falla antes de llegar a `deploy.yml`. Además, `deploy.yml` job `docker-build` usa el mismo lockfile.
+**CI previene esto**: `ci.yml` job `build` corre `npm run build --ws --if-present` que hace `npm ci` implícito. Si
+lockfile fuera incorrecto, CI falla antes de llegar a `deploy.yml`. Además, `deploy.yml` job `docker-build` usa el mismo
+lockfile.
 
 ---
 
@@ -832,7 +863,7 @@ Antes de considerar completado el **Nivel Fundamentos**, verifica que puedes:
 
 ---
 
-## 🎓 ¡Nivel Fundamentos Completado!
+## 🎓 ¡Nivel Fundamentos Completado
 
 > **Has completado las 5 guías del nivel Fundamentos.** 🎉
 
@@ -883,7 +914,8 @@ El cambio OpenSpec [`learning-cicd-intermedio`](../../../openspec/changes/learni
 
 ## 🔙 Guía Anterior
 
-> **[03-secrets-variables.md](./03-secrets-variables.md)** — Secrets vs Variables, Environments, Mínimo Privilegio, OIDC, AWSSM, Gating.
+> **[03-secrets-variables.md](./03-secrets-variables.md)** — Secrets vs Variables, Environments, Mínimo Privilegio,
+> OIDC, AWSSM, Gating.
 
 ---
 

@@ -1,8 +1,10 @@
 # Sistema de Roles y Permisos (RBAC)
 
 > **Fecha:** Junio 2026
-> **Propósito:** Documentar el modelo de control de acceso basado en roles y permisos del backend Express y su integración con el frontend React.
-> **Archivos fuente:** `schema.prisma`, `enums.js`, `verifyRole.js`, `verifyToken.js`, rutas de módulos, `authSlice.js`, `usersApi.js`
+> **Propósito:** Documentar el modelo de control de acceso basado en roles y permisos del backend Express y su
+> integración con el frontend React.
+> **Archivos fuente:** `schema.prisma`, `enums.js`, `verifyRole.js`, `verifyToken.js`, rutas de módulos, `authSlice.js`,
+> `usersApi.js`
 
 ---
 
@@ -23,7 +25,7 @@ Este documento cubre exclusivamente el **dominio RBAC**.
 
 ### 2.1 Diagrama de Relaciones
 
-```
+```text
 ┌──────────┐       ┌───────────┐
 │  roles   │       │  users    │
 │──────────│       │───────────│
@@ -161,7 +163,9 @@ Para cambiar el rol, ADMIN o MANAGER usa `PATCH /users/:id`.
 
 ### 4.1 Categorías de Permisos
 
-Los códigos se definen en `PERMISSIONCODES` en `apps/server/src/utils/constants/enums.ts`. **82 códigos activos** (10 comentados como "futuro") y **90 sembrados** en `prisma/seed.ts` (incluye orders/dashboard/reports comentados en el enum). Ver `docs/application-context.md` §1.1 y §15.2.
+Los códigos se definen en `PERMISSIONCODES` en `apps/server/src/utils/constants/enums.ts`. **82 códigos activos** (10
+comentados como "futuro") y **90 sembrados** en `prisma/seed.ts` (incluye orders/dashboard/reports comentados en el
+enum). Ver `docs/application-context.md` §1.1 y §15.2.
 
 | Categoría          | Códigos                                                                                                                                         |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -201,7 +205,7 @@ Los códigos se definen en `PERMISSIONCODES` en `apps/server/src/utils/constants
 
 ### 5.1 Vista General
 
-```
+```text
 POST /auth/signup  →  roleId = C02 (USER)
 POST /auth/signin  →  JWT { id, rol }
 
@@ -345,18 +349,22 @@ router.use(
 | `PermissionGate`         | Render condicional basado en permisos         |
 | `RoleGuard`              | Proteger rutas en frontend                    |
 
-Actualmente el control de acceso es **100% server-side**. El frontend solo sabe si el usuario está autenticado (`isAuth`), no qué puede hacer.
+Actualmente el control de acceso es **100% server-side**. El frontend solo sabe si el usuario está autenticado
+(`isAuth`), no qué puede hacer.
 
 ---
 
 ## 8. Inconsistencias y Deuda Técnica
 
-1. ~~**Bug: `user.rolePermits`** → Debe ser `user.permits` en `verifyRole.ts`.~~ **Corregido 2026-10-20** (`server-fix-role-permits-authorization`); el merge queda pendiente del sign-off de la matriz `userPermits` de producción.
+1. ~~**Bug: `user.rolePermits`** → Debe ser `user.permits` en `verifyRole.ts`.~~ **Corregido 2026-10-20**
+   (`server-fix-role-permits-authorization`); el merge queda pendiente del sign-off de la matriz `userPermits` de
+   producción.
 2. **Ruta DELETE duplicada** en `users/routes.js` — definida dos veces, causa conflictos en Express.
 3. **`rolePermits` comentado** — No hay herencia rol→permiso. Cada permiso debe asignarse por usuario.
 4. **Notes sin permisos granulares** — El módulo notes solo usa role check. Cualquier USER puede hacer todo.
 5. **`users.isAdmin` legacy** — Campo booleano sin uso. El RBAC usa `roles.code`.
-6. **Códigos de permiso sin usar** — Settings, Dashboard, Orders, Reports existen en `enums.js` pero no se aplican en ninguna ruta.
+6. **Códigos de permiso sin usar** — Settings, Dashboard, Orders, Reports existen en `enums.js` pero no se aplican en
+   ninguna ruta.
 
 ---
 

@@ -7,25 +7,26 @@
 
 ## 1. Metadatos
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `security` |
-| **Estado** | Released |
-| **Path Server** | `apps/server/src/modules/security/` |
-| **Path Client** | N/A (server-only) |
-| **Base URL API** | `/api/v1/security` |
+| Campo            | Valor                               |
+| ---------------- | ----------------------------------- |
+| **Módulo**       | `security`                          |
+| **Estado**       | Released                            |
+| **Path Server**  | `apps/server/src/modules/security/` |
+| **Path Client**  | N/A (server-only)                   |
+| **Base URL API** | `/api/v1/security`                  |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-Endpoint único de reporte CSP (Content Security Policy). Recibe violaciones de seguridad del navegador y las registra. Sin almacenamiento persistente — solo logging.
+Endpoint único de reporte CSP (Content Security Policy). Recibe violaciones de seguridad del navegador y las registra.
+Sin almacenamiento persistente — solo logging.
 
 ---
 
 ## 3. Contexto y Alcance
 
-```
+```text
 [Navegador] --violation report--> POST /api/v1/security/csp-report --> [console.log]
 ```
 
@@ -37,9 +38,9 @@ Endpoint único de reporte CSP (Content Security Policy). Recibe violaciones de 
 
 ## 4. Restricciones
 
-| ID | Restricción |
-| -- | ----------- |
-| C-01 | Express.js + Prisma ORM |
+| ID   | Restricción                        |
+| ---- | ---------------------------------- |
+| C-01 | Express.js + Prisma ORM            |
 | C-02 | Sin autenticación (no verifyToken) |
 
 ---
@@ -52,13 +53,13 @@ Express, Prisma, PostgreSQL, Morgan (logging).
 
 ## 6. Arquitectura del Módulo
 
-```
+```text
 routes.js → controller.js
 ```
 
 Sin service, sin DAO, sin schemas. El controller recibe el body crudo del reporte CSP y lo loguea.
 
-```
+```text
 apps/server/src/modules/security/
 ├── routes.js                   # 1 ruta
 ├── controller.js               # 1 handler
@@ -71,9 +72,9 @@ apps/server/src/modules/security/
 
 ### Router
 
-| Método | Ruta | Middleware | Handler |
-| ------ | ----------------------------- | ---------- | ---------------- |
-| POST | `/csp-report` | Ninguno | `cspReport` |
+| Método | Ruta          | Middleware | Handler     |
+| ------ | ------------- | ---------- | ----------- |
+| POST   | `/csp-report` | Ninguno    | `cspReport` |
 
 Sin `verifyToken` — endpoint público para recibir reports del navegador.
 
@@ -126,18 +127,18 @@ N/A. Body se loguea sin validación ni transformación.
 
 ## 13. Riesgos y Deuda Técnica
 
-| ID | Descripción | Severidad |
-| -- | ----------- | --------- |
-| R-01 | **Solo logging**: Reports no se persisten ni agregan. Sin dashboard ni análisis. | MEDIUM |
-| R-02 | **Sin validación**: Body no validado — podría recibir payloads malformados. | LOW |
-| R-03 | **Sin tests**: 0% cobertura. | HIGH |
+| ID   | Descripción                                                                      | Severidad |
+| ---- | -------------------------------------------------------------------------------- | --------- |
+| R-01 | **Solo logging**: Reports no se persisten ni agregan. Sin dashboard ni análisis. | MEDIUM    |
+| R-02 | **Sin validación**: Body no validado — podría recibir payloads malformados.      | LOW       |
+| R-03 | **Sin tests**: 0% cobertura.                                                     | HIGH      |
 
 ---
 
 ## 14. Glosario
 
-| Término | Definición |
-| ------- | ---------- |
+| Término | Definición                                                |
+| ------- | --------------------------------------------------------- |
 | **CSP** | Content Security Policy — estándar W3C para prevenir XSS. |
 
 ---
@@ -146,7 +147,7 @@ N/A. Body se loguea sin validación ni transformación.
 
 ### Archivos
 
-```
+```text
 SERVER: routes.js (20), controller.js (11)
 ```
 

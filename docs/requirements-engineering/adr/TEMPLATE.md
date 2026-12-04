@@ -5,7 +5,10 @@
 > **Nivel de adopción:** Core (Nivel 1 — Mínimo viable)
 >
 > **¿Por qué este documento?**
-> En la era de los agentes de IA, las alucinaciones arquitecturales son un riesgo real. Cuando un agente genera código sin contexto de decisiones previas, puede inventar abstracciones, elegir librerías sin justificación, o reintroducir patrones ya rechazados. Este ADR es el mecanismo que hace las decisiones arquitecturales **explícitas, duraderas y consultables por agentes**.
+> En la era de los agentes de IA, las alucinaciones arquitecturales son un riesgo real. Cuando un agente genera código
+> sin contexto de decisiones previas, puede inventar abstracciones, elegir librerías sin justificación, o reintroducir
+> patrones ya rechazados. Este ADR es el mecanismo que hace las decisiones arquitecturales **explícitas, duraderas y
+> consultables por agentes**.
 
 ---
 
@@ -21,7 +24,8 @@ La colaboración humano-IA funciona mejor cuando se define una **frontera clara 
 ### La regla fundamental
 
 > **El humano dibuja la frontera en texto antes de que el agente abra una sesión.**
-> El framing de las decisiones (qué vive dónde, qué patrones usar, qué fue rechazado) permanece del lado del humano. Todo lo demás es territorio del agente.
+> El framing de las decisiones (qué vive dónde, qué patrones usar, qué fue rechazado) permanece del lado del humano.
+> Todo lo demás es territorio del agente.
 
 ### ¿Cómo previene esto las alucinaciones?
 
@@ -32,7 +36,9 @@ Cuando un agente de IA consulta un ADR antes de generar código:
 3. **Consulta el historial de decisiones rechazadas** — no reintroduce patrones obsoletos
 4. **Implementa dentro de un contexto explícito** — el código generado es coherente con la arquitectura
 
-> **Nota:** Los ADRs reducen el riesgo de decisiones arquitectónicas inconsistentes al proporcionar contexto explícito al agente. La magnitud del efecto depende del modelo, el prompt y la calidad del ADR (GAISD, 2025; Architecture Without Architects, arXiv 2026).
+> **Nota:** Los ADRs reducen el riesgo de decisiones arquitectónicas inconsistentes al proporcionar contexto explícito
+> al agente. La magnitud del efecto depende del modelo, el prompt y la calidad del ADR (GAISD, 2025; Architecture
+> Without Architects, arXiv 2026).
 
 ---
 

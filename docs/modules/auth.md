@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **Auth** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/auth/`) como el frontend (`apps/client/src/modules/auth/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -58,7 +59,9 @@
 
 ### 2.1 Propósito
 
-El módulo **Auth** gestiona la autenticación del sistema: registro de usuarios, inicio de sesión, renovación de tokens y cierre de sesión. Implementa un patrón de **double-token (access + refresh)** con rotación de refresh tokens, protección CSRF, rate limiting específico y cookies HTTP-only seguras.
+El módulo **Auth** gestiona la autenticación del sistema: registro de usuarios, inicio de sesión, renovación de tokens y
+cierre de sesión. Implementa un patrón de **double-token (access + refresh)** con rotación de refresh tokens, protección
+CSRF, rate limiting específico y cookies HTTP-only seguras.
 
 Funcionalidades principales:
 
@@ -311,7 +314,8 @@ flowchart TB
 | POST   | `/change-password` | (Comentado) `verifyToken` → `changePasswordLimiter` → `validateSchema(ChangePasswordSchema)` | `changePassword` |
 | POST   | `/forgot-password` | (Comentado) `forgotPasswordLimiter` → `validateSchema(ForgotPasswordSchema)`                 | `forgotPassword` |
 
-> **Nota:** El router de auth NO aplica `verifyToken` globalmente — solo `/session` requiere autenticación. Signup y signin son endpoints públicos. Refresh-token usa `verifyCsrf` (no `verifyToken`).
+> **Nota:** El router de auth NO aplica `verifyToken` globalmente — solo `/session` requiere autenticación. Signup y
+> signin son endpoints públicos. Refresh-token usa `verifyCsrf` (no `verifyToken`).
 
 ### 7.3 Controladores (Funciones Exportadas)
 
@@ -324,7 +328,9 @@ flowchart TB
 | `logOut`         | `(req, res) → Promise<void>` <br/>Lee `req.cookies` | Llama a `authService.logout(cookies)`, limpia cookie `jwt`, responde con mensaje.                                           | `200`       |
 | `changePassword` | `(req, res) → Promise<void>`                        | Stub vacío — no implementado.                                                                                               | n/a         |
 
-> **Patrón:** Todas las funciones usan `handleCatchErrorAsync` (decorador que captura errores y los delega a la capa central de errores) y `globalResponse` (formateador estándar de respuesta JSON). El controlador gestiona las cookies de seguridad.
+> **Patrón:** Todas las funciones usan `handleCatchErrorAsync` (decorador que captura errores y los delega a la capa
+> central de errores) y `globalResponse` (formateador estándar de respuesta JSON). El controlador gestiona las cookies
+> de seguridad.
 
 ### 7.4 Servicios (Lógica de Negocio)
 
@@ -461,7 +467,8 @@ import Cookies from 'js-cookie';
 | `SignUpApi(body)`   | POST  | `/auth/signup`        | Body: `{ firstName, lastName, birthday, email, password }`                                    |
 | `RefreshTokenApi()` | POST  | `/auth/refresh-token` | Lee `csrfToken` de cookie, envía en header `CSRF-Token`. Body vacío, `withCredentials: true`. |
 
-> **Estrategia:** Auth API usa `axiosPublic` (sin auth interceptor) para evitar loops infinitos. El refresh token se envía automáticamente como cookie por `withCredentials`.
+> **Estrategia:** Auth API usa `axiosPublic` (sin auth interceptor) para evitar loops infinitos. El refresh token se
+> envía automáticamente como cookie por `withCredentials`.
 
 ### 8.5 Redux Slice — `authSlice.js`
 
@@ -945,9 +952,13 @@ z.object({
 
 ### 13.1 Autenticación
 
-- **Mecanismo:** Double-token pattern — JWT access token (stateless, short-lived) + opaque refresh token (stored en DB, rotativo).
-- **Access Token:** Generado por `createToken({ id, rol })`. Firmado con `SECRETKEY` (env var leída en `src/utils/jwt/createToken.js:9,152` — **NO `JWT_SECRET`**, ese nombre no existe en el código). Almacenado en `sessionStorage` del client.
-- **Refresh Token:** Generado por `createRefreshTokenOpaque()` (string aleatorio opaco) y firmado/renovado con `REFRESHSECRETKEY` (`createToken.js:33,173`). Almacenado en cookie HTTP-only y en tabla `refreshToken` de DB.
+- **Mecanismo:** Double-token pattern — JWT access token (stateless, short-lived) + opaque refresh token (stored en DB,
+  rotativo).
+- **Access Token:** Generado por `createToken({ id, rol })`. Firmado con `SECRETKEY` (env var leída en
+  `src/utils/jwt/createToken.js:9,152` — **NO `JWT_SECRET`**, ese nombre no existe en el código). Almacenado en
+  `sessionStorage` del client.
+- **Refresh Token:** Generado por `createRefreshTokenOpaque()` (string aleatorio opaco) y firmado/renovado con
+  `REFRESHSECRETKEY` (`createToken.js:33,173`). Almacenado en cookie HTTP-only y en tabla `refreshToken` de DB.
 
 ### 13.2 CSRF Protection
 
@@ -961,7 +972,7 @@ z.object({
 | Endpoint           | Limiter                 | Window | Max | Key                     | Count failed only? |
 | ------------------ | ----------------------- | ------ | --- | ----------------------- | ------------------ |
 | `/signin`          | `loginLimiter`          | 15 min | 5   | IP                      | ✅ Yes             |
-| `/refresh-token`   | `refreshTokenLimiter`   | 15 min | 10  | IP + SHA256(token)[:16] | ❌ No              |
+| `/refresh-token`   | `refreshTokenLimiter`   | 15 min | 10  | IP + SHA256[token](:16) | ❌ No              |
 | `/change-password` | `changePasswordLimiter` | 1 hour | 3   | IP                      | ✅ Yes             |
 | `/forgot-password` | `forgotPasswordLimiter` | 1 hour | 3   | IP                      | ❌ No              |
 
@@ -972,13 +983,15 @@ z.object({
 | `jwt`       | ✅ `true`  | `true`   | `none`     | 24h      | Refresh token opaco.    |
 | `csrfToken` | ❌ `false` | `true`   | `none`     | Session  | CSRF token para header. |
 
-> **Nota:** `secure: true` siempre está activo, incluso en localhost. Esto impide el uso en desarrollo sin HTTPS. Ver §18 R-005.
+> **Nota:** `secure: true` siempre está activo, incluso en localhost. Esto impide el uso en desarrollo sin HTTPS. Ver
+> §18 R-005.
 
 ### 13.5 Refresh Token Rotation
 
 1. Cada uso del refresh token genera uno nuevo y revoca el anterior.
 2. Si se detecta reuso (token ya revocado), se revocan **todos** los tokens del usuario y se retorna 403.
-3. Esto protege contra token theft: si un atacante roba un refresh token, el primer uso legítimo lo revoca, y el uso del atacante dispara la alarma y la revocación masiva.
+3. Esto protege contra token theft: si un atacante roba un refresh token, el primer uso legítimo lo revoca, y el uso del
+   atacante dispara la alarma y la revocación masiva.
 
 ### 13.6 OWASP Top 10 — Checklist Rápido
 
@@ -1037,18 +1050,23 @@ z.object({
 
 ### 15.2 Internacionalización (i18n)
 
-- **Client:** `react-i18next` con `useTranslation()`. Claves usadas: `email`, `password`, `sign_in`, `sign_up`, `sign_up_button`, `welcome_back`, `sign_in_message`, `sign_up_message`, `dont_you_have_an_account`, `do_you_have_an_account`, `first_name`, `last_name`, `date_of_birth`, `forgot_password`, `remind_me`, `pick_date`, `sign_email_placeholder`, `sign_password_placeholder`, `sign_name_placeholder`, `sign_last_name_placeholder`, `sign_confirm_password_placeholder`, `check_state`.
+- **Client:** `react-i18next` con `useTranslation()`. Claves usadas: `email`, `password`, `sign_in`, `sign_up`,
+  `sign_up_button`, `welcome_back`, `sign_in_message`, `sign_up_message`, `dont_you_have_an_account`,
+  `do_you_have_an_account`, `first_name`, `last_name`, `date_of_birth`, `forgot_password`, `remind_me`, `pick_date`,
+  `sign_email_placeholder`, `sign_password_placeholder`, `sign_name_placeholder`, `sign_last_name_placeholder`,
+  `sign_confirm_password_placeholder`, `check_state`.
 - **Zod:** Mensajes localizados vía `getZodMessage('zod.auth.<campo>.<reason>')`.
 
 ### 15.3 Logging de Seguridad
 
 - **Login exitoso:** `logger.info('LOGIN EXITOSO', { userId, email, ip, userAgent })`.
 - **Refresh sin token:** `logger.warn('INTENTO DE REFRESH SIN TOKEN', { ip, userAgent, timestamp })`.
-- **Reuso detectado:** `logger.error('INTENTO DE REUSO DE REFRESH TOKEN DETECTADO', { ip, userId, token[:10], revoked, revokedAt, userAgent, timestamp })`.
+- **Reuso detectado:** `logger.error('INTENTO DE REUSO DE REFRESH TOKEN DETECTADO', { ip, userId, token[:10], revoked, revokedAt, userAgent, timestamp })`. <!-- markdownlint-disable-line MD013 -->
 
 ### 15.4 Cross-Module Dependencies
 
-- **Auth → Users:** `getUserRegisteredByEmail` y `getUserRoleByCode` importados de `modules/users/dao.js`. Auth depende de Users para verificación de email y obtención de roles.
+- **Auth → Users:** `getUserRegisteredByEmail` y `getUserRoleByCode` importados de `modules/users/dao.js`. Auth depende
+  de Users para verificación de email y obtención de roles.
 - **Auth → Roles:** Accede a la relación `users.roles` vía Prisma include.
 
 ### 15.5 Cambio de Contraseña (Futuro)
@@ -1174,8 +1192,10 @@ mindmap
 
 ### 20.1 Referencias
 
-- **Estándares:** arc42 (https://arc42.org), C4 Model (https://c4model.com), IEEE 1016-2009.
-- **Stack:** Express (https://expressjs.com), Prisma (https://www.prisma.io), Joi (https://joi.dev), Zod (https://zod.dev), React (https://react.dev), Redux Toolkit (https://redux-toolkit.js.org), bcrypt (https://npmjs.com/package/bcrypt), express-rate-limit (https://npmjs.com/package/express-rate-limit).
+- **Estándares:** arc42 (<https://arc42.org>), C4 Model (<https://c4model.com>), IEEE 1016-2009.
+- **Stack:** Express (<https://expressjs.com>), Prisma (<https://www.prisma.io>), Joi (<https://joi.dev>), Zod
+  (<https://zod.dev>), React (<https://react.dev>), Redux Toolkit (<https://redux-toolkit.js.org>), bcrypt
+  (<https://npmjs.com/package/bcrypt>), express-rate-limit (<https://npmjs.com/package/express-rate-limit>).
 - **Internos del repo:** `apps/server/AGENTS.md`, `apps/client/AGENTS.md`, `docs/modules/events.md` (template de referencia).
 
 ### 20.2 Comandos Comunes
@@ -1245,4 +1265,6 @@ apps/client/src/modules/auth/
 
 ---
 
-> **Mantenimiento de este documento:** Cualquier cambio en rutas, schemas, middleware de seguridad, token strategy o Redux slice debe reflejarse en este archivo en el mismo PR. Use Conventional Commits y referencie el módulo (`feat(auth): ...`, `fix(auth): ...`).
+> **Mantenimiento de este documento:** Cualquier cambio en rutas, schemas, middleware de seguridad, token strategy o
+> Redux slice debe reflejarse en este archivo en el mismo PR. Use Conventional Commits y referencie el módulo
+> (`feat(auth): ...`, `fix(auth): ...`).

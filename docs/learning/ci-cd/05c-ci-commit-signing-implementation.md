@@ -2,13 +2,16 @@
 
 > **Guía 05c — Implementation Journal** (transversal, después de 05b) | Anterior: [05b-commit-signing.md](./05b-commit-signing.md)
 >
-> Esta guía documenta TODO lo que hicimos, encontramos y resolvimos durante la implementación del cambio `ci-commit-signing`. No es una guía teórica — es un **registro vivo** de debugging, decisiones y aprendizajes del mundo real.
+> Esta guía documenta TODO lo que hicimos, encontramos y resolvimos durante la implementación del cambio
+> `ci-commit-signing`. No es una guía teórica — es un **registro vivo** de debugging, decisiones y aprendizajes del
+> mundo real.
 
 ---
 
 ## 🎯 Objetivo
 
-Entender a fondo qué se hizo, POR QUÉ se hizo así, y QUÉ APRENDIMOS en el proceso. Esta guía complementa la teoría de [05b-commit-signing.md](./05b-commit-signing.md) con la práctica cruda.
+Entender a fondo qué se hizo, POR QUÉ se hizo así, y QUÉ APRENDIMOS en el proceso. Esta guía complementa la teoría de
+[05b-commit-signing.md](./05b-commit-signing.md) con la práctica cruda.
 
 ---
 
@@ -29,7 +32,8 @@ Entender a fondo qué se hizo, POR QUÉ se hizo así, y QUÉ APRENDIMOS en el pr
 
 ### El problema
 
-El job `verify-signatures` en ci.yml clasificaba **TODOS** los commits como `UNVERIFIED`, incluso los que tenían firma válida. Durante 3 sesiones, creímos que era:
+El job `verify-signatures` en ci.yml clasificaba **TODOS** los commits como `UNVERIFIED`, incluso los que tenían firma
+válida. Durante 3 sesiones, creímos que era:
 
 - ❌ Delay de propagación de GitHub (~30s)
 - ❌ Glitch del indexador de GitHub
@@ -69,15 +73,20 @@ VERIFIED=$(echo "$RESPONSE" | jq -r '.commits[] | select(.sha == $s) | .commit.v
 
 ### Por qué fue tan difícil de encontrar
 
-1. **El endpoint individual SÍ funciona con top-level**: `GET /commits/{sha}` devuelve `.verification.verified` directamente. El código anti-stale retry (que usa endpoint individual) estaba correcto.
+1. **El endpoint individual SÍ funciona con top-level**: `GET /commits/{sha}` devuelve `.verification.verified`
+   directamente. El código anti-stale retry (que usa endpoint individual) estaba correcto.
 
-2. **Los dumps visuales engañaban**: cuando inspeccionas el JSON crudo, grep encuentra "verification" en cualquier parte del objeto. Parecía que estaba top-level pero estaba anidado bajo `.commit`.
+2. **Los dumps visuales engañaban**: cuando inspeccionas el JSON crudo, grep encuentra "verification" en cualquier parte
+   del objeto. Parecía que estaba top-level pero estaba anidado bajo `.commit`.
 
-3. **La evidencia contradictoria**: en una sesión el agente reportó `verified:true` (probablemente leyendo `.commit.verification`) y en otra `verified:null` (leyendo `.verification`). Ambos eran correctos para sus respectivas rutas.
+3. **La evidencia contradictoria**: en una sesión el agente reportó `verified:true` (probablemente leyendo
+   `.commit.verification`) y en otra `verified:null` (leyendo `.verification`). Ambos eran correctos para sus
+   respectivas rutas.
 
 ### Lección aprendida
 
-> **Siempre valida el path exacto del JSON contra la API viva ANTES de escribir jq selectors.** El esquema de la documentación de GitHub no siempre coincide con lo que la API devuelve.
+> **Siempre valida el path exacto del JSON contra la API viva ANTES de escribir jq selectors.** El esquema de la
+> documentación de GitHub no siempre coincide con lo que la API devuelve.
 
 ### Fix aplicado
 
@@ -122,7 +131,8 @@ node -e "const d=require('/tmp/commit.json'); console.log(d.commit.verification)
 
 ### El problema
 
-Al hacer `git rebase origin/main` sobre la rama `fix/ci-verify-signatures-rest-envelope`, el merge tool generó **11 conflictos** en ci.yml y corrompió la indentación del YAML.
+Al hacer `git rebase origin/main` sobre la rama `fix/ci-verify-signatures-rest-envelope`, el merge tool generó **11
+conflictos** en ci.yml y corrompió la indentación del YAML.
 
 ### Síntomas
 
@@ -149,7 +159,9 @@ git checkout origin/main -- .github/workflows/ci.yml
 
 ### Lección aprendida
 
-> **Cuando un rebase genera muchos conflictos en YAML, es más seguro resetear el archivo desde la versión limpia y re-aplicar los cambios que intentar resolver cada conflicto manualmente.** Los conflictos en YAML son propensos a romper la estructura por indentación.
+> **Cuando un rebase genera muchos conflictos en YAML, es más seguro resetear el archivo desde la versión limpia y
+> re-aplicar los cambios que intentar resolver cada conflicto manualmente.** Los conflictos en YAML son propensos a
+> romper la estructura por indentación.
 
 ---
 
@@ -157,7 +169,8 @@ git checkout origin/main -- .github/workflows/ci.yml
 
 ### El problema
 
-Cada push disparaba **todos** los jobs de ci.yml: SonarQube ×2, Coverage ×2, ActionLint, CI Complete — la mayoría fallando por deuda técnica preexistente. Consumía recursos y generaba ruido.
+Cada push disparaba **todos** los jobs de ci.yml: SonarQube ×2, Coverage ×2, ActionLint, CI Complete — la mayoría
+fallando por deuda técnica preexistente. Consumía recursos y generaba ruido.
 
 ### La solución (2 capas)
 
@@ -210,7 +223,8 @@ Crear variable de repo en Settings → Secrets and variables → Actions → Var
 
 ### Lección aprendida
 
-> **YAML no permite keys duplicadas.** Cuando un job ya tiene `if:`, no puedes agregar otro `if:` — debes fusionarlos en una expresión `${{ A && B }}`.
+> **YAML no permite keys duplicadas.** Cuando un job ya tiene `if:`, no puedes agregar otro `if:` — debes fusionarlos en
+> una expresión `${{ A && B }}`.
 
 ---
 
@@ -248,7 +262,8 @@ Crear variable de repo en Settings → Secrets and variables → Actions → Var
 
 ### Lección aprendida
 
-> **El `.pem` NUNCA va al repositorio.** Se almacena como GitHub Secret y se referencia por nombre. Si lo commitas, cualquiera con acceso al repo puede firmar commits como tu App.
+> **El `.pem` NUNCA va al repositorio.** Se almacena como GitHub Secret y se referencia por nombre. Si lo commitas,
+> cualquiera con acceso al repo puede firmar commits como tu App.
 
 ---
 
@@ -256,7 +271,7 @@ Crear variable de repo en Settings → Secrets and variables → Actions → Var
 
 ### Configuración
 
-```
+```text
 Settings → Rules → New branch ruleset
 ```
 
@@ -284,7 +299,9 @@ git push origin test/unsigned-commit
 
 ### Lección aprendida
 
-> **El ruleset opera en DOS capas**: (1) GitHub verifica la firma criptográfica del commit, (2) el status check `Verify Commit Signatures` valida vía API que `.commit.verification.verified === true`. Ambas deben pasar para permitir el merge.
+> **El ruleset opera en DOS capas**: (1) GitHub verifica la firma criptográfica del commit, (2) el status check
+> `Verify Commit Signatures` valida vía API que `.commit.verification.verified === true`. Ambas deben pasar para
+> permitir el merge.
 
 ---
 
@@ -344,7 +361,8 @@ El hook pre-push hace fetch de `origin/main` + corre vitest (server + client). E
 
 ### 5. Remoto es HTTPS, no SSH
 
-Aunque firmamos commits con SSH, el push autentica vía **Git Credential Manager** (HTTPS). El ssh-agent solo se usa para `git commit -S`, no para `git push`.
+Aunque firmamos commits con SSH, el push autentica vía **Git Credential Manager** (HTTPS). El ssh-agent solo se usa para
+`git commit -S`, no para `git push`.
 
 ### 6. `git add` selectivo siempre
 
@@ -366,16 +384,18 @@ git add openspec/changes/ci-commit-signing/tasks.md
 
 Durante TODO el change, cada commit firmado por agentes fallaba con:
 
-```
+```text
 error: incorrect passphrase supplied to decrypt private key
 fatal: failed to write commit object
 ```
 
-**Causa**: cada sesión bash de un agente es un entorno nuevo. El `ssh-agent` arrancado dentro de esa sesión muere al terminar, y la passphrase nunca está disponible no-interactivamente.
+**Causa**: cada sesión bash de un agente es un entorno nuevo. El `ssh-agent` arrancado dentro de esa sesión muere al
+terminar, y la passphrase nunca está disponible no-interactivamente.
 
 ### La solución: servicio ssh-agent de Windows
 
-Windows tiene un **servicio ssh-agent global** que persiste entre terminales y sesiones de agentes. Una vez cargada la clave ahí, TODOS los procesos (agentes incluidos) pueden firmar sin passphrase.
+Windows tiene un **servicio ssh-agent global** que persiste entre terminales y sesiones de agentes. Una vez cargada la
+clave ahí, TODOS los procesos (agentes incluidos) pueden firmar sin passphrase.
 
 **Setup UNA vez (PowerShell como Administrador):**
 
@@ -407,9 +427,11 @@ ssh-add -l
 
 ### Nota de seguridad
 
-La passphrase **sigue protegiendo el archivo `.pem` en disco**. El servicio solo mantiene la clave descifrada **en memoria** mientras tu sesión de Windows está activa. Al reiniciar la PC, vuelves a cargar una vez con `ssh-add`.
+La passphrase **sigue protegiendo el archivo `.pem` en disco**. El servicio solo mantiene la clave descifrada **en
+memoria** mientras tu sesión de Windows está activa. Al reiniciar la PC, vuelves a cargar una vez con `ssh-add`.
 
-> **IMPORTANTE para agentes**: los comandos `Set-Service` y `Start-Service` son de PowerShell, NO de bash/MSYS2. Si intentas `eval $(ssh-agent)` en PowerShell dará error.
+> **IMPORTANTE para agentes**: los comandos `Set-Service` y `Start-Service` son de PowerShell, NO de bash/MSYS2. Si
+> intentas `eval $(ssh-agent)` en PowerShell dará error.
 
 ---
 
@@ -421,7 +443,7 @@ La passphrase **sigue protegiendo el archivo `.pem` en disco**. El servicio solo
 
 ### La respuesta: 3 capas, cada una en su momento
 
-```
+```text
 Capa 1 (LOCAL):     git config commit.gpgsign=true
                     → TODO commit que haces YA sale firmado automáticamente
                     → La firma nace aquí, no en el server
@@ -445,7 +467,9 @@ Capa 3 (CI):        job verify-signatures en pull_request
 
 ### La prueba empírica
 
-Cuando hicimos el test del commit sin firmar (`test/unsigned-commit`), el bloqueo lo dio **el ruleset** ("Merging is blocked — must have verified signature"), NO el CI. Es decir: aunque el workflow `verify-signatures` no existiera, un commit sin firma jamás entra a main.
+Cuando hicimos el test del commit sin firmar (`test/unsigned-commit`), el bloqueo lo dio **el ruleset** ("Merging is
+blocked — must have verified signature"), NO el CI. Es decir: aunque el workflow `verify-signatures` no existiera, un
+commit sin firma jamás entra a main.
 
 ### Regla general de diseño CI/CD
 
@@ -459,21 +483,29 @@ Cuando hicimos el test del commit sin firmar (`test/unsigned-commit`), el bloque
 
 ## ⚠️ Cosas que NO Tuvimos en Cuenta (y te van a pasar)
 
-1. **Commits legacy siempre Unverified**: los commits históricos anteriores al change muestran badge "Unverified" en GitHub. Es visual solamente — no rompe nada.
+1. **Commits legacy siempre Unverified**: los commits históricos anteriores al change muestran badge "Unverified" en
+   GitHub. Es visual solamente — no rompe nada.
 
-2. **El squash-merge firma con GitHub**: cuando haces squash-merge, GitHub crea un commit nuevo firmado con SU clave web-flow, no con la tuya. El badge Verified aparece pero es la firma de GitHub, no la del autor original. El job verify-signatures valida la cadena real antes del merge.
+2. **El squash-merge firma con GitHub**: cuando haces squash-merge, GitHub crea un commit nuevo firmado con SU clave
+   web-flow, no con la tuya. El badge Verified aparece pero es la firma de GitHub, no la del autor original. El job
+   verify-signatures valida la cadena real antes del merge.
 
 3. **Dependabot Updates no se puede deshabilitar por API**: devuelve HTTP 422. Solo desde Settings UI del repo.
 
-4. **Los secrets de la App deben existir ANTES del push**: si haces push sin crear APP_ID y APP_PRIVATE_KEY como secrets, ci.yml fallará en create-github-app-token con "secret not found".
+4. **Los secrets de la App deben existir ANTES del push**: si haces push sin crear APP_ID y APP_PRIVATE_KEY como
+   secrets, ci.yml fallará en create-github-app-token con "secret not found".
 
-5. **El ruleset bloquea TAMBIÉN a admins**: si no configuras bypass list, ni siquiera tú podrás mergear un commit sin firma. Configúralo en Rules → tu ruleset → Bypass list.
+5. **El ruleset bloquea TAMBIÉN a admins**: si no configuras bypass list, ni siquiera tú podrás mergear un commit sin
+   firma. Configúralo en Rules → tu ruleset → Bypass list.
 
-6. **CI_MINIMAL=true salta jobs pesados PERO también CI Complete**: el gate final no corre. Cuando quieras validar todo el pipeline completo, borra temporalmente la variable o ponla en false.
+6. **CI_MINIMAL=true salta jobs pesados PERO también CI Complete**: el gate final no corre. Cuando quieras validar todo
+   el pipeline completo, borra temporalmente la variable o ponla en false.
 
-7. **ActionLint roto independiente**: el job actionlint falla por `rhysd/actionlint@v1` (versión no resoluble). Es un bug preexistente ajeno a este change — arreglarlo es tarea aparte.
+7. **ActionLint roto independiente**: el job actionlint falla por `rhysd/actionlint@v1` (versión no resoluble). Es un
+   bug preexistente ajeno a este change — arreglarlo es tarea aparte.
 
-8. **El .pem de la App NUNCA al repo**: si lo commitas aunque sea una vez, queda en el historial y debes rotarlo. Guárdalo fuera del proyecto y usa solo GitHub Secrets.
+8. **El .pem de la App NUNCA al repo**: si lo commitas aunque sea una vez, queda en el historial y debes rotarlo.
+   Guárdalo fuera del proyecto y usa solo GitHub Secrets.
 
 ---
 
@@ -493,7 +525,7 @@ Cuando hicimos el test del commit sin firmar (`test/unsigned-commit`), el bloque
 
 ## 🗺️ Mapa Mental del Change
 
-```
+```text
 ci-commit-signing
 ├── F1: Firma Local
 │   ├── ssh-keygen -t ed25519 → id_ed25519_projectERP
@@ -530,11 +562,13 @@ ci-commit-signing
 
 ### 🧩 Historias desconectadas
 
-`git merge-base` entre `feature/ai-setup` y `origin/main` devolvía **vacío**: raíces distintas (`6799fe4` vs `1595f3c`). Herencia directa de la reconstrucción de historia previa del repo.
+`git merge-base` entre `feature/ai-setup` y `origin/main` devolvía **vacío**: raíces distintas (`6799fe4` vs `1595f3c`).
+Herencia directa de la reconstrucción de historia previa del repo.
 
 ### 🟢 Falso verde del check `Verify Commit Signatures`
 
-El check daba ✅ pero **no replicaba la verificación nativa de GitHub**: `required_signatures` evalúa **TODOS los commits del PR**, no solo HEAD. Un check que solo inspecciona HEAD no puede predecir el veredicto del ruleset.
+El check daba ✅ pero **no replicaba la verificación nativa de GitHub**: `required_signatures` evalúa **TODOS los commits
+del PR**, no solo HEAD. Un check que solo inspecciona HEAD no puede predecir el veredicto del ruleset.
 
 ### 🚫 Action inexistente: `peter-evans/git-commit-signer`
 
@@ -542,11 +576,13 @@ La action **NO existe** (404). Fue inventada/copiada mal, lo que produjo una cas
 
 ### 🔓 Desbloqueo
 
-Bypass temporal (**Repository admin**) del ruleset + **squash-merge del PR #99** → `main` recibió **UN commit firmado por GitHub**: el squash colapsa el lote contaminado en un único commit con firma válida emitida por GitHub.
+Bypass temporal (**Repository admin**) del ruleset + **squash-merge del PR #99** → `main` recibió **UN commit firmado
+por GitHub**: el squash colapsa el lote contaminado en un único commit con firma válida emitida por GitHub.
 
 ### 💡 Lección clave
 
-> Con flujo **squash-merge**, verificar los commits individuales del PR es higiene; la enforcement real son las `required_signatures` sobre lo que ENTRA a `main`.
+> Con flujo **squash-merge**, verificar los commits individuales del PR es higiene; la enforcement real son las
+> `required_signatures` sobre lo que ENTRA a `main`.
 
 ### 📍 Estado final
 
@@ -560,32 +596,50 @@ Bypass temporal (**Repository admin**) del ruleset + **squash-merge del PR #99**
 
 ## 📅 Cronología Completa de la Odisea
 
-1. **F1–F5 del change**: 22/22 tasks — firma local SSH ed25519 → job CI `verify-signatures` → validación `JOB_VALIDATED=true` → GitHub App (ID 4688914) → ruleset "Pre-Merge Governance Gate" activo en `main`.
-2. **Caos de rebase**: reconstrucción de historia dejó `feature/ai-setup` con historias NO relacionadas a `main` (merge-base vacío, raíces `6799fe4` vs `1595f3c`) y ~113 commits zombie side-lineage sin firma.
-3. **Job `verify-signatures`**: bug de JSON path (`.verification` vs `.commit.verification`), luego falso verde detectado — el check custom no replicaba la verificación nativa `required_signatures` que evalúa TODOS los commits del PR, no solo HEAD.
-4. **Tres fixes al job**: heredoc para `$GITHUB_OUTPUT` multilínea, guardia grandfathering faltante en path anti-stale, selector jq tolerante a ambos schemas.
-5. **Action inexistente** `peter-evans/git-commit-signer` (HTTP 404) en `repo-discovery` → fallo en "Set up job" → cascada SKIP de ~24 jobs de calidad.
-6. **Desbloqueo PR #99**: bypass temporal Repository admin en el ruleset + squash-merge → `main` recibió UN solo commit firmado por GitHub; bypass removido inmediatamente después.
-7. **Clave dedicada para agentes**: ED25519 SIN passphrase (`~/.ssh/id_ed25519_projectERP-agents`) generada, registrada como Signing Key en GitHub, cableada a repo config local.
-8. **E2E exitoso**: commit `bb695bb` creado por agente → `verified=true reason=valid`, sin passphrase. Hito central de la Vía 2.
-9. **PR #100** (post-mortem doc) mergeado por squash; ramas muertas eliminadas (`feature/ai-setup`, `fix/ci-signing-clean`, `docs/ci-signing-postmortem`).
-10. **Estado final**: TBD intacto (nada directo a `main`), ruleset activo sin bypass, firma de agentes operativa, chores de limpieza (ROLLOUT_DATE, app-token, git-commit-signer, commit-all -S) commiteados vía PR `chore/ci-cleanup`.
+1. **F1–F5 del change**: 22/22 tasks — firma local SSH ed25519 → job CI `verify-signatures` → validación
+   `JOB_VALIDATED=true` → GitHub App (ID 4688914) → ruleset "Pre-Merge Governance Gate" activo en `main`.
+2. **Caos de rebase**: reconstrucción de historia dejó `feature/ai-setup` con historias NO relacionadas a `main`
+   (merge-base vacío, raíces `6799fe4` vs `1595f3c`) y ~113 commits zombie side-lineage sin firma.
+3. **Job `verify-signatures`**: bug de JSON path (`.verification` vs `.commit.verification`), luego falso verde
+   detectado — el check custom no replicaba la verificación nativa `required_signatures` que evalúa TODOS los commits
+   del PR, no solo HEAD.
+4. **Tres fixes al job**: heredoc para `$GITHUB_OUTPUT` multilínea, guardia grandfathering faltante en path anti-stale,
+   selector jq tolerante a ambos schemas.
+5. **Action inexistente** `peter-evans/git-commit-signer` (HTTP 404) en `repo-discovery` → fallo en "Set up job" →
+   cascada SKIP de ~24 jobs de calidad.
+6. **Desbloqueo PR #99**: bypass temporal Repository admin en el ruleset + squash-merge → `main` recibió UN solo commit
+   firmado por GitHub; bypass removido inmediatamente después.
+7. **Clave dedicada para agentes**: ED25519 SIN passphrase (`~/.ssh/id_ed25519_projectERP-agents`) generada, registrada
+   como Signing Key en GitHub, cableada a repo config local.
+8. **E2E exitoso**: commit `bb695bb` creado por agente → `verified=true reason=valid`, sin passphrase. Hito central de
+   la Vía 2.
+9. **PR #100** (post-mortem doc) mergeado por squash; ramas muertas eliminadas (`feature/ai-setup`,
+   `fix/ci-signing-clean`, `docs/ci-signing-postmortem`).
+10. **Estado final**: TBD intacto (nada directo a `main`), ruleset activo sin bypass, firma de agentes operativa, chores
+    de limpieza (ROLLOUT_DATE, app-token, git-commit-signer, commit-all -S) commiteados vía PR `chore/ci-cleanup`.
 
 ### Lecciones meta
 
-- **Verificar actions antes de usarlas**: `gh api repos/<owner>/<repo>/actions/workflows/<slug>` — las referencias rotas cascanean SKIP a todo el pipeline y son difíciles de rastrear.
-- **CI verde ≠ mergeable**: `required_signatures` evalúa todos los commits del PR; un check custom puede dar `JOB_VALIDATED` mientras `mergeStateStatus` sigue `BLOCKED`.
-- **Enforcement en el destino, feedback en el tránsito**: el ruleset protege `main` (verdadero enforcement); el job CI da visibilidad en el PR (feedback temprano). Los dos capas son complementarios.
-- **Claves de automatización sin passphrase**: estándar industria (mismo patrón que `APP_PRIVATE_KEY` de GitHub Apps); passphrase solo para claves humanas en terminales interactivas.
+- **Verificar actions antes de usarlas**: `gh api repos/<owner>/<repo>/actions/workflows/<slug>` — las referencias rotas
+  cascanean SKIP a todo el pipeline y son difíciles de rastrear.
+- **CI verde ≠ mergeable**: `required_signatures` evalúa todos los commits del PR; un check custom puede dar
+  `JOB_VALIDATED` mientras `mergeStateStatus` sigue `BLOCKED`.
+- **Enforcement en el destino, feedback en el tránsito**: el ruleset protege `main` (verdadero enforcement); el job CI
+  da visibilidad en el PR (feedback temprano). Los dos capas son complementarios.
+- **Claves de automatización sin passphrase**: estándar industria (mismo patrón que `APP_PRIVATE_KEY` de GitHub Apps);
+  passphrase solo para claves humanas en terminales interactivas.
 - **TBD significa TODO por PR**: incluso docs y chores — nunca push directo a `main`.
 
 ---
 
 ## 🔧 Post-Implementation: CI Incremental (PR #101)
 
-Tras el merge del PR #100, se ejecutó una limpieza adicional vía **PR #101 (`chore/ci-cleanup`)** para habilitar CI incremental durante desarrollo activo:
+Tras el merge del PR #100, se ejecutó una limpieza adicional vía **PR #101 (`chore/ci-cleanup`)** para habilitar CI
+incremental durante desarrollo activo:
 
-1. **Restauración de `ROLLOUT_DATE=2026-08-01`** en `verify-signatures` (el cutover one-time del PR #99 cumplió su propósito; main limpio desde entonces). _(2026-09-30: el literal fue luego externalizado a la repo variable `vars.SIGNING_ROLLOUT_DATE` con fallback inline — change `ci-governance-quality-hygiene`.)_
+1. **Restauración de `ROLLOUT_DATE=2026-08-01`** en `verify-signatures` (el cutover one-time del PR #99 cumplió su
+   propósito; main limpio desde entonces). _(2026-09-30: el literal fue luego externalizado a la repo variable
+   `vars.SIGNING_ROLLOUT_DATE` con fallback inline — change `ci-governance-quality-hygiene`.)_
 2. **Eliminación de actions huérfanas** en `repo-discovery`:
    - `actions/create-github-app-token@v1` — token no consumido.
    - `peter-evans/git-commit-signer@v4` — action inexistente (404) que rompía Set up Job.
@@ -596,8 +650,10 @@ Tras el merge del PR #100, se ejecutó una limpieza adicional vía **PR #101 (`c
    - **Tests (4)**: unit-client, unit-server, integration, smoke
    - **Build (2)**: client-build, server-build
    - **E2E (1)**: e2e
-5. **Jobs que SÍ corren**: `repo-discovery`, `verify-signatures`, `zombie-workflow-guard`, `ci-complete` (se skipea solo al no tener deps).
-6. **Fix crítico de indentación YAML**: `client-depcheck` perdido al nivel raíz → restaurado bajo `jobs:` (error detectado por js-yaml pre-commit, no por GitHub Actions).
+5. **Jobs que SÍ corren**: `repo-discovery`, `verify-signatures`, `zombie-workflow-guard`, `ci-complete` (se skipea solo
+   al no tener deps).
+6. **Fix crítico de indentación YAML**: `client-depcheck` perdido al nivel raíz → restaurado bajo `jobs:` (error
+   detectado por js-yaml pre-commit, no por GitHub Actions).
 7. **PR #101 mergeado**: CI incremental operativo — solo firma y detección de cambios corren en cada push.
 
 ---
@@ -616,7 +672,7 @@ Tras el merge del PR #100, se ejecutó una limpieza adicional vía **PR #101 (`c
 
 Cada key representa un **actor diferente** que firma commits bajo la misma cuenta GitHub:
 
-```
+```text
               ┌──────────────────────────────┐
               │   Cuenta GitHub              │
               │   (DevJohanAdrian)           │
@@ -639,7 +695,7 @@ Cada key representa un **actor diferente** que firma commits bajo la misma cuent
 
 **No necesariamente.** `changesets/action@v2` sin `push-with-git-cli` usa **modo API por defecto**:
 
-```
+```text
 changesets/action@v2 (push-with-git-cli: false, default)
   → push via GitHub REST API
   → GitHub firma el commit con SU clave GPG (web-flow)
@@ -650,7 +706,8 @@ changesets/action@v2 (push-with-git-cli: false, default)
   NUNCA se ejecuta porque changesets no usa git CLI locally
 ```
 
-**Evidencia**: `release.yml` líneas 39-46 configuran SSH signing en el runner, pero changesets pusha vía API → esas líneas son dead code en el flujo default.
+**Evidencia**: `release.yml` líneas 39-46 configuran SSH signing en el runner, pero changesets pusha vía API → esas
+líneas son dead code en el flujo default.
 
 ### ¿Entonces por qué mantener la key de CI?
 
@@ -678,7 +735,9 @@ changesets/action@v2 (push-with-git-cli: false, default)
 
 ### Lección aprendida
 
-> **Los git config de firma en CI solo tienen efecto cuando se usa `git commit` localmente.** Si el workflow pusha vía API (como changesets por defecto), la config SSH es dead code. Siempre verifica el modo de push del tool que usas antes de asumir que la firma SSH se aplica.
+> **Los git config de firma en CI solo tienen efecto cuando se usa `git commit` localmente.** Si el workflow pusha vía
+> API (como changesets por defecto), la config SSH es dead code. Siempre verifica el modo de push del tool que usas
+> antes de asumir que la firma SSH se aplica.
 
 ## 📚 Referencias
 
@@ -687,25 +746,36 @@ changesets/action@v2 (push-with-git-cli: false, default)
 | OpenSpec change                      | `openspec/changes/archive/2026-08-26-ci-commit-signing/` (archivado)                                                                                                                                |
 | Corrección de mecanismo (2026-09-21) | `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/design.md` (D1–D8) — GATE 4.0 probó el mecanismo equivocado; App token opcional; spec `commit-signing-release-migration` corregida |
 | Reparación release.yml (2026-09-21)  | `openspec/changes/archive/2026-09-21-ci-release-action-v2-fix/` — pin `changesets/action@v1.9.0` (action v2 exige CLI v3; repo usa v2), token vía input `github-token`                              |
-| GitHub App docs                      | https://docs.github.com/en/apps/creating-github-apps                                                                                                                                                |
-| peter-evans/git-commit-signer        | https://github.com/peter-evans/git-commit-signer                                                                                                                                                    |
-| actions/create-github-app-token      | https://github.com/actions/create-github-app-token                                                                                                                                                  |
-| GitHub Rulesets                      | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features                                                                                                             |
-| SSH commit signing                   | https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification#ssh-commit-signature-verification                                              |
+| GitHub App docs                      | <https://docs.github.com/en/apps/creating-github-apps>                                                                                                                                              |
+| peter-evans/git-commit-signer        | <https://github.com/peter-evans/git-commit-signer>                                                                                                                                                  |
+| actions/create-github-app-token      | <https://github.com/actions/create-github-app-token>                                                                                                                                                |
+| GitHub Rulesets                      | <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features>                                                                                                           |
+| SSH commit signing                   | <https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification#ssh-commit-signature-verification>                                            |
 
 ### Actualización 2026-09-21 — corrección de alcance de este journal
 
 La sección anterior ("¿Entonces por qué mantener la key de CI?") queda matizada por dos hallazgos posteriores:
 
-1. **El GATE 4.0 probó el mecanismo equivocado** (change `ci-release-workflow-signing`, archivado en `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/`): el spike hizo `git push` con `GITHUB_TOKEN` (rechazado, correctamente) pero changesets usa la REST API — los commits de release siempre quedaron auto-firmados (web-flow) y el ruleset los acepta. La App + SSH key NO eran necesarias para `release.yml`; la config SSH era dead code (ya documentado arriba) y el propio token de la App, tal como estaba cableado (`env: GITHUB_TOKEN`), dejó de llegar al action en v2 (release note #674 exige el input `github-token`).
-2. **`release.yml` estuvo roto del 2026-08-12 al 2026-09-21** por otra vía: el pin `changesets/action@v2` exige `@changesets/cli` v3 y el monorepo usa v2 (`Changesets CLI v2 is not supported` — runs `32609462623`/`32609700337`). Reparado en `ci-release-action-v2-fix` con pin exacto `@v1.9.0` + `commitMode: github-api` + token por input.
+1. **El GATE 4.0 probó el mecanismo equivocado** (change `ci-release-workflow-signing`, archivado en
+   `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/`): el spike hizo `git push` con `GITHUB_TOKEN`
+   (rechazado, correctamente) pero changesets usa la REST API — los commits de release siempre quedaron auto-firmados
+   (web-flow) y el ruleset los acepta. La App + SSH key NO eran necesarias para `release.yml`; la config SSH era dead
+   code (ya documentado arriba) y el propio token de la App, tal como estaba cableado (`env: GITHUB_TOKEN`), dejó de
+   llegar al action en v2 (release note #674 exige el input `github-token`).
+2. **`release.yml` estuvo roto del 2026-08-12 al 2026-09-21** por otra vía: el pin `changesets/action@v2` exige
+   `@changesets/cli` v3 y el monorepo usa v2 (`Changesets CLI v2 is not supported` — runs `32609462623`/`32609700337`).
+   Reparado en `ci-release-action-v2-fix` con pin exacto `@v1.9.0` + `commitMode: github-api` + token por input.
 
-La matriz de decisión de arriba sigue siendo correcta; la fila "Commits manuales en workflow → ✅ Sí / App SSH key" requiere además que la firma ocurra en el runner con la clave PRIVADA en ssh-agent (con solo la pública, non-functional — ver D6/D9).
+La matriz de decisión de arriba sigue siendo correcta; la fila "Commits manuales en workflow → ✅ Sí / App SSH key"
+requiere además que la firma ocurra en el runner con la clave PRIVADA en ssh-agent (con solo la pública, non-functional
+— ver D6/D9).
 
 ---
 
 ## ➡️ Siguiente
 
-> **Has completado el journal de implementación** — este documento captura TODO lo que pasó durante `ci-commit-signing`. Úsalo como referencia cuando necesites recordar POR QUÉ se tomaron ciertas decisiones.
-
-> **Índice**: [README Avanzado](./avanzado-README.md) · **Anterior**: [05b-commit-signing.md](./05b-commit-signing.md) · **Siguiente**: [06-ci-yml-walkthrough.md](06-ci-yml-walkthrough.md)
+> **Has completado el journal de implementación** — este documento captura TODO lo que pasó durante `ci-commit-signing`.
+> Úsalo como referencia cuando necesites recordar POR QUÉ se tomaron ciertas decisiones.
+>
+> **Índice**: [README Avanzado](./avanzado-README.md) · **Anterior**: [05b-commit-signing.md](./05b-commit-signing.md) ·
+> **Siguiente**: [06-ci-yml-walkthrough.md](06-ci-yml-walkthrough.md)

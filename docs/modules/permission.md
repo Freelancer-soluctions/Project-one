@@ -3,9 +3,12 @@
 > Documentación técnica integral del módulo **Permission** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/permission/`) como el frontend (`apps/client/src/modules/permission/`).
 >
-> **Aclaración terminológica:** Este módulo gestiona **permisos laborales de empleados** (licencias, ausencias justificadas como enfermería, maternidad, paternidad, asuntos personales). NO gestiona permisos de acceso al sistema (RBAC) — esa responsabilidad recae en el modelo `permissions` (catálogo) y el middleware `checkRoleAuthOrPermisssion`.
+> **Aclaración terminológica:** Este módulo gestiona **permisos laborales de empleados** (licencias, ausencias
+> justificadas como enfermería, maternidad, paternidad, asuntos personales). NO gestiona permisos de acceso al sistema
+> (RBAC) — esa responsabilidad recae en el modelo `permissions` (catálogo) y el middleware `checkRoleAuthOrPermisssion`.
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -60,7 +63,9 @@
 
 ### 2.1 Propósito
 
-El módulo **Permission** gestiona las solicitudes de permisos laborales de los empleados: licencias por enfermedad, asuntos personales, maternidad, paternidad y otros motivos. Implementa un flujo de solicitud-aprobación con estados (PENDING → APPROVED/REJECTED), filtros avanzados por empleado/tipo/estado/fecha, y paginación server-side.
+El módulo **Permission** gestiona las solicitudes de permisos laborales de los empleados: licencias por enfermedad,
+asuntos personales, maternidad, paternidad y otros motivos. Implementa un flujo de solicitud-aprobación con estados
+(PENDING → APPROVED/REJECTED), filtros avanzados por empleado/tipo/estado/fecha, y paginación server-side.
 
 Funcionalidades principales:
 
@@ -291,7 +296,8 @@ flowchart TB
 | PATCH  | `/:id` | `verifyToken` → `checkRoleAuthOrPermisssion({ADMIN,MANAGER,USER}, [canEditPermission])` → `validatePathParam` → `validateSchema(permissionUpdateSchema)` | `patchPermissionById`  |
 | DELETE | `/:id` | `verifyToken` → `checkRoleAuthOrPermisssion({ADMIN,MANAGER,USER}, [canDeletePermission])` → `validatePathParam`                                          | `deletePermissionById` |
 
-> **Nota:** `verifyToken` se aplica globalmente via `router.use(verifyToken)`. Todos los endpoints requieren autenticación. `checkRoleAuthOrPermisssion` permite ADMIN sin permiso específico.
+> **Nota:** `verifyToken` se aplica globalmente via `router.use(verifyToken)`. Todos los endpoints requieren
+> autenticación. `checkRoleAuthOrPermisssion` permite ADMIN sin permiso específico.
 
 ### 7.3 Controladores (Funciones Exportadas)
 
@@ -302,7 +308,8 @@ flowchart TB
 | `patchPermissionById`  | `(req, res) → Promise<void>` <br/>Lee `req.params.id` + `req.body` | Pasa id + body al servicio (**BUG: userId no se pasa**), responde con permiso actualizado. | `200`       |
 | `deletePermissionById` | `(req, res) → Promise<void>` <br/>Lee `req.params.id`              | Pasa id al servicio, responde con mensaje + permiso eliminado.                             | `200`       |
 
-> **Patrón:** Todas las funciones usan `handleCatchErrorAsync` (decorador que captura errores y los delega a la capa central de errores) y `globalResponse` (formateador estándar de respuesta JSON).
+> **Patrón:** Todas las funciones usan `handleCatchErrorAsync` (decorador que captura errores y los delega a la capa
+> central de errores) y `globalResponse` (formateador estándar de respuesta JSON).
 
 ### 7.4 Servicios (Lógica de Negocio)
 
@@ -313,7 +320,8 @@ flowchart TB
 | `updatePermissionById` | `(id, data, userId) → Promise<permission>` | 1) Mapea `employeeId: Number(data.employeeId)`. 2) Convierte fechas. 3) Setea `updatedOn: new Date()`, `updatedBy: userId`. 4) Delega al DAO. **BUG: controller no pasa userId.**                           |
 | `deletePermissionById` | `(id) → Promise<permission>`               | Convierte `id` a `Number(id)`, delega al DAO.                                                                                                                                                               |
 
-> **Bug crítico:** `patchPermissionById` en controller llama `patchPermissionByIdService(id, req.body)` con solo 2 argumentos, pero `updatePermissionById(id, data, userId)` requiere 3. `updatedBy` siempre es `undefined`.
+> **Bug crítico:** `patchPermissionById` en controller llama `patchPermissionByIdService(id, req.body)` con solo 2
+> argumentos, pero `updatePermissionById(id, data, userId)` requiere 3. `updatedBy` siempre es `undefined`.
 
 ### 7.5 DAO (Acceso a Datos)
 
@@ -327,9 +335,11 @@ flowchart TB
 
 > **Notas importantes sobre DAO:**
 >
-> - `getAllPermissions` usa raw SQL para obtener `employeeName`, `userPermissionCreatedName`, `userPermissionUpdatedName` via JOINs.
+> - `getAllPermissions` usa raw SQL para obtener `employeeName`, `userPermissionCreatedName`,
+>   `userPermissionUpdatedName` via JOINs.
 > - El count se hace por separado con Prisma ORM (no raw) — los filtros están duplicados en dos formatos distintos.
-> - Los filtros `startDate`/`endDate` del DAO se aplican sobre `createdOn` (no sobre el rango de fechas del permiso). Los nombres de filtros en el schema son `fromDate`/`toDate`.
+> - Los filtros `startDate`/`endDate` del DAO se aplican sobre `createdOn` (no sobre el rango de fechas del permiso).
+>   Los nombres de filtros en el schema son `fromDate`/`toDate`.
 > - `status` y `type` se filtran con `ILIKE` (pattern matching) a pesar de ser enum values — debería ser exact match.
 
 ### 7.6 Utilidades Compartidas (Server)
@@ -446,7 +456,8 @@ import { axiosPrivateBaseQuery } from '@/config/axios';
 | `updatePermissionById` | PATCH  | `/permission/:id` | invalidates: `['Permission']` | `useUpdatePermissionByIdMutation`                            |
 | `deletePermissionById` | DELETE | `/permission/:id` | invalidates: `['Permission']` | `useDeletePermissionByIdMutation`                            |
 
-> **Estrategia:** `keepUnusedDataFor: 300` (5 min). Todas las mutaciones invalidan el tag `Permission` para re-fetch automático. `getAllPermissions` es lazy (se dispara manualmente via useEffect en Permission.jsx).
+> **Estrategia:** `keepUnusedDataFor: 300` (5 min). Todas las mutaciones invalidan el tag `Permission` para re-fetch
+> automático. `getAllPermissions` es lazy (se dispara manualmente via useEffect en Permission.jsx).
 
 ### 8.5 Utilidades del Cliente
 
@@ -643,7 +654,10 @@ erDiagram
 | `createdBy`  | `Int`              | FK → `users.id`, `@db.Integer`       | Usuario que creó el permiso.                                                                |
 | `updatedBy`  | `Int?`             | FK → `users.id`, `@db.Integer`, NULL | Usuario que actualizó el permiso.                                                           |
 
-> **Campos faltantes en Prisma model:** El DAO intenta escribir `reason`, `comments`, `fromDate`, `toDate` — pero estos campos NO EXISTEN en el modelo Prisma. La columna `reason` y `comments` están en los Joi schemas y en el client Zod schema, pero no en la DB. El DAO mapea `startDate → fromDate` y `endDate → toDate`, nombres que tampoco existen en el modelo. Ver §18 R-001, R-002.
+> **Campos faltantes en Prisma model:** El DAO intenta escribir `reason`, `comments`, `fromDate`, `toDate` — pero estos
+> campos NO EXISTEN en el modelo Prisma. La columna `reason` y `comments` están en los Joi schemas y en el client Zod
+> schema, pero no en la DB. El DAO mapea `startDate → fromDate` y `endDate → toDate`, nombres que tampoco existen en el
+> modelo. Ver §18 R-001, R-002.
 
 ### 10.3 Tabla `employees` (campos relevantes)
 
@@ -767,7 +781,8 @@ erDiagram
 }
 ```
 
-> **Nota:** Los campos `reason` y `comments` del request se ignoran silenciosamente si Prisma no los reconoce, o causan error si el campo no existe. Ver §18 R-001.
+> **Nota:** Los campos `reason` y `comments` del request se ignoran silenciosamente si Prisma no los reconoce, o causan
+> error si el campo no existe. Ver §18 R-001.
 
 **Errores:** `400` (validación Joi), `401`, `403`, `500` (DB / FK constraint).
 
@@ -965,7 +980,8 @@ export const PermissionSchema = z
 | `approvedBy` | `number().integer().optional()`                     | ❌ No en schema                          | ❌ **NO EXISTE**                   | Joi lo acepta pero no hay columna en DB. Comentario en Prisma: "// agregar un approvedBy". |
 | `approvedAt` | `date().iso().optional()`                           | ❌ No en schema                          | ❌ **NO EXISTE**                   | Joi lo acepta pero no hay columna en DB.                                                   |
 
-> **Ver §18 R-001, R-002:** Los campos `reason` y `comments` existen en Joi/Zod pero NO en el modelo Prisma. Los writes fallarán en runtime.
+> **Ver §18 R-001, R-002:** Los campos `reason` y `comments` existen en Joi/Zod pero NO en el modelo Prisma. Los writes
+> fallarán en runtime.
 
 ---
 
@@ -973,7 +989,8 @@ export const PermissionSchema = z
 
 ### 13.1 Autenticación
 
-- **Mecanismo:** Todos los endpoints requieren JWT en header `Authorization: Bearer <token>`. El middleware `verifyToken` se aplica globalmente via `router.use(verifyToken)`.
+- **Mecanismo:** Todos los endpoints requieren JWT en header `Authorization: Bearer <token>`. El middleware
+  `verifyToken` se aplica globalmente via `router.use(verifyToken)`.
 - **Token:** Generado por `createToken({ id, rol })` en módulo Auth. Almacenado en `sessionStorage` del client.
 
 ### 13.2 Autorización (RBAC)
@@ -983,7 +1000,8 @@ export const PermissionSchema = z
   1. Si el rol es `ADMIN` → bypass (acceso total).
   2. Si el rol está en `allowedRoles` → pasa al paso 3.
   3. Si hay permisos requeridos, verifica que el usuario tenga al menos uno (`permissions.some(p => rolePermissions.includes(p))`).
-- **Permisos del módulo:** `canViewPermission`, `canCreatePermission`, `canEditPermission`, `canDeletePermission` (definidos en `PERMISSIONCODES`).
+- **Permisos del módulo:** `canViewPermission`, `canCreatePermission`, `canEditPermission`, `canDeletePermission`
+  (definidos en `PERMISSIONCODES`).
 - **Roles permitidos:** ADMIN, MANAGER, USER en todos los endpoints.
 
 ### 13.3 Rate Limiting
@@ -992,7 +1010,8 @@ export const PermissionSchema = z
 | -------- | ------------ | ---------------------------------------------------- |
 | Todos    | Ninguno      | ⚠️ No hay rate limiting específico para este módulo. |
 
-> **Gap:** A diferencia de auth (que tiene rate limiters por endpoint), el módulo permission no tiene protección contra brute force o abuso de API. Ver §18 R-006.
+> **Gap:** A diferencia de auth (que tiene rate limiters por endpoint), el módulo permission no tiene protección contra
+> brute force o abuso de API. Ver §18 R-006.
 
 ### 13.4 OWASP Top 10 — Checklist Rápido
 
@@ -1056,7 +1075,14 @@ export const PermissionSchema = z
 
 ### 15.2 Internacionalización (i18n)
 
-- **Client:** `react-i18next` con `useTranslation()`. Claves usadas: `permission`, `employee`, `type`, `start_date`, `end_date`, `reason`, `status`, `comments`, `created_by`, `updated_by`, `created_on`, `updated_on`, `add_permission`, `edit_permission`, `add_permission_message`, `edit_permission_message`, `permission_type.SICK`, `permission_type.PERSONAL`, `permission_type.MATERNITY`, `permission_type.PATERNITY`, `permission_type.OTHER`, `status.PENDING`, `status.APPROVED`, `status.REJECTED`, `select_employee_placeholder`, `select_permission_type_placeholder`, `select_status_placeholder`, `pick_date`, `search`, `add`, `clear`, `save`, `update`, `delete`, `cancel`, `add_record`, `update_record`, `added_successfully`, `updated_successfully`, `deleted_successfully`, `error`, `operation_failed`, `delete_record`, `request_delete_record`, `delete_failed`.
+- **Client:** `react-i18next` con `useTranslation()`. Claves usadas: `permission`, `employee`, `type`, `start_date`,
+  `end_date`, `reason`, `status`, `comments`, `created_by`, `updated_by`, `created_on`, `updated_on`, `add_permission`,
+  `edit_permission`, `add_permission_message`, `edit_permission_message`, `permission_type.SICK`,
+  `permission_type.PERSONAL`, `permission_type.MATERNITY`, `permission_type.PATERNITY`, `permission_type.OTHER`,
+  `status.PENDING`, `status.APPROVED`, `status.REJECTED`, `select_employee_placeholder`,
+  `select_permission_type_placeholder`, `select_status_placeholder`, `pick_date`, `search`, `add`, `clear`, `save`,
+  `update`, `delete`, `cancel`, `add_record`, `update_record`, `added_successfully`, `updated_successfully`,
+  `deleted_successfully`, `error`, `operation_failed`, `delete_record`, `request_delete_record`, `delete_failed`.
 - **Zod:** Mensajes localizados vía `getZodMessage('zod.permission.<campo>.<reason>')`.
 
 ### 15.3 Cross-Module Dependencies
@@ -1067,8 +1093,10 @@ export const PermissionSchema = z
 
 ### 15.4 Flujo de Aprobación (Estado Actual vs. Diseñado)
 
-- **Estado actual:** Cualquier usuario con `canEditPermission` puede cambiar el status a APPROVED/REJECTED directamente en el diálogo de edición. No hay flujo de aprobación separado ni notificaciones.
-- **Diseño implícito:** El campo `approvedBy` en Joi schema y el comentario Prisma "// agregar un approvedBy" sugieren que se planeó un flujo de aprobación con auditoría de quién aprobó, pero nunca se implementó.
+- **Estado actual:** Cualquier usuario con `canEditPermission` puede cambiar el status a APPROVED/REJECTED directamente
+  en el diálogo de edición. No hay flujo de aprobación separado ni notificaciones.
+- **Diseño implícito:** El campo `approvedBy` en Joi schema y el comentario Prisma "// agregar un approvedBy" sugieren
+  que se planeó un flujo de aprobación con auditoría de quién aprobó, pero nunca se implementó.
 
 ---
 
@@ -1193,8 +1221,10 @@ mindmap
 
 ### 20.1 Referencias
 
-- **Estándares:** arc42 (https://arc42.org), C4 Model (https://c4model.com), IEEE 1016-2009.
-- **Stack:** Express (https://expressjs.com), Prisma (https://www.prisma.io), Joi (https://joi.dev), Zod (https://zod.dev), React (https://react.dev), Redux Toolkit (https://redux-toolkit.js.org), date-fns (https://date-fns.org), shadcn/ui (https://ui.shadcn.com).
+- **Estándares:** arc42 (<https://arc42.org>), C4 Model (<https://c4model.com>), IEEE 1016-2009.
+- **Stack:** Express (<https://expressjs.com>), Prisma (<https://www.prisma.io>), Joi (<https://joi.dev>), Zod
+  (<https://zod.dev>), React (<https://react.dev>), Redux Toolkit (<https://redux-toolkit.js.org>), date-fns
+  (<https://date-fns.org>), shadcn/ui (<https://ui.shadcn.com>).
 - **Internos del repo:** `apps/server/AGENTS.md`, `apps/client/AGENTS.md`, `docs/modules/auth.md` (template de referencia).
 
 ### 20.2 Comandos Comunes
@@ -1266,4 +1296,6 @@ apps/client/src/modules/permission/
 
 ---
 
-> **Mantenimiento de este documento:** Cualquier cambio en rutas, schemas, middleware de autorización, modelo de datos Prisma o componentes React debe reflejarse en este archivo en el mismo PR. Use Conventional Commits y referencie el módulo (`feat(permission): ...`, `fix(permission): ...`).
+> **Mantenimiento de este documento:** Cualquier cambio en rutas, schemas, middleware de autorización, modelo de datos
+> Prisma o componentes React debe reflejarse en este archivo en el mismo PR. Use Conventional Commits y referencie el
+> módulo (`feat(permission): ...`, `fix(permission): ...`).

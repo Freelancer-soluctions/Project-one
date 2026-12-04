@@ -140,7 +140,8 @@ Model ID format: `provider/model-name` (e.g., `anthropic/claude-sonnet-4-6`, `op
 }
 ```
 
-> **Inheritance:** Tools not listed in agent `permission` inherit from global defaults (root-level `permission` block). Agent values are deep-merged with global defaults.
+> **Inheritance:** Tools not listed in agent `permission` inherit from global defaults (root-level `permission` block).
+> Agent values are deep-merged with global defaults.
 
 ### 3.2 Steps Behavior
 
@@ -174,7 +175,8 @@ Model ID format: `provider/model-name` (e.g., `anthropic/claude-sonnet-4-6`, `op
 | `permission.skill`         | Load skills         | `allow`/`deny`/`ask`                                      |
 | `permission.task`          | Subagent delegation | glob object                                               |
 
-> **Note:** `tools` (boolean) is deprecated. Use `permission` (allow/deny/ask) instead. OpenCode uses default-allow: all tools implicitly allowed unless explicitly denied.
+> **Note:** `tools` (boolean) is deprecated. Use `permission` (allow/deny/ask) instead. OpenCode uses default-allow: all
+> tools implicitly allowed unless explicitly denied.
 
 ### 3.5 Example: Orchestrator + Subagents (overrides only)
 
@@ -267,7 +269,8 @@ Flow:
 4. Summarize results
 ```
 
-> **Note:** File extension determines directory. Our project uses `.opencode/command/` (singular). Official docs reference `.opencode/commands/` (plural). Verify which your OpenCode version expects.
+> **Note:** File extension determines directory. Our project uses `.opencode/command/` (singular). Official docs
+> reference `.opencode/commands/` (plural). Verify which your OpenCode version expects.
 
 ### 4.3 Built-in Commands
 
@@ -308,7 +311,7 @@ OpenCode loads skills from these directories (recursive, hierarchical):
 
 ### 5.2 Skill Structure
 
-```
+```text
 .opencode/skills/my-skill/
 ├── SKILL.md       # Required: skill instructions (YAML frontmatter optional)
 ├── scripts/       # Optional: helper scripts
@@ -327,7 +330,7 @@ OpenCode loads skills from these directories (recursive, hierarchical):
 
 Load via `/skill` command in conversation:
 
-```
+```text
 /skill grill-me
 /skill caveman
 /skill nodejs-backend-patterns
@@ -343,7 +346,8 @@ Use `find-skills` skill to discover, then install from GitHub:
 
 ### 5.6 Auto-Invoke
 
-Skills can be auto-triggered when detecting specific developer actions (configured in `AGENTS.md` auto-invoke tables). Example: loading `owasp-security-check` when auditing security pre-merge.
+Skills can be auto-triggered when detecting specific developer actions (configured in `AGENTS.md` auto-invoke tables).
+Example: loading `owasp-security-check` when auditing security pre-merge.
 
 ---
 
@@ -440,7 +444,7 @@ Apply to all agents unless overridden at agent level:
 
 ### 8.3 Permission Events (Go internals)
 
-```
+```text
 Pending → Approved (user granted)
 Pending → Denied (user rejected)
 Any → Auto (session has auto-approval)
@@ -476,7 +480,8 @@ Any → Auto (session has auto-approval)
 
 ## 11. GitHub CLI (gh)
 
-GitHub CLI (`gh`) provides GitHub API access from the terminal. Run directly by the principal for gists, issues, PRs, and repo operations.
+GitHub CLI (`gh`) provides GitHub API access from the terminal. Run directly by the principal for gists, issues, PRs,
+and repo operations.
 
 ### 11.1 Installation
 
@@ -522,5 +527,6 @@ gh repo view
 
 The principal runs `gh` via bash. `~/bin/gh` wrapper makes it available in non-interactive bash shells.
 
-> **Reference:** [github.com/anomalyco/opencode](https://github.com/anomalyco/opencode) — Official docs, agents.mdx, config.mdx, commands.mdx, skills.mdx  
+> **Reference:** [github.com/anomalyco/opencode](https://github.com/anomalyco/opencode) — Official docs, agents.mdx,
+> config.mdx, commands.mdx, skills.mdx  
 > **Generated:** May 18, 2026 — from project-one codebase analysis + Context7 documentation queries

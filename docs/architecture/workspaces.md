@@ -23,7 +23,9 @@
 
 ## 1. ¿Qué son los npm workspaces?
 
-**npm workspaces** es una funcionalidad nativa de npm (desde v7, estable en v8+) que permite gestionar múltiples paquetes dentro de un único repositorio (monorepo) usando **un solo lockfile** (`package-lock.json` en la raíz) y una única instalación de dependencias.
+**npm workspaces** es una funcionalidad nativa de npm (desde v7, estable en v8+) que permite gestionar múltiples
+paquetes dentro de un único repositorio (monorepo) usando **un solo lockfile** (`package-lock.json` en la raíz) y una
+única instalación de dependencias.
 
 ### Modelo de un solo lockfile
 
@@ -33,11 +35,14 @@
 
 ### Hoisting automático
 
-npm "hoistea" (eleva) las dependencias compartidas al `node_modules` de la raíz. Las dependencias exclusivas de un workspace permanecen en su propio `node_modules`.
+npm "hoistea" (eleva) las dependencias compartidas al `node_modules` de la raíz. Las dependencias exclusivas de un
+workspace permanecen en su propio `node_modules`.
 
 ### Protocolo de dependencias entre workspaces
 
-> **Crítico:** **npm NO soporta el protocolo `workspace:*`** — ese protocolo es exclusivo de **pnpm** y **Yarn**. En npm workspaces nativos, las dependencias entre workspaces se declaran con el protocolo **`file:`** o rutas relativas, por ejemplo:
+> **Crítico:** **npm NO soporta el protocolo `workspace:*`** — ese protocolo es exclusivo de **pnpm** y **Yarn**. En npm
+> workspaces nativos, las dependencias entre workspaces se declaran con el protocolo **`file:`** o rutas relativas, por
+> ejemplo:
 >
 > ```json
 > "@project-one/client": "file:../client"
@@ -57,7 +62,8 @@ npm "hoistea" (eleva) las dependencias compartidas al `node_modules` de la raíz
 
 ## 2. ¿Por qué usamos workspaces?
 
-Project One adopta npm workspaces por las siguientes razones, alineadas con la estructura del monorepo (`apps/client`, `apps/server`, `e2e`):
+Project One adopta npm workspaces por las siguientes razones, alineadas con la estructura del monorepo (`apps/client`,
+`apps/server`, `e2e`):
 
 | Beneficio                                     | Cómo se aplica en Project One                                                                                                                      |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,7 +106,8 @@ Project One adopta npm workspaces por las siguientes razones, alineadas con la e
 
 **Observaciones clave:**
 
-- `"workspaces": ["apps/*", "e2e"]` usa un **glob** (`apps/*`) para `client` y `server`, más una entrada explícita `e2e` (ubicada en la raíz, no en `apps/e2e`).
+- `"workspaces": ["apps/*", "e2e"]` usa un **glob** (`apps/*`) para `client` y `server`, más una entrada explícita `e2e`
+  (ubicada en la raíz, no en `apps/e2e`).
 - `"private": true` está presente — **buena práctica** para evitar `npm publish` accidental.
 - `"type": "module"` está declarado en la raíz — **ESM nativo** para el monorepo.
 - **NO hay** scripts `dev`, `dev:client`, `dev:server` en la raíz (gap UX documentado en §9).
@@ -224,11 +231,15 @@ Project One adopta npm workspaces por las siguientes razones, alineadas con la e
 
 Cuando ejecutas `npm install` en la raíz:
 
-1. **Resolución unificada**: npm resuelve **todas** las dependencias de **todos** los workspaces en una sola pasada, produciendo un único `package-lock.json` en la raíz.
-2. **Hoisting a la raíz**: Las dependencias que comparten **la misma versión** entre dos o más workspaces se "hoistean" (copian/enlazan) al `node_modules` de la **raíz** del monorepo.
-3. **Dependencias exclusivas**: Las dependencias que solo usa un workspace (o que tienen versiones conflictivas) se quedan en `apps/<workspace>/node_modules/`.
+1. **Resolución unificada**: npm resuelve **todas** las dependencias de **todos** los workspaces en una sola pasada,
+   produciendo un único `package-lock.json` en la raíz.
+2. **Hoisting a la raíz**: Las dependencias que comparten **la misma versión** entre dos o más workspaces se "hoistean"
+   (copian/enlazan) al `node_modules` de la **raíz** del monorepo.
+3. **Dependencias exclusivas**: Las dependencias que solo usa un workspace (o que tienen versiones conflictivas) se
+   quedan en `apps/<workspace>/node_modules/`.
 4. **Estructura resultante**:
-   ```
+
+   ```text
    project-one/
    ├── node_modules/           # ← Dependencias hoisteadas (compartidas)
    │   ├── typescript/
@@ -254,15 +265,21 @@ Cuando ejecutas `npm install` en la raíz:
 
 ### Riesgo: **Phantom dependencies** (dependencias fantasma)
 
-Como npm **no aísla estrictamente** `node_modules` por workspace (a diferencia de pnpm), un workspace puede `require`/`import` un paquete que **no declara en su propio `package.json`** pero que está hoisteado en la raíz porque otro workspace lo usa.
+Como npm **no aísla estrictamente** `node_modules` por workspace (a diferencia de pnpm), un workspace puede
+`require`/`import` un paquete que **no declara en su propio `package.json`** pero que está hoisteado en la raíz porque
+otro workspace lo usa.
 
-> **Ejemplo**: `apps/server` usa `zod`. `apps/client` **no** declara `zod` en su `package.json`. Como `zod` está hoisteado en la raíz, `import { z } from 'zod'` en `client` **funciona en dev** pero **falla en CI/producción** si el hoisting cambia.
+> **Ejemplo**: `apps/server` usa `zod`. `apps/client` **no** declara `zod` en su `package.json`. Como `zod` está
+> hoisteado en la raíz, `import { z } from 'zod'` en `client` **funciona en dev** pero **falla en CI/producción** si el
+> hoisting cambia.
 
-**Mitigación:** Declarar **todas** las dependencias directas en el `package.json` del workspace que las usa. No confiar en el hoisting implícito.
+**Mitigación:** Declarar **todas** las dependencias directas en el `package.json` del workspace que las usa. No confiar
+en el hoisting implícito.
 
 ### Gap: Ausencia de `.npmrc` en la raíz
 
-Sin `.npmrc`, el hoisting usa **comportamiento por defecto** de npm (sin `legacy-peer-deps`, sin `save-exact`, sin preferencias de hoisting). Ver §9 y §10.
+Sin `.npmrc`, el hoisting usa **comportamiento por defecto** de npm (sin `legacy-peer-deps`, sin `save-exact`, sin
+preferencias de hoisting). Ver §9 y §10.
 
 ---
 
@@ -309,7 +326,8 @@ Sin `.npmrc`, el hoisting usa **comportamiento por defecto** de npm (sin `legacy
 | `--if-present`              | No falla si el workspace no tiene el script          | `npm run test:unit --workspaces --if-present` |
 | `--ignore-scripts`          | Salta scripts `prepare`, `preinstall`, etc.          | `npm ci --ignore-scripts`                     |
 
-> **Nota:** Los scripts de la raíz **ya usan** estos flags correctamente (ver §3.1). La excepción es `npm run build` en la raíz, que **no usa `--workspaces`** y en su lugar orquesta manualmente — ver gap en §9.
+> **Nota:** Los scripts de la raíz **ya usan** estos flags correctamente (ver §3.1). La excepción es `npm run build` en
+> la raíz, que **no usa `--workspaces`** y en su lugar orquesta manualmente — ver gap en §9.
 
 ---
 
@@ -336,7 +354,8 @@ cd apps/e2e && npm install
 cd apps/client && npm install
 ```
 
-> **Hecho real en este repo:** `e2e/package-lock.json` existe (2.3 KB) — **evidencia de que alguien corrió `npm install` dentro de `e2e/`**. Ver §9 Gap Crítico #1.
+> **Hecho real en este repo:** `e2e/package-lock.json` existe (2.3 KB) — **evidencia de que alguien corrió `npm install`
+> dentro de `e2e/`**. Ver §9 Gap Crítico #1.
 
 ### Flujo correcto para CI
 
@@ -365,7 +384,8 @@ Cuando un módulo en `apps/client/src/App.tsx` hace `import { z } from 'zod'`:
 
 ### `devDependencies` compartidas en la raíz
 
-Herramientas de desarrollo (TypeScript, ESLint, Prettier, Vitest, Playwright, Husky, lint-staged) se instalan **una vez** en la raíz y están disponibles en todos los workspaces vía hoisting.
+Herramientas de desarrollo (TypeScript, ESLint, Prettier, Vitest, Playwright, Husky, lint-staged) se instalan **una
+vez** en la raíz y están disponibles en todos los workspaces vía hoisting.
 
 | Herramienta        | Declarada en                                           | Disponible en                               |
 | ------------------ | ------------------------------------------------------ | ------------------------------------------- |
@@ -377,8 +397,10 @@ Herramientas de desarrollo (TypeScript, ESLint, Prettier, Vitest, Playwright, Hu
 
 ### Diferencia clave vs pnpm
 
-- **pnpm**: `node_modules` tiene **hard links** al store global + symlinks estrictos por workspace. **Imposible** acceder a dep de otro workspace sin declararla.
-- **npm**: `node_modules` es plano en la raíz. **Posible** acceder a dep de otro workspace sin declararla (phantom dep). **Responsabilidad del desarrollador** declarar todo.
+- **pnpm**: `node_modules` tiene **hard links** al store global + symlinks estrictos por workspace. **Imposible**
+  acceder a dep de otro workspace sin declararla.
+- **npm**: `node_modules` es plano en la raíz. **Posible** acceder a dep de otro workspace sin declararla (phantom dep).
+  **Responsabilidad del desarrollador** declarar todo.
 
 ---
 
@@ -403,7 +425,9 @@ Para que un workspace dependa de otro **sin publicar a npm**, se usa `file:` con
 
 ### Estado actual en Project One
 
-**NO hay dependencias `file:` declaradas.** El workspace `e2e` (Playwright) **testea los artefactos construidos/servidores corriendo** (puertos 3000/4000), **no importa código fuente** de `client` ni `server` directamente.
+**NO hay dependencias `file:` declaradas.** El workspace `e2e` (Playwright) **testea los artefactos
+construidos/servidores corriendo** (puertos 3000/4000), **no importa código fuente** de `client` ni `server`
+directamente.
 
 | Workspace           | Depende de                   | Mecanismo actual                                 | ¿Debería usar `file:`?                                                                   |
 | ------------------- | ---------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
@@ -444,7 +468,8 @@ Basado en la investigación (hallazgos § Crítico/Importante/Mejora opcional), 
 | 7   | **Root `package.json` sin `"private": true` explícito** (está presente, ver §3.1 — **NOTA: en este repo SÍ está**, pero se documenta como gap genérico).       | `package.json` (raíz)                                                                             | Riesgo de `npm publish` accidental si se quita.                                                 | Verificar que `"private": true` permanezca.                                                                                                                                                                                                         |
 | 8   | **Scripts raíz `build` no usan `--workspaces`** — orquesta manualmente cada workspace.                                                                         | `package.json` (raíz), script `build`                                                             | Mantenimiento manual; si se añade workspace, hay que editar script raíz.                        | ✅ **RESUELTO en change fix-workspaces-gaps:** Script `build` en raíz ya usa `"npm run build --ws --if-present"` (equivalente a `--workspaces --if-present`).                                                                                       |
 
-> **Nota sobre Gap #7**: En este repositorio **sí existe** `"private": true` en el root `package.json` (línea 16). Se incluye en la tabla como referencia del hallazgo original, pero **no aplica como gap real aquí**.
+> **Nota sobre Gap #7**: En este repositorio **sí existe** `"private": true` en el root `package.json` (línea 16). Se
+> incluye en la tabla como referencia del hallazgo original, pero **no aplica como gap real aquí**.
 
 ### 🟡 Mejora opcional
 
@@ -555,7 +580,9 @@ npm install
 }
 ```
 
-> **Nota:** Los nombres `@project-one/client` y `@project-one/server` deben coincidir con el campo `"name"` en los respectivos `package.json` (`client-react`, `server-express`). Alternativamente, usa los nombres exactos o crea un paquete `@project-one/shared` para tipos comunes.
+> **Nota:** Los nombres `@project-one/client` y `@project-one/server` deben coincidir con el campo `"name"` en los
+> respectivos `package.json` (`client-react`, `server-express`). Alternativamente, usa los nombres exactos o crea un
+> paquete `@project-one/shared` para tipos comunes.
 
 ### 10.7 Añadir `"private": true` a `e2e/package.json` (Gap #7 aplicado a e2e)
 
@@ -576,7 +603,8 @@ Añadir en `docs/architecture.md` o aquí una sección explicando:
 - Client: ESM (`"type": "module"`)
 - Server: CommonJS (sin `"type"`)
 - E2E: CommonJS (sin `"type"`)
-- Estrategia de interop: `.js` en server usa `require`, client usa `import`. Si server migra a ESM, renombrar a `.mjs` o añadir `"type": "module"`.
+- Estrategia de interop: `.js` en server usa `require`, client usa `import`. Si server migra a ESM, renombrar a `.mjs` o
+  añadir `"type": "module"`.
 
 ---
 
@@ -584,7 +612,8 @@ Añadir en `docs/architecture.md` o aquí una sección explicando:
 
 ### Problema: `Error: Cannot find module 'X'` / `Module not found: Error: Can't resolve 'X'`
 
-**Causa:** **Phantom dependency** — el módulo `X` está hoisteado en la raíz porque otro workspace lo usa, pero **este workspace no lo declara en su `package.json`**.
+**Causa:** **Phantom dependency** — el módulo `X` está hoisteado en la raíz porque otro workspace lo usa, pero **este
+workspace no lo declara en su `package.json`**.
 
 **Solución:**
 
@@ -616,7 +645,8 @@ npm install
 
 ### Problema: Dos workspaces necesitan versiones diferentes de la misma dependencia
 
-**Comportamiento npm:** Hoistea la versión **compatible** (la más alta que satisface ambos rangos) a la raíz. La versión incompatible se **anida** en el `node_modules` del workspace que la requiere.
+**Comportamiento npm:** Hoistea la versión **compatible** (la más alta que satisface ambos rangos) a la raíz. La versión
+incompatible se **anida** en el `node_modules` del workspace que la requiere.
 
 **Verificación:**
 
@@ -654,10 +684,13 @@ npm run build --workspaces --if-present
 
 1. **Alinear versiones** en los workspaces afectados (mejor).
 2. **Añadir en `.npmrc` raíz:**
+
    ```ini
    legacy-peer-deps=true
    ```
+
 3. **Usar `overrides` en root `package.json`** (npm 8.3+):
+
    ```json
    "overrides": {
      "conflicting-package": "version-compatible"
@@ -753,14 +786,14 @@ Si son carpetas distintas (no symlinks al mismo inode), son copias separadas.
 
 ## 13. Referencias
 
-- **npm Workspaces (oficial):** https://docs.npmjs.com/cli/v10/using-npm/workspaces
-- **npm install --workspaces:** https://docs.npmjs.com/cli/v10/commands/npm-install
-- **npm run-script --workspace:** https://docs.npmjs.com/cli/v10/commands/npm-run-script
-- **Node.js Module Resolution:** https://nodejs.org/api/modules.html#all-together
-- **pnpm Workspaces (contraste):** https://pnpm.io/workspaces
-- **Yarn Workspaces (contraste):** https://yarnpkg.com/features/workspaces
-- **package-lock.json format:** https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json
-- **npmrc config:** https://docs.npmjs.com/cli/v10/configuring-npm/npmrc
+- **npm Workspaces (oficial):** <https://docs.npmjs.com/cli/v10/using-npm/workspaces>
+- **npm install --workspaces:** <https://docs.npmjs.com/cli/v10/commands/npm-install>
+- **npm run-script --workspace:** <https://docs.npmjs.com/cli/v10/commands/npm-run-script>
+- **Node.js Module Resolution:** <https://nodejs.org/api/modules.html#all-together>
+- **pnpm Workspaces (contraste):** <https://pnpm.io/workspaces>
+- **Yarn Workspaces (contraste):** <https://yarnpkg.com/features/workspaces>
+- **package-lock.json format:** <https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json>
+- **npmrc config:** <https://docs.npmjs.com/cli/v10/configuring-npm/npmrc>
 
 ---
 
@@ -810,7 +843,8 @@ Si un workspace necesita scripts en el otro sistema:
 - En workspace ESM, archivos `.cjs` se ejecutan como CommonJS.
 - En workspace CJS, archivos `.mjs` se ejecutan como ESM.
 
-Ejemplo: en `apps/server` (ESM), un script legacy `prisma/seed.js` puede usar `import` (ESM) o renombrarse a `.cjs` si necesita `require`.
+Ejemplo: en `apps/server` (ESM), un script legacy `prisma/seed.js` puede usar `import` (ESM) o renombrarse a `.cjs` si
+necesita `require`.
 
 #### 4. Convención: no mezclar dentro del mismo archivo
 
@@ -832,7 +866,8 @@ grep -L '"type": "module"' e2e/package.json
 
 - Esta decisión no se modifica en el change `fix-workspaces-gaps` — se documenta la configuración pre-existente.
 - Migrar e2e a ESM requeriría un change separado (implicaría migrar configs/imports de `require` a `import`).
-- Para más contexto sobre interop ESM/CJS: [Node.js docs](https://nodejs.org/api/esm.html), [Vite docs](https://vitejs.dev/guide/features.html), [Playwright docs](https://playwright.dev/docs/test-config).
+- Para más contexto sobre interop ESM/CJS: [Node.js docs](https://nodejs.org/api/esm.html), [Vite
+  docs](https://vitejs.dev/guide/features.html), [Playwright docs](https://playwright.dev/docs/test-config).
 
 ---
 

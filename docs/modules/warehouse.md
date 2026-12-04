@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **Warehouse** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/warehouse/`) como el frontend (`apps/client/src/modules/warehouse/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -15,42 +16,37 @@
 4. [Restricciones](#4-restricciones)
 5. [Stack Tecnológico](#5-stack-tecnológico)
 6. [Arquitectura del Módulo (Overview)](#6-arquitectura-del-módulo-overview)
-7. [Vista de Building Blocks — Server](#7-vista-de-building-blocks--server)
-8. [Vista de Building Blocks — Client](#8-vista-de-building-blocks--client)
-9. [Vista de Runtime y Flujo de Datos](#9-vista-de-runtime-y-flujo-de-datos)
-10. [Modelo de Datos](#10-modelo-de-datos)
-11. [Contratos de API](#11-contratos-de-api)
-12. [Reglas de Validación y Esquemas](#12-reglas-de-validación-y-esquemas)
-13. [Seguridad y Autorización](#13-seguridad-y-autorización)
-14. [Manejo de Errores](#14-manejo-de-errores)
-15. [Conceptos Transversales (Cross-Cutting)](#15-conceptos-transversales-cross-cutting)
-16. [Requisitos de Calidad](#16-requisitos-de-calidad)
-17. [Decisiones de Diseño (ADRs)](#17-decisiones-de-diseño-adrs)
-18. [Riesgos y Deuda Técnica](#18-riesgos-y-deuda-técnica)
-19. [Glosario](#19-glosario)
-20. [Apéndices](#20-apéndices)
+7. [Building Blocks — Server](#7-building-blocks--server)
+8. [Building Blocks — Client](#8-building-blocks--client)
+9. [Modelo de Datos](#9-modelo-de-datos)
+10. [Contratos de API](#10-contratos-de-api)
+11. [Validación](#11-validación)
+12. [Seguridad](#12-seguridad)
+13. [Riesgos y Deuda Técnica](#13-riesgos-y-deuda-técnica)
+14. [Glosario](#14-glosario)
+15. [Apéndices](#15-apéndices)
 
 ---
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `warehouse` |
-| **Estado** | Released / Implementado |
-| **Versión** | `1.0.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/warehouse/` |
-| **Path Client** | `apps/client/src/modules/warehouse/` |
-| **Base URL API** | `/api/v1/warehouse` |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                         |
+| ---------------- | --------------------------------------------- |
+| **Módulo**       | `warehouse`                                   |
+| **Estado**       | Released / Implementado                       |
+| **Versión**      | `1.0.0`                                       |
+| **Owner**        | Backend Guild — Express Track                 |
+| **Path Server**  | `apps/server/src/modules/warehouse/`          |
+| **Path Client**  | `apps/client/src/modules/warehouse/`          |
+| **Base URL API** | `/api/v1/warehouse`                           |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                |
+| **Audiencia**    | Engineers, Architects, QA, Security Reviewers |
 
 ### Historial de Revisiones
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 1.0.0 | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 5 endpoints server, 5 hooks RTK Query, 3 componentes client, esquemas Joi/Zod, 1 modelo Prisma (warehouse). |
+| Versión | Fecha      | Autor    | Cambios                                                                                                                                                                                                           |
+| ------- | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 5 endpoints server, 5 hooks RTK Query, 3 componentes client, esquemas Joi/Zod, 1 modelo Prisma (warehouse). |
 
 ---
 
@@ -58,7 +54,9 @@
 
 ### 2.1 Propósito
 
-El módulo **Warehouse** gestiona los almacenes del sistema. Proporciona operaciones CRUD para registrar, consultar, actualizar y eliminar almacenes. Cada almacén mantiene stock, movimientos de inventario y un estado operativo (ACTIVE, INACTIVE, MAINTENANCE).
+El módulo **Warehouse** gestiona los almacenes del sistema. Proporciona operaciones CRUD para registrar, consultar,
+actualizar y eliminar almacenes. Cada almacén mantiene stock, movimientos de inventario y un estado operativo (ACTIVE,
+INACTIVE, MAINTENANCE).
 
 Funcionalidades principales:
 
@@ -71,7 +69,7 @@ Funcionalidades principales:
 
 ## 3. Contexto y Alcance
 
-```
+```text
 [Usuario Admin/Manager/User]
        |
 [Warehouse Module] --CRUD--> [/api/v1/warehouse]
@@ -84,11 +82,11 @@ Funcionalidades principales:
 
 ## 4. Restricciones
 
-| ID | Restricción |
-| -- | ------------------------------------------------------------ |
-| C-01 | PostgreSQL + Prisma ORM |
-| C-02 | Express.js + React + RTK Query |
-| C-03 | JWT + `verifyToken` obligatorio |
+| ID   | Restricción                                                              |
+| ---- | ------------------------------------------------------------------------ |
+| C-01 | PostgreSQL + Prisma ORM                                                  |
+| C-02 | Express.js + React + RTK Query                                           |
+| C-03 | JWT + `verifyToken` obligatorio                                          |
 | C-04 | Estado tipado por enum `warehouseStatus` (ACTIVE, INACTIVE, MAINTENANCE) |
 
 ---
@@ -101,7 +99,7 @@ Estándar: Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-f
 
 ## 6. Arquitectura del Módulo (Overview)
 
-```
+```text
 apps/server/src/modules/warehouse/
 ├── routes.js           # 5 rutas, OpenAPI inline
 ├── controller.js       # 5 handlers
@@ -122,25 +120,25 @@ apps/client/src/modules/warehouse/
 
 ### Router
 
-| Método | Ruta | Middleware | Handler |
-| ------ | ---------------------- | ------------------------------------------------------------ | ------------------- |
-| GET | `/` | `canViewWarehouse`, `validateQueryParams(warehouseFiltersSchema)` | `getAllWarehouses` |
-| GET | `/warehouseFilters` | `canViewWarehouse` | `getAllWarehousesFilters` |
-| POST | `/` | `canCreateWarehouse`, `validateSchema(warehouseCreateSchema)` | `createWarehouse` |
-| PATCH | `/:id` | `canEditWarehouse`, `validatePathParam`, `validateSchema(warehouseUpdateSchema)` | `patchWarehouseById` |
-| DELETE | `/:id` | `canDeleteWarehouse`, `validatePathParam` | `deleteWarehouseById` |
+| Método | Ruta                | Middleware                                                                       | Handler                   |
+| ------ | ------------------- | -------------------------------------------------------------------------------- | ------------------------- |
+| GET    | `/`                 | `canViewWarehouse`, `validateQueryParams(warehouseFiltersSchema)`                | `getAllWarehouses`        |
+| GET    | `/warehouseFilters` | `canViewWarehouse`                                                               | `getAllWarehousesFilters` |
+| POST   | `/`                 | `canCreateWarehouse`, `validateSchema(warehouseCreateSchema)`                    | `createWarehouse`         |
+| PATCH  | `/:id`              | `canEditWarehouse`, `validatePathParam`, `validateSchema(warehouseUpdateSchema)` | `patchWarehouseById`      |
+| DELETE | `/:id`              | `canDeleteWarehouse`, `validatePathParam`                                        | `deleteWarehouseById`     |
 
 Roles: ADMIN, MANAGER, USER en todos los endpoints.
 
 ### Controller
 
-| Función | Respuesta |
-| ---------------- | ----------------------------------- |
-| `getAllWarehouses` | 200 + `{ dataList, total }` |
-| `getAllWarehousesFilters` | 200 + `Array<warehouse>` |
-| `createWarehouse` | 201 + `{ message: 'Warehouse created successfully' }` |
-| `patchWarehouseById` | 200 + `{ message: 'Warehouse partially updated successfully' }` |
-| `deleteWarehouseById` | 200 + `{ message: 'Warehouse deleted successfully' }` |
+| Función                   | Respuesta                                                       |
+| ------------------------- | --------------------------------------------------------------- |
+| `getAllWarehouses`        | 200 + `{ dataList, total }`                                     |
+| `getAllWarehousesFilters` | 200 + `Array<warehouse>`                                        |
+| `createWarehouse`         | 201 + `{ message: 'Warehouse created successfully' }`           |
+| `patchWarehouseById`      | 200 + `{ message: 'Warehouse partially updated successfully' }` |
+| `deleteWarehouseById`     | 200 + `{ message: 'Warehouse deleted successfully' }`           |
 
 ### Service
 
@@ -151,7 +149,8 @@ Roles: ADMIN, MANAGER, USER en todos los endpoints.
 
 ### DAO
 
-- `getAllWarehouses`: Prisma ORM `findMany` con `where: { name: { contains, mode: 'insensitive' }, status }`, `orderBy: { name: 'asc' }`. `count` para total.
+- `getAllWarehouses`: Prisma ORM `findMany` con `where: { name: { contains, mode: 'insensitive' }, status }`,
+  `orderBy: { name: 'asc' }`. `count` para total.
 - `getAllWarehousesFilters`: `prisma.warehouse.findMany()`.
 - `createWarehouse`: `prisma.warehouse.create({ data })`.
 - `patchWarehouseById`: `prisma.warehouse.update({ where: { id }, data })`.
@@ -163,13 +162,13 @@ Roles: ADMIN, MANAGER, USER en todos los endpoints.
 
 ### RTK Query
 
-| Endpoint | Ruta | Método |
-| ---------------------- | ------------------------------ | ------ |
-| `getAllWarehouses` | `/warehouse` (params) | GET |
-| `getAllWarehousesFilters` | `/warehouse/warehouseFilters` | GET |
-| `createWarehouse` | `/warehouse/` | POST |
-| `updateWarehouseById` | `/warehouse/${id}` | PATCH |
-| `deleteWarehouseById` | `/warehouse/${id}` | DELETE |
+| Endpoint                  | Ruta                          | Método |
+| ------------------------- | ----------------------------- | ------ |
+| `getAllWarehouses`        | `/warehouse` (params)         | GET    |
+| `getAllWarehousesFilters` | `/warehouse/warehouseFilters` | GET    |
+| `createWarehouse`         | `/warehouse/`                 | POST   |
+| `updateWarehouseById`     | `/warehouse/${id}`            | PATCH  |
+| `deleteWarehouseById`     | `/warehouse/${id}`            | DELETE |
 
 Tag: `'Warehouses'`, cache: 5 min.
 
@@ -182,18 +181,21 @@ Tag: `'Warehouses'`, cache: 5 min.
 
 **WarehouseDatatable**: `name`, `status`, `description`, `createdOn`, `updatedOn`. Paginación.
 
-**WarehouseDialog**: Campos `name`, `status` (Select con `dataStatus` enum), `description`, `address`. Audit fields con Popover/Calendar deshabilitado. `pickDirty` para PATCH.
+**WarehouseDialog**: Campos `name`, `status` (Select con `dataStatus` enum), `description`, `address`. Audit fields con
+Popover/Calendar deshabilitado. `pickDirty` para PATCH.
 
 **WarehouseFiltersForm**: `name`, `status` (Select con `dataStatus`).
 
 ### Utils
 
 **schema.js**:
+
 ```js
 WarehouseSchema: name (min 1), status (min 1).passthrough()
 ```
 
 **enums.js**:
+
 ```js
 dataStatus = [
   { value: 'ACTIVE', label: 'ACTIVE' },
@@ -208,23 +210,25 @@ dataStatus = [
 
 ### Entidad `warehouse`
 
-| Columna | Tipo | Constraints |
-| ----------- | ------------ | ------------------------------ |
-| `id` | `Int` | PK, autoincrement |
-| `name` | `String` | NOT NULL, `@db.VarChar(50)` |
-| `description` | `String?` | nullable, `@db.VarChar(120)` |
-| `address` | `String?` | nullable, `@db.VarChar(120)` |
-| `status` | `warehouseStatus` | DEFAULT `ACTIVE` |
-| `createdOn` | `DateTime` | NOT NULL |
-| `updatedOn` | `DateTime?` | nullable |
+| Columna       | Tipo              | Constraints                  |
+| ------------- | ----------------- | ---------------------------- |
+| `id`          | `Int`             | PK, autoincrement            |
+| `name`        | `String`          | NOT NULL, `@db.VarChar(50)`  |
+| `description` | `String?`         | nullable, `@db.VarChar(120)` |
+| `address`     | `String?`         | nullable, `@db.VarChar(120)` |
+| `status`      | `warehouseStatus` | DEFAULT `ACTIVE`             |
+| `createdOn`   | `DateTime`        | NOT NULL                     |
+| `updatedOn`   | `DateTime?`       | nullable                     |
 
-### Enum `warehouseStatus`:
+### Enum `warehouseStatus`
+
 ```prisma
 ACTIVE, INACTIVE, MAINTENANCE
 ```
 
-### Relaciones:
-```
+### Relaciones
+
+```text
 warehouse 1:N stock, 1:N inventoryMovement
 ```
 
@@ -233,21 +237,26 @@ warehouse 1:N stock, 1:N inventoryMovement
 ## 10. Contratos de API
 
 ### GET /api/v1/warehouse
+
 Query: `name`, `status` (ACTIVE/INACTIVE/MAINTENANCE), `page`, `limit`.
 Response: `{ dataList: [...], total: N }`.
 
 ### GET /api/v1/warehouse/warehouseFilters
+
 Response: Array de warehouses sin paginación.
 
 ### POST /api/v1/warehouse
+
 Body: `{ name (required), description, address, status (required) }`.
 Response 201: `{ message }`.
 
 ### PATCH /api/v1/warehouse/:id
+
 Body: `{ name?, description?, address?, status? }` (min 1 field).
 Response 200: `{ message }`.
 
 ### DELETE /api/v1/warehouse/:id
+
 Response 200: `{ message }`.
 
 ---
@@ -280,22 +289,22 @@ WarehouseSchema: name (min 1), status (min 1).passthrough()
 
 ## 13. Riesgos y Deuda Técnica
 
-| ID | Descripción | Severidad |
-| -- | ------------------------------------------------------------ | --------- |
-| R-001 | **DAO status filter bug**: `if (status)` trata string vacío "" como falsy → ignora filtro. | LOW |
-| R-002 | **Sin auditoría en DAO**: warehouse no tiene createdBy/updatedBy (solo timestamps). | MEDIUM |
-| R-003 | **Controller no retorna objeto**: create/patch/delete retornan solo `{ message }`. | MEDIUM |
-| R-004 | **Zod no valida description/address**: Solo name y status validados. | LOW |
-| R-005 | **Sin manejo de errores Prisma**: P2025, P2003 no capturados. | HIGH |
-| R-006 | **Sin tests**: 0% cobertura. | HIGH |
+| ID    | Descripción                                                                                | Severidad |
+| ----- | ------------------------------------------------------------------------------------------ | --------- |
+| R-001 | **DAO status filter bug**: `if (status)` trata string vacío "" como falsy → ignora filtro. | LOW       |
+| R-002 | **Sin auditoría en DAO**: warehouse no tiene createdBy/updatedBy (solo timestamps).        | MEDIUM    |
+| R-003 | **Controller no retorna objeto**: create/patch/delete retornan solo `{ message }`.         | MEDIUM    |
+| R-004 | **Zod no valida description/address**: Solo name y status validados.                       | LOW       |
+| R-005 | **Sin manejo de errores Prisma**: P2025, P2003 no capturados.                              | HIGH      |
+| R-006 | **Sin tests**: 0% cobertura.                                                               | HIGH      |
 
 ---
 
 ## 14. Glosario
 
-| Término | Definición |
-| --------- | --------------------------------------------------------------------------- |
-| **warehouseStatus** | Enum Prisma con estados: ACTIVE, INACTIVE, MAINTENANCE. |
+| Término              | Definición                                                           |
+| -------------------- | -------------------------------------------------------------------- |
+| **warehouseStatus**  | Enum Prisma con estados: ACTIVE, INACTIVE, MAINTENANCE.              |
 | **warehouseFilters** | Endpoint separado que retorna todos los almacenes para dropdowns UI. |
 
 ---
@@ -304,11 +313,12 @@ WarehouseSchema: name (min 1), status (min 1).passthrough()
 
 ### Archivos
 
-```
+```text
 SERVER: routes.js (270), controller.js (90), service.js (83), dao.js (130), schemas/warehouse.joi.js (22)
 CLIENT: api/warehouseAPI.js (74), pages/Warehouse.jsx, + 3 components, utils/schema.js, utils/enums.js
 ```
 
 ### Middleware Stack
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller → Service → DAO
+`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
+Service → DAO

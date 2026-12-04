@@ -17,12 +17,16 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
 | **Full weekly** | Gitleaks (full-history)         | `.github/workflows/scheduled-security.yml`       | **Deshabilitado** (`disabled_manually`)                                  | No                                                                                                                  | JSON/SARIF artifacts + `notify-failure` por `steps.*.outcome`                                                                    |
 | **Full weekly** | CodeQL + Trivy + SBOM           | `.github/workflows/security.yml`                 | **Deshabilitado** (`disabled_manually`)                                  | No                                                                                                                  | Jobs `sast` (CodeQL), `dependency-scan` (Trivy), `sbom` (SBOM)                                                                   |
 
-**Gap crítico**: Los workflows `security.yml` y `scheduled-security.yml` están `disabled_manually` → hoy NO se ejecuta SAST full-history ni análisis CodeQL profundo. La protección real depende de L1 local (pre-commit) + Semgrep diff en `ci.yml` (blocking desde FASE 2, 2026-10-20).
+**Gap crítico**: Los workflows `security.yml` y `scheduled-security.yml` están `disabled_manually` → hoy NO se ejecuta
+SAST full-history ni análisis CodeQL profundo. La protección real depende de L1 local (pre-commit) + Semgrep diff en
+`ci.yml` (blocking desde FASE 2, 2026-10-20).
 
 ### Estado de herramientas (verificado 2026-09-25)
 
-- **Semgrep**: v1.176.1 en `ci.yml`; reglas custom en `.semgrep/rules/` (Prisma SSRF, prototype pollution, unsafe deserialization, etc.)
-- **Gitleaks**: Pin `v8.22.1` (8 releases atrasado vs latest `v8.30.1`); proyecto en modo _feature complete_ (solo security patches); autor migrando a Betterleaks
+- **Semgrep**: v1.176.1 en `ci.yml`; reglas custom en `.semgrep/rules/` (Prisma SSRF, prototype pollution, unsafe
+  deserialization, etc.)
+- **Gitleaks**: Pin `v8.22.1` (8 releases atrasado vs latest `v8.30.1`); proyecto en modo _feature complete_ (solo
+  security patches); autor migrando a Betterleaks
 - **CodeQL**: Acción `@v4` disponible; requiere `security-events: write`
 - **Trivy**: Acción `@0.36.0` para escaneo filesystem
 - **Dependency Review**: Acción `@v5` con `fail-on-severity: moderate`
@@ -69,8 +73,10 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
   - Integración: upload SARIF a GitHub Code Scanning para visibilidad
 - **Consideraciones de implementación**:
   - **No usar `continue-on-error: true`** si se quiere bloqueo real
-  - Alternativa: mantener `continue-on-error: true` + step en agregador que evalúe `needs.<job>.result == 'failure'` y emita warning/SARIF
-  - **Umbral de severidad**: configurar en GitHub ruleset `Required code scanning results` → umbral `High or higher` (equivalente a Semgrep `--severity ERROR`)
+  - Alternativa: mantener `continue-on-error: true` + step en agregador que evalúe `needs.<job>.result == 'failure'` y
+    emita warning/SARIF
+  - **Umbral de severidad**: configurar en GitHub ruleset `Required code scanning results` → umbral `High or higher`
+    (equivalente a Semgrep `--severity ERROR`)
 
 ### Capa L3: Full-history / Weekly (audit)
 
@@ -161,7 +167,8 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
 2. **Segunda línea de defensa**: L2 CI diff PR blocking (Sempreg diff-scoped + Gitleaks diff)
    - Convertir jobs advisory a blocking vía:
      - Opción A: Quitar `continue-on-error: true` + hacer job required en `ci-complete.needs`
-     - Opción B: Mantener `continue-on-error: true` + configurar ruleset `Required code scanning results` con umbral de severidad
+     - Opción B: Mantener `continue-on-error: true` + configurar ruleset `Required code scanning results` con umbral de
+       severidad
    - Recomendación: Opción B (menos acoplamiento, más flexible)
    - Validar con PR de prueba que introduce un finding real
 
@@ -175,7 +182,9 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
 
 ### 4.1 Acciones inmediatas (sprint actual)
 
-> **ACTUALIZADO (change `sast-weekly-scan`, 2026-09-25):** los items 1 y 3 están IMPLEMENTADOS; el item 2 (advisory → blocking) **se resolvió el 2026-10-20** (change `sast-shift-left-hooks-parity`, FASE 2) — ver §6.2 para el estado real.
+> **ACTUALIZADO (change `sast-weekly-scan`, 2026-09-25):** los items 1 y 3 están IMPLEMENTADOS; el item 2 (advisory →
+> blocking) **se resolvió el 2026-10-20** (change `sast-shift-left-hooks-parity`, FASE 2) — ver §6.2 para el estado
+> real.
 
 1. **Rehabilitar workflows SAST deshabilitados** — ✅ HECHO ANTES (change `secret-scanning`, 2026-09-25):
 
@@ -186,7 +195,8 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
    gh workflow enable .github/workflows/scheduled-security.yml
    ```
 
-   Verificado por API (change `sast-weekly-scan`, task 1.1/1.2): ambos `state: active` — no se ejecutó `gh workflow enable` de nuevo.
+   Verificado por API (change `sast-weekly-scan`, task 1.1/1.2): ambos `state: active` — no se ejecutó
+   `gh workflow enable` de nuevo.
 
 2. **Convertir Semgrep CI de advisory a blocking**:
    - En `.github/workflows/ci.yml` job `sast`:
@@ -195,7 +205,10 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
      - O alternativa: mantener `continue-on-error: true` + configurar ruleset
    - Verificar que `ci-complete` falla si Semgrep encuentra findings ERROR+
 
-3. **Añadir upload SARIF a Semgrep en ci.yml** — ✅ IMPLEMENTADO en `security.yml` (L3, no en ci.yml/L2): el change `sast-weekly-scan` añadió el job `semgrep-full-scan` semanal con `--sarif-output semgrep.sarif` + `upload-sarif@v4 category: semgrep` (la subida en el job L2 diff-scoped de `ci.yml` sigue pendiente, scope de `sast-governance-gate` F2):
+3. **Añadir upload SARIF a Semgrep en ci.yml** — ✅ IMPLEMENTADO en `security.yml` (L3, no en ci.yml/L2): el change
+   `sast-weekly-scan` añadió el job `semgrep-full-scan` semanal con `--sarif-output semgrep.sarif` +
+   `upload-sarif@v4 category: semgrep` (la subida en el job L2 diff-scoped de `ci.yml` sigue pendiente, scope de
+   `sast-governance-gate` F2):
 
    ```yaml
    - name: Semgrep scan
@@ -275,57 +288,62 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
 
 ### 5.1 Semgrep
 
-- CLI reference: https://docs.semgrep.dev/cli-reference.md
-- Blocking and errors in CI: https://docs.semgrep.dev/semgrep-ci/configuring-blocking-and-errors-in-ci.md
-- Findings in CI: https://docs.semgrep.dev/semgrep-ci/findings-ci.md
-- Upload CI findings to GitHub: https://docs.semgrep.dev/kb/semgrep-ci/upload-ci-findings-to-github.md
-- Sample CI configs: https://docs.semgrep.dev/semgrep-ci/sample-ci-configs
-- Trigger diff scans env var: https://docs.semgrep.dev/kb/semgrep-ci/trigger-diff-scans-env-var
+- CLI reference: <https://docs.semgrep.dev/cli-reference.md>
+- Blocking and errors in CI: <https://docs.semgrep.dev/semgrep-ci/configuring-blocking-and-errors-in-ci.md>
+- Findings in CI: <https://docs.semgrep.dev/semgrep-ci/findings-ci.md>
+- Upload CI findings to GitHub: <https://docs.semgrep.dev/kb/semgrep-ci/upload-ci-findings-to-github.md>
+- Sample CI configs: <https://docs.semgrep.dev/semgrep-ci/sample-ci-configs>
+- Trigger diff scans env var: <https://docs.semgrep.dev/kb/semgrep-ci/trigger-diff-scans-env-var>
 
 ### 5.2 GitHub Code Scanning
 
-- Upload SARIF file: https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github
-- Customizing advanced setup: https://docs.github.com/en/code-security/code-scanning/creating-an-advanced-setup-for-code-scanning/customizing-your-advanced-setup-for-code-scanning
-- Set merge protection: https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/manage-your-configuration/set-merge-protection
-- About code scanning alerts: https://docs.github.com/en/code-security/code-scanning/about-code-scanning-alerts
+- Upload SARIF file: <https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github>
+- Customizing advanced setup: <https://docs.github.com/en/code-security/code-scanning/creating-an-advanced-setup-for-code-scanning/customizing-your-advanced-setup-for-code-scanning>
+- Set merge protection: <https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/manage-your-configuration/set-merge-protection>
+- About code scanning alerts: <https://docs.github.com/en/code-security/code-scanning/about-code-scanning-alerts>
 
 ### 5.3 CodeQL
 
-- CodeQL action README: https://raw.githubusercontent.com/github/codeql-action/main/README.md
-- About CodeQL: https://codeql.github.com/
-- Query help: https://codeql.github.com/docs/codeql-overview/query-help/
-- Standard libraries: https://codeql.github.com/docs/codeql-overview/standard-libraries/
+- CodeQL action README: <https://raw.githubusercontent.com/github/codeql-action/main/README.md>
+- About CodeQL: <https://codeql.github.com/>
+- Query help: <https://codeql.github.com/docs/codeql-overview/query-help/>
+- Standard libraries: <https://codeql.github.com/docs/codeql-overview/standard-libraries/>
 
 ### 5.4 Gitleaks
 
-- Official repository: https://github.com/gitleaks/gitleaks
-- Config reference: https://github.com/gitleaks/gletees/blob/master/config/gitleaks.toml
-- Deprecation notice: https://github.com/gitleaks/gitleaks#readme (feature complete notice)
-- Action: https://github.com/gitleaks/gitleaks-action
+- Official repository: <https://github.com/gitleaks/gitleaks>
+- Config reference: <https://github.com/gitleaks/gletees/blob/master/config/gitleaks.toml>
+- Deprecation notice: <https://github.com/gitleaks/gitleaks#readme> (feature complete notice)
+- Action: <https://github.com/gitleaks/gitleaks-action>
 - NOTE: El sitio gitleaks.com no resolvió (transport error); github.com es la fuente canónica
 
 ### 5.5 GitHub Actions & Security
 
-- Workflow syntax: https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions
-- Contexts: https://docs.github.com/en/actions/learn-github-actions/contexts
-- Encrypted secrets: https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-encrypted-secrets-in-github-actions
-- Permissions: https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#permissions
+- Workflow syntax: <https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions>
+- Contexts: <https://docs.github.com/en/actions/learn-github-actions/contexts>
+- Encrypted secrets: <https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-encrypted-secrets-in-github-actions>
+- Permissions: <https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#permissions>
 
 ### 5.6 OWASP & CWE
 
-- OWASP Top 10 2021: https://owasp.org/www-project-top-ten/
-- OWASP Top 10 2024: https://owasp.org/Top10/
-- CWE Top 25: https://cwe.mitre.org/top25/archive/2023/2023_cwe_top25.html
-- CWE-SANS Top 25: https://cwe.mitre.org/top25/archive/2023/2023_cwe_sans_top25.html
+- OWASP Top 10 2021: <https://owasp.org/www-project-top-ten/>
+- OWASP Top 10 2024: <https://owasp.org/Top10/>
+- CWE Top 25: <https://cwe.mitre.org/top25/archive/2023/2023_cwe_top25.html>
+- CWE-SANS Top 25: <https://cwe.mitre.org/top25/archive/2023/2023_cwe_sans_top25.html>
 
 ## 6. Notas de implementación en project-one
 
 ### 6.1 Lo que ya existe y funciona
 
-- **L1 pre-commit**: `.husky/pre-commit` ejecuta SOLO `npm run security:secrets` (Gitleaks staged) en el bloque bloqueante; SAST **no** corre aquí (change `sast-shift-left-hooks-parity`)
-- **L2 pre-push SAST**: etapa SAST diff-scoped vía `node scripts/sast-diff.mjs` (modo local) entre el gate de firma y los tests scoped; un hallazgo ERROR nuevo bloquea el push
-- **Semgrep L3 diff**: Job `sast` en `ci.yml` delega en el MISMO script con `SAST_MODE=ci` (packs OWASP Top 10, Node.js, Express, React, etc. + reglas custom `.semgrep/rules/`), **blocking desde FASE 2** (2026-10-20) con artifact `sast-report` de 14 días
-- **Gitleaks L3 diff**: En `ci.yml` agregado recientemente (substage 2C) con wireado a `prebuild-security-complete.needs` (blocking técnicamente)
+- **L1 pre-commit**: `.husky/pre-commit` ejecuta SOLO `npm run security:secrets` (Gitleaks staged) en el bloque
+  bloqueante; SAST **no** corre aquí (change `sast-shift-left-hooks-parity`)
+- **L2 pre-push SAST**: etapa SAST diff-scoped vía `node scripts/sast-diff.mjs` (modo local) entre el gate de firma y
+  los tests scoped; un hallazgo ERROR nuevo bloquea el push
+- **Semgrep L3 diff**: Job `sast` en `ci.yml` delega en el MISMO script con `SAST_MODE=ci` (packs OWASP Top 10, Node.js,
+  Express, React, etc. + reglas custom `.semgrep/rules/`), **blocking desde FASE 2** (2026-10-20) con artifact
+  `sast-report` de 14 días
+- **Gitleaks L3 diff**: En `ci.yml` agregado recientemente (substage 2C) con wireado a
+  `prebuild-security-complete.needs` (blocking técnicamente)
 - **Reglas custom**: En `.semgrep/rules/` con tests fixtures en `.semgrep/rules/tests/` (excluidos de eslint via `eslint.config.js`)
 - **Dependency Review**: Bloqueante por defecto en ci.yml (fail-on-severity: moderate, vuln + license check)
 - **SARIF upload**: Ya existe para Trivy y CodeQL en `security.yml` (cuando esté habilitado)
@@ -334,31 +352,56 @@ El proyecto `project-one` implementa SAST en múltiples capas con diverso grado 
 
 > **ACTUALIZADO (change `sast-weekly-scan`, 2026-09-25):** items 2 y 3 RESUELTOS; item 7 RESUELTO. Estado item a item:
 
-1. **Semgrep L3 CI advisory → blocking**: ~~El job `sast` tiene `continue-on-error: true` → no bloquea merge aunque encuentre findings~~ → **RESUELTO (FASE 2 graduada 2026-10-20, change `sast-shift-left-hooks-parity`)**: sin `continue-on-error` y 5.ª entrada de `prebuild-governance-complete.needs`, un ERROR deja el agregador en rojo → falla `CI Complete`. **Lo que sigue pendiente** es bindear el check `Governance: SAST (Semgrep)` al ruleset 21227644 (change de gobernanza aparte): sin eso el _merge_ no se bloquea.
-2. **Workflows deshabilitados**: ~~`security.yml` y `scheduled-security.yml` están `disabled_manually`~~ → **RESUELTO**: rehabilitados por `secret-scanning` (2026-09-25, verificado `state: active` por API). `security.yml` además tiene triggers `schedule` (cron `0 3 * * 1`) + `workflow_dispatch` + `merge_group` (D2).
-3. **Upload SARIF Semgrep**: ~~Falta paso de subida~~ → **RESUELTO**: job `semgrep-full-scan` en `security.yml` sube `semgrep.sarif` con `upload-sarif@v4 category: semgrep`; CodeQL sube vía `analyze@v4 category: codeql` (sin upload separado); categorías únicas verificadas (`codeql`/`semgrep`/`trivy`/`gitleaks`).
-4. **Umbral de severidad en ruleset**: Falta configurar `Required code scanning results` en rama `main` con umbral de High or higher — pendiente (aplica a L2, no al schedule advisory).
-5. **Baseline gestionada**: No hay proceso para crear y mantener baseline de branch protection (main/release/\*) — pendiente (§4.2 medio plazo).
-6. **Doble definición CodeQL**: Existe job `sast` en `security.yml` (v4) y otro desalineado en `ci-enterprise.yml` (v3 + autobuild) — **RESUELTO por retirada**: `ci-enterprise.yml` ya no existe en el repo (`CONTEXT-CICD.md` §5.9), así que solo queda el job de `security.yml`.
-7. **Falta merge_group**: ~~Los scans SAST no incluyen trigger `merge_group`~~ → **RESUELTO**: añadido a `security.yml` y `scheduled-security.yml` (task 2.1/2.2).
+1. **Semgrep L3 CI advisory → blocking**: ~~El job `sast` tiene `continue-on-error: true` → no bloquea merge aunque
+   encuentre findings~~ → **RESUELTO (FASE 2 graduada 2026-10-20, change `sast-shift-left-hooks-parity`)**: sin
+   `continue-on-error` y 5.ª entrada de `prebuild-governance-complete.needs`, un ERROR deja el agregador en rojo → falla
+   `CI Complete`. **Lo que sigue pendiente** es bindear el check `Governance: SAST (Semgrep)` al ruleset 21227644
+   (change de gobernanza aparte): sin eso el _merge_ no se bloquea.
+2. **Workflows deshabilitados**: ~~`security.yml` y `scheduled-security.yml` están `disabled_manually`~~ → **RESUELTO**:
+   rehabilitados por `secret-scanning` (2026-09-25, verificado `state: active` por API). `security.yml` además tiene
+   triggers `schedule` (cron `0 3 * * 1`) + `workflow_dispatch` + `merge_group` (D2).
+3. **Upload SARIF Semgrep**: ~~Falta paso de subida~~ → **RESUELTO**: job `semgrep-full-scan` en `security.yml` sube
+   `semgrep.sarif` con `upload-sarif@v4 category: semgrep`; CodeQL sube vía `analyze@v4 category: codeql` (sin upload
+   separado); categorías únicas verificadas (`codeql`/`semgrep`/`trivy`/`gitleaks`).
+4. **Umbral de severidad en ruleset**: Falta configurar `Required code scanning results` en rama `main` con umbral de
+   High or higher — pendiente (aplica a L2, no al schedule advisory).
+5. **Baseline gestionada**: No hay proceso para crear y mantener baseline de branch protection (main/release/\*) —
+   pendiente (§4.2 medio plazo).
+6. **Doble definición CodeQL**: Existe job `sast` en `security.yml` (v4) y otro desalineado en `ci-enterprise.yml` (v3 +
+   autobuild) — **RESUELTO por retirada**: `ci-enterprise.yml` ya no existe en el repo (`CONTEXT-CICD.md` §5.9), así que
+   solo queda el job de `security.yml`.
+7. **Falta merge_group**: ~~Los scans SAST no incluyen trigger `merge_group`~~ → **RESUELTO**: añadido a `security.yml`
+   y `scheduled-security.yml` (task 2.1/2.2).
 
 #### Triaje semanal (security champions) — proceso del change `sast-weekly-scan`
 
-1. **Lunes 03:00 UTC**: cron dispara `scheduled-security.yml` (Gitleaks full) y `security.yml` (CodeQL + Semgrep full + Trivy + SBOM) sobre `main`.
-2. **Evidencia**: SARIF → Security → Code scanning alerts (categorías `codeql`/`semgrep`/`trivy`/`gitleaks`); artifacts JSON 30d / SARIF 90d / SBOM 365d.
-3. **Issue de auditoría**: si algún scan step falló (`steps.*.outcome == 'failure'` exportado como job output), `notify-failure` crea UN issue por workflow con marcador `[weekly-security-scan]` en el título; runs siguientes comentan en el issue abierto existente (dedupe, decisión del open question del design). Runs de `pull_request` no crean issues.
-4. **Sesión de triaje**: los security champions revisan alerts + artifacts en la sesión semanal, priorizan por severidad/CVSS, asignan due dates (§3.4.3) y cierran falsos positivos con `.semgrepignore`/NAF (not-accessible) inline.
-5. **Métrica**: el issue de auditoría queda como evidencia SOC 2 / ISO 27001 (capa L3 "nunca bloquear"); el estado de remediación se revisa el lunes siguiente.
+1. **Lunes 03:00 UTC**: cron dispara `scheduled-security.yml` (Gitleaks full) y `security.yml` (CodeQL + Semgrep full +
+   Trivy + SBOM) sobre `main`.
+2. **Evidencia**: SARIF → Security → Code scanning alerts (categorías `codeql`/`semgrep`/`trivy`/`gitleaks`); artifacts
+   JSON 30d / SARIF 90d / SBOM 365d.
+3. **Issue de auditoría**: si algún scan step falló (`steps.*.outcome == 'failure'` exportado como job output),
+   `notify-failure` crea UN issue por workflow con marcador `[weekly-security-scan]` en el título; runs siguientes
+   comentan en el issue abierto existente (dedupe, decisión del open question del design). Runs de `pull_request` no
+   crean issues.
+4. **Sesión de triaje**: los security champions revisan alerts + artifacts en la sesión semanal, priorizan por
+   severidad/CVSS, asignan due dates (§3.4.3) y cierran falsos positivos con `.semgrepignore`/NAF (not-accessible)
+   inline.
+5. **Métrica**: el issue de auditoría queda como evidencia SOC 2 / ISO 27001 (capa L3 "nunca bloquear"); el estado de
+   remediación se revisa el lunes siguiente.
 
 ### 6.3 Próximos pasos sugeridos (para @planner/@developer)
 
-1. ~~**[Tarea inmediata]** Rehabilitar `security.yml` y `scheduled-security.yml` (`gh workflow enable`)~~ — HECHO (change `secret-scanning`, 2026-09-25)
-2. ~~**[Tarea inmediata]** Convertir job `sast` de `ci.yml` a blocking (quitar `continue-on-error: true` o configurar ruleset)~~ — HECHO (FASE 2, 2026-10-20, change `sast-shift-left-hooks-parity`; queda bindear el check al ruleset)
-3. ~~**[Tarea inmediata]** Añadir upload SARIF a Semgrep~~ — HECHO (change `sast-weekly-scan`: job `semgrep-full-scan` en `security.yml`, modo audit)
+1. ~~**[Tarea inmediata]** Rehabilitar `security.yml` y `scheduled-security.yml` (`gh workflow enable`)~~ — HECHO
+   (change `secret-scanning`, 2026-09-25)
+2. ~~**[Tarea inmediata]** Convertir job `sast` de `ci.yml` a blocking (quitar `continue-on-error: true` o configurar
+   ruleset)~~ — HECHO (FASE 2, 2026-10-20, change `sast-shift-left-hooks-parity`; queda bindear el check al ruleset)
+3. ~~**[Tarea inmediata]** Añadir upload SARIF a Semgrep~~ — HECHO (change `sast-weekly-scan`: job `semgrep-full-scan`
+   en `security.yml`, modo audit)
 4. **[Tarea sprint]** Configurar merge protection por severidad en ruleset de rama `main`
 5. ~~**[Tarea sprint]** Actualizar pin de Gitleaks a v8.30.1 y aplicar los 7 fixes de .gitleaks.toml~~ — HECHO (change `secret-scanning`)
 6. **[Tarea sprint]** Evaluar reemplazo a futuro de Gitleaks por Betterleaks/TruffleHog
-7. **[Post-merge `sast-weekly-scan`]** Ejecutar `workflow_dispatch` de prueba en ambos workflows; verificar artifacts (30/90/365d) + alerts en Security tab + issue de auditoría
+7. **[Post-merge `sast-weekly-scan`]** Ejecutar `workflow_dispatch` de prueba en ambos workflows; verificar artifacts
+   (30/90/365d) + alerts en Security tab + issue de auditoría
 
 ## 7. Conclusión
 
@@ -368,7 +411,9 @@ Una arquitectura SAST efectiva requiere tres capas complementarias:
 - **L2 CI PR**: Gate de regresiones <2min, bloquea merge de findings nuevos (requiere convertir advisory → blocking)
 - **L3 Full-history**: Audit semanal, genera issues de remediación, nunca bloquea releases (requiere rehabilitar workflows)
 
-Las herramientas ya están presentes en el repositorio (Semgrep, Gitleaks, CodeQL, Trivy, Dependency Review). Los gaps principales son de configuración (continuar-on-error, workflows deshabilitados, falta de SARIF upload) y de gobernanza (umbral de severidad en ruleset).
+Las herramientas ya están presentes en el repositorio (Semgrep, Gitleaks, CodeQL, Trivy, Dependency Review). Los gaps
+principales son de configuración (continuar-on-error, workflows deshabilitados, falta de SARIF upload) y de gobernanza
+(umbral de severidad en ruleset).
 
 Con los cambios recomendados, project-one podrá:
 
@@ -379,4 +424,5 @@ Con los cambios recomendados, project-one podrá:
 - Tener visibilidad completa en GitHub mediante upload SARIF y Code Scanning alerts
 - Cumplir con requisitos enterprise de seguridad continua (shift-left + shift-right)
 
-La inversión requerida es principalmente de configuración y habilitación de workflows existentes, no de adquisición de nuevas herramientas.
+La inversión requerida es principalmente de configuración y habilitación de workflows existentes, no de adquisición de
+nuevas herramientas.

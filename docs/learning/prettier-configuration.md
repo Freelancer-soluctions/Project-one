@@ -1,10 +1,14 @@
 # Configuración de Prettier en Project One
 
-> Guía de aprendizaje: cómo está configurado Prettier en el monorepo, por qué se eligió YAML, qué prácticas profesionales lo rodean y cómo se integra con CI. Referencia canónica: `.prettierrc.yaml` (con comentarios en español por decisión).
+> Guía de aprendizaje: cómo está configurado Prettier en el monorepo, por qué se eligió YAML, qué prácticas
+> profesionales lo rodean y cómo se integra con CI. Referencia canónica: `.prettierrc.yaml` (con comentarios en español
+> por decisión).
 
 ## 1. Implementación actual (`.prettierrc.yaml`)
 
-El fichero `.prettierrc.yaml` en la raíz del monorepo es la **única fuente de verdad** del formato. Prettier lo descubre automáticamente por resolución cosmiconfig (busca `.prettierrc*` desde el fichero a formatear hacia arriba), así que tanto `apps/client` (React/JSX) como `apps/server` (Express) comparten la misma configuración sin duplicarla.
+El fichero `.prettierrc.yaml` en la raíz del monorepo es la **única fuente de verdad** del formato. Prettier lo descubre
+automáticamente por resolución cosmiconfig (busca `.prettierrc*` desde el fichero a formatear hacia arriba), así que
+tanto `apps/client` (React/JSX) como `apps/server` (Express) comparten la misma configuración sin duplicarla.
 
 Contiene **13 opciones** (incluyendo `$schema`), cada una con su comentario en español explicando la decisión:
 
@@ -24,22 +28,30 @@ Contiene **13 opciones** (incluyendo `$schema`), cada una con su comentario en e
 | 12  | `arrowParens`     | `'always'`                                  | `(x) => x`: consistencia y cero churn al añadir tipos o parámetros.               |
 | 13  | `endOfLine`       | `'lf'`                                      | Normaliza saltos Windows/macOS/Linux; evita ruido CRLF/LF en Git y CI.            |
 
-Se mantiene **paridad total con el anterior `.prettierrc` JSON**: mismos valores, solo cambia el formato del fichero a YAML comentado.
+Se mantiene **paridad total con el anterior `.prettierrc` JSON**: mismos valores, solo cambia el formato del fichero a
+YAML comentado.
 
-Lectura recomendada: abrir `.prettierrc.yaml` y leer cada bloque de comentario — cada opción documenta su QUÉ y su POR QUÉ en español.
+Lectura recomendada: abrir `.prettierrc.yaml` y leer cada bloque de comentario — cada opción documenta su QUÉ y su POR
+QUÉ en español.
 
 ## 2. Por qué YAML (comentarios vs JSON)
 
-JSON no admite comentarios. Un `.prettierrc` JSON es una caja negra: ves valores pero no sabes por qué se eligieron, y cada cambio de formato degenera en discusión repetida en PRs.
+JSON no admite comentarios. Un `.prettierrc` JSON es una caja negra: ves valores pero no sabes por qué se eligieron, y
+cada cambio de formato degenera en discusión repetida en PRs.
 
 YAML sí admite comentarios (`# ...`), por eso se migró a `.prettierrc.yaml`:
 
-- **Documenta la decisión junto al valor.** Cada opción lleva su justificación (ASI, diffs, JSX, CRLF…) en el mismo fichero. El contexto no vive en un wiki separado que se desincroniza.
-- **Misma semántica, cero riesgo.** Prettier acepta YAML, JSON, JS o `package.json` indistintamente; los valores no cambiaron, solo el envoltorio. No hay que tocar ni una línea de código por la migración.
-- **`$schema` valida el fichero.** La primera clave apunta al esquema oficial de schemastore, así VS Code autocompleta y marca errores de claves/valores al editar.
-- **Onboarding más rápido.** Un desarrollador nuevo lee el YAML y entiende el estilo del repo en 2 minutos, sin perseguir hilos de Slack o PRs antiguos.
+- **Documenta la decisión junto al valor.** Cada opción lleva su justificación (ASI, diffs, JSX, CRLF…) en el mismo
+  fichero. El contexto no vive en un wiki separado que se desincroniza.
+- **Misma semántica, cero riesgo.** Prettier acepta YAML, JSON, JS o `package.json` indistintamente; los valores no
+  cambiaron, solo el envoltorio. No hay que tocar ni una línea de código por la migración.
+- **`$schema` valida el fichero.** La primera clave apunta al esquema oficial de schemastore, así VS Code autocompleta y
+  marca errores de claves/valores al editar.
+- **Onboarding más rápido.** Un desarrollador nuevo lee el YAML y entiende el estilo del repo en 2 minutos, sin
+  perseguir hilos de Slack o PRs antiguos.
 
-Regla práctica: si alguna vez hay que cambiar un valor de formato, se cambia **el valor y su comentario** a la vez, explicando el nuevo porqué.
+Regla práctica: si alguna vez hay que cambiar un valor de formato, se cambia **el valor y su comentario** a la vez,
+explicando el nuevo porqué.
 
 ## 3. Prácticas profesionales alrededor de Prettier
 
@@ -57,7 +69,8 @@ El formateo debe ocurrir sin pensar, al guardar. Configuración recomendada en `
 }
 ```
 
-- `defaultFormatter` fija Prettier como formateador para evitar que otro plugin (ESLint, Tailwind) compita por el mismo fichero.
+- `defaultFormatter` fija Prettier como formateador para evitar que otro plugin (ESLint, Tailwind) compita por el mismo
+  fichero.
 - `formatOnSave` aplica `.prettierrc.yaml` automáticamente en cada guardado.
 - No se commitea formato pendiente: lo que se ve en el editor es lo que verifica CI.
 
@@ -68,7 +81,9 @@ Cada workspace expone dos scripts (ver `apps/client/package.json` y `apps/server
 - `npm run format` → `prettier --write ...` (reescribe ficheros; uso local).
 - `npm run format:check` → `prettier --check ...` (solo verifica; uso en CI, no toca nada).
 
-En CI existen jobs dedicados `client-format-check` y `server-format-check` (ver `.github/workflows/ci.yml`) que ejecutan `npm run format:check --workspace=apps/client` y `.../apps/server`. Si un fichero no cumple el estilo, el job falla y el PR se bloquea. Flujo correcto: ejecutar `npm run format` en local antes de pushear.
+En CI existen jobs dedicados `client-format-check` y `server-format-check` (ver `.github/workflows/ci.yml`) que ejecutan
+`npm run format:check --workspace=apps/client` y `.../apps/server`. Si un fichero no cumple el estilo, el job falla y el
+PR se bloquea. Flujo correcto: ejecutar `npm run format` en local antes de pushear.
 
 ### 3.3 `lint-staged` en pre-commit (Husky)
 
@@ -81,7 +96,9 @@ El `package.json` raíz define:
 }
 ```
 
-El hook pre-commit de Husky ejecuta `lint-staged`, que aplica `prettier --write` **solo a los ficheros staged**. Efecto: es imposible commitear código mal formateado aunque se olvide el `format-on-save`. El segundo patrón encadena ESLint con `--fix` sobre el JS ya formateado (orden intencionado: primero formato, luego lint).
+El hook pre-commit de Husky ejecuta `lint-staged`, que aplica `prettier --write` **solo a los ficheros staged**. Efecto:
+es imposible commitear código mal formateado aunque se olvide el `format-on-save`. El segundo patrón encadena ESLint con
+`--fix` sobre el JS ya formateado (orden intencionado: primero formato, luego lint).
 
 ### 3.4 Prettier + `eslint-config-prettier` (al final)
 
@@ -89,7 +106,8 @@ Prettier y ESLint solapan en reglas de estilo (`indent`, `quotes`, `semi`…). P
 
 - Prettier es el **único dueño del formato**.
 - `eslint-config-prettier` **no formatea**: solo desactiva las reglas de estilo de ESLint que chocarían con Prettier.
-- En `eslint.config.js` el import `prettier` de `eslint-config-prettier` se coloca **siempre al final del array** para que su "off" gane a cualquier bloque anterior.
+- En `eslint.config.js` el import `prettier` de `eslint-config-prettier` se coloca **siempre al final del array** para
+  que su "off" gane a cualquier bloque anterior.
 
 ```js
 import prettier from 'eslint-config-prettier';
@@ -101,7 +119,8 @@ export default [
 ];
 ```
 
-Si se añade un nuevo bloque de ESLint, debe ir **antes** de `prettier`. División de responsabilidades: Prettier decide _cómo se ve_ el código; ESLint decide _si es correcto_.
+Si se añade un nuevo bloque de ESLint, debe ir **antes** de `prettier`. División de responsabilidades: Prettier decide
+_cómo se ve_ el código; ESLint decide _si es correcto_.
 
 ## 4. Catálogo de opciones con ejemplos del repo
 
@@ -196,7 +215,8 @@ Evita churn al añadir un segundo parámetro o un tipo TypeScript.
 
 ### `endOfLine: 'lf'`
 
-Invisible pero crítica: todos los ficheros usan LF aunque se editen en Windows. Sin ella, Git mostraría cada línea como modificada al alternar SOs.
+Invisible pero crítica: todos los ficheros usan LF aunque se editen en Windows. Sin ella, Git mostraría cada línea como
+modificada al alternar SOs.
 
 ## 5. Integración con CI (`npm run lint`, `lint-staged`, `format:check`)
 
@@ -225,4 +245,6 @@ npx prettier --check <fichero>  # Verifica un fichero concreto
 npx prettier --write <fichero>  # Formatea un fichero concreto
 ```
 
-Regla de oro: si `format:check` falla en CI, la solución nunca es tocar la configuración en el PR; es ejecutar `npm run format` en local, commitear el resultado y volver a pushear. Los cambios a `.prettierrc.yaml` son decisiones de equipo y van en PRs dedicados con su justificación en el comentario ES correspondiente.
+Regla de oro: si `format:check` falla en CI, la solución nunca es tocar la configuración en el PR; es ejecutar
+`npm run format` en local, commitear el resultado y volver a pushear. Los cambios a `.prettierrc.yaml` son decisiones de
+equipo y van en PRs dedicados con su justificación en el comentario ES correspondiente.

@@ -10,15 +10,24 @@
 
 ### ¿Qué son los hooks? (Para toda la audiencia)
 
-Los **hooks** son puntos de enganche que OpenCode expone para que desarrolladores externos puedan extender o modificar el comportamiento del sistema. Piensa en ellos como «tomas de corriente»: OpenCode tiene eventos que ocurren en momentos específicos (cuando se inicia una sesión, cuando se ejecuta una herramienta, cuando se envía un mensaje al modelo de IA, etc.) y los hooks permiten conectar código personalizado que se ejecuta justo en esos momentos.
+Los **hooks** son puntos de enganche que OpenCode expone para que desarrolladores externos puedan extender o modificar
+el comportamiento del sistema. Piensa en ellos como «tomas de corriente»: OpenCode tiene eventos que ocurren en momentos
+específicos (cuando se inicia una sesión, cuando se ejecuta una herramienta, cuando se envía un mensaje al modelo de IA,
+etc.) y los hooks permiten conectar código personalizado que se ejecuta justo en esos momentos.
 
-**Para stakeholders no técnicos:** Imagina que OpenCode es una fábrica automatizada. Los hooks son como sensores y paneles de control colocados en puntos clave de la línea de producción. Puedes agregar tus propias reglas: «cuando el producto pase por aquí, haz una verificación extra» o «cuando se complete este paso, envía una notificación». Esto permite personalizar el comportamiento sin tener que reconstruir toda la fábrica.
+**Para stakeholders no técnicos:** Imagina que OpenCode es una fábrica automatizada. Los hooks son como sensores y
+paneles de control colocados en puntos clave de la línea de producción. Puedes agregar tus propias reglas: «cuando el
+producto pase por aquí, haz una verificación extra» o «cuando se complete este paso, envía una notificación». Esto
+permite personalizar el comportamiento sin tener que reconstruir toda la fábrica.
 
-**Para desarrolladores:** Los hooks son funciones JavaScript/TypeScript que se exportan desde un **plugin**. Cada hook recibe un objeto `input` (de solo lectura) y un objeto `output` (mutable). Los plugins modifican el `output` para influir en el comportamiento. Todos los hooks son asíncronos y se ejecutan en cadena: si hay múltiples plugins, cada uno ve las modificaciones del anterior.
+**Para desarrolladores:** Los hooks son funciones JavaScript/TypeScript que se exportan desde un **plugin**. Cada hook
+recibe un objeto `input` (de solo lectura) y un objeto `output` (mutable). Los plugins modifican el `output` para
+influir en el comportamiento. Todos los hooks son asíncronos y se ejecutan en cadena: si hay múltiples plugins, cada uno
+ve las modificaciones del anterior.
 
 ### Arquitectura general
 
-```
+```text
 Plugin → exporta → { hooks object }
                          │
            ┌─────────────┼─────────────┐
@@ -27,7 +36,8 @@ Plugin → exporta → { hooks object }
     (configuración) (observador)  (post-ejecución)
 ```
 
-Los hooks se declaran en un archivo dentro de `.opencode/plugins/` (o `~/.config/opencode/plugins/`). Cada plugin es una función asíncrona que recibe un contexto (`PluginInput`) y retorna un objeto con los hooks que implementa.
+Los hooks se declaran en un archivo dentro de `.opencode/plugins/` (o `~/.config/opencode/plugins/`). Cada plugin es una
+función asíncrona que recibe un contexto (`PluginInput`) y retorna un objeto con los hooks que implementa.
 
 ---
 
@@ -66,8 +76,10 @@ Cada hook se documenta con la siguiente estructura:
 
 #### Hook: `config`
 
-- **En una frase:** Permite a un plugin modificar la configuración de OpenCode en tiempo de arranque, como agregar comandos personalizados, agentes o servidores MCP.
-- **Resumen técnico:** Inyecta o modifica la configuración global durante la inicialización del plugin. Útil para empaquetar comandos, agentes o servidores MCP junto con un plugin.
+- **En una frase:** Permite a un plugin modificar la configuración de OpenCode en tiempo de arranque, como agregar
+  comandos personalizados, agentes o servidores MCP.
+- **Resumen técnico:** Inyecta o modifica la configuración global durante la inicialización del plugin. Útil para
+  empaquetar comandos, agentes o servidores MCP junto con un plugin.
 - **Disparador:** Una vez durante la inicialización del plugin, después de cargar todos los plugins.
 - **Payload (input):** Objeto `Config` completo (`input.command`, `input.agent`, `input.mcp`, etc.)
 - **Retorno (output):** Modifica el objeto `input` directamente (mutación in-place).
@@ -88,14 +100,17 @@ Cada hook se documenta con la siguiente estructura:
   });
   ```
 
-- **Fuente:** Confirmado — Documentación oficial [opencode.ai/docs/plugins/](https://opencode.ai/docs/plugins/) y OpenCode Book §13.2.2.
+- **Fuente:** Confirmado — Documentación oficial [opencode.ai/docs/plugins/](https://opencode.ai/docs/plugins/) y
+  OpenCode Book §13.2.2.
 
 ---
 
 #### Hook: `tool`
 
-- **En una frase:** Permite registrar herramientas personalizadas que el modelo de IA puede invocar, como si fueran herramientas nativas.
-- **Resumen técnico:** Las herramientas registradas vía `tool` están disponibles para todos los agentes (sujeto a reglas de permiso). Usa el helper `tool()` de `@opencode-ai/plugin` para definirlas.
+- **En una frase:** Permite registrar herramientas personalizadas que el modelo de IA puede invocar, como si fueran
+  herramientas nativas.
+- **Resumen técnico:** Las herramientas registradas vía `tool` están disponibles para todos los agentes (sujeto a reglas
+  de permiso). Usa el helper `tool()` de `@opencode-ai/plugin` para definirlas.
 - **Disparador:** Una vez durante la inicialización del plugin, después de cargar todos los plugins.
 - **Payload (input):** No aplica — no es una función, es un diccionario.
 - **Retorno (output):** Un objeto `{ [key: string]: ToolDefinition }`. No hay mutación de output.
@@ -125,12 +140,14 @@ Cada hook se documenta con la siguiente estructura:
 #### Hook: `auth`
 
 - **En una frase:** Permite agregar nuevos métodos de autenticación para proveedores de modelos de IA (OAuth, API Key, etc.).
-- **Resumen técnico:** Devuelve una configuración `AuthHook` con el nombre del proveedor, métodos de autenticación y un cargador opcional.
+- **Resumen técnico:** Devuelve una configuración `AuthHook` con el nombre del proveedor, métodos de autenticación y un
+  cargador opcional.
 - **Disparador:** Durante la inicialización del proveedor, cuando se necesita autenticación.
 - **Payload (input):** No aplica — es una declaración, no una función hook.
 - **Retorno:** Objeto `AuthHook` con `provider`, `methods[]` y `loader?`.
 - **¿Bloqueante?:** Sí — la inicialización del proveedor espera.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     auth: {
@@ -150,6 +167,7 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Confirmado — OpenCode Plugins Manual y OpenCode Book §13.1.3.
 
 ---
@@ -158,13 +176,16 @@ Cada hook se documenta con la siguiente estructura:
 
 #### Hook: `chat.message`
 
-- **En una frase:** Se activa cuando el usuario envía un mensaje, antes de que llegue al modelo de IA. Permite modificar el mensaje o agregar contexto adicional.
-- **Resumen técnico:** Intercepta el mensaje del usuario antes de enviarlo al LLM. Permite modificar `output.message` o inyectar `parts` adicionales (como contexto de archivos, instrucciones del sistema dinámicas, etc.).
+- **En una frase:** Se activa cuando el usuario envía un mensaje, antes de que llegue al modelo de IA. Permite modificar
+  el mensaje o agregar contexto adicional.
+- **Resumen técnico:** Intercepta el mensaje del usuario antes de enviarlo al LLM. Permite modificar `output.message` o
+  inyectar `parts` adicionales (como contexto de archivos, instrucciones del sistema dinámicas, etc.).
 - **Disparador:** Cuando el usuario envía un mensaje ([source](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/session/prompt.ts#L1046)).
 - **Payload (input):** `{ sessionID, agent?, model?, messageID? }`
 - **Retorno (output):** `{ message: UserMessage, parts: Part[] }` — mutable.
 - **¿Bloqueante?:** Sí — el mensaje no se envía al LLM hasta que todos los hooks `chat.message` terminen.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'chat.message': async (input, output) => {
@@ -175,19 +196,23 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Confirmado — Documentación oficial, OpenCode Plugins Manual, OpenCode Book §13.2.4.
 
 ---
 
 #### Hook: `chat.params`
 
-- **En una frase:** Permite ajustar los parámetros que controlan cómo el modelo de IA genera respuestas (temperatura, creatividad, etc.) en cada llamada.
-- **Resumen técnico:** Modifica los parámetros enviados al LLM en cada solicitud: `temperature`, `topP`, `topK`, y opciones específicas del proveedor.
+- **En una frase:** Permite ajustar los parámetros que controlan cómo el modelo de IA genera respuestas (temperatura,
+  creatividad, etc.) en cada llamada.
+- **Resumen técnico:** Modifica los parámetros enviados al LLM en cada solicitud: `temperature`, `topP`, `topK`, y
+  opciones específicas del proveedor.
 - **Disparador:** Antes de cada llamada al LLM ([source](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/session/prompt.ts#L920)).
 - **Payload (input):** `{ sessionID, agent, model, provider, message }`
 - **Retorno (output):** `{ temperature, topP, topK?, options }` — mutable.
 - **¿Bloqueante?:** Sí — la llamada al LLM espera.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'chat.params': async (input, output) => {
@@ -203,6 +228,7 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Confirmado — Documentación oficial (sección Examples), OpenCode Book §13.2.3.
 
 ---
@@ -210,12 +236,14 @@ Cada hook se documenta con la siguiente estructura:
 #### Hook: `chat.headers`
 
 - **En una frase:** Permite modificar los encabezados HTTP enviados en las solicitudes a la API del proveedor de IA.
-- **Resumen técnico:** Intercepta y modifica los encabezados de las peticiones HTTP salientes hacia el proveedor LLM. Útil para agregar tokens de autenticación dinámicos o headers personalizados.
+- **Resumen técnico:** Intercepta y modifica los encabezados de las peticiones HTTP salientes hacia el proveedor LLM.
+  Útil para agregar tokens de autenticación dinámicos o headers personalizados.
 - **Disparador:** Antes de cada solicitud HTTP al proveedor LLM.
 - **Payload (input):** Sin detalles públicos completos.
 - **Retorno (output):** Objeto de encabezados mutable.
 - **¿Bloqueante?:** Sí.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'chat.headers': async (input, output) => {
@@ -226,19 +254,24 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
-- **Fuente:** Inferido — Mencionado en la interfaz `Hooks` del OpenCode Book §13.1.1. No aparece en la documentación oficial ni en el Plugins Manual. **No confirmado oficialmente.**
+
+- **Fuente:** Inferido — Mencionado en la interfaz `Hooks` del OpenCode Book §13.1.1. No aparece en la documentación
+  oficial ni en el Plugins Manual. **No confirmado oficialmente.**
 
 ---
 
 #### Hook: `experimental.chat.messages.transform`
 
-- **En una frase:** Permite transformar la lista completa de mensajes del historial antes de enviarla al modelo. Es más potente que `chat.message` porque opera sobre todos los mensajes, no solo el último.
-- **Resumen técnico:** Modifica el array completo de mensajes que se enviará al LLM. Puedes filtrar, reordenar, fusionar o eliminar mensajes. Prefijo `experimental.` indica API inestable.
+- **En una frase:** Permite transformar la lista completa de mensajes del historial antes de enviarla al modelo. Es más
+  potente que `chat.message` porque opera sobre todos los mensajes, no solo el último.
+- **Resumen técnico:** Modifica el array completo de mensajes que se enviará al LLM. Puedes filtrar, reordenar, fusionar
+  o eliminar mensajes. Prefijo `experimental.` indica API inestable.
 - **Disparador:** Cuando se construye la lista de mensajes para enviar al LLM.
 - **Payload (input):** `{}` (vacio actualmente)
 - **Retorno (output):** `{ messages: [{ info: Message, parts: Part[] }] }`
 - **¿Bloqueante?:** Sí.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'experimental.chat.messages.transform': async (input, output) => {
@@ -249,19 +282,24 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
-- **Fuente:** Inferido — Documentado en OpenCode Book §13.2.5 con firma TypeScript. No aparece en la documentación oficial ni en el Plugins Manual. **No confirmado oficialmente.**
+
+- **Fuente:** Inferido — Documentado en OpenCode Book §13.2.5 con firma TypeScript. No aparece en la documentación
+  oficial ni en el Plugins Manual. **No confirmado oficialmente.**
 
 ---
 
 #### Hook: `experimental.chat.system.transform`
 
-- **En una frase:** Permite modificar el prompt del sistema (las instrucciones de fondo que recibe el modelo de IA) añadiendo, quitando o reemplazando párrafos enteros.
-- **Resumen técnico:** Modifica el array de segmentos del system prompt. Es el hook principal que usan proyectos como oh-my-opencode para inyectar instrucciones de comportamiento complejas.
+- **En una frase:** Permite modificar el prompt del sistema (las instrucciones de fondo que recibe el modelo de IA)
+  añadiendo, quitando o reemplazando párrafos enteros.
+- **Resumen técnico:** Modifica el array de segmentos del system prompt. Es el hook principal que usan proyectos como
+  oh-my-opencode para inyectar instrucciones de comportamiento complejas.
 - **Disparador:** Cuando se construye el System Prompt.
 - **Payload (input):** `{ sessionID?, model }`
 - **Retorno (output):** `{ system: string[] }` — cada elemento es un segmento del prompt.
 - **¿Bloqueante?:** Sí.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'experimental.chat.system.transform': async (input, output) => {
@@ -271,19 +309,23 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Inferido — Documentado en OpenCode Book §13.2.6 con firma TypeScript. **No confirmado oficialmente.**
 
 ---
 
 #### Hook: `experimental.text.complete`
 
-- **En una frase:** Se activa después de que el modelo genera texto pero antes de que se muestre al usuario. Permite modificar la respuesta final.
-- **Resumen técnico:** Hook de post-generación. Recibe el texto generado y permite modificarlo antes de que se entregue al usuario. Experimental.
+- **En una frase:** Se activa después de que el modelo genera texto pero antes de que se muestre al usuario. Permite
+  modificar la respuesta final.
+- **Resumen técnico:** Hook de post-generación. Recibe el texto generado y permite modificarlo antes de que se entregue
+  al usuario. Experimental.
 - **Disparador:** Después de que el LLM completa una generación de texto.
 - **Payload (input):** Sin detalles públicos completos.
 - **Retorno (output):** Texto generado (mutable).
 - **¿Bloqueante?:** Sí.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'experimental.text.complete': async (input, output) => {
@@ -292,7 +334,9 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
-- **Fuente:** Inferido — Mencionado en la tabla del OpenCode Plugins Manual. No hay firma TypeScript detallada disponible. **No confirmado oficialmente.**
+
+- **Fuente:** Inferido — Mencionado en la tabla del OpenCode Plugins Manual. No hay firma TypeScript detallada
+  disponible. **No confirmado oficialmente.**
 
 ---
 
@@ -300,13 +344,16 @@ Cada hook se documenta con la siguiente estructura:
 
 #### Hook: `tool.execute.before`
 
-- **En una frase:** Se activa justo antes de que OpenCode ejecute una herramienta (como leer un archivo, ejecutar un comando, etc.). Permite modificar los argumentos o incluso bloquear la ejecución.
-- **Resumen técnico:** Intercepta la llamada a cualquier herramienta antes de su ejecución. Puedes modificar `output.args` o lanzar un error para cancelar la ejecución.
+- **En una frase:** Se activa justo antes de que OpenCode ejecute una herramienta (como leer un archivo, ejecutar un
+  comando, etc.). Permite modificar los argumentos o incluso bloquear la ejecución.
+- **Resumen técnico:** Intercepta la llamada a cualquier herramienta antes de su ejecución. Puedes modificar
+  `output.args` o lanzar un error para cancelar la ejecución.
 - **Disparador:** Antes de cada ejecución de herramienta ([source](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/session/prompt.ts)).
 - **Payload (input):** `{ tool: string, sessionID: string, callID: string }`
 - **Retorno (output):** `{ args: any }` — mutable. Lanzar `new Error()` cancela la ejecución.
 - **¿Bloqueante?:** Sí — la herramienta no se ejecuta hasta que el hook termina.
 - **Ejemplo:**
+
   ```typescript
   export const EnvProtection: Plugin = async (ctx) => ({
     'tool.execute.before': async (input, output) => {
@@ -316,14 +363,18 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Confirmado — Documentación oficial (ejemplo de .env protection) y OpenCode Book §13.2.8.
 
 ---
 
 #### Hook: `tool.execute.after`
 
-- **En una frase:** Se activa después de ejecutar una herramienta. Permite inspeccionar, registrar o modificar el resultado antes de que el modelo lo vea.
-- **Resumen técnico:** Post-procesa el resultado de cualquier herramienta. Puedes modificar `output.output`, `output.title` y `output.metadata`. Es un hook de solo observación en el diseño recomendado (no debe usarse para corregir errores — eso se hace en capas superiores).
+- **En una frase:** Se activa después de ejecutar una herramienta. Permite inspeccionar, registrar o modificar el
+  resultado antes de que el modelo lo vea.
+- **Resumen técnico:** Post-procesa el resultado de cualquier herramienta. Puedes modificar `output.output`,
+  `output.title` y `output.metadata`. Es un hook de solo observación en el diseño recomendado (no debe usarse para
+  corregir errores — eso se hace en capas superiores).
 - **Disparador:** Después de cada ejecución de herramienta.
 - **Payload (input):** `{ tool: string, sessionID: string, callID: string }`
 - **Retorno (output):** `{ title: string, output: string, metadata: any }` — mutable.
@@ -355,19 +406,23 @@ Cada hook se documenta con la siguiente estructura:
   });
   ```
 
-- **Fuente:** Confirmado — Implementación real en el proyecto local (`.opencode/plugins/output-contracts.ts`) y documentación oficial.
+- **Fuente:** Confirmado — Implementación real en el proyecto local (`.opencode/plugins/output-contracts.ts`) y
+  documentación oficial.
 
 ---
 
 #### Hook: `command.execute.before`
 
-- **En una frase:** Se activa antes de ejecutar un comando de slash (como `/skill` o un comando personalizado). Permite modificar o interceptar comandos.
-- **Resumen técnico:** Similar a `tool.execute.before` pero específico para comandos definidos en la configuración. Mencionado en la interfaz `Hooks` del `@opencode-ai/plugin`.
+- **En una frase:** Se activa antes de ejecutar un comando de slash (como `/skill` o un comando personalizado). Permite
+  modificar o interceptar comandos.
+- **Resumen técnico:** Similar a `tool.execute.before` pero específico para comandos definidos en la configuración.
+  Mencionado en la interfaz `Hooks` del `@opencode-ai/plugin`.
 - **Disparador:** Antes de ejecutar un comando slash.
 - **Payload (input):** Sin detalles públicos completos.
 - **Retorno (output):** Mutable — permite modificar argumentos del comando.
 - **¿Bloqueante?:** Sí.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'command.execute.before': async (input, output) => {
@@ -375,6 +430,7 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Inferido — Mencionado en la interfaz `Hooks` del OpenCode Book §13.1.1. **No confirmado oficialmente.**
 
 ---
@@ -383,13 +439,16 @@ Cada hook se documenta con la siguiente estructura:
 
 #### Hook: `permission.ask`
 
-- **En una frase:** Permite automatizar las decisiones de permisos: puedes aprobar operaciones seguras automáticamente y denegar las peligrosas sin molestar al usuario.
-- **Resumen técnico:** Intercepta cada solicitud de permiso antes de mostrarla al usuario. Permite establecer `output.status` como `"allow"`, `"deny"` o `"ask"` (preguntar al usuario).
+- **En una frase:** Permite automatizar las decisiones de permisos: puedes aprobar operaciones seguras automáticamente y
+  denegar las peligrosas sin molestar al usuario.
+- **Resumen técnico:** Intercepta cada solicitud de permiso antes de mostrarla al usuario. Permite establecer
+  `output.status` como `"allow"`, `"deny"` o `"ask"` (preguntar al usuario).
 - **Disparador:** Cuando una herramienta requiere permiso y el sistema está por preguntar al usuario ([source](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/permission/index.ts#L81)).
 - **Payload (input):** Objeto `Permission` con detalles de la solicitud.
 - **Retorno (output):** `{ status: "ask" | "deny" | "allow" }`
 - **¿Bloqueante?:** Sí — la pregunta al usuario no se muestra hasta que el hook decida.
 - **Ejemplo:**
+
   ```typescript
   export const MiPlugin: Plugin = async (ctx) => ({
     'permission.ask': async (input, output) => {
@@ -402,6 +461,7 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Confirmado — Documentación oficial y OpenCode Book (mencionado en interfaz Hooks).
 
 ---
@@ -410,13 +470,16 @@ Cada hook se documenta con la siguiente estructura:
 
 #### Hook: `shell.env`
 
-- **En una frase:** Permite inyectar variables de entorno en todas las ejecuciones de comandos shell, tanto del agente como del terminal del usuario.
-- **Resumen técnico:** Modifica el entorno de shell para todas las ejecuciones posteriores. Útil para establecer API keys, configuraciones de proyecto, etc.
+- **En una frase:** Permite inyectar variables de entorno en todas las ejecuciones de comandos shell, tanto del agente
+  como del terminal del usuario.
+- **Resumen técnico:** Modifica el entorno de shell para todas las ejecuciones posteriores. Útil para establecer API
+  keys, configuraciones de proyecto, etc.
 - **Disparador:** Durante la inicialización y cuando se ejecutan comandos shell.
 - **Payload (input):** `{ cwd: string }` (directorio de trabajo actual)
 - **Retorno (output):** `{ env: Record<string, string> }` — las variables se agregan al entorno.
 - **¿Bloqueante?:** No — es declarativo (establece variables para ejecuciones futuras).
 - **Ejemplo (de la documentación oficial):**
+
   ```typescript
   export const InjectEnvPlugin: Plugin = async () => ({
     'shell.env': async (input, output) => {
@@ -425,6 +488,7 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Confirmado — Documentación oficial (ejemplo "Inject environment variables").
 
 ---
@@ -433,11 +497,14 @@ Cada hook se documenta con la siguiente estructura:
 
 #### Hook: `experimental.session.compacting`
 
-- **En una frase:** Cuando OpenCode comprime el contexto de la sesión para ahorrar tokens, este hook permite inyectar información importante que no debería perderse en la compresión.
-- **Resumen técnico:** Se activa antes de que el LLM genere un resumen de continuación (compaction). Permite inyectar contexto adicional vía `output.context[]` o reemplazar completamente el prompt de compactación vía `output.prompt`.
+- **En una frase:** Cuando OpenCode comprime el contexto de la sesión para ahorrar tokens, este hook permite inyectar
+  información importante que no debería perderse en la compresión.
+- **Resumen técnico:** Se activa antes de que el LLM genere un resumen de continuación (compaction). Permite inyectar
+  contexto adicional vía `output.context[]` o reemplazar completamente el prompt de compactación vía `output.prompt`.
 - **Disparador:** Antes de cada operación de compactación de sesión.
 - **Payload (input):** `{ sessionID: string }`
-- **Retorno (output):** `{ context: string[], prompt?: string }` — si se establece `prompt`, se reemplaza completamente el prompt de compactación por defecto.
+- **Retorno (output):** `{ context: string[], prompt?: string }` — si se establece `prompt`, se reemplaza completamente
+  el prompt de compactación por defecto.
 - **¿Bloqueante?:** Sí — la compactación espera.
 - **Ejemplo (de la documentación oficial):**
 
@@ -463,8 +530,10 @@ Cada hook se documenta con la siguiente estructura:
 
 #### Hook: `event`
 
-- **En una frase:** Es un «todo en uno»: permite escuchar cualquier evento que ocurra en OpenCode sin modificar nada, solo para reaccionar (enviar notificaciones, registrar actividad, etc.).
-- **Resumen técnico:** Suscripción comodín (wildcard) a todos los eventos del sistema. Es un hook de solo observación — no puede modificar eventos, solo reaccionar a ellos.
+- **En una frase:** Es un «todo en uno»: permite escuchar cualquier evento que ocurra en OpenCode sin modificar nada,
+  solo para reaccionar (enviar notificaciones, registrar actividad, etc.).
+- **Resumen técnico:** Suscripción comodín (wildcard) a todos los eventos del sistema. Es un hook de solo observación —
+  no puede modificar eventos, solo reaccionar a ellos.
 - **Disparador:** Cada vez que cualquier evento es publicado en el Bus de eventos.
 - **Payload (input):** `{ event: { type: string, properties: any } }`
 - **Retorno (output):** `Promise<void>` — sin retorno, solo efectos secundarios.
@@ -489,6 +558,7 @@ Cada hook se documenta con la siguiente estructura:
   | **Servidor**     | `server.connected`                                                                                                                              |
 
 - **Ejemplo:**
+
   ```typescript
   export const NotificationPlugin: Plugin = async ({ $ }) => ({
     event: async ({ event }) => {
@@ -501,6 +571,7 @@ Cada hook se documenta con la siguiente estructura:
     },
   });
   ```
+
 - **Fuente:** Confirmado — Documentación oficial (sección "Events" y ejemplos) y OpenCode Book §13.2.7.
 
 ---
@@ -579,7 +650,8 @@ Los plugins se cargan en este orden (los hooks se ejecutan en secuencia, en el m
 
 ### 4.4 Mecanismo de ejecución en cadena
 
-Todos los hooks del mismo nombre se ejecutan en secuencia (con `await`) en el orden de registro. Cada plugin recibe el mismo objeto `output` — las modificaciones del plugin anterior son visibles para el siguiente:
+Todos los hooks del mismo nombre se ejecutan en secuencia (con `await`) en el orden de registro. Cada plugin recibe el
+mismo objeto `output` — las modificaciones del plugin anterior son visibles para el siguiente:
 
 ```typescript
 // Mecanismo interno simplificado (OpenCode Book §13.2.10)
@@ -635,15 +707,21 @@ OpenCode ejecuta `bun install` automáticamente al iniciar.
 
 ## 6. Limitaciones y notas importantes
 
-1. **Hooks experimentales**: Aquellos con prefijo `experimental.` tienen API inestable y pueden cambiar sin aviso. No deben considerarse parte de la API pública estable.
+1. **Hooks experimentales**: Aquellos con prefijo `experimental.` tienen API inestable y pueden cambiar sin aviso. No
+   deben considerarse parte de la API pública estable.
 
-2. **`tool.execute.after` no puede reintentar**: Una vez que el hook se ejecuta, la herramienta ya se completó. El hook no puede deshacer la operación ni forzar un reintento. Para correcciones, usar autovalidación en el prompt (Capa 1) antes de que el hook se ejecute (Capa 2).
+2. **`tool.execute.after` no puede reintentar**: Una vez que el hook se ejecuta, la herramienta ya se completó. El hook
+   no puede deshacer la operación ni forzar un reintento. Para correcciones, usar autovalidación en el prompt (Capa 1)
+   antes de que el hook se ejecute (Capa 2).
 
-3. **Los hooks NO pueden lanzar errores para cancelar operaciones** (excepto `tool.execute.before` y `permission.ask` que sí lo soportan). En otros hooks, lanzar un error puede romper la sesión.
+3. **Los hooks NO pueden lanzar errores para cancelar operaciones** (excepto `tool.execute.before` y `permission.ask`
+   que sí lo soportan). En otros hooks, lanzar un error puede romper la sesión.
 
-4. **Ejecución secuencial**: Si múltiples plugins implementan el mismo hook, se ejecutan en orden de carga. Los plugins posteriores ven las modificaciones de los anteriores.
+4. **Ejecución secuencial**: Si múltiples plugins implementan el mismo hook, se ejecutan en orden de carga. Los plugins
+   posteriores ven las modificaciones de los anteriores.
 
-5. **Ámbito de instancia**: Los eventos están aislados por instancia de OpenCode (directorio del proyecto). Cada proyecto ejecuta su propio bus de eventos.
+5. **Ámbito de instancia**: Los eventos están aislados por instancia de OpenCode (directorio del proyecto). Cada
+   proyecto ejecuta su propio bus de eventos.
 
 ---
 
@@ -657,25 +735,38 @@ OpenCode ejecuta `bun install` automáticamente al iniciar.
 
 ### OpenCode Book (comunitario)
 
-- [Chapter 13.1 — Plugin Interface Definition](https://www.opencodebook.xyz/en/chapter_13_plugin_system/13.1_plugin_interface_definition) — Definición completa de la interfaz `Hooks` con tipos TypeScript
-- [Chapter 13.2 — Plugin Lifecycle Hooks](https://www.opencodebook.xyz/en/chapter_13_plugin_system/13.2_plugin_lifecycle_hooks) — Documentación detallada de cada hook con firmas, timing y ejemplos
+- [Chapter 13.1 — Plugin Interface
+  Definition](https://www.opencodebook.xyz/en/chapter_13_plugin_system/13.1_plugin_interface_definition) — Definición
+  completa de la interfaz `Hooks` con tipos TypeScript
+- [Chapter 13.2 — Plugin Lifecycle
+  Hooks](https://www.opencodebook.xyz/en/chapter_13_plugin_system/13.2_plugin_lifecycle_hooks) — Documentación detallada
+  de cada hook con firmas, timing y ejemplos
 
 ### OpenCode Plugins Manual (comunitario)
 
-- [04-hooks-reference.md](https://github.com/joshuadavidthomas/opencode-plugins-manual/blob/main/docs/04-hooks-reference.md) — Referencia de 10 hooks con firmas y ejemplos
-- [07-events.md](https://github.com/joshuadavidthomas/opencode-plugins-manual/blob/main/docs/07-events.md) — Sistema de eventos con 30+ eventos documentados
-- [05-config-hook.md](https://github.com/joshuadavidthomas/opencode-plugins-manual/blob/main/docs/05-config-hook.md) — Hook `config` no documentado oficialmente
+- [04-hooks-reference.md](https://github.com/joshuadavidthomas/opencode-plugins-manual/blob/main/docs/04-hooks-reference.md)
+  — Referencia de 10 hooks con firmas y ejemplos
+- [07-events.md](https://github.com/joshuadavidthomas/opencode-plugins-manual/blob/main/docs/07-events.md) — Sistema de
+  eventos con 30+ eventos documentados
+- [05-config-hook.md](https://github.com/joshuadavidthomas/opencode-plugins-manual/blob/main/docs/05-config-hook.md) —
+  Hook `config` no documentado oficialmente
 
 ### Código fuente de OpenCode (referencias)
 
-- [packages/opencode/src/bus/index.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/bus/index.ts) — Implementación del bus de eventos
-- [packages/opencode/src/session/index.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/session/index.ts) — Eventos de sesión
-- [packages/opencode/src/session/prompt.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/session/prompt.ts) — Disparo de hooks `chat.message` y `chat.params`
-- [packages/opencode/src/permission/index.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/permission/index.ts) — Disparo de hook `permission.ask`
-- [packages/plugin/src/index.ts](https://github.com/anomalyco/opencode/blob/dev/packages/plugin/src/index.ts) — Definiciones de tipos del paquete `@opencode-ai/plugin`
+- [packages/opencode/src/bus/index.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/bus/index.ts)
+  — Implementación del bus de eventos
+- [packages/opencode/src/session/index.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/session/index.ts)
+  — Eventos de sesión
+- [packages/opencode/src/session/prompt.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/session/prompt.ts)
+  — Disparo de hooks `chat.message` y `chat.params`
+- [packages/opencode/src/permission/index.ts](https://github.com/sst/opencode/blob/3efc95b/packages/opencode/src/permission/index.ts)
+  — Disparo de hook `permission.ask`
+- [packages/plugin/src/index.ts](https://github.com/anomalyco/opencode/blob/dev/packages/plugin/src/index.ts) —
+  Definiciones de tipos del paquete `@opencode-ai/plugin`
 
 ### Proyecto local
 
 - `C:\Users\user\Desktop\Programacion\Node-express-nest\project-one\opencode.jsonc` — Configuración con plugins registrados
-- `C:\Users\user\Desktop\Programacion\Node-express-nest\project-one\.opencode\plugins\output-contracts.ts` — Implementación real del hook `tool.execute.after`
+- `C:\Users\user\Desktop\Programacion\Node-express-nest\project-one\.opencode\plugins\output-contracts.ts` —
+  Implementación real del hook `tool.execute.after`
 - `C:\Users\user\Desktop\Programacion\Node-express-nest\project-one\.opencode\package.json` — Dependencia `@opencode-ai/plugin@^1.18.2`

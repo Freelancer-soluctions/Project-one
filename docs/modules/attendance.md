@@ -43,7 +43,7 @@ Registra asistencia diaria de empleados. CRUD con:
 
 ## 3. Contexto y Alcance
 
-```
+```text
 [Admin / Manager / User]
       |
 [Attendance Module] <--CRUD--> [/api/v1/attendance]
@@ -74,7 +74,7 @@ Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form.
 
 ## 6. Arquitectura del Módulo
 
-```
+```text
 apps/server/src/modules/attendance/
 ├── routes.js                          # 4 rutas, OpenAPI inline
 ├── controller.js                      # 4 handlers
@@ -117,17 +117,20 @@ Roles: USER solo GET (view); ADMIN/MANAGER create/edit/delete.
 
 **`getAllAttendance({ employeeId, fromDate, toDate, limit, page })`**: `getSafePagination`, pasa filtros + take/skip a DAO.
 
-**`createAttendance(data, userId)`**: Type coercion: `employeeId: Number(...)`, `date: new Date(...)`, agrega `createdOn`, `createdBy`.
+**`createAttendance(data, userId)`**: Type coercion: `employeeId: Number(...)`, `date: new Date(...)`, agrega
+`createdOn`, `createdBy`.
 
 **`updateAttendanceById(id, data, userId)`**: Type coercion, agrega `updatedOn`, `updatedBy`. Usa `Number(id)`.
 
-**`patchAttendanceById(id, data, userId)`**: Solo agrega `updatedOn`, `updatedBy`. Sin coercion de types (porque PATCH puede tener subset de campos).
+**`patchAttendanceById(id, data, userId)`**: Solo agrega `updatedOn`, `updatedBy`. Sin coercion de types (porque PATCH
+puede tener subset de campos).
 
 **`deleteAttendanceById(id)`**: `Number(id)`.
 
 ### DAO
 
-**`getAllAttendance`**: raw SQL `$queryRaw` con LEFT JOIN a `employees` (employeeName, employeeLastName), `users` (userAttendanceCreatedName, userAttendanceUpdatedName).
+**`getAllAttendance`**: raw SQL `$queryRaw` con LEFT JOIN a `employees` (employeeName, employeeLastName), `users`
+(userAttendanceCreatedName, userAttendanceUpdatedName).
 
 Filtros: `employeeId` (=), `fromDate`/`toDate` (BETWEEN). Si solo fromDate → `>=`, solo toDate → `<=`.
 
@@ -137,7 +140,8 @@ Count: `prisma.attendance.count({ where })` con lógica equivalente.
 
 **`createAttendance`**: `prisma.attendance.create` con `employee: { connect }`, `userAttendanceCreated: { connect }`.
 
-**`updateAttendanceById`**: Construcción dinámica de `updateData` objeto. Seta scalar fields si `!== undefined`. Relations via `connect`.
+**`updateAttendanceById`**: Construcción dinámica de `updateData` objeto. Seta scalar fields si `!== undefined`.
+Relations via `connect`.
 
 **`deleteAttendanceById`**: `prisma.attendance.delete({ where: { id } })`.
 
@@ -158,9 +162,12 @@ Tag: `'Attendance'`, cache: 5 min. No endpoint para filters (usa getAllAttendanc
 
 ### Components
 
-**AttendanceDatatable**: 9 columnas — employeeName, date (PPP), entryTime, exitTime, workedHours (toFixed(2)), userAttendanceCreatedName, createdOn, userAttendanceUpdatedName, updatedOn.
+**AttendanceDatatable**: 9 columnas — employeeName, date (PPP), entryTime, exitTime, workedHours (toFixed(2)),
+userAttendanceCreatedName, createdOn, userAttendanceUpdatedName, updatedOn.
 
-**AttendanceDialog**: Form con employeeId (Select de employees), date (Calendar), entryTime (type=time HH:mm), exitTime (type=time HH:mm), workedHours (type=number step=0.01). Audit fields deshabilitados. `pickDirty` para PATCH. Convierte date a `yyyy-MM-dd` string en submit.
+**AttendanceDialog**: Form con employeeId (Select de employees), date (Calendar), entryTime (type=time HH:mm), exitTime
+(type=time HH:mm), workedHours (type=number step=0.01). Audit fields deshabilitados. `pickDirty` para PATCH. Convierte
+date a `yyyy-MM-dd` string en submit.
 
 **AttendanceFiltersForm**: Filtros employeeId, fromDate, toDate.
 
@@ -201,7 +208,7 @@ Nota: Zod `workedHours` es `.int()`, pero Joi/Prisma son `.precision(2)` decimal
 
 ### Relaciones
 
-```
+```text
 attendance N:1 employees (employeeId)
 attendance N:1 users (createdBy — userAttendanceCreated)
 attendance N:1 users? (updatedBy — userAttendanceUpdated)
@@ -263,17 +270,17 @@ AttendanceSchema: employeeId (int positive req), date (date req), entryTime (reg
 
 ## 13. Riesgos y Deuda Técnica
 
-| ID    | Descripción                                                                                                                                      | Severidad |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ---------- | --- | ----------------------------------- | ------ |
-| R-001 | **console.log en DAO**: 4 statements (filters, whereClauses, whereSql, take/skip). Debug leftover.                                               | LOW       |
-| R-002 | **workedHours type mismatch**: Zod `.int()` vs DB `Decimal(18,2)`. Datos decimales truncados.                                                    | MEDIUM    |
-| R-003 | **DAO LIMIT/OFFSET defaults**: `take                                                                                                             |           | 10`, `skip |     | 0` silencioso si no hay paginación. | MEDIUM |
-| R-004 | **Sin manejo Prisma errors**: P2025 (not found), P2003 (FK) no capturados.                                                                       | HIGH      |
-| R-005 | **Sin tests**: 0% cobertura.                                                                                                                     | HIGH      |
-| R-006 | **Delete no audita**: No registra quién eliminó.                                                                                                 | MEDIUM    |
-| R-007 | **Joi filters desincronizado con OpenAPI**: OpenAPI menciona `date` y `status` filters que Joi/DAO no soportan.                                  | LOW       |
-| R-008 | **Service `updateAttendanceById` no usado**: Controller solo llama `patchAttendanceById`. `updateAttendanceById` existe pero es unreferenced.    | LOW       |
-| R-009 | **Service `updateAttendanceById` hace coercion de tipos** (employeeId Number, date new Date), mientras `patchAttendanceById` no — inconsistente. | LOW       |
+| ID    | Descripción                                                                                                                                                                                                               | Severidad |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| R-001 | **console.log en DAO**: 4 statements (filters, whereClauses, whereSql, take/skip). Debug leftover.                                                                                                                        | LOW       |
+| R-002 | **workedHours type mismatch**: Zod `.int()` vs DB `Decimal(18,2)`. Datos decimales truncados.                                                                                                                             | MEDIUM    |
+| R-003 | **DAO LIMIT/OFFSET defaults**: `take                                                                                                             \|           \| 10`, `skip \|     \| 0` silencioso si no hay paginación. | MEDIUM    |
+| R-004 | **Sin manejo Prisma errors**: P2025 (not found), P2003 (FK) no capturados.                                                                                                                                                | HIGH      |
+| R-005 | **Sin tests**: 0% cobertura.                                                                                                                                                                                              | HIGH      |
+| R-006 | **Delete no audita**: No registra quién eliminó.                                                                                                                                                                          | MEDIUM    |
+| R-007 | **Joi filters desincronizado con OpenAPI**: OpenAPI menciona `date` y `status` filters que Joi/DAO no soportan.                                                                                                           | LOW       |
+| R-008 | **Service `updateAttendanceById` no usado**: Controller solo llama `patchAttendanceById`. `updateAttendanceById` existe pero es unreferenced.                                                                             | LOW       |
+| R-009 | **Service `updateAttendanceById` hace coercion de tipos** (employeeId Number, date new Date), mientras `patchAttendanceById` no — inconsistente.                                                                          | LOW       |
 
 ---
 
@@ -291,14 +298,15 @@ AttendanceSchema: employeeId (int positive req), date (date req), entryTime (reg
 
 ### Archivos
 
-```
+```text
 SERVER: routes.js (271), controller.js (95), service.js (114), dao.js (180), schemas/attendance.joi.js (26)
 CLIENT: api/attendanceApi.js (60), pages/, 3 components (Datatable 107, Dialog 475), utils/schema.js (37)
 ```
 
 ### Middleware Stack
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller → Service → DAO
+`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
+Service → DAO
 
 ### DAO Raw SQL Pattern
 

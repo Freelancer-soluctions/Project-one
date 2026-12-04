@@ -1,8 +1,13 @@
 # 05b — Firma de Commits SSH ed25519: De la Clave Local al Badge Verified en GitHub
 
-> **Guía 05b — Firma de Commits SSH ed25519** (transversal: git local, después de 05 del nivel Avanzado) | Anterior: [05-husky-git-hooks.md](./05-husky-git-hooks.md) | Siguiente: [`06-ci-yml-walkthrough.md`](06-ci-yml-walkthrough.md)
+> **Guía 05b — Firma de Commits SSH ed25519** (transversal: git local, después de 05 del nivel Avanzado) | Anterior:
+> [05-husky-git-hooks.md](./05-husky-git-hooks.md) | Siguiente: [`06-ci-yml-walkthrough.md`](06-ci-yml-walkthrough.md)
 >
-> **Guía 05b — Firma de Commits SSH ed25519**: guía transversal de firma git que refuerza la capa de autoría y supply-chain security, con conceptos que se conectan con la guía 05 (husky hooks) y prepara el terreno para el nivel Profesional. Diferencia entre firma local SSH ed25519 y badges "Verified" por defecto de GitHub (squash-merge). Explica las 6 fases F0-F5 del cambio OpenSpec `ci-commit-signing`, la tabla de métodos compatibles, el flujo CI y las implicaciones enterprise.
+> **Guía 05b — Firma de Commits SSH ed25519**: guía transversal de firma git que refuerza la capa de autoría y
+> supply-chain security, con conceptos que se conectan con la guía 05 (husky hooks) y prepara el terreno para el nivel
+> Profesional. Diferencia entre firma local SSH ed25519 y badges "Verified" por defecto de GitHub (squash-merge).
+> Explica las 6 fases F0-F5 del cambio OpenSpec `ci-commit-signing`, la tabla de métodos compatibles, el flujo CI y las
+> implicaciones enterprise.
 
 ---
 
@@ -10,10 +15,13 @@
 
 Al terminar esta guía, serás capaz de:
 
-- ✅ **Explicar el problema de autoría** en Git: `git commit --author` es texto falsificable y los commits no tienen firma por defecto.
-- ✅ **Describir cómo funciona la firma local**: clave privada SSH ed25519 firma cada commit → GitHub verifica la clave pública subida → badge "Verified" confiable.
+- ✅ **Explicar el problema de autoría** en Git: `git commit --author` es texto falsificable y los commits no tienen
+  firma por defecto.
+- ✅ **Describir cómo funciona la firma local**: clave privada SSH ed25519 firma cada commit → GitHub verifica la clave
+  pública subida → badge "Verified" confiable.
 - ✅ **Completar la tabla de métodos** soportados por GitHub (GPG, SSH, S-MIME, sigstore/gitsign) y su estatus de verification.
-- ✅ **Ejecutar las 6 fases** del cambio OpenSpec `ci-commit-signing` (F0-F5), desde la documentación hasta el ruleset de enforcement en main.
+- ✅ **Ejecutar las 6 fases** del cambio OpenSpec `ci-commit-signing` (F0-F5), desde la documentación hasta el ruleset de
+  enforcement en main.
 - ✅ **Diferenciar cuándo el ruleset nativo basta y cuándo no**: merge-commit/rebase vs squash-merge habitual.
 - ✅ **Entender el impacto enterprise**: supply chain compliance (SOC2/PCI-DSS), auditabilidad, y política de equipos/orgs.
 - ✅ **Añadir una entrada indexada** en el README del nivel apropiado (avanzado/profesional).
@@ -27,7 +35,9 @@ Al terminar esta guía, serás capaz de:
 3. ✅ **Revisado** `.github/workflows/ci.yml` y `.github/workflows/release.yml` del proyecto (guías 06 y 17)
 4. ✅ **Manejo de SSH** — haber generado claves `ed25519` y las agregado a GitHub
 
-> **Si falta el nivel Intermedio**: empieza por [`./intermedio-README.md`](../../../docs/learning/ci-cd/intermedio-README.md) (guías 05-10), que cubre Husky y hooks locales.
+> **Si falta el nivel Intermedio**: empieza por
+> [`./intermedio-README.md`](../../../docs/learning/ci-cd/intermedio-README.md) (guías 05-10), que cubre Husky y hooks
+> locales.
 
 ---
 
@@ -44,7 +54,7 @@ git commit --author "Fulano <fulano@ejemplo.com>" -m "feat: cambio falso"
 
 El objeto commit resultante tendrá:
 
-```
+```text
 author Fulano <fulano@ejemplo.com> 1726500000 -0500
 committer Tu <tu@usuario> 1726500000 -0500
 ```
@@ -64,9 +74,12 @@ Ningún criptográfico vincula ese `author` a una identidad verificable. GitHub 
 
 Piénsalo como una **firma autógrafa** en un documento físico:
 
-- **Sin firma**: cualquiera puede firmar tu nombre en un cheque. El banco (GitHub) lo acepta porque "parece tu firma", pero no hay garantía.
-- **Con firma local (SSH/GPG)**: tú firmas el documento con tu pluma única. El banco puede verificar que esa pluma (tu clave privada) la usaste, y la tinta visible (tu clave pública subida) coincide con tu registro.
-- **Con badge nativo de squash-merge**: el banco firma él mismo el documento al terminar, y dice "verificado", pero la firma es del banco, no tuya.
+- **Sin firma**: cualquiera puede firmar tu nombre en un cheque. El banco (GitHub) lo acepta porque "parece tu firma",
+  pero no hay garantía.
+- **Con firma local (SSH/GPG)**: tú firmas el documento con tu pluma única. El banco puede verificar que esa pluma (tu
+  clave privada) la usaste, y la tinta visible (tu clave pública subida) coincide con tu registro.
+- **Con badge nativo de squash-merge**: el banco firma él mismo el documento al terminar, y dice "verificado", pero la
+  firma es del banco, no tuya.
 
 ---
 
@@ -77,11 +90,13 @@ Piénsalo como una **firma autógrafa** en un documento físico:
 1. **Generas una clave SSH ed25519** dedicada solo a firmar commits (distinta a la de login/SSH al repositorio).
 2. **Añades la clave pública** a tu cuenta de GitHub (Settings → SSH and GPG keys → New SSH key).
 3. **Configuras Git** para que use esa clave al firmar:
+
    ```bash
    git config --global gpg.format ssh
    git config --global user.signingkey ED25519_KEY_ID
    git config --global commit.gpgsign true
    ```
+
 4. **Cada `git commit`** firma el objeto commit con tu clave privada. El hash firmado queda incrustado en el commit.
 5. **GitHub recibe el commit firmado**, compara la clave pública que tengas subida con la firma.
 6. Si coincide → muestra el badge **Verified** ✅ y el ruleset puede exigir commits firmados.
@@ -124,7 +139,8 @@ GitHub acepta varios métodos de firma. Cada uno tiene distinto estatus de `veri
 
 ## 4. Las 6 fases del OpenSpec `ci-commit-signing` (F0-F5)
 
-Este cambio está documentado (archivado) en `openspec/changes/archive/2026-08-26-ci-commit-signing/`. Cada fase tiene un entregable concreto y un "definition of done".
+Este cambio está documentado (archivado) en `openspec/changes/archive/2026-08-26-ci-commit-signing/`. Cada fase tiene un
+entregable concreto y un "definition of done".
 
 ### Visión general F0 → F5
 
@@ -135,15 +151,26 @@ Este cambio está documentado (archivado) en `openspec/changes/archive/2026-08-2
 | **F2** | Job `verify-signatures` en `ci.yml` Stage 2 PRE-Build: consulta `GitHub API .verified` por PR; modo informativo → blocking; **por qué NO usar `git log %G?` en CI** (falsos positives sin `allowedSignersFile`).                                                    | PRs con commits sin firma son bloqueados en la stage de verify antes de merge.                                 |
 | **F3** | Migración `release.yml` CONDICIONAL al GATE 4.0: spike empírico con ruleset temporal en branch `feature/signing-gate-test`; `changesets/action` hace `git push` con `GITHUB_TOKEN` → commits sin firmar; si son rechazados → GitHub App con SSH signing key propia. | Libera el release solo cuando los commits están firmados; fallback a GitHub App si el ruleset bloquea el push. |
 
-> **⚠️ Corrección de mecanismo (2026-09-21):** la premisa del spike de F3 era incorrecta — `changesets/action@v2` usa la **REST API por defecto** (`push-with-git-cli: false`), no `git push`. Los commits creados por la API los auto-firma GitHub con su GPG key de web-flow (Verified) y el ruleset `required_signatures` los acepta. El spike probó `git push` (rechazado, correctamente) — un mecanismo que changesets nunca invoca. La GitHub App con SSH signing key NO era necesaria; y la config SSH que llegó a estar en `release.yml` era **dead code**. Referencia autoritativa: `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/design.md` (D1–D8) y el spec `commit-signing-release-migration`. La F3 real que sí se necesitó fue la reparación del pin `changesets/action` (ver change `ci-release-action-v2-fix`): el tag `@v2` exige `@changesets/cli` v3 y el repo usa v2. |
-> | **F4** | **Vigilant mode**: commits legacy (374 anteriores) mostrarán `Unverified`, solo visual — no rompe el pipeline. | El pipeline no se bloquea por commits viejos; solo alerta. |
-> | **F5** | **Ruleset** `Pre-Merge Governance Gate` en `main` con `bypass` para Admin + `required status check` "verified-commits". | Políticas de enforcement: nadie puede mergear un commit sin `Verified` badge, salvo admin con bypass. |
+> **⚠️ Corrección de mecanismo (2026-09-21):** la premisa del spike de F3 era incorrecta — `changesets/action@v2` usa la
+> **REST API por defecto** (`push-with-git-cli: false`), no `git push`. Los commits creados por la API los auto-firma
+> GitHub con su GPG key de web-flow (Verified) y el ruleset `required_signatures` los acepta. El spike probó `git push`
+> (rechazado, correctamente) — un mecanismo que changesets nunca invoca. La GitHub App con SSH signing key NO era
+> necesaria; y la config SSH que llegó a estar en `release.yml` era **dead code**. Referencia autoritativa:
+> `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/design.md` (D1–D8) y el spec
+> `commit-signing-release-migration`. La F3 real que sí se necesitó fue la reparación del pin `changesets/action` (ver
+> change `ci-release-action-v2-fix`): el tag `@v2` exige `@changesets/cli` v3 y el repo usa v2. |
+> | **F4** | **Vigilant mode**: commits legacy (374 anteriores) mostrarán `Unverified`, solo visual — no rompe el
+> pipeline. | El pipeline no se bloquea por commits viejos; solo alerta. |
+> | **F5** | **Ruleset** `Pre-Merge Governance Gate` en `main` con `bypass` para Admin + `required status check`
+> "verified-commits". | Políticas de enforcement: nadie puede mergear un commit sin `Verified` badge, salvo admin con
+> bypass. |
 
 ---
 
 ### F0 — Documentación y AGENTS.md
 
-**Entregable**: Crear `docs/learning/ci-cd/05b-commit-signing.md` (este archivo) y añadir referencia en `AGENTS.md` del reposo (skill `caveman` o subagent de documentación).
+**Entregable**: Crear `docs/learning/ci-cd/05b-commit-signing.md` (este archivo) y añadir referencia en `AGENTS.md` del
+reposo (skill `caveman` o subagent de documentación).
 
 **Definition of done**:
 
@@ -157,10 +184,13 @@ Este cambio está documentado (archivado) en `openspec/changes/archive/2026-08-2
 **Entregable**:
 
 1. Generar una clave SSH ed25519 dedicada:
+
    ```bash
    ssh-keygen -t ed25519 -C "commit-signing-projectone" -f ~/.ssh/id_ed25519_projectERP -N ""
    ```
-2. Agregar la clave pública `id_ed25519_projectERP.pub` a GitHub: Settings → SSH and GPG keys → New SSH key (título "Commit signing Project One").
+
+2. Agregar la clave pública `id_ed25519_projectERP.pub` a GitHub: Settings → SSH and GPG keys → New SSH key (título
+   "Commit signing Project One").
 3. Configurar Git para firmar con esa clave:
 
 ```bash
@@ -181,12 +211,13 @@ git config --global commit.gpgsign true
 
 - [x] Ejecutado `ssh-keygen -t ed25519` y la clave pública subida a GitHub.
 - [x] Corregido `git config --global gpg.format ssh` y `user.signingkey`.
-- [x] Verificado que `git commit -m "test"` muestra `gpg: Good signature from <nombre>` (o el equivalente SSH) en `git log --show-signature`.
+- [x] Verificado que `git commit -m "test"` muestra `gpg: Good signature from <nombre>` (o el equivalente SSH) en
+      `git log --show-signature`.
 - [x] Cada commit nuevo que se hace en ramas feature sale automáticamente firmado.
 
 **ASCII fallback** (si `git log --show-signature` no renderiza):
 
-```
+```text
 Passo 1: ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_projectERP -N ""
 Passo 2: git config --global gpg.format ssh
 Passo 3: git config --global user.signingkey <KEY_ID>
@@ -197,24 +228,28 @@ Passo 6: git log --show-signature → muestra firma Good signature
 
 ### F1.1 — `allowed_signers`: sintaxis exacta
 
-El archivo `~/.ssh/allowed_signers` (configurado vía `git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers`) permite que **Git local** verifique firmas (`git log --show-signature`, `git verify-commit`). Sintaxis: **una línea por clave** con el formato:
+El archivo `~/.ssh/allowed_signers` (configurado vía
+`git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers`) permite que **Git local** verifique firmas
+(`git log --show-signature`, `git verify-commit`). Sintaxis: **una línea por clave** con el formato:
 
-```
+```text
 <email> namespaces="git" ssh-ed25519 <clave-publica>
 ```
 
 Ejemplo:
 
-```
+```text
 tu-email@example.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... comment
 ```
 
-> **Nota:** la clave pública de este archivo debe coincidir **exactamente** con la subida a GitHub (F1, paso 2). Si difieren, GitHub marca el commit como **"Unverified"**.
+> **Nota:** la clave pública de este archivo debe coincidir **exactamente** con la subida a GitHub (F1, paso 2). Si
+> difieren, GitHub marca el commit como **"Unverified"**.
 
 #### Trust store versionado del repo (gate de `pre-push`)
 
 El repo versiona su propio trust store en la **raíz** (`allowed_signers`): solo claves públicas, formato OpenSSH y
-namespace `git`. El allowed_signers versionado es el trust store compartido: su alta/baja va por PR (§8.3). El hook `.husky/pre-push` lo resuelve con `git rev-parse --show-toplevel` y lo pasa con
+namespace `git`. El allowed_signers versionado es el trust store compartido: su alta/baja va por PR (§8.3). El hook
+`.husky/pre-push` lo resuelve con `git rev-parse --show-toplevel` y lo pasa con
 `-c gpg.ssh.allowedSignersFile=<ruta absoluta>`, de modo que el gate funciona en un clon fresco **sin depender** del
 `gpg.ssh.allowedSignersFile` global de la máquina.
 
@@ -232,11 +267,13 @@ gate, no bloqueo): corregir/añadir su línea vía PR.
 
 ### F2 — Job verify-signatures en ci.yml Stage 2 PRE-Build
 
-**Entregable**: Agregar un job `verify-signatures` en `ci.yml` que se ejecuta en la **Stage 2 PRE-Build**, antes de los tests unitarios. Su propósito es:
+**Entregable**: Agregar un job `verify-signatures` en `ci.yml` que se ejecuta en la **Stage 2 PRE-Build**, antes de los
+tests unitarios. Su propósito es:
 
 1. Consultar la **GitHub API** `GET /repos/:owner/:repo/commits/:sha` y verificar el campo `.verified`.
 2. Si `.verified` es `true` → job pasa, se disparan los jobs de test.
-3. Si `.verified` es `false` → job **falla** (blocking), el PR no avanza a Stage 3 (test-unit), y se muestra un comentario en el PR explicando que el commit no está firmado.
+3. Si `.verified` es `false` → job **falla** (blocking), el PR no avanza a Stage 3 (test-unit), y se muestra un
+   comentario en el PR explicando que el commit no está firmado.
 
 **POR QUÉ no usar `git log %G?` en CI**:
 
@@ -256,7 +293,7 @@ gate, no bloqueo): corregir/añadir su línea vía PR.
 
 **ASCII fallback** (si la consulta API no se puede demostrar):
 
-```
+```text
 Job verify-signatures (Stage 2 PRE-Build):
   1. GET /repos/:owner/:repo/commits/:sha
   2. JsonPath: .verified
@@ -268,21 +305,30 @@ Job verify-signatures (Stage 2 PRE-Build):
 
 ### F3 — Migración release.yml CONDICIONAL al GATE 4.0
 
-> **⚠️ Registro histórico con premisa corregida (2026-09-21):** esta fase se planificó asumiendo que changesets hace `git push` con `GITHUB_TOKEN`. En realidad usa la REST API (auto-firma web-flow, aceptada por el ruleset). Lo que sí fue necesario: quitar la config SSH muerta de `release.yml` y reparar el pin `changesets/action` (change `ci-release-action-v2-fix`). Detalles: `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/design.md`.
+> **⚠️ Registro histórico con premisa corregida (2026-09-21):** esta fase se planificó asumiendo que changesets hace
+> `git push` con `GITHUB_TOKEN`. En realidad usa la REST API (auto-firma web-flow, aceptada por el ruleset). Lo que sí
+> fue necesario: quitar la config SSH muerta de `release.yml` y reparar el pin `changesets/action` (change
+> `ci-release-action-v2-fix`). Detalles: `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/design.md`.
 
-**Entregable**: Spike empírico en una branch temporal `feature/signing-gate-test` para medir el impacto de un `ruleset` de signed commits en el workflow de release.
+**Entregable**: Spike empírico en una branch temporal `feature/signing-gate-test` para medir el impacto de un `ruleset`
+de signed commits en el workflow de release.
 
 **Proceso**:
 
 1. Crear branch `feature/signing-gate-test` desde `main`.
-2. Aplicar temporalmente un ruleset en la organización que exija `Pre-Merge Governance Gate` en `main` (sin enforcement aún, modo _informative_).
+2. Aplicar temporalmente un ruleset en la organización que exija `Pre-Merge Governance Gate` en `main` (sin enforcement
+   aún, modo _informative_).
 3. Intentar hacer release usando el workflow actual (`release.yml`).
-4. `changesets/action` hace `git push` con `GITHUB_TOKEN` → commits **sin firmar** (porque la clave local aún no está configurada en todos los colaboradores).
-5. Si el ruleset rechaza el push (modo blocking), grabar métricas: ¿cuántos PRs se bloquean? ¿Cuántos tienen `verified` falso?
+4. `changesets/action` hace `git push` con `GITHUB_TOKEN` → commits **sin firmar** (porque la clave local aún no está
+   configurada en todos los colaboradores).
+5. Si el ruleset rechaza el push (modo blocking), grabar métricas: ¿cuántos PRs se bloquean? ¿Cuántos tienen `verified`
+   falso?
 6. Decidir la migración final:
-   - **Opción A**: Habilitar ruleset blocking + proporcionar a colaboradores la clave SSH `id_ed25519_projectERP` + config git.
+   - **Opción A**: Habilitar ruleset blocking + proporcionar a colaboradores la clave SSH `id_ed25519_projectERP` +
+     config git.
    - **Opción B**: Mantener ruleset informative y confiar en el job `verify-signatures` de F2 para bloqueo en CI.
-   - **Opción C**: Crear una **GitHub App con clave SSH de signing propia** (distinta a la de usuarios individuales) que firme commits en nombre del workflow; el ruleset valida que la clave es de una GitHub App aprobada.
+   - **Opción C**: Crear una **GitHub App con clave SSH de signing propia** (distinta a la de usuarios individuales) que
+     firme commits en nombre del workflow; el ruleset valida que la clave es de una GitHub App aprobada.
 
 **Definition of done**:
 
@@ -293,7 +339,7 @@ Job verify-signatures (Stage 2 PRE-Build):
 
 **ASCII fallback** (flujo del spike):
 
-```
+```text
 Branch: feature/signing-gate-test
 1. Aplicar ruleset "Pre-Merge Governance Gate" (informative)
 2. Ejecutar release.yml
@@ -307,14 +353,18 @@ Branch: feature/signing-gate-test
 
 ### F4 — Vigilant mode (374 legacy mostrarán Unverified, solo visual)
 
-**Entregable**: Después de aplicar las fases anteriores, los commits realizados antes de la implementación (los 374 commits legacy en la historia del repo) seguirán mostrando badge `Unverified` en GitHub. Esto es **esperado y aceptado**.
+**Entregable**: Después de aplicar las fases anteriores, los commits realizados antes de la implementación (los 374
+commits legacy en la historia del repo) seguirán mostrando badge `Unverified` en GitHub. Esto es **esperado y
+aceptado**.
 
 **Comportamiento**:
 
 - Los commits legacy **no se reescriben** (no se hace `git rebase` ni `git filter-branch` sobre la historia pública).
 - El pipeline **no los bloquea** (F2 solo aplica a commits nuevos en PRs abiertos).
-- El badge `Unverified` es **solo visual**: no afecta al flujo de CI/CD, pero sirve como indicador de que ese commit antiguo no tiene firma verificada.
-- **Objetivo**: con el tiempo, la historia nueva llegará a `Verified` y los legacy permanecerán como un registro histórico de "antes de la política de firma".
+- El badge `Unverified` es **solo visual**: no afecta al flujo de CI/CD, pero sirve como indicador de que ese commit
+  antiguo no tiene firma verificada.
+- **Objetivo**: con el tiempo, la historia nueva llegará a `Verified` y los legacy permanecerán como un registro
+  histórico de "antes de la política de firma".
 
 **Definition of done**:
 
@@ -333,7 +383,7 @@ Branch: feature/signing-gate-test
 | Configuración                    | Valor                                 | Qué hace                                                                                        |
 | -------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Pre-Merge Governance Gate**    | `Enabled`                             | GitHub verifica que cada commit en `main` tenga `verified` badge.                               |
-| ** bypass allow list**           | `Admin` (usuarios seleccionados)      | Los usuarios con rol de admin en la org pueden omitir el check (para hotfixes de emergencia).   |
+| **bypass allow list**            | `Admin` (usuarios seleccionados)      | Los usuarios con rol de admin en la org pueden omitir el check (para hotfixes de emergencia).   |
 | **Required status check**        | `verified-commits` (job name from F2) | Integra el job `verify-signatures` de `ci.yml` como _status check_ obligatorio en PRs a `main`. |
 | **Status check requirements**    | `Include administrators`              | ON: incluso los admins deben pasar el check (a menos que estén en el bypass).                   |
 | **Commit title/body validation** | Opcional: Conventional Commits        | Reglas adicionales (`guía 05`) para la calidad del mensaje.                                     |
@@ -355,7 +405,7 @@ Branch: feature/signing-gate-test
 
 **ASCII fallback** (flujo del ruleset):
 
-```
+```text
 Colaborador abre PR con commit sin verificar
        │
        ▼
@@ -379,7 +429,9 @@ Colaborador abre PR con commit sin verificar
 
 ### 5.1 El problema del squash-merge
 
-Cuando un usuario hace **squash-merge** un PR en GitHub (la opción habitual en muchos flujos), GitHub crea un **commit nuevo** que agrupa todos los commits de la feature branch en uno solo. GitHub **firma ese commit con su propia clave web-flow**, no con la clave del autor original.
+Cuando un usuario hace **squash-merge** un PR en GitHub (la opción habitual en muchos flujos), GitHub crea un **commit
+nuevo** que agrupa todos los commits de la feature branch en uno solo. GitHub **firma ese commit con su propia clave
+web-flow**, no con la clave del autor original.
 
 | Escenario                                                | ¿Ruleset nativo basta?                                                                                                                                                                                    |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -399,7 +451,10 @@ Cuando un usuario hace **squash-merge** un PR en GitHub (la opción habitual en 
 
 > **F2 = defensa en profundidad + DX, no redundancia.**
 
-El ruleset nativo de GitHub satisface el requisito de "badges Verified" en el repo, pero **no garantiza la autoría real** cuando se usa squash-merge (el escenario más habitual). El job `verify-signatures` (F2) es lo que transforma el badge de "GitHub firmó esto" a "este commit fue firmado por su autor declarada". Juntos forman un anillo de seguridad: el ruleset da la señal visual; el job valida la cadena de custodia criptográfica.
+El ruleset nativo de GitHub satisface el requisito de "badges Verified" en el repo, pero **no garantiza la autoría
+real** cuando se usa squash-merge (el escenario más habitual). El job `verify-signatures` (F2) es lo que transforma el
+badge de "GitHub firmó esto" a "este commit fue firmado por su autor declarada". Juntos forman un anillo de seguridad:
+el ruleset da la señal visual; el job valida la cadena de custodia criptográfica.
 
 ---
 
@@ -441,7 +496,7 @@ sequenceDiagram
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Desarrollador: git commit -m "feat: x" (sign-ed25519)
               │
               ▼
@@ -484,7 +539,8 @@ Desarrollador: git commit -m "feat: x" (sign-ed25519)
 
 ## 8. Runbook operativo (troubleshooting y rotación)
 
-> Sección operativa de consulta rápida. La teoría y el setup detallado están en las fases F0-F5 (§4); aquí va lo práctico del día a día.
+> Sección operativa de consulta rápida. La teoría y el setup detallado están en las fases F0-F5 (§4); aquí va lo
+> práctico del día a día.
 
 ### 8.1 Troubleshooting
 
@@ -516,7 +572,9 @@ git config --global commit.gpgsign true
 git config --global gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
 ```
 
-> **DCO:** el trailer `Signed-off-by:` lo añade el hook `.husky/prepare-commit-msg` (o `-s` explícito) y lo valida el check CI `DCO` (bloqueante). `commit.signoff` **no existe en git** y no inyecta nada: ver `docs/learning/dco.md` y `docs/CONTEXT-CICD.md` §10.5.
+> **DCO:** el trailer `Signed-off-by:` lo añade el hook `.husky/prepare-commit-msg` (o `-s` explícito) y lo valida el
+> check CI `DCO` (bloqueante). `commit.signoff` **no existe en git** y no inyecta nada: ver `docs/learning/dco.md` y
+> `docs/CONTEXT-CICD.md` §10.5.
 
 Verificación:
 
@@ -539,7 +597,8 @@ Tras push, el commit debe mostrar badge **Verified** en GitHub.
 4. Actualizar `user.signingkey` a la nueva pública.
 5. Re-verificar: commit de prueba → `git log --show-signature` → badge Verified en GitHub.
 
-> Los commits ya hechos con la clave anterior **permanecen Verified** — GitHub verifica contra la clave registrada en el momento del push. **No se re-firman.**
+> Los commits ya hechos con la clave anterior **permanecen Verified** — GitHub verifica contra la clave registrada en el
+> momento del push. **No se re-firman.**
 
 ---
 
@@ -559,8 +618,8 @@ Tras push, el commit debe mostrar badge **Verified** en GitHub.
 ## 10. Referencias
 
 | Tipo                | Referencia               | Enlaces                                                                                                                                                                  |
-| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
-| **OpenSpec cambio** | `ci-commit-signing`      | `openspec/changes/archive/2026-08-26-ci-commit-signing/` (proposal/design/tasks/specs — change archivado)                                                                |     |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **OpenSpec cambio** | `ci-commit-signing`      | `openspec/changes/archive/2026-08-26-ci-commit-signing/` (proposal/design/tasks/specs — change archivado)                                                                |
 | **Docs GitHub**     | Signature verification   | <https://docs.github.com/en/authentication/managing-commit-signature-verification>                                                                                       |
 | **Docs GitHub**     | Rulesets                 | <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-rulesets#require-signed-commits> |
 | **Issue sigstore**  | gitsign#40               | <https://github.com/sigstore/gitsign/issues/40> (CA fuera trust root + claves efímeras)                                                                                  |
@@ -576,7 +635,8 @@ Antes de marcar como completa, verifica que puedes:
 - [ ] Explicar el problema de autoría falsificable en Git y el vacío de firma.
 - [ ] Describir el flujo de firma SSH ed25519 → badge Verified en GitHub.
 - [ ] Completar la tabla de métodos soportados (GPG/SSH/S-MIME/sigstore) y sus estatus.
-- [ ] Haber generado la clave `id_ed25519_projectERP` y configurado `git config --global gpg.format ssh` + `user.signingkey` + `commit.gpgsign true`.
+- [ ] Haber generado la clave `id_ed25519_projectERP` y configurado `git config --global gpg.format ssh` +
+      `user.signingkey` + `commit.gpgsign true`.
 - [ ] Ejecutar `git commit` y verificar con `git log --show-signature` que la firma aparece.
 - [ ] Describir las 6 fases F0-F5 del OpenSpec `ci-commit-signing` y qué crea/configura cada una.
 - [ ] Explicar por qué el ruleset nativo basta para merge-commit/rebase pero NO para squash-merge habitual.
@@ -585,16 +645,22 @@ Antes de marcar como completa, verifica que puedes:
 - [ ] Explicar el impacto enterprise: supply chain, compliance SOC2/PCI-DSS, confianza colaboradores, política org.
 - [ ] Mencionar las referencias: openspec/changes/archive/2026-08-26-ci-commit-signing/, docs.github.com, issue sigstore/gitsign#40.
 
-Si tienes dudas en algún punto, relee la sección correspondiente. La guía 05b (Changesets) asume que conoces el flujo de release; esta guía 05b complementa con la capa de firma de autoría.
+Si tienes dudas en algún punto, relee la sección correspondiente. La guía 05b (Changesets) asume que conoces el flujo de
+release; esta guía 05b complementa con la capa de firma de autoría.
 
 ---
 
 ## ➡️ Siguiente
 
-> **Has completado la guía 05b** — la guía transversal del nivel Avanzado (después de 05). El conocimiento de firma de commits y reglaset de enforcement cierra el ciclo de garantía de autoría en el pipeline CI/CD.
-
-> **Nivel siguiente: Profesional** — el cambio OpenSpec `learning-cicd-profesional` (guías 05b y profesionales) profundizará en seguridad avanzada (SAST/SCA/SBOM), Dependabot, mantenimiento de workflows, métricas DORA/SLSA y pipelines enterprise. Los conceptos de esta guía (firma de commits, ruleset) son base sobre los que se construyen los temas de supply-chain security del nivel Profesional.
-
-> **Índice**: [README Avanzado](./avanzado-README.md) · **Anterior**: [05-husky-git-hooks.md](./05-husky-git-hooks.md) · **Siguiente**: [06-ci-yml-walkthrough.md](./06-ci-yml-walkthrough.md)
+> **Has completado la guía 05b** — la guía transversal del nivel Avanzado (después de 05). El conocimiento de firma de
+> commits y reglaset de enforcement cierra el ciclo de garantía de autoría en el pipeline CI/CD.
+>
+> **Nivel siguiente: Profesional** — el cambio OpenSpec `learning-cicd-profesional` (guías 05b y profesionales)
+> profundizará en seguridad avanzada (SAST/SCA/SBOM), Dependabot, mantenimiento de workflows, métricas DORA/SLSA y
+> pipelines enterprise. Los conceptos de esta guía (firma de commits, ruleset) son base sobre los que se construyen los
+> temas de supply-chain security del nivel Profesional.
+>
+> **Índice**: [README Avanzado](./avanzado-README.md) · **Anterior**: [05-husky-git-hooks.md](./05-husky-git-hooks.md) ·
+> **Siguiente**: [06-ci-yml-walkthrough.md](./06-ci-yml-walkthrough.md)
 
 ---

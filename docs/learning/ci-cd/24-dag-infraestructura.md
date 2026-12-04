@@ -4,16 +4,19 @@
 > `PR Title Lint`) ya **NO vive en `ci.yml`** — emigró a `.github/workflows/pr-metadata.yml` junto al nuevo gate
 > `Governance: PR Body Lint`. Las referencias de esta guía a `ci.yml:pr-title-lint` describen el estado **previo**
 > (histórico). Fuente de verdad: `docs/CONTEXT-CICD.md` §3.2 / §9.3.3 / §9.3.4.
-
+>
 > **Nivel Profesional · Guía 24**
-> En esta guía aprenderás qué es un DAG (Directed Acyclic Graph) aplicado a pipelines CI/CD, los conceptos clave de orquestación de jobs, y cómo el DAG está implementado _realmente_ en `ci.yml` de Project One. Cubre patrones de la industria (fan-out/fan-in, path-scoping, skip-propagation) y cruza con la documentación existente del repo.
+> En esta guía aprenderás qué es un DAG (Directed Acyclic Graph) aplicado a pipelines CI/CD, los conceptos clave de
+> orquestación de jobs, y cómo el DAG está implementado _realmente_ en `ci.yml` de Project One. Cubre patrones de la
+> industria (fan-out/fan-in, path-scoping, skip-propagation) y cruza con la documentación existente del repo.
 
 ## 🎯 Objetivos de aprendizaje
 
 Al terminar esta guía serás capaz de:
 
 1. **Definir qué es un DAG** y por qué todo pipeline moderno _ya es_ un DAG (implícito o explícito).
-2. **Explicar los conceptos clave** de orquestación: nodos/jobs, aristas/dependencias, fan-out, fan-in, path-scoping, skip-propagation y semántica de estados.
+2. **Explicar los conceptos clave** de orquestación: nodos/jobs, aristas/dependencias, fan-out, fan-in, path-scoping,
+   skip-propagation y semántica de estados.
 3. **Leer el DAG real de `ci.yml`** y mapearlo: repo-discovery → jobs condicionales → ci-complete.
 4. **Distinguir los 3 tipos de nodos** en el DAG de Project One: required checks, non-blocking, y deshabilitados por diseño.
 5. **Comparar capacidades DAG** entre los principales sistemas CI/CD de la industria.
@@ -27,7 +30,7 @@ Al terminar esta guía serás capaz de:
 
 ---
 
-# PARTE A — Qué es infraestructura del DAG
+## PARTE A — Qué es infraestructura del DAG
 
 ## 1. Definición: DAG aplicado a CI/CD
 
@@ -37,13 +40,16 @@ Un **DAG** (Directed Acyclic Graph) es una estructura de datos donde:
 - **Aristas dirigidas** = dependencias entre nodos (el nodo B espera a que A termine).
 - **Sin ciclos** = no hay caminos que retornen al nodo de origen (A→B→C→A es imposible).
 
-> **Dato clave (verificado 2026-09-11):** Todo pipeline de CI/CD es _implicitamente_ un DAG aunque no lo declares. GitHub Actions construye un grafo interno a partir de `needs:`; GitLab CI lo construye a partir de `stages:` + `needs:`; Azure Pipelines lo construye con `dependsOn:`. La diferencia es si el DAG es **estático** (declarado en YAML) o **dinámico** (generado en runtime por código).
+> **Dato clave (verificado 2026-09-11):** Todo pipeline de CI/CD es _implicitamente_ un DAG aunque no lo declares.
+> GitHub Actions construye un grafo interno a partir de `needs:`; GitLab CI lo construye a partir de `stages:` +
+> `needs:`; Azure Pipelines lo construye con `dependsOn:`. La diferencia es si el DAG es **estático** (declarado en
+> YAML) o **dinámico** (generado en runtime por código).
 
 ### ¿Por qué los pipelines modernos SON DAGs?
 
 Porque la alternativa — ejecución secuencial estricta — es ineficiente:
 
-```
+```text
 # Secuencial (sin DAG): A → B → C → D → E
 # Total: 5 × tiempo_medio = 5T
 
@@ -82,9 +88,11 @@ jobs:
       - run: echo "Deploying..."
 ```
 
-**Regla por defecto:** un job con `needs:` solo corre si **todos** sus dependientes completaron con `success`. Si A falla o se salta, B y C se saltan automáticamente.
+**Regla por defecto:** un job con `needs:` solo corre si **todos** sus dependientes completaron con `success`. Si A
+falla o se salta, B y C se saltan automáticamente.
 
-> **Fuente:** GitHub Docs — "Using jobs in a workflow" (docs.github.com, 2026). "If a job fails or is skipped, all jobs that need it are skipped unless the jobs use a conditional expression."
+> **Fuente:** GitHub Docs — "Using jobs in a workflow" (docs.github.com, 2026). "If a job fails or is skipped, all jobs
+> that need it are skipped unless the jobs use a conditional expression."
 
 ### 2.2 Fan-out y fan-in
 
@@ -134,11 +142,13 @@ ci-complete:
         echo "All upstream jobs succeeded or were skipped"
 ```
 
-> **Fuente:** Jake Wharton — "Fan-in to a single required GitHub Action" (jakewharton.com, 2025-05-07). Patrón documentado para consolidar múltiples required checks en un único gate.
+> **Fuente:** Jake Wharton — "Fan-in to a single required GitHub Action" (jakewharton.com, 2025-05-07). Patrón
+> documentado para consolidar múltiples required checks en un único gate.
 
 ### 2.3 Path-scoping / Routed DAG
 
-Un **routed DAG** es un DAG cuya forma **cambia** según qué archivos cambiaron en el PR. No todos los jobs corren siempre — solo los "ruteados" por el path filter.
+Un **routed DAG** es un DAG cuya forma **cambia** según qué archivos cambiaron en el PR. No todos los jobs corren
+siempre — solo los "ruteados" por el path filter.
 
 ```yaml
 # El DAG no es fijo; se construye dinámicamente según el diff
@@ -156,7 +166,9 @@ jobs:
     if: needs.repo-discovery.outputs.server == 'true' # Solo si cambiaron archivos de server
 ```
 
-> **Fuente (verificado 2026-09-11):** `docs/ci-cd/ci-cd-pipeline-empresarial.md` §23.3 L~2798-2801 define "DAG router / path scoping como INFRAESTRUCTURA prebuild" — el pipeline se organiza como DAG donde los jobs se enrutan según qué paths cambiaron en el PR.
+> **Fuente (verificado 2026-09-11):** `docs/ci-cd/ci-cd-pipeline-empresarial.md` §23.3 L~2798-2801 define "DAG router /
+> path scoping como INFRAESTRUCTURA prebuild" — el pipeline se organiza como DAG donde los jobs se enrutan según qué
+> paths cambiaron en el PR.
 
 **Comparativa de herramientas path-scoping:**
 
@@ -168,11 +180,15 @@ jobs:
 | Turborepo `--affected`     | Graph-based | ✅ Automático | Bajo       |
 | Bazel query                | Graph-based | ✅ Automático | Bajo       |
 
-> **Fuente:** Nx Docs — "Monorepo CI best practices" (nx.dev, 2025). "Path filters need no extra tooling... Maintaining path-based filters is expensive: a change to libs/ui has to be listed by hand in the filter of every consumer... Developers forget to update the filters when projects and dependencies change, so the pipeline goes green on a change it never tested."
+> **Fuente:** Nx Docs — "Monorepo CI best practices" (nx.dev, 2025). "Path filters need no extra tooling... Maintaining
+> path-based filters is expensive: a change to libs/ui has to be listed by hand in the filter of every consumer...
+> Developers forget to update the filters when projects and dependencies change, so the pipeline goes green on a change
+> it never tested."
 
 ### 2.4 Skip-propagation
 
-¿Qué pasa con los dependientes cuando un upstream se salta (`skipped`) o falla (`failed`)? La respuesta **varía por plataforma** y es una de las fuentes más comunes de confusión.
+¿Qué pasa con los dependientes cuando un upstream se salta (`skipped`) o falla (`failed`)? La respuesta **varía por
+plataforma** y es una de las fuentes más comunes de confusión.
 
 **GitHub Actions (verificado 2026-09-11):**
 
@@ -194,15 +210,20 @@ ci-complete:
         fi
 ```
 
-> **Fuente:** GitHub Docs — "Using conditions to control job execution" (docs.github.com, 2026). "A job that is skipped will report its status as 'Success'. It will not prevent a pull request from merging, even if it is a required check." Issue actions/runner#2205 documenta el comportamiento confuso.
+> **Fuente:** GitHub Docs — "Using conditions to control job execution" (docs.github.com, 2026). "A job that is skipped
+> will report its status as 'Success'. It will not prevent a pull request from merging, even if it is a required check."
+> Issue actions/runner#2205 documenta el comportamiento confuso.
 
 **GitLab CI:**
 
-En GitLab, `needs` con un job skipped puede causar que el dependiente **se ejecute** (comportamiento opuesto a GitHub). Bug #213080: "Inconsistent behavior when using needs with skipped jobs — failure status is not being propagated down the need chain."
+En GitLab, `needs` con un job skipped puede causar que el dependiente **se ejecute** (comportamiento opuesto a GitHub).
+Bug #213080: "Inconsistent behavior when using needs with skipped jobs — failure status is not being propagated down the
+need chain."
 
 **Azure Pipelines:**
 
-"If a stage, job, or step's parent is skipped, the stage, job, or step doesn't run, regardless of its conditions." (Microsoft Learn, 2026). Más restrictivo que GitHub.
+"If a stage, job, or step's parent is skipped, the stage, job, or step doesn't run, regardless of its conditions."
+(Microsoft Learn, 2026). Más restrictivo que GitHub.
 
 ### 2.5 Semántica de estados
 
@@ -216,9 +237,11 @@ GitHub Actions ofrece funciones de expresión para controlar cuándo corre un jo
 | `success()`    | Solo si todos los upstreams fueron exitosos      | Default implícito de `needs:`                    |
 | `failure()`    | Solo si algún upstream falló                     | Jobs de notificación de error                    |
 
-**`continue-on-error: true`** en un job hace que su fallo NO propague a dependientes. Es decir, el job puede fallar y sus hijos siguen corriendo.
+**`continue-on-error: true`** en un job hace que su fallo NO propague a dependientes. Es decir, el job puede fallar y
+sus hijos siguen corriendo.
 
-**`concurrency`** con `cancel-in-progress: true` cancela runs previos del mismo grupo — útil para PRs donde se hace push rápidamente.
+**`concurrency`** con `cancel-in-progress: true` cancela runs previos del mismo grupo — útil para PRs donde se hace push
+rápidamente.
 
 ```yaml
 # Patrón recomendado para agregadores
@@ -233,11 +256,13 @@ ci-complete:
         fi
 ```
 
-> **Fuente:** Stack Overflow — "How to execute a job that needs a job that was skipped" (2024). Patrón `always() + result checking` como solución estándar.
+> **Fuente:** Stack Overflow — "How to execute a job that needs a job that was skipped" (2024). Patrón
+> `always() + result checking` como solución estándar.
 
 ### 2.6 Agregador/gate único (patrón fan-in)
 
-El patrón más relevante para Project One: un job final que **agrega** el resultado de todos los upstreams y se convierte en el **único required check** del ruleset.
+El patrón más relevante para Project One: un job final que **agrega** el resultado de todos los upstreams y se convierte
+en el **único required check** del ruleset.
 
 ```yaml
 # Patrón Jake Wharton (2025)
@@ -254,9 +279,12 @@ ci-complete:
         fi
 ```
 
-**¿Por qué no usar `always()` directamente?** Porque `always()` incluye `cancelled`, lo que hace que el agregador corra incluso si el usuario canceló el run. `!cancelled()` es más limpio.
+**¿Por qué no usar `always()` directamente?** Porque `always()` incluye `cancelled`, lo que hace que el agregador corra
+incluso si el usuario canceló el run. `!cancelled()` es más limpio.
 
-> **Fuente:** Jake Wharton — "Fan-in to a single required GitHub Action" (jakewharton.com, 2025-05-07). "GitHub will skip the 'final-status' job if any of its 'needs' fail... To work around this, change the job to always run (unless canceled)."
+> **Fuente:** Jake Wharton — "Fan-in to a single required GitHub Action" (jakewharton.com, 2025-05-07). "GitHub will
+> skip the 'final-status' job if any of its 'needs' fail... To work around this, change the job to always run (unless
+> canceled)."
 
 ---
 
@@ -271,9 +299,13 @@ ci-complete:
 
 ### ¿Cuándo es overkill?
 
-Para repos pequeños (<5 workspaces, <20 jobs), un DAG explícito con path-scoping agrega complejidad de mantenimiento sin beneficio proporcional. Las herramientas como Dagger, Buildkite dynamic pipelines o Tekton son overkill hasta que el monorepo justifique la inversión.
+Para repos pequeños (<5 workspaces, <20 jobs), un DAG explícito con path-scoping agrega complejidad de mantenimiento sin
+beneficio proporcional. Las herramientas como Dagger, Buildkite dynamic pipelines o Tekton son overkill hasta que el
+monorepo justifique la inversión.
 
-> **Dato verificado (2026-09-11):** Project One tiene 2 workspaces activos (client, server) + e2e. Con ~20 jobs en ci.yml (la mayoría `if: false`), el DAG actual con `dorny/paths-filter` es la solución de costo-beneficio correcta. No se justifica migrar a Nx/Turborepo affected hasta que se añadan ≥5 workspaces.
+> **Dato verificado (2026-09-11):** Project One tiene 2 workspaces activos (client, server) + e2e. Con ~20 jobs en
+> ci.yml (la mayoría `if: false`), el DAG actual con `dorny/paths-filter` es la solución de costo-beneficio correcta. No
+> se justifica migrar a Nx/Turborepo affected hasta que se añadan ≥5 workspaces.
 
 ---
 
@@ -289,13 +321,16 @@ Para repos pequeños (<5 workspaces, <20 jobs), un DAG explícito con path-scopi
 | **Generación dinámica de DAG** | ❌ (solo matrix)                 | ❌ (child pipelines)         | ✅ (dynamic config)           | ✅ (SDK nativo: Go/TS/Python)  | ❌                             |
 | **Requiere migración**         | No (YAML puro)                   | No (YAML puro)               | Semi (setup_config)           | No (YAML + scripts)            | No (YAML puro)                 |
 
-> **Nota:** Buildkite es el único que soporta **generación programática** del pipeline completo en runtime (Go, TypeScript, Python). Los demás son YAML declarativo con opciones dinámicas limitadas.
+> **Nota:** Buildkite es el único que soporta **generación programática** del pipeline completo en runtime (Go,
+> TypeScript, Python). Los demás son YAML declarativo con opciones dinámicas limitadas.
 
 ---
 
-# PARTE B — Qué está implementado en Project One HOY
+## PARTE B — Qué está implementado en Project One HOY
 
-> **⚠️ Nota metodológica:** toda la información de esta parte fue verificada contra el código fuente real (`.github/workflows/ci.yml`, 1114 líneas — reordenado por el change `ci-workflow-readability`, verificado 2026-09-14) y la documentación del repo. Se cita la línea de referencia exacta.
+> **⚠️ Nota metodológica:** toda la información de esta parte fue verificada contra el código fuente real
+> (`.github/workflows/ci.yml`, 1114 líneas — reordenado por el change `ci-workflow-readability`, verificado 2026-09-14)
+> y la documentación del repo. Se cita la línea de referencia exacta.
 
 ## 1. El DAG real de `ci.yml`
 
@@ -331,7 +366,8 @@ repo-discovery:
             - '.github/workflows/**'
 ```
 
-Este job es la **raíz del DAG**: consume el diff del PR y produce 4 outputs booleanos que enrutan los jobs downstream. Es el punto donde el DAG se vuelve **routed** (su forma depende del contenido del PR).
+Este job es la **raíz del DAG**: consume el diff del PR y produce 4 outputs booleanos que enrutan los jobs downstream.
+Es el punto donde el DAG se vuelve **routed** (su forma depende del contenido del PR).
 
 ### 1.2 DAG condicional: path-scoping por outputs
 
@@ -352,7 +388,9 @@ actionlint:
   needs: repo-discovery
 ```
 
-> **Estado real verificado (2026-09-14):** `client-lint`, `server-lint` y `actionlint` están **reactivados path-scoped** (change `ci-prebuild-quality-lint`) — el path-scoping condicional SÍ se evalúa en estos 3 nodos. Los DEMÁS jobs de calidad/build/test mantienen `if: false` por diseño (CI_MINIMAL=true).
+> **Estado real verificado (2026-09-14):** `client-lint`, `server-lint` y `actionlint` están **reactivados path-scoped**
+> (change `ci-prebuild-quality-lint`) — el path-scoping condicional SÍ se evalúa en estos 3 nodos. Los DEMÁS jobs de
+> calidad/build/test mantienen `if: false` por diseño (CI_MINIMAL=true).
 
 ### 1.3 Agregador final: `ci-complete`
 
@@ -417,7 +455,8 @@ ci-complete:
 - Como skipped reporta "Success", NO es status check del ruleset (nunca se ha reportado para poder vincularlo)
 - `always()`确保 corre aunque upstreams fallen — pero el guard de CI_MINIMAL lo previene
 
-> **Fuente cruzada:** `docs/CONTEXT-CICD.md` §3.1: "ci-complete corre SOLO si CI_MINIMAL != 'true'. Como CI_MINIMAL=true, queda SKIPPED → 'CI Complete' NO se reporta."
+> **Fuente cruzada:** `docs/CONTEXT-CICD.md` §3.1: "ci-complete corre SOLO si CI_MINIMAL != 'true'. Como
+> CI_MINIMAL=true, queda SKIPPED → 'CI Complete' NO se reporta."
 
 ### 1.4 Jobs habilitados que SÍ corren hoy
 
@@ -434,9 +473,16 @@ ci-complete:
 | `server-lint`           | Quality: Server Lint               | ❌         | ❌                 | `outputs.server == 'true'` + PR |
 | `actionlint`            | Quality: ActionLint                | ❌         | ❌                 | `outputs.shared == 'true'` + PR |
 
-> **Nota (2026-09-14, change `ci-prebuild-quality-lint`, rama `ci/prebuild-stages`):** `client-lint`/`server-lint`/`actionlint` son standalone path-scoped (patrón `sast`/`dependency-review`, sin gate `CI_MINIMAL`), NO required por el ruleset. Supresiones intencionales en `.github/actionlint.yaml`; complexity ESLint 15→20.
-
-> **Nota (2026-09-14, change `ci-workflow-readability`):** el job `sast` ("Governance: SAST (Semgrep)" — prefijo de bloque adoptado el 2026-10-03 por el change `ci-job-naming-normalization`, ver `docs/CONTEXT-CICD.md` §3.3.1; ci.yml L409-411, con `continue-on-error: true`, standalone governance, NO en `ci-complete.needs`) vive en el bloque `STAGE 2: PRE-BUILD — VALIDATE`, inmediatamente después de `dco` y junto a los 4 checks del ruleset. Es un gate standalone non-blocking (F1).
+> **Nota (2026-09-14, change `ci-prebuild-quality-lint`, rama `ci/prebuild-stages`):**
+> `client-lint`/`server-lint`/`actionlint` son standalone path-scoped (patrón `sast`/`dependency-review`, sin gate
+> `CI_MINIMAL`), NO required por el ruleset. Supresiones intencionales en `.github/actionlint.yaml`; complexity ESLint
+> 15→20.
+>
+> **Nota (2026-09-14, change `ci-workflow-readability`):** el job `sast` ("Governance: SAST (Semgrep)" — prefijo de
+> bloque adoptado el 2026-10-03 por el change `ci-job-naming-normalization`, ver `docs/CONTEXT-CICD.md` §3.3.1; ci.yml
+> L409-411, con `continue-on-error: true`, standalone governance, NO en `ci-complete.needs`) vive en el bloque
+> `STAGE 2: PRE-BUILD — VALIDATE`, inmediatamente después de `dco` y junto a los 4 checks del ruleset. Es un gate
+> standalone non-blocking (F1).
 
 ### 1.5 Jobs `if: false` — DAG con nodos deshabilitados
 
@@ -484,10 +530,12 @@ client-format-check:
 > **Actualización 2026-10-29 (change `ci-testing-gate-promotion`):** los 4 jobs `test-unit-*` / `*-coverage` y
 > `property-tests` ya **no** llevan `continue-on-error` → son **blocking**. Las filas de esta tabla describen el
 > estado del 2026-10-01 y quedan como histórico (las líneas citadas también están desfasadas).
-
-> **⚠️ CRÍTICO:** Estos nodos **NO están rotos**. Son diseño incremental de CI_MINIMAL=true (§3.1 de CONTEXT-CICD). Activarlos requiere un change OpenSpec que justifique el costo.
 >
-> > **Excepción (2026-09-14, change `ci-prebuild-quality-lint`):** `client-lint`, `server-lint` y `actionlint` YA salieron de esta lista — reactivados path-scoped standalone (ver §1.4).
+> **⚠️ CRÍTICO:** Estos nodos **NO están rotos**. Son diseño incremental de CI_MINIMAL=true (§3.1 de CONTEXT-CICD).
+> Activarlos requiere un change OpenSpec que justifique el costo.
+>
+> > **Excepción (2026-09-14, change `ci-prebuild-quality-lint`):** `client-lint`, `server-lint` y `actionlint` YA
+> > salieron de esta lista — reactivados path-scoped standalone (ver §1.4).
 
 ---
 
@@ -495,7 +543,9 @@ client-format-check:
 
 ### 2.1 `docs/ci-cd/ci-cd-pipeline-empresarial.md` §23.3
 
-> L~2798-2801: Define "DAG router / path scoping" como **INFRAESTRUCTURA prebuild** (Stage 2). El pipeline se organiza como DAG donde los jobs se enrutan según qué paths cambiaron en el PR. NO es un check de gobernanza — es infraestructura que alimenta los checks.
+> L~2798-2801: Define "DAG router / path scoping" como **INFRAESTRUCTURA prebuild** (Stage 2). El pipeline se organiza
+> como DAG donde los jobs se enrutan según qué paths cambiaron en el PR. NO es un check de gobernanza — es
+> infraestructura que alimenta los checks.
 
 ### 2.2 `docs/ci-cd/pre-merge-gates-governance.md` §4.11
 
@@ -503,11 +553,15 @@ client-format-check:
 
 ### 2.3 `docs/CONTEXT-CICD.md` §3.1
 
-> "CI*MINIMAL=true ES INTENCIONAL → CI en modo mínimo/incremental. Muchos jobs if: false (disabled a propósito): \*-build, sonarqube, coverage, depcheck, test-unit-*, test-integration, test-smoke, e2e, format-check, typecheck, complexity, dead-code, import-bounds. NO son bugs; no activarlos 'para que funcione'." + bullet 2026-09-14: `client-lint`/`server-lint`/`actionlint` activos path-scoped standalone (change `ci-prebuild-quality-lint`).
+> "CI*MINIMAL=true ES INTENCIONAL → CI en modo mínimo/incremental. Muchos jobs if: false (disabled a propósito):
+> \*-build, sonarqube, coverage, depcheck, test-unit-*, test-integration, test-smoke, e2e, format-check, typecheck,
+> complexity, dead-code, import-bounds. NO son bugs; no activarlos 'para que funcione'." + bullet 2026-09-14:
+> `client-lint`/`server-lint`/`actionlint` activos path-scoped standalone (change `ci-prebuild-quality-lint`).
 
 ### 2.4 `docs/learning/ci-cd/07-quality-yml-reusable.md` §11
 
-> Documenta la migración de `quality.yml` (workflow separado) a jobs `if:false` inline en `ci.yml` — el patrón actual del DAG.
+> Documenta la migración de `quality.yml` (workflow separado) a jobs `if:false` inline en `ci.yml` — el patrón actual
+> del DAG.
 
 ---
 
@@ -523,7 +577,8 @@ client-format-check:
 | CI_MINIMAL                      | `true` → la mayoría de jobs deshabilitados                                                                                                                                                                                 |
 | Node source of truth            | `.nvmrc` = `22.23.1`                                                                                                                                                                                                       |
 
-> **Fuente:** `docs/CONTEXT-CICD.md` §3.4/§5.9 — verificado por API 2026-08-30; `opencode-review.yml` → ACTIVE verificado por API 2026-09-14 (fix rate-limit `ci-opencode-review-fix`: steps inline, advisory NO bloqueante).
+> **Fuente:** `docs/CONTEXT-CICD.md` §3.4/§5.9 — verificado por API 2026-08-30; `opencode-review.yml` → ACTIVE
+> verificado por API 2026-09-14 (fix rate-limit `ci-opencode-review-fix`: steps inline, advisory NO bloqueante).
 
 ---
 
@@ -635,36 +690,43 @@ flowchart TD
 
 Las siguientes fuentes fueron consultadas el **2026-09-11** para la investigación que fundamenta esta guía:
 
-1. GitHub Docs — "Using conditions to control job execution" — https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
-2. GitHub Docs — "Using jobs in a workflow" — https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs
-3. GitHub Docs — "Workflow syntax for GitHub Actions" — https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions
-4. GitHub Changelog — "Smarter editing, clearer debugging, and a new case function" — https://github.blog/changelog/2026-01-29-github-actions-smarter-editing-clearer-debugging-and-a-new-case-function
-5. Wasil Zafar — "GitHub Actions Bootcamp Module 3: Jobs, Steps, and Workflow Structure" — https://www.wasilzafar.com/pages/series/software-engineering/deep-dive-github-actions-03-jobs-steps-structure.html (2026-06-02)
-6. Nx Docs — "Monorepo CI best practices" — https://nx.dev/docs/kb/monorepo-ci-best-practices
-7. Nx Docs — "Run Only Tasks Affected by a PR" — https://21.nx.dev/docs/features/ci-features/affected
-8. Nx Docs — "Reduce Wasted Time in CI" — https://nx.dev/docs/kb/reduce-waste
-9. Buildkite Docs — "Working with monorepos" — https://buildkite.com/docs/pipelines/best-practices/working-with-monorepos
-10. Buildkite Docs — "Dynamic pipelines" — https://buildkite.com/docs/pipelines/configure/dynamic-pipelines.md
-11. Buildkite Blog — "The power of Dynamic Pipelines" — https://buildkite.com/resources/blog/how-to-build-ci-cd-pipelines-dynamically (2025-03-28)
-12. Buildkite Skills — "Dynamic Pipeline Patterns" — https://github.com/buildkite/skills/blob/main/skills/buildkite-pipelines/references/dynamic-pipeline-patterns.md
-13. Buildkite Docs — "Pipeline design and structure" — https://buildkite.com/docs/pipelines/best-practices/pipeline-design-and-structure
-14. Hasura Blog — "What we learnt by migrating from CircleCI to Buildkite" — https://hasura.io/blog/what-we-learnt-by-migrating-from-circleci-to-buildkite
-15. OneUptime — "How to Handle Monorepo Path Filters in GitHub Actions" — https://oneuptime.com/blog/post/2025-12-20-monorepo-path-filters-github-actions/view (2025-12-20)
-16. OneUptime — "How to Use DAG in GitLab CI" — https://oneuptime.com/blog/post/2025-12-21-dag-gitlab-ci/view (2025-12-21)
-17. Eficode — "GitLab CI monorepos: Pipeline do's and don'ts" — https://www.eficode.com/insights/blog/gitlab-ci-monorepos-pipeline-dos-and-donts (2026-08-04)
-18. Microsoft Learn — "Pipeline conditions" — https://learn.microsoft.com/en-us/azure/devops/pipelines/process/conditions
-19. Microsoft Learn — "Stages in Azure Pipelines" — https://learn.microsoft.com/en-us/azure/devops/pipelines/process/stages
-20. Jake Wharton — "Fan-in to a single required GitHub Action" — https://jakewharton.com/fan-in-to-a-single-required-github-action (2025-05-07)
-21. GitHub Issue — "Jobs skipped when NEEDS job ran successfully" — https://github.com/actions/runner/issues/2205 (2022-2025)
-22. GitHub Issue — "Clarify expressions for workflows with skipped jobs" — https://github.com/github/docs/issues/28762 (2023)
-23. Mergify — "Monorepo CI for GitHub Actions: Run Exactly the Tests You Need" — https://mergify.com/blog/monorepo-ci-for-github-actions-run-exactly-the-tests-you-need-nothing-more
-24. Dagger.io — "The missing software stack for CI" — https://dagger.io/
-25. Dagger Docs — "GitLab CI integration" — https://docs.dagger.io/getting-started/ci-integrations/gitlab-ci
-26. Vercel Blog — "Monorepos are changing how teams build software" — https://vercel.com/blog/monorepos
-27. Turborepo Docs — "Constructing CI" — https://turborepo.dev/docs/crafting-your-repository/constructing-ci
-28. Turborepo Blog — "Turborepo 2.9" (91% faster TTFT) — https://turborepo.dev/blog/2-9
-29. Bazel Docs — "Remote Execution Overview" — https://bazel.build/remote/rbe
-30. DZone — "CI/CD at Scale: Smarter Pipelines for Monorepo" — https://dzone.com/articles/ci-cd-at-scale-smarter-pipelines-for-monorepos
+1. GitHub Docs — "Using conditions to control job execution" — <https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions>
+2. GitHub Docs — "Using jobs in a workflow" — <https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs>
+3. GitHub Docs — "Workflow syntax for GitHub Actions" — <https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions>
+4. GitHub Changelog — "Smarter editing, clearer debugging, and a new case function" — <https://github.blog/changelog/2026-01-29-github-actions-smarter-editing-clearer-debugging-and-a-new-case-function>
+5. Wasil Zafar — "GitHub Actions Bootcamp Module 3: Jobs, Steps, and Workflow Structure" —
+   <https://www.wasilzafar.com/pages/series/software-engineering/deep-dive-github-actions-03-jobs-steps-structure.html>
+   (2026-06-02)
+6. Nx Docs — "Monorepo CI best practices" — <https://nx.dev/docs/kb/monorepo-ci-best-practices>
+7. Nx Docs — "Run Only Tasks Affected by a PR" — <https://21.nx.dev/docs/features/ci-features/affected>
+8. Nx Docs — "Reduce Wasted Time in CI" — <https://nx.dev/docs/kb/reduce-waste>
+9. Buildkite Docs — "Working with monorepos" — <https://buildkite.com/docs/pipelines/best-practices/working-with-monorepos>
+10. Buildkite Docs — "Dynamic pipelines" — <https://buildkite.com/docs/pipelines/configure/dynamic-pipelines.md>
+11. Buildkite Blog — "The power of Dynamic Pipelines" —
+    <https://buildkite.com/resources/blog/how-to-build-ci-cd-pipelines-dynamically> (2025-03-28)
+12. Buildkite Skills — "Dynamic Pipeline Patterns" — <https://github.com/buildkite/skills/blob/main/skills/buildkite-pipelines/references/dynamic-pipeline-patterns.md>
+13. Buildkite Docs — "Pipeline design and structure" — <https://buildkite.com/docs/pipelines/best-practices/pipeline-design-and-structure>
+14. Hasura Blog — "What we learnt by migrating from CircleCI to Buildkite" — <https://hasura.io/blog/what-we-learnt-by-migrating-from-circleci-to-buildkite>
+15. OneUptime — "How to Handle Monorepo Path Filters in GitHub Actions" —
+    <https://oneuptime.com/blog/post/2025-12-20-monorepo-path-filters-github-actions/view> (2025-12-20)
+16. OneUptime — "How to Use DAG in GitLab CI" — <https://oneuptime.com/blog/post/2025-12-21-dag-gitlab-ci/view> (2025-12-21)
+17. Eficode — "GitLab CI monorepos: Pipeline do's and don'ts" —
+    <https://www.eficode.com/insights/blog/gitlab-ci-monorepos-pipeline-dos-and-donts> (2026-08-04)
+18. Microsoft Learn — "Pipeline conditions" — <https://learn.microsoft.com/en-us/azure/devops/pipelines/process/conditions>
+19. Microsoft Learn — "Stages in Azure Pipelines" — <https://learn.microsoft.com/en-us/azure/devops/pipelines/process/stages>
+20. Jake Wharton — "Fan-in to a single required GitHub Action" —
+    <https://jakewharton.com/fan-in-to-a-single-required-github-action> (2025-05-07)
+21. GitHub Issue — "Jobs skipped when NEEDS job ran successfully" — <https://github.com/actions/runner/issues/2205> (2022-2025)
+22. GitHub Issue — "Clarify expressions for workflows with skipped jobs" — <https://github.com/github/docs/issues/28762>
+    (2023)
+23. Mergify — "Monorepo CI for GitHub Actions: Run Exactly the Tests You Need" — <https://mergify.com/blog/monorepo-ci-for-github-actions-run-exactly-the-tests-you-need-nothing-more>
+24. Dagger.io — "The missing software stack for CI" — <https://dagger.io/>
+25. Dagger Docs — "GitLab CI integration" — <https://docs.dagger.io/getting-started/ci-integrations/gitlab-ci>
+26. Vercel Blog — "Monorepos are changing how teams build software" — <https://vercel.com/blog/monorepos>
+27. Turborepo Docs — "Constructing CI" — <https://turborepo.dev/docs/crafting-your-repository/constructing-ci>
+28. Turborepo Blog — "Turborepo 2.9" (91% faster TTFT) — <https://turborepo.dev/blog/2-9>
+29. Bazel Docs — "Remote Execution Overview" — <https://bazel.build/remote/rbe>
+30. DZone — "CI/CD at Scale: Smarter Pipelines for Monorepo" — <https://dzone.com/articles/ci-cd-at-scale-smarter-pipelines-for-monorepos>
 
 ---
 

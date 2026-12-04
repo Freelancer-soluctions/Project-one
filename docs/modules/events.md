@@ -7,13 +7,13 @@
 
 ## 1. Metadatos
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `events` |
-| **Estado** | Released |
-| **Path Server** | `apps/server/src/modules/events/` |
-| **Path Client** | `apps/client/src/modules/events/` |
-| **Base URL API** | `/api/v1/events` |
+| Campo            | Valor                             |
+| ---------------- | --------------------------------- |
+| **Módulo**       | `events`                          |
+| **Estado**       | Released                          |
+| **Path Server**  | `apps/server/src/modules/events/` |
+| **Path Client**  | `apps/client/src/modules/events/` |
+| **Base URL API** | `/api/v1/events`                  |
 
 ---
 
@@ -22,6 +22,7 @@
 CRUD de eventos con tipos, horarios y descripciones. Validación cruzada startTime/endTime.
 
 Funcionalidades:
+
 - Listar eventos con filtro por tipo y rango de fechas
 - Crear, actualizar, eliminar eventos
 - Validación server-side: startTime < endTime
@@ -31,7 +32,7 @@ Funcionalidades:
 
 ## 3. Contexto y Alcance
 
-```
+```text
 [Admin / Manager / User]
       |
 [Events Module] <--CRUD--> [/api/v1/events]
@@ -48,12 +49,12 @@ Funcionalidades:
 
 ## 4. Restricciones
 
-| ID | Restricción |
-| -- | ----------- |
-| C-01 | PostgreSQL + Prisma ORM |
-| C-02 | Express.js + React + RTK Query |
-| C-03 | JWT + `verifyToken` obligatorio |
-| C-04 | `startTime`/`endTime` como Time(0) sin timezone |
+| ID   | Restricción                                       |
+| ---- | ------------------------------------------------- |
+| C-01 | PostgreSQL + Prisma ORM                           |
+| C-02 | Express.js + React + RTK Query                    |
+| C-03 | JWT + `verifyToken` obligatorio                   |
+| C-04 | `startTime`/`endTime` como Time(0) sin timezone   |
 | C-05 | Paginación requerida (lanza error si `take <= 0`) |
 
 ---
@@ -66,7 +67,7 @@ Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form, date-f
 
 ## 6. Arquitectura del Módulo
 
-```
+```text
 apps/server/src/modules/events/
 ├── routes.js                          # 5 rutas, OpenAPI inline
 ├── controller.js                      # 5 handlers
@@ -87,13 +88,13 @@ apps/client/src/modules/events/
 
 ### Router
 
-| Método | Ruta | Middleware | Handler |
-| ------ | ---- | ---------- | ------- |
-| GET | `/` | `canViewEvent` + `validateQueryParams` | `getAll` |
-| POST | `/` | `canCreateEvent` + `validateSchema` | `create` |
-| GET | `/:id` | `canViewEvent` + `validatePathParam` | `getById` |
-| PATCH | `/:id` | `canEditEvent` + `validatePathParam` + `validateSchema` | `updateById` |
-| DELETE | `/:id` | `canDeleteEvent` + `validatePathParam` | `deleteById` |
+| Método | Ruta   | Middleware                                              | Handler      |
+| ------ | ------ | ------------------------------------------------------- | ------------ |
+| GET    | `/`    | `canViewEvent` + `validateQueryParams`                  | `getAll`     |
+| POST   | `/`    | `canCreateEvent` + `validateSchema`                     | `create`     |
+| GET    | `/:id` | `canViewEvent` + `validatePathParam`                    | `getById`    |
+| PATCH  | `/:id` | `canEditEvent` + `validatePathParam` + `validateSchema` | `updateById` |
+| DELETE | `/:id` | `canDeleteEvent` + `validatePathParam`                  | `deleteById` |
 
 Roles: ADMIN, MANAGER, USER.
 
@@ -117,11 +118,13 @@ Roles: ADMIN, MANAGER, USER.
 
 ### DAO (Prisma ORM puro)
 
-- `getAll`: `prisma.events.findMany` con `where` dinámico (typeId, startDate/endDate range), `include: { type: true }`, take/skip. Count separado
+- `getAll`: `prisma.events.findMany` con `where` dinámico (typeId, startDate/endDate range), `include: { type: true }`,
+  take/skip. Count separado
 - `create`: `prisma.events.create` con `eventTypes: { connect }`, `userEventsCreated: { connect }`
 - `getById`: `prisma.events.findUnique` con `include: { type: true }`
 - `updateRow`: Construcción dinámica de `updateData`. `eventTypes: { connect }` si typeId presente
-- **Bug**: `updateRow` verifica `data.type !== undefined` pero `type` extraído en service de `dataToSave` — FK type nunca se actualiza
+- **Bug**: `updateRow` verifica `data.type !== undefined` pero `type` extraído en service de `dataToSave` — FK type
+  nunca se actualiza
 
 ---
 
@@ -129,13 +132,13 @@ Roles: ADMIN, MANAGER, USER.
 
 ### RTK Query
 
-| Endpoint | Ruta | Método |
-| -------- | ---- | ------ |
-| `getAllEvents` | `/events` (params) | GET |
-| `getEventById` | `/events/${id}` | GET |
-| `createEvent` | `/events` | POST |
-| `updateEventById` | `/events/${id}` | PATCH |
-| `deleteEventById` | `/events/${id}` | DELETE |
+| Endpoint          | Ruta               | Método |
+| ----------------- | ------------------ | ------ |
+| `getAllEvents`    | `/events` (params) | GET    |
+| `getEventById`    | `/events/${id}`    | GET    |
+| `createEvent`     | `/events`          | POST   |
+| `updateEventById` | `/events/${id}`    | PATCH  |
+| `deleteEventById` | `/events/${id}`    | DELETE |
 
 Tag: `'Events'`. Cache 5 min.
 
@@ -143,13 +146,15 @@ Tag: `'Events'`. Cache 5 min.
 
 **EventsDatatable**: Columnas — title, type.description, startDate, startTime, endDate, endTime, userEventsCreated.name
 
-**EventsDialog**: Form con title, description, type (Select de tipos), startDate/endDate (Calendar), startTime/endTime (type=time). Validación startTime < endTime. `pickDirty` para PATCH.
+**EventsDialog**: Form con title, description, type (Select de tipos), startDate/endDate (Calendar), startTime/endTime
+(type=time). Validación startTime < endTime. `pickDirty` para PATCH.
 
 **EventsFiltersForm**: Filtros type, fromDate, toDate.
 
 ### Utils
 
 **schema.js (Zod)**:
+
 ```js
 EventsSchema:
   title: z.string().min(1).max(50)
@@ -169,26 +174,26 @@ EventsFiltersSchema: typeId (opt), fromDate (date opt), toDate (date opt)
 
 ### `events`
 
-| Columna | Tipo | Constraints |
-| ------- | ---- | ----------- |
-| `id` | `Int` | PK autoincrement |
-| `title` | `String` | `VarChar(50)` |
-| `description` | `String?` | `VarChar(1000)` |
-| `startDate` | `DateTime` | |
-| `endDate` | `DateTime` | |
-| `startTime` | `DateTime` | Time(0) — HH:mm:ss |
-| `endTime` | `DateTime` | Time(0) — HH:mm:ss |
-| `typeId` | `Int` | FK → eventTypes.id |
-| `createdBy` | `Int` | FK → users.id |
-| `updatedBy` | `Int?` | FK → users.id |
-| `createdOn` | `DateTime` | |
-| `updatedOn` | `DateTime?` | |
+| Columna       | Tipo        | Constraints        |
+| ------------- | ----------- | ------------------ |
+| `id`          | `Int`       | PK autoincrement   |
+| `title`       | `String`    | `VarChar(50)`      |
+| `description` | `String?`   | `VarChar(1000)`    |
+| `startDate`   | `DateTime`  |                    |
+| `endDate`     | `DateTime`  |                    |
+| `startTime`   | `DateTime`  | Time(0) — HH:mm:ss |
+| `endTime`     | `DateTime`  | Time(0) — HH:mm:ss |
+| `typeId`      | `Int`       | FK → eventTypes.id |
+| `createdBy`   | `Int`       | FK → users.id      |
+| `updatedBy`   | `Int?`      | FK → users.id      |
+| `createdOn`   | `DateTime`  |                    |
+| `updatedOn`   | `DateTime?` |                    |
 
 ### `eventTypes`
 
-| Columna | Tipo | Constraints |
-| ------- | ---- | ----------- |
-| `id` | `Int` | PK |
+| Columna       | Tipo     | Constraints   |
+| ------------- | -------- | ------------- |
+| `id`          | `Int`    | PK            |
 | `description` | `String` | `VarChar(50)` |
 
 ---
@@ -196,21 +201,26 @@ EventsFiltersSchema: typeId (opt), fromDate (date opt), toDate (date opt)
 ## 10. Contratos de API
 
 ### GET /api/v1/events
+
 Query: `typeId`, `fromDate`, `toDate`, `page`, `limit`.
 Response 200: `{ dataList: [...], total: N }`. Items incluyen `type.description`.
 
 ### POST /api/v1/events
+
 Body: `{ title, description?, startDate, endDate, startTime, endTime, typeId }`.
 Response 201: event object.
 
 ### GET /api/v1/events/:id
+
 Response 200: event object.
 
 ### PATCH /api/v1/events/:id
+
 Body: parcial de create fields (min 1).
 Response 200: event object.
 
 ### DELETE /api/v1/events/:id
+
 Response 200: `{ message }`.
 
 ---
@@ -246,20 +256,20 @@ EventsFiltersSchema: typeId (int opt), fromDate (date opt), toDate (date opt)
 
 ## 13. Riesgos y Deuda Técnica
 
-| ID | Descripción | Severidad |
-| -- | ----------- | --------- |
-| R-01 | **updateEventById no puede actualizar FK type**: DAO verifica `data.type !== undefined` pero `type` extraído en service — FK nunca se actualiza. | **HIGH** |
-| R-02 | **Time columns como DateTime**: Prisma Time(0) mapeado a DateTime JS. Puede causar issues de timezone. | MEDIUM |
-| R-03 | **Paginación forzada**: Lanza error si `take <= 0`. | MEDIUM |
-| R-04 | **Sin tests**: 0% cobertura. | HIGH |
+| ID   | Descripción                                                                                                                                      | Severidad |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| R-01 | **updateEventById no puede actualizar FK type**: DAO verifica `data.type !== undefined` pero `type` extraído en service — FK nunca se actualiza. | **HIGH**  |
+| R-02 | **Time columns como DateTime**: Prisma Time(0) mapeado a DateTime JS. Puede causar issues de timezone.                                           | MEDIUM    |
+| R-03 | **Paginación forzada**: Lanza error si `take <= 0`.                                                                                              | MEDIUM    |
+| R-04 | **Sin tests**: 0% cobertura.                                                                                                                     | HIGH      |
 
 ---
 
 ## 14. Glosario
 
-| Término | Definición |
-| ------- | ---------- |
-| **eventTypes** | Catálogo de tipos de evento (reunión, taller, etc.) |
+| Término               | Definición                                                 |
+| --------------------- | ---------------------------------------------------------- |
+| **eventTypes**        | Catálogo de tipos de evento (reunión, taller, etc.)        |
 | **startTime/endTime** | Hora de inicio/fin en formato HH:mm, guardado como Time(0) |
 
 ---
@@ -268,11 +278,12 @@ EventsFiltersSchema: typeId (int opt), fromDate (date opt), toDate (date opt)
 
 ### Archivos
 
-```
+```text
 SERVER: routes.js (265), controller.js (70), service.js (95), dao.js (135), schemas/events.joi.js (30)
 CLIENT: api/eventsAPI.js (60), pages/Events.jsx (200), 3 components, utils/schema.js (40)
 ```
 
 ### Middleware Stack
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller → Service → DAO
+`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
+Service → DAO

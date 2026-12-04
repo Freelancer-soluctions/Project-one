@@ -2,7 +2,10 @@
 
 > **Guía 21 — Enterprise CI/CD** | Anterior: [20-governance-stage.md](./20-governance-stage.md)
 >
-> Code review es **la técnica nº 1 de aseguramiento de calidad en la industria** de software: la revisión humana del código ajeno antes de que entre a la rama principal. Esta guía lo cubre todo desde cero: por qué revisar, cómo revisar, qué buscar, las técnicas concretas, las herramientas (incluida la IA), cómo medir el proceso y cómo hacerlo bien cuando eres un equipo de uno.
+> Code review es **la técnica nº 1 de aseguramiento de calidad en la industria** de software: la revisión humana del
+> código ajeno antes de que entre a la rama principal. Esta guía lo cubre todo desde cero: por qué revisar, cómo
+> revisar, qué buscar, las técnicas concretas, las herramientas (incluida la IA), cómo medir el proceso y cómo hacerlo
+> bien cuando eres un equipo de uno.
 
 ---
 
@@ -21,7 +24,7 @@
 
 ## 📋 Resumen Ejecutivo
 
-```
+```text
         ┌────────────────────────────────────────────────┐
         │              CODE REVIEW (Humano)              │
         │                                                │
@@ -43,7 +46,8 @@
 | Velocidad de revisión | **< 500 LOC/h**   | Menos defectos detectados a mayor velocidad |
 | Duración de la sesión | **60-90 min**     | La atención decae tras ~90 min              |
 
-> Revisar **menos** código, **más despacio** y en **sesiones cortas** es **más efectivo** que revisar PRs gigantes sin pausa. El tamaño del PR es **el mayor predictor** de la calidad de la review.
+> Revisar **menos** código, **más despacio** y en **sesiones cortas** es **más efectivo** que revisar PRs gigantes sin
+> pausa. El tamaño del PR es **el mayor predictor** de la calidad de la review.
 
 ---
 
@@ -51,9 +55,12 @@
 
 ### 1.1 Qué es
 
-**Code review** (revisión de código) es el examen sistemático del código fuente por una **persona distinta a quien lo escribió**, con el objetivo de encontrar defectos antes de que el código llegue a producción.
+**Code review** (revisión de código) es el examen sistemático del código fuente por una **persona distinta a quien lo
+escribió**, con el objetivo de encontrar defectos antes de que el código llegue a producción.
 
-Es una **verificación humana** que complementa a las **verificaciones automáticas** (tests, lint, CI). El CI garantiza "el código compila y los tests pasan"; la review garantiza que además **tiene sentido**, **es mantenible**, **es seguro** y **comunica intención**.
+Es una **verificación humana** que complementa a las **verificaciones automáticas** (tests, lint, CI). El CI garantiza
+"el código compila y los tests pasan"; la review garantiza que además **tiene sentido**, **es mantenible**, **es
+seguro** y **comunica intención**.
 
 ### 1.2 Diferencias con lo automático
 
@@ -65,14 +72,20 @@ Es una **verificación humana** que complementa a las **verificaciones automáti
 | Sesgo del autor   | Ninguno (ejecuta el plano)                       | **El autor está ciego** a sus propios bugs  |
 | Reglas            | Explícitas (tests, lint)                         | Implícitas (convenciones, sentido común)    |
 
-> **El insight central**: el autor de un código **no puede ver sus propios errores** — su cerebro ejecuta la "versión que quiso escribir", no la que escribió. Un segundo par de ojos rompe ese sesgo. Esta es la razón psicológica de fondo de por qué la review funciona, y por qué es la técnica más antigua **y más vigente** de QA.
+> **El insight central**: el autor de un código **no puede ver sus propios errores** — su cerebro ejecuta la "versión
+> que quiso escribir", no la que escribió. Un segundo par de ojos rompe ese sesgo. Esta es la razón psicológica de fondo
+> de por qué la review funciona, y por qué es la técnica más antigua **y más vigente** de QA.
 
 ### 1.3 Los 8 beneficios (respuesta a "¿por qué molestarse?")
 
-1. **Detecta bugs temprano** — un defecto encontrado en review cuesta **5-10× menos** que encontrado en producción (la ley de Boehm: el coste de un defecto crece exponencialmente cuanto más tarde se encuentra).
-2. **Mejora la calidad y mantenibilidad** — el código revisado tiende a ser más claro, comentado y estructurado, simplemente porque "alguien lo va a leer".
-3. **Comparte conocimiento** — el revisor aprende del autor y viceversa; la review es **transferencia de conocimiento** sobre el dominio y la arquitectura.
-4. **Impone consistencia** — es el mecanismo que hace que el código del equipo parezca escrito **por una sola persona**, aplicando convenciones.
+1. **Detecta bugs temprano** — un defecto encontrado en review cuesta **5-10× menos** que encontrado en producción (la
+   ley de Boehm: el coste de un defecto crece exponencialmente cuanto más tarde se encuentra).
+2. **Mejora la calidad y mantenibilidad** — el código revisado tiende a ser más claro, comentado y estructurado,
+   simplemente porque "alguien lo va a leer".
+3. **Comparte conocimiento** — el revisor aprende del autor y viceversa; la review es **transferencia de conocimiento**
+   sobre el dominio y la arquitectura.
+4. **Impone consistencia** — es el mecanismo que hace que el código del equipo parezca escrito **por una sola persona**,
+   aplicando convenciones.
 5. **Detecta riesgos** — arquitectura frágil, deuda técnica, configuraciones peligrosas, dependencias dudosas.
 6. **Protege `main`** — es la última línea antes del merge; protege la rama que todos consumen.
 7. **Documenta decisiones** — los hilos de discusión en el PR quedan como **memoria de decisiones** (por qué se hizo así).
@@ -84,7 +97,7 @@ Es una **verificación humana** que complementa a las **verificaciones automáti
 
 ### 2.1 El flujo clásico
 
-```
+```text
 [1] Desarrollador crea rama feature
         │
 [2] Desarrollador abre PR hacia main
@@ -113,7 +126,8 @@ La investigación empírica (SmartBear) es contundente:
 
 - Un PR debería poder revisarse en **una sesión de 60-90 min**.
 - Si el PR es demasiado grande, **partirlo**: cada commit/tema tiene su propio PR.
-- **La review no es un reescaneo**: bloques generados, configs de CI, dependencias y renombres masivos **no necesitan lectura línea a línea** — revísalos con un vistazo y concéntrate en la lógica real.
+- **La review no es un reescaneo**: bloques generados, configs de CI, dependencias y renombres masivos **no necesitan
+  lectura línea a línea** — revísalos con un vistazo y concéntrate en la lógica real.
 
 ### 2.3 Velocidad y latencia
 
@@ -123,7 +137,8 @@ La investigación empírica (SmartBear) es contundente:
 | Velocidad de lectura | < 500 LOC/h             | Superarla = leer por encima = perder defects |
 | Duración de sesión   | 60-90 min               | Tras ~90 min, el revisor "apaga"             |
 
-La latencia de review es una de las **4 métricas DORA** (Lead Time for Changes): un PR que espera días por review infla el lead time y frena el flujo.
+La latencia de review es una de las **4 métricas DORA** (Lead Time for Changes): un PR que espera días por review infla
+el lead time y frena el flujo.
 
 ### 2.4 Etiqueta del revisor
 
@@ -137,13 +152,15 @@ La latencia de review es una de las **4 métricas DORA** (Lead Time for Changes)
 | **Warning / Major**    | Riesgo, deuda, error latente         | ⚠️ Idealmente  |
 | **Nit / Minor**        | Estilo, preferencia, nitpick         |     ❌ No      |
 
-> El autor **no debería sentir que cada nit** bloquea el merge. Etiquetar la severidad permite aprobar un PR con nits pendientes (que se resuelven en un follow-up) sin bloquear el flujo.
+> El autor **no debería sentir que cada nit** bloquea el merge. Etiquetar la severidad permite aprobar un PR con nits
+> pendientes (que se resuelven en un follow-up) sin bloquear el flujo.
 
 ---
 
 ## 🏗️ Parte 3 — Las 6 dimensiones del análisis
 
-Cada review debe cubrir **6 dimensiones**. El checklist operativo se encuentra en `docs/quality/code-review-checklist.md`, que esta guía amplía y ordena según estas dimensiones.
+Cada review debe cubrir **6 dimensiones**. El checklist operativo se encuentra en
+`docs/quality/code-review-checklist.md`, que esta guía amplía y ordena según estas dimensiones.
 
 ### Dimensión 1: Funcionalidad
 
@@ -198,7 +215,8 @@ Cada review debe cubrir **6 dimensiones**. El checklist operativo se encuentra e
 Leer el diff línea a línea siguiendo el **flujo de ejecución** (no el orden de los archivos):
 
 1. **Entiende el contexto** — lee el PR body y los tests primero.
-2. **Sigue el hilo** — de la entrada (controlador) al dominio (servicio) a la persistencia (DAO), igual que lo haría el runtime.
+2. **Sigue el hilo** — de la entrada (controlador) al dominio (servicio) a la persistencia (DAO), igual que lo haría el
+   runtime.
 3. **Busca "huele raro"** — `TODO`, `FIXME`, `any`, `@ts-ignore`, `console.log`, catch vacíos, `!` non-null assertion.
 4. **Verifica los cambios en cascada** — un cambio de firma rompe a todos los callers.
 
@@ -223,7 +241,8 @@ En lugar de revisar el diff total del PR, revisa **commit a commit** siguiendo l
 | **Autor**   | Explica el _qué_ y el _por qué_ en el PR body; responde feedback con calma; divide PRs grandes |
 | **Revisor** | Verifica contra los 6 dimensiones; etiqueta severidad; aprueba o pide cambios según bloqueros  |
 
-> **Aprobación con nits**: si solo hay nits/minor, el revisor puede **aprobar** y dejar que el autor los resuelva en un follow-up. Si hay un **blocker/warning**, se piden cambios **o** se aprueba condicionalmente con el blocker señalado.
+> **Aprobación con nits**: si solo hay nits/minor, el revisor puede **aprobar** y dejar que el autor los resuelva en un
+> follow-up. Si hay un **blocker/warning**, se piden cambios **o** se aprueba condicionalmente con el blocker señalado.
 
 ### 4.5 El recorrido (walkthrough) síncrono
 
@@ -241,11 +260,13 @@ Es caro en tiempo pero **muy efectivo** para cambios de alto riesgo.
 
 ### 5.1 Herramientas nativas de GitHub
 
-- **GitHub PR review UI**: comentarios por línea (inline), `Approve`/`Request changes`/`Comment`, hilos de discusión resueltos (`required_review_thread_resolution` en el ruleset, guía 19).
+- **GitHub PR review UI**: comentarios por línea (inline), `Approve`/`Request changes`/`Comment`, hilos de discusión
+  resueltos (`required_review_thread_resolution` en el ruleset, guía 19).
 - **Suggested changes**: comentarios que proponen un cambio concreto aplicable con un clic.
 - **CODEOWNERS**: garantiza que el equipo correcto revise cada path (guía 19).
 - **Required reviews**: `required_approving_review_count=1` en el ruleset (guía 19).
-- **PR checks**: los 4 checks del CI (firma, commit lint, PR title, DCO) son **prerrequisito** de una buena review — automatizan lo que el humano no debería gastar esfuerzo en.
+- **PR checks**: los 4 checks del CI (firma, commit lint, PR title, DCO) son **prerrequisito** de una buena review —
+  automatizan lo que el humano no debería gastar esfuerzo en.
 
 ### 5.2 El rol de la IA en la review (2026)
 
@@ -258,9 +279,13 @@ La IA (Copilot code review, agents) **automatiza la pasada mecánica**, dejando 
 | Verificar convenciones y JSDoc/firma           | Tomar decisiones de **trade-off** (deuda vs plazo) |
 | Sugerir tests faltantes                        | Dar feedback **constructivo** y enseñar            |
 
-> **Limitación crítica conocida (verificada en este proyecto)**: Copilot y la mayoría de agents de review **solo dejan un COMMENT (comentario), nunca un APPROVE**. No cuentan hacia `required_approving_review_count`. Para levantar un approve se necesita un **actor humano** o un **bot/GitHub App** con permisos de write y membresía en CODEOWNERS (y las reglas bot-to-bot impiden que el mismo actor que crea el PR lo apruebe).
+> **Limitación crítica conocida (verificada en este proyecto)**: Copilot y la mayoría de agents de review **solo dejan
+> un COMMENT (comentario), nunca un APPROVE**. No cuentan hacia `required_approving_review_count`. Para levantar un
+> approve se necesita un **actor humano** o un **bot/GitHub App** con permisos de write y membresía en CODEOWNERS (y las
+> reglas bot-to-bot impiden que el mismo actor que crea el PR lo apruebe).
 
-**Conclusión práctica**: la IA es un **revisor junior incansable** que hace la primera pasada; la **decisión final y el approve** los debe dar una persona.
+**Conclusión práctica**: la IA es un **revisor junior incansable** que hace la primera pasada; la **decisión final y el
+approve** los debe dar una persona.
 
 ### 5.3 El pipeline del proyecto como revisor automático
 
@@ -272,7 +297,8 @@ El CI del proyecto ya hace de "primer revisor" **no humano** de la gobernanza (g
 - `DCO` — sign-off
 - `Dependency Review` — vulns de dependencias nuevas
 
-> **Shifting-left (guía 11)**: estos gates eliminan el trabajo mecánico de la review humana. El revisor **no pierde tiempo** verificando formato o firma; lo invierte en las **6 dimensiones** de la Parte 3.
+> **Shifting-left (guía 11)**: estos gates eliminan el trabajo mecánico de la review humana. El revisor **no pierde
+> tiempo** verificando formato o firma; lo invierte en las **6 dimensiones** de la Parte 3.
 
 ---
 
@@ -289,7 +315,8 @@ Para saber **si tu proceso de review funciona**, mide:
 | **Change Failure Rate (DORA)**   | Deploys que causan incidentes              | Bajo                      |
 | **Conversaciones resueltas**     | Hilos cerrados sin merge                   | Alto (se resuelven antes) |
 
-> Conexión con guía 22 (DORA): la review impacta directamente **Lead Time for Changes** (latencia de review) y **Change Failure Rate** (menos bugs pasan a prod).
+> Conexión con guía 22 (DORA): la review impacta directamente **Lead Time for Changes** (latencia de review) y **Change
+> Failure Rate** (menos bugs pasan a prod).
 
 ---
 
@@ -297,7 +324,8 @@ Para saber **si tu proceso de review funciona**, mide:
 
 Es el caso **real de este proyecto** (repo didáctico, un solo dev). La regla de GitHub es contundente:
 
-> **"Pull request authors cannot approve their own pull requests"** — es una regla fija de GitHub, no configurable. Además, el ruleset 21227644 tiene `current_user_can_bypass: never`.
+> **"Pull request authors cannot approve their own pull requests"** — es una regla fija de GitHub, no configurable.
+> Además, el ruleset 21227644 tiene `current_user_can_bypass: never`.
 
 ### 7.1 Estrategias para un solo dev
 
@@ -320,17 +348,24 @@ La **mejor práctica realista** para un dev solo es combinar:
 4. **IA como segunda pasada** mecánica.
 5. **Personas externas puntuales** para los cambios más críticos.
 
-> **Nota de gobernanza**: si el ruleset `required_approving_review_count=1` impide self-merge, la alternativa es una **decisión explícita** (no un workaround): o bien se relaja el conteo, o bien se da bypass `pull_request` a un rol Admin (guía 19). Ambas son cambios de política que deben decidirse con intención, no improvisarse. En la práctica didáctica de este repo, la **auto-revisión** es la técnica de aprendizaje principal; el gate de revisión externa es el "endurecimiento" que se activa cuando haya más de un contribuidor.
+> **Nota de gobernanza**: si el ruleset `required_approving_review_count=1` impide self-merge, la alternativa es una
+> **decisión explícita** (no un workaround): o bien se relaja el conteo, o bien se da bypass `pull_request` a un rol
+> Admin (guía 19). Ambas son cambios de política que deben decidirse con intención, no improvisarse. En la práctica
+> didáctica de este repo, la **auto-revisión** es la técnica de aprendizaje principal; el gate de revisión externa es el
+> "endurecimiento" que se activa cuando haya más de un contribuidor.
 
 ---
 
 ## 🏗️ Parte 8 — La sección JSDoc (validación de documentación)
 
-Este proyecto tiene una **guía de documentación estricta** para controller/service/DAO (ver `docs/quality/code-review-checklist.md` sección JSDoc y `docs/backend/jsdoc-reference-guide.md`). El revisor debe verificar:
+Este proyecto tiene una **guía de documentación estricta** para controller/service/DAO (ver
+`docs/quality/code-review-checklist.md` sección JSDoc y `docs/backend/jsdoc-reference-guide.md`). El revisor debe
+verificar:
 
 ### Controladores (Controller)
 
-- `@param {Object} req` con propiedades específicas (`req.body`, `req.params`, `req.safeQuery`, `req.userId`, `req.cookies` según aplique).
+- `@param {Object} req` con propiedades específicas (`req.body`, `req.params`, `req.safeQuery`, `req.userId`,
+  `req.cookies` según aplique).
 - `@param {Object} res`.
 - `@returns {Promise<void>}`.
 - `@throws {ClientError}` con tipo, razón y status code cuando hay throw.
@@ -352,7 +387,9 @@ Este proyecto tiene una **guía de documentación estricta** para controller/ser
 - **No** documentar `routes.js` (se usa Swagger/OpenAPI).
 - **No** añadir JSDoc a archivos de definición de rutas.
 
-> **Regla de oro JSDoc**: el propósito se dice en la **primera línea** (no `@description`), la firma se autodocumenta (no `@function` ni `@async`), y los tipos usan el formato `@param {type} name - description`. La consistencia se valida contra `docs/backend/jsdoc-reference-guide.md`.
+> **Regla de oro JSDoc**: el propósito se dice en la **primera línea** (no `@description`), la firma se autodocumenta
+> (no `@function` ni `@async`), y los tipos usan el formato `@param {type} name - description`. La consistencia se
+> valida contra `docs/backend/jsdoc-reference-guide.md`.
 
 ---
 
@@ -389,31 +426,43 @@ Este proyecto tiene una **guía de documentación estricta** para controller/ser
 
 ### ¿Code review es solo para equipos grandes?
 
-**No.** Es **la técnica de QA nº 1** independientemente del tamaño del equipo. En un equipo de uno, la review se hace con self-review disciplinada, revisión diferida e IA como segunda pasada (Parte 7). El valor de la "segunda opinión" no depende del tamaño del org.
+**No.** Es **la técnica de QA nº 1** independientemente del tamaño del equipo. En un equipo de uno, la review se hace
+con self-review disciplinada, revisión diferida e IA como segunda pasada (Parte 7). El valor de la "segunda opinión" no
+depende del tamaño del org.
 
 ### ¿Si el CI ya valida todo, hace falta la revisión humana?
 
-**Sí.** El CI valida **lo que se puede automatizar**: tests, lint, formato, firmas, vulns. No puede juzgar **diseño, legibilidad, intención de negocio, duplicación o seguridad de diseño**. Son conjuntos complementarios (Parte 1.2).
+**Sí.** El CI valida **lo que se puede automatizar**: tests, lint, formato, firmas, vulns. No puede juzgar **diseño,
+legibilidad, intención de negocio, duplicación o seguridad de diseño**. Son conjuntos complementarios (Parte 1.2).
 
 ### ¿Un PR grande es siempre malo?
 
-**No necesariamente**, pero es **difícil de revisar bien**. Los datos SmartBear muestran que la efectividad cae con el tamaño. La regla: si supera ~400 LOC, **partirlo** en PRs temáticos. Hay excepciones legítimas (renombres masivos, configs de CI, dependencias) que no requieren lectura línea a línea.
+**No necesariamente**, pero es **difícil de revisar bien**. Los datos SmartBear muestran que la efectividad cae con el
+tamaño. La regla: si supera ~400 LOC, **partirlo** en PRs temáticos. Hay excepciones legítimas (renombres masivos,
+configs de CI, dependencias) que no requieren lectura línea a línea.
 
 ### ¿La IA me puede aprobar el PR?
 
-**No cuentan como approve.** Copilot y la mayoría de agents solo dejan comentarios; no incrementan `required_approving_review_count`. Para un approve real necesitas un actor humano o un bot con write + CODEOWNERS (y la regla bot-to-bot). La IA es un **revisor junior de apoyo**, no un sustituto del humano.
+**No cuentan como approve.** Copilot y la mayoría de agents solo dejan comentarios; no incrementan
+`required_approving_review_count`. Para un approve real necesitas un actor humano o un bot con write + CODEOWNERS (y la
+regla bot-to-bot). La IA es un **revisor junior de apoyo**, no un sustituto del humano.
 
 ### ¿Qué hago si mi jefe/equipo quiere aprobar PRs de 2000 líneas?
 
-Es una señal de **deuda de review** — el proceso se está saltando la regla del tamaño. Propón dividir en PRs temáticos y usa la data (efectividad cae >400 LOC) para justificar el cambio de hábito.
+Es una señal de **deuda de review** — el proceso se está saltando la regla del tamaño. Propón dividir en PRs temáticos y
+usa la data (efectividad cae >400 LOC) para justificar el cambio de hábito.
 
 ### ¿La review ralentiza el equipo?
 
-**Inicialmente sí**, pero es **falsa economía** evitarla: encontrar 1 bug en review cuesta minutos; encontrarlo en producción cuesta horas o dinero real (ley de Boehm). Además, la review que **comparte conocimiento** reduce preguntas futuras y defectos recurrentes. La latencia de review se gestiona (objetivo < 24h), no se elimina.
+**Inicialmente sí**, pero es **falsa economía** evitarla: encontrar 1 bug en review cuesta minutos; encontrarlo en
+producción cuesta horas o dinero real (ley de Boehm). Además, la review que **comparte conocimiento** reduce preguntas
+futuras y defectos recurrentes. La latencia de review se gestiona (objetivo < 24h), no se elimina.
 
 ### ¿Qué diferencia hay entre esta guía y el `docs/quality/code-review-checklist.md` existente?
 
-El **checklist** es la herramienta operativa (las casillas que marcas); esta **guía** es el documento educativo que te enseña **por qué** cada dimensión importa, las técnicas, las métricas y el caso de un solo dev. Se usan juntos: lees esta guía, aplicas el checklist.
+El **checklist** es la herramienta operativa (las casillas que marcas); esta **guía** es el documento educativo que te
+enseña **por qué** cada dimensión importa, las técnicas, las métricas y el caso de un solo dev. Se usan juntos: lees
+esta guía, aplicas el checklist.
 
 ---
 
@@ -438,21 +487,23 @@ El **checklist** es la herramienta operativa (las casillas que marcas); esta **g
 
 ## 📚 Referencias
 
-| Recurso                       | URL                                                                                                                                                         |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Google Eng Practices (review) | https://google.github.io/eng-practices/review/                                                                                                              |
-| SmartBear Code Review         | https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/                                                                                |
-| GitHub About PR reviews       | https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews                     |
-| GitHub PR reviews (actions)   | https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews |
-| Define feature branch PR      | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/collaborating-with-issues-and-pull-requests/about-pull-requests  |
-| DORA metrics (guía 22)        | https://dora.dev/                                                                                                                                           |
-| CheckList del proyecto        | `docs/quality/code-review-checklist.md`                                                                                                                     |
-| Guía de governance gates      | `docs/learning/ci-cd/19-governance-gates.md`                                                                                                                |
+| Recurso                       | URL                                                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google Eng Practices (review) | <https://google.github.io/eng-practices/review/>                                                                                                              |
+| SmartBear Code Review         | <https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/>                                                                                |
+| GitHub About PR reviews       | <https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews>                     |
+| GitHub PR reviews (actions)   | <https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/approving-a-pull-request-with-required-reviews> |
+| Define feature branch PR      | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/collaborating-with-issues-and-pull-requests/about-pull-requests>  |
+| DORA metrics (guía 22)        | <https://dora.dev/>                                                                                                                                           |
+| CheckList del proyecto        | `docs/quality/code-review-checklist.md`                                                                                                                       |
+| Guía de governance gates      | `docs/learning/ci-cd/19-governance-gates.md`                                                                                                                  |
 
 ---
 
 ## ➡️ Siguiente
 
-> **Has dominado la práctica de code review** — la técnica de QA nº 1, sus 8 beneficios, las 6 dimensiones, las técnicas, el rol de la IA, las métricas y el caso single-dev. Estás listo para aplicar `docs/quality/code-review-checklist.md` y para el entendimiento de governance (guía 19) y métricas (guía 22).
-
+> **Has dominado la práctica de code review** — la técnica de QA nº 1, sus 8 beneficios, las 6 dimensiones, las
+> técnicas, el rol de la IA, las métricas y el caso single-dev. Estás listo para aplicar
+> `docs/quality/code-review-checklist.md` y para el entendimiento de governance (guía 19) y métricas (guía 22).
+>
 > **Índice**: [README Profesional](./profesional-README.md) · **Anterior**: [20-governance-stage.md](./20-governance-stage.md)

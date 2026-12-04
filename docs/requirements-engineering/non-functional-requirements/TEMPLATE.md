@@ -4,11 +4,14 @@
 > **Artefacto:** Requisitos No Funcionales (NFR)
 > **Nivel de adopción:** Condicional (Nivel 2 — Equipo maduro)
 >
-> **¿Qué es?** Restricciones y niveles de calidad que el sistema debe satisfacer, redactados como escenarios medibles y verificables (no adjetivos). Complementan a las reglas de negocio (RN-xxx) y a las historias (US-xxx).
+> **¿Qué es?** Restricciones y niveles de calidad que el sistema debe satisfacer, redactados como escenarios medibles y
+> verificables (no adjetivos). Complementan a las reglas de negocio (RN-xxx) y a las historias (US-xxx).
 >
-> **No confundir con:** requisito funcional (RF-xxx — qué hace el sistema), regla de negocio (RN-xxx — ley del negocio), restricción de diseño (decisión técnica, va en ADR).
+> **No confundir con:** requisito funcional (RF-xxx — qué hace el sistema), regla de negocio (RN-xxx — ley del negocio),
+> restricción de diseño (decisión técnica, va en ADR).
 >
-> **Fuentes:** ISO/IEC 25010:2023 [1], ISO/IEC/IEEE 29148:2018 [2], SWEBOK v4 [3], Bass/Clements/Kazman (SAiP 4ª ed.) [4], EARS (Mavin) [5], BABOK v3 [6], Milkeles software-doc-templates [7], markdowneditor.cc SRS ISO 29148 [8].
+> **Fuentes:** ISO/IEC 25010:2023 [1], ISO/IEC/IEEE 29148:2018 [2], SWEBOK v4 [3], Bass/Clements/Kazman (SAiP 4ª ed.)
+> [4], EARS (Mavin) [5], BABOK v3 [6], Milkeles software-doc-templates [7], markdowneditor.cc SRS ISO 29148 [8].
 >
 > ---
 >
@@ -17,9 +20,11 @@
 > 1. Copia y renombra: `NFR-<DOMINIO>-<NNN>.md` (ej. `NFR-AUTH-001.md`).
 > 2. Un archivo por feature/capacidad; agrupa NFR por categoría dentro del archivo.
 > 3. Completa la checklist ISO 25010 (sección 2) marcando qué cualidades aplican y por qué.
-> 4. Cada NFR se redacta como escenario de 6 partes (Fuente / Estímulo / Ambiente / Artefacto / Respuesta / Medida) con número + percentil + unidad.
+> 4. Cada NFR se redacta como escenario de 6 partes (Fuente / Estímulo / Ambiente / Artefacto / Respuesta / Medida) con
+>    número + percentil + unidad.
 > 5. Asigna ID, prioridad (MoSCoW), owner, status y método de verificación.
-> 6. Persiste en `/docs/requirements-engineering/nfr/`. Referencia desde el change OpenSpec (`proposal.md` → "Impact") y la RTM.
+> 6. Persiste en `/docs/requirements-engineering/nfr/`. Referencia desde el change OpenSpec (`proposal.md` → "Impact") y
+>    la RTM.
 > 7. Si una cualidad no aplica, escríbelo explícitamente ("N/A — justificación"). No inventes umbrales sin fuente de entrada.
 > 8. **Regla de oro:** nunca como adjetivo, siempre como escenario con un número. "Rápido" no es un NFR; "P95 < 500ms" sí.
 >
@@ -89,7 +94,8 @@
 
 **Enunciado (EARS):**
 
-> Mientras [ambiente], cuando [estímulo] por [fuente], el sistema deberá [respuesta], medida como [medida] en el [percentil] de los casos.
+> Mientras [ambiente], cuando [estímulo] por [fuente], el sistema deberá [respuesta], medida como [medida] en el
+> [percentil] de los casos.
 
 ### 3.1 Performance (eficiencia de desempeño)
 
@@ -328,15 +334,15 @@
 
 ## 6. Referencias
 
-- [1] ISO/IEC 25010:2023 — Systems and Software Quality Models: https://www.iso.org/standard/78176.html
-- [2] ISO/IEC/IEEE 29148:2018 — Requirements engineering: https://www.iso.org/standard/72089.html
-- [3] SWEBOK v4 — IEEE Computer Society: https://www.computer.org/education/bodies-of-knowledge/software-engineering
+- [1] ISO/IEC 25010:2023 — Systems and Software Quality Models: <https://www.iso.org/standard/78176.html>
+- [2] ISO/IEC/IEEE 29148:2018 — Requirements engineering: <https://www.iso.org/standard/72089.html>
+- [3] SWEBOK v4 — IEEE Computer Society: <https://www.computer.org/education/bodies-of-knowledge/software-engineering>
 - [4] Bass, Clements, Kazman — _Software Architecture in Practice_ (4ª ed.), Addison-Wesley (escenario de 6 partes)
-- [5] Mavin, Alistair — EARS (Easy Approach to Requirements Syntax): https://alistairmavin.com/ears/
-- [6] BABOK Guide v3 (§10.30 NFR Analysis): https://www.business-analysis-excellence.com/wp-content/uploads/2019/08/BABOK_Guide_v3-1.pdf
-- [7] Milkeles — software-doc-templates (NFR): https://github.com/Milkeles/software-doc-templates/blob/main/general-swe/requirements/non-functional-requirements.md
-- [8] markdowneditor.cc — SRS ISO 29148 (sección 3.8 atributos de calidad): https://markdowneditor.cc/en/templates/requirements/srs-iso-29148
-- [9] Business Analyst's Toolkit — NFR Template: https://businessanalyststoolkit.com/non-functional-requirements-template
+- [5] Mavin, Alistair — EARS (Easy Approach to Requirements Syntax): <https://alistairmavin.com/ears/>
+- [6] BABOK Guide v3 (§10.30 NFR Analysis): <https://www.business-analysis-excellence.com/wp-content/uploads/2019/08/BABOK_Guide_v3-1.pdf>
+- [7] Milkeles — software-doc-templates (NFR): <https://github.com/Milkeles/software-doc-templates/blob/main/general-swe/requirements/non-functional-requirements.md>
+- [8] markdowneditor.cc — SRS ISO 29148 (sección 3.8 atributos de calidad): <https://markdowneditor.cc/en/templates/requirements/srs-iso-29148>
+- [9] Business Analyst's Toolkit — NFR Template: <https://businessanalyststoolkit.com/non-functional-requirements-template>
 
 ---
 

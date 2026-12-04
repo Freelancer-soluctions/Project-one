@@ -4,10 +4,11 @@
 > `PR Title Lint`) ya **NO vive en `ci.yml`** — emigró a `.github/workflows/pr-metadata.yml` junto al nuevo gate
 > `Governance: PR Body Lint`. Las referencias de esta guía a `ci.yml:pr-title-lint` describen el estado **previo**
 > (histórico). Fuente de verdad: `docs/CONTEXT-CICD.md` §3.2 / §9.3.3 / §9.3.4.
-
+>
 > **Guía 19 — Enterprise CI/CD** | Anterior: [18-trunk-based-development.md](./18-trunk-based-development.md)
 >
-> Governance gates son puntos de enforcement a través del ciclo de vida del software delivery. Esta guía define el framework completo: commit-level, PR-level, merge-level, post-merge, y audit/recovery gates.
+> Governance gates son puntos de enforcement a través del ciclo de vida del software delivery. Esta guía define el
+> framework completo: commit-level, PR-level, merge-level, post-merge, y audit/recovery gates.
 
 ---
 
@@ -23,7 +24,7 @@
 
 ## 📋 Resumen Ejecutivo
 
-```
+```text
 COMMIT → PR → MERGE → POST-MERGE → AUDIT
   │       │      │         │           │
   │       │      │         │           └─ Audit log, compliance evidence
@@ -50,7 +51,7 @@ COMMIT → PR → MERGE → POST-MERGE → AUDIT
 
 #### Commit signing
 
-```
+```text
 git commit -S -s -m "feat(scope): descripción"
 │         │  │
 │         │  └── DCO: Signed-off-by trailer
@@ -71,7 +72,7 @@ git commit -S -s -m "feat(scope): descripción"
 
 #### DCO (Developer Certificate of Origin)
 
-```
+```text
 Signed-off-by: Developer Name <developer@email.com>
 ```
 
@@ -86,7 +87,7 @@ Signed-off-by: Developer Name <developer@email.com>
 
 #### commitlint / Conventional Commits
 
-```
+```text
 feat(scope): description
 fix!: breaking change
 docs(readme): update instructions
@@ -98,7 +99,7 @@ docs(readme): update instructions
 
 #### Pre-commit hooks
 
-```
+```text
 Husky pre-commit
 ├── lint-staged → linters/formatters en staged files
 ├── gitleaks → detectar secrets antes de historial
@@ -186,7 +187,7 @@ pr-title-lint:
 
 #### CODEOWNERS
 
-```
+```text
 # .github/CODEOWNERS
 apps/server/    @freelancer-soluctions/backend
 apps/client/    @freelancer-soluctions/frontend
@@ -224,7 +225,7 @@ require_code_owner_reviews: true # CODEOWNERS must approve
 
 #### Rulesets: el enforcement layer
 
-```
+```text
 Ruleset "main-protection"
 ├── enforce: active
 ├── target: branch (main)
@@ -266,7 +267,7 @@ bypass_actors:
 
 #### ci-complete: Fan-in Gate Pattern
 
-```
+```text
 Problema: listar cada required check en branch protection
          → Settings edits cada vez que se agrega workflow
          → path-filtered workflows bloquean PRs
@@ -350,7 +351,7 @@ smoke-test:
 
 #### Feature flags como post-merge gate
 
-```
+```text
 Deploy → código en main → feature flag OFF → users no ven nada
                           → feature flag ON → users ven feature
                           → kill-switch → instant revert sin deploy
@@ -493,7 +494,7 @@ GET /orgs/{org}/rulesets
 
 ### Governance as Code
 
-```
+```text
 .github/
 ├── rulesets/
 │   └── main.json          ← Ruleset JSON version-controlled
@@ -512,7 +513,7 @@ GET /orgs/{org}/rulesets
 
 ### 1. Too many gates → developer friction
 
-```
+```text
 ❌  20 required checks → PRs tardan 30 min en merge
 ✅  ci-complete gate → 1 required check, checks en code
 ```
@@ -521,7 +522,7 @@ GET /orgs/{org}/rulesets
 
 ### 2. Bypass culture → gates meaningless
 
-```
+```text
 ❌  exempt bypass para admins → sin audit trail
 ✅  pull_request bypass → bypass pero aún usa PR
 ```
@@ -530,7 +531,7 @@ GET /orgs/{org}/rulesets
 
 ### 3. Manual enforcement → inconsistency
 
-```
+```text
 ❌  Wiki doc dice "always use PR" → gente olvida
 ✅  Ruleset enforce required_pull_request → siempre PR
 ```
@@ -539,7 +540,7 @@ GET /orgs/{org}/rulesets
 
 ### 4. No audit trail → compliance gaps
 
-```
+```text
 ❌  exempt bypass → sin audit entry
 ✅  pull_request bypass → audit trail completo
 ```
@@ -548,7 +549,7 @@ GET /orgs/{org}/rulesets
 
 ### 5. Gate duplication → confusion
 
-```
+```text
 ❌  Branch protection + Ruleset enforcing same thing
 ✅  Migrate fully to Rulesets, remove legacy
 ```
@@ -559,7 +560,7 @@ GET /orgs/{org}/rulesets
 
 ## 📊 Framework Visual
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                 GOVERNANCE GATES FRAMEWORK                       │
 │                                                                  │
@@ -636,21 +637,22 @@ GET /orgs/{org}/rulesets
 
 ## 📚 Referencias
 
-| Recurso                      | URL                                                                                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub Rulesets              | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets                              |
-| Available Rules              | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets                |
-| Branch Protection            | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule |
-| Commit Signing               | https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification                                     |
-| Rulesets REST API            | https://docs.github.com/en/rest/repos/rules                                                                                                              |
-| action-semantic-pull-request | https://github.com/amannn/action-semantic-pull-request                                                                                                   |
-| dependency-review-action     | https://github.com/marketplace/actions/dependency-review                                                                                                 |
-| DCO Bot                      | https://github.com/probot/dco/                                                                                                                           |
+| Recurso                      | URL                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Rulesets              | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets>                              |
+| Available Rules              | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets>                |
+| Branch Protection            | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule> |
+| Commit Signing               | <https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification>                                     |
+| Rulesets REST API            | <https://docs.github.com/en/rest/repos/rules>                                                                                                              |
+| action-semantic-pull-request | <https://github.com/amannn/action-semantic-pull-request>                                                                                                   |
+| dependency-review-action     | <https://github.com/marketplace/actions/dependency-review>                                                                                                 |
+| DCO Bot                      | <https://github.com/probot/dco/>                                                                                                                           |
 
 ---
 
 ## ➡️ Siguiente
 
-> **Has completado el framework de Governance Gates** — 5 niveles de enforcement que mantienen main seguro, compliant, y recoverable.
-
+> **Has completado el framework de Governance Gates** — 5 niveles de enforcement que mantienen main seguro, compliant, y
+> recoverable.
+>
 > **Índice**: [README Avanzado](./avanzado-README.md) · **Anterior**: [18-trunk-based-development.md](./18-trunk-based-development.md)

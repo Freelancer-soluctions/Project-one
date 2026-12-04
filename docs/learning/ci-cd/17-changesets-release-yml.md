@@ -1,12 +1,17 @@
 # Guía 17 — Changesets y `release.yml`: versionado y publicación
 
-> **Nivel**: Avanzado · **Guía 17 de 7** · **Tema**: Release automático con Changesets: versionado semántico, PR de versión y tags de git
+> **Nivel**: Avanzado · **Guía 17 de 7** · **Tema**: Release automático con Changesets: versionado semántico, PR de
+> versión y tags de git
 
-Esta guía cierra el nivel Avanzado explicando el **workflow de release**: cómo el proyecto usa **Changesets** para versionar el paquete con semver, abrir un PR automático `chore: version packages`, y versionar paquetes con tags de git. Verás por qué `fetch-depth: 0` es imprescindible, cómo se estructura `.changeset/`, y cómo el concurrency group protege el release.
+Esta guía cierra el nivel Avanzado explicando el **workflow de release**: cómo el proyecto usa **Changesets** para
+versionar el paquete con semver, abrir un PR automático `chore: version packages`, y versionar paquetes con tags de git.
+Verás por qué `fetch-depth: 0` es imprescindible, cómo se estructura `.changeset/`, y cómo el concurrency group protege
+el release.
 
 ## 🎯 Objetivos de aprendizaje
 
-- [ ] Explicar el flujo de release: push a main → detectar changesets pendientes → PR `chore: version packages` → merge → versionar paquetes + tags git.
+- [ ] Explicar el flujo de release: push a main → detectar changesets pendientes → PR `chore: version packages` → merge
+      → versionar paquetes + tags git.
 - [ ] Explicar por qué `fetch-depth: 0` es requerido (changesets necesita los diffs de commits).
 - [ ] Explicar la estructura de `.changeset/` (archivos de changeset, `config.json`, `README.md`).
 - [ ] Referenciar la spec formal `openspec/specs/release-workflow/spec.md`.
@@ -38,8 +43,10 @@ Un release manual típico falla en al menos una de estas preguntas. **Changesets
 
 **Changesets** es una herramienta de gestión de versiones para monorepos y paquetes npm. Su modelo es simple:
 
-1. Cada PR que introduce un cambio de comportamiento **añade un archivo de changeset** en `.changeset/` describiendo el cambio y su impacto semver (`patch`, `minor`, `major`).
-2. En el release, el action `changesets/action` detecta los changesets pendientes y abre un PR `chore: version packages` que **actualiza `package.json`, el changelog y elimina los changesets consumidos**.
+1. Cada PR que introduce un cambio de comportamiento **añade un archivo de changeset** en `.changeset/` describiendo el
+   cambio y su impacto semver (`patch`, `minor`, `major`).
+2. En el release, el action `changesets/action` detecta los changesets pendientes y abre un PR `chore: version packages`
+   que **actualiza `package.json`, el changelog y elimina los changesets consumidos**.
 3. Al mergear ese PR, el workflow **versiona los paquetes** y crea los **tags de git**.
 
 ### 1.3 El flujo completo
@@ -58,14 +65,15 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 PR con changeset .md → Merge a main → release.yml detecta changesets
 → ¿Hay changesets pendientes?
     ├─ No → No hace nada
     └─ Sí → Abre PR "chore: version packages" → Revisión + merge → Versiona paquetes → Tags de git + changelog
 ```
 
-> 🔑 **Regla mental**: el desarrollador solo escribe _qué cambió y cuánto impacta_ (el changeset). El versionado, el changelog y los tags los hace la máquina.
+> 🔑 **Regla mental**: el desarrollador solo escribe _qué cambió y cuánto impacta_ (el changeset). El versionado, el
+> changelog y los tags los hace la máquina.
 
 ## 2. El workflow `release.yml`
 
@@ -145,13 +153,15 @@ jobs:
 | `version:packages` | `changeset version && npm install --ignore-scripts` | Actualiza `package.json` y changelogs según los changesets, **borra** los changesets consumidos y reinstala dependencias  |
 | `release`          | `changeset git-tag`                                 | Crea los tags de git (`v<version>`) para los paquetes versionados (CLI v3 renombró `changeset tag` → `changeset git-tag`) |
 
-> 🔑 **Regla mental**: `version:packages` prepara los archivos (bump + changelog); `release` (`changeset git-tag`) crea los tags de git. El action invoca `version-script` al abrir el PR de versión.
+> 🔑 **Regla mental**: `version:packages` prepara los archivos (bump + changelog); `release` (`changeset git-tag`) crea
+> los tags de git. El action invoca `version-script` al abrir el PR de versión.
 
 ## 3. `fetch-depth: 0`: por qué el historial completo
 
 ### 3.1 El problema
 
-Por defecto, `actions/checkout` hace un **clone shallow** (solo el commit más reciente, `fetch-depth: 1`). Es rápido, pero **no tiene historial**.
+Por defecto, `actions/checkout` hace un **clone shallow** (solo el commit más reciente, `fetch-depth: 1`). Es rápido,
+pero **no tiene historial**.
 
 Changesets necesita saber **qué commits han cambiado desde el último release** para:
 
@@ -167,11 +177,12 @@ Changesets necesita saber **qué commits han cambiado desde el último release**
     fetch-depth: 0 # ← historial completo
 ```
 
-`fetch-depth: 0` clona **todos los commits y todas las ramas**. Es más lento y pesado, pero necesario para que changesets pueda comparar contra el último tag de release.
+`fetch-depth: 0` clona **todos los commits y todas las ramas**. Es más lento y pesado, pero necesario para que
+changesets pueda comparar contra el último tag de release.
 
 ### 3.3 ¿Qué pasa sin `fetch-depth: 0`?
 
-```
+```text
 ❌ Sin fetch-depth: 0:
    changesets no encuentra el tag anterior → no sabe qué cambió
    → versiones incorrectas o "no changesets found" erróneo
@@ -181,7 +192,8 @@ Changesets necesita saber **qué commits han cambiado desde el último release**
    → detecta los changesets pendientes → versiona correctamente
 ```
 
-> 🔑 **Regla mental**: `fetch-depth: 0` es el precio de la **comparación contra el historial**. Sin historial, changesets está ciego.
+> 🔑 **Regla mental**: `fetch-depth: 0` es el precio de la **comparación contra el historial**. Sin historial,
+> changesets está ciego.
 
 ### 3.4 Coste y alternativas
 
@@ -191,13 +203,14 @@ Changesets necesita saber **qué commits han cambiado desde el último release**
 | `fetch-depth: 1` | Rápido                 | CI de tests (no necesita historial)    |
 | `fetch-depth: N` | Medio                  | Cuando necesitas N commits de contexto |
 
-> 💡 **Tip**: usa `fetch-depth: 0` solo donde haga falta (release). En `ci.yml` y `preview.yml`, un clone shallow es suficiente y más rápido.
+> 💡 **Tip**: usa `fetch-depth: 0` solo donde haga falta (release). En `ci.yml` y `preview.yml`, un clone shallow es
+> suficiente y más rápido.
 
 ## 4. La estructura de `.changeset/`
 
 ### 4.1 El árbol de archivos
 
-```
+```text
 .changeset/
 ├── config.json          # Configuración global de changesets
 ├── README.md            # Instrucciones para contribuidores
@@ -262,7 +275,7 @@ El archivo generado se añade al PR y se mergea con él.
 - No borres changesets de otros PRs.
 - No uses `changeset version` localmente salvo que sepas lo que haces.
 
-````
+````text
 
 ### 4.4 Los archivos de changeset (`*.md`)
 
@@ -289,11 +302,12 @@ Añadido endpoint de health check con soporte para circuit breaker de ECS.
 | `minor` | Feature nueva retrocompatible | Añadir un endpoint nuevo             |
 | `major` | Cambio breaking               | Cambiar la firma de una API pública  |
 
-> 🔑 **Regla mental**: semver es un **contrato**. `patch` no rompe nada, `minor` añade sin romper, `major` puede romper. El changeset declara el tipo para que la máquina calcule la versión.
+> 🔑 **Regla mental**: semver es un **contrato**. `patch` no rompe nada, `minor` añade sin romper, `major` puede romper.
+> El changeset declara el tipo para que la máquina calcule la versión.
 
 ### 4.6 El ciclo de vida de un changeset
 
-```
+```text
 1. PR añade .changeset/abc123.md  (frontmatter + descripción)
 2. Merge a main
 3. release.yml detecta el changeset pendiente
@@ -313,11 +327,12 @@ El PR que abre `changesets/action` se llama **`chore: version packages`**. Sigue
 - `chore`: tipo de commit que indica "trabajo de mantenimiento, no feature ni fix".
 - `version packages`: el scope/descripción — versionar los paquetes.
 
-Es un PR **automático** que el equipo revisa y mergea. No contiene código de negocio: solo bumps de versión, changelog y limpieza de changesets.
+Es un PR **automático** que el equipo revisa y mergea. No contiene código de negocio: solo bumps de versión, changelog y
+limpieza de changesets.
 
 ### 5.2 Qué contiene el PR
 
-```
+```text
 chore: version packages
 ├── package.json          # versión actualizada (1.2.3 → 1.3.0)
 ├── CHANGELOG.md          # entradas nuevas con los changesets consumidos
@@ -334,15 +349,17 @@ chore: version packages
 | **Historial limpio**       | El commit de versión queda separado de los cambios de código  |
 | **CI en el PR**            | Los tests corren sobre la versión final antes del merge       |
 
-> 🔑 **Regla mental**: el PR de versión es la **última puerta de revisión** antes de publicar. Mergearlo es el acto consciente de "sí, publicamos esta versión".
+> 🔑 **Regla mental**: el PR de versión es la **última puerta de revisión** antes de publicar. Mergearlo es el acto
+> consciente de "sí, publicamos esta versión".
 
 ## 6. La spec formal: `openspec/specs/release-workflow/spec.md`
 
 ### 6.1 ¿Qué es una spec de OpenSpec?
 
-El proyecto documenta sus flujos con **OpenSpec**: specs formales en `openspec/specs/` que describen el comportamiento esperado en formato WHEN/THEN. El workflow de release tiene su propia spec:
+El proyecto documenta sus flujos con **OpenSpec**: specs formales en `openspec/specs/` que describen el comportamiento
+esperado en formato WHEN/THEN. El workflow de release tiene su propia spec:
 
-```
+```text
 openspec/specs/release-workflow/spec.md
 ```
 
@@ -356,7 +373,8 @@ La spec de release-workflow define formalmente:
 - **THEN** al mergear, se versionan los paquetes y se crean los tags.
 - **THEN** el concurrency group serializa los releases.
 
-> 💡 **Tip**: cuando una guía referencia una spec, léela como el **contrato formal** del flujo. La guía te da el _porqué_ y el _cómo_; la spec te da el _qué debe ocurrir_.
+> 💡 **Tip**: cuando una guía referencia una spec, léela como el **contrato formal** del flujo. La guía te da el
+> _porqué_ y el _cómo_; la spec te da el _qué debe ocurrir_.
 
 ### 6.3 Cómo leer una spec WHEN/THEN
 
@@ -372,7 +390,8 @@ La spec de release-workflow define formalmente:
 - THEN se crean los tags de git correspondientes
 ```
 
-Cada `THEN` es un **requisito verificable**: o ocurre o no ocurre. Esto permite verificar la implementación contra la spec (ver skill `openspec-verify`).
+Cada `THEN` es un **requisito verificable**: o ocurre o no ocurre. Esto permite verificar la implementación contra la
+spec (ver skill `openspec-verify`).
 
 ## 7. Concurrency: proteger el release
 
@@ -399,17 +418,19 @@ En preview (Guía 14) usamos `cancel-in-progress: true` porque un preview viejo 
   - Tags de git inconsistentes con el registro npm.
   - Un changelog a medias.
 
-> 🔑 **Regla mental**: `cancel-in-progress: true` es para trabajos **descartables** (previews, tests). `false` es para trabajos **irreversibles** (releases, deploys de producción). Nunca interrumpas una publicación.
+> 🔑 **Regla mental**: `cancel-in-progress: true` es para trabajos **descartables** (previews, tests). `false` es para
+> trabajos **irreversibles** (releases, deploys de producción). Nunca interrumpas una publicación.
 
 ### 7.3 La cola de releases
 
-```
+```text
 Push A ──► release #1 (en marcha, publicando)
 Push B ──► release #2 (ESPERA, no cancela)
 Push C ──► release #3 (ESPERA)
 ```
 
-Cuando el #1 termina, el #2 arranca. Si el #2 ya no tiene changesets pendientes (el #1 los consumió), termina sin hacer nada.
+Cuando el #1 termina, el #2 arranca. Si el #2 ya no tiene changesets pendientes (el #1 los consumió), termina sin hacer
+nada.
 
 ## 8. El flujo de release en detalle
 
@@ -438,7 +459,7 @@ sequenceDiagram
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Dev → PR: 1. Añade .changeset/abc123.md
 PR → main: 2. Merge
 main → release.yml: 3. Push dispara release.yml
@@ -460,18 +481,20 @@ Un detalle sutil: `release.yml` se dispara **dos veces** en cada ciclo:
 | 1º (merge de feature)        | Changesets pendientes     | Abre el PR de versión |
 | 2º (merge del PR de versión) | Sin changesets pendientes | Crea los tags de git  |
 
-El action `changesets/action` distingue ambos casos automáticamente: si hay changesets, versiona (abre PR); si no, no hace nada (este workflow no configura script de publish).
+El action `changesets/action` distingue ambos casos automáticamente: si hay changesets, versiona (abre PR); si no, no
+hace nada (este workflow no configura script de publish).
 
 ### 8.3 ¿Qué pasa si no hay changesets?
 
-```
+```text
 Push a main sin changesets pendientes
 → release.yml corre
 → changesets/action no encuentra .changeset/*.md
 → No abre PR, no publica, termina OK
 ```
 
-Esto significa que un push de solo documentación o config **no genera release**. El release solo ocurre cuando hay un changeset que lo justifique.
+Esto significa que un push de solo documentación o config **no genera release**. El release solo ocurre cuando hay un
+changeset que lo justifique.
 
 ## 9. Versionado y tags de git
 
@@ -493,11 +516,13 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-El workflow se autentica con el **`GITHUB_TOKEN`** automático que provee GitHub (Guía 03). El `release.yml` real **no usa `NPM_TOKEN`**: el script `release` (`changeset tag`) solo crea tags de git, no publica a npm. Nunca pongas un token en el código ni en los logs.
+El workflow se autentica con el **`GITHUB_TOKEN`** automático que provee GitHub (Guía 03). El `release.yml` real **no
+usa `NPM_TOKEN`**: el script `release` (`changeset tag`) solo crea tags de git, no publica a npm. Nunca pongas un token
+en el código ni en los logs.
 
 ### 9.3 El tag de git
 
-```
+```text
 v1.3.0  ← tag creado por changeset tag
 ```
 
@@ -520,7 +545,8 @@ git tag -l "v*"
 grep -A 5 "1.3.0" CHANGELOG.md
 ```
 
-> 🔑 **Regla mental**: un release completo = versión en package.json + tag en git + entrada en changelog. Si falta cualquiera de los tres, el release está incompleto.
+> 🔑 **Regla mental**: un release completo = versión en package.json + tag en git + entrada en changelog. Si falta
+> cualquiera de los tres, el release está incompleto.
 
 ### 9.5 Modo de firma: API vs git-cli
 
@@ -531,11 +557,16 @@ grep -A 5 "1.3.0" CHANGELOG.md
 | **API mode** (default) | `push-with-git-cli: false` | GitHub auto-firma vía web-flow GPG key            |
 | **git-cli mode**       | `push-with-git-cli: true`  | Git push local → requiere signing key configurada |
 
-**API mode** (el default): changesets usa la REST API de GitHub para push. GitHub auto-firma los commits con su GPG key de web-flow (`github-actions[bot]`). El ruleset `Pre-Merge Governance Gate` acepta estas firmas (verified=true). No necesita configuración SSH.
+**API mode** (el default): changesets usa la REST API de GitHub para push. GitHub auto-firma los commits con su GPG key
+de web-flow (`github-actions[bot]`). El ruleset `Pre-Merge Governance Gate` acepta estas firmas (verified=true). No
+necesita configuración SSH.
 
-**git-cli mode**: changesets ejecuta `git push` localmente. Requiere configurar `gpg.format`, `user.signingkey` y `commit.gpgsign` en el runner. Necesita la clave PRIVADA en ssh-agent (no solo la pública).
+**git-cli mode**: changesets ejecuta `git push` localmente. Requiere configurar `gpg.format`, `user.signingkey` y
+`commit.gpgsign` en el runner. Necesita la clave PRIVADA en ssh-agent (no solo la pública).
 
-> ⚠️ **Anti-patrón**: añadir config SSH a release.yml en API mode es dead code. La config nunca se ejecuta porque changesets no usa `git push`. Incluso en git-cli mode, provisionar solo la clave pública (sin la privada en ssh-agent) es non-functional.
+> ⚠️ **Anti-patrón**: añadir config SSH a release.yml en API mode es dead code. La config nunca se ejecuta porque
+> changesets no usa `git push`. Incluso en git-cli mode, provisionar solo la clave pública (sin la privada en ssh-agent)
+> es non-functional.
 
 **Ref:** `openspec/changes/archive/2026-09-21-ci-release-workflow-signing/design.md` · reparación del pin: `openspec/changes/archive/2026-09-21-ci-release-action-v2-fix/`
 
@@ -551,7 +582,8 @@ Imagina que añades un endpoint nuevo (`GET /api/status`) al paquete `my-app`.
 2. Escribe el archivo de changeset completo (frontmatter + descripción).
 3. ¿Dónde lo colocas y qué nombre le pones?
 
-**Criterio de éxito**: usas `minor` (feature retrocompatible), el frontmatter es `"my-app": minor`, y el archivo va en `.changeset/` con un nombre descriptivo.
+**Criterio de éxito**: usas `minor` (feature retrocompatible), el frontmatter es `"my-app": minor`, y el archivo va en
+`.changeset/` con un nombre descriptivo.
 
 ### Ejercicio 2 — Explica `fetch-depth: 0`
 
@@ -561,7 +593,8 @@ Imagina que añades un endpoint nuevo (`GET /api/status`) al paquete `my-app`.
 2. ¿Por qué changesets necesita `fetch-depth: 0`?
 3. ¿Qué fallaría sin él?
 
-**Criterio de éxito**: mencionas el clone shallow por defecto, la necesidad de comparar contra el último tag, y el fallo de detección de changesets.
+**Criterio de éxito**: mencionas el clone shallow por defecto, la necesidad de comparar contra el último tag, y el fallo
+de detección de changesets.
 
 ### Ejercicio 3 — Diseña el concurrency
 
@@ -571,7 +604,8 @@ Imagina que añades un endpoint nuevo (`GET /api/status`) al paquete `my-app`.
 2. ¿Qué pasaría con `true`?
 3. Compara con preview (Guía 14): ¿por qué ahí sí se cancela?
 
-**Criterio de éxito**: explicas que un release es irreversible (npm + tags) y no debe interrumpirse, mientras que un preview es descartable.
+**Criterio de éxito**: explicas que un release es irreversible (npm + tags) y no debe interrumpirse, mientras que un
+preview es descartable.
 
 ### Ejercicio 4 — Traza el doble disparo
 
@@ -581,7 +615,8 @@ Imagina que añades un endpoint nuevo (`GET /api/status`) al paquete `my-app`.
 2. ¿Qué hace en cada disparo?
 3. ¿Qué pasa si un push a main no tiene changesets?
 
-**Criterio de éxito**: describes el disparo 1 (abre PR de versión) y el disparo 2 (publica), y el caso sin changesets (no hace nada).
+**Criterio de éxito**: describes el disparo 1 (abre PR de versión) y el disparo 2 (publica), y el caso sin changesets
+(no hace nada).
 
 ## 11. Troubleshooting
 
@@ -598,25 +633,33 @@ Imagina que añades un endpoint nuevo (`GET /api/status`) al paquete `my-app`.
 ## 12. FAQ
 
 **¿Puedo versionar sin changesets?**
-Sí, manualmente, pero pierdes la automatización: changelog, bumps correctos y tags consistentes. Changesets hace el proceso reproducible y auditable.
+Sí, manualmente, pero pierdes la automatización: changelog, bumps correctos y tags consistentes. Changesets hace el
+proceso reproducible y auditable.
 
 **¿Qué pasa si dos PRs tocan el mismo paquete?**
-Cada PR aporta su changeset. El PR de versión los consume **todos juntos** en un solo bump: si dos PRs son `minor`, el paquete sube una vez a `minor`, no dos.
+Cada PR aporta su changeset. El PR de versión los consume **todos juntos** en un solo bump: si dos PRs son `minor`, el
+paquete sube una vez a `minor`, no dos.
 
 **¿`fetch-depth: 0` ralentiza mucho el release?**
-Algo, pero es necesario. El release no es un job de alta frecuencia; el coste de clonar el historial completo es aceptable frente a versiones incorrectas.
+Algo, pero es necesario. El release no es un job de alta frecuencia; el coste de clonar el historial completo es
+aceptable frente a versiones incorrectas.
 
 **¿Por qué el PR se llama `chore: version packages`?**
-Sigue Conventional Commits: `chore` indica mantenimiento (no feature/fix) y `version packages` describe la acción. Es el título estándar de changesets/action.
+Sigue Conventional Commits: `chore` indica mantenimiento (no feature/fix) y `version packages` describe la acción. Es el
+título estándar de changesets/action.
 
 **¿Puedo editar el PR de versión?**
-Sí, y a veces es necesario (p. ej. si el bump automático no es el deseado). Pero los cambios manuales deben ser mínimos y conscientes.
+Sí, y a veces es necesario (p. ej. si el bump automático no es el deseado). Pero los cambios manuales deben ser mínimos
+y conscientes.
 
 **¿Qué es `access: public` en config.json?**
-Indica el acceso al registro npm: `public` = paquete visible para todos; `restricted` = paquete privado, no accesible públicamente. En este proyecto el acceso es `restricted`: el flujo versiona paquetes y crea tags de git, no publica a npm.
+Indica el acceso al registro npm: `public` = paquete visible para todos; `restricted` = paquete privado, no accesible
+públicamente. En este proyecto el acceso es `restricted`: el flujo versiona paquetes y crea tags de git, no publica a
+npm.
 
 **¿El release publica también el changelog?**
-El changelog se actualiza en el PR de versión (archivo `CHANGELOG.md`). El flujo versiona los paquetes y crea tags de git; el changelog vive en el repo. No hay publicación a npm (acceso `restricted`).
+El changelog se actualiza en el PR de versión (archivo `CHANGELOG.md`). El flujo versiona los paquetes y crea tags de
+git; el changelog vive en el repo. No hay publicación a npm (acceso `restricted`).
 
 ## 13. Glosario
 
@@ -667,7 +710,7 @@ El changelog se actualiza en el PR de versión (archivo `CHANGELOG.md`). El fluj
 
 ### 15.2 El pipeline completo de extremo a extremo
 
-```
+```text
 PR ──► preview (14) ──► merge a main
         │
         ▼
@@ -680,7 +723,8 @@ PR ──► preview (14) ──► merge a main
    release.yml (17): changesets → npm + tags
 ```
 
-Cada guía del nivel Avanzado aporta una pieza: los conceptos AWS (11), la emulación local (12), el deploy (13), la validación por PR (14), la seguridad (15), la protección del deploy (16) y el versionado (17).
+Cada guía del nivel Avanzado aporta una pieza: los conceptos AWS (11), la emulación local (12), el deploy (13), la
+validación por PR (14), la seguridad (15), la protección del deploy (16) y el versionado (17).
 
 ### 15.3 Los aprendizajes clave del nivel
 
@@ -701,7 +745,8 @@ El nivel **Profesional** (`learning-cicd-profesional`, futuro) profundizará en:
 - Gobernanza de CI/CD (políticas, compliance, auditoría).
 - Optimización de costes y rendimiento de pipelines.
 
-> 🔑 **Regla mental**: el nivel Avanzado te deja con un pipeline **completo, seguro y automatizado**. El nivel Profesional te prepara para **operarlo a escala** en equipos y organizaciones grandes.
+> 🔑 **Regla mental**: el nivel Avanzado te deja con un pipeline **completo, seguro y automatizado**. El nivel
+> Profesional te prepara para **operarlo a escala** en equipos y organizaciones grandes.
 
 ## 16. Referencias y fuentes
 
@@ -717,7 +762,9 @@ El nivel **Profesional** (`learning-cicd-profesional`, futuro) profundizará en:
 
 ## 17. Cierre del nivel
 
-Con esta guía cierras el **nivel Avanzado** del learning path de CI/CD. Has recorrido el pipeline completo: desde los conceptos de AWS (11) hasta la publicación automática del paquete (17), pasando por la emulación local (12), el deploy (13), los previews (14), la seguridad OIDC (15) y la protección del deploy con circuit breaker (16).
+Con esta guía cierras el **nivel Avanzado** del learning path de CI/CD. Has recorrido el pipeline completo: desde los
+conceptos de AWS (11) hasta la publicación automática del paquete (17), pasando por la emulación local (12), el deploy
+(13), los previews (14), la seguridad OIDC (15) y la protección del deploy con circuit breaker (16).
 
 El resultado es un pipeline **completo, seguro, verificable y automatizado**:
 
@@ -728,7 +775,8 @@ El resultado es un pipeline **completo, seguro, verificable y automatizado**:
 
 **Siguiente nivel**: [Profesional](./avanzado-README.md#nivel-siguiente-profesional) (futuro, `learning-cicd-profesional`).
 
-**Anterior**: [Guía 16 — Circuit breaker y health checks](./16-ecs-circuit-breaker-health-checks.md) · **Índice**: [README Avanzado](./avanzado-README.md)
+**Anterior**: [Guía 16 — Circuit breaker y health checks](./16-ecs-circuit-breaker-health-checks.md) · **Índice**:
+[README Avanzado](./avanzado-README.md)
 
 ## 18. Changesets y Conventional Commits
 
@@ -739,11 +787,13 @@ El resultado es un pipeline **completo, seguro, verificable y automatizado**:
 | **Conventional Commits** (Guía 05) | Mensajes de commit | Estandariza `type(scope): description` para historial legible |
 | **Changesets**                     | Versionado         | Traduce los cambios a bumps semver y changelog                |
 
-No compiten: se complementan. Conventional Commits da **formato** al historial; changesets da **semántica de versión** a los cambios.
+No compiten: se complementan. Conventional Commits da **formato** al historial; changesets da **semántica de versión** a
+los cambios.
 
 ### 18.2 ¿Changesets lee los commits?
 
-Por defecto, changesets **no** deriva el bump de los mensajes de commit: lo declara el desarrollador en el frontmatter del changeset. Esto es deliberado:
+Por defecto, changesets **no** deriva el bump de los mensajes de commit: lo declara el desarrollador en el frontmatter
+del changeset. Esto es deliberado:
 
 - El autor conoce el **impacto real** del cambio (¿rompe algo? ¿añade feature?).
 - Un commit `fix:` no siempre es un `patch` (puede ser un fix breaking → `major`).
@@ -757,13 +807,15 @@ Por defecto, changesets **no** deriva el bump de los mensajes de commit: lo decl
 | Breaking change | `feat!(auth): cambiar firma`    | `major`       |
 | Docs/config     | `docs: actualizar guía`         | Sin changeset |
 
-> 🔑 **Regla mental**: el commit describe _qué_ cambió; el changeset declara _cuánto_ impacta. Ambos juntos dan un historial y un versionado coherentes.
+> 🔑 **Regla mental**: el commit describe _qué_ cambió; el changeset declara _cuánto_ impacta. Ambos juntos dan un
+> historial y un versionado coherentes.
 
 ## 19. Consideraciones de monorepo
 
 ### 19.1 El problema de los paquetes múltiples
 
-En un monorepo con varios paquetes, un solo PR puede tocar varios. Changesets gestiona esto con **un changeset por paquete afectado**:
+En un monorepo con varios paquetes, un solo PR puede tocar varios. Changesets gestiona esto con **un changeset por
+paquete afectado**:
 
 ```markdown
 ---
@@ -800,7 +852,8 @@ El proyecto usa `fixed: []` y `linked: []` (paquetes independientes), pero es ú
 }
 ```
 
-Controla cómo se actualizan las dependencias **internas** del monorepo cuando un paquete cambia: con `patch`, si `pkg-a` depende de `pkg-b` y `pkg-b` sube, `pkg-a` se actualiza con un bump `patch` (o el mínimo necesario).
+Controla cómo se actualizan las dependencias **internas** del monorepo cuando un paquete cambia: con `patch`, si `pkg-a`
+depende de `pkg-b` y `pkg-b` sube, `pkg-a` se actualiza con un bump `patch` (o el mínimo necesario).
 
 ## 20. Buenas prácticas y anti-patrones
 
@@ -827,25 +880,32 @@ Controla cómo se actualizan las dependencias **internas** del monorepo cuando u
 
 ### 20.3 La mentalidad del release
 
-> 🔑 **Regla final**: un release es un **contrato público** con tus consumidores. La versión dice cuánto cambió, el changelog dice qué cambió, y el tag dice dónde está el código. Changesets automatiza el _cálculo_; la revisión humana del PR de versión garantiza el _consentimiento_.
+> 🔑 **Regla final**: un release es un **contrato público** con tus consumidores. La versión dice cuánto cambió, el
+> changelog dice qué cambió, y el tag dice dónde está el código. Changesets automatiza el _cálculo_; la revisión humana
+> del PR de versión garantiza el _consentimiento_.
 
 ## 21. Cierre final del nivel
 
 Has completado las **siete guías del nivel Avanzado** y el pipeline de CI/CD del proyecto de punta a punta:
 
-```
+```text
 PR → preview (14) → CI (06-10) → deploy OIDC (13, 15) → ECS seguro (16) → release (17)
 ```
 
-El nivel Avanzado te deja con la capacidad de **entender, operar y extender** un pipeline de producción real: emulación local con Floci, deploys seguros con OIDC y circuit breaker, validación por PR con previews, y releases automatizados con changesets.
+El nivel Avanzado te deja con la capacidad de **entender, operar y extender** un pipeline de producción real: emulación
+local con Floci, deploys seguros con OIDC y circuit breaker, validación por PR con previews, y releases automatizados
+con changesets.
 
-El siguiente paso natural es el nivel **Profesional** (`learning-cicd-profesional`), donde estos conceptos se llevan a escala: multi-entorno, observabilidad, gobernanza y estrategias de deploy avanzadas.
+El siguiente paso natural es el nivel **Profesional** (`learning-cicd-profesional`), donde estos conceptos se llevan a
+escala: multi-entorno, observabilidad, gobernanza y estrategias de deploy avanzadas.
 
 **Índice del nivel**: [README Avanzado](./avanzado-README.md) · **Anterior**: [Guía 16](./16-ecs-circuit-breaker-health-checks.md)
 
 ## 22. Nota final: verificación contra la spec
 
-Antes de dar por cerrado el flujo de release, recuerda que el proyecto verifica la implementación contra las specs de OpenSpec (ver skill `openspec-verify`). Para el release-workflow, la spec `openspec/specs/release-workflow/spec.md` define los requisitos WHEN/THEN; esta guía te da el contexto para entenderlos y verificarlos.
+Antes de dar por cerrado el flujo de release, recuerda que el proyecto verifica la implementación contra las specs de
+OpenSpec (ver skill `openspec-verify`). Para el release-workflow, la spec `openspec/specs/release-workflow/spec.md`
+define los requisitos WHEN/THEN; esta guía te da el contexto para entenderlos y verificarlos.
 
 ```bash
 # Verificación rápida del flujo de release

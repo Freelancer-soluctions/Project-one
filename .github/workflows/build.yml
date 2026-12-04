@@ -15,9 +15,12 @@
 # un fork es read-only y ningún step de publicación se ejecuta.
 #
 # Agregadores: `build-complete` vive en ci.yml (change
-# `ci-stage-aggregator-topology`); aquí NO se duplica ese nombre. El
-# propio es `build-security-complete` (`Build Security Complete`:
-# `image` + `trivy`, required check independiente) — CONTEXT-CICD §29.6.
+# `ci-stage-aggregator-topology`); aquí NO se duplica ese nombre. Los
+# propios son `build-security-complete` (`Build Security Complete`:
+# `image` + `trivy`) y `build-quality-complete` (`Build Quality Complete`:
+# `image` + `artifact-content-validation` + `oci-labels-version-coherence` +
+# `image-layer-efficiency`), required checks independientes — CONTEXT-CICD
+# §29.6 y §29.7.
 # ============================================================
 
 name: Build
@@ -348,6 +351,349 @@ jobs:
           subject-name: ${{ steps.image-name.outputs.name }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+  # ═══════════════════════════════════════════════════════════════
+  # Contenido y estructura de la imagen (change
+  # `ci-artifact-content-validation`). container-structure-test con
+  # `--driver tar`: SIN daemon Docker y SIN commandTests (el driver tar solo
+  # soporta file existence + metadata).
+  # El tar se produce AQUÍ con buildx (`outputs: type=docker`), NO se reutiliza
+  # el del job `image`: `docker/build-push-action` no puede pushear y exportar
+  # un tar en la misma invocación, y en PRs la imagen ni se publica. La caché
+  # GHA (scope `server-image`) hace que el rebuild reutilice capas.
+  # GATE BLOQUEANTE (sin `continue-on-error`): reporta en el agregador
+  # `build-quality-complete`. Su binding al ruleset 21227644 es EXTERNO y está
+  # PENDIENTE (procedimiento en docs/CONTEXT-CICD.md §29.7).
+  # ═══════════════════════════════════════════════════════════════
+  artifact-content-validation:
+    name: 'Build: Artifact Content Validation'
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Mismo `SOURCE_DATE_EPOCH` que el job `image`: sin los build-args,
+      # `dist/version.json` NO se escribe y el test de existencia fallaría.
+      - name: Version metadata inputs
+        id: version
+        run: echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # `outputs: type=docker` = formato `docker save` en un tar, sin cargar en
+      # ningún daemon. `provenance`/`sbom` explícitos a false: no aplican a un
+      # export local (y el SBOM ya se valida en el job `image`).
+      - name: Export image to tar
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          build-args: |
+            GITHUB_SHA=${{ github.sha }}
+            SOURCE_DATE_EPOCH=${{ steps.version.outputs.epoch }}
+          outputs: type=docker,dest=${{ runner.temp }}/server-image.tar
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=server-image
+
+      # Mise = SSOT del toolchain (versión pineada + checksum en mise.lock).
+      # `install: false` evita instalar TODO el toolchain (checkov, semgrep...) y
+      # luego `mise install` baja solo esta herramienta.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: false
+          cache: false
+
+      - name: Install container-structure-test
+        run: mise install --locked "aqua:GoogleContainerTools/container-structure-test"
+
+      # Exit 1 si algún test falla (gate). `pipefail` para que el `tee` del
+      # reporte no enmascare el código de salida de CST.
+      - name: Run container-structure-test (driver tar)
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          mise exec -- container-structure-test test \
+            --driver tar \
+            --image "${{ runner.temp }}/server-image.tar" \
+            --config apps/server/cst-config.yaml 2>&1 | tee reports/cst-report.txt
+
+      # CST solo acepta rutas literales: `.env.*`, `*.test.*` y `*.spec.*` se
+      # recorren sobre las capas del mismo tar (streams, sin extraer a disco).
+      - name: Glob absence sweep (CST no expresa patrones)
+        run: |
+          set -o pipefail
+          TAR="${{ runner.temp }}/server-image.tar"
+          pattern='(^|/)\.env(\.[^/]*)?$|\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs)$'
+          hits=0
+          {
+            echo ""
+            echo "== Glob absence sweep (.env*, *.test.*, *.spec.*) =="
+          } | tee -a reports/cst-report.txt
+          while IFS= read -r layer; do
+            if tar -xOf "$TAR" "$layer" | tar -tf - | grep -E "$pattern" | tee -a reports/cst-report.txt; then
+              hits=1
+            fi
+          done < <(tar -tf "$TAR" | grep -E '\.tar$')
+          if [ "$hits" -ne 0 ]; then
+            echo "::error::archivos prohibidos dentro de la imagen (.env* / *.test.* / *.spec.*)"
+            exit 1
+          fi
+          echo "OK: sin coincidencias"
+
+      - name: Upload CST report (retention 7d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: artifact-content-validation
+          path: reports/cst-report.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      # `dist/version.json` tal como quedó horneado en la imagen: lo consume
+      # `oci-labels-version-coherence`. En PRs es la ÚNICA mitad verificable de
+      # ese control, porque la imagen no se publica y no hay etiquetas OCI que
+      # inspeccionar. Se extrae en streaming de las capas (sin descomprimir el
+      # tar completo a disco).
+      - name: Extract version.json from the image
+        run: |
+          set -o pipefail
+          TAR="${{ runner.temp }}/server-image.tar"
+          OUT="${{ runner.temp }}/version.json"
+          found=0
+          while IFS= read -r layer; do
+            if tar -xOf "$TAR" "$layer" | tar -xOf - app/apps/server/dist/version.json > "$OUT" 2>/dev/null && [ -s "$OUT" ]; then
+              found=1
+              break
+            fi
+          done < <(tar -tf "$TAR" | grep -E '\.tar$')
+          if [ "$found" -ne 1 ]; then
+            echo "::error::dist/version.json no existe en la imagen (¿se perdieron GITHUB_SHA/SOURCE_DATE_EPOCH?)"
+            exit 1
+          fi
+          cat "$OUT"
+
+      - name: Upload image version.json (retention 1d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-version-json
+          path: ${{ runner.temp }}/version.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  # ══════════════════════════════════════════════════════════════
+  # Coherencia de metadatos de la imagen (change `ci-oci-labels-coherence`)
+  # Verifica que `dist/version.json` y las etiquetas OCI describan el MISMO
+  # commit que construyó la imagen (trazabilidad, NIST SSDF PS.3.1).
+  # En TODOS los eventos: version.json extraído del tar del job anterior.
+  # Solo con imagen publicada (push/merge_group): etiquetas reales leídas de
+  # GHCR por DIGEST. En PRs la imagen no se publica y no hay etiquetas que
+  # inspeccionar; el step se salta (el job NO se skipea, así que el agregador
+  # sigue siendo estricto sin skips autorizados).
+  # GATE BLOQUEANTE: reporta en `build-quality-complete`.
+  # ══════════════════════════════════════════════════════════════
+  oci-labels-version-coherence:
+    name: 'Build: OCI Labels & Version Coherence'
+    needs:
+      - image
+      - artifact-content-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      # `fetch-depth: 0` + git completo: `created` se deriva de la fecha del
+      # commit (/%ct → UTC segundos), no del reloj del runner.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Expected values from the commit
+        id: expect
+        run: |
+          epoch="$(git log -1 --format=%ct)"
+          echo "created=$(date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "source=${{ github.server_url }}/${{ github.repository }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: image-version-json
+          path: ${{ runner.temp }}
+
+      - name: Verify version.json vs commit (todos los eventos)
+        run: |
+          node scripts/ci/verify-image-metadata.mjs \
+            --version-json "${{ runner.temp }}/version.json" \
+            --revision "${{ github.sha }}" \ # zizmor: ignore[template-injection]
+            --created "${{ steps.expect.outputs.created }}" # zizmor: ignore[template-injection]
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify OCI labels vs commit and version.json (imagen publicada)
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          REF="${{ needs.image.outputs.image }}@${{ needs.image.outputs.digest }}" # zizmor: ignore[template-injection]
+          docker pull "$REF"
+          docker inspect --format '{{json .Config.Labels}}' "$REF" > "$RUNNER_TEMP/labels.json"
+          cat "$RUNNER_TEMP/labels.json"
+
+          args=(
+            --version-json "$RUNNER_TEMP/version.json"
+            --labels-json "$RUNNER_TEMP/labels.json"
+            --revision "${{ github.sha }}"
+            --created "${{ steps.expect.outputs.created }}"
+            --source "${{ steps.expect.outputs.source }}" # zizmor: ignore[template-injection]
+          )
+          # En releases, la label `version` (de package.json) debe coincidir con
+          # el TAG (`v1.4.2` → `1.4.2`). Compararla con package.json sería
+          # tautológico: metadata-action la deriva de ahí.
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            args+=(--version "${GITHUB_REF_NAME#v}")
+          fi
+          node scripts/ci/verify-image-metadata.mjs "${args[@]}"
+
+  # ═══════════════════════════════════════════════════════════════
+  # Eficiencia de capas de la imagen (change `ci-image-layer-efficiency`).
+  # dive con `--ci` sobre un tar en formato `docker save`: `--source
+  # docker-archive` NO necesita daemon Docker (mismo criterio que CST en
+  # `artifact-content-validation`), así que el análisis es idéntico en PRs y en
+  # push a main. Reglas en `.dive-ci` (raíz, versionado).
+  # `--json` NO se puede combinar con `--ci`: escribe el análisis y devuelve 0
+  # SIN evaluar reglas (verificado con dive 0.13.1) → el reporte va en un step
+  # aparte, best-effort, y el gate es el step con `--ci`.
+  # GATE BLOQUEANTE: reporta en `build-quality-complete`.
+  # Rollback (si dive resulta flaky): `continue-on-error: true` en el job +
+  # quitarlo de `needs` del agregador (2 líneas).
+  # ═══════════════════════════════════════════════════════════════
+  image-layer-efficiency:
+    name: 'Build: Image Layer Efficiency (dive)'
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Mismos build-args que los jobs `image` y `artifact-content-validation`:
+      # `dist/version.json` se hornea en build y sin el epoch no se escribe.
+      - name: Version metadata inputs
+        id: version
+        run: echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # `outputs: type=docker` = tar en formato `docker save`, sin daemon. La
+      # caché GHA (scope `server-image`) hace que el rebuild reutilice capas de
+      # los otros dos jobs.
+      - name: Export image to tar
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          build-args: |
+            GITHUB_SHA=${{ github.sha }}
+            SOURCE_DATE_EPOCH=${{ steps.version.outputs.epoch }}
+          outputs: type=docker,dest=${{ runner.temp }}/server-image.tar
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=server-image
+
+      # Mise = SSOT del toolchain (versión + checksum en mise.lock).
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install: false
+          cache: false
+
+      - name: Install dive
+        run: mise install --locked "aqua:wagoodman/dive"
+
+      # Exit 1 si una regla de `.dive-ci` se incumple o si el tar no se puede
+      # leer (fail-closed). `pipefail` para que el `tee` del log no enmascare
+      # el código de salida de dive.
+      - name: Run dive CI gate
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          mise exec -- dive \
+            --source docker-archive "${{ runner.temp }}/server-image.tar" \
+            --ci \
+            --ci-config .dive-ci 2>&1 | tee reports/dive-ci.txt
+
+      # Diagnóstico (no gate): el JSON conserva los bytes por capa y archivo.
+      - name: Generate dive JSON report
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p reports
+          mise exec -- dive \
+            --source docker-archive "${{ runner.temp }}/server-image.tar" \
+            --json reports/dive-report.json
+
+      - name: Upload dive reports (retention 7d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dive-report
+          path: |
+            reports/dive-ci.txt
+            reports/dive-report.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  # ═══════════════════════════════════════════════════════════════
+  # Agregador de calidad de STAGE 2 (change
+  # `ci-artifact-content-validation`). ESTRICTO y sin skips autorizados:
+  # `artifact-content-validation` solo se skipea si `image` falló, y eso ya es
+  # un fallo del agregador. Separa quality gates de los security gates
+  # (`build-security-complete`).
+  # Misma limitación de topología que `build-security-complete`: vive en
+  # `build.yml`, así que no puede entrar en `build-complete.needs` (workflows
+  # distintos); su enforcement es un required check independiente del ruleset
+  # 21227644 (binding PENDIENTE, docs/CONTEXT-CICD.md §29.7).
+  # `name:` CONGELADO al bindearse: renombrarlo rompe el binding.
+  # ═══════════════════════════════════════════════════════════════
+  build-quality-complete:
+    name: Build Quality Complete
+    needs:
+      - image
+      - artifact-content-validation
+      - oci-labels-version-coherence
+      - image-layer-efficiency
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs build-quality
 
   # ═══════════════════════════════════════════════════════════════
   # Escaneo de la imagen publicada (task 2.1)
@@ -761,7 +1107,7 @@ jobs:
   # LIMITACIÓN REAL: este job vive en `build.yml`, así que NO puede entrar en
   # `build-complete.needs` (workflows distintos). Su enforcement es un required
   # check independiente del ruleset 21227644 (task 1.4 del change; procedimiento
-  # en docs/CONTEXT-CICD.md §29.7).
+  # en docs/CONTEXT-CICD.md §29.6).
   # `name:` CONGELADO al bindearse al ruleset: renombrarlo rompe el binding.
   # ═══════════════════════════════════════════════════════════════
   build-security-complete:

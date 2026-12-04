@@ -3,19 +3,28 @@
 > **Ruta de aprendizaje CI/CD · Nivel 3 de 4**
 > Índice del nivel **Avanzado**: 7 guías (11-17) que cubren despliegue continuo, AWS, OIDC y releases.
 
-Bienvenido al nivel **Avanzado** de la ruta de aprendizaje de CI/CD del proyecto. Si has completado los niveles **Fundamentos** (guías 00-04) e **Intermedio** (guías 05-10), estás listo para el salto a la infraestructura real de despliegue: AWS, ECS, OIDC, entornos de preview y releases automatizadas.
+Bienvenido al nivel **Avanzado** de la ruta de aprendizaje de CI/CD del proyecto. Si has completado los niveles
+**Fundamentos** (guías 00-04) e **Intermedio** (guías 05-10), estás listo para el salto a la infraestructura real de
+despliegue: AWS, ECS, OIDC, entornos de preview y releases automatizadas.
 
-En este nivel dejarás de ver el CI/CD como "un workflow que corre tests" y empezarás a entenderlo como un **sistema de despliegue completo**: cómo se construye una imagen Docker, cómo se publica en un registro privado (ECR), cómo se despliega en producción con rollback automático, cómo se crean entornos de preview por pull request y cómo se publican releases versionadas con Changesets.
+En este nivel dejarás de ver el CI/CD como "un workflow que corre tests" y empezarás a entenderlo como un **sistema de
+despliegue completo**: cómo se construye una imagen Docker, cómo se publica en un registro privado (ECR), cómo se
+despliega en producción con rollback automático, cómo se crean entornos de preview por pull request y cómo se publican
+releases versionadas con Changesets.
 
 ## 🎯 Objetivos de aprendizaje
 
 Al completar este nivel serás capaz de:
 
 1. **Distinguir CI de CD** y explicar las estrategias de despliegue blue-green y canary con sus ventajas y riesgos.
-2. **Navegar AWS desde cero**: cuenta, región, ARN, consola, servicios regionales vs globales, y el inventario de servicios que usa este proyecto (ECS, ECR, RDS, IAM, ALB, VPC, Secrets Manager).
-3. **Usar Floci** como emulador local de AWS para desarrollo y CI, entendiendo qué es y qué **NO** es (no es un proveedor de hosting).
-4. **Leer `deploy.yml`** de principio a fin: build de imagen, push a ECR, despliegue a staging y producción con aprobación manual.
-5. **Leer `preview.yml`**: entornos de preview por pull request con Floci, Prisma migrate, smoke tests y comentario automático en el PR.
+2. **Navegar AWS desde cero**: cuenta, región, ARN, consola, servicios regionales vs globales, y el inventario de
+   servicios que usa este proyecto (ECS, ECR, RDS, IAM, ALB, VPC, Secrets Manager).
+3. **Usar Floci** como emulador local de AWS para desarrollo y CI, entendiendo qué es y qué **NO** es (no es un
+   proveedor de hosting).
+4. **Leer `deploy.yml`** de principio a fin: build de imagen, push a ECR, despliegue a staging y producción con
+   aprobación manual.
+5. **Leer `preview.yml`**: entornos de preview por pull request con Floci, Prisma migrate, smoke tests y comentario
+   automático en el PR.
 6. **Explicar OIDC** y por qué elimina las credenciales estáticas de AWS en CI.
 7. **Explicar el circuit breaker de ECS** y los health checks que protegen cada despliegue.
 8. **Explicar el flujo de releases** con Changesets: versionado semántico, changelog y publicación a npm.
@@ -25,9 +34,11 @@ Al completar este nivel serás capaz de:
 Antes de empezar este nivel debes haber completado:
 
 - **Nivel Fundamentos** (guías 00-04): qué es CI/CD, Git y YAML, GitHub Actions, secrets y variables, Docker básico.
-- **Nivel Intermedio** (guías 05-10): husky y git hooks, walkthrough de `ci.yml`, workflows reutilizables, composite actions, caching y testing.
+- **Nivel Intermedio** (guías 05-10): husky y git hooks, walkthrough de `ci.yml`, workflows reutilizables, composite
+  actions, caching y testing.
 
-Si no has completado el nivel Intermedio, te recomendamos empezar por el [índice de Intermedio](./intermedio-README.md) antes de continuar.
+Si no has completado el nivel Intermedio, te recomendamos empezar por el [índice de Intermedio](./intermedio-README.md)
+antes de continuar.
 
 ## 🗺️ Roadmap de la ruta de aprendizaje
 
@@ -43,7 +54,7 @@ La ruta completa de CI/CD del proyecto tiene **4 niveles**. Este índice corresp
 ## 📚 Guías del nivel Avanzado
 
 | #   | Guía                                                                              | Descripción                                                                      | Tiempo estimado |
-| --- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------- | ----------------------------------------------- |
+| --- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------- |
 | 11  | [Conceptos de CD y AWS](./11-cd-conceptos-aws.md)                                 | CI vs CD, blue-green y canary, AWS desde cero, inventario de servicios           | 60-90 min       |
 | 12  | [Floci: emulador de AWS](./12-floci-emulador-aws.md)                              | Qué es Floci, vs LocalStack, docker-compose.preview.yml, hands-on                | 60-90 min       |
 | 13  | [Walkthrough de deploy.yml](./13-deploy-yml-walkthrough.md)                       | Fase 1 (build) y Fase 2 (ECR + staging + producción), gating, secrets            | 90-120 min      |
@@ -51,10 +62,18 @@ La ruta completa de CI/CD del proyecto tiene **4 niveles**. Este índice corresp
 | 15  | [OIDC sin credenciales estáticas](./15-oidc-sin-credenciales-estaticas.md)        | Por qué OIDC, flujo JWT, trust policy, mínimo privilegio                         | 60-90 min       |
 | 16  | [ECS: circuit breaker y health checks](./16-ecs-circuit-breaker-health-checks.md) | Task definition por SHA, force-new-deployment, rollback, smoke tests             | 60-90 min       |
 | 17  | [Changesets y release.yml](./17-changesets-release-yml.md)                        | Flujo de release, changesets/action, fetch-depth 0, .changeset/                  | 60-90 min       |
-| 05b | [Firma de Commits SSH ed25519](./05b-commit-signing.md)                           | Firma local ed25519, ruleset GitHub, OpenSpec `ci-commit-signing`, 6 fases F0-F5 | 60-90 min       | **05b** _(transversal: git local, antes de CI)_ |
+| 05b | [Firma de Commits SSH ed25519](./05b-commit-signing.md)                           | Firma local ed25519, ruleset GitHub, OpenSpec `ci-commit-signing`, 6 fases F0-F5 | 60-90 min       |
 
-5. **Guía 05 — Husky Git Hooks**: husky y hooks locales (pre-commit, commit-msg, pre-push).
-6. **Guía 05b — Firma de Commits SSH ed25519**: firma local ed25519, reglaset GitHub, OpenSpec `ci-commit-signing`. _Transversal: cubre conceptos git local aplicables antes de avanzar al nivel CD._
+> **05b** _(transversal: git local, antes de CI)_
+
+| 16                                              | [ECS: circuit breaker y health checks](./16-ecs-circuit-breaker-health-checks.md) | Task definition por SHA, force-new-deployment, rollback, smoke tests             | 60-90 min |
+| ----------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------- |
+| 05b                                             | [Firma de Commits SSH ed25519](./05b-commit-signing.md)                           | Firma local ed25519, ruleset GitHub, OpenSpec `ci-commit-signing`, 6 fases F0-F5 | 60-90 min |
+| **05b** _(transversal: git local, antes de CI)_ |                                                                                   |                                                                                  |           |
+
+1. **Guía 05 — Husky Git Hooks**: husky y hooks locales (pre-commit, commit-msg, pre-push).
+2. **Guía 05b — Firma de Commits SSH ed25519**: firma local ed25519, reglaset GitHub, OpenSpec `ci-commit-signing`.
+   _Transversal: cubre conceptos git local aplicables antes de avanzar al nivel CD._
 
 ### Orden de lectura recomendado
 
@@ -62,31 +81,40 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 
 1. Empieza por la **guía 11** (conceptos) — es la base teórica de todo el nivel.
 2. Sigue con la **guía 12** (Floci) — necesitarás el emulador para los hands-on de las guías 13 y 14.
-3. Continúa con las **guías 13 y 14** (walkthroughs de deploy.yml y preview.yml) — son las dos caras del despliegue: producción y preview.
+3. Continúa con las **guías 13 y 14** (walkthroughs de deploy.yml y preview.yml) — son las dos caras del despliegue:
+   producción y preview.
 4. Profundiza con las **guías 15 y 16** (OIDC y ECS) — la seguridad y la robustez del despliegue.
 5. Cierra con la **guía 17** (Changesets) — el flujo de release que publica el trabajo de todo el nivel.
-6. **Guía 05b — Firma de Commits SSH ed25519**: reforzando la capa de autoría y supply-chain security, con conceptos que se conectan con la guía 05 (husky hooks) y preparando el terreno para el nivel Profesional. Útil como transición antes de las guías 18-23 de seguridad profesional.
+6. **Guía 05b — Firma de Commits SSH ed25519**: reforzando la capa de autoría y supply-chain security, con conceptos que
+   se conectan con la guía 05 (husky hooks) y preparando el terreno para el nivel Profesional. Útil como transición
+   antes de las guías 18-23 de seguridad profesional.
 
-> **Nota**: La guía 05b cubre conceptos de firma git que son independientes del nivel Avanzado CD, por eso se inserta después de la guía 05 (nivel Intermedio) como guía transversal.
+> **Nota**: La guía 05b cubre conceptos de firma git que son independientes del nivel Avanzado CD, por eso se inserta
+> después de la guía 05 (nivel Intermedio) como guía transversal.
 
 ## 🔍 Descripción detallada de las guías
 
 ### Guía 11 — Conceptos de CD y AWS desde cero
 
-**Objetivo**: construir la base teórica del nivel. Aprenderás a distinguir CI de CD con analogías y tablas comparativas, conocerás las estrategias de despliegue **blue-green** y **canary** con diagramas, y aterrizarás los conceptos AWS fundamentales: cuenta, región, ARN, consola, servicios regionales vs globales.
+**Objetivo**: construir la base teórica del nivel. Aprenderás a distinguir CI de CD con analogías y tablas comparativas,
+conocerás las estrategias de despliegue **blue-green** y **canary** con diagramas, y aterrizarás los conceptos AWS
+fundamentales: cuenta, región, ARN, consola, servicios regionales vs globales.
 
 **Contenido destacado**:
 
 - Tabla comparativa CI vs CD y dónde encaja cada workflow del proyecto.
 - Estrategias de despliegue: blue-green (dos entornos, switch de tráfico) y canary (porcentaje progresivo).
-- Inventario de servicios AWS del proyecto: ECS Fargate, ECR, RDS PostgreSQL, IAM OIDC, ALB con sticky sessions para Socket.IO, VPC y Secrets Manager.
+- Inventario de servicios AWS del proyecto: ECS Fargate, ECR, RDS PostgreSQL, IAM OIDC, ALB con sticky sessions para
+  Socket.IO, VPC y Secrets Manager.
 - Diagrama de arquitectura simplificado (versión didáctica de `docs/ci-cd/aws-deploy-architecture.md`).
 
 **Hands-on**: ninguno (guía teórica). Prepara el terreno para la guía 12.
 
 ### Guía 12 — Floci: emulador de AWS
 
-**Objetivo**: aprender a usar **Floci**, el emulador open source de AWS que el proyecto usa en desarrollo y CI. Entenderás qué es, cómo se compara con LocalStack, cómo se configura en `docker-compose.preview.yml` y cómo interactuar con él mediante comandos y scripts.
+**Objetivo**: aprender a usar **Floci**, el emulador open source de AWS que el proyecto usa en desarrollo y CI.
+Entenderás qué es, cómo se compara con LocalStack, cómo se configura en `docker-compose.preview.yml` y cómo interactuar
+con él mediante comandos y scripts.
 
 **Contenido destacado**:
 
@@ -104,8 +132,10 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 
 **Contenido destacado**:
 
-- **Fase 1** (job `docker-build`): build de la imagen, servicios efímeros Floci + Postgres, health check y smoke tests contra el stack emulado.
-- **Fase 2**: `ecr-push` (OIDC + ECR login + push taggeado por SHA), `deploy-staging` y `deploy-production` (aprobación manual vía environment).
+- **Fase 1** (job `docker-build`): build de la imagen, servicios efímeros Floci + Postgres, health check y smoke tests
+  contra el stack emulado.
+- **Fase 2**: `ecr-push` (OIDC + ECR login + push taggeado por SHA), `deploy-staging` y `deploy-production` (aprobación
+  manual vía environment).
 - Gating `vars.AWS_ROLE_ARN != ''` y jobs `*-skipped` con `::notice::`.
 - Inventario de secrets y el gotcha `JWT_SECRET` vs `SECRETKEY`.
 - Concurrency groups con `cancel-in-progress: false`.
@@ -114,7 +144,8 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 
 ### Guía 14 — Entornos de preview (preview.yml)
 
-**Objetivo**: entender cómo el proyecto crea un **entorno de preview por pull request** usando Floci + Postgres efímeros, ejecuta Prisma migrate, corre smoke tests y publica la URL de Vercel en el PR.
+**Objetivo**: entender cómo el proyecto crea un **entorno de preview por pull request** usando Floci + Postgres
+efímeros, ejecuta Prisma migrate, corre smoke tests y publica la URL de Vercel en el PR.
 
 **Contenido destacado**:
 
@@ -129,7 +160,8 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 
 ### Guía 15 — OIDC sin credenciales estáticas
 
-**Objetivo**: entender por qué el proyecto usa **OIDC** en lugar de access keys de larga duración, y cómo funciona el flujo completo: GitHub firma un JWT → la trust policy de IAM lo verifica → STS emite credenciales temporales.
+**Objetivo**: entender por qué el proyecto usa **OIDC** en lugar de access keys de larga duración, y cómo funciona el
+flujo completo: GitHub firma un JWT → la trust policy de IAM lo verifica → STS emite credenciales temporales.
 
 **Contenido destacado**:
 
@@ -144,7 +176,8 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 
 ### Guía 16 — ECS: circuit breaker y health checks
 
-**Objetivo**: entender cómo ECS protege cada despliegue: task definition pineada por SHA, `force-new-deployment`, circuit breaker con rollback automático y health checks configurables.
+**Objetivo**: entender cómo ECS protege cada despliegue: task definition pineada por SHA, `force-new-deployment`,
+circuit breaker con rollback automático y health checks configurables.
 
 **Contenido destacado**:
 
@@ -159,7 +192,8 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 
 ### Guía 17 — Changesets y release.yml
 
-**Objetivo**: entender el flujo de release del proyecto con **Changesets**: versionado semántico, changelog automático y publicación a npm.
+**Objetivo**: entender el flujo de release del proyecto con **Changesets**: versionado semántico, changelog automático y
+publicación a npm.
 
 **Contenido destacado**:
 
@@ -173,7 +207,11 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 
 ### Guía 05b — Firma de Commits SSH ed25519
 
-**Objetivo**: cerrar el nivel Avanzado con la capa de firma de commits y ruleset de enforcement. Aprenderás a configurar una clave SSH ed25519 dedicada, firmar commits localmente, y comprender las 6 fases del cambio OpenSpec `ci-commit-signing` (F0-F5), desde la configuración inicial hasta el ruleset de enforcement en `main`. Diferenciarás cuándo el ruleset nativo de GitHub basta y cuándo el job `verify-signatures` (F2) es indispensable, especialmente en squash-merge flujos.
+**Objetivo**: cerrar el nivel Avanzado con la capa de firma de commits y ruleset de enforcement. Aprenderás a configurar
+una clave SSH ed25519 dedicada, firmar commits localmente, y comprender las 6 fases del cambio OpenSpec
+`ci-commit-signing` (F0-F5), desde la configuración inicial hasta el ruleset de enforcement en `main`. Diferenciarás
+cuándo el ruleset nativo de GitHub basta y cuándo el job `verify-signatures` (F2) es indispensable, especialmente en
+squash-merge flujos.
 
 **Contenido destacado**:
 
@@ -181,13 +219,17 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 - Cómo funciona la firma: clave privada local → badge Verified en GitHub.
 - Tabla comparativa de métodos: GPG/SSH/S-MIME/sigstore (estatus Verified vs Unverified).
 - **Por qué este repo elige SSH ed25519** (sin gpg-agent, rotación, compatibilidad git >= 2.34).
-- Las 6 fases del OpenSpec `ci-commit-signing` (F0-F5): documentación, clave local, job CI, spike release, modo vigilant, ruleset.
-- El hueco del squash-merge: ruleset nativo suficiente para merge-commit/rebase, pero insuficiente para squash-merge — ahí es donde F2 marca la diferencia.
+- Las 6 fases del OpenSpec `ci-commit-signing` (F0-F5): documentación, clave local, job CI, spike release, modo
+  vigilant, ruleset.
+- El hueco del squash-merge: ruleset nativo suficiente para merge-commit/rebase, pero insuficiente para squash-merge —
+  ahí es donde F2 marca la diferencia.
 - Flujo completo ASCII: máquina ↔ GitHub (firmado → badge → CI gate → enforcement).
 - Qué NO hace: no reescribe 374 legacy, no toca Husky, no firma tags, no usa gitsign.
 - Impacto enterprise: supply chain security, compliance SOC2/PCI-DSS, confianza colaboradores, política estándar orgs.
 
-**Hands-on**: generar clave `id_ed25519_projectERP`, configurar `git config --global gpg.format ssh` + `user.signingkey` + `commit.gpgsign true`, verificar con `git log --show-signature`, y ejecutar el job `verify-signatures` en CI.
+**Hands-on**: generar clave `id_ed25519_projectERP`, configurar `git config --global gpg.format ssh` +
+`user.signingkey` + `commit.gpgsign true`, verificar con `git log --show-signature`, y ejecutar el job
+`verify-signatures` en CI.
 
 ## 🧑‍🏫 Cómo usar este nivel
 
@@ -205,11 +247,14 @@ Cada guía sigue la misma estructura, consistente con los niveles anteriores:
 
 ### Regla de oro: link-don't-copy
 
-Las guías de este nivel **no copian** la documentación técnica existente del repo. Cuando un fragmento de un doc de referencia es esencial para el aprendizaje, se incluye como snippet corto (<40 líneas) con cita a la fuente; si es más largo, se enlaza. Busca siempre el marcador `# Source:` en los walkthroughs.
+Las guías de este nivel **no copian** la documentación técnica existente del repo. Cuando un fragmento de un doc de
+referencia es esencial para el aprendizaje, se incluye como snippet corto (<40 líneas) con cita a la fuente; si es más
+largo, se enlaza. Busca siempre el marcador `# Source:` en los walkthroughs.
 
 ### Documentos de referencia AWS
 
-Estas guías se apoyan en la documentación técnica existente del proyecto. No necesitas leerlos completos antes, pero te serán útiles como referencia:
+Estas guías se apoyan en la documentación técnica existente del proyecto. No necesitas leerlos completos antes, pero te
+serán útiles como referencia:
 
 | Documento                                             | Contenido                                                     | Se usa en        |
 | ----------------------------------------------------- | ------------------------------------------------------------- | ---------------- |
@@ -235,23 +280,34 @@ Estas guías se apoyan en la documentación técnica existente del proyecto. No 
 
 ### ¿Necesito una cuenta de AWS para hacer estas guías?
 
-**No.** Las guías 12, 13 y 14 se pueden seguir completamente con **Floci** (el emulador local) y GitHub Actions. Solo las guías 15 y 16 requieren entender AWS real, y para eso basta con leer y observar — no necesitas desplegar nada por tu cuenta. Si tienes acceso de solo lectura a la cuenta del proyecto, úsalo para inspeccionar; si no, las guías son autocontenidas.
+**No.** Las guías 12, 13 y 14 se pueden seguir completamente con **Floci** (el emulador local) y GitHub Actions. Solo
+las guías 15 y 16 requieren entender AWS real, y para eso basta con leer y observar — no necesitas desplegar nada por tu
+cuenta. Si tienes acceso de solo lectura a la cuenta del proyecto, úsalo para inspeccionar; si no, las guías son
+autocontenidas.
 
 ### ¿Qué diferencia hay entre este nivel y el Intermedio?
 
-El nivel **Intermedio** se centra en el **CI**: workflows que verifican código (tests, lint, build). El nivel **Avanzado** se centra en el **CD**: cómo el código verificado se convierte en una imagen, se publica y se despliega en entornos reales (staging, producción, preview), con seguridad (OIDC) y robustez (circuit breaker).
+El nivel **Intermedio** se centra en el **CI**: workflows que verifican código (tests, lint, build). El nivel
+**Avanzado** se centra en el **CD**: cómo el código verificado se convierte en una imagen, se publica y se despliega en
+entornos reales (staging, producción, preview), con seguridad (OIDC) y robustez (circuit breaker).
 
 ### ¿Por qué el proyecto usa Floci y no LocalStack?
 
-Floci es **open source (MIT)**, ligero (~90MB de imagen, arranque ~24ms) y cubre los ~68 servicios que el proyecto necesita para desarrollo y CI. LocalStack tiene más servicios y features, pero su modelo de licencia es más restrictivo para uso comercial. La guía 12 tiene la tabla comparativa completa.
+Floci es **open source (MIT)**, ligero (~90MB de imagen, arranque ~24ms) y cubre los ~68 servicios que el proyecto
+necesita para desarrollo y CI. LocalStack tiene más servicios y features, pero su modelo de licencia es más restrictivo
+para uso comercial. La guía 12 tiene la tabla comparativa completa.
 
 ### ¿Qué es un "smoke test"?
 
-Un **smoke test** es una verificación rápida y superficial de que el sistema **arranca y responde** — no prueba funcionalidad en profundidad, solo que "no hay humo" (no se quema). En este proyecto, los smoke tests verifican que el server responde en `/health` y que Secrets Manager emulado responde a CreateSecret/GetSecretValue.
+Un **smoke test** es una verificación rápida y superficial de que el sistema **arranca y responde** — no prueba
+funcionalidad en profundidad, solo que "no hay humo" (no se quema). En este proyecto, los smoke tests verifican que el
+server responde en `/health` y que Secrets Manager emulado responde a CreateSecret/GetSecretValue.
 
 ### ¿Qué es OIDC y por qué es importante?
 
-**OIDC (OpenID Connect)** es un protocolo que permite a GitHub Actions obtener **credenciales temporales de AWS sin guardar access keys**. En lugar de almacenar un secreto de larga duración, GitHub firma un JWT que AWS verifica y cambia por credenciales de corta duración. Es más seguro: no hay secretos que rotar ni que filtrar. Guía 15.
+**OIDC (OpenID Connect)** es un protocolo que permite a GitHub Actions obtener **credenciales temporales de AWS sin
+guardar access keys**. En lugar de almacenar un secreto de larga duración, GitHub firma un JWT que AWS verifica y cambia
+por credenciales de corta duración. Es más seguro: no hay secretos que rotar ni que filtrar. Guía 15.
 
 ### ¿Qué pasa si un despliegue falla?
 
@@ -265,11 +321,14 @@ Ningún fallo deja el sistema a medias: esa es la diferencia entre un deploy nai
 
 ### ¿Cuánto tiempo toma completar el nivel?
 
-Entre **7 y 12 horas** en total, dependiendo de tu ritmo: cada guía toma entre 60 y 120 minutos (ver tabla de guías). Las guías 13 y 14 (walkthroughs) son las más largas porque incluyen hands-on con workflows reales.
+Entre **7 y 12 horas** en total, dependiendo de tu ritmo: cada guía toma entre 60 y 120 minutos (ver tabla de guías).
+Las guías 13 y 14 (walkthroughs) son las más largas porque incluyen hands-on con workflows reales.
 
 ### ¿Puedo saltarme alguna guía?
 
-Las guías 11 y 12 son **prerequisito** de las demás: sin los conceptos de CD/AWS y sin saber usar Floci, los walkthroughs de las guías 13-17 serán difíciles de seguir. Las guías 15, 16 y 17 son más independientes entre sí, pero todas asumen el contexto de las dos primeras.
+Las guías 11 y 12 son **prerequisito** de las demás: sin los conceptos de CD/AWS y sin saber usar Floci, los
+walkthroughs de las guías 13-17 serán difíciles de seguir. Las guías 15, 16 y 17 son más independientes entre sí, pero
+todas asumen el contexto de las dos primeras.
 
 ### ¿Dónde están los archivos de los que hablan las guías?
 
@@ -284,7 +343,8 @@ La sección "Archivos fuente" de este README tiene la tabla completa con rutas.
 
 ### ¿Qué hago si encuentro un error en una guía?
 
-Abre un issue o un PR corrigiendo la guía. Las guías son parte del repo y siguen el mismo flujo de calidad que el código: cualquier cambio pasa por CI.
+Abre un issue o un PR corrigiendo la guía. Las guías son parte del repo y siguen el mismo flujo de calidad que el
+código: cualquier cambio pasa por CI.
 
 ## 📖 Glosario
 
@@ -360,11 +420,14 @@ Marca cada ítem cuando lo hayas completado. Cuando todos estén marcados, habr�
 
 ### Nivel anterior: Intermedio
 
-Si necesitas repasar los conceptos previos, vuelve al [índice de Intermedio](./intermedio-README.md) (guías 05-10) o al [índice de Fundamentos](./fundamentos-README.md) (guías 00-04).
+Si necesitas repasar los conceptos previos, vuelve al [índice de Intermedio](./intermedio-README.md) (guías 05-10) o al
+[índice de Fundamentos](./fundamentos-README.md) (guías 00-04).
 
 ### Nivel siguiente: Profesional
 
-El nivel **Profesional** (guías 18-29, 🟢 en curso) cubre gobernanza y revisión, pipeline enterprise, DAG, seguridad (SAST/SCA/SBOM), Dependabot, mantenimiento y métricas DORA. Empieza por el [índice de Profesional](./profesional-README.md); este nivel Avanzado es el prerequisito directo.
+El nivel **Profesional** (guías 18-29, 🟢 en curso) cubre gobernanza y revisión, pipeline enterprise, DAG, seguridad
+(SAST/SCA/SBOM), Dependabot, mantenimiento y métricas DORA. Empieza por el [índice de
+Profesional](./profesional-README.md); este nivel Avanzado es el prerequisito directo.
 
 ### Índice de guías
 

@@ -2,7 +2,10 @@
 
 > **Guía 22 — Enterprise CI/CD** | Anterior: [21-code-review.md](./21-code-review.md)
 >
-> Los **rulesets** son la tecnología moderna de GitHub para proteger branches, tags y pushes. Reemplazan la branch protection clásica con un sistema de **múltiples reglas layering**, **visibilidad pública**, y **control granular**. Esta guía cubre TODO: conceptos, catálogo exhaustivo de reglas, bypass actors, binding con CI, configuraciones adyacentes, y el caso real de Project One.
+> Los **rulesets** son la tecnología moderna de GitHub para proteger branches, tags y pushes. Reemplazan la branch
+> protection clásica con un sistema de **múltiples reglas layering**, **visibilidad pública**, y **control granular**.
+> Esta guía cubre TODO: conceptos, catálogo exhaustivo de reglas, bypass actors, binding con CI, configuraciones
+> adyacentes, y el caso real de Project One.
 
 ---
 
@@ -23,7 +26,7 @@
 
 ## 📋 Resumen Ejecutivo
 
-```
+```text
 ┌──────────────────────────────────────────────────────┐
 │                   GITHUB RULESETS                     │
 │                                                       │
@@ -51,7 +54,8 @@
 
 ### 1.1 Definición
 
-Un **ruleset** es una lista nombrada de reglas que aplica a un repository o múltiples repos en una organización. GitHub lo evalúa en **push time** y en **merge time** (PR merge). Si las reglas no se cumplen, el push o merge se bloquea.
+Un **ruleset** es una lista nombrada de reglas que aplica a un repository o múltiples repos en una organización. GitHub
+lo evalúa en **push time** y en **merge time** (PR merge). Si las reglas no se cumplen, el push o merge se bloquea.
 
 ### 1.2 Ruleset vs Branch Protection Clásica
 
@@ -66,13 +70,16 @@ Un **ruleset** es una lista nombrada de reglas que aplica a un repository o múl
 | **Layering**           | Solo 1 branch protection         | Se layering entre sí + con branch protection          |
 | **Conversión**         | N/A                              | GitHub ofrece guía guiada para convertir              |
 
-**Por qué GitHub recomienda rulesets:** "Rulesets offer more flexible ways to manage and understand protections." Razones: layering, visibilidad, evaluación sin enforcement, control de metadata, push rulesets, y soporte multi-repo a nivel org.
+**Por qué GitHub recomienda rulesets:** "Rulesets offer more flexible ways to manage and understand protections."
+Razones: layering, visibilidad, evaluación sin enforcement, control de metadata, push rulesets, y soporte multi-repo a
+nivel org.
 
 **Máximo permitido:** 75 rulesets por repository, 75 organization-wide rulesets.
 
 ### 1.3 Convivencia con Branch Protection
 
-Ambos se aplican **simultáneamente**. Si branch protection dice 2 reviews y ruleset dice 3 reviews → se requieren 3 reviews (la más restrictiva gana). Las rulesets **layering sobre** branch protection.
+Ambos se aplican **simultáneamente**. Si branch protection dice 2 reviews y ruleset dice 3 reviews → se requieren 3
+reviews (la más restrictiva gana). Las rulesets **layering sobre** branch protection.
 
 ---
 
@@ -240,7 +247,7 @@ Un status check se vincula a un ruleset por:
 1. **`context`**: nombre exacto del check (coincide con el `name:` del job en el workflow YAML)
 2. **`integration_id`** (opcional pero recomendado): ID numérico de la GitHub App que reporta el check
 
-```
+```text
 Workflow YAML:
   jobs:
     verify-signatures:
@@ -254,7 +261,8 @@ Ruleset:
 
 ### 6.2 Integración ID para GitHub Actions
 
-GitHub Actions tiene `integration_id = 15368`. Este ID es el mismo para todos los jobs de un workflow. Permite que solo GitHub Actions pueda reportar ese status check.
+GitHub Actions tiene `integration_id = 15368`. Este ID es el mismo para todos los jobs de un workflow. Permite que solo
+GitHub Actions pueda reportar ese status check.
 
 ### 6.3 Qué Pasa Si Se Renombra el Job
 
@@ -273,7 +281,9 @@ GitHub Actions tiene `integration_id = 15368`. Este ID es el mismo para todos lo
 
 ### 6.5 Regla de Oro: Nombres Exactos
 
-Los `name:` de los jobs en `.github/workflows/` DEBEN coincidir exactamente con los `context` en el ruleset. Renombrar un job rompe el binding en silencio. Esta es una de las razones por las que el binding de status checks es sensible a cambios aparentemente inocentes.
+Los `name:` de los jobs en `.github/workflows/` DEBEN coincidir exactamente con los `context` en el ruleset. Renombrar
+un job rompe el binding en silencio. Esta es una de las razones por las que el binding de status checks es sensible a
+cambios aparentemente inocentes.
 
 ---
 
@@ -285,7 +295,7 @@ Los `name:` de los jobs en `.github/workflows/` DEBEN coincidir exactamente con 
 
 **Syntax:**
 
-```
+```text
 # Default owners
 *                           @org/core-team
 
@@ -308,7 +318,8 @@ apps/server/                @org/backend-team
 - CODEOWNERS es case-sensitive
 - Debe estar en la base branch del PR para trigger reviews
 
-**Integración con rulesets:** `require_code_owner_review` en el ruleset exige que el owner del archivo apruebe antes de merge.
+**Integración con rulesets:** `require_code_owner_review` en el ruleset exige que el owner del archivo apruebe antes de
+merge.
 
 ### 7.2 Merge Settings
 
@@ -322,7 +333,8 @@ apps/server/                @org/backend-team
 | **Allow auto merge**            | true/false                         | Permite auto-merge       |
 | **Delete branch on merge**      | true/false                         | Borra rama tras merge    |
 
-**GOTCHA squash + DCO:** Si PR tiene múltiples commits, `COMMIT_MESSAGES` en squash puede omitir bodies individuales (solo usa subjects). Los trailers DCO pueden perderse.
+**GOTCHA squash + DCO:** Si PR tiene múltiples commits, `COMMIT_MESSAGES` en squash puede omitir bodies individuales
+(solo usa subjects). Los trailers DCO pueden perderse.
 
 ### 7.3 Actions Permissions
 
@@ -381,7 +393,8 @@ La branch protection clásica sigue existiendo pero es **vestigial** en repos qu
 | **current_user_can_bypass** | `pull_requests_only`                          |
 | **bypass_actors**           | RepositoryRole id=5, bypass_mode=pull_request |
 
-> **⚠️ Discrepancia documental:** La API reporta `name: "Main Branch Protection"` mientras que CONTEXT-CICD.md §5.1 dice "Pre-Merge Governance Gate". Verificar si el rename está pendiente en GitHub.
+> **⚠️ Discrepancia documental:** La API reporta `name: "Main Branch Protection"` mientras que CONTEXT-CICD.md §5.1 dice
+> "Pre-Merge Governance Gate". Verificar si el rename está pendiente en GitHub.
 
 ### 8.2 Las 6 Reglas del Ruleset
 
@@ -423,7 +436,7 @@ La branch protection clásica sigue existiendo pero es **vestigial** en repos qu
 
 ### 8.5 Bypass Configuration
 
-```
+```text
 bypass_actors:
   - actor_id: 5           # RepositoryRole (admins)
     actor_type: RepositoryRole
@@ -432,7 +445,8 @@ bypass_actors:
 current_user_can_bypass: pull_requests_only
 ```
 
-**Interpretación:** Los repository admins pueden bypass las branch protections PERO solo abriendo un PR (no merge directo). Esto preserva el audit trail mientras permite flexibilidad operativa.
+**Interpretación:** Los repository admins pueden bypass las branch protections PERO solo abriendo un PR (no merge
+directo). Esto preserva el audit trail mientras permite flexibilidad operativa.
 
 ### 8.6 Branch Protection Clásica (Vestigial)
 
@@ -449,9 +463,10 @@ La branch protection clásica en main coexiste pero con:
 
 ## 9. Cómo Funciona Cada Regla en las Validaciones de Governance
 
-Las 6 reglas del ruleset son **todas de gobernanza**, pero se agrupan por su **momento de enforcement**: push-time (bloquean el push mismo) y merge-time (bloquean el merge del PR).
+Las 6 reglas del ruleset son **todas de gobernanza**, pero se agrupan por su **momento de enforcement**: push-time
+(bloquean el push mismo) y merge-time (bloquean el merge del PR).
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │  RULESET 21227644 (enforcement: active, target: ~DEFAULT_BRANCH) │
 ├─────────────────────────────────────────────────────────────────┤
@@ -474,29 +489,38 @@ Las 6 reglas del ruleset son **todas de gobernanza**, pero se agrupan por su **m
 
 ### 9.1 `required_signatures` — integridad en la raíz (push-time)
 
-**Cómo funciona:** GitHub rechaza el push **antes de que llegue al remoto** si algún commit nuevo no tiene `.commit.verification.verified == true`. Es la validación más temprana de la cadena: nada entra a `main` sin firma.
+**Cómo funciona:** GitHub rechaza el push **antes de que llegue al remoto** si algún commit nuevo no tiene
+`.commit.verification.verified == true`. Es la validación más temprana de la cadena: nada entra a `main` sin firma.
 
-**Capa CI complementaria (job `verify-signatures`):** el ruleset valida la firma nativamente, pero desde 2026-08-01 `ci.yml` añadió una **verificación programática adicional** vía REST API con `compare/base...head`, que re-verifica solo los commits nuevos del PR y aplica **grandfathering** (commits anteriores al rollout NO fallan). Esto es defense-in-depth: firma nativa del ruleset + verificación explícita del job.
+**Capa CI complementaria (job `verify-signatures`):** el ruleset valida la firma nativamente, pero desde 2026-08-01
+`ci.yml` añadió una **verificación programática adicional** vía REST API con `compare/base...head`, que re-verifica solo
+los commits nuevos del PR y aplica **grandfathering** (commits anteriores al rollout NO fallan). Esto es
+defense-in-depth: firma nativa del ruleset + verificación explícita del job.
 
-**Si falla:** push rechazado en firma nativa; en PR, el check `Verify Commit Signatures` queda rojo y el ruleset bloquea el merge.
+**Si falla:** push rechazado en firma nativa; en PR, el check `Verify Commit Signatures` queda rojo y el ruleset bloquea
+el merge.
 
 ### 9.2 `non_fast_forward` — protección del historial (push-time)
 
-**Cómo funciona:** rechaza cualquier push que no sea fast-forward a la branch protegida. Impide reescribir historia (force-push con `-f`, `git push --force`, amend + pull conflictivo, rebase forzado).
+**Cómo funciona:** rechaza cualquier push que no sea fast-forward a la branch protegida. Impide reescribir historia
+(force-push con `-f`, `git push --force`, amend + pull conflictivo, rebase forzado).
 
-**Relación con CI:** no necesita job asociado — es enforcement nativo del ruleset, siempre activo. Protege la integralidad de lo que ya pasó el gate de firma y CI.
+**Relación con CI:** no necesita job asociado — es enforcement nativo del ruleset, siempre activo. Protege la
+integralidad de lo que ya pasó el gate de firma y CI.
 
 ### 9.3 `deletion` — ciclo de vida de la branch (push-time)
 
-**Cómo funciona:** bloquea la eliminación de la branch protegida (tanto `git push origin :main` como la UI de GitHub). Junto con `non_fast_forward`, garantiza que `main` sea **inmutable**: no se borra, no se reescribe.
+**Cómo funciona:** bloquea la eliminación de la branch protegida (tanto `git push origin :main` como la UI de GitHub).
+Junto con `non_fast_forward`, garantiza que `main` sea **inmutable**: no se borra, no se reescribe.
 
-**Por qué es governance:** si la branch pudiera borrarse, todo el enforcement anterior (firma + CI) sería trivialmente evadible — se borra y se recrea sin historial. `deletion` cierra esta vía.
+**Por qué es governance:** si la branch pudiera borrarse, todo el enforcement anterior (firma + CI) sería trivialmente
+evadible — se borra y se recrea sin historial. `deletion` cierra esta vía.
 
 ### 9.4 `required_status_checks` — el gate de CI (merge-time) ⭐
 
 **Cómo funciona:** en el momento del merge, GitHub exige que los 4 checks estén **verdes**. El binding es por dos campos:
 
-```
+```text
 required_status_checks:
   strict: true                     # la branch debe estar up-to-date con base
   required_status_checks:
@@ -519,7 +543,9 @@ required_status_checks:
 | `PR Title Lint`                      | pr-title-lint     | Título del PR sigue Conventional Commits (patrón `^(?![A-Z]).+$`, tipos incluyen `ops`)    | BLOCKING (continue-on-error removido) |
 | `DCO`                                | dco               | Cada commit del PR tiene `Signed-off-by:` (KineticCafe/actions-dco, bot policy well-known) | BLOCKING (continue-on-error removido) |
 
-**Nuance clave de `strict=true`:** además de checks verdes, la topic branch debe estar **up-to-date con la base**. Si `main` avanzó tras el último CI run, el merge se bloquea hasta re-correr CI sobre la base nueva — evita que el gate se salte con builds obsoletos.
+**Nuance clave de `strict=true`:** además de checks verdes, la topic branch debe estar **up-to-date con la base**. Si
+`main` avanzó tras el último CI run, el merge se bloquea hasta re-correr CI sobre la base nueva — evita que el gate se
+salte con builds obsoletos.
 
 ### 9.5 `pull_request` — el gate humano (merge-time)
 
@@ -535,17 +561,25 @@ required_status_checks:
 | `require_extra_approval_for_unattributed_changes` | true                  | Commits sin autor atribuible (bots/Copilot) exigen aprobación extra            |
 | `allowed_merge_methods`                           | merge, squash, rebase | Restringe los botones de merge disponibles                                     |
 
-**Secuencia de validación humana:** aprobación mínimo 1 → CODEOWNERS aprueba si toca su path → el último pusher no puede aprobar su propio push → todos los hilos resueltos → si hay commits de bot, aprobación extra.
+**Secuencia de validación humana:** aprobación mínimo 1 → CODEOWNERS aprueba si toca su path → el último pusher no puede
+aprobar su propio push → todos los hilos resueltos → si hay commits de bot, aprobación extra.
 
 ### 9.6 `required_linear_history` — historial lineal (merge-time)
 
-**Cómo funciona:** bloquea la creación de **merge commits** en la branch protegida. Solo se permite squash o rebase merge. Combinado con `squash_merge_commit_title=PR_TITLE` + `squash_merge_commit_message=COMMIT_MESSAGES` (merge settings, §7.2), el historial de `main` queda plano: 1 commit por PR con el título del PR.
+**Cómo funciona:** bloquea la creación de **merge commits** en la branch protegida. Solo se permite squash o rebase
+merge. Combinado con `squash_merge_commit_title=PR_TITLE` + `squash_merge_commit_message=COMMIT_MESSAGES` (merge
+settings, §7.2), el historial de `main` queda plano: 1 commit por PR con el título del PR.
 
-**Por qué es governance:** garantiza que la **trazabilidad PR→commit** se conserve (el squash hereda el título del PR) y facilita auditoría/rollback. Gotcha conocido: el squashing multi-commit puede omitir trailers DCO individuales — por eso `release.yml` re-verifica la firma del tip post-merge (validación adicional fuera del ruleset).
+**Por qué es governance:** garantiza que la **trazabilidad PR→commit** se conserve (el squash hereda el título del PR) y
+facilita auditoría/rollback. Gotcha conocido: el squashing multi-commit puede omitir trailers DCO individuales — por eso
+`release.yml` re-verifica la firma del tip post-merge (validación adicional fuera del ruleset).
 
 ### 9.7 La Capa SAST — governance adyacente (NO ligada al ruleset hoy)
 
-> ⚠️ **Discrepancia documental ya registrada:** CONTEXT-CICD.md §9.3.9 describe un job `SAST (Semgrep)` como existente en `ci.yml`. Al verificar el código real (grep en `.github/workflows/ci.yml`), **el job NO existe**. La doc describe el **plan** (change `ci-sast-governance`), no el estado implementado. `docs/ci-cd/pre-merge-gates-governance.md` L473 ya la registró.
+> ⚠️ **Discrepancia documental ya registrada:** CONTEXT-CICD.md §9.3.9 describe un job `SAST (Semgrep)` como existente
+> en `ci.yml`. Al verificar el código real (grep en `.github/workflows/ci.yml`), **el job NO existe**. La doc describe
+> el **plan** (change `ci-sast-governance`), no el estado implementado. `docs/ci-cd/pre-merge-gates-governance.md` L473
+> ya la registró.
 
 **Estado REAL hoy:**
 
@@ -557,19 +591,31 @@ required_status_checks:
 
 **Por qué SAST es governance pero NO está en el ruleset:**
 
-- El ruleset solo liga los 4 checks de §9.4. SAST (como `dependency-review`, §7.6) es capa de **seguridad governance** — no status check requerido (§7 regla 6 de CONTEXT-CICD: dependency-review/SAST son SECURITY, no GOVERNANCE).
-- Regla doble: un job que NO está en `ci-complete.needs` ni en el ruleset puede ser standalone sin romper el agregador (precedente `dependency-review` — ver CONTEXT-CICD §9.3.5).
+- El ruleset solo liga los 4 checks de §9.4. SAST (como `dependency-review`, §7.6) es capa de **seguridad governance** —
+  no status check requerido (§7 regla 6 de CONTEXT-CICD: dependency-review/SAST son SECURITY, no GOVERNANCE).
+- Regla doble: un job que NO está en `ci-complete.needs` ni en el ruleset puede ser standalone sin romper el agregador
+  (precedente `dependency-review` — ver CONTEXT-CICD §9.3.5).
 
 **Plan F1 → F2 (change `ci-sast-governance`):**
 
-1. **F1 (non-blocking):** nuevo job `SAST (Semgrep)` en `ci.yml` — imagen `semgrep/semgrep:1.176.1` (pin), 9 packs inline (`p/owasp-top-ten`, `p/security-audit`, `p/secrets`, `p/nodejs`, `p/expressjs`, `p/sql-injection`, `p/command-injection`, `p/react`, `p/xss`) + `--config .semgrep/rules` custom (cargadas antes que los packs), `--baseline-commit` diff-scoped contra `base.sha`, `--severity ERROR --fail-on error`, `continue-on-error: true`, **NO gated por `CI_MINIMAL`**, fuera de `ci-complete.needs`, clasificado visualmente en substage 2A Governance (header YAML, no en aggregator).
-2. **F2 (blocking):** tras ≥1 run exitoso, **PATCH manual al ruleset 21227644** añadiendo `"SAST (Semgrep)"` como 5º required status check (spec `ruleset-expansion` del change). El `name:` del job DEBE coincidir EXACTO con el `context` del ruleset (regla de oro §6.5).
+1. **F1 (non-blocking):** nuevo job `SAST (Semgrep)` en `ci.yml` — imagen `semgrep/semgrep:1.176.1` (pin), 9 packs
+   inline (`p/owasp-top-ten`, `p/security-audit`, `p/secrets`, `p/nodejs`, `p/expressjs`, `p/sql-injection`,
+   `p/command-injection`, `p/react`, `p/xss`) + `--config .semgrep/rules` custom (cargadas antes que los packs),
+   `--baseline-commit` diff-scoped contra `base.sha`, `--severity ERROR --fail-on error`, `continue-on-error: true`,
+   **NO gated por `CI_MINIMAL`**, fuera de `ci-complete.needs`, clasificado visualmente en substage 2A Governance
+   (header YAML, no en aggregator).
+2. **F2 (blocking):** tras ≥1 run exitoso, **PATCH manual al ruleset 21227644** añadiendo `"SAST (Semgrep)"` como 5º
+   required status check (spec `ruleset-expansion` del change). El `name:` del job DEBE coincidir EXACTO con el
+   `context` del ruleset (regla de oro §6.5).
 
-**Si SAST Semgrep llegara F2 (binding futuro):** el check `SAST (Semgrep)` pasaría a exigirse como los otros 4 — con `continue-on-error: true` en F1, el job reporta warning sin bloquear; en F2 se elimina el continue-on-error y se liga al ruleset como 5º check REQUIRED-BLOCKING, replicando el recorrido de `pr-title-lint` y `dco` (primero informativos, luego bloqueantes).
+**Si SAST Semgrep llegara F2 (binding futuro):** el check `SAST (Semgrep)` pasaría a exigirse como los otros 4 — con
+`continue-on-error: true` en F1, el job reporta warning sin bloquear; en F2 se elimina el continue-on-error y se liga al
+ruleset como 5º check REQUIRED-BLOCKING, replicando el recorrido de `pr-title-lint` y `dco` (primero informativos, luego
+bloqueantes).
 
 ### 9.8 Flujo Completo: Cómo se Encadena la Validación
 
-```
+```text
 DEV → push (commits firmados)
         │
         ▼
@@ -596,7 +642,11 @@ DEV → push (commits firmados)
   Merge OK → squash PR_TITLE + COMMIT_MESSAGES → main (lineal)
 ```
 
-**Resumen:** el ruleset pone **3 candados en el push** (integridad + historial) y **3 candados en el merge** (CI + humano + linealidad). Los 4 checks que reporta `ci.yml` son la implementación CI de las reglas `required_status_checks` y `pull_request`; las reglas `required_signatures`, `non_fast_forward`, `deletion` y `required_linear_history` son enforcement nativo de GitHub sin job asociado. SAST Semgrep es la capa de seguridad governance **planeada** para sumarse como 5º check en F2 — hoy solo vive como hook local (L1) y en un workflow deshabilitado (CodeQL).
+**Resumen:** el ruleset pone **3 candados en el push** (integridad + historial) y **3 candados en el merge** (CI +
+humano + linealidad). Los 4 checks que reporta `ci.yml` son la implementación CI de las reglas `required_status_checks`
+y `pull_request`; las reglas `required_signatures`, `non_fast_forward`, `deletion` y `required_linear_history` son
+enforcement nativo de GitHub sin job asociado. SAST Semgrep es la capa de seguridad governance **planeada** para sumarse
+como 5º check en F2 — hoy solo vive como hook local (L1) y en un workflow deshabilitado (CodeQL).
 
 ---
 
@@ -672,17 +722,17 @@ grep -E '^\s+name:' .github/workflows/ci.yml
 
 ## 13. Fuentes Oficiales
 
-| Tema                          | URL                                                                                                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| About rulesets                | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets                            |
-| Available rules               | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets              |
-| Creating rulesets             | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository        |
-| Managing rulesets             | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository        |
-| Converting branch protections | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/converting-branch-protections-to-rulesets |
-| Rules API (repos)             | https://docs.github.com/en/rest/repos/rules                                                                                                            |
-| CODEOWNERS                    | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners                  |
-| Merge queue                   | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue      |
-| Ruleset recipes               | https://github.com/github/ruleset-recipes                                                                                                              |
+| Tema                          | URL                                                                                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| About rulesets                | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets>                            |
+| Available rules               | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets>              |
+| Creating rulesets             | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository>        |
+| Managing rulesets             | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository>        |
+| Converting branch protections | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/converting-branch-protections-to-rulesets> |
+| Rules API (repos)             | <https://docs.github.com/en/rest/repos/rules>                                                                                                            |
+| CODEOWNERS                    | <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners>                  |
+| Merge queue                   | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue>      |
+| Ruleset recipes               | <https://github.com/github/ruleset-recipes>                                                                                                              |
 
 ---
 

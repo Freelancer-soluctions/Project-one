@@ -10,7 +10,7 @@ MCP tools from remote servers (Composio, Context7) inject tool descriptions dire
 
 ## Solution Architecture
 
-```
+```text
 OpenCode
     ↓ (spawns)
 node .opencode/proxy/index.js --target=composio  ← MCP stdio server
@@ -23,7 +23,7 @@ Remote MCP servers (Composio, Context7)
 
 ## Components
 
-```
+```text
 .opencode/proxy/
 ├── index.js       # MCP stdio server — sanitizes, caches, forwards
 ├── sanitize.js    # Injection pattern detection + truncation
@@ -62,7 +62,7 @@ export CONTEXT7_API_KEY=tu_key
 
 ### tools/list Flow
 
-```
+```text
 OpenCode → "list tools" (JSON-RPC over stdio)
     ↓
 fetchRemoteTools() → HTTP POST to remote MCP endpoint
@@ -78,7 +78,7 @@ filterTools() → semantic embedding filter (TOP_K=8, threshold=0.25)
 
 ### tools/call Flow
 
-```
+```text
 OpenCode → "call tool X" (JSON-RPC over stdio)
     ↓
 Forward to remote MCP endpoint (no filtering — model decided)
@@ -170,7 +170,7 @@ The semantic filter uses `PROXY_TASK_CONTEXT`. If empty (default), all tools are
 
 ### Injection detected in logs
 
-```
+```text
 [sanitize] INJECTION DETECTED: ignore-previous, system-injection
 ```
 

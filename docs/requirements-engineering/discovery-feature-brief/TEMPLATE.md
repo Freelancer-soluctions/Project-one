@@ -4,11 +4,18 @@
 > **Artefacto:** Feature Brief (PRD ligero / one-pager / pitch)
 > **Nivel de adopción:** Core (Nivel 1 — Mínimo viable)
 >
-> **¿Qué es?** El primer artefacto formal de Discovery. Captura el problema, el impacto, el resultado esperado, las métricas de éxito, los stakeholders, el alcance, los no-objetivos, el baseline y los riesgos en un documento corto (1-3 páginas) que permite tomar una decisión Go/No-Go antes de invertir en especificación detallada, diseño o desarrollo. No es una especificación funcional ni un backlog de historias: es un "contrato de intención" que justifica la inversión y acota el problema.
+> **¿Qué es?** El primer artefacto formal de Discovery. Captura el problema, el impacto, el resultado esperado, las
+> métricas de éxito, los stakeholders, el alcance, los no-objetivos, el baseline y los riesgos en un documento corto
+> (1-3 páginas) que permite tomar una decisión Go/No-Go antes de invertir en especificación detallada, diseño o
+> desarrollo. No es una especificación funcional ni un backlog de historias: es un "contrato de intención" que justifica
+> la inversión y acota el problema.
 >
-> **No confundir con:** PRD completo (añade requisitos funcionales/no funcionales, historias, criterios de aceptación, diseño, rollout), User Story (atómica, vive en el backlog), Opportunity Assessment (Cagan — decide si perseguir la oportunidad; el brief asume que la oportunidad ya fue elegida).
+> **No confundir con:** PRD completo (añade requisitos funcionales/no funcionales, historias, criterios de aceptación,
+> diseño, rollout), User Story (atómica, vive en el backlog), Opportunity Assessment (Cagan — decide si perseguir la
+> oportunidad; el brief asume que la oportunidad ya fue elegida).
 >
-> **Fuentes:** Atlassian [1], Basecamp Shape Up [2], Marty Cagan/SVPG [3][7], Whimsical [4], Kevin Yien (Stripe/Square) [5], Atlassian Confluence [6].
+> **Fuentes:** Atlassian [1], Basecamp Shape Up [2], Marty Cagan/SVPG \[3\]\[7\], Whimsical [4], Kevin Yien
+> (Stripe/Square) [5], Atlassian Confluence [6].
 >
 > ---
 >
@@ -41,7 +48,9 @@
 
 ## 1. Problema
 
-> **Regla:** expresar como una historia única y concreta que muestra por qué el status quo no funciona. Si aparece una palabra técnica (API, tabla, endpoint, servicio), táchala — esta sesión es solo sobre el problema y el negocio [2][5].
+> **Regla:** expresar como una historia única y concreta que muestra por qué el status quo no funciona. Si aparece una
+> palabra técnica (API, tabla, endpoint, servicio), táchala — esta sesión es solo sobre el problema y el negocio
+> \[2\]\[5\].
 
 **Historia del problema:**
 
@@ -81,7 +90,8 @@
 | <secundaria 1> | Secundaria | <n>      | <n>    | <fecha>   | <fuente>           | <métrica>                      |
 | <secundaria 2> | Secundaria | <n>      | <n>    | <fecha>   | <fuente>           | <métrica>                      |
 
-> Sin baseline no hay verificación posterior. Si la feature es de alto riesgo o impacto incierto, definir un experimento (A/B o rollout gradual) con hipótesis y criterio de éxito/fracaso medible [3][8].
+> Sin baseline no hay verificación posterior. Si la feature es de alto riesgo o impacto incierto, definir un experimento
+> (A/B o rollout gradual) con hipótesis y criterio de éxito/fracaso medible \[3\]\[8\].
 
 ---
 
@@ -149,7 +159,8 @@
 
 - **Tiempo:** <2 semanas / 6 semanas>
 - **Equipo:** <tamaño>
-- **Restricción:** el appetite convierte el tiempo en restricción de diseño — si no cabe en el appetite, se reduce el scope, no se extiende el tiempo.
+- **Restricción:** el appetite convierte el tiempo en restricción de diseño — si no cabe en el appetite, se reduce el
+  scope, no se extiende el tiempo.
 
 ---
 
@@ -192,14 +203,15 @@ El brief sale de Discovery cuando cumple TODOS:
 
 ## Referencias
 
-- [1] Atlassian — "What Is a Product Brief? How to Write One & Example": https://atlassian.com/agile/product-management/product-brief
-- [2] Basecamp — Shape Up, "Write the Pitch" (Problem, Appetite, Solution, Rabbit holes, No-gos): https://basecamp.com/shapeup/1.5-chapter-06
-- [3] Marty Cagan / SVPG — "Assessing Product Opportunities" (10 preguntas, 4 riesgos): https://svpg.com/assessing-product-opportunities/
-- [4] Whimsical — Product Brief Template (deck con Background, Problem, Impact, Solution, Key Features, No-gos, Launch Plan & exit criteria): https://www.whimsical.com/templates/product-brief-template
-- [5] Kevin Yien (Stripe/Square) PRD — Customer Problem, impact, evidencia: https://deepwind.ai/templates/product-requirements-document/kevin-yien-stripe-square
-- [6] Atlassian Confluence — Free PRD Template: https://atlassian.com/software/confluence/templates/product-requirements-document
-- [7] Marty Cagan discovery techniques (BuildBetter): https://blog.buildbetter.ai/marty-cagan-product-discovery-techniques-ai
-- [8] Agentic Agile-V (arxiv) — feature brief: goal, non-goals, acceptance criteria: https://arxiv.org/html/2605.20456v1
+- [1] Atlassian — "What Is a Product Brief? How to Write One & Example": <https://atlassian.com/agile/product-management/product-brief>
+- [2] Basecamp — Shape Up, "Write the Pitch" (Problem, Appetite, Solution, Rabbit holes, No-gos): <https://basecamp.com/shapeup/1.5-chapter-06>
+- [3] Marty Cagan / SVPG — "Assessing Product Opportunities" (10 preguntas, 4 riesgos): <https://svpg.com/assessing-product-opportunities/>
+- [4] Whimsical — Product Brief Template (deck con Background, Problem, Impact, Solution, Key Features, No-gos, Launch
+  Plan & exit criteria): <https://www.whimsical.com/templates/product-brief-template>
+- [5] Kevin Yien (Stripe/Square) PRD — Customer Problem, impact, evidencia: <https://deepwind.ai/templates/product-requirements-document/kevin-yien-stripe-square>
+- [6] Atlassian Confluence — Free PRD Template: <https://atlassian.com/software/confluence/templates/product-requirements-document>
+- [7] Marty Cagan discovery techniques (BuildBetter): <https://blog.buildbetter.ai/marty-cagan-product-discovery-techniques-ai>
+- [8] Agentic Agile-V (arxiv) — feature brief: goal, non-goals, acceptance criteria: <https://arxiv.org/html/2605.20456v1>
 
 ---
 

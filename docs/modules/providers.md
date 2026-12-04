@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **Providers** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/providers/`) como el frontend (`apps/client/src/modules/providers/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -34,24 +35,24 @@
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `providers` |
-| **Estado** | Released / Implementado |
-| **Versión** | `1.0.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/providers/` |
-| **Path Client** | `apps/client/src/modules/providers/` |
-| **Base URL API** | `/api/v1/providers` |
-| **Nombre BD** | `productProviders` |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                         |
+| ---------------- | --------------------------------------------- |
+| **Módulo**       | `providers`                                   |
+| **Estado**       | Released / Implementado                       |
+| **Versión**      | `1.0.0`                                       |
+| **Owner**        | Backend Guild — Express Track                 |
+| **Path Server**  | `apps/server/src/modules/providers/`          |
+| **Path Client**  | `apps/client/src/modules/providers/`          |
+| **Base URL API** | `/api/v1/providers`                           |
+| **Nombre BD**    | `productProviders`                            |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                |
+| **Audiencia**    | Engineers, Architects, QA, Security Reviewers |
 
 ### Historial de Revisiones
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 1.0.0 | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 5 endpoints server, 5 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 1 modelo Prisma (productProviders). |
+| Versión | Fecha      | Autor    | Cambios                                                                                                                                                                                                                         |
+| ------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 5 endpoints server, 5 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 1 modelo Prisma (productProviders). |
 
 ---
 
@@ -59,7 +60,9 @@
 
 ### 2.1 Propósito
 
-El módulo **Providers** gestiona el catálogo de proveedores del sistema. Proporciona operaciones CRUD completas con código único de 3 caracteres, información de contacto y estado activo/inactivo. Cada proveedor puede tener asociados productos (`products`), compras (`purchase`) y órdenes a proveedor (`providerOrder`).
+El módulo **Providers** gestiona el catálogo de proveedores del sistema. Proporciona operaciones CRUD completas con
+código único de 3 caracteres, información de contacto y estado activo/inactivo. Cada proveedor puede tener asociados
+productos (`products`), compras (`purchase`) y órdenes a proveedor (`providerOrder`).
 
 Funcionalidades principales:
 
@@ -72,21 +75,21 @@ Funcionalidades principales:
 
 ### 2.2 Alcance Funcional
 
-| ID | Función | Actor | Cubre |
-| ------ | ---------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| F-001 | Listar proveedores con filtros y paginación | ADMIN/MANAGER/USER | GET `/api/v1/providers` con `checkRoleAuthOrPermisssion(canViewProvider)` |
+| ID    | Función                                         | Actor              | Cubre                                                                                     |
+| ----- | ----------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| F-001 | Listar proveedores con filtros y paginación     | ADMIN/MANAGER/USER | GET `/api/v1/providers` con `checkRoleAuthOrPermisssion(canViewProvider)`                 |
 | F-002 | Obtener todos los proveedores (para filtros UI) | ADMIN/MANAGER/USER | GET `/api/v1/providers/providerFilters` con `checkRoleAuthOrPermisssion(canViewProvider)` |
-| F-003 | Crear proveedor nuevo | ADMIN/MANAGER | POST `/api/v1/providers` con `checkRoleAuthOrPermisssion(canCreateProvider)` |
-| F-004 | Actualizar proveedor | ADMIN/MANAGER | PATCH `/api/v1/providers/:id` con `checkRoleAuthOrPermisssion(canEditProvider)` |
-| F-005 | Eliminar proveedor | ADMIN/MANAGER | DELETE `/api/v1/providers/:id` con `checkRoleAuthOrPermisssion(canDeleteProvider)` |
+| F-003 | Crear proveedor nuevo                           | ADMIN/MANAGER      | POST `/api/v1/providers` con `checkRoleAuthOrPermisssion(canCreateProvider)`              |
+| F-004 | Actualizar proveedor                            | ADMIN/MANAGER      | PATCH `/api/v1/providers/:id` con `checkRoleAuthOrPermisssion(canEditProvider)`           |
+| F-005 | Eliminar proveedor                              | ADMIN/MANAGER      | DELETE `/api/v1/providers/:id` con `checkRoleAuthOrPermisssion(canDeleteProvider)`        |
 
 ### 2.3 Alcance No Funcional
 
-| ID | Requisito | Tipo |
-| ------ | ------------------------------------------------------------ | --------- |
-| Q-001 | Respuesta < 500ms para listados paginados con ≤ 1K registros | Performance |
-| Q-002 | Unicidad de código (3 chars), nombre y email de contacto | Integridad |
-| Q-003 | Timestamps de auditoría precisos y automáticos | Auditabilidad |
+| ID    | Requisito                                                    | Tipo          |
+| ----- | ------------------------------------------------------------ | ------------- |
+| Q-001 | Respuesta < 500ms para listados paginados con ≤ 1K registros | Performance   |
+| Q-002 | Unicidad de código (3 chars), nombre y email de contacto     | Integridad    |
+| Q-003 | Timestamps de auditoría precisos y automáticos               | Auditabilidad |
 
 ---
 
@@ -94,7 +97,7 @@ Funcionalidades principales:
 
 ### 3.1 Diagrama de Contexto (C4 Nivel 1)
 
-```
+```text
 [Usuario Admin/Manager/User]
        |
        v
@@ -117,30 +120,30 @@ Funcionalidades principales:
 
 ## 4. Restricciones
 
-| ID | Restricción | Motivo |
-| -- | ------------------------------------------------------------ | --------------------------------------------------- |
-| C-01 | PostgreSQL como BD relacional | Stack definido (Prisma ORM) |
-| C-02 | Express.js para la capa HTTP | Stack backend establecido |
-| C-03 | React + RTK Query para el frontend | Stack frontend definido |
-| C-04 | Autenticación vía JWT + middleware `verifyToken` | Seguridad corporativa |
-| C-05 | Código único de 3 caracteres (`code`) | Identificador corto de proveedor |
-| C-06 | Nombre de proveedor único | Integridad de datos |
-| C-07 | Email de contacto único | Integridad de datos |
+| ID   | Restricción                                      | Motivo                           |
+| ---- | ------------------------------------------------ | -------------------------------- |
+| C-01 | PostgreSQL como BD relacional                    | Stack definido (Prisma ORM)      |
+| C-02 | Express.js para la capa HTTP                     | Stack backend establecido        |
+| C-03 | React + RTK Query para el frontend               | Stack frontend definido          |
+| C-04 | Autenticación vía JWT + middleware `verifyToken` | Seguridad corporativa            |
+| C-05 | Código único de 3 caracteres (`code`)            | Identificador corto de proveedor |
+| C-06 | Nombre de proveedor único                        | Integridad de datos              |
+| C-07 | Email de contacto único                          | Integridad de datos              |
 
 ---
 
 ## 5. Stack Tecnológico
 
-| Componente | Tecnología | Versión |
-| ---------- | --------------------------------------------- | ------- |
-| ORM | Prisma (`@prisma/client`) | ~6.x |
-| Base de datos | PostgreSQL (via schema.prisma) | ~16.x |
-| Validación server | Joi (schema propio en `schemas/providers.joi.js`) | ~17.x |
-| Validación client | Zod + hookform/resolvers | ~3.x |
-| HTTP Server | Express.js | ~4.x |
-| API Client | RTK Query (Redux Toolkit) | ~2.x |
-| UI Framework | React + shadcn/ui | ~18.x |
-| Formularios | react-hook-form | ~7.x |
+| Componente        | Tecnología                                        | Versión |
+| ----------------- | ------------------------------------------------- | ------- |
+| ORM               | Prisma (`@prisma/client`)                         | ~6.x    |
+| Base de datos     | PostgreSQL (via schema.prisma)                    | ~16.x   |
+| Validación server | Joi (schema propio en `schemas/providers.joi.js`) | ~17.x   |
+| Validación client | Zod + hookform/resolvers                          | ~3.x    |
+| HTTP Server       | Express.js                                        | ~4.x    |
+| API Client        | RTK Query (Redux Toolkit)                         | ~2.x    |
+| UI Framework      | React + shadcn/ui                                 | ~18.x   |
+| Formularios       | react-hook-form                                   | ~7.x    |
 
 ---
 
@@ -148,7 +151,7 @@ Funcionalidades principales:
 
 ### 6.1 Estructura de Directorios
 
-```
+```text
 apps/server/src/modules/providers/
 ├── routes.js                       # Router de Express (5 rutas, OpenAPI inline)
 ├── controller.js                   # Handlers HTTP (5 endpoints)
@@ -158,7 +161,7 @@ apps/server/src/modules/providers/
     └── providers.joi.js            # Esquemas Joi (filters, create, update)
 ```
 
-```
+```text
 apps/client/src/modules/providers/
 ├── api/
 │   └── providersAPI.js             # RTK Query (5 endpoints)
@@ -177,7 +180,7 @@ apps/client/src/modules/providers/
 
 ### 6.2 Patrón Arquitectónico
 
-```
+```text
 Controller → Service → DAO → Prisma Client → PostgreSQL
      ^
      |
@@ -190,13 +193,13 @@ Controller → Service → DAO → Prisma Client → PostgreSQL
 
 ### 7.1 Router (`routes.js`)
 
-| Método | Ruta | Middleware | Handler |
-| ---------------- | ---------------------- | ------------------------------------------------------------ | ------------------------- |
-| GET | `/` | `checkRoleAuthOrPermisssion(canViewProvider)`, `validateQueryParams(ProvidersFilters)` | `getAllProviders` |
-| GET | `/providerFilters` | `checkRoleAuthOrPermisssion(canViewProvider)` | `getAllProvidersFilters` |
-| POST | `/` | `checkRoleAuthOrPermisssion(canCreateProvider)`, `validateSchema(Providers)` | `createProvider` |
-| PATCH | `/:id` | `checkRoleAuthOrPermisssion(canEditProvider)`, `validatePathParam`, `validateSchema(ProvidersUpdateSchema)` | `patchProviderById` |
-| DELETE | `/:id` | `checkRoleAuthOrPermisssion(canDeleteProvider)`, `validatePathParam` | `deleteProviderById` |
+| Método | Ruta               | Middleware                                                                                                  | Handler                  |
+| ------ | ------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------ |
+| GET    | `/`                | `checkRoleAuthOrPermisssion(canViewProvider)`, `validateQueryParams(ProvidersFilters)`                      | `getAllProviders`        |
+| GET    | `/providerFilters` | `checkRoleAuthOrPermisssion(canViewProvider)`                                                               | `getAllProvidersFilters` |
+| POST   | `/`                | `checkRoleAuthOrPermisssion(canCreateProvider)`, `validateSchema(Providers)`                                | `createProvider`         |
+| PATCH  | `/:id`             | `checkRoleAuthOrPermisssion(canEditProvider)`, `validatePathParam`, `validateSchema(ProvidersUpdateSchema)` | `patchProviderById`      |
+| DELETE | `/:id`             | `checkRoleAuthOrPermisssion(canDeleteProvider)`, `validatePathParam`                                        | `deleteProviderById`     |
 
 - **Roles**: ADMIN, MANAGER, USER para lectura; ADMIN, MANAGER para escritura/eliminación.
 - **Permisos**: `canViewProvider`, `canCreateProvider`, `canEditProvider`, `canDeleteProvider`.
@@ -205,25 +208,26 @@ Controller → Service → DAO → Prisma Client → PostgreSQL
 
 ### 7.2 Controller (`controller.js`)
 
-| Función | Ruta | Request | Response | Auditoría |
-| --------------------- | ---------------------- | ------------------------------ | --------------------- | ----------------------------- |
-| `getAllProviders` | GET / | `req.safeQuery` (page, limit, name, status) | 200 + `{ dataList, total }` | No |
-| `getAllProvidersFilters` | GET /providerFilters | (ninguno) | 200 + `Array<productProviders>` | No |
-| `createProvider` | POST / | `req.body` + `req.userId` | 201 + `{ message }` | `createdBy: req.userId` |
-| `patchProviderById` | PATCH /:id | `req.params.id` + `req.body` + `req.userId` | 200 + `{ message }` | `updatedBy: req.userId` |
-| `deleteProviderById` | DELETE /:id | `req.params.id` | 200 + `{ message }` | No |
+| Función                  | Ruta                 | Request                                     | Response                        | Auditoría               |
+| ------------------------ | -------------------- | ------------------------------------------- | ------------------------------- | ----------------------- |
+| `getAllProviders`        | GET /                | `req.safeQuery` (page, limit, name, status) | 200 + `{ dataList, total }`     | No                      |
+| `getAllProvidersFilters` | GET /providerFilters | (ninguno)                                   | 200 + `Array<productProviders>` | No                      |
+| `createProvider`         | POST /               | `req.body` + `req.userId`                   | 201 + `{ message }`             | `createdBy: req.userId` |
+| `patchProviderById`      | PATCH /:id           | `req.params.id` + `req.body` + `req.userId` | 200 + `{ message }`             | `updatedBy: req.userId` |
+| `deleteProviderById`     | DELETE /:id          | `req.params.id`                             | 200 + `{ message }`             | No                      |
 
-**Nota**: `createProvider` y `patchProviderById` retornan solo `{ message }`, no el objeto creado/actualizado (inconsistente con otros módulos).
+**Nota**: `createProvider` y `patchProviderById` retornan solo `{ message }`, no el objeto creado/actualizado
+(inconsistente con otros módulos).
 
 ### 7.3 Service (`service.js`)
 
-| Función | Parámetros | Validación | Llama |
-| --------------------- | ---------------------- | -------------------------------------------------- | ------------------------------- |
-| `getAllProviders` | `{ name, status, limit, page }` | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `productsDao.getAllProviders(name, status, take, skip)` |
-| `getAllProvidersFilters` | — | Ninguna | `productsDao.getAllProvidersFilters()` |
-| `createProvider` | `userId, data` | Conversión de tipos (String, Boolean) | `productsDao.createProvider(newProvider)` |
-| `updateById` | `userId, id, data` | `Number(id)`, conversión de tipos | `productsDao.updateRow(provider, { id: rowId })` |
-| `deleteById` | `id` | `Number(id)` | `productsDao.deleteRow({ id: rowId })` |
+| Función                  | Parámetros                      | Validación                                                  | Llama                                                   |
+| ------------------------ | ------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------- |
+| `getAllProviders`        | `{ name, status, limit, page }` | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `productsDao.getAllProviders(name, status, take, skip)` |
+| `getAllProvidersFilters` | —                               | Ninguna                                                     | `productsDao.getAllProvidersFilters()`                  |
+| `createProvider`         | `userId, data`                  | Conversión de tipos (String, Boolean)                       | `productsDao.createProvider(newProvider)`               |
+| `updateById`             | `userId, id, data`              | `Number(id)`, conversión de tipos                           | `productsDao.updateRow(provider, { id: rowId })`        |
+| `deleteById`             | `id`                            | `Number(id)`                                                | `productsDao.deleteRow({ id: rowId })`                  |
 
 **Nota**: El service importa DAO como `productsDao` (nombre confuso, sugiere que pertenece a products).
 
@@ -257,9 +261,17 @@ prisma.productProviders.findMany(); // Sin filtros, sin paginación
 
 ```js
 prisma.productProviders.create({
-  data: { code, name, status, contactName, contactEmail, contactPhone, address, createdOn,
-    userProvidersCreated: { connect: { id: createdBy } }
-  }
+  data: {
+    code,
+    name,
+    status,
+    contactName,
+    contactEmail,
+    contactPhone,
+    address,
+    createdOn,
+    userProvidersCreated: { connect: { id: createdBy } },
+  },
 });
 ```
 
@@ -267,10 +279,18 @@ prisma.productProviders.create({
 
 ```js
 prisma.productProviders.update({
-  where,  // { id }
-  data: { code, name, status, contactName, contactEmail, contactPhone, address, updatedOn,
-    userProvidersUpdated: { connect: { id: updatedBy } }
-  }
+  where, // { id }
+  data: {
+    code,
+    name,
+    status,
+    contactName,
+    contactEmail,
+    contactPhone,
+    address,
+    updatedOn,
+    userProvidersUpdated: { connect: { id: updatedBy } },
+  },
 });
 ```
 
@@ -287,13 +307,13 @@ prismaService.deleteRow(tableName, where);
 
 ### 8.1 RTK Query API (`providersAPI.js`)
 
-| Endpoint | Hook | Método | Ruta | Tags |
-| ---------------------- | ------------------------------------------- | ------ | ------------------------------- | ------------ |
-| `getAllProviders` | `useLazyGetAllProvidersQuery` / `useGetAllProvidersQuery` | GET | `/providers` (params) | `['Providers']` |
-| `getAllProvidersFilters` | `useGetAllProvidersFiltersQuery` | GET | `/providers/providerFilters` (params) | `['Providers']` |
-| `createProvider` | `useCreateProviderMutation` | POST | `/providers/` | `['Providers']` |
-| `updateProviderById` | `useUpdateProviderByIdMutation` | PATCH | `/providers/${id}` | `['Providers']` |
-| `deleteProviderById` | `useDeleteProviderByIdMutation` | DELETE | `/providers/${id}` | `['Providers']` |
+| Endpoint                 | Hook                                                      | Método | Ruta                                  | Tags            |
+| ------------------------ | --------------------------------------------------------- | ------ | ------------------------------------- | --------------- |
+| `getAllProviders`        | `useLazyGetAllProvidersQuery` / `useGetAllProvidersQuery` | GET    | `/providers` (params)                 | `['Providers']` |
+| `getAllProvidersFilters` | `useGetAllProvidersFiltersQuery`                          | GET    | `/providers/providerFilters` (params) | `['Providers']` |
+| `createProvider`         | `useCreateProviderMutation`                               | POST   | `/providers/`                         | `['Providers']` |
+| `updateProviderById`     | `useUpdateProviderByIdMutation`                           | PATCH  | `/providers/${id}`                    | `['Providers']` |
+| `deleteProviderById`     | `useDeleteProviderByIdMutation`                           | DELETE | `/providers/${id}`                    | `['Providers']` |
 
 ### 8.2 Page (`Providers.jsx`)
 
@@ -304,23 +324,29 @@ prismaService.deleteRow(tableName, where);
 
 ### 8.3 Components
 
-**ProvidersDatatable**: Columnas: `code`, `name`, `statusText`, `contactName`, `contactEmail`, `contactPhone`, `address`, `createdOn`, `updatedOn`.
+**ProvidersDatatable**: Columnas: `code`, `name`, `statusText`, `contactName`, `contactEmail`, `contactPhone`,
+`address`, `createdOn`, `updatedOn`.
 
-**ProvidersDialog**: Campos: `code` (3 chars), `name`, `status` (toggle), `contactName`, `contactEmail`, `contactPhone`, `address`. Usa `dataStatus` para selector de estado.
+**ProvidersDialog**: Campos: `code` (3 chars), `name`, `status` (toggle), `contactName`, `contactEmail`, `contactPhone`,
+`address`. Usa `dataStatus` para selector de estado.
 
 **ProvidersFiltersForm**: Campos: `name`, `status` (selector con `dataStatus`).
 
 ### 8.4 Utils
 
 **schema.js**:
+
 ```js
-export const ProvidersDialogSchema = z.object({
-  name: z.string().min(1, { message: '...' }),
-  status: z.boolean({ message: '...' }),
-}).passthrough();
+export const ProvidersDialogSchema = z
+  .object({
+    name: z.string().min(1, { message: '...' }),
+    status: z.boolean({ message: '...' }),
+  })
+  .passthrough();
 ```
 
 **enums.js**:
+
 ```js
 export const ProvidersCodes = { C01: 'C01', ..., C09: 'C09' };
 export const dataStatus = [
@@ -333,7 +359,7 @@ export const dataStatus = [
 
 ## 9. Vista de Runtime y Flujo de Datos
 
-*(Omitido por compacidad — sigue el mismo patrón CRUD con useEffect/reactivo de los otros módulos)*
+_(Omitido por compacidad — sigue el mismo patrón CRUD con useEffect/reactivo de los otros módulos)_
 
 ---
 
@@ -341,24 +367,24 @@ export const dataStatus = [
 
 ### 10.1 Entidad `productProviders`
 
-| Columna | Tipo | Constraints | Descripción |
-| -------------- | ------------ | ----------------------------------- | --------------------------------- |
-| `id` | `Int` | PK, autoincrement | Identificador único |
-| `code` | `String` | **UNIQUE**, `@db.VarChar(3)` | Código corto del proveedor |
-| `name` | `String` | **UNIQUE**, `@db.VarChar(100)` | Nombre del proveedor |
-| `createdOn` | `DateTime` | NOT NULL, `@db.Timestamp(3)` | Fecha de creación |
-| `createdBy` | `Int` | FK → `users.id`, NOT NULL | Usuario creador |
-| `updatedBy` | `Int?` | FK → `users.id`, nullable | Usuario última modificación |
-| `updatedOn` | `DateTime?` | nullable, `@db.Timestamp(3)` | Fecha de última modificación |
-| `status` | `Boolean` | DEFAULT `true` | Estado activo/inactivo |
-| `contactName` | `String?` | nullable, `@db.VarChar(60)` | Nombre de contacto |
-| `contactEmail` | `String?` | **UNIQUE**, `@db.VarChar(80)` | Email de contacto |
-| `contactPhone` | `String?` | nullable, `@db.VarChar(15)` | Teléfono de contacto |
-| `address` | `String?` | nullable, `@db.VarChar(120)` | Dirección |
+| Columna        | Tipo        | Constraints                    | Descripción                  |
+| -------------- | ----------- | ------------------------------ | ---------------------------- |
+| `id`           | `Int`       | PK, autoincrement              | Identificador único          |
+| `code`         | `String`    | **UNIQUE**, `@db.VarChar(3)`   | Código corto del proveedor   |
+| `name`         | `String`    | **UNIQUE**, `@db.VarChar(100)` | Nombre del proveedor         |
+| `createdOn`    | `DateTime`  | NOT NULL, `@db.Timestamp(3)`   | Fecha de creación            |
+| `createdBy`    | `Int`       | FK → `users.id`, NOT NULL      | Usuario creador              |
+| `updatedBy`    | `Int?`      | FK → `users.id`, nullable      | Usuario última modificación  |
+| `updatedOn`    | `DateTime?` | nullable, `@db.Timestamp(3)`   | Fecha de última modificación |
+| `status`       | `Boolean`   | DEFAULT `true`                 | Estado activo/inactivo       |
+| `contactName`  | `String?`   | nullable, `@db.VarChar(60)`    | Nombre de contacto           |
+| `contactEmail` | `String?`   | **UNIQUE**, `@db.VarChar(80)`  | Email de contacto            |
+| `contactPhone` | `String?`   | nullable, `@db.VarChar(15)`    | Teléfono de contacto         |
+| `address`      | `String?`   | nullable, `@db.VarChar(120)`   | Dirección                    |
 
 ### 10.2 Relaciones
 
-```
+```text
 productProviders 1──N products
 productProviders 1──N purchase
 productProviders 1──N providerOrder
@@ -420,11 +446,11 @@ ProvidersDialogSchema: name (string min 1), status (boolean required).passthroug
 
 ### 12.3 Discrepancias
 
-| Campo | Joi (server) | Zod (client) | Impacto |
-| --------- | ---------------------------- | ------------------ | ----------- |
-| `code` | `string().max(3).required()` | No validado | Sin validación client-side |
-| `name` | `string().max(100).required()` | `string().min(1)` | Sin maxLength en Zod |
-| `contactEmail` | `string().max(80).nullable()` | No validado | Sin validación client-side |
+| Campo          | Joi (server)                   | Zod (client)      | Impacto                    |
+| -------------- | ------------------------------ | ----------------- | -------------------------- |
+| `code`         | `string().max(3).required()`   | No validado       | Sin validación client-side |
+| `name`         | `string().max(100).required()` | `string().min(1)` | Sin maxLength en Zod       |
+| `contactEmail` | `string().max(80).nullable()`  | No validado       | Sin validación client-side |
 
 ---
 
@@ -436,24 +462,24 @@ ProvidersDialogSchema: name (string min 1), status (boolean required).passthroug
 
 ### 13.2 Autorización
 
-| Endpoint | Roles | Permiso |
-| ---------------- | --------------------------- | -------------------- |
-| GET / | ADMIN, MANAGER, USER | `canViewProvider` |
-| GET /providerFilters | ADMIN, MANAGER, USER | `canViewProvider` |
-| POST / | ADMIN, MANAGER | `canCreateProvider` |
-| PATCH /:id | ADMIN, MANAGER | `canEditProvider` |
-| DELETE /:id | ADMIN, MANAGER | `canDeleteProvider` |
+| Endpoint             | Roles                | Permiso             |
+| -------------------- | -------------------- | ------------------- |
+| GET /                | ADMIN, MANAGER, USER | `canViewProvider`   |
+| GET /providerFilters | ADMIN, MANAGER, USER | `canViewProvider`   |
+| POST /               | ADMIN, MANAGER       | `canCreateProvider` |
+| PATCH /:id           | ADMIN, MANAGER       | `canEditProvider`   |
+| DELETE /:id          | ADMIN, MANAGER       | `canDeleteProvider` |
 
 ---
 
 ## 14. Manejo de Errores
 
-| Error | Causa | Impacto |
-| --------- | ------------------------------------------------------------- | ---------------------------------------- |
-| P2002 | Código, nombre o email duplicado | Unique constraint violation → 500 |
-| P2025 | DELETE/UPDATE de ID inexistente | Prisma error → 500 |
-| P2003 | DELETE con relaciones hijas | Violación FK → 500 |
-| Paginación | Sin `take` | `'Pagination is required'` → 500 |
+| Error      | Causa                            | Impacto                           |
+| ---------- | -------------------------------- | --------------------------------- |
+| P2002      | Código, nombre o email duplicado | Unique constraint violation → 500 |
+| P2025      | DELETE/UPDATE de ID inexistente  | Prisma error → 500                |
+| P2003      | DELETE con relaciones hijas      | Violación FK → 500                |
+| Paginación | Sin `take`                       | `'Pagination is required'` → 500  |
 
 ---
 
@@ -501,24 +527,24 @@ ProvidersDialogSchema: name (string min 1), status (boolean required).passthroug
 
 ### Bugs
 
-| ID | Descripción | Severidad | Archivo |
-| -- | ------------------------------------------------------------ | --------- | ------------------------------------------------- |
-| R-001 | **Import name confuso**: Service importa DAO como `productsDao` en vez de `providersDao`. | LOW | `apps/server/src/modules/providers/service.js` |
-| R-002 | **OpenAPI path incorrecto**: DELETE documenta `/api/v1/provider/{id}` (singular), ruta real es `/providers/{id}`. | LOW | `apps/server/src/modules/providers/routes.js` |
-| R-003 | **Controller no retorna objeto creado**: create/update retornan `{ message }` no el registro. | MEDIUM | `apps/server/src/modules/providers/controller.js` |
-| R-004 | **Zod no valida `code`**: Zod schema omite validación del campo `code`. | MEDIUM | `apps/client/src/modules/providers/utils/schema.js` |
-| R-005 | **Sin manejo de errores Prisma unique**: Código/nombre/email duplicados causan 500. | HIGH | `apps/server/src/modules/providers/dao.js` |
-| R-006 | **Sin tests**. | HIGH | — |
+| ID    | Descripción                                                                                                       | Severidad | Archivo                                             |
+| ----- | ----------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------- |
+| R-001 | **Import name confuso**: Service importa DAO como `productsDao` en vez de `providersDao`.                         | LOW       | `apps/server/src/modules/providers/service.js`      |
+| R-002 | **OpenAPI path incorrecto**: DELETE documenta `/api/v1/provider/{id}` (singular), ruta real es `/providers/{id}`. | LOW       | `apps/server/src/modules/providers/routes.js`       |
+| R-003 | **Controller no retorna objeto creado**: create/update retornan `{ message }` no el registro.                     | MEDIUM    | `apps/server/src/modules/providers/controller.js`   |
+| R-004 | **Zod no valida `code`**: Zod schema omite validación del campo `code`.                                           | MEDIUM    | `apps/client/src/modules/providers/utils/schema.js` |
+| R-005 | **Sin manejo de errores Prisma unique**: Código/nombre/email duplicados causan 500.                               | HIGH      | `apps/server/src/modules/providers/dao.js`          |
+| R-006 | **Sin tests**.                                                                                                    | HIGH      | —                                                   |
 
 ---
 
 ## 19. Glosario
 
-| Término | Definición |
-| --------- | --------------------------------------------------------------------------- |
+| Término              | Definición                                                                   |
+| -------------------- | ---------------------------------------------------------------------------- |
 | **productProviders** | Tabla PostgreSQL que almacena el catálogo de proveedores (nombre histórico). |
-| **code** | Código alfanumérico único de 3 caracteres para identificar al proveedor. |
-| **statusText** | Campo virtual generado en GET: `'ACTIVE'` o `'INACTIVE'`. |
+| **code**             | Código alfanumérico único de 3 caracteres para identificar al proveedor.     |
+| **statusText**       | Campo virtual generado en GET: `'ACTIVE'` o `'INACTIVE'`.                    |
 
 ---
 
@@ -526,7 +552,7 @@ ProvidersDialogSchema: name (string min 1), status (boolean required).passthroug
 
 ### 20.1 Archivos
 
-```
+```text
 SERVER: routes.js (264), controller.js (98), service.js (97), dao.js (160), schemas/providers.joi.js (28)
 CLIENT: api/providersAPI.js (66), pages/Providers.jsx (218), + 3 components, utils/schema.js, utils/enums.js
 ```
@@ -540,4 +566,5 @@ dataStatus = [{ value: true, description: 'ACTIVE' }, { value: false, descriptio
 
 ### 20.3 Stack Middlewares
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller → Service → DAO
+`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
+Service → DAO

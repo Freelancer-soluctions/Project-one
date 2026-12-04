@@ -1,6 +1,7 @@
 # Instalación de Omniroute (tutorial paso a paso)
 
-> Meta: AI gateway local para auto-fallback de modelos en opencode cuando una cuota se agota. Vía: npm global (sin Docker). Uso intermitente.
+> Meta: AI gateway local para auto-fallback de modelos en opencode cuando una cuota se agota. Vía: npm global (sin
+> Docker). Uso intermitente.
 
 ## 0. Requisitos
 
@@ -14,7 +15,9 @@
 npm install -g omniroute@3.8.49 --include=optional
 ```
 
-- Explica: `--include=optional` preserva dependencias nativas (better-sqlite3/keytar/tls-client); postinstall solo hace warmup SQLite y NO toca opencode; pin 3.8.49 por estabilidad (el proyecto publica muy rápido; v3.8.47 tuvo crash de boot).
+- Explica: `--include=optional` preserva dependencias nativas (better-sqlite3/keytar/tls-client); postinstall solo hace
+  warmup SQLite y NO toca opencode; pin 3.8.49 por estabilidad (el proyecto publica muy rápido; v3.8.47 tuvo crash de
+  boot).
 - Verificar: `omniroute --version` → 3.8.49
 - Si el postinstall falla: `$env:OMNIROUTE_SKIP_POSTINSTALL = "1"; npm install -g omniroute@3.8.49`
 
@@ -53,7 +56,8 @@ echo 'export OMNIROUTE_API_KEY="sk-omniroute-local"' >> ~/.profile
 ```
 
 - Verificar: `echo $OMNIROUTE_API_KEY`
-- Nota: si usas solo modelos keyless (auto/oc/free/felo/felo) un placeholder `sk-omniroute-local` basta; si conectas providers de pago, usa la key real del dashboard `http://localhost:20128/endpoints`.
+- Nota: si usas solo modelos keyless (auto/oc/free/felo/felo) un placeholder `sk-omniroute-local` basta; si conectas
+  providers de pago, usa la key real del dashboard `http://localhost:20128/endpoints`.
 
 ## 4. Backup antes de tocar config
 
@@ -63,7 +67,8 @@ copy "C:\Users\user\Desktop\Programacion\Node-express-nest\project-one\opencode.
 
 ## 5. Integrar en opencode (bloque manual provider)
 
-- ⚠️ ADVERTENCIA: NUNCA correr `omniroute setup-opencode` ni `omniroute setup opencode` — escriben al config GLOBAL y son difíciles de revertir. Integración manual solo en el opencode.jsonc del proyecto.
+- ⚠️ ADVERTENCIA: NUNCA correr `omniroute setup-opencode` ni `omniroute setup opencode` — escriben al config GLOBAL y
+  son difíciles de revertir. Integración manual solo en el opencode.jsonc del proyecto.
 - Editar `opencode.jsonc` (raíz del proyecto): dentro de `"provider": { ... }`, después de `ollama-local`, añadir:
 
 ```jsonc
@@ -100,13 +105,15 @@ npx -y json5 opencode.jsonc
 ## 8. Uso cotidiano (tu caso de uso: cuota agotada)
 
 1. Abre una terminal: `omniroute` (arranca en 20128)
-2. En opencode: `/model omniroute/auto` → omniroute elige automáticamente el mejor provider disponible (auto-fallback si uno está rate-limited o sin cuota)
+2. En opencode: `/model omniroute/auto` → omniroute elige automáticamente el mejor provider disponible (auto-fallback si
+   uno está rate-limited o sin cuota)
 3. Cuando termines: Ctrl+C en la terminal de omniroute (libera RAM)
 4. Si olvidas arrancarlo: solo fallan requests `omniroute/*`; el resto de providers sigue funcionando (degradación graceful)
 
 ## 9. Solución de problemas
 
-- **Puerto ocupado**: `netstat -ano | findstr :20128` → matar PID o cambiar puerto (`PORT=20129 omniroute` + actualizar baseURL en opencode.jsonc a `http://localhost:20129/v1`)
+- **Puerto ocupado**: `netstat -ano | findstr :20128` → matar PID o cambiar puerto (`PORT=20129 omniroute` + actualizar
+  baseURL en opencode.jsonc a `http://localhost:20129/v1`)
 - **401/403 Invalid API key**: rotar key en `http://localhost:20128/endpoints`, actualizar env var, reiniciar opencode
 - **ECONNREFUSED / fetch failed**: omniroute no está corriendo → `omniroute` y reintentar
 - **/models no muestra omniroute**: revisa validación JSONC (paso 6) y que arrancaste omniroute antes de abrir opencode
@@ -118,7 +125,8 @@ npm uninstall -g omniroute
 ```
 
 - Revertir opencode.jsonc: `git checkout opencode.jsonc` (o borrar el bloque provider.omniroute manualmente)
-- Quitar env var: `[Environment]::SetEnvironmentVariable("OMNIROUTE_API_KEY", $null, "User")` + borrar export de los 3 perfiles bash
+- Quitar env var: `[Environment]::SetEnvironmentVariable("OMNIROUTE_API_KEY", $null, "User")` + borrar export de los 3
+  perfiles bash
 
 ## Referencia rápida
 

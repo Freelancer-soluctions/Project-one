@@ -1,6 +1,7 @@
 # 03 — Secrets y Variables: Gestión Segura de Configuración en GitHub Actions
 
-> **Guía 03 de 5 del nivel Fundamentos** | Prerequisitos: [`02-github-actions-base.md`](02-github-actions-base.md) completada | Siguiente: [`04-docker-basico-para-cicd.md`](04-docker-basico-para-cicd.md)
+> **Guía 03 de 5 del nivel Fundamentos** | Prerequisitos: [`02-github-actions-base.md`](02-github-actions-base.md)
+> completada | Siguiente: [`04-docker-basico-para-cicd.md`](04-docker-basico-para-cicd.md)
 
 ---
 
@@ -19,11 +20,13 @@ Al terminar esta guía, serás capaz de:
 
 ## 📋 Prerequisitos
 
-1. ✅ **Guía 02 completada** — Dominas anatomía de workflow, triggers, runners, expresiones `${{ }}`, contextos (`github`, `secrets`, `vars`, `env`, `needs`), outputs de job vs step
+1. ✅ **Guía 02 completada** — Dominas anatomía de workflow, triggers, runners, expresiones `${{ }}`, contextos
+   (`github`, `secrets`, `vars`, `env`, `needs`), outputs de job vs step
 2. ✅ **Conceptos de seguridad básicos** — Entiendes qué es una credencial, token, key, y por qué no deben ir en código
 3. ✅ **YAML fluido** — Lees/escribes maps, listas, multilínea, anclas sin dudar
 
-> **Si no completaste la guía 02:** Vuelve a [`02-github-actions-base.md`](02-github-actions-base.md) — los contextos `secrets` y `vars` y la sintaxis `if:` se dan por sentados aquí.
+> **Si no completaste la guía 02:** Vuelve a [`02-github-actions-base.md`](02-github-actions-base.md) — los contextos
+> `secrets` y `vars` y la sintaxis `if:` se dan por sentados aquí.
 
 ---
 
@@ -42,7 +45,8 @@ Al terminar esta guía, serás capaz de:
 | **Cifrado**             | AES-256 en reposo, solo descifrado en runtime del job        | Almacenadas en claro (pero no en logs de workflow)                     |
 | **API access**          | `GET /repos/{owner}/{repo}/actions/secrets`                  | `GET /repos/{owner}/{repo}/actions/variables`                          |
 
-> **Regla de seguridad**: **NUNCA** pongas datos sensibles en `vars`. **SIEMPRE** usa `secrets` para credenciales, tokens, claves, connection strings. `vars` = configuración no sensible.
+> **Regla de seguridad**: **NUNCA** pongas datos sensibles en `vars`. **SIEMPRE** usa `secrets` para credenciales,
+> tokens, claves, connection strings. `vars` = configuración no sensible.
 
 ---
 
@@ -50,7 +54,7 @@ Al terminar esta guía, serás capaz de:
 
 GitHub Actions expone dos mecanismos separados por una razón de **diseño de seguridad**:
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │  SECRETS — Para CUALQUIER cosa que no quieras ver en logs       │
 │  ┌───────────────────────────────────────────────────────────┐  │
@@ -82,13 +86,13 @@ GitHub Actions expone dos mecanismos separados por una razón de **diseño de se
 
 ### 1.3 Anti-Patterns Comunes (y cómo evitarlos)
 
-| Anti-Pattern                                               | Qué pasa                                                   | Solución                                                                             |
-| ---------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ | --- | --------------- |
-| **Meter `DATABASE_URL` en `vars`**                         | Connection string visible en logs → credenciales expuestas | Usar `secrets.DATABASE_URL` o mejor: secret ARN en `secrets` + inyectar via task def |
-| **Hardcodear `AWS_REGION` en workflow**                    | Cambio de región = editar workflow + PR + deploy           | `vars.AWS_REGION` con fallback: `${{ vars.AWS_REGION                                 |     | 'us-east-1' }}` |
-| **Usar `secrets` para feature flags**                      | Cambio de flag = rotar secret (overkill)                   | `vars.FEATURE_NEW_UI = 'true'` — cambio instantáneo sin secret rotation              |
-| **Compartir secrets entre repos sin Organization secrets** | Duplicación, drift, rotación manual en N repos             | Organization secrets → heredan en todos los repos de la org                          |
-| **No usar Environments para staging/prod**                 | Mismos secrets para todo → riesgo de leak cross-env        | Environments `staging`/`production` con secrets aislados + protection rules          |
+| Anti-Pattern                                               | Qué pasa                                                   | Solución                                                                                                       |
+| ---------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Meter `DATABASE_URL` en `vars`**                         | Connection string visible en logs → credenciales expuestas | Usar `secrets.DATABASE_URL` o mejor: secret ARN en `secrets` + inyectar via task def                           |
+| **Hardcodear `AWS_REGION` en workflow**                    | Cambio de región = editar workflow + PR + deploy           | `vars.AWS_REGION` con fallback: `${{ vars.AWS_REGION                                 \|     \| 'us-east-1' }}` |
+| **Usar `secrets` para feature flags**                      | Cambio de flag = rotar secret (overkill)                   | `vars.FEATURE_NEW_UI = 'true'` — cambio instantáneo sin secret rotation                                        |
+| **Compartir secrets entre repos sin Organization secrets** | Duplicación, drift, rotación manual en N repos             | Organization secrets → heredan en todos los repos de la org                                                    |
+| **No usar Environments para staging/prod**                 | Mismos secrets para todo → riesgo de leak cross-env        | Environments `staging`/`production` con secrets aislados + protection rules                                    |
 
 > 📖 **Casos resueltos y anti-patterns documentados**: [`workflows-mantenimiento-guia.md#18-lecciones-aprendidas-y-anti-patrones`](workflows-mantenimiento-guia.md#18-lecciones-aprendidas-y-anti-patrones)
 
@@ -180,13 +184,15 @@ protection_rules:
 | **Wait timer**          | Espera N min tras aprobación antes de ejecutar | `production`: 5 min (opcional, para cancelar si error) |
 | **Deployment branches** | Restringe qué ramas pueden deployar a este env | `production`: solo `main` (protected branches)         |
 
-> **Staging no tiene protection rules** → auto-deploy inmediato tras push a main (si `AWS_ROLE_ARN` configurado). Esto permite feedback rápido en entorno real.
+> **Staging no tiene protection rules** → auto-deploy inmediato tras push a main (si `AWS_ROLE_ARN` configurado). Esto
+> permite feedback rápido en entorno real.
 
 ---
 
 ## 3. Teoría: Principio de Mínimo Privilegio Aplicado
 
-El **principio de mínimo privilegio** (PoLP) dice: _cada componente debe tener solo los permisos estrictamente necesarios para su función_.
+El **principio de mínimo privilegio** (PoLP) dice: _cada componente debe tener solo los permisos estrictamente
+necesarios para su función_.
 
 **En GitHub Actions se aplica en 3 capas:**
 
@@ -319,7 +325,8 @@ docker tag ... ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-eas
 | `AWS_REGION`     | Región AWS                | `us-east-1`                                              | Config pública, no sensible                   |
 | `AWS_ACCOUNT_ID` | Account ID numérico       | `123456789012`                                           | Público (visible en ARN de cualquier recurso) |
 
-> **Fallback pattern**: `${{ vars.AWS_REGION || 'us-east-1' }}` — usa variable si existe, sino default. Útil para desarrollo sin infra.
+> **Fallback pattern**: `${{ vars.AWS_REGION || 'us-east-1' }}` — usa variable si existe, sino default. Útil para
+> desarrollo sin infra.
 
 ---
 
@@ -388,13 +395,15 @@ secrets:
 curl -sf "${{ secrets.PROD_URL }}/health"
 ```
 
-> **Diferencia clave**: Mismos **nombres** de secrets (`DATABASE_URL`, `SECRETKEY`, etc.) pero **ARNs distintos** apuntando a secrets distintos en AWS Secrets Manager. Aislamiento total.
+> **Diferencia clave**: Mismos **nombres** de secrets (`DATABASE_URL`, `SECRETKEY`, etc.) pero **ARNs distintos**
+> apuntando a secrets distintos en AWS Secrets Manager. Aislamiento total.
 
 ---
 
 ### 4.5 OIDC: Autenticación AWS Sin Credenciales Estáticas
 
-El proyecto usa **OpenID Connect (OIDC)** para autenticar con AWS — **nunca** usa `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` en GitHub secrets.
+El proyecto usa **OpenID Connect (OIDC)** para autenticar con AWS — **nunca** usa `AWS_ACCESS_KEY_ID` /
+`AWS_SECRET_ACCESS_KEY` en GitHub secrets.
 
 ```yaml
 # Source: ../../../.github/workflows/deploy.yml (líneas 181-188, 227-233, 351-357)
@@ -449,7 +458,8 @@ sequenceDiagram
 }
 ```
 
-> **Ventajas OIDC vs Static Keys**: Sin rotación manual, sin keys en GitHub, expiración automática, auditoría por request, scope por repo/branch/environment.
+> **Ventajas OIDC vs Static Keys**: Sin rotación manual, sin keys en GitHub, expiración automática, auditoría por
+> request, scope por repo/branch/environment.
 
 ---
 
@@ -546,7 +556,7 @@ flowchart LR
 
 ### 5.2 Estructura de Nombres de Secrets en AWSSM (Convención del Proyecto)
 
-```
+```text
 project-one/
 ├── staging/
 │   ├── database-url          → STAGING_DATABASE_URL_SECRET_ARN
@@ -568,7 +578,9 @@ project-one/
     └── url                   → PROD_URL
 ```
 
-> **Nota**: Los ARNs de IAM roles (`TASK_EXECUTION_ROLE_ARN`, `TASK_ROLE_ARN`) también se guardan como secrets en AWSSM para mantener consistencia — aunque técnicamente son ARNs públicos, el proyecto los trata como configuración sensible de entorno.
+> **Nota**: Los ARNs de IAM roles (`TASK_EXECUTION_ROLE_ARN`, `TASK_ROLE_ARN`) también se guardan como secrets en AWSSM
+> para mantener consistencia — aunque técnicamente son ARNs públicos, el proyecto los trata como configuración sensible
+> de entorno.
 
 ---
 
@@ -606,7 +618,8 @@ stateDiagram-v2
     end note
 ```
 
-> **Rollback en < 1 min**: `aws secretsmanager update-secret-version-stage --secret-id X --version-stage AWSCURRENT --move-to-version-id <prev-version-id>`
+> **Rollback en < 1 min**:
+> `aws secretsmanager update-secret-version-stage --secret-id X --version-stage AWSCURRENT --move-to-version-id <prev-version-id>`
 
 ---
 
@@ -660,7 +673,7 @@ aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 > ```
 >
 > **O MEJOR**: Inyectar via task definition secret (como hace `deploy.yml`) — ni el workflow ve el valor.
-
+>
 > **Anti-pattern: Hardcodear región**
 >
 > ```yaml
@@ -672,7 +685,7 @@ aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 > # ✅ BIEN: Variable con fallback
 > aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
 > ```
-
+>
 > **Anti-pattern: Un solo environment para todo**
 >
 > ```yaml
@@ -786,7 +799,8 @@ jobs:
 
 ### Ejercicio 4: Rotación de Secret JWT — Simula el Procedimiento
 
-**Escenario:** El equipo de seguridad detecta que el JWT secret de production puede haber sido expuesto. Debes rotarlo **sin downtime**.
+**Escenario:** El equipo de seguridad detecta que el JWT secret de production puede haber sido expuesto. Debes rotarlo
+**sin downtime**.
 
 **Pasos a ejecutar (orden correcto):**
 
@@ -795,18 +809,21 @@ jobs:
 3. [ ] Verificar en AWSSM que la nueva versión tiene stage `AWSCURRENT`
 4. [ ] Trigger `deploy.yml` (push a main o workflow_dispatch)
 5. [ ] Verificar `deploy-production` job: health check + smoke tests pasan
-6. [ ] Si falla: `aws secretsmanager update-secret-version-stage --secret-id ... --version-stage AWSCURRENT --move-to-version-id <VERSION_ANTERIOR>`
+6. [ ] Si falla:
+       `aws secretsmanager update-secret-version-stage --secret-id ... --version-stage AWSCURRENT --move-to-version-id <VERSION_ANTERIOR>`
 7. [ ] Re-deploy y verificar
 
 **Pregunta clave:** ¿Por qué **no** tocamos el GitHub environment secret `PROD_JWT_SECRET_SECRET_ARN`?
 
-**Respuesta:** El ARN no cambia. AWSSM maneja versiones internamente. El workflow sigue referenciando el mismo ARN, pero ECS inyecta el valor de `AWSCURRENT` (la nueva versión).
+**Respuesta:** El ARN no cambia. AWSSM maneja versiones internamente. El workflow sigue referenciando el mismo ARN, pero
+ECS inyecta el valor de `AWSCURRENT` (la nueva versión).
 
 ---
 
 ### Ejercicio 5: Promoción Staging → Production — Environment Drift Check
 
-**Escenario:** Acabas de deployar a staging. Antes de aprobar production, quieres verificar que no hay **drift** de configuración (secrets/vars distintos que no deberían).
+**Escenario:** Acabas de deployar a staging. Antes de aprobar production, quieres verificar que no hay **drift** de
+configuración (secrets/vars distintos que no deberían).
 
 **Checklist de verificación:**
 
@@ -836,16 +853,22 @@ jobs:
 
 ### ¿Puedo usar el mismo secret name en staging y production?
 
-**Sí, y es recomendable** — `DATABASE_URL`, `SECRETKEY`, etc. Lo que cambia es el **ARN** (`valueFrom: '${{ secrets.STAGING_DATABASE_URL_SECRET_ARN }}'` vs `PROD_...`). El container ve el mismo nombre; el valor viene de secret distinto en AWS SM.
+**Sí, y es recomendable** — `DATABASE_URL`, `SECRETKEY`, etc. Lo que cambia es el **ARN**
+(`valueFrom: '${{ secrets.STAGING_DATABASE_URL_SECRET_ARN }}'` vs `PROD_...`). El container ve el mismo nombre; el valor
+viene de secret distinto en AWS SM.
 
 ### ¿Por qué `AWS_REGION` está tanto en `vars` como en environment secrets?
 
 - `vars.AWS_REGION` = **configuración de deployment** (dónde deployar, qué ECR region). Visible, mutable, fallback default.
-- `secrets.STAGING_AWS_REGION_SECRET_ARN` / `PROD_...` = **runtime config inyectada en container** (la app la lee para SDK AWS). Aislada por environment, masked.
+- `secrets.STAGING_AWS_REGION_SECRET_ARN` / `PROD_...` = **runtime config inyectada en container** (la app la lee para
+  SDK AWS). Aislada por environment, masked.
 
 ### ¿Qué pasa si un fork abre PR? ¿Tiene acceso a secrets?
 
-**Por defecto: NO.** Fork PRs **no** tienen acceso a repo secrets (ni `secrets.*` ni `vars.*` a nivel repo/org). Solo `GITHUB_TOKEN` (read-only). Para permitir: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" + "Allow workflows to run on fork pull requests" — **pero secrets siguen sin pasarse**. Esto es seguridad por diseño.
+**Por defecto: NO.** Fork PRs **no** tienen acceso a repo secrets (ni `secrets.*` ni `vars.*` a nivel repo/org). Solo
+`GITHUB_TOKEN` (read-only). Para permitir: Settings → Actions → General → "Allow GitHub Actions to create and approve
+pull requests" + "Allow workflows to run on fork pull requests" — **pero secrets siguen sin pasarse**. Esto es seguridad
+por diseño.
 
 ### ¿Cómo rotar un secret (ej: JWT secret) sin downtime?
 
@@ -855,23 +878,29 @@ jobs:
 4. **Verificar** health checks + smoke tests pasan
 5. **Opcional**: Deshabilitar versión anterior en AWSSM tras confirmar
 
-> El proyecto usa **ARNs con versionId** o **etiqueta de staging AWSSM** (`AWSCURRENT`/`AWSPREVIOUS`) para rotación sin cambiar GitHub secret.
+> El proyecto usa **ARNs con versionId** o **etiqueta de staging AWSSM** (`AWSCURRENT`/`AWSPREVIOUS`) para rotación sin
+> cambiar GitHub secret.
 
 ### ¿`GITHUB_TOKEN` es un secret que debo configurar?
 
-**No.** GitHub lo inyecta **automáticamente** en cada job. Su scope se controla via `permissions:`. Nunca lo pongas en `secrets` manualmente.
+**No.** GitHub lo inyecta **automáticamente** en cada job. Su scope se controla via `permissions:`. Nunca lo pongas en
+`secrets` manualmente.
 
 ### ¿Puedo referenciar `secrets` en `if:` conditionals?
 
-**Sí.** `if: ${{ secrets.MY_SECRET != '' }}` funciona. El secret se evalúa (masked en logs del eval) y el job corre/salta. Útil para gating opcional.
+**Sí.** `if: ${{ secrets.MY_SECRET != '' }}` funciona. El secret se evalúa (masked en logs del eval) y el job
+corre/salta. Útil para gating opcional.
 
 ### ¿Por qué el proyecto no usa `aws-actions/amazon-ecr-login` para autenticar ECR?
 
-**Lo usa** (ver `deploy.yml` línea 189-190), pero **después** de `configure-aws-credentials` con OIDC. El login a ECR usa las credenciales temporales OIDC, no keys estáticas.
+**Lo usa** (ver `deploy.yml` línea 189-190), pero **después** de `configure-aws-credentials` con OIDC. El login a ECR
+usa las credenciales temporales OIDC, no keys estáticas.
 
 ### ¿Qué pasa si `AWS_ROLE_ARN` está configurado pero el rol IAM no existe en AWS?
 
-El job `ecr-push` fallará en el step `Configure AWS credentials` con error `AssumeRoleWithWebIdentity` — el OIDC token es válido pero AWS no encuentra el rol. El notice de "skipped" no aparece porque `vars.AWS_ROLE_ARN != ''` es true. **Solución**: Verificar trust policy y existencia del rol en AWS.
+El job `ecr-push` fallará en el step `Configure AWS credentials` con error `AssumeRoleWithWebIdentity` — el OIDC token
+es válido pero AWS no encuentra el rol. El notice de "skipped" no aparece porque `vars.AWS_ROLE_ARN != ''` es true.
+**Solución**: Verificar trust policy y existencia del rol en AWS.
 
 ---
 
@@ -935,13 +964,16 @@ Si tienes dudas, relee las secciones correspondientes. La guía 04 (Docker) usa 
 
 ## ➡️ Siguiente Guía
 
-▶️ **[`04-docker-basico-para-cicd.md`](04-docker-basico-para-cicd.md)** — Dockerfile, imágenes, **multi-stage builds** (concepto genérico + `apps/server/Dockerfile` real single-stage optimizado), docker-compose, y **concepto de contenedor Floci** (intro alto nivel, links a `docs/aws-*.md`, profundización en nivel Avanzado).
+▶️ **[`04-docker-basico-para-cicd.md`](04-docker-basico-para-cicd.md)** — Dockerfile, imágenes, **multi-stage builds**
+(concepto genérico + `apps/server/Dockerfile` real single-stage optimizado), docker-compose, y **concepto de contenedor
+Floci** (intro alto nivel, links a `docs/aws-*.md`, profundización en nivel Avanzado).
 
 ---
 
 ## 🔙 Guía Anterior
 
-> **[02-github-actions-base.md](./02-github-actions-base.md)** — Anatomía workflow, triggers, runners, expresiones, contextos, outputs.
+> **[02-github-actions-base.md](./02-github-actions-base.md)** — Anatomía workflow, triggers, runners, expresiones,
+> contextos, outputs.
 
 ---
 

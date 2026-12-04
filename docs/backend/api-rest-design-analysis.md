@@ -1,11 +1,19 @@
----
 # Análisis de Diseño de API REST — Project One
 
 ## 1. Resumen Ejecutivo
 
-Se realizó un análisis exhaustivo del diseño de la API REST del proyecto "Project One", un monorepo con backend Express + Prisma + PostgreSQL y frontend React con RTK Query. Se evaluaron 22 módulos funcionales (`products`, `clients`, `users`, `settings`, `warehouse`, `notes`, `auth`, `sales`, `purchase`, `providers`, `stock`, `events`, `news`, `employees`, `expenses`, `attendance`, `payroll`, `performanceEvaluation`, `inventoryMovement`, `security`, `providerOrder`, `clientOrder`, `vacation`, `permission`).
+Se realizó un análisis exhaustivo del diseño de la API REST del proyecto "Project One", un monorepo con backend Express
 
-**Hallazgo principal**: La API se encuentra en un **Nivel 2 del Modelo de Madurez Richardson** (uso de recursos y verbos HTTP), pero con inconsistencias críticas en formato de respuesta para mutaciones, ausencia total del verbo `PATCH`, documentación OpenAPI incompleta, y código duplicado en schemas Joi para creación vs. actualización. No hay protección contra *lost updates* (sin ETags ni versionado). Se recomienda una estandarización urgente del formato de respuesta y la migración a esquemas Joi diferenciales para `PUT`/`PATCH`.
+- Prisma + PostgreSQL y frontend React con RTK Query. Se evaluaron 22 módulos funcionales (`products`, `clients`,
+  `users`, `settings`, `warehouse`, `notes`, `auth`, `sales`, `purchase`, `providers`, `stock`, `events`, `news`,
+  `employees`, `expenses`, `attendance`, `payroll`, `performanceEvaluation`, `inventoryMovement`, `security`,
+  `providerOrder`, `clientOrder`, `vacation`, `permission`).
+
+**Hallazgo principal**: La API se encuentra en un **Nivel 2 del Modelo de Madurez Richardson** (uso de recursos y verbos
+HTTP), pero con inconsistencias críticas en formato de respuesta para mutaciones, ausencia total del verbo `PATCH`,
+documentación OpenAPI incompleta, y código duplicado en schemas Joi para creación vs. actualización. No hay protección
+contra _lost updates_ (sin ETags ni versionado). Se recomienda una estandarización urgente del formato de respuesta y la
+migración a esquemas Joi diferenciales para `PUT`/`PATCH`.
 
 ---
 
@@ -44,11 +52,14 @@ Se realizó un análisis exhaustivo del diseño de la API REST del proyecto "Pro
 
 **Problemas:**
 
-1. **Endpoint que rompe convención REST**: `/products/productsFilters` usa un verbo de acción en lugar de un filtro query. Debería ser `GET /products?filters=all` o `GET /products/filters`.
+1. **Endpoint que rompe convención REST**: `/products/productsFilters` usa un verbo de acción en lugar de un filtro
+   query. Debería ser `GET /products?filters=all` o `GET /products/filters`.
 
-2. **Dos rutas GET /** compitiendo (products): la ruta `GET /` para `getAllProductsFilters` (línea 32) nunca se ejecuta porque `GET /` para `getAllProducts` (línea 22) se registra primero. Express usa la primera coincidencia.
+2. **Dos rutas GET /** compitiendo (products): la ruta `GET /` para `getAllProductsFilters` (línea 32) nunca se ejecuta
+   porque `GET /` para `getAllProducts` (línea 22) se registra primero. Express usa la primera coincidencia.
 
-3. **Sub-recursos inconsistentes**: Algunos módulos usan sub-recursos (`/products/attributes`), otros no. No hay un estándar claro.
+3. **Sub-recursos inconsistentes**: Algunos módulos usan sub-recursos (`/products/attributes`), otros no. No hay un
+   estándar claro.
 
 4. **Auth inconsistente**: `POST /auth/signin` usa `signin` (mezcla inglés/español). Debería ser `login` para consistencia.
 
@@ -66,9 +77,13 @@ Se realizó un análisis exhaustivo del diseño de la API REST del proyecto "Pro
 
 #### Caso crítico: PUT se comporta como PATCH internamente
 
-En settings, el schema `SettingsProductCategoryUpdate` permite campos vacíos (`.allow('')`), lo que semánticamente es una operación `PATCH` pero se expone como `PUT`. En contraste, `ProductsUpdate` requiere **todos** los campos (`.required()`), que es semánticamente correcto para `PUT` pero obliga al cliente a enviar el recurso completo incluso para cambios mínimos.
+En settings, el schema `SettingsProductCategoryUpdate` permite campos vacíos (`.allow('')`), lo que semánticamente es
+una operación `PATCH` pero se expone como `PUT`. En contraste, `ProductsUpdate` requiere **todos** los campos
+(`.required()`), que es semánticamente correcto para `PUT` pero obliga al cliente a enviar el recurso completo incluso
+para cambios mínimos.
 
-**Conclusión**: No hay una decisión arquitectónica clara entre `PUT` y `PATCH`. Los módulos implementan cada uno una interpretación distinta.
+**Conclusión**: No hay una decisión arquitectónica clara entre `PUT` y `PATCH`. Los módulos implementan cada uno una
+interpretación distinta.
 
 ### 3.3 Códigos de Estado HTTP
 
@@ -96,7 +111,8 @@ En settings, el schema `SettingsProductCategoryUpdate` permite campos vacíos (`
 
 **Problemas críticos:**
 
-1. **UPDATE no devuelve el recurso**: Products devuelve `{ message: 'Items updated successfully' }` en lugar del recurso actualizado. Clients SÍ devuelve el recurso. Esto es inconsistente.
+1. **UPDATE no devuelve el recurso**: Products devuelve `{ message: 'Items updated successfully' }` en lugar del recurso
+   actualizado. Clients SÍ devuelve el recurso. Esto es inconsistente.
 
 2. **Error en tres formatos distintos**:
    - Validación Joi: `{ error: ["msg1", "msg2"] }`
@@ -151,7 +167,8 @@ En settings, el schema `SettingsProductCategoryUpdate` permite campos vacíos (`
 **Estado: ❌ Inconsistente**
 
 - **15 módulos con OpenAPI**: clients, settings, warehouse, stock, purchase, providers, etc.
-- **7 módulos SIN OpenAPI**: products (el más complejo), auth (punto de entrada), notes, payroll, vacation, permission, providerOrder, clientOrder
+- **7 módulos SIN OpenAPI**: products (el más complejo), auth (punto de entrada), notes, payroll, vacation, permission,
+  providerOrder, clientOrder
 - No hay archivo central `openapi.json`/`openapi.yaml`
 - No hay Swagger UI expuesta
 
@@ -228,33 +245,38 @@ En settings, el schema `SettingsProductCategoryUpdate` permite campos vacíos (`
 
 ### Prioridad Media (Semana 3-4)
 
-6. **OpenAPI para todos los módulos** — priorizar products y auth
-7. **ETags para concurrencia** — If-Match, 412 Precondition Failed
-8. **Cache de roles** — en memoria o incluir rol en JWT
-9. **Migrar schemas duplicados** — usar `Joi.object().fork()` para derivar
+1. **OpenAPI para todos los módulos** — priorizar products y auth
+2. **ETags para concurrencia** — If-Match, 412 Precondition Failed
+3. **Cache de roles** — en memoria o incluir rol en JWT
+4. **Migrar schemas duplicados** — usar `Joi.object().fork()` para derivar
 
 ### Prioridad Baja (Semana 5+)
 
-10. **Helmet** para headers de seguridad
-11. **HATEOAS básico** — enlaces self, collection
-12. **Normalizar nombres** — fix typo en `checkRoleAuthOrPermisssion`
+1. **Helmet** para headers de seguridad
+2. **HATEOAS básico** — enlaces self, collection
+3. **Normalizar nombres** — fix typo en `checkRoleAuthOrPermisssion`
 
 ---
 
 ## 6. Conclusión
 
-La API de Project One tiene una base sólida: uso correcto de recursos REST, autenticación JWT robusta, autorización granular por rol+permiso, rate limiting y CSRF bien implementados, y validación estricta con Joi. La arquitectura de capas (Route → Controller → Service → DAO → Prisma) es limpia y mantenible.
+La API de Project One tiene una base sólida: uso correcto de recursos REST, autenticación JWT robusta, autorización
+granular por rol+permiso, rate limiting y CSRF bien implementados, y validación estricta con Joi. La arquitectura de
+capas (Route → Controller → Service → DAO → Prisma) es limpia y mantenible.
 
 Sin embargo, adolece de inconsistencias críticas que afectan directamente al frontend:
 
-1. **Formato de respuesta impredecible**: el frontend debe manejar tanto `{ message }` como el recurso completo según el módulo
+1. **Formato de respuesta impredecible**: el frontend debe manejar tanto `{ message }` como el recurso completo según el
+   módulo
 2. **No hay PATCH**: clientes forzados a PUT con datos completos
 3. **No hay 404**: errores de recurso no encontrado aparecen como 500
 4. **Bug funcional** (ruta duplicada) en products
 5. **Documentación OpenAPI parcial**: el módulo más complejo no tiene docs
 
-Se recomienda abordar las correcciones de Prioridad Alta en una sprint dedicada. Una vez estandarizados, la API estará en condiciones óptimas para alcanzar Nivel 2 sólido y preparar el camino hacia Nivel 3 (HATEOAS).
+Se recomienda abordar las correcciones de Prioridad Alta en una sprint dedicada. Una vez estandarizados, la API estará
+en condiciones óptimas para alcanzar Nivel 2 sólido y preparar el camino hacia Nivel 3 (HATEOAS).
 
 ---
 
-_Documento generado el 28 de mayo de 2026 basado en el análisis de 22 módulos del backend Express (apps/server/src/modules/) y su consumo desde el frontend React con RTK Query (apps/client/src/modules/)._
+_Documento generado el 28 de mayo de 2026 basado en el análisis de 22 módulos del backend Express
+(apps/server/src/modules/) y su consumo desde el frontend React con RTK Query (apps/client/src/modules/)._

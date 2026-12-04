@@ -1,6 +1,7 @@
 # Git y YAML — Flujo de Ramas, Commits Convencionales y Sintaxis YAML desde Cero
 
-> **Guía 01 de 5** — Nivel Fundamentos | **Prerrequisitos:** [00-que-es-cicd.md](./00-que-es-cicd.md) completado | **Siguiente:** [02-github-actions-base.md](./02-github-actions-base.md)
+> **Guía 01 de 5** — Nivel Fundamentos | **Prerrequisitos:** [00-que-es-cicd.md](./00-que-es-cicd.md) completado |
+> **Siguiente:** [02-github-actions-base.md](./02-github-actions-base.md)
 
 ---
 
@@ -25,7 +26,8 @@ Al terminar esta guía, serás capaz de:
 2. ✅ **Git básico** — Sabes `clone`, `add`, `commit`, `push`, `pull`, `checkout`, `branch`
 3. ✅ **Editor de código** — VS Code recomendado (resalta YAML, valida sintaxis)
 
-> **Si no completaste la guía 00:** Vuelve a [00-que-es-cicd.md](./00-que-es-cicd.md) — los conceptos de pipeline y CI/CD se dan por sentados aquí.
+> **Si no completaste la guía 00:** Vuelve a [00-que-es-cicd.md](./00-que-es-cicd.md) — los conceptos de pipeline y
+> CI/CD se dan por sentados aquí.
 
 ---
 
@@ -35,7 +37,7 @@ Al terminar esta guía, serás capaz de:
 
 > **Regla de oro:** `main` **siempre** debe estar deployable. Nunca commits directos a `main`.
 
-```
+```text
 main ──────────────────────────────────────────────► (producción)
   │
   ├─► feature/login ──► PR #42 ──► merge ──► main
@@ -56,7 +58,8 @@ El proyecto usa **TBD simplificado**:
 | `fix/*`     | Bugfix urgente                      | Muy corta          | `main` via PR |
 | `release/*` | Preparación de versión (Changesets) | Días               | `main` via PR |
 
-> **No usamos:** `develop`, `staging`, `hotfix/*` long-lived, GitFlow completo. **Por qué:** Complejidad innecesaria para equipo pequeño; TBD + feature flags + preview environments cubre las necesidades.
+> **No usamos:** `develop`, `staging`, `hotfix/*` long-lived, GitFlow completo. **Por qué:** Complejidad innecesaria
+> para equipo pequeño; TBD + feature flags + preview environments cubre las necesidades.
 
 ### Ciclo de Vida de un Pull Request
 
@@ -136,9 +139,12 @@ git commit -S -s
 # (`commit.signoff` no existe en git; ver docs/learning/dco.md)
 ```
 
-- **Formato del trailer (KineticCafe DCO):** `Signed-off-by: Name <email>` — case-sensitive, el email debe coincidir con el autor del commit.
-- **Validación local:** el hook `commit-msg` (L2) rechaza el commit si falta `Signed-off-by:` (salta en merge commits) y es el **único gate local**; `pre-push` no valida DCO (solo fetch + guard + tests scoped).
-- **Agentes:** la regla `/commit-all` de git-manager exige `git commit -S -s` siempre (ver `docs/opencode/prompts/git-manager.md`, regla 10).
+- **Formato del trailer (KineticCafe DCO):** `Signed-off-by: Name <email>` — case-sensitive, el email debe coincidir con
+  el autor del commit.
+- **Validación local:** el hook `commit-msg` (L2) rechaza el commit si falta `Signed-off-by:` (salta en merge commits) y
+  es el **único gate local**; `pre-push` no valida DCO (solo fetch + guard + tests scoped).
+- **Agentes:** la regla `/commit-all` de git-manager exige `git commit -S -s` siempre (ver
+  `docs/opencode/prompts/git-manager.md`, regla 10).
 - El enforcer final no-bypassable es el check `DCO` de CI (KineticCafe). Ver guía [05e](./05e-pr-metadata-governance.md).
 
 #### Push y Pull Request
@@ -183,11 +189,11 @@ git push origin --delete feature/agregar-login-jwt
 
 Cada estrategia tiene trade-offs. El proyecto permite **Squash & Merge** y **Merge Commit** (configurado en branch protection).
 
-| Estrategia         | Cómo se ve en historial                                                | Cuándo usar                                                 | Pros                                                   | Contras                                                                   |
-| ------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------ | ------------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
-| **Merge Commit**   | `* Merge pull request #42`<br>`                                        | \ feature/login`<br>`                                       | \* commit 3`<br>`                                      | \* commit 2`<br>`                                                         | \* commit 1` | Features complejas, historial completo importante | Preserva todo el historial "sucio" (fixup, wip) | Historial ruidoso, bisect más difícil |
-| **Squash & Merge** | `* feat(auth): agregar login con JWT (#42)`<br>`* ...main anterior`    | **Default del proyecto** — features completas, PRs limpios  | Historial limpio, 1 commit = 1 feature, bisect trivial | Pierde granularidad de commits intermedios                                |
-| **Rebase + Merge** | `* feat(auth): agregar login con JWT`<br>`* ...main anterior` (lineal) | Features muy cortas, 1-2 commits, historial lineal estricto | Historial perfectamente lineal                         | Reescribe historial (dangerous si rama compartida), pierde contexto de PR |
+| Estrategia         | Cómo se ve en historial                                                                                        | Cuándo usar                                                 | Pros                                                   | Contras                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------- |
+| **Merge Commit**   | `* Merge pull request #42`<br>`\| \ feature/login`<br>`\| \* commit 3`<br>`\| \* commit 2`<br>`\| \* commit 1` | Features complejas, historial completo importante           | Preserva todo el historial "sucio" (fixup, wip)        | Historial ruidoso, bisect más difícil                                     |
+| **Squash & Merge** | `* feat(auth): agregar login con JWT (#42)`<br>`* ...main anterior`                                            | **Default del proyecto** — features completas, PRs limpios  | Historial limpio, 1 commit = 1 feature, bisect trivial | Pierde granularidad de commits intermedios                                |
+| **Rebase + Merge** | `* feat(auth): agregar login con JWT`<br>`* ...main anterior` (lineal)                                         | Features muy cortas, 1-2 commits, historial lineal estricto | Historial perfectamente lineal                         | Reescribe historial (dangerous si rama compartida), pierde contexto de PR |
 
 #### Deep Dive: ¿Qué ocurre internamente?
 
@@ -234,7 +240,8 @@ git merge feature/mi-feature  # fast-forward
 3. **Changelog automático**: Changesets lee commits en `main` → 1 entrada por feature
 4. **Code review enfocado**: El reviewer ve el diff completo del PR, no commits intermedios "wip"
 
-> 💡 **Tip**: Si tu PR tiene muchos commits "wip" (work in progress), no te preocupes — Squash & Merge los colapsa en 1 solo commit convencional al mergear.
+> 💡 **Tip**: Si tu PR tiene muchos commits "wip" (work in progress), no te preocupes — Squash & Merge los colapsa en 1
+> solo commit convencional al mergear.
 
 #### Cuándo NO usar Squash & Merge
 
@@ -251,7 +258,7 @@ git merge feature/mi-feature  # fast-forward
 
 ### Formato Canónico
 
-```
+```text
 <tipo>(<scope>): <descripción corta>
 
 [cuerpo opcional]
@@ -297,7 +304,8 @@ feat(api): cambiar respuesta de /users a array paginado
 BREAKING CHANGE: La respuesta ya no es array directo, ahora { data: [], meta: {} }
 ```
 
-> **Por qué importa:** Conventional Commits **habilita automatización**: changelog automático, versionado semántico (Changesets), releases automáticos, filtrado de commits por tipo.
+> **Por qué importa:** Conventional Commits **habilita automatización**: changelog automático, versionado semántico
+> (Changesets), releases automáticos, filtrado de commits por tipo.
 
 ---
 
@@ -307,7 +315,7 @@ El proyecto **fuerza** Conventional Commits en **cada commit local** via Husky h
 
 ### Arquitectura de Hooks
 
-```
+```text
 .git/hooks/
 ├── pre-commit      → lint-staged + Semgrep + Gitleaks (archivos staged)
 ├── commit-msg      → commitlint (valida mensaje del commit)
@@ -340,7 +348,8 @@ export default config;
 commitlint --edit $1
 ```
 
-**Flujo:** Al hacer `git commit`, Git ejecuta este script. `commitlint` lee el archivo de mensaje temporal (`$1`), valida contra config, **falla si no pasa** → commit bloqueado.
+**Flujo:** Al hacer `git commit`, Git ejecuta este script. `commitlint` lee el archivo de mensaje temporal (`$1`),
+valida contra config, **falla si no pasa** → commit bloqueado.
 
 ### Ejemplos de Commits Válidos/Inválidos
 
@@ -361,7 +370,8 @@ commitlint --edit $1
 
 ## 📄 YAML desde Cero: Sintaxis Completa
 
-> **YAML** (YAML Ain't Markup Language) = serialización de datos legible por humanos. **Todo workflow de GitHub Actions es YAML.**
+> **YAML** (YAML Ain't Markup Language) = serialización de datos legible por humanos. **Todo workflow de GitHub Actions
+> es YAML.**
 
 ### 1. Escalares (Valores Simples)
 
@@ -388,7 +398,8 @@ optional_config: ~
 optional_config: null
 ```
 
-> **Regla:** Strings con `:`, `{`, `}`, `[`, `]`, `,`, `&`, `*`, `#`, `?`, `|`, `>`, `-`, `<`, `>`, `=`, `!`, `%`, `@`, `` ` `` **requieren comillas**.
+> **Regla:** Strings con `:`, `{`, `}`, `[`, `]`, `,`, `&`, `*`, `#`, `?`, `|`, `>`, `-`, `<`, `>`, `=`, `!`, `%`, `@`,
+> `` ` `` **requieren comillas**.
 
 ### 2. Listas (Arrays/Sequences)
 
@@ -506,7 +517,8 @@ jobs:
       - run: npm test
 ```
 
-> **En Project One:** No usamos anclas extensivamente en workflows (preferimos `defaults:` en workflow root y composite actions), pero **entenderlas es esencial** para leer workflows complejos de la industria.
+> **En Project One:** No usamos anclas extensivamente en workflows (preferimos `defaults:` en workflow root y composite
+> actions), pero **entenderlas es esencial** para leer workflows complejos de la industria.
 
 ### 8. Separador de Documentos (`---`)
 
@@ -528,12 +540,12 @@ on: pull_request
 ### 9. Gotchas YAML: Trampas que Rompen Workflows
 
 | Gotcha                          | Qué pasa                     | Ejemplo malo                                   | Ejemplo bueno                                  |
-| ------------------------------- | ---------------------------- | ---------------------------------------------- | ---------------------------------------------- | ----- | ----------------- |
+| ------------------------------- | ---------------------------- | ---------------------------------------------- | ---------------------------------------------- |
 | **Tabs en vez de espacios**     | Error de sintaxis            | `key:\tvalue` (tab)                            | `key: value` (2 espacios)                      |
 | **String sin comillas con `:`** | YAML lo parsea como mapa     | `cmd: npm run build:prod`                      | `cmd: "npm run build:prod"`                    |
 | **Booleanos implícitos**        | `yes`/`no`/`on`/`off` = bool | `enabled: yes`                                 | `enabled: true` o `"yes"`                      |
 | **Indentación inconsistente**   | Estructura rota              | 2 espacios, luego 4                            | **Siempre 2 espacios**                         |
-| \*\*`                           | `vs`>` en scripts\*\*        | `>` une líneas → script roto                   | `run: >\n  npm run build`                      | `run: | \n npm run build` |
+| \*\*`\|`vs`>` en scripts\*\*    | `>` une líneas → script roto | `run: >\n  npm run build`                      | `run: \| \n npm run build`                     |
 | **Anclas fuera de scope**       | `*alias` no resuelto         | `jobs:\n  build: *defaults` (antes de definir) | Definir `defaults: &defaults` ANTES de `jobs:` |
 | **Claves duplicadas**           | Última gana silenciosamente  | `name: A\nname: B`                             | Una sola `name:` por mapa                      |
 
@@ -610,7 +622,7 @@ jobs: # Mapa: definición de jobs (clave = job_id)
 ## 📝 Resumen: Lo Que Has Aprendido
 
 | Tema                     | Concepto Clave                                                                                      |
-| ------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
 | **Ramas Git**            | `main` siempre deployable; `feature/*` cortas; PR obligatorio para merge                            |
 | **Pull Request**         | Gatilla CI, requiere reviews, checks obligatorios (ci.yml, security.yml, quality.yml)               |
 | **Conventional Commits** | `tipo(scope): descripción` — habilita changelog, versionado semántico, releases auto                |
@@ -618,7 +630,7 @@ jobs: # Mapa: definición de jobs (clave = job_id)
 | **YAML Escalares**       | Strings, números, booleanos, null — comillas para caracteres especiales                             |
 | **YAML Listas**          | `- item` (bloque) o `[a, b]` (inline)                                                               |
 | **YAML Mapas**           | `clave: valor` con indentación 2 espacios                                                           |
-| **YAML Multilínea**      | `                                                                                                   | `literal (preserva \n),`>` plegado (une con espacios) |
+| **YAML Multilínea**      | `\|`literal (preserva \n),`>` plegado (une con espacios)                                            |
 | **YAML Anclas**          | `&nombre` define, `*nombre` referencia, `<<: *nombre` merge                                         |
 | **Workflow YAML**        | `name`, `on`, `permissions`, `concurrency`, `jobs` con `runs-on`, `steps`, `needs`, `if`, `outputs` |
 | **Merge Strategies**     | Squash & Merge (default), Merge Commit (hotfix/release), Rebase (features cortas, lineal)           |
@@ -746,27 +758,32 @@ jobs:
 
 ### ¿Por qué no usar `git commit -m "mensaje"`?
 
-**Puedes**, pero limita a 1 línea. Para commits con cuerpo/footer (breaking changes, referencias a issues), usa `git commit` sin `-m` → se abre editor.
+**Puedes**, pero limita a 1 línea. Para commits con cuerpo/footer (breaking changes, referencias a issues), usa
+`git commit` sin `-m` → se abre editor.
 
 ### ¿Qué pasa si hago commit inválido y commitlint lo rechaza?
 
-**El commit se bloquea**. No se crea. Corregis el mensaje en el editor y guardas. Si ya cerraste editor: `git commit --amend` para reabrir.
+**El commit se bloquea**. No se crea. Corregis el mensaje en el editor y guardas. Si ya cerraste editor:
+`git commit --amend` para reabrir.
 
 ### ¿Puedo hacer rebase de una rama que ya empujé (push)?
 
-**Solo si nadie más trabaja en ella.** Rebase reescribe historial → `git push --force-with-lease` necesario. Si es rama compartida: **merge**, no rebase.
+**Solo si nadie más trabaja en ella.** Rebase reescribe historial → `git push --force-with-lease` necesario. Si es rama
+compartida: **merge**, no rebase.
 
 ### ¿Por qué el proyecto usa `feature/*` y no `feat/*`?
 
-**Convención del equipo.** `feature/` es más descriptivo. Lo importante: **consistencia**. El branch protection no fuerza prefijo, pero el equipo acordó `feature/*`, `fix/*`, `release/*`.
+**Convención del equipo.** `feature/` es más descriptivo. Lo importante: **consistencia**. El branch protection no
+fuerza prefijo, pero el equipo acordó `feature/*`, `fix/*`, `release/*`.
 
 ### ¿Qué es `fetch-depth: 0` y por qué lo veo en workflows?
 
-**Clona historial completo** (no shallow). Necesario para: `changesets`, `dorny/test-reporter`, `git log` en steps. Ver guía 02 y [`workflows-mantenimiento-guia.md#6-mantenimiento-de-actionscheckout-y-fetch-depth`](workflows-mantenimiento-guia.md#6-mantenimiento-de-actionscheckout-y-fetch-depth).
+**Clona historial completo** (no shallow). Necesario para: `changesets`, `dorny/test-reporter`, `git log` en steps. Ver guía 02 y [`workflows-mantenimiento-guia.md#6-mantenimiento-de-actionscheckout-y-fetch-depth`][guia-workflows-mantenimiento]. <!-- markdownlint-disable-line MD013 -->
 
 ### ¿Los anclas YAML (`&`/`*`) funcionan en GitHub Actions?
 
-**Sí**, YAML las soporta nativamente. Pero el proyecto prefiere `defaults:` en root del workflow + composite actions para DRY. Las anclas pueden hacer workflows harder to read.
+**Sí**, YAML las soporta nativamente. Pero el proyecto prefiere `defaults:` en root del workflow + composite actions
+para DRY. Las anclas pueden hacer workflows harder to read.
 
 ### ¿Qué es "unrelated histories" y por qué me sale al hacer pull?
 
@@ -774,14 +791,15 @@ jobs:
 
 **Qué pasa:** Git no encuentra un commit ancestral común entre tu repo local y el remoto. Ambos empezaron independientemente.
 
-```
+```text
 GitHub main:  A → B → C  (README, LICENSE, etc.)
 Local main:   X → Y → Z  (tus commits)
               ↓
          No hay conexión → unrelated histories
 ```
 
-**Causa más común:** Creaste el repo en GitHub (con commit inicial automático) Y también tenías tu repo local con sus propios commits. Ambos lados se inicializaron por separado.
+**Causa más común:** Creaste el repo en GitHub (con commit inicial automático) Y también tenías tu repo local con sus
+propios commits. Ambos lados se inicializaron por separado.
 
 **Solución inmediata:**
 
@@ -799,7 +817,8 @@ Esto fusiona las dos historias. Solo necesitas hacerlo una vez — después, `gi
 | Ya tienes repo local, quieres conectar a GitHub | Crea repo en GitHub **VACÍO** (sin README, sin .gitignore): `gh repo create <name> --private --no-git-init` |
 | Ya tienes ambos y falla                         | `git pull origin main --allow-unrelated-histories` — una sola vez                                           |
 
-> **Regla de oro:** Siempre que uno de los dos lados (local o GitHub) ya tenga commits, el otro debe empezar **vacío**. Nunca inicialices ambos independientemente.
+> **Regla de oro:** Siempre que uno de los dos lados (local o GitHub) ya tenga commits, el otro debe empezar **vacío**.
+> Nunca inicialices ambos independientemente.
 
 ### ¿Trabajé en main por equivocación? ¿Cómo lo corrijo?
 
@@ -835,14 +854,15 @@ git push -u origin feature/mi-cambio
 gh pr create --title "feat: mi cambio" --body "Descripción..."
 ```
 
-> **¿Por qué funciona?** `checkout -b` crea una rama nueva apuntando al mismo commit donde estás. Tus cambios quedan ahí. Luego `reset --hard origin/main` mueve el puntero de main de vuelta a su estado original. No pierdes nada.
+> **¿Por qué funciona?** `checkout -b` crea una rama nueva apuntando al mismo commit donde estás. Tus cambios quedan
+> ahí. Luego `reset --hard origin/main` mueve el puntero de main de vuelta a su estado original. No pierdes nada.
 
 ---
 
 ## 📖 Glosario Git + YAML (Fundamentos)
 
 | Término                  | Definición                                                         |
-| ------------------------ | ------------------------------------------------------------------ | ------------------------------------------- |
+| ------------------------ | ------------------------------------------------------------------ |
 | **HEAD**                 | Puntero al commit actual (donde estás parado)                      |
 | **Branch**               | Línea independiente de desarrollo (puntero móvil a commit)         |
 | **Merge**                | Unir dos historiales (crea merge commit o fast-forward)            |
@@ -861,7 +881,7 @@ gh pr create --title "feat: mi cambio" --body "Descripción..."
 | **Escalar**              | Valor simple: string, number, boolean, null                        |
 | **Lista**                | Secuencia ordenada: `- item` o `[a, b]`                            |
 | **Mapa**                 | Pares clave-valor anidados (objeto/dict)                           |
-| \*\*Multilínea `         | `\*\*                                                              | Literal: preserva \n exactos (para scripts) |
+| \*\*Multilínea `\|`\*\*  | Literal: preserva \n exactos (para scripts)                        |
 | **Multilínea `>`**       | Plegado: une líneas con espacio (para texto largo)                 |
 | **Ancla `&`**            | Marca un nodo para reutilizar                                      |
 | **Alias `*`**            | Referencia a ancla definida                                        |
@@ -891,7 +911,9 @@ Marca cada afirmación que puedas sostener con confianza:
 
 ## ➡️ Siguiente Guía
 
-▶️ **[`02-github-actions-base.md`](02-github-actions-base.md)** — Anatomía completa de un workflow: jobs, steps, triggers (`push`, `pull_request`, `workflow_dispatch`, `cron`), runners (`ubuntu-latest` vs self-hosted), expresiones `${{ }}` y contextos (`github`, `secrets`, `vars`, `env`, `needs`), outputs de job vs step.
+▶️ **[`02-github-actions-base.md`](02-github-actions-base.md)** — Anatomía completa de un workflow: jobs, steps,
+triggers (`push`, `pull_request`, `workflow_dispatch`, `cron`), runners (`ubuntu-latest` vs self-hosted), expresiones
+`${{ }}` y contextos (`github`, `secrets`, `vars`, `env`, `needs`), outputs de job vs step.
 
 ---
 
@@ -908,3 +930,5 @@ Marca cada afirmación que puedas sostener con confianza:
 ---
 
 _Parte del cambio OpenSpec `learning-cicd-fundamentos` — Nivel Fundamentos, Guía 01 de 5_
+
+[guia-workflows-mantenimiento]: workflows-mantenimiento-guia.md#6-mantenimiento-de-actionscheckout-y-fetch-depth

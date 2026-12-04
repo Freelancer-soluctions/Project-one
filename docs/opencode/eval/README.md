@@ -11,7 +11,7 @@ hooks, or workflows. It only adds documentation and one recording script.
 
 ## Layout
 
-```
+```text
 docs/opencode/eval/
 ├── README.md                     # this file — run, score, record, compare
 ├── rubric.md                     # 0-3 per artifact class (spec / code / commit)
@@ -55,7 +55,7 @@ gitignored.
 Save evidence as you go — copy the spec artifact, the diff, test/lint output and
 commit metadata:
 
-```
+```text
 docs/opencode/eval/runs/TASK-01/run-a/
 ├── transcript.txt        # session log / orchestration order (for IR-04)
 ├── artifacts/            # spec delta, diff, test+lint output, commit metadata

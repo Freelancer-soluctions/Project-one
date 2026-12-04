@@ -2,7 +2,9 @@
 
 > **Guía 18 — Enterprise CI/CD** | Anterior: [17-changesets-release-yml.md](./17-changesets-release-yml.md)
 >
-> Trunk-Based Development es el modelo de branching que mantiene `main` siempre deployable. Esta guía cubre desde conceptos básicos hasta patrones enterprise, integrado con el stack de Project-one (commit signing, commitlint, DCO, PR Title Lint, CODEOWNERS, squash merge).
+> Trunk-Based Development es el modelo de branching que mantiene `main` siempre deployable. Esta guía cubre desde
+> conceptos básicos hasta patrones enterprise, integrado con el stack de Project-one (commit signing, commitlint, DCO,
+> PR Title Lint, CODEOWNERS, squash merge).
 
 ---
 
@@ -34,9 +36,11 @@
 
 ## 🏗️ ¿Qué es Trunk-Based Development?
 
-TBD es un modelo donde todos los desarrolladores colaboran en una sola rama llamada `trunk` (renombrada `main` en 2020). La regla definitoria: resistir la presión de crear branches de desarrollo de larga duración usando técnicas documentadas (feature flags, branch-by-abstraction).
+TBD es un modelo donde todos los desarrolladores colaboran en una sola rama llamada `trunk` (renombrada `main` en 2020).
+La regla definitoria: resistir la presión de crear branches de desarrollo de larga duración usando técnicas documentadas
+(feature flags, branch-by-abstraction).
 
-```
+```text
 main (trunk) ─────●────●────●────●────●────●────●────
                    ↑    ↑    ↑    ↑    ↑    ↑    ↑
                   A    B    C    D    E    F    G   ← features cortas
@@ -52,7 +56,7 @@ main (trunk) ─────●────●────●────●─�
 
 ### Evolución Histórica
 
-```
+```text
 Antes de Git     →  Gitflow (2010)     →  GitHub Flow     →  TBD
 (branches largas)  (5 branches)         (main + branches)  (main + branches cortas)
                    Mobile/versionado    Web apps/SaaS      CI/CD maduro
@@ -84,7 +88,7 @@ Antes de Git     →  Gitflow (2010)     →  GitHub Flow     →  TBD
 
 ### El ciclo de vida de una branch
 
-```
+```text
 1. CREAR    → git checkout main && git pull --ff-only
                 git checkout -b feat/mi-feature
                 (por qué: partes siempre desde un main actualizado)
@@ -116,7 +120,7 @@ Antes de Git     →  Gitflow (2010)     →  GitHub Flow     →  TBD
 
 ### Naming conventions
 
-```
+```text
 feat/      → nueva funcionalidad
 fix/       → bug fix
 docs/      → documentación
@@ -134,7 +138,7 @@ Los prefijos son los **mismos** que Conventional Commits — alineados con commi
 
 ### Una branch = Un feature = Un PR = N commits
 
-```
+```text
 feat/ci-governance (branch)
 ├── commit 1: feat(ci): add PR Title Lint job
 ├── commit 2: fix(ci): fix YAML formatting
@@ -200,7 +204,7 @@ squash_merge_commit_message: COMMIT_MESSAGES # preserva Signed-off-by trailers
 
 ### El problema de reusar branches con squash merge
 
-```
+```text
 PR1: feat/ci-governance → squash merge a main
   └─ main tiene: A → B → C → S1 (squash, SHA nuevo)
 
@@ -210,9 +214,11 @@ PR2: reusas la misma branch
   └─ PR muestra commits viejos como "nuevos" ← TU PROBLEMA ACTUAL
 ```
 
-**Causa raíz**: squash merge crea un SHA nuevo. Los originales nunca llegaron a main. Reintroducir la branch = reintroducir commits viejos.
+**Causa raíz**: squash merge crea un SHA nuevo. Los originales nunca llegaron a main. Reintroducir la branch =
+reintroducir commits viejos.
 
-**Solución**: borrar la rama y recrearla desde main (nunca rebasear una rama ya mergeada). Por qué: los guardrails impiden reescribir historia; squash + recrear es más simple y seguro.
+**Solución**: borrar la rama y recrearla desde main (nunca rebasear una rama ya mergeada). Por qué: los guardrails
+impiden reescribir historia; squash + recrear es más simple y seguro.
 
 ---
 
@@ -220,7 +226,7 @@ PR2: reusas la misma branch
 
 ### Flujo completo: branch → merge
 
-```
+```text
 1. CREAR BRANCH
     git checkout main && git pull --ff-only
     git checkout -b feat/nuevo-feature
@@ -283,7 +289,7 @@ PR2: reusas la misma branch
 
 ### La cadena de validación
 
-```
+```text
 Commit local          PR                    Merge
 ─────────────────     ─────────────────     ─────────────────
 -S (signing)     →    Verify Commit Signatures →  GitHub firma squash (required ✅)
@@ -301,7 +307,7 @@ commitlint       →    Commit Lint + PR Title Lint →  squash title = PR title
 
 ### CI pipeline y TBD
 
-```
+```text
 PR abierto → CI corre en pull_request trigger
   ├── CI_MINIMAL=true: SOLO governance (4 checks) + advisory (dependency-review, SAST, zombie-guard) + lints path-scoped si el path cambió
   ├── unit tests y build NO corren (jobs `if: false`, diseño incremental intencional, no bugs)
@@ -317,13 +323,16 @@ Merge blocked hasta: required checks + reviews pasen
 
 ### CI_MINIMAL pattern
 
-Un subset rápido y required que da feedback rápido. Por qué: hoy CI_MINIMAL=true desactiva los tests pesados a propósito (incremental); el día que se justifique el costo se activan con CI_MINIMAL=false. Esencial para TBD porque mantiene el lifetime de branches corto.
+Un subset rápido y required que da feedback rápido. Por qué: hoy CI_MINIMAL=true desactiva los tests pesados a propósito
+(incremental); el día que se justifique el costo se activan con CI_MINIMAL=false. Esencial para TBD porque mantiene el
+lifetime de branches corto.
 
 ### Required checks como gate de merge
 
-> ⚠️ Los 4 nombres son EXACTOS — renombrar un job en ci.yml rompe el vínculo con el ruleset (lo aprendimos: los checks se vinculan por nombre).
+> ⚠️ Los 4 nombres son EXACTOS — renombrar un job en ci.yml rompe el vínculo con el ruleset (lo aprendimos: los checks
+> se vinculan por nombre).
 
-```
+```text
 Merge permitido solo cuando (4 checks required + reviews):
   ✅ Verify Commit Signatures = success
   ✅ Commit Lint (Conventional Commits) = success
@@ -344,12 +353,17 @@ Ruleset 21227644 "Pre-Merge Governance Gate" (enforcement sobre ~main):
 
 - `deletion` → nadie puede borrar la rama `main`. Por qué: main siempre existe.
 - `non_fast_forward` → bloquea el force-push a main. Por qué: nadie reescribe historia.
-- `required_signatures` → commits firmados y verificados (no basta firmar, GitHub debe verificarlo). Por qué: prueba quién hizo cada commit.
-- `required_status_checks` → solo los 4 checks EXACTOS (ver lista arriba); renombrar un job rompe el vínculo. Por qué: el ruleset ata por nombre.
-- `pull_request` → revisión obligatoria: ≥1 aprobación + CODEOWNERS + last-push approval + threads resueltos. Por qué: ningún cambio entra sin ojos.
-- `required_linear_history` → historia lineal; en la práctica squash (merge commit bloqueado, rebase-merge rompe firma). Por qué: historia simple de leer.
+- `required_signatures` → commits firmados y verificados (no basta firmar, GitHub debe verificarlo). Por qué: prueba
+  quién hizo cada commit.
+- `required_status_checks` → solo los 4 checks EXACTOS (ver lista arriba); renombrar un job rompe el vínculo. Por qué:
+  el ruleset ata por nombre.
+- `pull_request` → revisión obligatoria: ≥1 aprobación + CODEOWNERS + last-push approval + threads resueltos. Por qué:
+  ningún cambio entra sin ojos.
+- `required_linear_history` → historia lineal; en la práctica squash (merge commit bloqueado, rebase-merge rompe firma).
+  Por qué: historia simple de leer.
 
-`bypass_actors` vacío + `current_user_can_bypass: never` → nadie se salta las reglas, ni admins. Por qué: las reglas son para todos.
+`bypass_actors` vacío + `current_user_can_bypass: never` → nadie se salta las reglas, ni admins. Por qué: las reglas son
+para todos.
 
 ---
 
@@ -359,12 +373,14 @@ Ruleset 21227644 "Pre-Merge Governance Gate" (enforcement sobre ~main):
 
 **Problema**: commits viejos reaparecen en el PR. Por qué: squash crea un SHA nuevo; los originales nunca llegaron a main.
 
-```
+```text
 PR1: feat/x → squash merge → main tiene SHA nuevo
 PR2: reusas feat/x → commits viejos muestran como "nuevos"
 ```
 
-**Nos pasó en serio**: reusamos la rama `ci/prebuild-stages` después de su squash merge y el PR mostró 330 commits viejos como "nuevos" (divergencia total). Fix real: borramos la rama muerta, creamos una rama nueva `ci/post-merge-fixes` desde main y re-aplicamos los fixes como commits frescos.
+**Nos pasó en serio**: reusamos la rama `ci/prebuild-stages` después de su squash merge y el PR mostró 330 commits
+viejos como "nuevos" (divergencia total). Fix real: borramos la rama muerta, creamos una rama nueva
+`ci/post-merge-fixes` desde main y re-aplicamos los fixes como commits frescos.
 
 **Solución** (única segura en este repo):
 
@@ -381,7 +397,8 @@ git checkout -b feat/x
 
 ### 2. Olvidar borrar la rama tras el merge
 
-**Síntoma**: la rama sigue viva en GitHub y en local; semanas después alguien la reusa y el PR se llena de commits viejos. Por qué: `delete_branch_on_merge=false` hoy, el borrado es manual.
+**Síntoma**: la rama sigue viva en GitHub y en local; semanas después alguien la reusa y el PR se llena de commits
+viejos. Por qué: `delete_branch_on_merge=false` hoy, el borrado es manual.
 
 **Fix** (borrar ya):
 
@@ -442,15 +459,19 @@ Por qué así: los guardrails prohíben reescribir historia; el merge hacia adel
 
 ## 🏢 Cuando el equipo crezca
 
-Somos monorepo (`apps/client`, `apps/server`) con 1 dev hoy — estos patrones aplican cuando seamos más. Por qué cada uno en 1 línea:
+Somos monorepo (`apps/client`, `apps/server`) con 1 dev hoy — estos patrones aplican cuando seamos más. Por qué cada uno
+en 1 línea:
 
 - **Feature flags**: esconden trabajo incompleto en main sin ramas largas. Por qué: deploy y release van separados.
 - **DORA metrics**: medir frecuencia de deploy, lead time, tasa de fallos y MTTR. Por qué: lo que se mide, mejora.
-- **Merge queues futuras**: cola automática que mergea PRs en orden cuando haya muchos al día. Por qué: evita colisiones sin esfuerzo manual.
+- **Merge queues futuras**: cola automática que mergea PRs en orden cuando haya muchos al día. Por qué: evita colisiones
+  sin esfuerzo manual.
 
-Rollback con squash (simple): kill-switch del flag (instantáneo), o `git revert <sha>` (limpio porque squash = 1 commit), o fix-forward con un PR nuevo.
+Rollback con squash (simple): kill-switch del flag (instantáneo), o `git revert <sha>` (limpio porque squash = 1
+commit), o fix-forward con un PR nuevo.
 
-Nuestra protección real (ruleset 21227644): 4 checks required (`Verify Commit Signatures`, `Commit Lint`, `PR Title Lint`, `DCO`) + 1 approval + CODEOWNERS review + historia lineal + sin force-push a main.
+Nuestra protección real (ruleset 21227644): 4 checks required (`Verify Commit Signatures`, `Commit Lint`,
+`PR Title Lint`, `DCO`) + 1 approval + CODEOWNERS review + historia lineal + sin force-push a main.
 
 ---
 
@@ -531,7 +552,7 @@ git revert <sha>    # revierte el feature completo en 1 commit
 
 ## 📊 Resumen Visual
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                    TRUNK-BASED DEVELOPMENT                    │
 │                                                               │
@@ -571,22 +592,23 @@ git revert <sha>    # revierte el feature completo en 1 commit
 
 ## 📚 Referencias
 
-| Recurso                      | URL                                                                                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| trunkbaseddevelopment.com    | https://trunkbaseddevelopment.com/                                                                                                                       |
-| Short-lived feature branches | https://trunkbaseddevelopment.com/short-lived-feature-branches/                                                                                          |
-| Monorepos TBD                | https://trunkbaseddevelopment.com/monorepos/                                                                                                             |
-| GitHub merge methods         | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github |
-| GitHub squash options (2022) | https://github.blog/changelog/2022-08-23-new-options-for-controlling-the-default-commit-message-when-merging-a-pull-request/                             |
-| GitHub Rulesets              | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets                              |
-| OpenFeature                  | https://openfeature.dev/                                                                                                                                 |
-| Unleash TBD guide            | https://docs.getunleash.io/guides/trunk-based-development                                                                                                |
-| DORA research                | https://cloud.google.com/blog/products/devops-sre/accelerate-state-of-devops-report                                                                      |
+| Recurso                      | URL                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| trunkbaseddevelopment.com    | <https://trunkbaseddevelopment.com/>                                                                                                                       |
+| Short-lived feature branches | <https://trunkbaseddevelopment.com/short-lived-feature-branches/>                                                                                          |
+| Monorepos TBD                | <https://trunkbaseddevelopment.com/monorepos/>                                                                                                             |
+| GitHub merge methods         | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github> |
+| GitHub squash options (2022) | <https://github.blog/changelog/2022-08-23-new-options-for-controlling-the-default-commit-message-when-merging-a-pull-request/>                             |
+| GitHub Rulesets              | <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets>                              |
+| OpenFeature                  | <https://openfeature.dev/>                                                                                                                                 |
+| Unleash TBD guide            | <https://docs.getunleash.io/guides/trunk-based-development>                                                                                                |
+| DORA research                | <https://cloud.google.com/blog/products/devops-sre/accelerate-state-of-devops-report>                                                                      |
 
 ---
 
 ## ➡️ Siguiente
 
-> **Has completado la guía de Trunk-Based Development** — el modelo de branching que mantiene main siempre deployable, con integración frecuente y merge strategy optimizada para enterprise.
-
+> **Has completado la guía de Trunk-Based Development** — el modelo de branching que mantiene main siempre deployable,
+> con integración frecuente y merge strategy optimizada para enterprise.
+>
 > **Índice**: [README Avanzado](./avanzado-README.md) · **Anterior**: [17-changesets-release-yml.md](./17-changesets-release-yml.md)

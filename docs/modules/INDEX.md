@@ -1,6 +1,7 @@
 # Modules Index
 
-Índice de módulos del sistema. Cada documento consolida frontend (React) y backend (Express) en un único SDD (Software Design Description) siguiendo estándares arc42 / C4 Model / IEEE 1016.
+Índice de módulos del sistema. Cada documento consolida frontend (React) y backend (Express) en un único SDD (Software
+Design Description) siguiendo estándares arc42 / C4 Model / IEEE 1016.
 
 > 26 módulos documentados. Última actualización: 2026-06-11.
 

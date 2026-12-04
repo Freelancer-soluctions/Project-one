@@ -226,7 +226,8 @@ EN/ES (`locale/*.json`, i18next); shadcn/ui + Tailwind + DataTable; socketServic
 
 ### 3.5 Docs, UX y proceso
 
-- **Docs:** 100+ archivos (`docs/architecture/rbac-system.md`, `docs/ci-cd/aws-deploy-architecture.md` , `docs/ci-cd/ci-cd-pipeline-empresarial.md` ,
+- **Docs:** 100+ archivos (`docs/architecture/rbac-system.md`, `docs/ci-cd/aws-deploy-architecture.md` ,
+  `docs/ci-cd/ci-cd-pipeline-empresarial.md` ,
   `docs/quality/testing-architecture.md` , `security/` , 1 ADR, 24 guías de learning, **35 guías de módulo** ).
 - **README desalineado:** badge Node 18 vs `engines >=22.11` ; claim "RBAC + ABAC" sin código ABAC; "45+ permisos" vs
   seed hasta 82; "FIFO/LIFO" sin evidencia.

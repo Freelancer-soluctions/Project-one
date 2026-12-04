@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **Stock** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/stock/`) como el frontend (`apps/client/src/modules/stock/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -58,7 +59,9 @@
 
 ### 2.1 Propósito
 
-El módulo **Stock** gestiona el inventario de productos en almacenes. Proporciona control de existencias por producto/almacén/lote, alertas de stock bajo y vencido, y seguimiento de auditoría (createdBy/updatedBy). Cada registro de stock representa una combinación única de producto, almacén, lote y fecha de vencimiento.
+El módulo **Stock** gestiona el inventario de productos en almacenes. Proporciona control de existencias por
+producto/almacén/lote, alertas de stock bajo y vencido, y seguimiento de auditoría (createdBy/updatedBy). Cada registro
+de stock representa una combinación única de producto, almacén, lote y fecha de vencimiento.
 
 Funcionalidades principales:
 
@@ -99,7 +102,9 @@ Funcionalidades principales:
 
 ### 3.3 Contexto de Negocio
 
-El módulo Stock es el núcleo del sistema de inventario. Cada producto puede tener múltiples registros de stock en diferentes almacenes, con diferentes lotes y fechas de vencimiento. La constraint única `@@unique([productId, warehouseId, lot, expirationDate])` garantiza que no haya duplicados exactos.
+El módulo Stock es el núcleo del sistema de inventario. Cada producto puede tener múltiples registros de stock en
+diferentes almacenes, con diferentes lotes y fechas de vencimiento. La constraint única
+`@@unique([productId, warehouseId, lot, expirationDate])` garantiza que no haya duplicados exactos.
 
 ### 3.4 Límites del Módulo
 
@@ -156,7 +161,7 @@ El módulo Stock es el núcleo del sistema de inventario. Cada producto puede te
 
 ### 6.1 C4 Nivel 1 (Contexto)
 
-```
+```text
 [Usuario Autenticado] --> [Stock Module API /api/v1/stock]
     |
     |--> [GET /] con filtros → PostgreSQL (raw SQL con JOINs)
@@ -169,7 +174,7 @@ El módulo Stock es el núcleo del sistema de inventario. Cada producto puede te
 
 ### 6.2 C4 Nivel 2 (Contenedores — Server)
 
-```
+```text
 [Routes] --> [Controller] --> [Service] --> [DAO]
                                               |
                                               v
@@ -181,7 +186,7 @@ El módulo Stock es el núcleo del sistema de inventario. Cada producto puede te
 
 ### 6.3 C4 Nivel 2 (Contenedores — Client)
 
-```
+```text
 [Stock.jsx (Page)]
     |
     |--> [StockFiltersForm] → react-hook-form → dispatches filters
@@ -201,7 +206,7 @@ El módulo Stock es el núcleo del sistema de inventario. Cada producto puede te
 
 ### 7.1 Estructura de Archivos
 
-```
+```text
 apps/server/src/modules/stock/
 ├── routes.js              # Definición de rutas + middleware + OpenAPI docs
 ├── controller.js          # Handlers HTTP (6 funciones exportadas)
@@ -224,7 +229,8 @@ apps/server/src/modules/stock/
 | PATCH  | `/:id`    | `checkRoleAuthOrPermisssion(canEditStock)`, `validatePathParam`, `validateSchema(stockUpdateSchema)` | `patchStockById`      | canEditStock   |
 | DELETE | `/:id`    | `checkRoleAuthOrPermisssion(canDeleteStock)`, `validatePathParam`                                    | `deleteStockById`     | canDeleteStock |
 
-**⚠️ Bug R-001:** Dos handlers GET en la misma ruta `/` — Express solo ejecuta el primero registrado (`getAllStock`). El segundo (`getStockByProductId`) es inalcanzable. Ver §18.
+**⚠️ Bug R-001:** Dos handlers GET en la misma ruta `/` — Express solo ejecuta el primero registrado (`getAllStock`). El
+segundo (`getStockByProductId`) es inalcanzable. Ver §18.
 
 **Roles permitidos** para todos los endpoints: ADMIN, MANAGER, USER.
 
@@ -303,7 +309,8 @@ LIMIT ${take} OFFSET ${skip}
 - `stocksExpirated`: filtra `expirationDate < CURRENT_DATE` si true (incluye NULLs — ⚠️ ver bug R-003)
 - `stocksLow`: filtra `quantity < minimum` si true
 
-**⚠️ Bug R-002:** Sin paginación — `getAllStock` no tiene query COUNT separado para `total`, por lo que la respuesta no incluye metadatos de paginación. Ver §18.
+**⚠️ Bug R-002:** Sin paginación — `getAllStock` no tiene query COUNT separado para `total`, por lo que la respuesta no
+incluye metadatos de paginación. Ver §18.
 
 **⚠️ Bug R-003:** Filtro `stocksExpirated` incluye registros con `expirationDate IS NULL` cuando es TRUE. Ver §18.
 
@@ -313,7 +320,8 @@ LIMIT ${take} OFFSET ${skip}
 prisma.stock.findUnique({ where: { productId: id } });
 ```
 
-Nota: `productId` no es unique en el modelo stock (solo en la constraint compuesta). `findUnique` con un campo no-único lanza error Prisma si hay múltiples registros para el mismo producto. **⚠️ Bug R-004.**
+Nota: `productId` no es unique en el modelo stock (solo en la constraint compuesta). `findUnique` con un campo no-único
+lanza error Prisma si hay múltiples registros para el mismo producto. **⚠️ Bug R-004.**
 
 #### `getStockAlerts` — Raw SQL con COUNT
 
@@ -359,7 +367,7 @@ Eliminación directa por `where` conditions.
 
 ### 8.1 Estructura de Archivos
 
-```
+```text
 apps/client/src/modules/stock/
 ├── api/
 │   └── stockAPI.js                    # RTK Query (6 endpoints)
@@ -403,10 +411,13 @@ const stockApi = createApi({
 Página funcional con ciclo de vida reactivo:
 
 - **Hooks RTK Query**: `useLazyGetAllStockQuery`, `useUpdateStockByIdMutation`, `useCreateStockMutation`, `useDeleteStockByIdMutation`
-- **Hooks de datos auxiliares**: `useGetAllProductsFiltersQuery` (products module), `useGetAllWarehousesFiltersQuery` (warehouse module)
-- **Estados locales**: `selectedRow`, `openDialog`, `openAlertDialog`, `alertProps`, `actionDialog`, `pagination` (pageIndex/pageSize), `filters`
+- **Hooks de datos auxiliares**: `useGetAllProductsFiltersQuery` (products module), `useGetAllWarehousesFiltersQuery`
+  (warehouse module)
+- **Estados locales**: `selectedRow`, `openDialog`, `openAlertDialog`, `alertProps`, `actionDialog`, `pagination`
+  (pageIndex/pageSize), `filters`
 - **useEffect 1**: Carga inicial si `location.state?.filter` presente (navegación desde otro módulo)
-- **useEffect 2**: Dispara `getAllStock` con paginación + filtros en cada cambio de `pagination` o `filters` (fuente única de verdad)
+- **useEffect 2**: Dispara `getAllStock` con paginación + filtros en cada cambio de `pagination` o `filters` (fuente
+  única de verdad)
 - **handleSubmitFilters**: Resetea pageIndex a 0 y actualiza filters
 - **handleSubmit**: Decide entre create o update según presencia de `result.id`, muestra AlertDialog en éxito
 - **handleDelete**: Confirmación en dos pasos (AlertDialog de confirmación → delete → AlertDialog de éxito)
@@ -472,7 +483,7 @@ Dialog de creación/actualización con `react-hook-form` + `zodResolver(StockSch
 
 ### 9.1 Flujo: Listar Stock con Filtros
 
-```
+```text
 [Usuario] → [Stock.jsx useEffect]
   → useLazyGetAllStockQuery({ page, limit, productId, warehouseId, lot, unitMeasure, ... })
   → GET /api/v1/stock?page=1&limit=20&productId=5&...
@@ -488,7 +499,7 @@ Dialog de creación/actualización con `react-hook-form` + `zodResolver(StockSch
 
 ### 9.2 Flujo: Crear Stock
 
-```
+```text
 [Usuario] → [StockDialog] → react-hook-form → Zod validation
   → handleSubmit(data) → createStock(data).unwrap()
   → POST /api/v1/stock
@@ -501,7 +512,7 @@ Dialog de creación/actualización con `react-hook-form` + `zodResolver(StockSch
 
 ### 9.3 Flujo: Alertas de Stock
 
-```
+```text
 [Stock.jsx] (no usa directamente getStockAlerts — hook exportado pero sin uso en página actual)
   → useGetStockAlertsQuery()
   → GET /api/v1/stock/alerts
@@ -565,7 +576,7 @@ enum unitMeasureStock {
 
 ### 10.2 Diagrama ER
 
-```
+```text
 ┌─────────────────────────┐
 │         stock           │
 ├─────────────────────────┤
@@ -802,16 +813,16 @@ Mismos campos que create, todos `.optional()`, más `.min(1)` para evitar PATCH 
 
 **`StockSchema`** — validación completa con transform string→number:
 
-| Campo          | Tipo            | Reglas                                                                              |
-| -------------- | --------------- | ----------------------------------------------------------------------------------- | --- | ------------------------ |
-| quantity       | string → number | `min(1)`, transform a int, `int()`, `min(0)`                                        |
-| minimum        | string → number | `min(1)`, transform a int, `int()`, `min(0)`                                        |
-| maximum        | string → number | `min(1)`, transform a int, `int()`, `min(0)`                                        |
-| lot            | string          | `.max(50).optional().nullable()`                                                    |
-| unitMeasure    | string          | `.min(1)`, `.refine(val => ['PIECES','KILOGRAMS','LITERS','METERS'].includes(val))` |
-| expirationDate | date            | `.date().nullable().optional().refine(date => !date                                 |     | !isNaN(date.getTime()))` |
-| productId      | string → number | `.min(1)`, transform a Number                                                       |
-| warehouseId    | string → number | `.min(1)`, transform a Number                                                       |
+| Campo          | Tipo            | Reglas                                                                                                                 |
+| -------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| quantity       | string → number | `min(1)`, transform a int, `int()`, `min(0)`                                                                           |
+| minimum        | string → number | `min(1)`, transform a int, `int()`, `min(0)`                                                                           |
+| maximum        | string → number | `min(1)`, transform a int, `int()`, `min(0)`                                                                           |
+| lot            | string          | `.max(50).optional().nullable()`                                                                                       |
+| unitMeasure    | string          | `.min(1)`, `.refine(val => ['PIECES','KILOGRAMS','LITERS','METERS'].includes(val))`                                    |
+| expirationDate | date            | `.date().nullable().optional().refine(date => !date                                 \|     \| !isNaN(date.getTime()))` |
+| productId      | string → number | `.min(1)`, transform a Number                                                                                          |
+| warehouseId    | string → number | `.min(1)`, transform a Number                                                                                          |
 
 **Refinements entre campos:**
 
@@ -820,7 +831,8 @@ Mismos campos que create, todos `.optional()`, más `.min(1)` para evitar PATCH 
 
 **`passthrough()`:** Permite campos adicionales no definidos en el schema.
 
-**⚠️ Bug R-006:** `maximum` es opcional en el schema y BD pero requerido en Zod con `min(1)`. Si maximum es null (permitido en BD), Zod falla.
+**⚠️ Bug R-006:** `maximum` es opcional en el schema y BD pero requerido en Zod con `min(1)`. Si maximum es null
+(permitido en BD), Zod falla.
 
 ### 12.3 Field Limits
 
@@ -850,7 +862,8 @@ Mismos campos que create, todos `.optional()`, más `.min(1)` para evitar PATCH 
 | Editar stock   | `canEditStock`   | ADMIN, MANAGER, USER |
 | Eliminar stock | `canDeleteStock` | ADMIN, MANAGER, USER |
 
-**Nota:** A diferencia de otros módulos (Products), aquí USER tiene permisos completos CRUD. Esto podría ser riesgoso si la intención era restringir eliminación a ADMIN/MANAGER.
+**Nota:** A diferencia de otros módulos (Products), aquí USER tiene permisos completos CRUD. Esto podría ser riesgoso si
+la intención era restringir eliminación a ADMIN/MANAGER.
 
 ### 13.3 Validación de Parámetros
 
@@ -860,11 +873,11 @@ Mismos campos que create, todos `.optional()`, más `.min(1)` para evitar PATCH 
 
 ### 13.4 OWASP Consideraciones
 
-| Riesgo          | Mitigación                                                                                                                         |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --- | ------------------------------------------------------------------------------------------------- |
-| SQL Injection   | Uso de `Prisma.sql` tagged templates (parametriza automáticamente). Sin embargo, `ILIKE ${'%' + (lot                               |     | '') + '%'}` usa interpolación directa — ⚠️ riesgo potencial si Prisma no sanitiza en ese contexto |
-| IDOR            | No hay verificación de propiedad del registro — cualquier usuario autenticado puede modificar/eliminar cualquier registro de stock |
-| Mass Assignment | `validateSchema` con Joi evita campos extra. Zod usa `.passthrough()` que permite campos extra aunque no los procesa               |
+| Riesgo          | Mitigación                                                                                                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQL Injection   | Uso de `Prisma.sql` tagged templates (parametriza automáticamente). Sin embargo, `ILIKE ${'%' + (lot                               \|     \| '') + '%'}` usa interpolación directa — ⚠️ riesgo potencial si Prisma no sanitiza en ese contexto |
+| IDOR            | No hay verificación de propiedad del registro — cualquier usuario autenticado puede modificar/eliminar cualquier registro de stock                                                                                                             |
+| Mass Assignment | `validateSchema` con Joi evita campos extra. Zod usa `.passthrough()` que permite campos extra aunque no los procesa                                                                                                                           |
 
 ---
 
@@ -874,7 +887,8 @@ Mismos campos que create, todos `.optional()`, más `.min(1)` para evitar PATCH 
 
 - Controller: `handleCatchErrorAsync` async wrapper — captura errores y responde con formato estándar de error
 - Errores de validación Joi: manejados por middleware `validateSchema` / `validateQueryParams` / `validatePathParam`
-- Errores de Prisma: NO hay manejo específico — errores como `P2025` (not found) o `P2002` (unique constraint) se propagan como 500
+- Errores de Prisma: NO hay manejo específico — errores como `P2025` (not found) o `P2002` (unique constraint) se
+  propagan como 500
 
 ### 14.2 Formatos de Error
 
@@ -908,7 +922,8 @@ Mismos campos que create, todos `.optional()`, más `.min(1)` para evitar PATCH 
 }
 ```
 
-**⚠️ Bug R-007:** Sin manejo de Prisma `P2002` (unique constraint violation) — el error `unique_stock_entry` devuelve 500 en lugar de 409 Conflict.
+**⚠️ Bug R-007:** Sin manejo de Prisma `P2002` (unique constraint violation) — el error `unique_stock_entry` devuelve
+500 en lugar de 409 Conflict.
 
 **⚠️ Bug R-008:** Sin manejo de Prisma `P2025` (record not found) en update/delete — devuelve 500 en lugar de 404.
 
@@ -921,7 +936,8 @@ Mismos campos que create, todos `.optional()`, más `.min(1)` para evitar PATCH 
 - Server: `getSafePagination({ page, limit })` → `{ take, skip }`
 - Client: Estado `pagination` con `pageIndex` (0-based) y `pageSize` (default 20)
 - Conversión: `page = pageIndex + 1` al enviar al backend
-- **⚠️ Sin COUNT total** — la respuesta raw SQL no incluye metadatos de paginación (total de registros). La paginación client-side usa `dataStock.data.total` que no es poblado.
+- **⚠️ Sin COUNT total** — la respuesta raw SQL no incluye metadatos de paginación (total de registros). La paginación
+  client-side usa `dataStock.data.total` que no es poblado.
 
 ### 15.2 i18n
 

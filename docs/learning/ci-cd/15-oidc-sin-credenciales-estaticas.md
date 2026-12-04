@@ -1,14 +1,20 @@
 # Guía 15 — OIDC: despliegues sin credenciales estáticas
 
-> **Nivel**: Avanzado · **Guía 15 de 7** · **Tema**: OpenID Connect (OIDC) para autenticar GitHub Actions contra AWS sin access keys
+> **Nivel**: Avanzado · **Guía 15 de 7** · **Tema**: OpenID Connect (OIDC) para autenticar GitHub Actions contra AWS sin
+> access keys
 
-Esta guía explica cómo el proyecto elimina las **credenciales estáticas de larga duración** (access keys de IAM user) en el pipeline de deploy, sustituyéndolas por **credenciales temporales emitidas por AWS STS** a través de **OpenID Connect (OIDC)**. Verás el flujo completo del JWT, el modelo de trust policy, la política de mínimo privilegio y las limitaciones de Floci para emular este flujo.
+Esta guía explica cómo el proyecto elimina las **credenciales estáticas de larga duración** (access keys de IAM user) en
+el pipeline de deploy, sustituyéndolas por **credenciales temporales emitidas por AWS STS** a través de **OpenID Connect
+(OIDC)**. Verás el flujo completo del JWT, el modelo de trust policy, la política de mínimo privilegio y las
+limitaciones de Floci para emular este flujo.
 
 ## 🎯 Objetivos de aprendizaje
 
 - [ ] Explicar por qué OIDC reemplaza a las access keys de larga duración (rotación, blast radius, auditoría).
-- [ ] Describir el flujo completo: GitHub firma un JWT → trust policy IAM verifica → STS assume-role-with-web-identity → credenciales temporales.
-- [ ] Explicar el modelo OIDC preciso: trust policy `StringLike` con `repo:owner/repo:*` + `aud: sts.amazonaws.com` + filtro de environment en GitHub Environments.
+- [ ] Describir el flujo completo: GitHub firma un JWT → trust policy IAM verifica → STS assume-role-with-web-identity →
+      credenciales temporales.
+- [ ] Explicar el modelo OIDC preciso: trust policy `StringLike` con `repo:owner/repo:*` + `aud: sts.amazonaws.com` +
+      filtro de environment en GitHub Environments.
 - [ ] Identificar la inconsistencia `:ref:refs/heads/main` (documentado) vs `repo:*` (HCL real) como lección de verificación.
 - [ ] Explicar la política de mínimo privilegio (ECR push/pull, ECS update/describe solo en clusters del proyecto).
 - [ ] Comparar IAM role (temporal, scoped) vs IAM user (estático) y por qué OIDC elimina users para CI.
@@ -26,7 +32,8 @@ Esta guía explica cómo el proyecto elimina las **credenciales estáticas de la
 
 ### 1.1 El modelo clásico (y sus dolores)
 
-Históricamente, un pipeline de CI/CD que desplegaba a AWS guardaba un par de **access keys de un IAM user** en los secrets del repositorio:
+Históricamente, un pipeline de CI/CD que desplegaba a AWS guardaba un par de **access keys de un IAM user** en los
+secrets del repositorio:
 
 ```yaml
 # .github/workflows/deploy.yml (modelo clásico — NO es el del proyecto)
@@ -44,18 +51,21 @@ Este modelo funciona, pero arrastra cuatro dolores crónicos:
 | **Auditoría difícil**   | Todas las acciones de CI aparecen como el mismo IAM user. No puedes distinguir "este deploy vino del repo X, rama main" de "este deploy vino del repo Y".                                       |
 | **Secret sprawl**       | Cada repo necesita su copia de las keys. Más repos = más copias = más superficie de ataque.                                                                                                     |
 
-> 🔑 **Regla mental**: una access key es una **llave maestra** que no caduca. OIDC es un **pase de acceso** que caduca en minutos y solo sirve para una acción concreta.
+> 🔑 **Regla mental**: una access key es una **llave maestra** que no caduca. OIDC es un **pase de acceso** que caduca
+> en minutos y solo sirve para una acción concreta.
 
 ### 1.2 La alternativa: OIDC
 
-**OpenID Connect (OIDC)** es un protocolo de autenticación construido sobre OAuth 2.0. En el contexto de CI/CD, permite que **GitHub Actions se autentique contra AWS sin compartir ninguna credencial estática**:
+**OpenID Connect (OIDC)** es un protocolo de autenticación construido sobre OAuth 2.0. En el contexto de CI/CD, permite
+que **GitHub Actions se autentique contra AWS sin compartir ninguna credencial estática**:
 
 1. GitHub (el _identity provider_) firma un **JWT** que describe el contexto del workflow (repo, ref, environment, job).
 2. El workflow presenta ese JWT a **AWS STS** mediante `AssumeRoleWithWebIdentity`.
 3. AWS valida el JWT contra la **trust policy** del role IAM.
 4. Si la validación pasa, STS devuelve **credenciales temporales** (máx. 1 hora) para ese role.
 
-El resultado: **no hay access keys en los secrets**, las credenciales caducan solas, y cada deploy queda auditado con el contexto exacto del workflow que lo originó.
+El resultado: **no hay access keys en los secrets**, las credenciales caducan solas, y cada deploy queda auditado con el
+contexto exacto del workflow que lo originó.
 
 ## 2. El flujo completo del JWT
 
@@ -80,7 +90,7 @@ sequenceDiagram
 
 ### 2.2 ASCII fallback
 
-```
+```text
 GitHub Actions                GitHub OIDC Provider            AWS STS
      |                                |                          |
      | 1. id-token: write             |                          |
@@ -108,7 +118,8 @@ GitHub Actions                GitHub OIDC Provider            AWS STS
 
 ### 2.4 El claim `aud` (audience)
 
-El JWT incluye un claim `aud` (audiencia) que indica **para quién** está destinado el token. En el proyecto, el workflow solicita el token con:
+El JWT incluye un claim `aud` (audiencia) que indica **para quién** está destinado el token. En el proyecto, el workflow
+solicita el token con:
 
 ```yaml
 permissions:
@@ -116,15 +127,18 @@ permissions:
   contents: read
 ```
 
-Y la trust policy exige `aud: sts.amazonaws.com`. Esto evita que un JWT emitido para otra audiencia (p. ej. otra plataforma) sea aceptado por AWS.
+Y la trust policy exige `aud: sts.amazonaws.com`. Esto evita que un JWT emitido para otra audiencia (p. ej. otra
+plataforma) sea aceptado por AWS.
 
-> 🔑 **Regla mental**: `aud` es el "destinatario" del JWT. Si el destinatario no coincide con el que valida, el token se rechaza.
+> 🔑 **Regla mental**: `aud` es el "destinatario" del JWT. Si el destinatario no coincide con el que valida, el token se
+> rechaza.
 
 ## 3. El modelo de trust policy
 
 ### 3.1 ¿Qué es una trust policy?
 
-Una **trust policy** (política de confianza) es la parte del role IAM que responde a la pregunta: **¿quién puede asumir este role?** No define _qué puede hacer_ el role (eso es la policy de permisos), sino _quién tiene permitido entrar_.
+Una **trust policy** (política de confianza) es la parte del role IAM que responde a la pregunta: **¿quién puede asumir
+este role?** No define _qué puede hacer_ el role (eso es la policy de permisos), sino _quién tiene permitido entrar_.
 
 En el modelo clásico, la trust policy de un role solía permitir a un IAM user o a un servicio concreto:
 
@@ -141,11 +155,13 @@ En el modelo clásico, la trust policy de un role solía permitir a un IAM user 
 }
 ```
 
-Con OIDC, el **Principal** ya no es un user concreto, sino el **proveedor OIDC de GitHub**, y la confianza se restringe con **condiciones** sobre los claims del JWT.
+Con OIDC, el **Principal** ya no es un user concreto, sino el **proveedor OIDC de GitHub**, y la confianza se restringe
+con **condiciones** sobre los claims del JWT.
 
 ### 3.2 La trust policy del proyecto (`github-oidc.tf`)
 
-El proyecto define el role de deploy con Terraform. La trust policy real (fuente: `docs/ci-cd/aws-deploy-architecture.md`, módulo `modules/iam/github-oidc.tf`) es:
+El proyecto define el role de deploy con Terraform. La trust policy real (fuente:
+`docs/ci-cd/aws-deploy-architecture.md`, módulo `modules/iam/github-oidc.tf`) es:
 
 ```hcl
 # Source: docs/ci-cd/aws-deploy-architecture.md (módulo modules/iam/github-oidc.tf)
@@ -182,20 +198,26 @@ resource "aws_iam_role" "github_oidc" {
 | `aud` | `StringEquals` = `sts.amazonaws.com` | El token fue emitido para AWS STS.                                                            |
 | `sub` | `StringLike` = `repo:owner/repo:*`   | El token proviene de un workflow del repo `owner/repo`, en **cualquier** ref (rama, tag, PR). |
 
-El claim `sub` (subject) es el más importante: identifica **quién** es el emisor del token. El patrón `repo:owner/repo:*` con `StringLike` permite **cualquier** ref de ese repo. Si quisieras restringir a una rama concreta, usarías `repo:owner/repo:ref:refs/heads/main`.
+El claim `sub` (subject) es el más importante: identifica **quién** es el emisor del token. El patrón
+`repo:owner/repo:*` con `StringLike` permite **cualquier** ref de ese repo. Si quisieras restringir a una rama concreta,
+usarías `repo:owner/repo:ref:refs/heads/main`.
 
 ### 3.4 ¿Dónde se filtra el environment?
 
-Un punto sutil y muy importante: **el filtro de environment (staging vs producción) NO vive en la trust policy**. La trust policy del proyecto permite `repo:owner/repo:*` — es decir, cualquier workflow del repo puede asumir el role.
+Un punto sutil y muy importante: **el filtro de environment (staging vs producción) NO vive en la trust policy**. La
+trust policy del proyecto permite `repo:owner/repo:*` — es decir, cualquier workflow del repo puede asumir el role.
 
 La separación de entornos se consigue en **GitHub Environments**:
 
 - El job de deploy a **staging** usa `environment: staging`.
-- El job de deploy a **producción** usa `environment: production`, que tiene una **protection rule** (aprobación manual) y un concurrency group separado.
+- El job de deploy a **producción** usa `environment: production`, que tiene una **protection rule** (aprobación manual)
+  y un concurrency group separado.
 
-Esto significa que la _autorización_ (quién puede asumir el role) la decide IAM, pero la _aprobación_ (cuándo se despliega a prod) la decide GitHub. Son dos capas independientes que se complementan.
+Esto significa que la _autorización_ (quién puede asumir el role) la decide IAM, pero la _aprobación_ (cuándo se
+despliega a prod) la decide GitHub. Son dos capas independientes que se complementan.
 
-> 🔑 **Regla mental**: la trust policy responde "¿puede este repo asumir el role?"; GitHub Environments responde "¿puede este deploy pasar a producción?".
+> 🔑 **Regla mental**: la trust policy responde "¿puede este repo asumir el role?"; GitHub Environments responde "¿puede
+> este deploy pasar a producción?".
 
 ## 4. Lección de verificación: `:ref:refs/heads/main` vs `repo:*`
 
@@ -212,16 +234,24 @@ Durante la investigación de este nivel se detectó una **inconsistencia real** 
 
 La diferencia no es cosmética:
 
-- Con `:ref:refs/heads/main`, **solo los workflows que corren en main** pueden asumir el role. Un workflow de un PR o de otra rama recibiría un `AccessDenied`.
-- Con `repo:*`, **cualquier workflow del repo** (cualquier rama, cualquier PR) puede asumir el role, siempre que pase el `aud` y el `sub`.
+- Con `:ref:refs/heads/main`, **solo los workflows que corren en main** pueden asumir el role. Un workflow de un PR o de
+  otra rama recibiría un `AccessDenied`.
+- Con `repo:*`, **cualquier workflow del repo** (cualquier rama, cualquier PR) puede asumir el role, siempre que pase el
+  `aud` y el `sub`.
 
-En la práctica, el proyecto compensa la apertura de `repo:*` con las **protection rules de GitHub Environments** (aprobación manual en producción) y con el hecho de que los jobs de deploy solo se disparan en `push` a `main`. Pero la trust policy en sí es más permisiva de lo que la documentación sugiere.
+En la práctica, el proyecto compensa la apertura de `repo:*` con las **protection rules de GitHub Environments**
+(aprobación manual en producción) y con el hecho de que los jobs de deploy solo se disparan en `push` a `main`. Pero la
+trust policy en sí es más permisiva de lo que la documentación sugiere.
 
 ### 4.3 La lección didáctica
 
-> 🔑 **Lección**: la documentación puede quedarse desactualizada respecto a la infraestructura real. **Siempre verifica contra el código fuente** (el HCL de Terraform, el YAML del workflow) antes de asumir que un claim de seguridad es correcto. Un auditor que confiara en `CONTEXT-CICD.md:1340` concluiría que el role solo es asumible desde main; la realidad es más amplia.
+> 🔑 **Lección**: la documentación puede quedarse desactualizada respecto a la infraestructura real. **Siempre verifica
+> contra el código fuente** (el HCL de Terraform, el YAML del workflow) antes de asumir que un claim de seguridad es
+> correcto. Un auditor que confiara en `CONTEXT-CICD.md:1340` concluiría que el role solo es asumible desde main; la
+> realidad es más amplia.
 
-Este es exactamente el tipo de discrepancia que un **revisión de seguridad** (como la que hace `owasp-security-check`) debe cazar: la superficie de confianza real es mayor que la documentada.
+Este es exactamente el tipo de discrepancia que un **revisión de seguridad** (como la que hace `owasp-security-check`)
+debe cazar: la superficie de confianza real es mayor que la documentada.
 
 ### 4.4 Cómo verificar tú mismo
 
@@ -239,7 +269,9 @@ grep -n "refs/heads/main\|repo:" docs/CONTEXT-CICD.md | head -20
 
 ### 5.1 La policy de permisos
 
-La trust policy dice _quién entra_; la **policy de permisos** dice _qué puede hacer dentro_. El role `project-one-github-actions` del proyecto sigue el principio de **mínimo privilegio**: solo las acciones necesarias para desplegar, y solo sobre los recursos del proyecto.
+La trust policy dice _quién entra_; la **policy de permisos** dice _qué puede hacer dentro_. El role
+`project-one-github-actions` del proyecto sigue el principio de **mínimo privilegio**: solo las acciones necesarias para
+desplegar, y solo sobre los recursos del proyecto.
 
 ```hcl
 # Source: docs/ci-cd/aws-deploy-architecture.md (módulo modules/iam/github-oidc.tf, policy de permisos resumida)
@@ -304,7 +336,9 @@ resource "aws_iam_role_policy" "github_oidc_deploy" {
 | `ecr:DeleteRepository`                    | No puede borrar imágenes ni repos.                             |
 | `*` en cualquier recurso fuera de ECR/ECS | El scope está limitado a los ARNs del proyecto.                |
 
-> 🔑 **Regla mental**: si un atacante comprometiera el role, lo máximo que podría hacer es **desplegar una imagen** en los clusters del proyecto. No podría leer secrets de otros servicios, ni borrar infraestructura, ni crear credenciales. Ese es el valor del mínimo privilegio.
+> 🔑 **Regla mental**: si un atacante comprometiera el role, lo máximo que podría hacer es **desplegar una imagen** en
+> los clusters del proyecto. No podría leer secrets de otros servicios, ni borrar infraestructura, ni crear
+> credenciales. Ese es el valor del mínimo privilegio.
 
 ## 6. IAM user vs IAM role: por qué OIDC elimina users para CI
 
@@ -323,15 +357,20 @@ resource "aws_iam_role_policy" "github_oidc_deploy" {
 
 ### 6.2 ¿Por qué OIDC elimina los users para CI?
 
-Un **IAM user** existe para representar a una _persona_ o a un _proceso de larga vida_ con credenciales estáticas. Un pipeline de CI/CD no es ninguna de las dos cosas: es un proceso **efímero** que se ejecuta bajo demanda y muere al terminar.
+Un **IAM user** existe para representar a una _persona_ o a un _proceso de larga vida_ con credenciales estáticas. Un
+pipeline de CI/CD no es ninguna de las dos cosas: es un proceso **efímero** que se ejecuta bajo demanda y muere al
+terminar.
 
 OIDC alinea la identidad con la realidad:
 
 - El **workflow** no necesita una identidad persistente; necesita un **pase temporal** para una tarea concreta.
 - El **role** es la identidad correcta: se asume, se usa, y las credenciales caducan.
-- La **trust policy** añade contexto: no basta con "tener la key", hay que demostrar _quién eres_ (repo, ref, aud) mediante un JWT firmado.
+- La **trust policy** añade contexto: no basta con "tener la key", hay que demostrar _quién eres_ (repo, ref, aud)
+  mediante un JWT firmado.
 
-> 🔑 **Regla mental**: los IAM users son para humanos y servicios de larga vida. Los pipelines deben usar **roles asumidos con credenciales temporales**. Si tu CI usa access keys estáticas, es una deuda de seguridad que OIDC elimina.
+> 🔑 **Regla mental**: los IAM users son para humanos y servicios de larga vida. Los pipelines deben usar **roles
+> asumidos con credenciales temporales**. Si tu CI usa access keys estáticas, es una deuda de seguridad que OIDC
+> elimina.
 
 ### 6.3 El flujo en el workflow real
 
@@ -351,13 +390,15 @@ steps:
       aws-region: us-east-1
 ```
 
-El action `aws-actions/configure-aws-credentials` hace el trabajo pesado: pide el JWT a GitHub, llama a `AssumeRoleWithWebIdentity`, y exporta `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` y `AWS_SESSION_TOKEN` como variables de entorno del job. Los pasos siguientes (`aws ecr`, `aws ecs`) las usan sin saber que son temporales.
+El action `aws-actions/configure-aws-credentials` hace el trabajo pesado: pide el JWT a GitHub, llama a
+`AssumeRoleWithWebIdentity`, y exporta `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` y `AWS_SESSION_TOKEN` como variables
+de entorno del job. Los pasos siguientes (`aws ecr`, `aws ecs`) las usan sin saber que son temporales.
 
 ### 6.4 ¿Y si el role no existe o el JWT no es válido?
 
 El error típico es:
 
-```
+```text
 Error: AccessDenied: Not authorized to perform sts:AssumeRoleWithWebIdentity
 ```
 
@@ -375,13 +416,16 @@ Causas comunes:
 
 ### 7.1 Qué emula Floci
 
-Floci (Guía 12) emula servicios de infraestructura de AWS **localmente**: S3, DynamoDB, SQS, SNS, etc. Es ideal para tests de integración y para el entorno de preview (Guía 14).
+Floci (Guía 12) emula servicios de infraestructura de AWS **localmente**: S3, DynamoDB, SQS, SNS, etc. Es ideal para
+tests de integración y para el entorno de preview (Guía 14).
 
 ### 7.2 Qué NO emula: STS AssumeRoleWithWebIdentity
 
-**Floci puede no validar completamente el token OIDC (`STS:AssumeRoleWithWebIdentity`).** Esto tiene una consecuencia práctica importante:
+**Floci puede no validar completamente el token OIDC (`STS:AssumeRoleWithWebIdentity`).** Esto tiene una consecuencia
+práctica importante:
 
-> ⚠️ **El flujo OIDC completo puede no validarse localmente con Floci.** No hay garantía de que Floci emita credenciales temporales a partir de un JWT de GitHub, porque ese flujo depende de la infraestructura real de IAM + STS de AWS.
+> ⚠️ **El flujo OIDC completo puede no validarse localmente con Floci.** No hay garantía de que Floci emita credenciales
+> temporales a partir de un JWT de GitHub, porque ese flujo depende de la infraestructura real de IAM + STS de AWS.
 
 ### 7.3 Implicaciones para el desarrollo
 
@@ -401,7 +445,8 @@ El flujo OIDC se valida **en staging real** (AWS), no localmente:
 3. Si la trust policy o el JWT fallan, el job falla con `AccessDenied` y se ve en los logs de Actions.
 4. La aprobación manual de producción (Guía 16) es la última barrera antes de tocar prod.
 
-> 🔑 **Regla mental**: Floci te da feedback rápido sobre la _aplicación_; solo AWS real te da feedback sobre la _autenticación_. No intentes emular STS localmente — valida en staging.
+> 🔑 **Regla mental**: Floci te da feedback rápido sobre la _aplicación_; solo AWS real te da feedback sobre la
+> _autenticación_. No intentes emular STS localmente — valida en staging.
 
 ## 8. Walkthrough: de cero a un deploy con OIDC
 
@@ -424,7 +469,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 ### 8.2 Paso 2 — Crear el role con trust policy
 
-Como vimos en la sección 3: role `project-one-github-actions` con trust policy que permite `sts:AssumeRoleWithWebIdentity` al IdP de GitHub, condicionado por `aud` y `sub`.
+Como vimos en la sección 3: role `project-one-github-actions` con trust policy que permite
+`sts:AssumeRoleWithWebIdentity` al IdP de GitHub, condicionado por `aud` y `sub`.
 
 ### 8.3 Paso 3 — Adjuntar la policy de mínimo privilegio
 
@@ -453,7 +499,8 @@ Cada `AssumeRoleWithWebIdentity` queda registrado en **CloudTrail** con los clai
 - `userIdentity.arn` = el ARN del role asumido
 - `requestParameters` = el JWT (con los claims de repo/ref)
 
-Esto responde a la pregunta de auditoría: **"¿quién desplegó qué, desde qué repo y qué rama?"** — algo imposible con un IAM user compartido.
+Esto responde a la pregunta de auditoría: **"¿quién desplegó qué, desde qué repo y qué rama?"** — algo imposible con un
+IAM user compartido.
 
 ## 9. Ejercicios
 
@@ -467,7 +514,8 @@ Esto responde a la pregunta de auditoría: **"¿quién desplegó qué, desde qu�
 4. Compara con lo que dice `docs/CONTEXT-CICD.md:1340`.
 5. Responde: ¿la documentación coincide con el HCL? ¿Qué implicación de seguridad tiene la diferencia?
 
-**Criterio de éxito**: identificas correctamente si el `sub` usa `:ref:refs/heads/main` o `repo:*`, y explicas la diferencia de superficie de confianza.
+**Criterio de éxito**: identificas correctamente si el `sub` usa `:ref:refs/heads/main` o `repo:*`, y explicas la
+diferencia de superficie de confianza.
 
 ### Ejercicio 2 — Diseña una trust policy restrictiva
 
@@ -477,7 +525,8 @@ Imagina que quieres que **solo la rama `main`** pueda asumir el role de deploy. 
 
 **Pista**: el claim `sub` para una rama concreta tiene la forma `repo:owner/repo:ref:refs/heads/main`.
 
-**Criterio de éxito**: tu condición usa `StringLike` (o `StringEquals`) con el patrón `repo:owner/repo:ref:refs/heads/main` y mantienes `aud: sts.amazonaws.com`.
+**Criterio de éxito**: tu condición usa `StringLike` (o `StringEquals`) con el patrón
+`repo:owner/repo:ref:refs/heads/main` y mantienes `aud: sts.amazonaws.com`.
 
 ### Ejercicio 3 — Audita un AccessDenied
 
@@ -485,7 +534,7 @@ Imagina que quieres que **solo la rama `main`** pueda asumir el role de deploy. 
 
 Te llega este error de un job de deploy:
 
-```
+```text
 Error: AccessDenied: Not authorized to perform sts:AssumeRoleWithWebIdentity
 ```
 
@@ -493,7 +542,8 @@ Error: AccessDenied: Not authorized to perform sts:AssumeRoleWithWebIdentity
 2. Para cada causa, indica qué archivo revisarías primero (workflow, HCL, IAM console).
 3. ¿Qué comando de `aws` usarías para verificar que el role existe y qué trust policy tiene?
 
-**Criterio de éxito**: tu diagnóstico cubre `id-token: write`, `aud`, `sub` y el ARN del role, con el archivo correcto para cada uno.
+**Criterio de éxito**: tu diagnóstico cubre `id-token: write`, `aud`, `sub` y el ARN del role, con el archivo correcto
+para cada uno.
 
 ## 10. Troubleshooting
 
@@ -509,22 +559,28 @@ Error: AccessDenied: Not authorized to perform sts:AssumeRoleWithWebIdentity
 ## 11. FAQ
 
 **¿OIDC elimina todos los secrets de AWS del repo?**
-Sí, para autenticación. No necesitas `AWS_ACCESS_KEY_ID` ni `AWS_SECRET_ACCESS_KEY` en secrets. Otros secrets (DATABASE_URL, tokens de terceros) siguen en GitHub Secrets.
+Sí, para autenticación. No necesitas `AWS_ACCESS_KEY_ID` ni `AWS_SECRET_ACCESS_KEY` en secrets. Otros secrets
+(DATABASE_URL, tokens de terceros) siguen en GitHub Secrets.
 
 **¿Las credenciales temporales duran cuánto?**
 Hasta 1 hora (el máximo de STS para `AssumeRoleWithWebIdentity`). El action de AWS las renueva en cada ejecución.
 
 **¿Puedo usar OIDC con otros proveedores (Azure, GCP)?**
-Sí. El patrón es el mismo: el IdP firma un JWT, el proveedor de nube lo valida contra una trust policy. GitHub Actions soporta OIDC con AWS, Azure, GCP y otros.
+Sí. El patrón es el mismo: el IdP firma un JWT, el proveedor de nube lo valida contra una trust policy. GitHub Actions
+soporta OIDC con AWS, Azure, GCP y otros.
 
 **¿Por qué `repo:*` y no `repo:owner/repo:ref:refs/heads/main`?**
-Es una decisión de diseño del proyecto: la separación de entornos se delega a GitHub Environments (protection rules) en lugar de endurecer la trust policy. Tiene la ventaja de centralizar la aprobación en GitHub; la desventaja es una trust policy más permisiva.
+Es una decisión de diseño del proyecto: la separación de entornos se delega a GitHub Environments (protection rules) en
+lugar de endurecer la trust policy. Tiene la ventaja de centralizar la aprobación en GitHub; la desventaja es una trust
+policy más permisiva.
 
 **¿Floci puede emular el flujo OIDC?**
-Depende. Floci puede no validar completamente el token OIDC (`STS:AssumeRoleWithWebIdentity`). El flujo completo se valida en staging real.
+Depende. Floci puede no validar completamente el token OIDC (`STS:AssumeRoleWithWebIdentity`). El flujo completo se
+valida en staging real.
 
 **¿Qué pasa si se filtra el JWT?**
-El JWT caduca en minutos (el token OIDC de GitHub dura ~5 minutos) y solo sirve para asumir el role con las condiciones de la trust policy. El riesgo es mucho menor que una access key estática.
+El JWT caduca en minutos (el token OIDC de GitHub dura ~5 minutos) y solo sirve para asumir el role con las condiciones
+de la trust policy. El riesgo es mucho menor que una access key estática.
 
 ## 12. Glosario
 
@@ -557,9 +613,13 @@ El JWT caduca en minutos (el token OIDC de GitHub dura ~5 minutos) y solo sirve 
 
 ## 14. Resumen y siguiente guía
 
-En esta guía viste cómo el proyecto autentica sus deploys contra AWS **sin credenciales estáticas**: GitHub firma un JWT, AWS STS lo valida contra la trust policy del role `project-one-github-actions`, y el workflow recibe credenciales temporales de máximo privilegio mínimo. También aprendiste a verificar la documentación contra la implementación real (la discrepancia `:ref:refs/heads/main` vs `repo:*`) y a reconocer los límites de Floci para emular este flujo.
+En esta guía viste cómo el proyecto autentica sus deploys contra AWS **sin credenciales estáticas**: GitHub firma un
+JWT, AWS STS lo valida contra la trust policy del role `project-one-github-actions`, y el workflow recibe credenciales
+temporales de máximo privilegio mínimo. También aprendiste a verificar la documentación contra la implementación real
+(la discrepancia `:ref:refs/heads/main` vs `repo:*`) y a reconocer los límites de Floci para emular este flujo.
 
-**Siguiente**: [Guía 16 — ECS: circuit breaker y health checks](./16-ecs-circuit-breaker-health-checks.md), donde verás cómo el deploy a ECS se protege con SHA pinning, circuit breaker y smoke tests.
+**Siguiente**: [Guía 16 — ECS: circuit breaker y health checks](./16-ecs-circuit-breaker-health-checks.md), donde verás
+cómo el deploy a ECS se protege con SHA pinning, circuit breaker y smoke tests.
 
 **Anterior**: [Guía 14 — Preview environments](./14-preview-environments-yml.md) · **Índice**: [README Avanzado](./avanzado-README.md)
 
@@ -569,7 +629,7 @@ En esta guía viste cómo el proyecto autentica sus deploys contra AWS **sin cre
 
 Un JWT tiene tres partes separadas por puntos: `header.payload.signature`. Cada parte está codificada en Base64URL.
 
-```
+```text
 <HEADER_BASE64>.<PAYLOAD_BASE64>.<SIGNATURE_BASE64>  # JWT real: eyJhbGci... (omitido por Gitleaks)
 ```
 
@@ -620,9 +680,12 @@ Un JWT tiene tres partes separadas por puntos: `header.payload.signature`. Cada 
 
 ### 15.4 Firma
 
-La firma se calcula con la clave privada de GitHub sobre `header.payload`. AWS la verifica con la **clave pública** del IdP (obtenida del endpoint `/.well-known/openid-configuration` de GitHub). Si la firma no valida, el token se rechaza — es imposible forjar un JWT sin la clave privada.
+La firma se calcula con la clave privada de GitHub sobre `header.payload`. AWS la verifica con la **clave pública** del
+IdP (obtenida del endpoint `/.well-known/openid-configuration` de GitHub). Si la firma no valida, el token se rechaza —
+es imposible forjar un JWT sin la clave privada.
 
-> 🔑 **Regla mental**: el JWT es como un **documento firmado por notario**. Cualquiera puede leerlo (está en Base64), pero solo el notario (GitHub) puede firmarlo, y solo el receptor (AWS) puede verificar la firma.
+> 🔑 **Regla mental**: el JWT es como un **documento firmado por notario**. Cualquiera puede leerlo (está en Base64),
+> pero solo el notario (GitHub) puede firmarlo, y solo el receptor (AWS) puede verificar la firma.
 
 ### 15.5 Cómo inspeccionar un JWT real
 
@@ -643,7 +706,8 @@ echo "<PAYLOAD_BASE64>" | base64 -d  # Sustituye por el payload real del JWT
 
 ### 16.1 El job `ecr-push` (Fase 2), paso a paso
 
-El job `docker-build` (Fase 1) valida la imagen contra el stack emulado (Floci + Postgres) **sin tocar AWS**. El primer job que usa OIDC es `ecr-push`, gated por `vars.AWS_ROLE_ARN != ''`:
+El job `docker-build` (Fase 1) valida la imagen contra el stack emulado (Floci + Postgres) **sin tocar AWS**. El primer
+job que usa OIDC es `ecr-push`, gated por `vars.AWS_ROLE_ARN != ''`:
 
 ```yaml
 # Source: .github/workflows/deploy.yml (job ecr-push, Fase 2 - gated por vars.AWS_ROLE_ARN)
@@ -686,7 +750,8 @@ ecr-push:
 
 ### 16.3 El orden importa
 
-El paso `configure-aws-credentials` **debe ir antes** de cualquier paso que use AWS. Si un paso anterior intenta usar `aws` sin credenciales, fallará con `Unable to locate credentials`. El action exporta:
+El paso `configure-aws-credentials` **debe ir antes** de cualquier paso que use AWS. Si un paso anterior intenta usar
+`aws` sin credenciales, fallará con `Unable to locate credentials`. El action exporta:
 
 - `AWS_ACCESS_KEY_ID` (temporal)
 - `AWS_SECRET_ACCESS_KEY` (temporal)
@@ -709,10 +774,12 @@ Y el CLI de AWS las lee automáticamente de las variables de entorno.
 ### 17.2 Buenas prácticas adicionales
 
 1. **Nunca pongas `repo:*` si puedes evitarlo**: restringe a las ramas que realmente despliegan (`ref:refs/heads/main`).
-2. **Usa GitHub Environments para aprobaciones**: la aprobación manual de producción es una barrera humana que la trust policy no puede dar.
+2. **Usa GitHub Environments para aprobaciones**: la aprobación manual de producción es una barrera humana que la trust
+   policy no puede dar.
 3. **Audita con CloudTrail**: revisa periódicamente los `AssumeRoleWithWebIdentity` para detectar asunciones anómalas.
 4. **Mantén el thumbprint actualizado**: GitHub rota certificados; un thumbprint viejo rompe la validación.
-5. **No mezcles modelos**: si un repo usa OIDC y otro access keys, la superficie de ataque sigue existiendo. Migra todo a OIDC.
+5. **No mezcles modelos**: si un repo usa OIDC y otro access keys, la superficie de ataque sigue existiendo. Migra todo
+   a OIDC.
 
 ### 17.3 OWASP y OIDC
 
@@ -720,9 +787,11 @@ Desde la perspectiva de OWASP (ver skill `owasp-security-check`):
 
 - **A01 Broken Access Control**: la trust policy + mínimo privilegio limitan qué puede hacer el role.
 - **A07 Identification and Authentication Failures**: OIDC elimina el problema de credenciales estáticas mal gestionadas.
-- **A05 Security Misconfiguration**: una trust policy mal escrita (`repo:*` sin environments) amplía la superficie. La verificación doc-vs-código (sección 4) es exactamente este tipo de control.
+- **A05 Security Misconfiguration**: una trust policy mal escrita (`repo:*` sin environments) amplía la superficie. La
+  verificación doc-vs-código (sección 4) es exactamente este tipo de control.
 
-> 🔑 **Regla mental**: OIDC no es "seguridad automática". Es una **base sólida** que sigue requiriendo trust policies correctas, mínimo privilegio y revisión humana en producción.
+> 🔑 **Regla mental**: OIDC no es "seguridad automática". Es una **base sólida** que sigue requiriendo trust policies
+> correctas, mínimo privilegio y revisión humana en producción.
 
 ## 18. Comparativa: tres modelos de autenticación para CI
 
@@ -747,7 +816,8 @@ Si un proyecto aún usa access keys, el camino típico de migración es:
 4. **Fase 4**: eliminar las access keys de los secrets del repo.
 5. **Fase 5**: revocar/eliminar el IAM user de CI.
 
-> ⚠️ **Advertencia**: no elimines el IAM user hasta confirmar que ningún otro workflow o herramienta lo usa. Un `grep` por `AWS_ACCESS_KEY_ID` en `.github/workflows/` y en scripts ayuda a detectar dependencias ocultas.
+> ⚠️ **Advertencia**: no elimines el IAM user hasta confirmar que ningún otro workflow o herramienta lo usa. Un `grep`
+> por `AWS_ACCESS_KEY_ID` en `.github/workflows/` y en scripts ayuda a detectar dependencias ocultas.
 
 ## 19. Errores comunes y cómo evitarlos
 
@@ -820,8 +890,13 @@ StringLike = {
 
 ## 21. Cierre
 
-OIDC es la pieza que hace que el pipeline de deploy del proyecto sea **seguro por diseño**: sin credenciales estáticas que rotar, sin blast radius permanente, con auditoría granular por repo/ref y con mínimo privilegio. La lección más valiosa de esta guía, sin embargo, no es el protocolo: es la **verificación**. La discrepancia entre `CONTEXT-CICD.md:1340` y el HCL real demuestra que la documentación se queda vieja y que la seguridad se audita contra el código, no contra los documentos.
+OIDC es la pieza que hace que el pipeline de deploy del proyecto sea **seguro por diseño**: sin credenciales estáticas
+que rotar, sin blast radius permanente, con auditoría granular por repo/ref y con mínimo privilegio. La lección más
+valiosa de esta guía, sin embargo, no es el protocolo: es la **verificación**. La discrepancia entre
+`CONTEXT-CICD.md:1340` y el HCL real demuestra que la documentación se queda vieja y que la seguridad se audita contra
+el código, no contra los documentos.
 
-Con esto, el pipeline ya puede desplegar de forma segura. La siguiente guía se centra en **cómo se protege ese deploy** una vez en ECS: SHA pinning, circuit breaker y health checks.
+Con esto, el pipeline ya puede desplegar de forma segura. La siguiente guía se centra en **cómo se protege ese deploy**
+una vez en ECS: SHA pinning, circuit breaker y health checks.
 
 **Siguiente**: [Guía 16 — ECS: circuit breaker y health checks](./16-ecs-circuit-breaker-health-checks.md)

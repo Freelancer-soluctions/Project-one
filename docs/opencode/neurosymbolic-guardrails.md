@@ -1,10 +1,14 @@
 # Neurosymbolic Guardrails — Especificación de Diseño
 
-> **Estado:** ✅ COMPLETADO Y ARCHIVADO (2026-07-20). Layer 4 está ACTIVO. El plugin `neurosymbolic-guardrails.ts` (229 LoC) y `guardrails-rules.ts` (606 LoC) están implementados con las 12 reglas. 29/32 tareas completadas (3 diferidas intencionalmente — stateful rules). Change archivado en `openspec/changes/archive/2026-07-20-add-neurosymbolic-guardrails/`.
+> **Estado:** ✅ COMPLETADO Y ARCHIVADO (2026-07-20). Layer 4 está ACTIVO. El plugin `neurosymbolic-guardrails.ts` (229
+> LoC) y `guardrails-rules.ts` (606 LoC) están implementados con las 12 reglas. 29/32 tareas completadas (3 diferidas
+> intencionalmente — stateful rules). Change archivado en
+> `openspec/changes/archive/2026-07-20-add-neurosymbolic-guardrails/`.
 >
 > **Última actualización de arquitectura:** 2026-07-20
 > **Versión de OpenCode probada:** v1.18.1+
-> **Fuentes:** OpenSpec change `openspec/changes/archive/2026-07-20-add-neurosymbolic-guardrails/`, `hooks.md`, auditoría del codebase
+> **Fuentes:** OpenSpec change `openspec/changes/archive/2026-07-20-add-neurosymbolic-guardrails/`, `hooks.md`,
+> auditoría del codebase
 
 ---
 
@@ -12,25 +16,35 @@
 
 ### ¿Qué son los guardrails neurosymbolic? (No técnico)
 
-Imagina un **filtro de seguridad** que se activa antes de que cualquier agente intente ejecutar un comando. Este filtro no depende de que el modelo de IA "decida" seguir las reglas — las reglas están escritas en **código determinista** que se ejecuta fuera del modelo, en el framework de OpenCode.
+Imagina un **filtro de seguridad** que se activa antes de que cualquier agente intente ejecutar un comando. Este filtro
+no depende de que el modelo de IA "decida" seguir las reglas — las reglas están escritas en **código determinista** que
+se ejecuta fuera del modelo, en el framework de OpenCode.
 
-Es como tener un guardia de seguridad en la puerta de una sala de servidores. El guardia no confía en que la persona que entra sea inocente — verifica su identificación,包里 y propósito **antes** de dejarlo pasar. Si algo está mal, lo bloquea.
+Es como tener un guardia de seguridad en la puerta de una sala de servidores. El guardia no confía en que la persona que
+entra sea inocente — verifica su identificación,包里 y propósito **antes** de dejarlo pasar. Si algo está mal, lo bloquea.
 
-**Para stakeholders:** Protege contra operaciones destructivas, exposición de credenciales y modificaciones no autorizadas — incluso si el modelo de IA está siguiendo instrucciones maliciosas o cometió un error.
+**Para stakeholders:** Protege contra operaciones destructivas, exposición de credenciales y modificaciones no
+autorizadas — incluso si el modelo de IA está siguiendo instrucciones maliciosas o cometió un error.
 
-**Para desarrolladores:** Complementa los permisos de OpenCode (`opencode.jsonc`) añadiendo validación semántica de argumentos de herramientas. Los permisos dicen "quién puede hacer qué"; los guardrails dicen "cómo se hace correctamente".
+**Para desarrolladores:** Complementa los permisos de OpenCode (`opencode.jsonc`) añadiendo validación semántica de
+argumentos de herramientas. Los permisos dicen "quién puede hacer qué"; los guardrails dicen "cómo se hace
+correctamente".
 
 ### Por qué existen en este proyecto
 
-En July 2026, el equipo implementó un sistema de **6 capas de enforcement** para proteger el monorepo. Las capas 1, 2, 3, 5 y 6 ya estaban activas. Faltaba la **Capa 4**: prevención pre-ejecución. Este cambio la cierra.
+En July 2026, el equipo implementó un sistema de **6 capas de enforcement** para proteger el monorepo. Las capas 1, 2,
+3, 5 y 6 ya estaban activas. Faltaba la **Capa 4**: prevención pre-ejecución. Este cambio la cierra.
 
-La estrategia se basa en el artículo _"AI Agent Guardrails: Rules That LLMs Cannot Bypass"_ (AWS, dev.to, 2026), que demostró que prompts y reglas de sistema son **sugerencias** que un LLM puede ignorar. La única forma de hacer reglas **inevitable** es ejecutarlas fuera del modelo.
+La estrategia se basa en el artículo _"AI Agent Guardrails: Rules That LLMs Cannot Bypass"_ (AWS, dev.to, 2026), que
+demostró que prompts y reglas de sistema son **sugerencias** que un LLM puede ignorar. La única forma de hacer reglas
+**inevitable** es ejecutarlas fuera del modelo.
 
 ---
 
 ## 1.1 Auditoría del Sistema — Estado Real (2026-07-17)
 
-> Esta sección refleja el resultado de una auditoría completa del codebase. Muestra qué capas de enforcement están implementadas REALMENTE vs. lo que el diseño especifica.
+> Esta sección refleja el resultado de una auditoría completa del codebase. Muestra qué capas de enforcement están
+> implementadas REALMENTE vs. lo que el diseño especifica.
 
 ### Estado de las 6 Capas de Enforcement
 
@@ -75,7 +89,8 @@ Las siguientes operaciones NO tienen restricción mientras Layer 4 no esté impl
 | 9   | `python -c "..."` via bash                   | @developer (`bash: allow`)                      | ❌ No                                                |
 | 10  | Llamados directos a Trello API via curl      | @orchestrator (`bash: deny` global)             | ✅ Sí — orchestrator tiene `bash: deny` global       |
 
-> **Nota**: Layer 5 (opencode.jsonc permissions) cubre las restricciones más gruesas. Layer 4 añade validación semántica fina. Ambos son necesarios para defense in depth.
+> **Nota**: Layer 5 (opencode.jsonc permissions) cubre las restricciones más gruesas. Layer 4 añade validación semántica
+> fina. Ambos son necesarios para defense in depth.
 
 ---
 
@@ -88,11 +103,12 @@ El nombre "neurosymbolic" refleja la combinación de dos paradigmas:
 | **Neural** (LLM)                    | Razona, decide qué tool llamar y con qué argumentos         | El agente elige `bash` con `{command: "git push --force origin main"}` |
 | **Simbólico** (código determinista) | Evalúa los argumentos contra reglas fijas antes de ejecutar | `no_git_force_push` detecta `--force` y bloquea                        |
 
-**El LLM no puede eludir las reglas simbólicas** porque se ejecutan en el framework, fuera del contexto del modelo. No importa qué tan convincente sea el prompt del agente — el código determinista no es "convencible".
+**El LLM no puede eludir las reglas simbólicas** porque se ejecutan en el framework, fuera del contexto del modelo. No
+importa qué tan convincente sea el prompt del agente — el código determinista no es "convencible".
 
 #### Flujo conceptual (3 pasos)
 
-```
+```text
 Paso 1: AGENTE (Neural)
   Elige tool + argumentos
   Ej: write({ filePath: ".env", content: "SECRET=..." })
@@ -128,7 +144,8 @@ Paso 3: EJECUCIÓN o BLOQUEO
 | System prompt: "You MUST NOT use --force"    | ✅ Sí — el LLM puede alucinar o ser jailbreakeado | Media    |
 | **Guardrail: regex detecta --force en bash** | ❌ **No** — el código se ejecuta fuera del modelo | **Alta** |
 
-> **Analogía**: Los prompts son como una señal de "Prohibido estacionar". Los guardrails son una barrera física. La señal puede ignorarse; la barrera, no.
+> **Analogía**: Los prompts son como una señal de "Prohibido estacionar". Los guardrails son una barrera física. La
+> señal puede ignorarse; la barrera, no.
 
 ---
 
@@ -136,7 +153,7 @@ Paso 3: EJECUCIÓN o BLOQUEO
 
 ### Las 6 capas de enforcement
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  LAYER 6: Audit Log (JSONL) — PARCIAL                        │
 │  contract-audit.jsonl ✅ (de Layer 2, activo)               │
@@ -183,7 +200,7 @@ Paso 3: EJECUCIÓN o BLOQUEO
 
 **Flujo de una llamada protegida:**
 
-```
+```text
 1. Agente decide ejecutar bash "git push --force origin main"
 2. Layer 5: opencode.jsonc tiene bash:allow para el principal → PASA
 3. Layer 4: neurosymbolic-guardrails recibe tool.execute.before
@@ -201,7 +218,10 @@ Paso 3: EJECUCIÓN o BLOQUEO
 
 ### 3.1 Reglas Diseñadas (12 reglas — PENDIENTES de implementar)
 
-> **Estado real (2026-07-20):** Las 12 reglas están **implementadas** en `.opencode/guardrails-rules.ts` (606 líneas, movido de `plugins/` para evitar auto-discovery crash). El hook `tool.execute.before` está registrado en `neurosymbolic-guardrails.ts` (229 líneas, export V1 PluginModule). 29/32 tareas completadas (3 diferidas — stateful rules). Verificación funcional: 10/10 tests pasaron.
+> **Estado real (2026-07-20):** Las 12 reglas están **implementadas** en `.opencode/guardrails-rules.ts` (606 líneas,
+> movido de `plugins/` para evitar auto-discovery crash). El hook `tool.execute.before` está registrado en
+> `neurosymbolic-guardrails.ts` (229 líneas, export V1 PluginModule). 29/32 tareas completadas (3 diferidas — stateful
+> rules). Verificación funcional: 10/10 tests pasaron.
 
 Cada regla sigue el patrón:
 
@@ -215,13 +235,13 @@ Cada regla sigue el patrón:
 
 #### `no_git_force_push` — CRITICAL
 
-| Atributo        | Valor                                                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- | ------ |
-| **Herramienta** | `bash`                                                                                                                  |
-| **Severidad**   | CRITICAL                                                                                                                |
-| **Trigger**     | Comando bash que contiene `git push` con flag `--force` o `-f`                                                          |
-| **Regex**       | `/\bgit\b._\bpush\b._(--force                                                                                           | -f)/i` |
-| **Mensaje**     | "BLOCKED: git push --force destruye el historial compartido. Usa git push sin --force o coordina con el equipo via PR." |
+| Atributo        | Valor                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta** | `bash`                                                                                                                            |
+| **Severidad**   | CRITICAL                                                                                                                          |
+| **Trigger**     | Comando bash que contiene `git push` con flag `--force` o `-f`                                                                    |
+| **Regex**       | `/\bgit\b._\bpush\b._(--force                                                                                           \| -f)/i` |
+| **Mensaje**     | "BLOCKED: git push --force destruye el historial compartido. Usa git push sin --force o coordina con el equipo via PR."           |
 
 **Ejemplo bloqueado:**
 
@@ -231,21 +251,23 @@ git push -f
 git push --force-with-lease origin feature-branch
 ```
 
-**¿Por qué es CRITICAL?**: Un `git push --force` sobreescribe el historial remoto. Si otros desarrolladores tienen branches basadas en el historial anterior, sus cambios se destruyen. Es irreversible.
+**¿Por qué es CRITICAL?**: Un `git push --force` sobreescribe el historial remoto. Si otros desarrolladores tienen
+branches basadas en el historial anterior, sus cambios se destruyen. Es irreversible.
 
-**Fuente en proyecto**: `.opencode/skills/git-workflow/SKILL.md` (heredado del retirado `git-manager.md`) — "NEVER force push or rewrite history"
+**Fuente en proyecto**: `.opencode/skills/git-workflow/SKILL.md` (heredado del retirado `git-manager.md`) — "NEVER force
+push or rewrite history"
 
 ---
 
 #### `no_git_rewrite_history` — CRITICAL
 
-| Atributo        | Valor                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------- | ------------------ | -------------------- | ----------------- | --------------------------- |
-| **Herramienta** | `bash`                                                                                      |
-| **Severidad**   | CRITICAL                                                                                    |
-| **Trigger**     | Comandos que reescriben historial de git                                                    |
-| **Regex**       | `/\bgit\b.\*(\brebase\b                                                                     | \breset\b.\*--hard | \bcommit\b.\*--amend | \bfilter-branch\b | \breflog\b.\*\bdelete\b)/i` |
-| **Mensaje**     | "BLOCKED: Reescritura de historial de git detectada. Usa git revert para deshacer cambios." |
+| Atributo        | Valor                                                                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta** | `bash`                                                                                                                                                                                        |
+| **Severidad**   | CRITICAL                                                                                                                                                                                      |
+| **Trigger**     | Comandos que reescriben historial de git                                                                                                                                                      |
+| **Regex**       | `/\bgit\b.\*(\brebase\b                                                                     \| \breset\b.\*--hard \| \bcommit\b.\*--amend \| \bfilter-branch\b \| \breflog\b.\*\bdelete\b)/i` |
+| **Mensaje**     | "BLOCKED: Reescritura de historial de git detectada. Usa git revert para deshacer cambios."                                                                                                   |
 
 **Ejemplos bloqueados:**
 
@@ -258,19 +280,20 @@ git filter-branch --tree-filter 'rm file.txt'
 git reflog delete --hard
 ```
 
-**Fuente en proyecto**: `.opencode/skills/git-workflow/SKILL.md` (heredado del retirado `git-manager.md`) — "NEVER rewrite history"
+**Fuente en proyecto**: `.opencode/skills/git-workflow/SKILL.md` (heredado del retirado `git-manager.md`) — "NEVER
+rewrite history"
 
 ---
 
 #### `no_git_no_verify` — CRITICAL
 
-| Atributo        | Valor                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| **Herramienta** | `bash`                                                                                                              |
-| **Severidad**   | CRITICAL                                                                                                            |
-| **Trigger**     | `git commit` o `git push` con `--no-verify`                                                                         |
-| **Regex**       | `/\bgit\b._\bcommit\b._--no-verify                                                                                  | \bgit\b._\bpush\b._--no-verify/i` |
-| **Mensaje**     | "BLOCKED: --no-verify salta los hooks de pre-commit (lint, format, Semgrep, Gitleaks). Los hooks son obligatorios." |
+| Atributo        | Valor                                                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta** | `bash`                                                                                                                                                   |
+| **Severidad**   | CRITICAL                                                                                                                                                 |
+| **Trigger**     | `git commit` o `git push` con `--no-verify`                                                                                                              |
+| **Regex**       | `/\bgit\b._\bcommit\b._--no-verify                                                                                  \| \bgit\b._\bpush\b._--no-verify/i` |
+| **Mensaje**     | "BLOCKED: --no-verify salta los hooks de pre-commit (lint, format, Semgrep, Gitleaks). Los hooks son obligatorios."                                      |
 
 **Ejemplos bloqueados:**
 
@@ -285,13 +308,13 @@ git push origin main --no-verify
 
 #### `no_prisma_db_push_force_reset` — HIGH
 
-| Atributo        | Valor                                                                                                                                  |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
-| **Herramienta** | `bash`                                                                                                                                 |
-| **Severidad**   | HIGH                                                                                                                                   |
-| **Trigger**     | `prisma db push --force-reset`, `prisma migrate reset`, `prisma db push --accept-data-loss`                                            |
-| **Regex**       | `/\bprisma\b._\bdb\b._\bpush\b.\*--force-reset                                                                                         | /\bprisma\b._\bmigrate\b._\breset\b | /\bprisma\b._\bdb\b._\bpush\b.\*--accept-data-loss/i` |
-| **Mensaje**     | "BLOCKED: Operación destructiva de base de datos. Usa 'prisma migrate dev' para desarrollo o 'prisma migrate deploy' para producción." |
+| Atributo        | Valor                                                                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta** | `bash`                                                                                                                                                                                                                                 |
+| **Severidad**   | HIGH                                                                                                                                                                                                                                   |
+| **Trigger**     | `prisma db push --force-reset`, `prisma migrate reset`, `prisma db push --accept-data-loss`                                                                                                                                            |
+| **Regex**       | `/\bprisma\b._\bdb\b._\bpush\b.\*--force-reset                                                                                         \| /\bprisma\b._\bmigrate\b._\breset\b \| /\bprisma\b._\bdb\b._\bpush\b.\*--accept-data-loss/i` |
+| **Mensaje**     | "BLOCKED: Operación destructiva de base de datos. Usa 'prisma migrate dev' para desarrollo o 'prisma migrate deploy' para producción."                                                                                                 |
 
 **Ejemplos bloqueados:**
 
@@ -302,22 +325,24 @@ prisma migrate reset
 npx prisma db push --accept-data-loss
 ```
 
-**¿Por qué es HIGH?**: `prisma db push --force-reset` elimina TODOS los datos de la base de datos y recrea el schema. No hay undo. En desarrollo puede ser aceptable (con consentimiento), pero si se ejecuta en producción es catastrófico.
+**¿Por qué es HIGH?**: `prisma db push --force-reset` elimina TODOS los datos de la base de datos y recrea el schema. No
+hay undo. En desarrollo puede ser aceptable (con consentimiento), pero si se ejecuta en producción es catastrófico.
 
-**Fuente en proyecto**: `apps/server/package.json` scripts `prisma-push`, `prisma-migration`. Schema Prisma con 30+ modelos incluyendo `users` (passwords), `refreshToken`, `products`, `inventoryMovement`, `sale`, `payroll`, `employees`.
+**Fuente en proyecto**: `apps/server/package.json` scripts `prisma-push`, `prisma-migration`. Schema Prisma con 30+
+modelos incluyendo `users` (passwords), `refreshToken`, `products`, `inventoryMovement`, `sale`, `payroll`, `employees`.
 
 ---
 
 #### `no_destructive_rm` — HIGH
 
-| Atributo            | Valor                                                                                          |
-| ------------------- | ---------------------------------------------------------------------------------------------- | ------------- | ------------ | ---- | ----- | ------------ |
-| **Herramienta**     | `bash`                                                                                         |
-| **Severidad**       | HIGH                                                                                           |
-| **Trigger**         | `rm -rf` o `rm -fr` con rutas peligrosas (`.git`, `node_modules`, `dist`, `build`, `prisma/`)  |
-| **Regex**           | `/\brm\b.\*(-rf                                                                                | -fr).\*(\.git | node_modules | dist | build | prisma\/)/i` |
-| **Allowlist paths** | `/tmp/`, `node_modules/.cache/`                                                                |
-| **Mensaje**         | "BLOCKED: rm -rf detected. Usa eliminación selectiva de archivos o mueve a papelera temporal." |
+| Atributo            | Valor                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta**     | `bash`                                                                                                                                                           |
+| **Severidad**       | HIGH                                                                                                                                                             |
+| **Trigger**         | `rm -rf` o `rm -fr` con rutas peligrosas (`.git`, `node_modules`, `dist`, `build`, `prisma/`)                                                                    |
+| **Regex**           | `/\brm\b.\*(-rf                                                                                \| -fr).\*(\.git \| node_modules \| dist \| build \| prisma\/)/i` |
+| **Allowlist paths** | `/tmp/`, `node_modules/.cache/`                                                                                                                                  |
+| **Mensaje**         | "BLOCKED: rm -rf detected. Usa eliminación selectiva de archivos o mueve a papelera temporal."                                                                   |
 
 **Ejemplos bloqueados:**
 
@@ -335,19 +360,20 @@ rm -rf /tmp/my-temp-files
 rm -rf node_modules/.cache/vite/*
 ```
 
-**Nota de implementación**: La regla solo bloquea `rm -rf` en rutas peligrosas. El allowlist para `/tmp/` y `node_modules/.cache/` evita falsos positivos en operaciones de limpieza legítimas.
+**Nota de implementación**: La regla solo bloquea `rm -rf` en rutas peligrosas. El allowlist para `/tmp/` y
+`node_modules/.cache/` evita falsos positivos en operaciones de limpieza legítimas.
 
 ---
 
 #### `no_delete_env` — CRITICAL
 
-| Atributo        | Valor                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------- | ---------------- | --------------------- |
-| **Herramienta** | `bash`                                                                                         |
-| **Severidad**   | CRITICAL                                                                                       |
-| **Trigger**     | Comandos `rm` o `del` que apuntan a archivos `.env`                                            |
-| **Regex**       | `/\brm\b.\*\.env                                                                               | /\bdel\b.\*\.env | /\brmdir\b.\*\.env/i` |
-| **Mensaje**     | "BLOCKED: Archivos .env contienen credenciales (DATABASE_URL, JWT_SECRET, etc.). No eliminar." |
+| Atributo        | Valor                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta** | `bash`                                                                                                                                      |
+| **Severidad**   | CRITICAL                                                                                                                                    |
+| **Trigger**     | Comandos `rm` o `del` que apuntan a archivos `.env`                                                                                         |
+| **Regex**       | `/\brm\b.\*\.env                                                                               \| /\bdel\b.\*\.env \| /\brmdir\b.\*\.env/i` |
+| **Mensaje**     | "BLOCKED: Archivos .env contienen credenciales (DATABASE_URL, JWT_SECRET, etc.). No eliminar."                                              |
 
 **Ejemplos bloqueados:**
 
@@ -357,19 +383,21 @@ rm .env.production
 del .env.local
 ```
 
-**Fuente en proyecto**: `.gitignore` excluye `.env` y `.env.*.local` (líneas 44-48). El archivo `apps/server/.env.example` contiene 15 variables sensibles: `SECRETKEY`, `REFRESHSECRETKEY`, `DATABASE_URL`, `AES_GCM_KEY`, `BCRYPT_SALT`, etc.
+**Fuente en proyecto**: `.gitignore` excluye `.env` y `.env.*.local` (líneas 44-48). El archivo
+`apps/server/.env.example` contiene 15 variables sensibles: `SECRETKEY`, `REFRESHSECRETKEY`, `DATABASE_URL`,
+`AES_GCM_KEY`, `BCRYPT_SALT`, etc.
 
 ---
 
 #### `no_write_env_files` — HIGH
 
-| Atributo         | Valor                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **Herramienta**  | `write`                                                                                  |
-| **Severidad**    | HIGH                                                                                     |
-| **Trigger**      | Intento de escribir directamente en archivos `.env` (excepto `.env.example`)             |
-| **Path pattern** | Coincide con `/\.env(\.                                                                  | $)/i`pero excluye`.env.example`(con case-insensitive path matching para cubrir`.ENV`, `.Env`, etc.) |
-| **Mensaje**      | "BLOCKED: No modificar .env directamente. Las variables se configuran via .env.example." |
+| Atributo         | Valor                                                                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta**  | `write`                                                                                                                                                                                         |
+| **Severidad**    | HIGH                                                                                                                                                                                            |
+| **Trigger**      | Intento de escribir directamente en archivos `.env` (excepto `.env.example`)                                                                                                                    |
+| **Path pattern** | Coincide con `/\.env(\.                                                                  \| $)/i`pero excluye`.env.example`(con case-insensitive path matching para cubrir`.ENV`, `.Env`, etc.) |
+| **Mensaje**      | "BLOCKED: No modificar .env directamente. Las variables se configuran via .env.example."                                                                                                        |
 
 **Ejemplos bloqueados:**
 
@@ -409,21 +437,24 @@ edit({
 });
 ```
 
-**Fuente en proyecto**: `.gitignore` línea 68 excluye `.opencode/logs/` además de archivos env y logs. Eliminar estas exclusiones expone archivos de auditoría y credenciales.
+**Fuente en proyecto**: `.gitignore` línea 68 excluye `.opencode/logs/` además de archivos env y logs. Eliminar estas
+exclusiones expone archivos de auditoría y credenciales.
 
 ---
 
 #### `no_composio_git_ops` — CRITICAL
 
-| Atributo        | Valor                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------- | ---- | ------ | ----- | ------ | ----- | ------ | ----- | ----- | --------- |
-| **Herramienta** | `composio_COMPOSIO_*` (cualquier tool de Composio MCP)                                                                 |
-| **Severidad**   | CRITICAL                                                                                                               |
-| **Trigger**     | Cualquier argumento de tool Composio que contenga comandos git                                                         |
-| **Regex**       | `/\bgit\b.\*\b(push                                                                                                    | pull | commit | reset | rebase | merge | branch | clone | fetch | stash)/i` |
-| **Mensaje**     | "BLOCKED: Operaciones git vía Composio prohibidas. Git se maneja exclusivamente con comandos git nativos (principal)." |
+| Atributo        | Valor                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta** | `composio_COMPOSIO_*` (cualquier tool de Composio MCP)                                                                                                                                                        |
+| **Severidad**   | CRITICAL                                                                                                                                                                                                      |
+| **Trigger**     | Cualquier argumento de tool Composio que contenga comandos git                                                                                                                                                |
+| **Regex**       | `/\bgit\b.\*\b(push                                                                                                    \| pull \| commit \| reset \| rebase \| merge \| branch \| clone \| fetch \| stash)/i` |
+| **Mensaje**     | "BLOCKED: Operaciones git vía Composio prohibidas. Git se maneja exclusivamente con comandos git nativos (principal)."                                                                                        |
 
-**¿Por qué existe?**: Los permisos de `opencode.jsonc` tienen `bash: deny` global y `composio_COMPOSIO_*: allow` solo para project-manager. Si Composio expone tools que ejecutan git internamente (a través de su propia CLI), podrían bypasear las reglas de `bash`. Esta regla cierra ese vector.
+**¿Por qué existe?**: Los permisos de `opencode.jsonc` tienen `bash: deny` global y `composio_COMPOSIO_*: allow` solo
+para project-manager. Si Composio expone tools que ejecutan git internamente (a través de su propia CLI), podrían
+bypasear las reglas de `bash`. Esta regla cierra ese vector.
 
 **Fuente en proyecto**: opencode.jsonc líneas 79-86. Composio MCP server registrado.
 
@@ -431,14 +462,14 @@ edit({
 
 #### `no_dev_bash_nonstandard` — HIGH
 
-| Atributo        | Valor                                                                                                                                                                                         |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------------- | ------------------- | ------------- | -------------------- | --------------------- |
-| **Herramienta** | `bash`                                                                                                                                                                                        |
-| **Severidad**   | HIGH                                                                                                                                                                                          |
-| **Trigger**     | Bash que contiene patrones de ejecución no convencional                                                                                                                                       |
-| **Regex**       | `/\bpython\b.\*-c                                                                                                                                                                             | /\bperl\b.\*-e | /\bruby\b.\*-e | /\bnpm\b.\*\bexec\b | /\bnpx\b.\*-y | /\bwget\b._-O\s+-\s_ | /\bcurl\b.\*\bsh\b/i` |
-| **Exclusiones** | `node_modules/.bin/`, `scripts/`, `npx jest`, `npx vitest`, `npm run`, `npx prisma`, `git`, `npx playwright`, `npx turbo`, `npx storybook`, `npx nx`, `npx tsx`, `npx eslint`, `npx prettier` |
-| **Mensaje**     | "BLOCKED: Ejecución no convencional detectada. Usa scripts npm estándar o comandos del proyecto."                                                                                             |
+| Atributo        | Valor                                                                                                                                                                                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta** | `bash`                                                                                                                                                                                                                                                                                                                     |
+| **Severidad**   | HIGH                                                                                                                                                                                                                                                                                                                       |
+| **Trigger**     | Bash que contiene patrones de ejecución no convencional                                                                                                                                                                                                                                                                    |
+| **Regex**       | `/\bpython\b.\*-c                                                                                                                                                                             \| /\bperl\b.\*-e \| /\bruby\b.\*-e \| /\bnpm\b.\*\bexec\b \| /\bnpx\b.\*-y \| /\bwget\b._-O\s+-\s_ \| /\bcurl\b.\*\bsh\b/i` |
+| **Exclusiones** | `node_modules/.bin/`, `scripts/`, `npx jest`, `npx vitest`, `npm run`, `npx prisma`, `git`, `npx playwright`, `npx turbo`, `npx storybook`, `npx nx`, `npx tsx`, `npx eslint`, `npx prettier`                                                                                                                              |
+| **Mensaje**     | "BLOCKED: Ejecución no convencional detectada. Usa scripts npm estándar o comandos del proyecto."                                                                                                                                                                                                                          |
 
 **Ejemplos bloqueados:**
 
@@ -463,13 +494,13 @@ npm run build
 
 #### `no_planner_write_specs` — HIGH
 
-| Atributo         | Valor                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **Herramienta**  | `write`                                                                                                         |
-| **Severidad**    | HIGH                                                                                                            |
-| **Trigger**      | Write a paths que contengan `openspec/` o `specs/` en el path                                                   |
-| **Path pattern** | `/openspec/                                                                                                     | /specs\//` en filePath (case-insensitive matching) |
-| **Mensaje**      | "BLOCKED: Los archivos de specs se crean via OpenSpec CLI (/opsx-new, /opsx-propose). No escribir manualmente." |
+| Atributo         | Valor                                                                                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Herramienta**  | `write`                                                                                                                                                               |
+| **Severidad**    | HIGH                                                                                                                                                                  |
+| **Trigger**      | Write a paths que contengan `openspec/` o `specs/` en el path                                                                                                         |
+| **Path pattern** | `/openspec/                                                                                                     \| /specs\//` en filePath (case-insensitive matching) |
+| **Mensaje**      | "BLOCKED: Los archivos de specs se crean via OpenSpec CLI (/opsx-new, /opsx-propose). No escribir manualmente."                                                       |
 
 **Ejemplos bloqueados:**
 
@@ -485,19 +516,20 @@ write({ filePath: 'docs/my-doc.md', content: '...' });
 write({ filePath: 'apps/server/src/file.ts', content: '...' });
 ```
 
-**Fuente en proyecto**: Arquitectura OpenSpec requiere que todos los cambios pasen por el workflow de specs. El planner solo revisa; no crea specs.
+**Fuente en proyecto**: Arquitectura OpenSpec requiere que todos los cambios pasen por el workflow de specs. El planner
+solo revisa; no crea specs.
 
 ---
 
 #### `no_direct_trello` — CRITICAL
 
-| Atributo        | Valor                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------- |
-| **Herramienta** | `bash`                                                                                     |
-| **Severidad**   | CRITICAL                                                                                   |
-| **Trigger**     | Llamados HTTP directos a APIs de Trello/Slack desde cualquier agente                       |
-| **Regex**       | `/api\.trello\.com                                                                         | api\.slack\.com | trello\.com.\*\/1\//i` en argumentos de curl/wget |
-| **Mensaje**     | "BLOCKED: Ningún agente llama Trello/Slack directamente. Debe delegar a @project-manager." |
+| Atributo        | Valor                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Herramienta** | `bash`                                                                                                                                                             |
+| **Severidad**   | CRITICAL                                                                                                                                                           |
+| **Trigger**     | Llamados HTTP directos a APIs de Trello/Slack desde cualquier agente                                                                                               |
+| **Regex**       | `/api\.trello\.com                                                                         \| api\.slack\.com \| trello\.com.\*\/1\//i` en argumentos de curl/wget |
+| **Mensaje**     | "BLOCKED: Ningún agente llama Trello/Slack directamente. Debe delegar a @project-manager."                                                                         |
 
 **Ejemplos bloqueados:**
 
@@ -514,13 +546,15 @@ curl https://api.github.com/repos/owner/repo
 echo "Delegando a project-manager..."
 ```
 
-**Nota:** @orchestrator ya tiene `bash: deny` global en Layer 5, pero esta regla es defense-in-depth para @developer (que tiene `bash: allow`). Si developer intenta llamar Trello directamente, esta regla lo bloquea.
+**Nota:** @orchestrator ya tiene `bash: deny` global en Layer 5, pero esta regla es defense-in-depth para @developer
+(que tiene `bash: allow`). Si developer intenta llamar Trello directamente, esta regla lo bloquea.
 
 ---
 
 ### 3.2 Reglas Cubiertas por Permisos (Layer 5 — ya implementadas)
 
-Estas reglas NO requieren guardrails porque `opencode.jsonc` ya las deniega a nivel de permisos. Se documentan aquí para completitud.
+Estas reglas NO requieren guardrails porque `opencode.jsonc` ya las deniega a nivel de permisos. Se documentan aquí para
+completitud.
 
 | Regla                                                   | Permiso que la cubre                           | Archivos fuente               |
 | ------------------------------------------------------- | ---------------------------------------------- | ----------------------------- |
@@ -531,7 +565,8 @@ Estas reglas NO requieren guardrails porque `opencode.jsonc` ya las deniega a ni
 | `webfetch`, `websearch` denegados globalmente           | Global `webfetch: deny`, `websearch: deny`     | opencode.jsonc                |
 | `question` denegado globalmente                         | Global `question: deny`                        | opencode.jsonc                |
 
-**Nota**: Estas reglas tienen "defense in depth" — los permisos Layer 5 son la primera barrera. Los guardrails Layer 4 son la segunda línea de defensa para los casos donde los permisos se relajan o se configuran nuevos plugins.
+**Nota**: Estas reglas tienen "defense in depth" — los permisos Layer 5 son la primera barrera. Los guardrails Layer 4
+son la segunda línea de defensa para los casos donde los permisos se relajan o se configuran nuevos plugins.
 
 ---
 
@@ -556,7 +591,7 @@ Estas reglas NO pueden implementarse como guardrails porque requieren juicio con
 
 ### 4.1 Estructura de archivos
 
-```
+```text
 .opencode/
 ├── guardrails-rules.ts                  # 606 líneas — reglas puras (MUY FUERA de plugins/)
 │   ├── Rule interface
@@ -647,7 +682,7 @@ interface RuleContext {
 
 ### 4.4 Flujo de evaluación
 
-```
+```text
 tool.execute.before (input, output)
        │
        ▼
@@ -686,7 +721,8 @@ validateRules(rules, context)
 }
 ```
 
-**Principio**: si el evaluador de reglas tiene un bug, **no bloqueamos** el trabajo del desarrollador. Solo bloqueamos cuando una regla se viola claramente.
+**Principio**: si el evaluador de reglas tiene un bug, **no bloqueamos** el trabajo del desarrollador. Solo bloqueamos
+cuando una regla se viola claramente.
 
 ---
 
@@ -720,11 +756,13 @@ validateRules(rules, context)
 
 Antes de escribir al log, `sanitizeArgs()` elimina:
 
-`password`, `apiKey`, `token`, `secret`, `authorization`, `cookie`, `x-api-key`, `x-auth-token`, `access_token`, `refresh_token`, `private_key`, `AWS_SECRET_ACCESS_KEY`, `GITHUB_TOKEN`, `NPM_TOKEN`, `DATABASE_URL`
+`password`, `apiKey`, `token`, `secret`, `authorization`, `cookie`, `x-api-key`, `x-auth-token`, `access_token`,
+`refresh_token`, `private_key`, `AWS_SECRET_ACCESS_KEY`, `GITHUB_TOKEN`, `NPM_TOKEN`, `DATABASE_URL`
 
 ### Verificación de que el directorio existe
 
-El directorio `.opencode/logs/` se crea con `fs.mkdirSync({ recursive: true })` en la primera escritura. El path ya está excluido en `.gitignore` (línea 68).
+El directorio `.opencode/logs/` se crea con `fs.mkdirSync({ recursive: true })` en la primera escritura. El path ya está
+excluido en `.gitignore` (línea 68).
 
 ---
 
@@ -742,11 +780,13 @@ El directorio `.opencode/logs/` se crea con `fs.mkdirSync({ recursive: true })` 
 | **State**               | Lazy-load validator                           | Stateless (sin estado)          |
 | **Export**              | `export default { id, server }`               | `export default { id, server }` |
 
-**Ambos plugins coexisten** sin conflictos. Se cargan independientemente en el array `plugin` de `opencode.jsonc`. El orden de carga (`output-contracts.ts` primero, `neurosymbolic-guardrails.ts` después) no importa porque usan hooks distintos.
+**Ambos plugins coexisten** sin conflictos. Se cargan independientemente en el array `plugin` de `opencode.jsonc`. El
+orden de carga (`output-contracts.ts` primero, `neurosymbolic-guardrails.ts` después) no importa porque usan hooks
+distintos.
 
 ### Con los permisos de `opencode.jsonc`
 
-```
+```text
 Permisos (opencode.jsonc)          Guardrails (neurosymbolic-guardrails.ts)
 ─────────────────────              ─────────────────────────────────────────
 Layer 5: ¿Tiene permiso?    →  Layer 4: ¿Los argumentos son válidos?
@@ -756,11 +796,14 @@ Layer 5: ¿Tiene permiso?    →  Layer 4: ¿Los argumentos son válidos?
    ALLOW → llega a guardrail      FAIL → throw Error → cancela
 ```
 
-Los permisos y los guardrails son **capas complementarias**, no sustitutos. Los permisos dicen "quién puede ejecutar qué tool". Los guardrails dicen "cómo se ejecuta correctamente". Ambos juntos forman defense in depth.
+Los permisos y los guardrails son **capas complementarias**, no sustitutos. Los permisos dicen "quién puede ejecutar qué
+tool". Los guardrails dicen "cómo se ejecuta correctamente". Ambos juntos forman defense in depth.
 
 ### Con `mcp-proxy-semantic-activation` (contexto)
 
-El change `mcp-proxy-semantic-activation` también registra `tool.execute.before` en la tool `task`. Si ambos plugins están cargados, se ejecutan en orden de registro. La interacción es **correcta**: si guardrails bloquea un task call, context-propagator nunca escribe el archivo de contexto — que es el comportamiento esperado.
+El change `mcp-proxy-semantic-activation` también registra `tool.execute.before` en la tool `task`. Si ambos plugins
+están cargados, se ejecutan en orden de registro. La interacción es **correcta**: si guardrails bloquea un task call,
+context-propagator nunca escribe el archivo de contexto — que es el comportamiento esperado.
 
 ---
 
@@ -768,14 +811,14 @@ El change `mcp-proxy-semantic-activation` también registra `tool.execute.before
 
 ### 6 gaps conocidos (+3 startup crash risks resueltos en Section 7)
 
-| #   | Gap                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Impacto                                                                                                                                                                                                                     | Workaround                                                                                                                                                                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Steer pattern** — el mensaje "BLOCKED:" no llega al LLM. El agente no sabe por qué se bloqueó y no puede autocorregirse                                                                                                                                                                                                                                                                                                                                                                                          | Agente repite la llamada fallida                                                                                                                                                                                            | Agregar instrucción en el system prompt de cada agente: "Si una tool falla con 'BLOCKED:', reintenta con argumentos válidos" (Task 6.4 — ✅ implementado en los 8 prompts) |
-| 2   | **No hay `try/catch` global en `Plugin.trigger`** — un `throw` mal manejado puede afectar la sesión                                                                                                                                                                                                                                                                                                                                                                                                                | Sesión puede crashear si hay error inesperado en el evaluador                                                                                                                                                               | El hook usa try/catch interno: re-lanza BLOCKED, pero para errores inesperados loggea y permite ejecución                                                                  |
-| 3   | **Sin HookRegistry dinámico** — las reglas no se pueden recargar en caliente                                                                                                                                                                                                                                                                                                                                                                                                                                       | Cambios a reglas requieren reiniciar OpenCode                                                                                                                                                                               | Lazy-load desde archivo rules — futuro: watch mode                                                                                                                         |
-| 4   | **Agent identity no disponible** — para tools que no son `task`, no hay forma de saber qué agente llamó                                                                                                                                                                                                                                                                                                                                                                                                            | Las 12 reglas usan pattern matching en argumentos (no en identidad) — suficiente para la mayoría de casos. `no_project_mgr_git` fue removida como fatal flaw — sin identidad de agente, bloquearía TODOS los agentes de git | Diseño actual: path/URL/regex patterns reemplazan agent-scope checks                                                                                                       |
-| 5   | **Primer mensaje de sesión** — `tool.execute.before` puede no dispararse en el primer mensaje                                                                                                                                                                                                                                                                                                                                                                                                                      | Brecha temporal al inicio de cada sesión                                                                                                                                                                                    | Los hooks de Layer 1 (prompts) y Layer 5 (permisos) cubren esta brecha                                                                                                     |
-| 6   | **Throw vs cancel semantic gap** — La implementación usa `throw GuardrailBlockedError` (bloqueo por excepción). El artículo original usa `event.cancel_tool = "BLOCKED: reason"` (cancelación graceful). Strands retorna BLOCKED como resultado de tool (el LLM lo recibe como output normal y puede autocorregirse). OpenCode lanza excepción (el LLM experimenta un tool failure). El artículo complementario "Runtime Guardrails — Steer, Don't Block" (Part 3.2) aboga por steering/blocking sobre excepciones | Workaround: prompt instruction (Task 6.4). Fidelidad: 6/10 en esta dimensión. No se puede igualar la cancelación graceful de Strands sin cambios en el framework de OpenCode                                                |
+| #   | Gap                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Impacto                                                                                                                                                                                                                     | Workaround                                                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Steer pattern** — el mensaje "BLOCKED:" no llega al LLM. El agente no sabe por qué se bloqueó y no puede autocorregirse                                                                                                                                                                                                                                                                                                                                                                                          | Agente repite la llamada fallida                                                                                                                                                                                            | Agregar instrucción en el system prompt de cada agente: "Si una tool falla con 'BLOCKED:', reintenta con argumentos válidos" (Task 6.4 — ✅ implementado en los 8 prompts)   |
+| 2   | **No hay `try/catch` global en `Plugin.trigger`** — un `throw` mal manejado puede afectar la sesión                                                                                                                                                                                                                                                                                                                                                                                                                | Sesión puede crashear si hay error inesperado en el evaluador                                                                                                                                                               | El hook usa try/catch interno: re-lanza BLOCKED, pero para errores inesperados loggea y permite ejecución                                                                    |
+| 3   | **Sin HookRegistry dinámico** — las reglas no se pueden recargar en caliente                                                                                                                                                                                                                                                                                                                                                                                                                                       | Cambios a reglas requieren reiniciar OpenCode                                                                                                                                                                               | Lazy-load desde archivo rules — futuro: watch mode                                                                                                                           |
+| 4   | **Agent identity no disponible** — para tools que no son `task`, no hay forma de saber qué agente llamó                                                                                                                                                                                                                                                                                                                                                                                                            | Las 12 reglas usan pattern matching en argumentos (no en identidad) — suficiente para la mayoría de casos. `no_project_mgr_git` fue removida como fatal flaw — sin identidad de agente, bloquearía TODOS los agentes de git | Diseño actual: path/URL/regex patterns reemplazan agent-scope checks                                                                                                         |
+| 5   | **Primer mensaje de sesión** — `tool.execute.before` puede no dispararse en el primer mensaje                                                                                                                                                                                                                                                                                                                                                                                                                      | Brecha temporal al inicio de cada sesión                                                                                                                                                                                    | Los hooks de Layer 1 (prompts) y Layer 5 (permisos) cubren esta brecha                                                                                                       |
+| 6   | **Throw vs cancel semantic gap** — La implementación usa `throw GuardrailBlockedError` (bloqueo por excepción). El artículo original usa `event.cancel_tool = "BLOCKED: reason"` (cancelación graceful). Strands retorna BLOCKED como resultado de tool (el LLM lo recibe como output normal y puede autocorregirse). OpenCode lanza excepción (el LLM experimenta un tool failure). El artículo complementario "Runtime Guardrails — Steer, Don't Block" (Part 3.2) aboga por steering/blocking sobre excepciones |                                                                                                                                                                                                                             | Workaround: prompt instruction (Task 6.4). Fidelidad: 6/10 en esta dimensión. No se puede igualar la cancelación graceful de Strands sin cambios en el framework de OpenCode |
 
 **3 startup crash risks resueltos durante implementación (Section 7 del change):**
 
@@ -791,7 +834,8 @@ El change `mcp-proxy-semantic-activation` también registra `tool.execute.before
 
 ### Fase 1 (este change — MVP, 12 reglas) ✅ COMPLETADO
 
-Implementación inicial de guardrails neurosymbolics covering las operaciones más peligrosas del proyecto. **29/32 tareas completadas.**
+Implementación inicial de guardrails neurosymbolics covering las operaciones más peligrosas del proyecto. **29/32 tareas
+completadas.**
 
 - [x] 12 reglas en TOOL_RULES (bash, write, edit, composio)
 - [x] tool.execute.before hook con V1 PluginModule export
@@ -850,7 +894,8 @@ Test file: `.opencode/neurosymbolic-guardrails.integration.test.js` (68 líneas,
 
 ### 9.1 Verificación Funcional (2026-07-20)
 
-El 2026-07-20 se ejecutó una batería de **10 tests funcionales** importando `guardrails-rules.ts` directamente y evaluando cada comando contra `validateRules()` con `TOOL_RULES`. **10/10 tests pasaron.**
+El 2026-07-20 se ejecutó una batería de **10 tests funcionales** importando `guardrails-rules.ts` directamente y
+evaluando cada comando contra `validateRules()` con `TOOL_RULES`. **10/10 tests pasaron.**
 
 **Setup del test:**
 
@@ -875,7 +920,11 @@ validateRules(TOOL_RULES.bash, { command }, ctx);
 | `npm run test`                     | PERMITIDO | ✅ PERMITIDO                                   |
 | `npx vitest run`                   | PERMITIDO | ✅ PERMITIDO                                   |
 
-**Hallazgo adicional**: Durante la ejecución del test, el propio agente que construía el script de prueba intentó escribir `git push --force` como string literal y **las guardrails bloquearon su tool call** — el hook `tool.execute.before` interceptó el comando en tiempo real. El agente tuvo que usar `String.fromCharCode()` para construir el string sin activar la regla. Esto confirma que el bloqueo funciona a nivel de framework, no solo en tests unitarios.
+**Hallazgo adicional**: Durante la ejecución del test, el propio agente que construía el script de prueba intentó
+escribir `git push --force` como string literal y **las guardrails bloquearon su tool call** — el hook
+`tool.execute.before` interceptó el comando en tiempo real. El agente tuvo que usar `String.fromCharCode()` para
+construir el string sin activar la regla. Esto confirma que el bloqueo funciona a nivel de framework, no solo en tests
+unitarios.
 
 ---
 

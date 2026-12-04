@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **Sales** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/sales/`) como el frontend (`apps/client/src/modules/sales/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -58,7 +59,9 @@
 
 ### 2.1 Propósito
 
-El módulo **Sales** gestiona las ventas del sistema. Proporciona registro de ventas con múltiples detalles (productos vendidos), cálculo automático de totales, vinculación con clientes y seguimiento de auditoría. Cada venta puede tener múltiples líneas de detalle con producto, cantidad y precio.
+El módulo **Sales** gestiona las ventas del sistema. Proporciona registro de ventas con múltiples detalles (productos
+vendidos), cálculo automático de totales, vinculación con clientes y seguimiento de auditoría. Cada venta puede tener
+múltiples líneas de detalle con producto, cantidad y precio.
 
 Funcionalidades principales:
 
@@ -99,7 +102,9 @@ Funcionalidades principales:
 
 ### 3.1 Contexto de Negocio
 
-El módulo Sales captura transacciones de venta. A diferencia de módulos como InventoryMovement (que registra movimientos), Sales es el registro contable/comercial de la transacción con el cliente. Incluye el detalle de productos vendidos, el precio de venta (que puede diferir del precio actual del producto) y el total calculado.
+El módulo Sales captura transacciones de venta. A diferencia de módulos como InventoryMovement (que registra
+movimientos), Sales es el registro contable/comercial de la transacción con el cliente. Incluye el detalle de productos
+vendidos, el precio de venta (que puede diferir del precio actual del producto) y el total calculado.
 
 ### 3.2 Límites del Módulo
 
@@ -159,7 +164,7 @@ El módulo Sales captura transacciones de venta. A diferencia de módulos como I
 
 ### 6.1 C4 Nivel 1 (Contexto)
 
-```
+```text
 [Usuario Autenticado] --> [Sales API /api/v1/sales]
     |
     |--> [GET /] con filtros → PostgreSQL (Prisma findMany + include)
@@ -171,7 +176,7 @@ El módulo Sales captura transacciones de venta. A diferencia de módulos como I
 
 ### 6.2 C4 Nivel 2 (Contenedores — Server)
 
-```
+```text
 [Routes] --> [Controller] --> [Service] --> [DAO]
                                               |
                                               v
@@ -183,7 +188,7 @@ El módulo Sales captura transacciones de venta. A diferencia de módulos como I
 
 ### 6.3 C4 Nivel 2 (Contenedores — Client)
 
-```
+```text
 [Sales.jsx (Page)]
     |
     |--> [SalesFiltersForm] → react-hook-form + Zod → 5 filtros
@@ -203,7 +208,7 @@ El módulo Sales captura transacciones de venta. A diferencia de módulos como I
 
 ### 7.1 Estructura de Archivos
 
-```
+```text
 apps/server/src/modules/sales/
 ├── routes.js              # Definición de rutas + middleware + Swagger docs
 ├── controller.js          # Handlers HTTP (5 funciones exportadas)
@@ -230,9 +235,11 @@ apps/server/src/modules/sales/
 - GET/POST/PATCH: ADMIN, MANAGER, USER
 - DELETE (both): ADMIN, MANAGER
 
-**⚠️ Bug R-001:** Ruta DELETE `/detail/:id` debería ser `/:id/detail` (sin prefijo vacío) para consistencia REST. Anidar bajo `/sales/detail/:id` es confuso vs `/:id/detail/:detailId`.
+**⚠️ Bug R-001:** Ruta DELETE `/detail/:id` debería ser `/:id/detail` (sin prefijo vacío) para consistencia REST. Anidar
+bajo `/sales/detail/:id` es confuso vs `/:id/detail/:detailId`.
 
-**Swagger docs:** Usa `@swagger` en vez de `@openapi` — inconsistente con otros módulos (Stock usa `@openapi`). Además, la base path en Swagger es `/v1/sales` sin prefijo `/api`.
+**Swagger docs:** Usa `@swagger` en vez de `@openapi` — inconsistente con otros módulos (Stock usa `@openapi`). Además,
+la base path en Swagger es `/v1/sales` sin prefijo `/api`.
 
 ### 7.3 Capa de Controlador (`controller.js`)
 
@@ -253,8 +260,10 @@ apps/server/src/modules/sales/
 5 funciones exportadas con transformación de datos:
 
 - **`getAllSales`**: Convierte `clientId` a Number, extrae paginación vía `getSafePagination`, delega a DAO.
-- **`createSale`**: Convierte `clientId`, `total`, `createdBy` a Number; setea `createdOn: new Date()`. No transforma `details` array.
-- **`patchSaleById`**: Convierte campos opcionales solo si están definidos; elimina claves `undefined` del objeto. Setea `updatedOn: new Date()`.
+- **`createSale`**: Convierte `clientId`, `total`, `createdBy` a Number; setea `createdOn: new Date()`. No transforma
+  `details` array.
+- **`patchSaleById`**: Convierte campos opcionales solo si están definidos; elimina claves `undefined` del objeto. Setea
+  `updatedOn: new Date()`.
 - **`deleteSaleById`**: Convierte id a Number, delega a DAO.
 - **`deleteSaleDetailById`**: Convierte id a Number, delega a DAO.
 
@@ -285,9 +294,11 @@ prisma.sale.findMany({
 });
 ```
 
-**⚠️ Bug R-002:** Sin COUNT separado — no retorna metadatos de paginación. El DAO retorna solo el array `sales`, no `{ dataList, total }`.
+**⚠️ Bug R-002:** Sin COUNT separado — no retorna metadatos de paginación. El DAO retorna solo el array `sales`, no
+`{ dataList, total }`.
 
-**⚠️ Bug R-003:** Filtros `fromDate`/`toDate` en DAO esperan nombres de campo del Joi (`fromDate`, `toDate`), pero el cliente envía `fDate`/`tDate` — los filtros de fecha nunca funcionan.
+**⚠️ Bug R-003:** Filtros `fromDate`/`toDate` en DAO esperan nombres de campo del Joi (`fromDate`, `toDate`), pero el
+cliente envía `fDate`/`tDate` — los filtros de fecha nunca funcionan.
 
 #### `createSale` — Prisma nested create
 
@@ -319,7 +330,8 @@ updateData.saleDetail = { create: details.map(...) };
 prisma.sale.update({ where: { id }, data: updateData });
 ```
 
-**⚠️ Bug R-004:** PATCH elimina y recrea todos los detalles si `details` está presente en el body — incluso si solo se modificó un campo de la venta (como `total` o `clientId`). Esto puede causar pérdida de datos si concurrencia.
+**⚠️ Bug R-004:** PATCH elimina y recrea todos los detalles si `details` está presente en el body — incluso si solo se
+modificó un campo de la venta (como `total` o `clientId`). Esto puede causar pérdida de datos si concurrencia.
 
 #### `deleteSaleById` — Prisma delete con cascade
 
@@ -340,7 +352,7 @@ prisma.saleDetail.delete({ where: { id } });
 
 ### 8.1 Estructura de Archivos
 
-```
+```text
 apps/client/src/modules/sales/
 ├── api/
 │   └── salesAPI.js                    # RTK Query (5 endpoints)
@@ -405,23 +417,25 @@ Formulario con `react-hook-form` + `zodResolver(SalesFiltersSchema)`, 5 campos:
 
 **Submit transform:** Convierte `fromDate`/`toDate` a ISO string (`formatISO`) y los envía como `fDate`/`tDate`.
 
-**⚠️ Bug R-005:** Cliente envía `fDate`/`tDate` pero Joi espera `fromDate`/`toDate` y DAO usa `fromDate`/`toDate`. Filtros de fecha nunca funcionan.
+**⚠️ Bug R-005:** Cliente envía `fDate`/`tDate` pero Joi espera `fromDate`/`toDate` y DAO usa `fromDate`/`toDate`.
+Filtros de fecha nunca funcionan.
 
 #### SalesDatatable
 
 Tabla con `DataTable` genérico, 7 columnas:
 
-| Columna   | Accessor               | Formato                                  |
-| --------- | ---------------------- | ---------------------------------------- | --- | -------------------- |
-| client    | `client.name`          | `toUpperCase()`                          |
-| total     | `total`                | COP currency (`toLocaleString('es-CO')`) |
-| products  | `saleDetail`           | `length                                  |     | 0` (cuenta de items) |
-| createdOn | `createdOn`            | `format(new Date(), 'PPP')`              |
-| createdBy | `userSaleCreated.name` | `toUpperCase()`                          |
-| updatedOn | `updatedOn`            | `format(new Date(), 'PPP')` o null       |
-| updatedBy | `userSaleUpdated.name` | `toUpperCase()`                          |
+| Columna   | Accessor               | Formato                                                                 |
+| --------- | ---------------------- | ----------------------------------------------------------------------- |
+| client    | `client.name`          | `toUpperCase()`                                                         |
+| total     | `total`                | COP currency (`toLocaleString('es-CO')`)                                |
+| products  | `saleDetail`           | `length                                  \|     \| 0` (cuenta de items) |
+| createdOn | `createdOn`            | `format(new Date(), 'PPP')`                                             |
+| createdBy | `userSaleCreated.name` | `toUpperCase()`                                                         |
+| updatedOn | `updatedOn`            | `format(new Date(), 'PPP')` o null                                      |
+| updatedBy | `userSaleUpdated.name` | `toUpperCase()`                                                         |
 
-Paginación: `totalRows={total}` pero **el DAO no retorna `total`** — `dataList` y `total` no están en la respuesta (Bug R-002).
+Paginación: `totalRows={total}` pero **el DAO no retorna `total`** — `dataList` y `total` no están en la respuesta (Bug
+R-002).
 
 #### SalesDialog
 
@@ -431,7 +445,8 @@ Dialog complejo con creación de venta + detalles dinámicos.
 
 - `clientId`: Select (shadcn)
 - `total`: Input deshabilitado (auto-calculado)
-- Auditoría (solo edición): `userSaleCreatedName` (disabled), `createdOn` (disabled date input), `userSaleUpdatedName` (disabled), `updatedOn` (disabled date input)
+- Auditoría (solo edición): `userSaleCreatedName` (disabled), `createdOn` (disabled date input), `userSaleUpdatedName`
+  (disabled), `updatedOn` (disabled date input)
 
 **Detalles dinámicos:**
 
@@ -451,7 +466,7 @@ Dialog complejo con creación de venta + detalles dinámicos.
 
 ### 9.1 Flujo: Listar Ventas
 
-```
+```text
 [Usuario] → [Sales.jsx useEffect]
   → useLazyGetAllSalesQuery({ page, limit, clientId, fDate, tDate, minTotal, maxTotal })
   → GET /api/v1/sales?page=1&limit=20&clientId=5
@@ -465,7 +480,7 @@ Dialog complejo con creación de venta + detalles dinámicos.
 
 ### 9.2 Flujo: Crear Venta con Detalles
 
-```
+```text
 [Usuario] → [SalesDialog] → selecciona cliente, agrega productos
   → [handleProductChange] auto-asigna precio del catálogo
   → [calculateTotal] suma price*quantity → campo total deshabilitado
@@ -480,7 +495,7 @@ Dialog complejo con creación de venta + detalles dinámicos.
 
 ### 9.3 Flujo: Actualizar Venta (PATCH)
 
-```
+```text
 [Usuario] → [SalesDialog] modifica datos
   → [pickDirty] extrae solo campos modificados
   → updateSaleById({ id, data: changes }).unwrap()
@@ -533,7 +548,7 @@ model saleDetail {
 
 ### 10.2 Diagrama ER
 
-```
+```text
 ┌─────────────────────┐
 │        sale         │
 ├─────────────────────┤
@@ -746,7 +761,8 @@ Mismos campos, todos `.optional()`. `details[].productId` también opcional.
 
 ### 12.3 Field Limits
 
-No hay `FIELD_LIMITS` específicos para Sales. Los campos `total` y `price` usan `Decimal(18,2)` en BD sin límite en Joi/Zod más allá de `min(0)`.
+No hay `FIELD_LIMITS` específicos para Sales. Los campos `total` y `price` usan `Decimal(18,2)` en BD sin límite en
+Joi/Zod más allá de `min(0)`.
 
 ---
 
@@ -803,13 +819,15 @@ No hay `FIELD_LIMITS` específicos para Sales. Los campos `total` y `price` usan
 
 ### 15.2 i18n
 
-Claves como `add_sale`, `edit_sale`, `from_date`, `to_date`, `min_total`, `max_total`, `add_detail`, `product_already_exists`, `zod.sales.*`.
+Claves como `add_sale`, `edit_sale`, `from_date`, `to_date`, `min_total`, `max_total`, `add_detail`,
+`product_already_exists`, `zod.sales.*`.
 
 ### 15.3 Auditoría
 
 - `createdBy`/`createdOn`: Seteados correctamente en `createSale` service
 - `updatedBy`/`updatedOn`: Seteados correctamente en `patchSaleById` service
-- Nombres de usuarios incluidos vía `include: { userSaleCreated: { select: { name } }, userSaleUpdated: { select: { name } } }`
+- Nombres de usuarios incluidos vía
+  `include: { userSaleCreated: { select: { name } }, userSaleUpdated: { select: { name } } }`
 
 ### 15.4 Formato de Moneda
 

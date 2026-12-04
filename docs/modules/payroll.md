@@ -9,23 +9,23 @@
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `payroll` |
-| **Estado** | Released / Implementado |
-| **Versión** | `1.0.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/payroll/` |
-| **Path Client** | `apps/client/src/modules/payroll/` |
-| **Base URL API** | `/api/v1/payroll` |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                         |
+| ---------------- | --------------------------------------------- |
+| **Módulo**       | `payroll`                                     |
+| **Estado**       | Released / Implementado                       |
+| **Versión**      | `1.0.0`                                       |
+| **Owner**        | Backend Guild — Express Track                 |
+| **Path Server**  | `apps/server/src/modules/payroll/`            |
+| **Path Client**  | `apps/client/src/modules/payroll/`            |
+| **Base URL API** | `/api/v1/payroll`                             |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                |
+| **Audiencia**    | Engineers, Architects, QA, Security Reviewers |
 
 ### Historial
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 1.0.0 | 2026-06-11 | Docs Bot | Creación inicial. 4 endpoints server, 4 hooks RTK Query, 3 componentes client, 1 modelo Prisma (payroll), sensitive data (salarios encriptados). |
+| Versión | Fecha      | Autor    | Cambios                                                                                                                                          |
+| ------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial. 4 endpoints server, 4 hooks RTK Query, 3 componentes client, 1 modelo Prisma (payroll), sensitive data (salarios encriptados). |
 
 ---
 
@@ -42,7 +42,7 @@ Gestiona nómina mensual de empleados. CRUD con:
 
 ## 3. Contexto y Alcance
 
-```
+```text
 [Admin / Manager]
       |
 [Payroll Module] <--CRUD--> [/api/v1/payroll]
@@ -55,14 +55,14 @@ Gestiona nómina mensual de empleados. CRUD con:
 
 ## 4. Restricciones
 
-| ID | Restricción |
-| -- | ------------------------------------------------------------ |
-| C-01 | PostgreSQL + Prisma ORM |
-| C-02 | Express.js + React + RTK Query |
-| C-03 | JWT + `verifyToken` obligatorio |
+| ID   | Restricción                                                           |
+| ---- | --------------------------------------------------------------------- |
+| C-01 | PostgreSQL + Prisma ORM                                               |
+| C-02 | Express.js + React + RTK Query                                        |
+| C-03 | JWT + `verifyToken` obligatorio                                       |
 | C-04 | Todos los montos monetarios: `String` encrypted en `@db.VarChar(128)` |
-| C-05 | `decryptResults` aplicado post-query en GetAllPayroll |
-| C-06 | Roles: ADMIN, MANAGER |
+| C-05 | `decryptResults` aplicado post-query en GetAllPayroll                 |
+| C-06 | Roles: ADMIN, MANAGER                                                 |
 
 ---
 
@@ -74,7 +74,7 @@ Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form, `decry
 
 ## 6. Arquitectura del Módulo
 
-```
+```text
 apps/server/src/modules/payroll/
 ├── routes.js                          # 4 rutas, Swagger inline
 ├── controller.js                      # 4 handlers
@@ -95,23 +95,25 @@ apps/client/src/modules/payroll/
 
 ### Router
 
-| Método | Ruta | Middleware | Handler |
-| ------ | --- | ------------------------------------------------------------ | ---------------------- |
-| GET | `/` | `canViewPayroll` (ADMIN/MANAGER), `validateQueryParams` | `getAllPayroll` |
-| POST | `/` | `canCreatePayroll` (ADMIN/MANAGER), `validateSchema(payrollCreateSchema)` | `createPayroll` |
-| DELETE | `/:id` | `canDeletePayroll` (ADMIN/MANAGER), `validatePathParam` | `deletePayrollById` |
-| PATCH | `/:id` | `canEditPayroll` (ADMIN/MANAGER), `validatePathParam`, `validateSchema(payrollUpdateSchema)` | `updatePayrollByIdPartial` |
+| Método | Ruta   | Middleware                                                                                   | Handler                    |
+| ------ | ------ | -------------------------------------------------------------------------------------------- | -------------------------- |
+| GET    | `/`    | `canViewPayroll` (ADMIN/MANAGER), `validateQueryParams`                                      | `getAllPayroll`            |
+| POST   | `/`    | `canCreatePayroll` (ADMIN/MANAGER), `validateSchema(payrollCreateSchema)`                    | `createPayroll`            |
+| DELETE | `/:id` | `canDeletePayroll` (ADMIN/MANAGER), `validatePathParam`                                      | `deletePayrollById`        |
+| PATCH  | `/:id` | `canEditPayroll` (ADMIN/MANAGER), `validatePathParam`, `validateSchema(payrollUpdateSchema)` | `updatePayrollByIdPartial` |
 
 ### Controller
 
 - `getAllPayroll(filters)` → `globalResponse(res, 200, payroll, '...')` — **4 args** (message incluido)
 - `createPayroll(req.body, req.userId)` → `globalResponse(res, 201, payroll, '...')` — **4 args**
-- `deletePayrollById(id)` → `globalResponse(res, 200, 'Payroll deleted successfully')` — **3 args, string, not object** ⚠️
+- `deletePayrollById(id)` → `globalResponse(res, 200, 'Payroll deleted successfully')` — **3 args, string, not object**
+  ⚠️
 - `updatePayrollByIdPartial(id, req.body, req.userId)` → `globalResponse(res, 200, payroll, '...')`
 
 ### Service
 
-**`createPayroll(data, userId)`**: Convierte montos numéricos a string: `String(data.baseSalary)`, `String(data.extraHours)`, `String(data.deductions)`, `String(data.totalPayment)`. Agrega `createdOn`, `createdBy`.
+**`createPayroll(data, userId)`**: Convierte montos numéricos a string: `String(data.baseSalary)`,
+`String(data.extraHours)`, `String(data.deductions)`, `String(data.totalPayment)`. Agrega `createdOn`, `createdBy`.
 
 **`getAllPayroll(filters)`**: `getSafePagination`, delega a DAO.
 
@@ -121,9 +123,11 @@ apps/client/src/modules/payroll/
 
 ### DAO
 
-**`getAllPayroll`**: raw SQL `$queryRaw` con LEFT JOIN a `employees` (employeeName, employeeLastName), `users` (userPayrollCreatedName, userPayrollUpdatedName).
+**`getAllPayroll`**: raw SQL `$queryRaw` con LEFT JOIN a `employees` (employeeName, employeeLastName), `users`
+(userPayrollCreatedName, userPayrollUpdatedName).
 
-Filtros: `employeeId` (=), `month` (ILIKE ⚠️), `year` (ILIKE ⚠️). Month/year son `Int` en DB pero DAO usa ILIKE sobre string — bug potencial.
+Filtros: `employeeId` (=), `month` (ILIKE ⚠️), `year` (ILIKE ⚠️). Month/year son `Int` en DB pero DAO usa ILIKE sobre
+string — bug potencial.
 
 `decryptResults(payrolls)` post-query. Count con `prisma.payroll.count({ where })` con contains.
 
@@ -139,28 +143,31 @@ Filtros: `employeeId` (=), `month` (ILIKE ⚠️), `year` (ILIKE ⚠️). Month/
 
 ### RTK Query
 
-| Endpoint | Ruta | Método |
-| -------------------- | ---------------- | ------ |
-| `getAllPayroll` | `/payroll` (params) | GET |
-| `createPayroll` | `/payroll` | POST |
-| `updatePayrollById` | `/payroll/${id}` | PATCH |
-| `deletePayrollById` | `/payroll/${id}` | DELETE |
+| Endpoint            | Ruta                | Método |
+| ------------------- | ------------------- | ------ |
+| `getAllPayroll`     | `/payroll` (params) | GET    |
+| `createPayroll`     | `/payroll`          | POST   |
+| `updatePayrollById` | `/payroll/${id}`    | PATCH  |
+| `deletePayrollById` | `/payroll/${id}`    | DELETE |
 
 Tag: `'Payroll'`, cache: 5 min.
 
 ### Components
 
-**PayrollDatatable**: 11 columnas — employeeName, month, year, baseSalary, extraHours, deductions, totalPayment, userPayrollCreatedName, createdOn, userPayrollUpdatedName, updatedOn.
+**PayrollDatatable**: 11 columnas — employeeName, month, year, baseSalary, extraHours, deductions, totalPayment,
+userPayrollCreatedName, createdOn, userPayrollUpdatedName, updatedOn.
 
 ⚠️ `dataPayroll.data` nested path (`const { dataList, total } = dataPayroll.data`) — distinto de otros módulos.
 
-**PayrollDialog**: Form con employeeId (Select), month (Select de enums), year (Input number), baseSalary, extraHours, deductions, totalPayment. Audit fields deshabilitados.
+**PayrollDialog**: Form con employeeId (Select), month (Select de enums), year (Input number), baseSalary, extraHours,
+deductions, totalPayment. Audit fields deshabilitados.
 
 **PayrollFiltersForm**: Filtros employeeId, month, year.
 
 ### Utils
 
 **schema.js**:
+
 ```js
 PayrollSchema:
   employeeId: z.preprocess(Number) → z.number().int().positive()
@@ -181,24 +188,24 @@ PayrollSchema:
 
 ### Entidad `payroll`
 
-| Columna | Tipo | Constraints |
-| -------------- | ------------ | ------------------------------------ |
-| `id` | `Int` | PK, autoincrement |
-| `employeeId` | `Int` | FK → employees.id |
-| `month` | `Int` | `@db.Integer` (1-12) |
-| `year` | `Int` | `@db.Integer` |
-| `baseSalary` | `String` | `@db.VarChar(128)` — encrypt |
-| `extraHours` | `String` | `@db.VarChar(128)` — encrypt |
-| `deductions` | `String` | `@db.VarChar(128)` — encrypt |
-| `totalPayment` | `String` | `@db.VarChar(128)` — encrypt |
-| `createdBy` | `Int` | FK → users.id |
-| `updatedBy` | `Int?` | FK → users.id |
-| `createdOn` | `DateTime` | `@db.Timestamp(3)` |
-| `updatedOn` | `DateTime?` | `@db.Timestamp(3)` |
+| Columna        | Tipo        | Constraints                  |
+| -------------- | ----------- | ---------------------------- |
+| `id`           | `Int`       | PK, autoincrement            |
+| `employeeId`   | `Int`       | FK → employees.id            |
+| `month`        | `Int`       | `@db.Integer` (1-12)         |
+| `year`         | `Int`       | `@db.Integer`                |
+| `baseSalary`   | `String`    | `@db.VarChar(128)` — encrypt |
+| `extraHours`   | `String`    | `@db.VarChar(128)` — encrypt |
+| `deductions`   | `String`    | `@db.VarChar(128)` — encrypt |
+| `totalPayment` | `String`    | `@db.VarChar(128)` — encrypt |
+| `createdBy`    | `Int`       | FK → users.id                |
+| `updatedBy`    | `Int?`      | FK → users.id                |
+| `createdOn`    | `DateTime`  | `@db.Timestamp(3)`           |
+| `updatedOn`    | `DateTime?` | `@db.Timestamp(3)`           |
 
 ### Relaciones
 
-```
+```text
 payroll N:1 employees (employeeId)
 payroll N:1 users (createdBy — userPayrollCreated)
 payroll N:1 users? (updatedBy — userPayrollUpdated)
@@ -209,18 +216,22 @@ payroll N:1 users? (updatedBy — userPayrollUpdated)
 ## 10. Contratos de API
 
 ### GET /api/v1/payroll
+
 Query: `employeeId`, `month`, `year`, `page`, `limit`.
 Response: `{ dataList: [...], total: N }` con `employeeName`, `employeeLastName`, `userPayrollCreatedName`, `userPayrollUpdatedName`.
 
 ### POST /api/v1/payroll
+
 Body: `{ employeeId, month, year, baseSalary, extraHours, deductions, totalPayment }`.
 Response 201: payroll object (montos decrypt).
 
 ### PATCH /api/v1/payroll/:id
+
 Body: parcial de create fields (min 1).
 Response 200: payroll object.
 
 ### DELETE /api/v1/payroll/:id
+
 Response 200: string `"Payroll deleted successfully"` (no objeto).
 
 ---
@@ -254,25 +265,25 @@ PayrollSchema: employeeId (int positive), month (int 1-12), year (int 2000-curr+
 
 ## 13. Riesgos y Deuda Técnica
 
-| ID | Descripción | Severidad |
-| -- | ------------------------------------------------------------ | --------- |
-| R-001 | **DAO ILIKE en Int**: `month`/`year` son Int en DB, pero DAO usa `ILIKE '%...%'` y `contains` — bug. Postgres lanza error de tipos. | **HIGH** |
-| R-002 | **globalResponse inconsistente**: Delete retorna string plano en lugar de objeto. Datos consumer espera `{ data }`. | MEDIUM |
-| R-003 | **Datatable nested path**: `dataPayroll.data` vs `dataPayroll` en otros módulos. | MEDIUM |
-| R-004 | **Datatable muestra encrypted values**: `info.getValue()` sobre baseSalary/extraHours/deductions/totalPayment (no hay decrypt en client). | **HIGH** |
-| R-005 | **Sin tests**: 0% cobertura. | HIGH |
-| R-006 | **Sin manejo Prisma errors**: P2025, P2003 no capturados. | HIGH |
-| R-007 | **Swagger vs OpenAPI tags**: Usa `@swagger` en lugar de `@openapi`. Diferente nomenclatura. | LOW |
+| ID    | Descripción                                                                                                                               | Severidad |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| R-001 | **DAO ILIKE en Int**: `month`/`year` son Int en DB, pero DAO usa `ILIKE '%...%'` y `contains` — bug. Postgres lanza error de tipos.       | **HIGH**  |
+| R-002 | **globalResponse inconsistente**: Delete retorna string plano en lugar de objeto. Datos consumer espera `{ data }`.                       | MEDIUM    |
+| R-003 | **Datatable nested path**: `dataPayroll.data` vs `dataPayroll` en otros módulos.                                                          | MEDIUM    |
+| R-004 | **Datatable muestra encrypted values**: `info.getValue()` sobre baseSalary/extraHours/deductions/totalPayment (no hay decrypt en client). | **HIGH**  |
+| R-005 | **Sin tests**: 0% cobertura.                                                                                                              | HIGH      |
+| R-006 | **Sin manejo Prisma errors**: P2025, P2003 no capturados.                                                                                 | HIGH      |
+| R-007 | **Swagger vs OpenAPI tags**: Usa `@swagger` en lugar de `@openapi`. Diferente nomenclatura.                                               | LOW       |
 
 ---
 
 ## 14. Glosario
 
-| Término | Definición |
-| --------- | --------------------------------------------------------------------------- |
-| **decryptResults** | Desencripta `baseSalary`, `extraHours`, `deductions`, `totalPayment` post-query. |
-| **userPayrollCreatedName** | Nombre del usuario que creó nómina, via LEFT JOIN. |
-| **payroll** | Registro de nómina mensual con montos encriptados. |
+| Término                    | Definición                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| **decryptResults**         | Desencripta `baseSalary`, `extraHours`, `deductions`, `totalPayment` post-query. |
+| **userPayrollCreatedName** | Nombre del usuario que creó nómina, via LEFT JOIN.                               |
+| **payroll**                | Registro de nómina mensual con montos encriptados.                               |
 
 ---
 
@@ -280,18 +291,19 @@ PayrollSchema: employeeId (int positive), month (int 1-12), year (int 2000-curr+
 
 ### Archivos
 
-```
+```text
 SERVER: routes.js (241), controller.js (77), service.js (82), dao.js (170), schemas/payroll.joi.js (29)
 CLIENT: api/payrollApi.js (62), pages/, 3 components, utils/schema.js (65), utils/enums.js (14)
 ```
 
 ### Middleware Stack
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller → Service → DAO
+`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
+Service → DAO
 
 ### Encrypted Fields Pattern
 
-```
+```text
 Service: Number (Joi) → String(data.field) → Prisma (VarChar(128))
 DAO: $queryRaw → decryptResults → desencripta montos
 Client: Datatable muestra valores decrypt (post-API)

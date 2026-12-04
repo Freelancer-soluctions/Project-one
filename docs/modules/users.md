@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **Users** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/users/`) como el frontend (`apps/client/src/modules/users/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -34,23 +35,23 @@
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `users` |
-| **Estado** | Released / Implementado (con bugs críticos detectados) |
-| **Versión** | `1.0.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/users/` |
-| **Path Client** | `apps/client/src/modules/users/` |
-| **Base URL API** | `/api/v1/users` |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                                  |
+| ---------------- | ------------------------------------------------------ |
+| **Módulo**       | `users`                                                |
+| **Estado**       | Released / Implementado (con bugs críticos detectados) |
+| **Versión**      | `1.0.0`                                                |
+| **Owner**        | Backend Guild — Express Track                          |
+| **Path Server**  | `apps/server/src/modules/users/`                       |
+| **Path Client**  | `apps/client/src/modules/users/`                       |
+| **Base URL API** | `/api/v1/users`                                        |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                         |
+| **Audiencia**    | Engineers, Architects, QA, Security Reviewers          |
 
 ### Historial de Revisiones
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 1.0.0 | 2026-06-11 | Orchestrator | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Documenta 7 endpoints server, gestión de roles/permisos, CRUD, filtros y paginación. Se detectan 6 bugs críticos (R-001 a R-006). |
+| Versión | Fecha      | Autor        | Cambios                                                                                                                                                                                                                   |
+| ------- | ---------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0.0   | 2026-06-11 | Orchestrator | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Documenta 7 endpoints server, gestión de roles/permisos, CRUD, filtros y paginación. Se detectan 6 bugs críticos (R-001 a R-006). |
 
 ---
 
@@ -58,9 +59,12 @@
 
 ### 2.1 Propósito
 
-El módulo **Users** es el núcleo de gestión de identidad y acceso del sistema. Permite la administración completa de los usuarios del sistema, asignando roles (RBAC) y permisos granulares. Gestiona datos personales, laborales y el estado operativo de cada cuenta.
+El módulo **Users** es el núcleo de gestión de identidad y acceso del sistema. Permite la administración completa de los
+usuarios del sistema, asignando roles (RBAC) y permisos granulares. Gestiona datos personales, laborales y el estado
+operativo de cada cuenta.
 
 Funcionalidades principales:
+
 - **Administración de Usuarios**: CRUD completo de cuentas de usuario.
 - **Gestión de Roles**: Asignación de roles predefinidos (ADMIN, MANAGER, etc.).
 - **Permisos Granulares**: Asignación de permisos específicos a usuarios individuales.
@@ -69,34 +73,34 @@ Funcionalidades principales:
 
 ### 2.2 Alcance Funcional
 
-| ID | Función | Actor | Cubre |
-| ------ | ---------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| F-001 | Listar usuarios con filtros y paginación | Autenticado | GET `/api/v1/users` con `checkRoleAuthOrPermisssion(canViewUser)` |
-| F-002 | Crear usuario nuevo | Autenticado | POST `/api/v1/users` con `checkRoleAuthOrPermisssion(canCreateUser)` |
-| F-003 | Editar perfil de usuario | Autenticado | PATCH `/api/v1/users/:id` con `checkRoleAuthOrPermisssion(canEditUser)` |
-| F-004 | Eliminar usuario | Autenticado | DELETE `/api/v1/users/:id` con `checkRoleAuthOrPermisssion(canDeleteUser)` |
-| F-005 | Gestionar permisos individuales | Autenticado | PATCH `/api/v1/users/:id` (vía `selectedPermissions`) |
-| F-006 | Consultar catálogo de Roles y Estados | Autenticado | GET `/api/v1/users/roles` y GET `/api/v1/users/status` |
-| F-007 | Filtrar usuarios por estado | Autenticado | GET `/api/v1/users/by-status` |
+| ID    | Función                                  | Actor       | Cubre                                                                      |
+| ----- | ---------------------------------------- | ----------- | -------------------------------------------------------------------------- |
+| F-001 | Listar usuarios con filtros y paginación | Autenticado | GET `/api/v1/users` con `checkRoleAuthOrPermisssion(canViewUser)`          |
+| F-002 | Crear usuario nuevo                      | Autenticado | POST `/api/v1/users` con `checkRoleAuthOrPermisssion(canCreateUser)`       |
+| F-003 | Editar perfil de usuario                 | Autenticado | PATCH `/api/v1/users/:id` con `checkRoleAuthOrPermisssion(canEditUser)`    |
+| F-004 | Eliminar usuario                         | Autenticado | DELETE `/api/v1/users/:id` con `checkRoleAuthOrPermisssion(canDeleteUser)` |
+| F-005 | Gestionar permisos individuales          | Autenticado | PATCH `/api/v1/users/:id` (vía `selectedPermissions`)                      |
+| F-006 | Consultar catálogo de Roles y Estados    | Autenticado | GET `/api/v1/users/roles` y GET `/api/v1/users/status`                     |
+| F-007 | Filtrar usuarios por estado              | Autenticado | GET `/api/v1/users/by-status`                                              |
 
 ### 2.3 Objetivos de Calidad
 
-| ID | Prioridad | Objetivo |
-| ----- | --------- | ------------------------------------------------------------------------------------------------------- |
-| Q-001 | Alta | **Autorización Robusta:** Implementación de `verifyToken` y `checkRoleAuthOrPermisssion` en todos los endpoints. |
-| Q-002 | Alta | **Cifrado de Datos:** Uso de `decryptResults` para manejar campos sensibles cifrados en la DB. |
-| Q-003 | Alta | **Integridad Referencial:** Validación de existencia de roles y estados vía FKs de PostgreSQL. |
-| Q-004 | Media | **Eficiencia de Red:** Optimización de actualizaciones mediante `pickDirty` (solo envía campos modificados). |
-| Q-005 | Media | **UX Fluida:** Integración de RTK Query con cache de 5 minutos y estados de carga globales. |
+| ID    | Prioridad | Objetivo                                                                                                         |
+| ----- | --------- | ---------------------------------------------------------------------------------------------------------------- |
+| Q-001 | Alta      | **Autorización Robusta:** Implementación de `verifyToken` y `checkRoleAuthOrPermisssion` en todos los endpoints. |
+| Q-002 | Alta      | **Cifrado de Datos:** Uso de `decryptResults` para manejar campos sensibles cifrados en la DB.                   |
+| Q-003 | Alta      | **Integridad Referencial:** Validación de existencia de roles y estados vía FKs de PostgreSQL.                   |
+| Q-004 | Media     | **Eficiencia de Red:** Optimización de actualizaciones mediante `pickDirty` (solo envía campos modificados).     |
+| Q-005 | Media     | **UX Fluida:** Integración de RTK Query con cache de 5 minutos y estados de carga globales.                      |
 
 ### 2.4 Stakeholders
 
-| Rol | Interés |
-| ------------------ | -------------------------------------------------------------------------------- |
-| System Administrator | Gestión de cuentas, roles y permisos del sistema. |
-| Backend Engineer | Mantenimiento de la arquitectura DAO/Service/Controller y esquemas Joi. |
-| Frontend Engineer | Mantenimiento de formularios reactivos (RHF) y datatables. |
-| QA Engineer | Validación de filtros, permisos y casos de borde en la creación de usuarios. |
+| Rol                  | Interés                                                                      |
+| -------------------- | ---------------------------------------------------------------------------- |
+| System Administrator | Gestión de cuentas, roles y permisos del sistema.                            |
+| Backend Engineer     | Mantenimiento de la arquitectura DAO/Service/Controller y esquemas Joi.      |
+| Frontend Engineer    | Mantenimiento de formularios reactivos (RHF) y datatables.                   |
+| QA Engineer          | Validación de filtros, permisos y casos de borde en la creación de usuarios. |
 
 ---
 
@@ -137,27 +141,27 @@ flowchart LR
 
 ## 4. Restricciones
 
-| ID | Tipo | Restricción |
-| ----- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| C-001 | Tecnológica | Backend: Express + Prisma + PostgreSQL. |
-| C-002 | Tecnológica | Frontend: React 18 + RTK Query + React Hook Form. |
-| C-003 | Seguridad | Todos los endpoints requieren token JWT válido. |
-| C-004 | Seguridad | El acceso está restringido por permisos específicos (ej. `canViewUser`). |
-| C-005 | Datos | Los emails deben ser únicos en la tabla `users`. |
-| C-006 | Datos | Los IDs de roles y estados deben existir previamente en sus tablas maestras. |
+| ID    | Tipo        | Restricción                                                                  |
+| ----- | ----------- | ---------------------------------------------------------------------------- |
+| C-001 | Tecnológica | Backend: Express + Prisma + PostgreSQL.                                      |
+| C-002 | Tecnológica | Frontend: React 18 + RTK Query + React Hook Form.                            |
+| C-003 | Seguridad   | Todos los endpoints requieren token JWT válido.                              |
+| C-004 | Seguridad   | El acceso está restringido por permisos específicos (ej. `canViewUser`).     |
+| C-005 | Datos       | Los emails deben ser únicos en la tabla `users`.                             |
+| C-006 | Datos       | Los IDs de roles y estados deben existir previamente en sus tablas maestras. |
 
 ---
 
 ## 5. Stack Tecnológico
 
-| Capa | Tecnología | Versión / Notas | Justificación |
-| --------------------- | ----------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **Server runtime** | Node.js | LTS (>= 18) | Estabilidad y compatibilidad. |
-| **Server framework** | Express.js | 4.x | Flexibilidad en la definición de rutas y middleware. |
-| **Server ORM** | Prisma | Cliente Prisma | Type-safety y facilidad de manejo de relaciones complejas. |
-| **Database** | PostgreSQL | 14+ | Soporte para tipos de datos robustos y transacciones ACID. |
-| **Validation** | Joi (Server) / Zod (Client) | - | Validación dual para redundancia y seguridad. |
-| **Frontend** | React 18 + RTK Query | - | Gestión de estado global y sincronización eficiente con API. |
+| Capa                 | Tecnología                  | Versión / Notas | Justificación                                                |
+| -------------------- | --------------------------- | --------------- | ------------------------------------------------------------ |
+| **Server runtime**   | Node.js                     | LTS (>= 18)     | Estabilidad y compatibilidad.                                |
+| **Server framework** | Express.js                  | 4.x             | Flexibilidad en la definición de rutas y middleware.         |
+| **Server ORM**       | Prisma                      | Cliente Prisma  | Type-safety y facilidad de manejo de relaciones complejas.   |
+| **Database**         | PostgreSQL                  | 14+             | Soporte para tipos de datos robustos y transacciones ACID.   |
+| **Validation**       | Joi (Server) / Zod (Client) | -               | Validación dual para redundancia y seguridad.                |
+| **Frontend**         | React 18 + RTK Query        | -               | Gestión de estado global y sincronización eficiente con API. |
 
 ---
 
@@ -205,7 +209,8 @@ graph TD
 
 ### 6.2 Flujo de Datos Principal
 
-1. **Lectura**: `UsersPage` → `UsersAPI` → `UsersRoutes` → `UsersCtrl` → `UsersSvc` → `UsersDao` → `Prisma` → `decryptResults` → `UsersTable`.
+1. **Lectura**: `UsersPage` → `UsersAPI` → `UsersRoutes` → `UsersCtrl` → `UsersSvc` → `UsersDao` → `Prisma` →
+   `decryptResults` → `UsersTable`.
 2. **Actualización**: `UsersBasicInfo` → `pickDirty` → `UsersAPI` → `patchUserById` → `UsersDao` → `prisma.update`.
 
 ---
@@ -213,16 +218,23 @@ graph TD
 ## 7. Vista de Building Blocks — Server
 
 ### 7.1 Router (`routes.js`)
+
 Define 7 endpoints con el stack de middleware: `verifyToken` → `checkRoleAuthOrPermisssion` → `validateSchema` → `Controller`.
 
 ### 7.2 Controller (`controller.js`)
-Capa delgada que orquestra la petición. Usa `handleCatchErrorAsync` para capturar errores asíncronos y `globalResponse` para formatear respuestas.
+
+Capa delgada que orquestra la petición. Usa `handleCatchErrorAsync` para capturar errores asíncronos y `globalResponse`
+para formatear respuestas.
 
 ### 7.3 Service (`service.js`)
-Contiene la lógica de negocio. Realiza transformaciones de datos (ej. mapeo de `name` a `label` en `getUsersByStatus`) y gestiona la paginación mediante `getSafePagination`.
+
+Contiene la lógica de negocio. Realiza transformaciones de datos (ej. mapeo de `name` a `label` en `getUsersByStatus`) y
+gestiona la paginación mediante `getSafePagination`.
 
 ### 7.4 DAO (`dao.js`)
+
 Interacción directa con la base de datos:
+
 - Consultas Raw SQL (`$queryRaw`) para optimizar JOINs complejos en `getAllUsers`.
 - Descifrado de datos sensibles mediante `decryptResults`.
 - Lógica de actualización parcial (PATCH) y la sustitución de permisos mediante el patrón `deleteMany` + `create`.
@@ -232,22 +244,29 @@ Interacción directa con la base de datos:
 ## 8. Vista de Building Blocks — Client
 
 ### 8.1 Pages
+
 - **Users Page**: Orquestador de la vista de lista. Maneja el estado de filtros y paginación en un `useEffect` reactivo.
-- **UsersForm Page**: Página de edición. Recupera el usuario seleccionado vía `location.state` y gestiona el diálogo de alerta para eliminaciones.
+- **UsersForm Page**: Página de edición. Recupera el usuario seleccionado vía `location.state` y gestiona el diálogo de
+  alerta para eliminaciones.
 
 ### 8.2 Components
+
 - **UsersFiltersForm**: Formulario de criterios de búsqueda.
 - **UsersDatatable**: Visualización de datos con columnas detalladas y acción de apertura de formulario.
-- **UsersBasicInfo**: Formulario complejo organizado en Accordions. Utiliza `useWatch` para monitorear cambios en tiempo real y `pickDirty` para optimizar el payload de actualización.
+- **UsersBasicInfo**: Formulario complejo organizado en Accordions. Utiliza `useWatch` para monitorear cambios en tiempo
+  real y `pickDirty` para optimizar el payload de actualización.
 
 ### 8.3 API Slice (`usersApi.js`)
-Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el cache y forzar el refresco de datos tras mutaciones.
+
+Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el cache y forzar el refresco de datos tras
+mutaciones.
 
 ---
 
 ## 9. Vista de Runtime y Flujo de Datos
 
 ### 9.1 Flujo de Filtrado y Paginación
+
 1. El usuario cambia un filtro en `UsersFiltersForm`.
 2. `handleSubmitFilters` resetea la página a 0 y actualiza el estado `filters`.
 3. El `useEffect` en `Users.jsx` detecta el cambio y dispara la query `getAllUsers` con los nuevos parámetros.
@@ -255,6 +274,7 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 5. El cliente renderiza la tabla y la paginación.
 
 ### 9.2 Flujo de Edición Optimizada
+
 1. `UsersBasicInfo` utiliza `react-hook-form`.
 2. Al enviar, `pickDirty` compara el estado actual con los `defaultValues`.
 3. Solo los campos modificados se envían al server (ej. si solo cambió el email, no se envía el resto del perfil).
@@ -266,22 +286,22 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 
 ### 10.1 Entidades Principales
 
-| Entidad | Descripción | Relaciones |
-| ----------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `users` | Cuenta de usuario principal. | `N:1` con `roles`, `N:1` con `userStatus`, `N:M` con `permissions` (via `userPermits`). |
-| `roles` | Catálogo de roles del sistema. | `1:N` con `users`. |
-| `userStatus` | Catálogo de estados (ACT/INA). | `1:N` con `users`. |
-| `permissions` | Catálogo de permisos granulares. | `N:M` con `users`. |
+| Entidad       | Descripción                      | Relaciones                                                                              |
+| ------------- | -------------------------------- | --------------------------------------------------------------------------------------- |
+| `users`       | Cuenta de usuario principal.     | `N:1` con `roles`, `N:1` con `userStatus`, `N:M` con `permissions` (via `userPermits`). |
+| `roles`       | Catálogo de roles del sistema.   | `1:N` con `users`.                                                                      |
+| `userStatus`  | Catálogo de estados (ACT/INA).   | `1:N` con `users`.                                                                      |
+| `permissions` | Catálogo de permisos granulares. | `N:M` con `users`.                                                                      |
 
 ### 10.2 Atributos Críticos (`users`)
 
-| Campo | Tipo | Restricción | Notas |
-| ----------- | ----------- | ----------- | ------------------------------------------------------------------- |
-| `email` | String | Unique, VarChar(254) | Identificador único y login. |
-| `password` | String | VarChar(100) | Almacenado cifrado. |
-| `roleId` | Int | FK → `roles` | Define el rol base del usuario. |
-| `statusId` | Int | FK → `userStatus` | Define si la cuenta está activa. |
-| `lastUpdatedBy` | Int | FK → `users` | Trazabilidad del último editor. |
+| Campo           | Tipo   | Restricción          | Notas                            |
+| --------------- | ------ | -------------------- | -------------------------------- |
+| `email`         | String | Unique, VarChar(254) | Identificador único y login.     |
+| `password`      | String | VarChar(100)         | Almacenado cifrado.              |
+| `roleId`        | Int    | FK → `roles`         | Define el rol base del usuario.  |
+| `statusId`      | Int    | FK → `userStatus`    | Define si la cuenta está activa. |
+| `lastUpdatedBy` | Int    | FK → `users`         | Trazabilidad del último editor.  |
 
 ---
 
@@ -289,33 +309,35 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 
 ### 11.1 Endpoints de Lectura
 
-| Método | Ruta | Permiso | Descripción | Parámetros |
-| -------- | ------------------- | ------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `GET` | `/api/v1/users` | `canViewUser` | Listado paginado de usuarios. | `page`, `limit`, `name`, `email`, `status` |
-| `GET` | `/api/v1/users/roles` | `canViewUser` | Catálogo de roles. | - |
-| `GET` | `/api/v1/users/status` | `canViewUser` | Catálogo de estados. | - |
-| `GET` | `/api/v1/users/permits` | `canViewUser` | Permisos del usuario actual. | - |
-| `GET` | `/api/v1/users/by-status` | `canViewUser` | Usuarios por estado. | `statusCode` (Query) |
+| Método | Ruta                      | Permiso       | Descripción                   | Parámetros                                 |
+| ------ | ------------------------- | ------------- | ----------------------------- | ------------------------------------------ |
+| `GET`  | `/api/v1/users`           | `canViewUser` | Listado paginado de usuarios. | `page`, `limit`, `name`, `email`, `status` |
+| `GET`  | `/api/v1/users/roles`     | `canViewUser` | Catálogo de roles.            | -                                          |
+| `GET`  | `/api/v1/users/status`    | `canViewUser` | Catálogo de estados.          | -                                          |
+| `GET`  | `/api/v1/users/permits`   | `canViewUser` | Permisos del usuario actual.  | -                                          |
+| `GET`  | `/api/v1/users/by-status` | `canViewUser` | Usuarios por estado.          | `statusCode` (Query)                       |
 
 ### 11.2 Endpoints de Escritura
 
-| Método | Ruta | Permiso | Descripción | Body |
-| -------- | ------------------- | ------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `POST` | `/api/v1/users` | `canCreateUser` | Crear nuevo usuario. | `UserCreateSchema` |
-| `PATCH` | `/api/v1/users/:id` | `canEditUser` | Actualización parcial. | `UserUpdateSchema` |
-| `DELETE` | `/api/v1/users/:id` | `canDeleteUser` | Eliminación física. | - |
+| Método   | Ruta                | Permiso         | Descripción            | Body               |
+| -------- | ------------------- | --------------- | ---------------------- | ------------------ |
+| `POST`   | `/api/v1/users`     | `canCreateUser` | Crear nuevo usuario.   | `UserCreateSchema` |
+| `PATCH`  | `/api/v1/users/:id` | `canEditUser`   | Actualización parcial. | `UserUpdateSchema` |
+| `DELETE` | `/api/v1/users/:id` | `canDeleteUser` | Eliminación física.    | -                  |
 
 ---
 
 ## 12. Reglas de Validación y Esquemas
 
 ### 12.1 Validaciones Server (Joi)
+
 - `email`: Debe ser un email válido y único.
 - `name`: Longitud máxima 100.
 - `socialSecurity`: Longitud máxima 128.
 - `roleId`/`statusId`: Deben ser enteros positivos.
 
 ### 12.2 Validaciones Client (Zod)
+
 - `email`: Patrón de email RFC.
 - `name`: Requerido, longitud mínima.
 - `telephone`: Formato numérico.
@@ -325,11 +347,15 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 ## 13. Seguridad y Autorización
 
 ### 13.1 Control de Acceso
+
 - **Autenticación**: Middleware `verifyToken` valida el JWT en el header `Authorization`.
-- **Autorización**: `checkRoleAuthOrPermisssion` implementa lógica de bypass para ADMIN y verificación de permisos específicos para otros roles.
+- **Autorización**: `checkRoleAuthOrPermisssion` implementa lógica de bypass para ADMIN y verificación de permisos
+  específicos para otros roles.
 
 ### 13.2 Protección de Datos
-- **Cifrado**: Los datos sensibles se cifran antes de persistir. El DAO utiliza `decryptResults` para devolver el texto plano al cliente autenticado.
+
+- **Cifrado**: Los datos sensibles se cifran antes de persistir. El DAO utiliza `decryptResults` para devolver el texto
+  plano al cliente autenticado.
 
 ---
 
@@ -379,10 +405,10 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 
 ### 16.1 Rendimiento
 
-| Escenario | Objetivo | Métrica |
-| --------------- | ----------- | ----------------- |
-| Listar 10K usuarios con filtros | < 500ms | Tiempo de respuesta |
-| Actualización parcial (PATCH) | < 200ms | Tiempo de respuesta |
+| Escenario                       | Objetivo | Métrica             |
+| ------------------------------- | -------- | ------------------- |
+| Listar 10K usuarios con filtros | < 500ms  | Tiempo de respuesta |
+| Actualización parcial (PATCH)   | < 200ms  | Tiempo de respuesta |
 
 ### 16.2 Mantenibilidad
 
@@ -411,7 +437,8 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 
 - **Contexto**: Los formularios de usuario tienen muchos campos. Enviar todos genera payloads grandes.
 - **Decisión**: Usar `pickDirty` en el cliente para enviar solo campos modificados.
-- **Consecuencia**: Reducción de payload ∼60-80% en actualizaciones típicas. Mayor complejidad en el manejo de arrays de permisos.
+- **Consecuencia**: Reducción de payload ∼60-80% en actualizaciones típicas. Mayor complejidad en el manejo de arrays de
+  permisos.
 
 ### ADR-003: Reemplazo completo de permisos en PATCH
 
@@ -423,14 +450,14 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 
 ## 18. Riesgos y Deuda Técnica
 
-| ID | Riesgo | Impacto | Mitigación |
-| ----- | --------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------- |
-| R-001 | **Bug en Filtro Name**: DAO no push `name` a `whereClauses`. | Alto | Corregir lógica de `getAllUsers` en `dao.js`. |
-| R-002 | **Error Auditoría**: `patchUserById` usa el ID del target como editor. | Medio | Usar `req.userId` en lugar de `id` en el service. |
-| R-003 | **Duplicidad de Rutas**: Route DELETE definido dos veces. | Bajo | Eliminar definición redundante en `routes.js`. |
-| R-004 | **Inconsistencia Esquema**: `createUser` DAO intenta insertar `userPermitId` inexistente. | Alto | Alinear DAO con el esquema de Prisma. |
-| R-005 | **Error de Ejecución**: `getUserRegisteredByEmail` usa `prisma.user` (singular). | Alto | Cambiar a `prisma.users` (plural). |
-| R-006 | **Inversión de Constantes**: Códigos de estado invertidos entre Client y Server. | Medio | Sincronizar `USER_STATUS_CODE` en ambos lados. |
+| ID    | Riesgo                                                                                    | Impacto | Mitigación                                        |
+| ----- | ----------------------------------------------------------------------------------------- | ------- | ------------------------------------------------- |
+| R-001 | **Bug en Filtro Name**: DAO no push `name` a `whereClauses`.                              | Alto    | Corregir lógica de `getAllUsers` en `dao.js`.     |
+| R-002 | **Error Auditoría**: `patchUserById` usa el ID del target como editor.                    | Medio   | Usar `req.userId` en lugar de `id` en el service. |
+| R-003 | **Duplicidad de Rutas**: Route DELETE definido dos veces.                                 | Bajo    | Eliminar definición redundante en `routes.js`.    |
+| R-004 | **Inconsistencia Esquema**: `createUser` DAO intenta insertar `userPermitId` inexistente. | Alto    | Alinear DAO con el esquema de Prisma.             |
+| R-005 | **Error de Ejecución**: `getUserRegisteredByEmail` usa `prisma.user` (singular).          | Alto    | Cambiar a `prisma.users` (plural).                |
+| R-006 | **Inversión de Constantes**: Códigos de estado invertidos entre Client y Server.          | Medio   | Sincronizar `USER_STATUS_CODE` en ambos lados.    |
 
 ---
 
@@ -446,14 +473,17 @@ Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el 
 ## 20. Apéndices
 
 ### A. ADRs Relevantes
+
 - **ADR-001**: Uso de Prisma ORM vs Query Raw para JOINs complejos.
 - **ADR-002**: Patrón `pickDirty` para optimización de payloads.
 
 ### B. Referencias
+
 - [Documentación RTK Query](https://redux-toolkit.js.org/api/createApi)
 - [Prisma Client API](https://www.prisma.io/docs/reference/api-client)
 
 ### C. Histórico de Cambios
-| Versión | Fecha | Autor | Descripción |
-| ------- | ----- | ----- | ----------- |
-| 1.0.0 | 2026-06-11 | Docs Bot | Primera versión del documento. |
+
+| Versión | Fecha      | Autor    | Descripción                    |
+| ------- | ---------- | -------- | ------------------------------ |
+| 1.0.0   | 2026-06-11 | Docs Bot | Primera versión del documento. |

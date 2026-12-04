@@ -33,7 +33,8 @@
 
 ## Problem Statement
 
-> **Los tests se ejecutan desde cero en cada push. No hay cache de resultados por workspace. Se busca reducir tiempo de feedback en CI y desarrollo local mediante cache inteligente de tasks.**
+> **Los tests se ejecutan desde cero en cada push. No hay cache de resultados por workspace. Se busca reducir tiempo de
+> feedback en CI y desarrollo local mediante cache inteligente de tasks.**
 
 ---
 
@@ -41,7 +42,8 @@
 
 ### Opción A: Turborepo (Vercel) — **RECOMENDADA**
 
-**Qué es:** Build system para monorepos con cache inteligente de tasks, remote cache opcional (Turborepo Remote Cache / Vercel), y pipeline declaration via `turbo.json`.
+**Qué es:** Build system para monorepos con cache inteligente de tasks, remote cache opcional (Turborepo Remote Cache /
+Vercel), y pipeline declaration via `turbo.json`.
 
 **Pros:**
 
@@ -134,13 +136,17 @@
 
 ### Justificación
 
-1. **Menor intrusividad**: Turborepo se instala como devDependency, añade `turbo.json`, y los scripts `npm run test` siguen funcionando igual. `turbo run test` es **aditivo**, no sustitutivo.
+1. **Menor intrusividad**: Turborepo se instala como devDependency, añade `turbo.json`, y los scripts `npm run test`
+   siguen funcionando igual. `turbo run test` es **aditivo**, no sustitutivo.
 
-2. **Mejor DX para el equipo**: `turbo run test` muestra output agrupado por workspace, cache hits/misses visibles, y parallelización automática. `turbo run test --filter=server-express` corre solo server.
+2. **Mejor DX para el equipo**: `turbo run test` muestra output agrupado por workspace, cache hits/misses visibles, y
+   parallelización automática. `turbo run test --filter=server-express` corre solo server.
 
-3. **Alineación estratégica**: Frontend usa Vite + Tailwind + shadcn/ui (ecosistema Vercel-friendly). Turborepo es "hermano" de Next.js/Vercel.
+3. **Alineación estratégica**: Frontend usa Vite + Tailwind + shadcn/ui (ecosistema Vercel-friendly). Turborepo es
+   "hermano" de Next.js/Vercel.
 
-4. **Remote cache opcional**: Se puede habilitar Turborepo Remote Cache (gratis en Vercel para OSS/personal, o self-hosted) sin lock-in — el cache local ya da 60-80% mejora.
+4. **Remote cache opcional**: Se puede habilitar Turborepo Remote Cache (gratis en Vercel para OSS/personal, o
+   self-hosted) sin lock-in — el cache local ya da 60-80% mejora.
 
 5. **Riesgo bajo**: Si no funciona, `npm uninstall turbo` y borras `turbo.json` — cero breaking changes al workspace actual.
 
@@ -214,7 +220,7 @@ coherencia del hash futuro.
 
 ## References
 
-- Turborepo Docs: https://turbo.build/repo/docs
-- Turborepo Remote Cache: https://turbo.build/repo/docs/core-concepts/remote-caching
-- Nx vs Turborepo comparison: https://nx.dev/concepts/more-concepts/turborepo-comparison
-- npm workspaces docs: https://docs.npmjs.com/cli/v10/using-npm/workspaces
+- Turborepo Docs: <https://turbo.build/repo/docs>
+- Turborepo Remote Cache: <https://turbo.build/repo/docs/core-concepts/remote-caching>
+- Nx vs Turborepo comparison: <https://nx.dev/concepts/more-concepts/turborepo-comparison>
+- npm workspaces docs: <https://docs.npmjs.com/cli/v10/using-npm/workspaces>

@@ -4,11 +4,16 @@
 > **Artefacto:** Diseño de API (con versionado y compatibilidad)
 > **Nivel de adopción:** Core (Nivel 1 — Mínimo viable)
 >
-> **¿Qué es?** Contrato detallado del endpoint: método, ruta, parámetros, body, respuestas, códigos de error, versionado, deprecación y sunset. Se produce en Diseño técnico, después del ADR, y se referencia desde el change OpenSpec (`design.md`).
+> **¿Qué es?** Contrato detallado del endpoint: método, ruta, parámetros, body, respuestas, códigos de error,
+> versionado, deprecación y sunset. Se produce en Diseño técnico, después del ADR, y se referencia desde el change
+> OpenSpec (`design.md`).
 >
-> **No confundir con:** Contrato de API y versionado (Etapa 3 — política general de versionado), Diseño de base de datos (migración expand/contract), Threat model (seguridad del endpoint).
+> **No confundir con:** Contrato de API y versionado (Etapa 3 — política general de versionado), Diseño de base de datos
+> (migración expand/contract), Threat model (seguridad del endpoint).
 >
-> **Fuentes:** Swagger/OpenAPI Best Practices [1], Microsoft REST API Design Guidelines [2], Google API Design Guide [3], Zalando RESTful API Guidelines [4], RFC 7231 (HTTP Semantics) [5], OpenAPI Specification 3.1 [6], Swagger — Best Practices for Deprecating APIs [7], MDN — HTTP response status codes [8].
+> **Fuentes:** Swagger/OpenAPI Best Practices [1], Microsoft REST API Design Guidelines [2], Google API Design Guide
+> [3], Zalando RESTful API Guidelines [4], RFC 7231 (HTTP Semantics) [5], OpenAPI Specification 3.1 [6], Swagger — Best
+> Practices for Deprecating APIs [7], MDN — HTTP response status codes [8].
 >
 > ---
 >
@@ -50,7 +55,7 @@
 
 ### 3.1 <Nombre del endpoint>
 
-```
+```text
 METHOD /api/v1/<recurso>/{id}/<acción>
 ```
 
@@ -236,15 +241,15 @@ paths:
 
 ## Referencias
 
-- [1] Swagger — Best Practices for REST API Design: https://swagger.io/blog/api-design/api-design-best-practices/
-- [2] Microsoft — REST API Design Guidelines: https://github.com/microsoft/api-guidelines
-- [3] Google — API Design Guide: https://cloud.google.com/apis/design
-- [4] Zalando — RESTful API Guidelines: https://opensource.zalando.com/restful-api-guidelines/
-- [5] RFC 9110 — HTTP Semantics (obsoletes RFC 7231): https://www.rfc-editor.org/rfc/rfc9110
-- [5b] RFC 7231 — HTTP/1.1 Semantics and Content (obsolete): https://www.rfc-editor.org/rfc/rfc7231
-- [6] OpenAPI Specification 3.1: https://spec.openapis.org/oas/v3.1.0
-- [7] Swagger — Best Practices for Deprecating APIs: https://swagger.io/blog/best-practices-for-deprecating-apis
-- [8] MDN — HTTP response status codes: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status
+- [1] Swagger — Best Practices for REST API Design: <https://swagger.io/blog/api-design/api-design-best-practices/>
+- [2] Microsoft — REST API Design Guidelines: <https://github.com/microsoft/api-guidelines>
+- [3] Google — API Design Guide: <https://cloud.google.com/apis/design>
+- [4] Zalando — RESTful API Guidelines: <https://opensource.zalando.com/restful-api-guidelines/>
+- [5] RFC 9110 — HTTP Semantics (obsoletes RFC 7231): <https://www.rfc-editor.org/rfc/rfc9110>
+- [5b] RFC 7231 — HTTP/1.1 Semantics and Content (obsolete): <https://www.rfc-editor.org/rfc/rfc7231>
+- [6] OpenAPI Specification 3.1: <https://spec.openapis.org/oas/v3.1.0>
+- [7] Swagger — Best Practices for Deprecating APIs: <https://swagger.io/blog/best-practices-for-deprecating-apis>
+- [8] MDN — HTTP response status codes: <https://developer.mozilla.org/en-US/docs/Web/HTTP/Status>
 
 ---
 

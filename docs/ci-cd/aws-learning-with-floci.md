@@ -2,13 +2,16 @@
 
 > **Guía de aprendizaje de AWS usando Floci como emulador local**
 >
-> Esta guía explica cómo levantar y usar el stack de emulación AWS local para aprender servicios AWS sin necesidad de cuenta real ni costos de cloud. Floci es un emulador MIT (no hosting) que permite desarrollar contra APIs AWS 1:1 en local y CI.
+> Esta guía explica cómo levantar y usar el stack de emulación AWS local para aprender servicios AWS sin necesidad de
+> cuenta real ni costos de cloud. Floci es un emulador MIT (no hosting) que permite desarrollar contra APIs AWS 1:1 en
+> local y CI.
 
 ---
 
 ## 🎯 ¿Qué es Floci?
 
-**Floci** (`floci/floci:1.5.31`) es un emulador local de AWS ("Any Cloud. Locally", licencia MIT) que expone **68 servicios AWS** en el puerto **4566**.
+**Floci** (`floci/floci:1.5.31`) es un emulador local de AWS ("Any Cloud. Locally", licencia MIT) que expone **68
+servicios AWS** en el puerto **4566**.
 
 | Característica | Floci              | LocalStack Community            |
 | -------------- | ------------------ | ------------------------------- |
@@ -18,7 +21,8 @@
 | Startup        | ~24 ms             | ~3.3 s                          |
 | Telemetría     | No                 | Sí                              |
 
-> ⚠️ **Importante**: Floci es un **emulador para aprendizaje y validación local/CI**. **NO es un proveedor de hosting cloud**. La API validada contra Floci no se expone en URLs públicas. Para producción se usa AWS real.
+> ⚠️ **Importante**: Floci es un **emulador para aprendizaje y validación local/CI**. **NO es un proveedor de hosting
+> cloud**. La API validada contra Floci no se expone en URLs públicas. Para producción se usa AWS real.
 
 ---
 
@@ -82,7 +86,8 @@ El stack `docker-compose.preview.yml` define tres servicios:
 - **Rol**: Emulador de 68 servicios AWS
 - **Puerto**: 4566 (HTTP/HTTPS)
 - **Storage**: Memoria (`FLOCI_STORAGE_MODE=memory`) — datos efímeros
-- **Healthcheck**: nativo de la imagen — `curl -f http://localhost:4566/_floci/health` (cada 5s, 5 retries); el compose no define override
+- **Healthcheck**: nativo de la imagen — `curl -f http://localhost:4566/_floci/health` (cada 5s, 5 retries); el compose
+  no define override
 - **Variables**:
   - `FLOCI_HOSTNAME=floci` (para resolución DNS interna)
 
@@ -100,6 +105,7 @@ El stack `docker-compose.preview.yml` define tres servicios:
 - **Puerto**: 3000
 - **Depende de**: `db` + `floci` (healthy)
 - **Variables de entorno**:
+
   ```bash
   DATABASE_URL=postgresql://test:test@db:5432/project_one_preview
   AWS_ENDPOINT_URL=http://floci:4566
@@ -158,7 +164,8 @@ Variables para conectar la app al emulador. **Son credenciales dummy — solo pa
 | `AWS_SECRET_ACCESS_KEY` | `test`                  | Credencial dummy                             |
 | `SECRET_NAME`           | `<secret-de-dev>`       | Nombre del secreto a leer en Secrets Manager |
 
-> **Estas variables están documentadas como referencia en `apps/server/.env.example`** (marcadas como "solo local / dummy"). **NO modificar el `.env` real** — cada desarrollador configura su entorno local.
+> **Estas variables están documentadas como referencia en `apps/server/.env.example`** (marcadas como "solo local /
+> dummy"). **NO modificar el `.env` real** — cada desarrollador configura su entorno local.
 
 ### Modo Host vs Modo Contenedor — Distinción Crítica
 
@@ -200,7 +207,8 @@ services:
       - app-network
 ```
 
-> **Nota**: Si cambias variables de entorno AWS en `.env`, **debes reiniciar el servidor** (`docker compose restart api` o `npm run dev` en host). **Nodemon no recarga variables de entorno** — solo recarga código.
+> **Nota**: Si cambias variables de entorno AWS en `.env`, **debes reiniciar el servidor** (`docker compose restart api`
+> o `npm run dev` en host). **Nodemon no recarga variables de entorno** — solo recarga código.
 
 ### Validación Manual del Path Secrets Manager (Opcional)
 
@@ -228,13 +236,16 @@ console.log(await loadSecrets());
 # Output esperado: { FLOCI_CONN: '<DEV_PASSWORD>', FLOCI_AUTH: '<DEV_API_KEY>' }
 ```
 
-> **Nota**: `loadSecrets()` es **código muerto hoy** — ningún archivo de la app la importa; ejecutar la app no ejercita el path de Secrets Manager hasta que exista un consumidor. La validación del path emulado se hace vía script/REPL independiente.
+> **Nota**: `loadSecrets()` es **código muerto hoy** — ningún archivo de la app la importa; ejecutar la app no ejercita
+> el path de Secrets Manager hasta que exista un consumidor. La validación del path emulado se hace vía script/REPL
+> independiente.
 
 ### Follow-up: ampliación de tests AWS con `@floci/testcontainers` + Vitest
 
 > **Fuera de scope del change `ci-floci-migration`** — documentado para trazabilidad.
 
-- **Objetivo**: añadir tests de integración que usen Floci vía `@floci/testcontainers` para validar el path de Secrets Manager (y futuros servicios AWS) en CI.
+- **Objetivo**: añadir tests de integración que usen Floci vía `@floci/testcontainers` para validar el path de Secrets
+  Manager (y futuros servicios AWS) en CI.
 - **Herramientas**: `@floci/testcontainers` (Testcontainers module para Floci) + Vitest.
 - **Alcance**: tests que levantan Floci efímero por test suite, crean secretos y validan `loadSecrets()` end-to-end.
 - **Ubicación sugerida**: `tests/integration/aws/` o junto a módulos que consuman Secrets Manager.
@@ -299,7 +310,7 @@ Floci emula **68 servicios AWS**. Los más relevantes para este proyecto:
 
 La aplicación usa `@aws-sdk/client-secrets-manager` y el cliente se configura en:
 
-```
+```text
 apps/server/src/config/aws/secret-manager.client.js
 ```
 
@@ -396,13 +407,16 @@ Esta guía ofrece un camino estructurado para aprender AWS usando el stack emula
 
 ## 🔗 Referencia: Change `ci-floci-migration`
 
-La migración de **LocalStack → Floci en el entorno de desarrollo local** (`docker-compose.yml`) está documentada en el change separado:
+La migración de **LocalStack → Floci en el entorno de desarrollo local** (`docker-compose.yml`) está documentada en el
+change separado:
 
 > **Change**: `ci-floci-migration`
 > **Ubicación**: `openspec/changes/ci-floci-migration/`
-> **Objetivo**: Reemplazar LocalStack Community (que requiere auth token desde marzo 2026) por Floci en `apps/server/docker-compose.yml` para desarrollo diario.
+> **Objetivo**: Reemplazar LocalStack Community (que requiere auth token desde marzo 2026) por Floci en
+> `apps/server/docker-compose.yml` para desarrollo diario.
 
-Este change (`ci-preview-environments`) **solo incorpora Floci al stack de preview** (`docker-compose.preview.yml`). El compose de dev-local queda intacto hasta que se ejecute `ci-floci-migration`.
+Este change (`ci-preview-environments`) **solo incorpora Floci al stack de preview** (`docker-compose.preview.yml`). El
+compose de dev-local queda intacto hasta que se ejecute `ci-floci-migration`.
 
 ---
 
@@ -424,7 +438,7 @@ Este change (`ci-preview-environments`) **solo incorpora Floci al stack de previ
 
 ### Resumen: Zero Cleanup Manual
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  PR Abierto                                                 │
 │  ├─ CI Preview Job: Floci + PostgreSQL + Server (efímero)  │
@@ -472,11 +486,11 @@ docker compose -f docker-compose.preview.yml down
 
 ## 📖 Recursos Adicionales
 
-- **Floci Official**: https://floci.io
-- **Floci GitHub**: https://github.com/floci/floci
-- **AWS SDK for JavaScript v3**: https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/
-- **Prisma ORM**: https://www.prisma.io/docs
-- **Vercel GitHub App**: https://vercel.com/docs/concepts/git/vercel-for-github
+- **Floci Official**: <https://floci.io>
+- **Floci GitHub**: <https://github.com/floci/floci>
+- **AWS SDK for JavaScript v3**: <https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/>
+- **Prisma ORM**: <https://www.prisma.io/docs>
+- **Vercel GitHub App**: <https://vercel.com/docs/concepts/git/vercel-for-github>
 - **Change `ci-floci-migration`**: `openspec/changes/ci-floci-migration/`
 
 ---

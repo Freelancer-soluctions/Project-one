@@ -1,6 +1,8 @@
 # Nivel Intermedio: CI/CD con GitHub Actions
 
-> **Ruta de navegación**: [Fundamentos](./fundamentos-README.md) → **Intermedio** → [Avanzado](../../../openspec/changes/learning-cicd-avanzado/) → [Profesional](../../../openspec/changes/learning-cicd-profesional/)
+> **Ruta de navegación**: [Fundamentos](./fundamentos-README.md) → **Intermedio** →
+> [Avanzado](../../../openspec/changes/learning-cicd-avanzado/) →
+> [Profesional](../../../openspec/changes/learning-cicd-profesional/)
 
 ---
 
@@ -8,7 +10,8 @@
 
 Al completar este nivel, serás capaz de:
 
-- **Leer y modificar cualquier workflow del proyecto** (`.github/workflows/*.yml`) entendiendo su arquitectura, jobs, steps y dependencias
+- **Leer y modificar cualquier workflow del proyecto** (`.github/workflows/*.yml`) entendiendo su arquitectura, jobs,
+  steps y dependencias
 - **Configurar y depurar hooks de Husky** (`.husky/pre-commit`, `commit-msg`, `pre-push`) con herramientas de calidad paralelas
 - **Diseñar workflows reutilizables** usando `workflow_call` y **composite actions** sabiendo cuándo usar cada patrón
 - **Optimizar caché y performance** en CI (npm, Vitest, Playwright) entendiendo claves de invalidación y gotchas reales
@@ -25,7 +28,9 @@ Al completar este nivel, serás capaz de:
 | **Conocimientos base**        | Conceptos básicos CI/CD, GitHub Actions, secrets/variables, YAML, Docker |
 | **Objetivo**                  | Pasar de "ejecutar CI" a "entender, modificar y extender CI"             |
 
-> ⚠️ **Importante**: Si no has completado el nivel Fundamentos, empieza por [aquí](./fundamentos-README.md). Este nivel asume fluidez con: `actions/checkout`, `actions/setup-node`, `npm ci`, estructura básica de workflow, y el concepto de _runner_.
+> ⚠️ **Importante**: Si no has completado el nivel Fundamentos, empieza por [aquí](./fundamentos-README.md). Este nivel
+> asume fluidez con: `actions/checkout`, `actions/setup-node`, `npm ci`, estructura básica de workflow, y el concepto de
+> _runner_.
 
 ---
 
@@ -59,7 +64,8 @@ flowchart LR
 | **Avanzado**    | 11-15     | Matrix builds, environments, deployment, security scanning, monorepo strategies     | 🔜 Planificado    |
 | **Profesional** | 16-20     | Self-hosted runners, cost optimization, governance, platform engineering            | 🔜 Planificado    |
 
-> **Nota**: Los niveles Avanzado y Profesional se implementarán en los cambios OpenSpec `learning-cicd-avanzado` y `learning-cicd-profesional` respectivamente. Enlaces arriba (pueden dar 404 hasta que se implementen).
+> **Nota**: Los niveles Avanzado y Profesional se implementarán en los cambios OpenSpec `learning-cicd-avanzado` y
+> `learning-cicd-profesional` respectivamente. Enlaces arriba (pueden dar 404 hasta que se implementen).
 
 ---
 
@@ -144,7 +150,8 @@ flowchart LR
 | **Arquitectura de testing**      | [`../../../docs/quality/testing-architecture.md`](../../../docs/quality/testing-architecture.md)  | Pirámide, estrategias, herramientas, configuración Vitest/Playwright |
 | **Code Style**                   | [`../../../docs/quality/code-style.md`](../../../docs/quality/code-style.md)                      | Convenciones lint, format, naming, commits                           |
 
-> **Convención**: Estos docs son **fuente de verdad viva**. Si detectas discrepancia entre una guía y estos docs, **gana el doc de referencia**. Reporta la discrepancia como issue.
+> **Convención**: Estos docs son **fuente de verdad viva**. Si detectas discrepancia entre una guía y estos docs, **gana
+> el doc de referencia**. Reporta la discrepancia como issue.
 
 ---
 
@@ -185,7 +192,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 05 Husky Hooks
     |
     v
@@ -205,11 +212,15 @@ flowchart TD
 
 ### ¿Puedo saltarme la guía 05 si ya uso Husky en otro proyecto?
 
-**No.** Esta guía cubre la configuración **específica de este repo**: paralelismo Semgrep+Gitleaks, timeout 120s, baseline 19 findings, y `vitest --changed origin/main` en pre-push. Son decisiones de arquitectura del proyecto, no genéricas.
+**No.** Esta guía cubre la configuración **específica de este repo**: paralelismo Semgrep+Gitleaks, timeout 120s,
+baseline 19 findings, y `vitest --changed origin/main` en pre-push. Son decisiones de arquitectura del proyecto, no
+genéricas.
 
 ### ¿Por qué 9 jobs en `ci.yml`? ¿No es mucho?
 
-Cada job tiene responsabilidad única (`changes`, `quality`, `test-unit-client`, `test-unit-server`, `test-integration`, `test-smoke`, `build`, `e2e`, `zombie-workflow-guard`). El path-filtering asegura que **solo corran los necesarios**. Ver guía 06 para el desglose.
+Cada job tiene responsabilidad única (`changes`, `quality`, `test-unit-client`, `test-unit-server`, `test-integration`,
+`test-smoke`, `build`, `e2e`, `zombie-workflow-guard`). El path-filtering asegura que **solo corran los necesarios**.
+Ver guía 06 para el desglose.
 
 ### ¿Cuál es la diferencia real entre `workflow_call` y `composite action`?
 
@@ -225,7 +236,8 @@ Ver guías 07 y 08 para ejemplos reales del repo.
 
 ### ¿Por qué `fetch-depth: 0` en algunos jobs y el default en otros?
 
-`fetch-depth: 0` = historial completo (necesario para `dorny/test-reporter` y el análisis de commits; Caso 2 de la guía 06). El resto de jobs usan el default (`fetch-depth: 1`, shallow checkout). Ver guía 06, gotcha Caso 2.
+`fetch-depth: 0` = historial completo (necesario para `dorny/test-reporter` y el análisis de commits; Caso 2 de la guía
+06). El resto de jobs usan el default (`fetch-depth: 1`, shallow checkout). Ver guía 06, gotcha Caso 2.
 
 ### El cache no funciona, siempre cache-miss. ¿Qué hago?
 
@@ -335,9 +347,12 @@ Cuando **todos los checkboxes de arriba estén marcados**, estás listo para el 
 | 14   | Monorepo strategies (Nx/Turborepo patterns) | `learning-cicd-avanzado` |
 | 15   | Observabilidad & métricas CI                | `learning-cicd-avanzado` |
 
-> **Enlace futuro**: [`../../../openspec/changes/learning-cicd-avanzado/`](../../../openspec/changes/learning-cicd-avanzado/) (cuando se implemente)
+> **Enlace futuro**:
+> [`../../../openspec/changes/learning-cicd-avanzado/`](../../../openspec/changes/learning-cicd-avanzado/) (cuando se
+> implemente)
 
-Y después, **Nivel Profesional** (guías 16-20): self-hosted runners, cost optimization, governance, platform engineering — cambio `learning-cicd-profesional`.
+Y después, **Nivel Profesional** (guías 16-20): self-hosted runners, cost optimization, governance, platform engineering
+— cambio `learning-cicd-profesional`.
 
 ---
 

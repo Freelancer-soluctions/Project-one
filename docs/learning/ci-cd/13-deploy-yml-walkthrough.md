@@ -2,7 +2,8 @@
 
 > **Nivel**: Avanzado · **Guía 13 de 7** · **Tema**: Despliegue a AWS ECR + ECS con GitHub Actions
 
-Esta guía desglosa línea a línea el workflow `.github/workflows/deploy.yml` del proyecto. Es el pipeline que construye la imagen Docker, la sube a Amazon ECR y la despliega en staging y producción con aprobación manual.
+Esta guía desglosa línea a línea el workflow `.github/workflows/deploy.yml` del proyecto. Es el pipeline que construye
+la imagen Docker, la sube a Amazon ECR y la despliega en staging y producción con aprobación manual.
 
 ## 🎯 Objetivos de aprendizaje
 
@@ -27,7 +28,8 @@ Esta guía desglosa línea a línea el workflow `.github/workflows/deploy.yml` d
 
 ### 1.1 Qué hace deploy.yml
 
-El workflow `deploy.yml` se dispara cuando un commit llega a la rama `main` (o `master`). Su misión es llevar la última versión del server a los entornos de AWS:
+El workflow `deploy.yml` se dispara cuando un commit llega a la rama `main` (o `master`). Su misión es llevar la última
+versión del server a los entornos de AWS:
 
 ```mermaid
 flowchart LR
@@ -40,7 +42,7 @@ flowchart LR
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Push a main → docker-build → ecr-push → deploy-staging → deploy-production → ECS: nueva task definition
 ```
 
@@ -51,7 +53,8 @@ Push a main → docker-build → ecr-push → deploy-staging → deploy-producti
 | **Fase 1** | `docker-build`                                    | Construir la imagen, probarla contra un stack emulado, publicar el artefacto |
 | **Fase 2** | `ecr-push`, `deploy-staging`, `deploy-production` | Subir la imagen a ECR y desplegarla en los entornos                          |
 
-> 💡 La separación en fases permite que el build falle rápido (Fase 1) sin tocar AWS, y que el despliegue (Fase 2) solo ocurra si la imagen es válida.
+> 💡 La separación en fases permite que el build falle rápido (Fase 1) sin tocar AWS, y que el despliegue (Fase 2) solo
+> ocurra si la imagen es válida.
 
 ### 1.3 El disparador
 
@@ -71,7 +74,8 @@ permissions:
 ```
 
 - A nivel de workflow, `deploy.yml` solo declara `contents: read` (el mínimo para leer el repositorio).
-- `id-token: write` se declara **por job** en la Fase 2 (`ecr-push`, `deploy-staging`, `deploy-production`), porque es **obligatorio** para OIDC (Guía 15): sin él, el job no puede pedir un token a AWS.
+- `id-token: write` se declara **por job** en la Fase 2 (`ecr-push`, `deploy-staging`, `deploy-production`), porque es
+  **obligatorio** para OIDC (Guía 15): sin él, el job no puede pedir un token a AWS.
 
 ### 1.5 El flujo completo en una imagen
 
@@ -90,7 +94,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Fase 1: [docker-build]
             |
             v
@@ -101,7 +105,8 @@ Fase 2: [ecr-push] → [deploy-staging] → [deploy-production] → [ECS Fargate
 
 ### 2.1 Qué hace este job
 
-El job `docker-build` es el corazón de la Fase 1. Construye la imagen del server, la prueba contra un stack emulado (Floci + PostgreSQL efímeros) y deja la imagen lista para la Fase 2.
+El job `docker-build` es el corazón de la Fase 1. Construye la imagen del server, la prueba contra un stack emulado
+(Floci + PostgreSQL efímeros) y deja la imagen lista para la Fase 2.
 
 ```yaml
 docker-build:
@@ -145,7 +150,8 @@ GitHub Actions permite declarar **servicios** que corren en contenedores durante
 | `floci`  | `floci/floci:1.5.31` | 4566   | Emular Secrets Manager (y otros servicios AWS) |
 | `db`     | `postgres:16-alpine` | 5432   | Base de datos PostgreSQL para el server        |
 
-> 🔑 **Clave**: estos servicios viven solo durante el job. Cuando el job termina, los contenedores se destruyen. Es el mismo patrón que viste en la Guía 12 con `docker-compose.preview.yml`, pero gestionado por GitHub Actions.
+> 🔑 **Clave**: estos servicios viven solo durante el job. Cuando el job termina, los contenedores se destruyen. Es el
+> mismo patrón que viste en la Guía 12 con `docker-compose.preview.yml`, pero gestionado por GitHub Actions.
 
 ### 2.3 El healthcheck de PostgreSQL
 
@@ -185,8 +191,10 @@ steps:
       GITHUB_SHA: ${{ github.sha }}
 ```
 
-- El build usa el comando `docker build` directo (no un action de buildx): construye la imagen con **dos tags** (`${GITHUB_SHA}` y `latest`) desde el `Dockerfile` del server.
-- `-f apps/server/Dockerfile` — el Dockerfile del server; el contexto es la raíz del monorepo (necesario para acceder a `package-lock.json`).
+- El build usa el comando `docker build` directo (no un action de buildx): construye la imagen con **dos tags**
+  (`${GITHUB_SHA}` y `latest`) desde el `Dockerfile` del server.
+- `-f apps/server/Dockerfile` — el Dockerfile del server; el contexto es la raíz del monorepo (necesario para acceder a
+  `package-lock.json`).
 - Antes del build, el job hace `npm ci` en la raíz (necesario para los pasos de migración y smoke tests).
 
 ### 2.5 Los smoke tests contra el stack emulado
@@ -241,15 +249,18 @@ Después de construir, el job arranca el server con la imagen recién creada y e
 
 ### 2.6 Por qué probar antes de desplegar
 
-El principio es **fail fast**: si la imagen no arranca o los smoke tests fallan, el workflow se detiene aquí y **nunca toca AWS**. Esto ahorra dinero y evita desplegar una imagen rota a staging.
+El principio es **fail fast**: si la imagen no arranca o los smoke tests fallan, el workflow se detiene aquí y **nunca
+toca AWS**. Esto ahorra dinero y evita desplegar una imagen rota a staging.
 
-> 💡 El patrón completo (build → test contra emulador → push) es el "learning path" de la Fase 1: primero pruebas local, luego despliegas.
+> 💡 El patrón completo (build → test contra emulador → push) es el "learning path" de la Fase 1: primero pruebas local,
+> luego despliegas.
 
 ## 3. Fase 2: el job `ecr-push`
 
 ### 3.1 Qué hace este job
 
-El job `ecr-push` toma la imagen construida en la Fase 1, se autentica contra Amazon ECR usando OIDC y sube la imagen taggeada con el SHA del commit.
+El job `ecr-push` toma la imagen construida en la Fase 1, se autentica contra Amazon ECR usando OIDC y sube la imagen
+taggeada con el SHA del commit.
 
 ```yaml
 ecr-push:
@@ -297,7 +308,8 @@ ecr-push:
 
 ### 3.2 `needs: docker-build`
 
-La dependencia `needs` garantiza el orden: `ecr-push` solo se ejecuta si `docker-build` terminó con éxito. Si el build falla, `ecr-push` se marca como `skipped` y la Fase 2 no arranca.
+La dependencia `needs` garantiza el orden: `ecr-push` solo se ejecuta si `docker-build` terminó con éxito. Si el build
+falla, `ecr-push` se marca como `skipped` y la Fase 2 no arranca.
 
 ### 3.3 OIDC: autenticación sin credenciales estáticas
 
@@ -311,9 +323,12 @@ La dependencia `needs` garantiza el orden: `ecr-push` solo se ejecuta si `docker
     role-duration-seconds: 900
 ```
 
-En lugar de guardar `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` como secrets, el workflow pide un **token OIDC** a GitHub y lo intercambia por credenciales temporales de AWS. Esto se explica a fondo en la [Guía 15 — OIDC](./15-oidc-sin-credenciales-estaticas.md).
+En lugar de guardar `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` como secrets, el workflow pide un **token OIDC** a
+GitHub y lo intercambia por credenciales temporales de AWS. Esto se explica a fondo en la [Guía 15 —
+OIDC](./15-oidc-sin-credenciales-estaticas.md).
 
-> 🔑 **Clave**: `role-to-assume` apunta al ARN del rol IAM que el proyecto creó con Terraform (`modules/iam/github-oidc.tf`). El rol tiene una trust policy que solo acepta tokens de este repositorio.
+> 🔑 **Clave**: `role-to-assume` apunta al ARN del rol IAM que el proyecto creó con Terraform
+> (`modules/iam/github-oidc.tf`). El rol tiene una trust policy que solo acepta tokens de este repositorio.
 
 ### 3.4 Login a ECR
 
@@ -322,7 +337,9 @@ En lugar de guardar `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` como secrets, 
   uses: aws-actions/amazon-ecr-login@v2
 ```
 
-ECR (Elastic Container Registry) es el registro de imágenes de AWS. El action `amazon-ecr-login` autentica a Docker contra el registro y expone el output `registry` (el dominio del registro, p. ej. `123456789012.dkr.ecr.us-east-1.amazonaws.com`).
+ECR (Elastic Container Registry) es el registro de imágenes de AWS. El action `amazon-ecr-login` autentica a Docker
+contra el registro y expone el output `registry` (el dominio del registro, p. ej.
+`123456789012.dkr.ecr.us-east-1.amazonaws.com`).
 
 ### 3.5 El push taggeado por SHA
 
@@ -340,7 +357,8 @@ La imagen se sube con **dos tags**:
 | `:<sha>`  | Tag inmutable que identifica el commit exacto. Permite desplegar una versión concreta y hacer rollback. |
 | `:latest` | Tag móvil que apunta a la última versión. Cómodo para desarrollo, peligroso para producción.            |
 
-> 💡 **Por qué el SHA importa**: si despliegas `:latest` y algo falla, no sabes qué versión está corriendo. Con `:<sha>` puedes volver a cualquier commit anterior con precisión.
+> 💡 **Por qué el SHA importa**: si despliegas `:latest` y algo falla, no sabes qué versión está corriendo. Con `:<sha>`
+> puedes volver a cualquier commit anterior con precisión.
 
 ### 3.6 El flujo completo de la Fase 2
 
@@ -354,7 +372,7 @@ flowchart LR
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 docker-build → ecr-push → deploy-staging → deploy-production → ECS Fargate
 ```
 
@@ -364,7 +382,8 @@ Cada job de la Fase 2 depende del anterior. Si `ecr-push` falla, nada se desplie
 
 ### 4.1 Qué hace este job
 
-`deploy-staging` despliega la imagen en el entorno de staging (ECS Fargate) de forma **automática**. Es el primer entorno real que recibe la nueva versión.
+`deploy-staging` despliega la imagen en el entorno de staging (ECS Fargate) de forma **automática**. Es el primer
+entorno real que recibe la nueva versión.
 
 ```yaml
 deploy-staging:
@@ -439,7 +458,8 @@ El bloque `environment` enlaza el job con un **entorno de GitHub**. Los entornos
 3. **Reglas de protección**: ramas permitidas, esperas, etc.
 4. **Auditoría**: cada despliegue queda registrado en la pestaña Environments del repo.
 
-> 💡 En este proyecto, `staging` se despliega automáticamente (sin aprobación), mientras que `production` exige aprobación manual. Eso lo verás en la sección 5.
+> 💡 En este proyecto, `staging` se despliega automáticamente (sin aprobación), mientras que `production` exige
+> aprobación manual. Eso lo verás en la sección 5.
 
 ### 4.3 El despliegue a ECS
 
@@ -453,11 +473,14 @@ aws ecs wait services-stable --cluster project-one-staging --services api
 
 El proyecto **no usa un action de GitHub** para desplegar a ECS: usa la **CLI de AWS directamente** en tres pasos:
 
-1. `register-task-definition` registra una **nueva revisión** de la task definition con la imagen taggeada por SHA (la definición se construye inline con `--container-definitions`).
-2. `update-service` actualiza el servicio ECS para que use esa revisión, con `--force-new-deployment` y el **circuit breaker** activo (`deploymentCircuitBreaker={enable=true,rollback=true}`).
+1. `register-task-definition` registra una **nueva revisión** de la task definition con la imagen taggeada por SHA (la
+   definición se construye inline con `--container-definitions`).
+2. `update-service` actualiza el servicio ECS para que use esa revisión, con `--force-new-deployment` y el **circuit
+   breaker** activo (`deploymentCircuitBreaker={enable=true,rollback=true}`).
 3. `wait services-stable` espera a que el servicio alcance estabilidad (mínimo de tareas running).
 
-> 🔑 Este despliegue es **in-place**: ECS lanza tareas nuevas y retira las viejas progresivamente. La Guía 16 profundiza en el circuit breaker y los health checks de ECS.
+> 🔑 Este despliegue es **in-place**: ECS lanza tareas nuevas y retira las viejas progresivamente. La Guía 16 profundiza
+> en el circuit breaker y los health checks de ECS.
 
 ### 4.4 Smoke test post-despliegue
 
@@ -586,7 +609,8 @@ deploy-production:
 
 ### 5.2 La aprobación manual
 
-El entorno `production` está configurado con **required reviewers**. Cuando el job `deploy-production` intenta arrancar, GitHub pausa la ejecución y muestra un botón "Review deployments":
+El entorno `production` está configurado con **required reviewers**. Cuando el job `deploy-production` intenta arrancar,
+GitHub pausa la ejecución y muestra un botón "Review deployments":
 
 ```mermaid
 sequenceDiagram
@@ -600,7 +624,7 @@ sequenceDiagram
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 GitHub Actions → Reviewer humano: "deploy-production listo. ¿Apruebas?"
 Reviewer humano → GitHub Actions: Apruebo ✓
 GitHub Actions → AWS ECS: Despliega a producción
@@ -615,13 +639,15 @@ La aprobación manual para producción es una **mitigación de riesgo**:
 3. Da la oportunidad de revertir el commit si staging mostró problemas.
 4. Cumple requisitos de auditoría (quién aprobó qué y cuándo).
 
-> ⚠️ **Importante**: la aprobación humana **no** sustituye a los tests automáticos. Es una capa adicional sobre ellos, no un reemplazo.
+> ⚠️ **Importante**: la aprobación humana **no** sustituye a los tests automáticos. Es una capa adicional sobre ellos,
+> no un reemplazo.
 
 ## 6. El gating `vars.AWS_ROLE_ARN != ''` y los jobs `*-skipped`
 
 ### 6.1 El problema que resuelve
 
-No todos los forks o repositorios tienen AWS configurado. Si un workflow intenta asumir un rol que no existe, falla con un error confuso. El gating evita eso: **si no hay rol AWS, el despliegue se salta limpiamente**.
+No todos los forks o repositorios tienen AWS configurado. Si un workflow intenta asumir un rol que no existe, falla con
+un error confuso. El gating evita eso: **si no hay rol AWS, el despliegue se salta limpiamente**.
 
 ### 6.2 El patrón de gating
 
@@ -669,7 +695,8 @@ GitHub Actions tiene tres niveles de annotations que aparecen en la UI:
 echo "::notice title=Deploy Skipped::AWS_ROLE_ARN repository variable is not configured."
 ```
 
-La annotation aparece en la pestaña **Annotations** del job, visible para cualquiera que mire el run. Así, un run "verde" con jobs skipped no confunde: hay un aviso explícito de por qué se saltó.
+La annotation aparece en la pestaña **Annotations** del job, visible para cualquiera que mire el run. Así, un run
+"verde" con jobs skipped no confunde: hay un aviso explícito de por qué se saltó.
 
 ### 6.5 El patrón completo
 
@@ -703,7 +730,8 @@ deploy-staging-skipped:
 2. **UI clara**: los reviewers ven exactamente qué se ejecutó y qué se saltó.
 3. **Learning path**: en la Fase 1 del aprendizaje, el alumno puede correr el workflow sin AWS y ver los notices.
 
-> 🔑 **Regla mental**: `if: vars.AWS_ROLE_ARN != ''` es un interruptor de configuración. Los jobs `*-skipped` son la señalización que hace visible el estado del interruptor.
+> 🔑 **Regla mental**: `if: vars.AWS_ROLE_ARN != ''` es un interruptor de configuración. Los jobs `*-skipped` son la
+> señalización que hace visible el estado del interruptor.
 
 ### 6.7 Ejemplo de run con gating activo
 
@@ -744,7 +772,9 @@ El run termina en verde, pero los notices explican que no hubo despliegue.
 | `vars.AWS_REGION`     | `us-east-1`                                                 | Región de AWS (con fallback `us-east-1` en el workflow)              |
 | `vars.AWS_ACCOUNT_ID` | `123456789012`                                              | ID de la cuenta AWS; se usa para componer la URL del repositorio ECR |
 
-> ℹ️ El workflow **no** usa variables tipo `ECR_REPOSITORY`, `ECS_CLUSTER` o `ECS_SERVICE_*`: esos nombres están **hardcodeados** en el YAML (p. ej. familia `project-one-staging-api`, cluster `project-one-staging`, servicio `api`). Solo hay 3 variables: `AWS_ROLE_ARN`, `AWS_REGION` y `AWS_ACCOUNT_ID`.
+> ℹ️ El workflow **no** usa variables tipo `ECR_REPOSITORY`, `ECS_CLUSTER` o `ECS_SERVICE_*`: esos nombres están
+> **hardcodeados** en el YAML (p. ej. familia `project-one-staging-api`, cluster `project-one-staging`, servicio `api`).
+> Solo hay 3 variables: `AWS_ROLE_ARN`, `AWS_REGION` y `AWS_ACCOUNT_ID`.
 
 ### 7.3 Secrets de staging (`secrets.STAGING_*`)
 
@@ -788,7 +818,8 @@ Los secrets no van en el Dockerfile ni en el código. Se inyectan en la task def
 }
 ```
 
-> 🔑 **Clave**: en ECS, los secrets sensibles se guardan en **AWS Systems Manager Parameter Store** o **Secrets Manager**, y la task definition referencia el ARN. El código nunca ve el valor en claro en el repositorio.
+> 🔑 **Clave**: en ECS, los secrets sensibles se guardan en **AWS Systems Manager Parameter Store** o **Secrets
+> Manager**, y la task definition referencia el ARN. El código nunca ve el valor en claro en el repositorio.
 
 ### 7.6 El flujo de los secrets en el despliegue
 
@@ -802,7 +833,7 @@ flowchart LR
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 GitHub Secrets → deploy.yml → task-definition JSON → ECS Fargate → env vars en el contenedor
 ```
 
@@ -814,13 +845,16 @@ GitHub Secrets → deploy.yml → task-definition JSON → ECS Fargate → env v
 4. **Documenta** cada secret en `docs/learning/ci-cd/workflows-mantenimiento-guia.md` sección 14.
 5. Usa **Parameter Store** para valores que cambian sin redeploy.
 
-> ⚠️ **Ojo**: si un secret aparece en los logs, GitHub lo enmascara automáticamente, pero eso no es una excusa para filtrarlo. El enmascarado es un parche, no una solución.
+> ⚠️ **Ojo**: si un secret aparece en los logs, GitHub lo enmascara automáticamente, pero eso no es una excusa para
+> filtrarlo. El enmascarado es un parche, no una solución.
 
 ## 8. El gotcha: `JWT_SECRET` vs `SECRETKEY`
 
 ### 8.1 El problema
 
-En versiones antiguas del proyecto, la variable de entorno se llamaba `JWT_SECRET`. El código actual, sin embargo, lee **`SECRETKEY`** y **`REFRESHSECRETKEY`**. Si despliegas con `JWT_SECRET` pero el código busca `SECRETKEY`, la app arranca pero **la autenticación falla en runtime**.
+En versiones antiguas del proyecto, la variable de entorno se llamaba `JWT_SECRET`. El código actual, sin embargo, lee
+**`SECRETKEY`** y **`REFRESHSECRETKEY`**. Si despliegas con `JWT_SECRET` pero el código busca `SECRETKEY`, la app
+arranca pero **la autenticación falla en runtime**.
 
 ### 8.2 Qué lee el código realmente
 
@@ -866,18 +900,22 @@ if (!process.env.SECRETKEY) {
 }
 ```
 
-3. **Tests de integración** que verifiquen que un login real funciona contra el entorno desplegado.
-4. **Buscar referencias legacy** antes de desplegar:
+1. **Tests de integración** que verifiquen que un login real funciona contra el entorno desplegado.
+2. **Buscar referencias legacy** antes de desplegar:
 
 ```bash
 grep -rn "JWT_SECRET" apps/server/ docs/ --include="*.ts" --include="*.md"
 ```
 
-> 🔑 **Regla mental**: el nombre de una variable de entorno es un **contrato** entre el código y la infraestructura. Si cambias uno, cambia el otro, y actualiza toda la documentación.
+> 🔑 **Regla mental**: el nombre de una variable de entorno es un **contrato** entre el código y la infraestructura. Si
+> cambias uno, cambia el otro, y actualiza toda la documentación.
 
 ### 8.7 El gotcha en el contexto del workflow
 
-En `deploy.yml`, los secrets `STAGING_JWT_SECRET_SECRET_ARN` y `PROD_JWT_SECRET_SECRET_ARN` se inyectan en la task definition como `SECRETKEY` (y `STAGING_REFRESH_SECRETKEY_SECRET_ARN` / `PROD_REFRESH_SECRETKEY_SECRET_ARN` como `REFRESHSECRETKEY`). Si alguien "arregla" el workflow usando `JWT_SECRET` por costumbre, rompe la autenticación en silencio. Por eso el inventario de la sección 7 es tan importante.
+En `deploy.yml`, los secrets `STAGING_JWT_SECRET_SECRET_ARN` y `PROD_JWT_SECRET_SECRET_ARN` se inyectan en la task
+definition como `SECRETKEY` (y `STAGING_REFRESH_SECRETKEY_SECRET_ARN` / `PROD_REFRESH_SECRETKEY_SECRET_ARN` como
+`REFRESHSECRETKEY`). Si alguien "arregla" el workflow usando `JWT_SECRET` por costumbre, rompe la autenticación en
+silencio. Por eso el inventario de la sección 7 es tan importante.
 
 ## 9. Concurrency groups
 
@@ -917,7 +955,9 @@ Por eso el workflow usa `cancel-in-progress: false` (el valor por defecto): la e
 | `deploy.yml`  | `deploy-staging`, `deploy-production` | `false` (espera)             |
 | `preview.yml` | `preview-<n>`                         | `true` (cancela la anterior) |
 
-> 💡 La diferencia tiene sentido: en preview, la versión nueva **reemplaza** a la anterior (cancelar es seguro). En deploy, cada despliegue es una operación delicada que no debe interrumpirse. Verás el detalle en la [Guía 14](./14-preview-environments-yml.md).
+> 💡 La diferencia tiene sentido: en preview, la versión nueva **reemplaza** a la anterior (cancelar es seguro). En
+> deploy, cada despliegue es una operación delicada que no debe interrumpirse. Verás el detalle en la [Guía
+> 14](./14-preview-environments-yml.md).
 
 ### 9.5 Concurrency con contexto
 
@@ -947,7 +987,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Push a main → docker-build → ecr-push → deploy-staging → deploy-production → ECS Fargate
                 |
                 +-- sin AWS_ROLE_ARN → *-skipped con ::notice::
@@ -977,15 +1017,20 @@ Push a main → docker-build → ecr-push → deploy-staging → deploy-producti
 
 ### ¿Puedo ejecutar deploy.yml en un fork sin AWS?
 
-Sí. Gracias al gating `vars.AWS_ROLE_ARN != ''`, los jobs de despliegue se saltan con notices. El build y los smoke tests sí se ejecutan.
+Sí. Gracias al gating `vars.AWS_ROLE_ARN != ''`, los jobs de despliegue se saltan con notices. El build y los smoke
+tests sí se ejecutan.
 
 ### ¿Por qué staging no tiene aprobación manual?
 
-Porque staging es un entorno de pruebas de bajo riesgo. La aprobación manual añade latencia; en staging se prioriza la velocidad de iteración. Producción, en cambio, prioriza la seguridad.
+Porque staging es un entorno de pruebas de bajo riesgo. La aprobación manual añade latencia; en staging se prioriza la
+velocidad de iteración. Producción, en cambio, prioriza la seguridad.
 
 ### ¿Qué pasa si apruebo producción y el despliegue falla?
 
-El workflow usa el **CLI nativo de AWS** (no un action): `aws ecs update-service --force-new-deployment` con `deploymentCircuitBreaker={enable=true,rollback=true}`, y luego `aws ecs wait services-stable`. Si el servicio no se estabiliza, el circuit breaker revierte automáticamente a la task definition anterior y el job falla. Para un rollback manual, despliega el SHA anterior (ver siguiente pregunta).
+El workflow usa el **CLI nativo de AWS** (no un action): `aws ecs update-service --force-new-deployment` con
+`deploymentCircuitBreaker={enable=true,rollback=true}`, y luego `aws ecs wait services-stable`. Si el servicio no se
+estabiliza, el circuit breaker revierte automáticamente a la task definition anterior y el job falla. Para un rollback
+manual, despliega el SHA anterior (ver siguiente pregunta).
 
 ### ¿Cómo hago rollback?
 
@@ -1011,7 +1056,8 @@ En AWS Systems Manager Parameter Store o Secrets Manager. La task definition ref
 
 ### ¿Por qué el tag `:latest` es peligroso?
 
-Porque es móvil: no sabes qué versión contiene. Si dos deploys ocurren cerca, `:latest` puede apuntar a una versión que nadie verificó. El tag `:<sha>` es inmutable y trazable.
+Porque es móvil: no sabes qué versión contiene. Si dos deploys ocurren cerca, `:latest` puede apuntar a una versión que
+nadie verificó. El tag `:<sha>` es inmutable y trazable.
 
 ## 11. Glosario
 

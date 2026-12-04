@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **ProviderOrder** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/providerOrder/`) como el frontend (`apps/client/src/modules/providerOrder/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -34,23 +35,23 @@
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `providerOrder` |
-| **Estado** | En Desarrollo (routes no conectadas a Express, bugs conocidos) |
-| **Versión** | `0.5.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/providerOrder/` |
-| **Path Client** | `apps/client/src/modules/providerOrder/` |
-| **Base URL API** | `/api/v1/providerOrder` (previsto) |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                                          |
+| ---------------- | -------------------------------------------------------------- |
+| **Módulo**       | `providerOrder`                                                |
+| **Estado**       | En Desarrollo (routes no conectadas a Express, bugs conocidos) |
+| **Versión**      | `0.5.0`                                                        |
+| **Owner**        | Backend Guild — Express Track                                  |
+| **Path Server**  | `apps/server/src/modules/providerOrder/`                       |
+| **Path Client**  | `apps/client/src/modules/providerOrder/`                       |
+| **Base URL API** | `/api/v1/providerOrder` (previsto)                             |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                                 |
+| **Audiencia**    | Engineers, Architects, QA, Security Reviewers                  |
 
 ### Historial de Revisiones
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 0.5.0 | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 4 endpoints server, 4 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 2 modelos Prisma (providerOrder + providerOrderDetail). Módulo sin rutas registradas en Express. |
+| Versión | Fecha      | Autor    | Cambios                                                                                                                                                                                                                                                                                      |
+| ------- | ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.5.0   | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 4 endpoints server, 4 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 2 modelos Prisma (providerOrder + providerOrderDetail). Módulo sin rutas registradas en Express. |
 
 ---
 
@@ -58,7 +59,10 @@
 
 ### 2.1 Propósito
 
-El módulo **ProviderOrder** gestiona órdenes a proveedores (órdenes de compra o "purchase orders"). Permite registrar, consultar, actualizar y eliminar órdenes realizadas a proveedores del sistema. Cada orden puede convertirse posteriormente en una compra (`purchase`) cuando los productos son recibidos. Es el equivalente en lado proveedor del módulo `ClientOrder`.
+El módulo **ProviderOrder** gestiona órdenes a proveedores (órdenes de compra o "purchase orders"). Permite registrar,
+consultar, actualizar y eliminar órdenes realizadas a proveedores del sistema. Cada orden puede convertirse
+posteriormente en una compra (`purchase`) cuando los productos son recibidos. Es el equivalente en lado proveedor del
+módulo `ClientOrder`.
 
 Funcionalidades principales:
 
@@ -71,19 +75,19 @@ Funcionalidades principales:
 
 ### 2.2 Alcance Funcional
 
-| ID | Función | Actor | Cubre |
-| ------ | ---------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| F-001 | Listar órdenes a proveedor con filtros y paginación | ADMIN/MANAGER/USER | GET `/api/v1/providerOrder` con `checkRoleAuthOrPermisssion(canViewProviderOrder)` |
-| F-002 | Crear orden a proveedor | ADMIN/MANAGER | POST `/api/v1/providerOrder` con `checkRoleAuthOrPermisssion(canCreateProviderOrder)` |
-| F-003 | Actualizar orden a proveedor | ADMIN/MANAGER/USER | PATCH `/api/v1/providerOrder/:id` con `checkRoleAuthOrPermisssion(canEditProviderOrder)` |
-| F-004 | Eliminar orden a proveedor | ADMIN/MANAGER/USER | DELETE `/api/v1/providerOrder/:id` con `checkRoleAuthOrPermisssion(canDeleteProviderOrder)` |
+| ID    | Función                                             | Actor              | Cubre                                                                                       |
+| ----- | --------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
+| F-001 | Listar órdenes a proveedor con filtros y paginación | ADMIN/MANAGER/USER | GET `/api/v1/providerOrder` con `checkRoleAuthOrPermisssion(canViewProviderOrder)`          |
+| F-002 | Crear orden a proveedor                             | ADMIN/MANAGER      | POST `/api/v1/providerOrder` con `checkRoleAuthOrPermisssion(canCreateProviderOrder)`       |
+| F-003 | Actualizar orden a proveedor                        | ADMIN/MANAGER/USER | PATCH `/api/v1/providerOrder/:id` con `checkRoleAuthOrPermisssion(canEditProviderOrder)`    |
+| F-004 | Eliminar orden a proveedor                          | ADMIN/MANAGER/USER | DELETE `/api/v1/providerOrder/:id` con `checkRoleAuthOrPermisssion(canDeleteProviderOrder)` |
 
 ### 2.3 Alcance No Funcional
 
-| ID | Requisito | Tipo |
-| ------ | ------------------------------------------------------------ | --------- |
-| Q-001 | Respuesta < 500ms para listados paginados con ≤ 5K registros | Performance |
-| Q-002 | La orden solo puede eliminarse si no tiene compra asociada | Integridad |
+| ID    | Requisito                                                    | Tipo          |
+| ----- | ------------------------------------------------------------ | ------------- |
+| Q-001 | Respuesta < 500ms para listados paginados con ≤ 5K registros | Performance   |
+| Q-002 | La orden solo puede eliminarse si no tiene compra asociada   | Integridad    |
 | Q-003 | Los timestamps de auditoría deben ser precisos y automáticos | Auditabilidad |
 
 ---
@@ -92,7 +96,7 @@ Funcionalidades principales:
 
 ### 3.1 Diagrama de Contexto (C4 Nivel 1)
 
-```
+```text
 [Usuario Admin/Manager/User]
        |
        v
@@ -108,36 +112,37 @@ Funcionalidades principales:
 
 - **Incluido**: CRUD de órdenes a proveedor, paginación, filtros, auditoría, control de roles/permisos.
 - **No incluido**: Conversión automática a compra (pendiente), lógica de inventario, notificaciones.
-- **Dependencias externas**: Tabla `productProviders` (FK supplierId), tabla `users` (FK createdBy/updatedBy), tabla `products` (FK en detail).
+- **Dependencias externas**: Tabla `productProviders` (FK supplierId), tabla `users` (FK createdBy/updatedBy), tabla
+  `products` (FK en detail).
 - **Dependencias internas**: `providerOrderDetail` (subentidad 1:N), `purchase` (relación opcional 1:1 por purchaseId).
 
 ---
 
 ## 4. Restricciones
 
-| ID | Restricción | Motivo |
-| -- | ------------------------------------------------------------ | --------------------------------------------------- |
-| C-01 | PostgreSQL como BD relacional | Stack definido (Prisma ORM) |
-| C-02 | Express.js para la capa HTTP | Stack backend establecido |
-| C-03 | React + RTK Query para el frontend | Stack frontend definido |
-| C-04 | Autenticación vía JWT + middleware `verifyToken` | Seguridad corporativa |
-| C-05 | `req.userId` provisto por middleware de autenticación | Estándar del proyecto |
-| C-06 | `supplierId` referenciado como FK a `productProviders`, no `providers` | Modelo de datos existente |
+| ID   | Restricción                                                            | Motivo                      |
+| ---- | ---------------------------------------------------------------------- | --------------------------- |
+| C-01 | PostgreSQL como BD relacional                                          | Stack definido (Prisma ORM) |
+| C-02 | Express.js para la capa HTTP                                           | Stack backend establecido   |
+| C-03 | React + RTK Query para el frontend                                     | Stack frontend definido     |
+| C-04 | Autenticación vía JWT + middleware `verifyToken`                       | Seguridad corporativa       |
+| C-05 | `req.userId` provisto por middleware de autenticación                  | Estándar del proyecto       |
+| C-06 | `supplierId` referenciado como FK a `productProviders`, no `providers` | Modelo de datos existente   |
 
 ---
 
 ## 5. Stack Tecnológico
 
-| Componente | Tecnología | Versión |
-| ---------- | --------------------------------------------- | ------- |
-| ORM | Prisma (`@prisma/client`) | ~6.x |
-| Base de datos | PostgreSQL (via schema.prisma) | ~16.x |
-| Validación server | Joi (schema propio en `schemas/providerOrder.joi.js`) | ~17.x |
-| Validación client | Zod + hookform/resolvers | ~3.x |
-| HTTP Server | Express.js | ~4.x |
-| API Client | RTK Query (Redux Toolkit) | ~2.x |
-| UI Framework | React + shadcn/ui | ~18.x |
-| Formularios | react-hook-form | ~7.x |
+| Componente        | Tecnología                                            | Versión |
+| ----------------- | ----------------------------------------------------- | ------- |
+| ORM               | Prisma (`@prisma/client`)                             | ~6.x    |
+| Base de datos     | PostgreSQL (via schema.prisma)                        | ~16.x   |
+| Validación server | Joi (schema propio en `schemas/providerOrder.joi.js`) | ~17.x   |
+| Validación client | Zod + hookform/resolvers                              | ~3.x    |
+| HTTP Server       | Express.js                                            | ~4.x    |
+| API Client        | RTK Query (Redux Toolkit)                             | ~2.x    |
+| UI Framework      | React + shadcn/ui                                     | ~18.x   |
+| Formularios       | react-hook-form                                       | ~7.x    |
 
 ---
 
@@ -145,7 +150,7 @@ Funcionalidades principales:
 
 ### 6.1 Estructura de Directorios
 
-```
+```text
 apps/server/src/modules/providerOrder/
 ├── routes.js                       # Router de Express (4 rutas, middleware completo)
 ├── controller.js                   # Handlers HTTP (4 endpoints)
@@ -155,7 +160,7 @@ apps/server/src/modules/providerOrder/
     └── providerOrder.joi.js        # Esquema Joi de validación
 ```
 
-```
+```text
 apps/client/src/modules/providerOrder/
 ├── api/
 │   ├── providerOrderApi.js         # RTK Query (4 endpoints — provider)
@@ -176,11 +181,12 @@ apps/client/src/modules/providerOrder/
     └── index.js                         # Barrel (vacío)
 ```
 
-**Nota**: Existen archivos duplicados de `ClientOrder` dentro del directorio `providerOrder/` del cliente, probablemente copiados durante desarrollo. Deben limpiarse.
+**Nota**: Existen archivos duplicados de `ClientOrder` dentro del directorio `providerOrder/` del cliente, probablemente
+copiados durante desarrollo. Deben limpiarse.
 
 ### 6.2 Patrón Arquitectónico
 
-```
+```text
 Controller → Service → DAO → Prisma Client → PostgreSQL
      ^
      |
@@ -189,7 +195,7 @@ Controller → Service → DAO → Prisma Client → PostgreSQL
 
 El cliente sigue el patrón:
 
-```
+```text
 Page → Components (Datatable, Dialog, FiltersForm)
   ↓
 RTK Query (providerOrderApi) → axiosPrivateBaseQuery → Express API
@@ -201,26 +207,27 @@ RTK Query (providerOrderApi) → axiosPrivateBaseQuery → Express API
 
 ### 7.1 Router (`routes.js`)
 
-| Método | Ruta | Middleware | Handler |
-| ------ | ---------------- | ------------------------------------------------------------ | ----------------------------- |
-| GET | `/` | `verifyToken`, `checkRoleAuthOrPermisssion(canViewProviderOrder)`, `validateQueryParams()` | `getAllProviderOrders` |
-| POST | `/` | `verifyToken`, `checkRoleAuthOrPermisssion(canCreateProviderOrder)`, `validateSchema()` | `createProviderOrder` |
-| PATCH | `/:id` | `verifyToken`, `checkRoleAuthOrPermisssion(canEditProviderOrder)`, `validatePathParam`, `validateSchema(providerOrderUpdateSchema)` | `updateProviderOrderById` |
-| DELETE | `/:id` | `verifyToken`, `checkRoleAuthOrPermisssion(canDeleteProviderOrder)`, `validatePathParam` | `deleteProviderOrderById` |
+| Método | Ruta   | Middleware                                                                                                                          | Handler                   |
+| ------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| GET    | `/`    | `verifyToken`, `checkRoleAuthOrPermisssion(canViewProviderOrder)`, `validateQueryParams()`                                          | `getAllProviderOrders`    |
+| POST   | `/`    | `verifyToken`, `checkRoleAuthOrPermisssion(canCreateProviderOrder)`, `validateSchema()`                                             | `createProviderOrder`     |
+| PATCH  | `/:id` | `verifyToken`, `checkRoleAuthOrPermisssion(canEditProviderOrder)`, `validatePathParam`, `validateSchema(providerOrderUpdateSchema)` | `updateProviderOrderById` |
+| DELETE | `/:id` | `verifyToken`, `checkRoleAuthOrPermisssion(canDeleteProviderOrder)`, `validatePathParam`                                            | `deleteProviderOrderById` |
 
 - **Roles**: ADMIN, MANAGER, USER (lectura/edición/eliminación); solo ADMIN/MANAGER para creación.
 - **Permisos**: `canViewProviderOrder`, `canCreateProviderOrder`, `canEditProviderOrder`, `canDeleteProviderOrder`.
-- **Validación**: PATCH usa `providerOrderUpdateSchema`; POST usa `validateSchema()` sin esquema específico (comentario: "falta los esquemas").
+- **Validación**: PATCH usa `providerOrderUpdateSchema`; POST usa `validateSchema()` sin esquema específico (comentario:
+  "falta los esquemas").
 - **Router no conectado**: No importado en `routes/v1/index.js`.
 
 ### 7.2 Controller (`controller.js`)
 
-| Función | Ruta | Request | Response | Auditoría |
-| ------- | ---------------- | ------------------------------ | --------------- | ------------------- |
-| `getAllProviderOrders` | GET / | `req.safeQuery` (page, limit, providerId, status, startDate, endDate) | 200 + `{ dataList, total }` | No |
-| `createProviderOrder` | POST / | `req.body` + `req.userId` | 201 + objeto creado | `createdBy: req.userId` |
-| `updateProviderOrderById` | PATCH /:id | `req.params.id` + `req.body` + `req.userId` | 200 + objeto actualizado | `updatedBy: req.userId` |
-| `deleteProviderOrderById` | DELETE /:id | `req.params.id` | 200 + mensaje | No |
+| Función                   | Ruta        | Request                                                               | Response                    | Auditoría               |
+| ------------------------- | ----------- | --------------------------------------------------------------------- | --------------------------- | ----------------------- |
+| `getAllProviderOrders`    | GET /       | `req.safeQuery` (page, limit, providerId, status, startDate, endDate) | 200 + `{ dataList, total }` | No                      |
+| `createProviderOrder`     | POST /      | `req.body` + `req.userId`                                             | 201 + objeto creado         | `createdBy: req.userId` |
+| `updateProviderOrderById` | PATCH /:id  | `req.params.id` + `req.body` + `req.userId`                           | 200 + objeto actualizado    | `updatedBy: req.userId` |
+| `deleteProviderOrderById` | DELETE /:id | `req.params.id`                                                       | 200 + mensaje               | No                      |
 
 ```js
 // getAllProviderOrders
@@ -248,14 +255,15 @@ globalResponse(res, 200, { message: 'ProviderOrder deleted successfully' });
 
 ### 7.3 Service (`service.js`)
 
-| Función | Parámetros | Validación | Llama |
-| ------- | --------------------------- | -------------------------------------------------- | ---------------------------- |
-| `getAllProviderOrders` | `filters` | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `getAllProviderOrdersDao(filters, take, skip)` |
-| `createProviderOrder` | `data` | Ninguna | `createProviderOrderDao(dataProviderOrder)` |
-| `updateProviderOrderById` | `id, data` | `Number(id)` | `updateProviderOrderByIdDao(Number(id), dataProviderOrder)` |
-| `deleteProviderOrderById` | `id` | `Number(id)` | `deleteProviderOrderByIdDao(Number(id))` |
+| Función                   | Parámetros | Validación                                                  | Llama                                                       |
+| ------------------------- | ---------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
+| `getAllProviderOrders`    | `filters`  | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `getAllProviderOrdersDao(filters, take, skip)`              |
+| `createProviderOrder`     | `data`     | Ninguna                                                     | `createProviderOrderDao(dataProviderOrder)`                 |
+| `updateProviderOrderById` | `id, data` | `Number(id)`                                                | `updateProviderOrderByIdDao(Number(id), dataProviderOrder)` |
+| `deleteProviderOrderById` | `id`       | `Number(id)`                                                | `deleteProviderOrderByIdDao(Number(id))`                    |
 
-- **BUG**: `getSafePagination` recibe `{ page: filters.page, limit: filters }` — `limit` recibe el objeto `filters` entero, no `filters.limit`.
+- **BUG**: `getSafePagination` recibe `{ page: filters.page, limit: filters }` — `limit` recibe el objeto `filters`
+  entero, no `filters.limit`.
 - `createProviderOrder`: Agrega `createdOn: new Date()` al payload.
 - `updateProviderOrderById`: Agrega `updatedOn: new Date()` al payload.
 
@@ -265,7 +273,7 @@ globalResponse(res, 200, { message: 'ProviderOrder deleted successfully' });
 
 ```js
 prisma.providerOrder.findMany({
-  where: filters,      // Pasa filters directamente — incluye page, limit, etc. en WHERE
+  where: filters, // Pasa filters directamente — incluye page, limit, etc. en WHERE
   include: {
     productOrders: true,
     userProviderOrderCreated: true,
@@ -278,7 +286,8 @@ prisma.providerOrder.findMany({
 });
 ```
 
-- **BUG**: `where: filters` pasa el objeto filters completo (incluyendo `page`, `limit`) como condiciones WHERE en lugar de solo los campos filtrables (`providerId`, `status`, `startDate`, `endDate`).
+- **BUG**: `where: filters` pasa el objeto filters completo (incluyendo `page`, `limit`) como condiciones WHERE en lugar
+  de solo los campos filtrables (`providerId`, `status`, `startDate`, `endDate`).
 - **No implementa filtros reales**: No hay lógica para convertir `startDate`/`endDate` en condiciones de rango.
 - **Incluye relaciones**: `productOrders`, usuarios de auditoría, `details`, `purchase`.
 
@@ -294,7 +303,13 @@ prisma.providerOrder.create({
     productOrders: { connect: { id: data.supplierId } },
     userProviderOrderCreated: { connect: { id: data.createdBy } },
   },
-  include: { productOrders, userProviderOrderCreated, userProviderOrderUpdated, details, purchase }
+  include: {
+    productOrders,
+    userProviderOrderCreated,
+    userProviderOrderUpdated,
+    details,
+    purchase,
+  },
 });
 ```
 
@@ -312,10 +327,20 @@ prisma.providerOrder.update({
     updatedBy: data.updatedBy,
     notes: data.notes,
     updatedOn: data.updatedOn,
-    ...(data.supplierId !== undefined && { productOrders: { connect: { id: data.supplierId } } }),
-    ...(data.updatedBy !== undefined && { userProviderOrderUpdated: { connect: { id: data.updatedBy } } }),
+    ...(data.supplierId !== undefined && {
+      productOrders: { connect: { id: data.supplierId } },
+    }),
+    ...(data.updatedBy !== undefined && {
+      userProviderOrderUpdated: { connect: { id: data.updatedBy } },
+    }),
   },
-  include: { productOrders, userProviderOrderCreated, userProviderOrderUpdated, details, purchase }
+  include: {
+    productOrders,
+    userProviderOrderCreated,
+    userProviderOrderUpdated,
+    details,
+    purchase,
+  },
 });
 ```
 
@@ -336,12 +361,12 @@ prisma.providerOrder.delete({ where: { id } });
 
 ### 8.1 RTK Query API (`providerOrderApi.js`)
 
-| Endpoint | Hook | Método | Ruta | Tags |
-| ---------------- | ---------------------------------------- | ------ | ----------------------- | ----------------- |
-| `getAllProviderOrders` | `useLazyGetAllProviderOrdersQuery` / `useGetAllProviderOrdersQuery` | GET | `/providerOrder` | `['ProviderOrders']` |
-| `createProviderOrder` | `useCreateProviderOrderMutation` | POST | `/providerOrder/` | `['ProviderOrders']` |
-| `updateProviderOrderById` | `useUpdateProviderOrderByIdMutation` | PATCH | `/providerOrder/${id}` | `['ProviderOrders']` |
-| `deleteProviderOrderById` | `useDeleteProviderOrderByIdMutation` | DELETE | `/providerOrder/${id}` | `['ProviderOrders']` |
+| Endpoint                  | Hook                                                                | Método | Ruta                   | Tags                 |
+| ------------------------- | ------------------------------------------------------------------- | ------ | ---------------------- | -------------------- |
+| `getAllProviderOrders`    | `useLazyGetAllProviderOrdersQuery` / `useGetAllProviderOrdersQuery` | GET    | `/providerOrder`       | `['ProviderOrders']` |
+| `createProviderOrder`     | `useCreateProviderOrderMutation`                                    | POST   | `/providerOrder/`      | `['ProviderOrders']` |
+| `updateProviderOrderById` | `useUpdateProviderOrderByIdMutation`                                | PATCH  | `/providerOrder/${id}` | `['ProviderOrders']` |
+| `deleteProviderOrderById` | `useDeleteProviderOrderByIdMutation`                                | DELETE | `/providerOrder/${id}` | `['ProviderOrders']` |
 
 - **Base URL**: `import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'`.
 - **Base Query**: `axiosPrivateBaseQuery` (axios con interceptors JWT).
@@ -352,17 +377,17 @@ prisma.providerOrder.delete({ where: { id } });
 
 Estado local:
 
-| Variable | Tipo | Inicial | Propósito |
-| -------------- | --------- | ----------- | -------------------------- |
-| `selectedRow` | `Object` | `{}` | Fila seleccionada para edición |
-| `openDialog` | `boolean` | `false` | Control del diálogo modal |
-| `openAlertDialog` | `boolean` | `false` | Control del diálogo de alerta |
-| `alertProps` | `Object` | `{}` | Props del diálogo de alerta |
-| `actionDialog` | `string` | `''` | Título del diálogo (add/edit) |
+| Variable          | Tipo      | Inicial | Propósito                      |
+| ----------------- | --------- | ------- | ------------------------------ |
+| `selectedRow`     | `Object`  | `{}`    | Fila seleccionada para edición |
+| `openDialog`      | `boolean` | `false` | Control del diálogo modal      |
+| `openAlertDialog` | `boolean` | `false` | Control del diálogo de alerta  |
+| `alertProps`      | `Object`  | `{}`    | Props del diálogo de alerta    |
+| `actionDialog`    | `string`  | `''`    | Título del diálogo (add/edit)  |
 
 Flujo de datos:
 
-```
+```text
 [User Action] → handleSubmitFilters / handleSubmit / handleDelete
        ↓
   getAllProviderOrders({ ...data }) // llamada directa, sin useEffect
@@ -372,18 +397,20 @@ Flujo de datos:
   ProviderOrdersDatatable (render)
 ```
 
-**Diferencia clave vs ClientOrder**: No hay `useEffect` para refetch automático. Las llamadas se disparan manualmente desde `handleSubmitFilters`. No hay estado `pagination` ni `filters` — los filtros se pasan directamente a `getAllProviderOrders`.
+**Diferencia clave vs ClientOrder**: No hay `useEffect` para refetch automático. Las llamadas se disparan manualmente
+desde `handleSubmitFilters`. No hay estado `pagination` ni `filters` — los filtros se pasan directamente a
+`getAllProviderOrders`.
 
 ### 8.3 Components
 
 #### ProviderOrdersDatatable
 
-| Columna | AccessorKey | Tipo | Formato |
-| --------- | ------------------------------------ | -------- | --------------- |
-| supplierId | `supplierId` | number | Valor directo |
-| notes | `notes` | string | `.toUpperCase()` |
-| createdOn | `createdOn` | date | `format(new Date(), 'PPP')` |
-| updatedOn | `updatedOn` | date/null | `format(new Date(), 'PPP')` o null |
+| Columna    | AccessorKey  | Tipo      | Formato                            |
+| ---------- | ------------ | --------- | ---------------------------------- |
+| supplierId | `supplierId` | number    | Valor directo                      |
+| notes      | `notes`      | string    | `.toUpperCase()`                   |
+| createdOn  | `createdOn`  | date      | `format(new Date(), 'PPP')`        |
+| updatedOn  | `updatedOn`  | date/null | `format(new Date(), 'PPP')` o null |
 
 - Props: `dataProviderOrders`, `onEditDialog`.
 - Sin paginación ni totalRows (no pasa `pagination`/`onPaginationChange`).
@@ -393,12 +420,12 @@ Flujo de datos:
 
 Campos del formulario:
 
-| Campo | Tipo | Requerido | Label i18n | Notas |
-| ----------------------------- | ------ | --------- | ------------------------------- | ------------------------------------------------- |
-| `supplierId` | number | Sí | `supplierId` | Proveedor |
-| `notes` | text | No | `notes` | MaxLength de `FIELD_LIMITS.providerOrder.notes` |
-| `userProviderOrderCreatedName` | text | Solo edición | `created_by` | Deshabilitado, solo visual |
-| `userProviderOrderUpdatedName` | text | Solo edición | `updated_by` | Deshabilitado, solo visual |
+| Campo                          | Tipo   | Requerido    | Label i18n   | Notas                                           |
+| ------------------------------ | ------ | ------------ | ------------ | ----------------------------------------------- |
+| `supplierId`                   | number | Sí           | `supplierId` | Proveedor                                       |
+| `notes`                        | text   | No           | `notes`      | MaxLength de `FIELD_LIMITS.providerOrder.notes` |
+| `userProviderOrderCreatedName` | text   | Solo edición | `created_by` | Deshabilitado, solo visual                      |
+| `userProviderOrderUpdatedName` | text   | Solo edición | `updated_by` | Deshabilitado, solo visual                      |
 
 - Usa `zodResolver(ProviderOrderSchema)` — esquema conectado.
 - Usa `pickDirty(data, dirtyFields)` para actualizaciones parciales.
@@ -409,9 +436,9 @@ Campos del formulario:
 
 Campos de filtro:
 
-| Campo | Tipo | Placeholder i18n |
-| --------- | ------ | ---------------- |
-| supplierId | number | `supplierId` |
+| Campo      | Tipo   | Placeholder i18n |
+| ---------- | ------ | ---------------- |
+| supplierId | number | `supplierId`     |
 
 - Botones: Search, Add, Clear.
 - Usa `zodResolver(ProviderOrdersFiltersSchema)` — esquema conectado.
@@ -422,7 +449,7 @@ Campos de filtro:
 
 ### 9.1 Listar Órdenes a Proveedor
 
-```
+```text
 [User clicks Search]
   →
   getAllProviderOrders({ supplierId: ... })
@@ -434,7 +461,7 @@ Campos de filtro:
 
 ### 9.2 Crear Orden
 
-```
+```text
 [User fills dialog → clicks Save]
   →
   handleSubmit(data) → createProviderOrder(data).unwrap()
@@ -449,7 +476,7 @@ Campos de filtro:
 
 ### 9.3 Actualizar Orden
 
-```
+```text
 [User edits row → clicks Update]
   →
   handleSubmit({ id, body: changes }) → updateProviderOrderById({ id, data: changes }).unwrap()
@@ -464,7 +491,7 @@ Campos de filtro:
 
 ### 9.4 Eliminar Orden
 
-```
+```text
 [User clicks Delete → confirm]
   →
   handleDelete(id) → deleteProviderOrderById(id).unwrap()
@@ -482,31 +509,31 @@ Campos de filtro:
 
 ### 10.1 Entidad `providerOrder`
 
-| Columna | Tipo | Constraints | Descripción |
-| ----------- | ------------ | ------------------------------ | ------------------------------------------ |
-| `id` | `Int` | PK, autoincrement | Identificador único |
-| `supplierId` | `Int` | FK → `productProviders.id`, NOT NULL | Proveedor asociado |
-| `createdBy` | `Int` | FK → `users.id`, NOT NULL | Usuario creador |
-| `updatedBy` | `Int?` | FK → `users.id`, nullable | Usuario última modificación |
-| `status` | `orderStatus` | DEFAULT `PENDING` | Estado de la orden |
-| `notes` | `String?` | nullable | Notas u observaciones |
-| `createdOn` | `DateTime` | NOT NULL, `@db.Timestamp(3)` | Fecha de creación |
-| `updatedOn` | `DateTime?` | nullable, `@db.Timestamp(3)` | Fecha de última modificación |
-| `purchaseId` | `Int?` | FK → `purchase.id`, nullable | Compra generada al recibir la orden |
+| Columna      | Tipo          | Constraints                          | Descripción                         |
+| ------------ | ------------- | ------------------------------------ | ----------------------------------- |
+| `id`         | `Int`         | PK, autoincrement                    | Identificador único                 |
+| `supplierId` | `Int`         | FK → `productProviders.id`, NOT NULL | Proveedor asociado                  |
+| `createdBy`  | `Int`         | FK → `users.id`, NOT NULL            | Usuario creador                     |
+| `updatedBy`  | `Int?`        | FK → `users.id`, nullable            | Usuario última modificación         |
+| `status`     | `orderStatus` | DEFAULT `PENDING`                    | Estado de la orden                  |
+| `notes`      | `String?`     | nullable                             | Notas u observaciones               |
+| `createdOn`  | `DateTime`    | NOT NULL, `@db.Timestamp(3)`         | Fecha de creación                   |
+| `updatedOn`  | `DateTime?`   | nullable, `@db.Timestamp(3)`         | Fecha de última modificación        |
+| `purchaseId` | `Int?`        | FK → `purchase.id`, nullable         | Compra generada al recibir la orden |
 
 ### 10.2 Entidad `providerOrderDetail`
 
-| Columna | Tipo | Constraints | Descripción |
-| -------------- | ------- | -------------------------------- | ------------------------- |
-| `id` | `Int` | PK, autoincrement | Identificador único |
-| `orderId` | `Int` | FK → `providerOrder.id`, NOT NULL | Orden padre |
-| `productId` | `Int` | FK → `products.id`, NOT NULL | Producto |
-| `quantity` | `Int` | NOT NULL | Cantidad |
-| `estimatedPrice` | `Float` | NOT NULL | Precio estimado por unidad |
+| Columna          | Tipo    | Constraints                       | Descripción                |
+| ---------------- | ------- | --------------------------------- | -------------------------- |
+| `id`             | `Int`   | PK, autoincrement                 | Identificador único        |
+| `orderId`        | `Int`   | FK → `providerOrder.id`, NOT NULL | Orden padre                |
+| `productId`      | `Int`   | FK → `products.id`, NOT NULL      | Producto                   |
+| `quantity`       | `Int`   | NOT NULL                          | Cantidad                   |
+| `estimatedPrice` | `Float` | NOT NULL                          | Precio estimado por unidad |
 
 ### 10.3 Relaciones
 
-```
+```text
 providerOrder 1──N providerOrderDetail
 providerOrder N──1 productProviders (supplierId)
 providerOrder N──1 users (createdBy)
@@ -517,7 +544,7 @@ providerOrderDetail N──1 products (productId)
 
 ### 10.4 Diagrama DER (textual)
 
-```
+```text
 ┌──────────────────────┐       ┌───────────────────────────┐
 │   productProviders   │       │      providerOrder          │
 ├──────────────────────┤       ├───────────────────────────┤
@@ -553,14 +580,14 @@ providerOrderDetail N──1 products (productId)
 
 **Query Parameters:**
 
-| Parámetro | Tipo | Requerido | Descripción |
-| --------- | ------ | --------- | -------------------------------- |
-| `page` | integer | No | Número de página (default 1) |
-| `limit` | integer | No | Items por página (default 20) |
-| `supplierId` | integer | No | Filtrar por ID de proveedor |
-| `status` | string | No | Filtrar por estado |
-| `startDate` | date | No | (Documentado en controller, NO implementado en DAO) |
-| `endDate` | date | No | (Documentado en controller, NO implementado en DAO) |
+| Parámetro    | Tipo    | Requerido | Descripción                                         |
+| ------------ | ------- | --------- | --------------------------------------------------- |
+| `page`       | integer | No        | Número de página (default 1)                        |
+| `limit`      | integer | No        | Items por página (default 20)                       |
+| `supplierId` | integer | No        | Filtrar por ID de proveedor                         |
+| `status`     | string  | No        | Filtrar por estado                                  |
+| `startDate`  | date    | No        | (Documentado en controller, NO implementado en DAO) |
+| `endDate`    | date    | No        | (Documentado en controller, NO implementado en DAO) |
 
 **Response 200:**
 
@@ -595,10 +622,8 @@ providerOrderDetail N──1 products (productId)
   "supplierId": 3,
   "notes": "Pedido urgente",
   "status": "PENDING",
-  "total": 1500.00,
-  "details": [
-    { "productId": 5, "quantity": 10, "estimatedPrice": 150.00 }
-  ]
+  "total": 1500.0,
+  "details": [{ "productId": 5, "quantity": 10, "estimatedPrice": 150.0 }]
 }
 ```
 
@@ -644,7 +669,9 @@ export const providerOrderUpdateSchema = Joi.object({
   supplierId: Joi.number().integer().positive(),
   notes: Joi.string().max(2000),
   updatedBy: Joi.number().integer().positive(),
-}).min(1).message('At least one field must be provided');
+})
+  .min(1)
+  .message('At least one field must be provided');
 ```
 
 - Solo para PATCH (actualización parcial).
@@ -655,10 +682,12 @@ export const providerOrderUpdateSchema = Joi.object({
 ### 12.2 Zod (Client) — `utils/schema.js`
 
 ```js
-export const ProviderOrderSchema = z.object({
-  supplierId: z.number({ required_error: '...' }),
-  notes: z.string().optional(),
-}).passthrough();
+export const ProviderOrderSchema = z
+  .object({
+    supplierId: z.number({ required_error: '...' }),
+    notes: z.string().optional(),
+  })
+  .passthrough();
 
 export const ProviderOrdersFiltersSchema = z.object({
   supplierId: z.number().optional(),
@@ -669,13 +698,13 @@ export const ProviderOrdersFiltersSchema = z.object({
 
 ### 12.3 Discrepancias
 
-| Aspecto | Joi (server) | Zod (client) | DAO |
-| --------------- | ------------------------------------------------ | ---------------------------------------- | ----------------------------- |
-| `supplierId` | `number().integer().positive()` | `number()` | `data.supplierId` ✓ |
-| `status` | `string().valid(...)` — 4 valores | No incluido | **Ignorado** |
-| `total` | `number().integer().positive()` | No incluido | **Ignorado** |
-| `notes` | `string().max(2000)` | `string().optional()` | `data.notes` ✓ |
-| `details` | No validado | No incluido | **Ignorado** |
+| Aspecto      | Joi (server)                      | Zod (client)          | DAO                 |
+| ------------ | --------------------------------- | --------------------- | ------------------- |
+| `supplierId` | `number().integer().positive()`   | `number()`            | `data.supplierId` ✓ |
+| `status`     | `string().valid(...)` — 4 valores | No incluido           | **Ignorado**        |
+| `total`      | `number().integer().positive()`   | No incluido           | **Ignorado**        |
+| `notes`      | `string().max(2000)`              | `string().optional()` | `data.notes` ✓      |
+| `details`    | No validado                       | No incluido           | **Ignorado**        |
 
 ---
 
@@ -689,11 +718,11 @@ export const ProviderOrdersFiltersSchema = z.object({
 
 Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
-| Endpoint | Roles Permitidos | Permiso |
-| --------- | ----------------------------------- | --------------------------- |
-| GET / | ADMIN, MANAGER, USER | `canViewProviderOrder` |
-| POST / | ADMIN, MANAGER | `canCreateProviderOrder` |
-| PATCH /:id | ADMIN, MANAGER, USER | `canEditProviderOrder` |
+| Endpoint    | Roles Permitidos     | Permiso                  |
+| ----------- | -------------------- | ------------------------ |
+| GET /       | ADMIN, MANAGER, USER | `canViewProviderOrder`   |
+| POST /      | ADMIN, MANAGER       | `canCreateProviderOrder` |
+| PATCH /:id  | ADMIN, MANAGER, USER | `canEditProviderOrder`   |
 | DELETE /:id | ADMIN, MANAGER, USER | `canDeleteProviderOrder` |
 
 ### 13.3 Validación de Entrada
@@ -716,17 +745,17 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 14.1 Errores Conocidos (Sin Manejo)
 
-| Error | Causa | Impacto |
-| --------- | ------------------------------------------------------------- | ---------------------------------------- |
-| P2025 | DELETE de orden inexistente | Prisma lanza excepción no capturada → 500 |
-| P2003 | DELETE de orden con detalles hijos o compra asociada | Violación FK → Prisma lanza excepción |
-| Validación | `supplierId` no existe en `productProviders` | Violación FK → Prisma lanza excepción |
+| Error      | Causa                                                | Impacto                                   |
+| ---------- | ---------------------------------------------------- | ----------------------------------------- |
+| P2025      | DELETE de orden inexistente                          | Prisma lanza excepción no capturada → 500 |
+| P2003      | DELETE de orden con detalles hijos o compra asociada | Violación FK → Prisma lanza excepción     |
+| Validación | `supplierId` no existe en `productProviders`         | Violación FK → Prisma lanza excepción     |
 
 ### 14.2 Errores del Servicio
 
-| Condición | Error | Código |
-| ------------------------------------- | ------------------------------------ | ------ |
-| Paginación sin `take` | `'Pagination is required'` | 500 |
+| Condición             | Error                      | Código |
+| --------------------- | -------------------------- | ------ |
+| Paginación sin `take` | `'Pagination is required'` | 500    |
 
 ### 14.3 Errores del Cliente
 
@@ -766,10 +795,10 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 16.1 Rendimiento
 
-| Escenario | Objetivo | Métrica |
-| --------------- | ----------- | ----------------- |
-| Listar 5K órdenes con filtros | < 500ms | Tiempo de respuesta |
-| Crear orden | < 200ms | Tiempo de respuesta |
+| Escenario                     | Objetivo | Métrica             |
+| ----------------------------- | -------- | ------------------- |
+| Listar 5K órdenes con filtros | < 500ms  | Tiempo de respuesta |
+| Crear orden                   | < 200ms  | Tiempo de respuesta |
 
 ### 16.2 Mantenibilidad
 
@@ -798,7 +827,8 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 - **Contexto**: El DAO de ProviderOrder no persiste `status`, `total` ni `details` aunque existen en el modelo y los esquemas.
 - **Decisión**: Implementación parcial. El módulo fue desarrollado como MVP y estas funcionalidades están pendientes.
-- **Consecuencia**: Las órdenes se crean siempre con status `PENDING` (default Prisma), sin total calculado y sin detalles de productos.
+- **Consecuencia**: Las órdenes se crean siempre con status `PENDING` (default Prisma), sin total calculado y sin
+  detalles de productos.
 
 ### ADR-003: `supplierId` conectado a `productProviders` en vez de `providers`
 
@@ -818,42 +848,42 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 18.1 Bugs
 
-| ID | Descripción | Severidad | Archivo |
-| -- | ------------------------------------------------------------ | --------- | ------------------------------------------------- |
-| R-001 | **Módulo no registrado en Express** — No importado en `routes/v1/index.js`. | CRITICAL | `apps/server/src/routes/v1/index.js` |
-| R-002 | **getSafePagination bug** — `limit: filters` pasa objeto entero como limit. | HIGH | `apps/server/src/modules/providerOrder/service.js:25` |
-| R-003 | **where: filters sin sanitizar** — `findMany({ where: filters })` pasa page, limit como condiciones WHERE. | HIGH | `apps/server/src/modules/providerOrder/dao.js:12-13` |
-| R-004 | **DAO ignora status en create/update** — El campo status no se persiste aunque se recibe. | HIGH | `apps/server/src/modules/providerOrder/dao.js` |
-| R-005 | **DAO ignora total en create/update** — El campo total no se persiste. | HIGH | `apps/server/src/modules/providerOrder/dao.js` |
-| R-006 | **DAO ignora details en create** — providerOrderDetail nunca se crea con la orden padre. | CRITICAL | `apps/server/src/modules/providerOrder/dao.js` |
-| R-007 | **POST sin schema Joi** — `validateSchema()` sin argumento, sin validación efectiva. | MEDIUM | `apps/server/src/modules/providerOrder/routes.js:34` |
-| R-008 | **ProviderOrderUpdateSchema faltan valores enum** — Status no incluye `SHIPPED` ni `RECEIVED`. | LOW | `apps/server/src/modules/providerOrder/schemas/providerOrder.joi.js` |
-| R-009 | **DELETE sin verificar integridad referencial** — No valida si tiene detalles o compra asociada. | HIGH | `apps/server/src/modules/providerOrder/dao.js` |
-| R-010 | **Sin manejo de errores Prisma (P2025/P2003)** — Ninguna operación captura errores de Prisma. | HIGH | `apps/server/src/modules/providerOrder/dao.js` |
-| R-011 | **Sin paginación client-side** — ProviderOrders.jsx no maneja estado de paginación, llama sin page/limit. | MEDIUM | `apps/client/src/modules/providerOrder/pages/ProviderOrders.jsx` |
-| R-012 | **Sin tests** — Sin cobertura de tests unitarios ni de integración. | HIGH | `apps/server/src/modules/providerOrder/`, `apps/client/src/modules/providerOrder/` |
-| R-013 | **Archivos ClientOrder duplicados** — 5 archivos duplicados dentro del directorio providerOrder. | LOW | `apps/client/src/modules/providerOrder/` |
+| ID    | Descripción                                                                                                | Severidad | Archivo                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
+| R-001 | **Módulo no registrado en Express** — No importado en `routes/v1/index.js`.                                | CRITICAL  | `apps/server/src/routes/v1/index.js`                                               |
+| R-002 | **getSafePagination bug** — `limit: filters` pasa objeto entero como limit.                                | HIGH      | `apps/server/src/modules/providerOrder/service.js:25`                              |
+| R-003 | **where: filters sin sanitizar** — `findMany({ where: filters })` pasa page, limit como condiciones WHERE. | HIGH      | `apps/server/src/modules/providerOrder/dao.js:12-13`                               |
+| R-004 | **DAO ignora status en create/update** — El campo status no se persiste aunque se recibe.                  | HIGH      | `apps/server/src/modules/providerOrder/dao.js`                                     |
+| R-005 | **DAO ignora total en create/update** — El campo total no se persiste.                                     | HIGH      | `apps/server/src/modules/providerOrder/dao.js`                                     |
+| R-006 | **DAO ignora details en create** — providerOrderDetail nunca se crea con la orden padre.                   | CRITICAL  | `apps/server/src/modules/providerOrder/dao.js`                                     |
+| R-007 | **POST sin schema Joi** — `validateSchema()` sin argumento, sin validación efectiva.                       | MEDIUM    | `apps/server/src/modules/providerOrder/routes.js:34`                               |
+| R-008 | **ProviderOrderUpdateSchema faltan valores enum** — Status no incluye `SHIPPED` ni `RECEIVED`.             | LOW       | `apps/server/src/modules/providerOrder/schemas/providerOrder.joi.js`               |
+| R-009 | **DELETE sin verificar integridad referencial** — No valida si tiene detalles o compra asociada.           | HIGH      | `apps/server/src/modules/providerOrder/dao.js`                                     |
+| R-010 | **Sin manejo de errores Prisma (P2025/P2003)** — Ninguna operación captura errores de Prisma.              | HIGH      | `apps/server/src/modules/providerOrder/dao.js`                                     |
+| R-011 | **Sin paginación client-side** — ProviderOrders.jsx no maneja estado de paginación, llama sin page/limit.  | MEDIUM    | `apps/client/src/modules/providerOrder/pages/ProviderOrders.jsx`                   |
+| R-012 | **Sin tests** — Sin cobertura de tests unitarios ni de integración.                                        | HIGH      | `apps/server/src/modules/providerOrder/`, `apps/client/src/modules/providerOrder/` |
+| R-013 | **Archivos ClientOrder duplicados** — 5 archivos duplicados dentro del directorio providerOrder.           | LOW       | `apps/client/src/modules/providerOrder/`                                           |
 
 ### 18.2 Deuda Técnica
 
-| ID | Descripción | Impacto | Archivos |
-| -- | ------------------------------------------------------------ | --------- | ----------------------------------------- |
-| T-001 | Módulo sin registrar en `routes/v1/index.js` | No accesible | `apps/server/src/routes/v1/index.js` |
-| T-002 | Esquema Joi para POST no implementado | Sin validación server en creación | `apps/server/src/modules/providerOrder/routes.js` |
-| T-003 | DAO no maneja detalles de orden | Funcionalidad incompleta | `apps/server/src/modules/providerOrder/dao.js` |
-| T-004 | Archivos ClientOrder duplicados en directorio ProviderOrder | Código muerto | `apps/client/src/modules/providerOrder/` |
+| ID    | Descripción                                                 | Impacto                           | Archivos                                          |
+| ----- | ----------------------------------------------------------- | --------------------------------- | ------------------------------------------------- |
+| T-001 | Módulo sin registrar en `routes/v1/index.js`                | No accesible                      | `apps/server/src/routes/v1/index.js`              |
+| T-002 | Esquema Joi para POST no implementado                       | Sin validación server en creación | `apps/server/src/modules/providerOrder/routes.js` |
+| T-003 | DAO no maneja detalles de orden                             | Funcionalidad incompleta          | `apps/server/src/modules/providerOrder/dao.js`    |
+| T-004 | Archivos ClientOrder duplicados en directorio ProviderOrder | Código muerto                     | `apps/client/src/modules/providerOrder/`          |
 
 ---
 
 ## 19. Glosario
 
-| Término | Definición |
-| --------- | --------------------------------------------------------------------------- |
-| **ProviderOrder** | Orden de compra realizada a un proveedor. Precursor de una compra (`purchase`). |
-| **providerOrderDetail** | Detalle de línea de productos dentro de una orden a proveedor. |
-| **orderStatus** | Enumeración de posibles estados (PENDING, PROCESSING, SHIPPED, RECEIVED, COMPLETED, CANCELLED). |
-| **purchaseId** | Referencia opcional a la compra generada cuando la orden es recibida. |
-| **productProviders** | Tabla puente que relaciona productos con proveedores. `supplierId` es FK a esta tabla. |
+| Término                 | Definición                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| **ProviderOrder**       | Orden de compra realizada a un proveedor. Precursor de una compra (`purchase`).                 |
+| **providerOrderDetail** | Detalle de línea de productos dentro de una orden a proveedor.                                  |
+| **orderStatus**         | Enumeración de posibles estados (PENDING, PROCESSING, SHIPPED, RECEIVED, COMPLETED, CANCELLED). |
+| **purchaseId**          | Referencia opcional a la compra generada cuando la orden es recibida.                           |
+| **productProviders**    | Tabla puente que relaciona productos con proveedores. `supplierId` es FK a esta tabla.          |
 
 ---
 
@@ -861,7 +891,7 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 20.1 Archivos del Módulo
 
-```
+```text
 SERVER (5 archivos):
 - routes.js                           — Router Express con 4 rutas (57 líneas)
 - controller.js                       — 4 handlers HTTP (87 líneas)
@@ -889,18 +919,18 @@ CLIENT (archivos DUPLICADOS de ClientOrder: 5 archivos)
 
 ### 20.2 Estados de orderStatus
 
-| Estado | Descripción |
-| ----------- | --------------------------------------------------- |
-| `PENDING` | Orden creada, pendiente de procesamiento |
-| `PROCESSING` | Orden en proceso de preparación |
-| `SHIPPED` | Orden enviada por el proveedor |
-| `RECEIVED` | Productos recibidos |
-| `COMPLETED` | Orden completada exitosamente |
-| `CANCELLED` | Orden cancelada |
+| Estado       | Descripción                              |
+| ------------ | ---------------------------------------- |
+| `PENDING`    | Orden creada, pendiente de procesamiento |
+| `PROCESSING` | Orden en proceso de preparación          |
+| `SHIPPED`    | Orden enviada por el proveedor           |
+| `RECEIVED`   | Productos recibidos                      |
+| `COMPLETED`  | Orden completada exitosamente            |
+| `CANCELLED`  | Orden cancelada                          |
 
 ### 20.3 Stack de Middlewares
 
-```
+```text
 Request
   → rateLimiter (limit)
   → csrfConditional
@@ -915,16 +945,16 @@ Request
 
 ### 20.4 Comparativa ClientOrder vs ProviderOrder
 
-| Aspecto | ClientOrder | ProviderOrder |
-| ---------------------- | -------------------------------------- | -------------------------------------- |
-| Estado routes.js | Vacío (0 líneas) | Implementado (57 líneas) |
-| Middleware roles | No implementado | Completo (checkRoleAuthOrPermisssion) |
-| DAO approach | Raw SQL GET + Prisma CUD | Prisma ORM (todo) |
-| Paginación GET | `{ dataList, total }` + COUNT | `{ dataList, total }` + COUNT |
-| Filtros fecha | No implementados en DAO | No implementados en DAO |
-| Auditoría JOIN | Campos planos (clientName) | Objetos anidados (include) |
-| status en DAO | Implementado | Ignorado |
-| details en DAO | No implementado | Ignorado |
-| Client paginación | Sí (pageIndex/pageSize + useEffect) | No (llamada directa) |
-| Zod resolver | Vacío (sin esquema) | Conectado (ProviderOrderSchema) |
-| Duplicados | No | Sí (archivos ClientOrder) |
+| Aspecto           | ClientOrder                         | ProviderOrder                         |
+| ----------------- | ----------------------------------- | ------------------------------------- |
+| Estado routes.js  | Vacío (0 líneas)                    | Implementado (57 líneas)              |
+| Middleware roles  | No implementado                     | Completo (checkRoleAuthOrPermisssion) |
+| DAO approach      | Raw SQL GET + Prisma CUD            | Prisma ORM (todo)                     |
+| Paginación GET    | `{ dataList, total }` + COUNT       | `{ dataList, total }` + COUNT         |
+| Filtros fecha     | No implementados en DAO             | No implementados en DAO               |
+| Auditoría JOIN    | Campos planos (clientName)          | Objetos anidados (include)            |
+| status en DAO     | Implementado                        | Ignorado                              |
+| details en DAO    | No implementado                     | Ignorado                              |
+| Client paginación | Sí (pageIndex/pageSize + useEffect) | No (llamada directa)                  |
+| Zod resolver      | Vacío (sin esquema)                 | Conectado (ProviderOrderSchema)       |
+| Duplicados        | No                                  | Sí (archivos ClientOrder)             |
