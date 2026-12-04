@@ -2209,7 +2209,7 @@ jobs:
       - name: Run Hadolint Containerfile lint (SARIF)
         id: hadolint-sarif
         run: |
-          mise exec -- hadolint --config .config/.hadolint.yaml --format sarif apps/server/Dockerfile | jq -s '.[0]' > hadolint.sarif || true
+          mise exec -- hadolint --config .config/.hadolint.yaml --format sarif apps/server/Dockerfile | python3 -c "import json,sys; d=json.JSONDecoder().raw_decode(sys.stdin.read())[0]; print(json.dumps(d))" > hadolint.sarif || true
           test -s hadolint.sarif || { echo 'hadolint.sarif vacio'; exit 1; }
           jq -e . hadolint.sarif > /dev/null || { echo 'hadolint.sarif no parseable'; exit 1; }
         shell: bash
@@ -2787,8 +2787,9 @@ jobs:
             echo "::error::no existe $DIST (el build no dejó output)"
             exit 1
           fi
-          maps=$(find "$DIST" -name '*.map' | wc -l | tr -d ' ')
-          refs=$(grep -rl sourceMappingURL "$DIST" --include='*.js' | wc -l | tr -d ' ')
+          maps=$(find "$DIST" -name '*.map' | wc -l | tr -d ' ' || echo 0)
+          refs=$(grep -rl sourceMappingURL "$DIST" --include='*.js' 2>/dev/null | wc -l | tr -d ' ' || echo 0)
+          echo "DEBUG: maps=$maps refs=$refs"
           status=OK
           if [ "$maps" -lt 1 ] || [ "$refs" -ne 0 ]; then status=FAIL; fi
           {
@@ -3444,7 +3445,8 @@ jobs:
       - name: Publish docs lint summary
         if: always()
         run: |
-          COUNT=$(npx markdownlint --config .config/.markdownlint.json --ignore-path .config/.markdownlintignore "docs/**/*.md" "docs/*.md" 2>/dev/null | wc -l || echo 0)
+          COUNT=$(npx markdownlint --config .config/.markdownlint.json --ignore-path .config/.markdownlintignore "docs/**/*.md" "docs/*.md" 2>/dev/null | wc -l)
+          COUNT=${COUNT:-0}
           echo "## Docs Validation" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "markdownlint violations: ${COUNT##* } (bloqueante: tumba este job y `Prebuild Quality Complete`)" >> $GITHUB_STEP_SUMMARY

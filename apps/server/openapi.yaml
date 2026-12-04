@@ -4717,7 +4717,11 @@ paths:
         "400":
           description: Invalid query parameters
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Role or permission denied
         "500":
@@ -4756,7 +4760,11 @@ paths:
         "400":
           description: Validation failed (empty details, >2 decimals, unknown saleId, ...)
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied or non-ADMIN setting deliveredOn
         "500":
@@ -4800,7 +4808,11 @@ paths:
                 type: object
           description: Client order deleted
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied
         "404":
@@ -4851,7 +4863,11 @@ paths:
         "400":
           description: Validation failed or invalid status transition (RN-ORD-011)
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied or non-ADMIN setting deliveredOn
         "404":
@@ -4895,7 +4911,11 @@ paths:
         "400":
           description: The order is cancelled and cannot be converted
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied
         "404":
@@ -7386,7 +7406,11 @@ paths:
         "400":
           description: Invalid query parameters
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Role or permission denied
         "500":
@@ -7426,7 +7450,11 @@ paths:
           description: Validation failed (empty details, >2 decimals, unknown purchaseId,
             ...)
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied or non-ADMIN setting deliveredOn
         "500":
@@ -7470,7 +7498,11 @@ paths:
                 type: object
           description: Provider order deleted
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied
         "404":
@@ -7521,7 +7553,11 @@ paths:
         "400":
           description: Validation failed or invalid status transition (RN-ORD-011)
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied or non-ADMIN setting deliveredOn
         "404":
@@ -7565,7 +7601,11 @@ paths:
         "400":
           description: The order is cancelled and cannot be converted
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "403":
           description: Permission denied
         "404":
@@ -7792,7 +7832,11 @@ paths:
                 type: object
           description: List of purchases retrieved successfully
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "500":
           $ref: "#/components/schemas/Error"
       security:
@@ -7824,7 +7868,11 @@ paths:
                 type: object
           description: Purchase created successfully
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "500":
           $ref: "#/components/schemas/Error"
       security:
@@ -7845,7 +7893,11 @@ paths:
         "200":
           $ref: "#/components/schemas/Delete"
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "500":
           $ref: "#/components/schemas/Error"
       security:
@@ -7884,7 +7936,11 @@ paths:
                 type: object
           description: Purchase updated successfully
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "500":
           $ref: "#/components/schemas/Error"
       security:
@@ -7926,7 +7982,11 @@ paths:
         "400":
           description: Invalid status transition
         "401":
-          $ref: "#/components/schemas/Unauthorized"
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unauthorized"
         "404":
           description: Purchase not found
         "500":
