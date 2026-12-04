@@ -2,16 +2,18 @@
 
 > **Herramienta:** [knip](https://knip.dev/) — detector de código muerto para proyectos JavaScript/TypeScript.
 > **Versión fijada:** `knip@6.32.2` (en `devDependencies` de la raíz).
-> **Esquema:** `https://unpkg.com/knip@6/schema-jsonc.json` (variante JSONC; mantener sincronizado con la versión major instalada).
+> **Esquema:** `https://unpkg.com/knip@6/schema-jsonc.json` (variante JSONC; mantener sincronizado con la versión major
+> instalada).
 > **Documentación oficial:** <https://knip.dev/reference/configuration>
 
 ---
 
 ## 1. Qué hace Knip (modelo mental en 30 segundos)
 
-Knip construye un **grafo de módulos** a partir de los _archivos de entrada_, resuelve cada importación e informa lo que **no** pudo alcanzar:
+Knip construye un **grafo de módulos** a partir de los _archivos de entrada_, resuelve cada importación e informa lo que
+**no** pudo alcanzar:
 
-```
+```text
 unused files = project files − (entry files + resolved files)
 ```
 
@@ -24,13 +26,16 @@ Informa cuatro familias de problemas:
 | **Exportaciones** | `exports`, `types`, `enumMembers`, `namespaceMembers`, `nsExports`, `nsTypes`, `duplicates`                            |
 | **Estructura**    | `cycles` (dependencias circulares — excluido del informe por defecto, regla `warn` por defecto)                        |
 
-Los **plugins** (186 en total: vitest, storybook, vite, playwright, prisma, eslint, …) descubren automáticamente archivos de entrada y archivos de configuración, por lo que la mayoría de las herramientas no necesita configuración.
+Los **plugins** (186 en total: vitest, storybook, vite, playwright, prisma, eslint, …) descubren automáticamente
+archivos de entrada y archivos de configuración, por lo que la mayoría de las herramientas no necesita configuración.
 
 Consecuencias clave:
 
-- Un "falso positivo" suele ser una **brecha de configuración** (falta un archivo de entrada, falta un plugin, un glob `project` incorrecto) — no un error de Knip.
+- Un "falso positivo" suele ser una **brecha de configuración** (falta un archivo de entrada, falta un plugin, un glob
+  `project` incorrecto) — no un error de Knip.
 - Trabaja de arriba hacia abajo: corrige primero los **archivos sin usar** → esto reduce en cascada los informes de exportaciones/dependencias.
-- Las opciones `ignore*` **suprimen informes**, **no** eliminan archivos del análisis. Prioriza corregir `entry`/`project` primero.
+- Las opciones `ignore*` **suprimen informes**, **no** eliminan archivos del análisis. Prioriza corregir
+  `entry`/`project` primero.
 
 ---
 
@@ -51,7 +56,7 @@ Knip lee **exactamente UN archivo de configuración**, buscado desde el **direct
 
 **Caso límite crítico (verificado localmente con `--debug`):**
 
-```
+```text
 npx knip --debug --workspace=apps/server   # ejecutado desde la raíz del repo
 → configFilePath: 'C:/.../project-one/knip.jsonc'          ← GANA la config de la RAÍZ
 
@@ -61,8 +66,12 @@ cd apps/server && npx knip --debug
 
 Knip **NO** recorre el árbol hacia arriba y **NO** fusiona archivos `knip.json` anidados.
 
-- Ejecutar desde la **raíz del repo** → solo se usa `./knip.jsonc`. (Desde el 2026-09-23, cambio `knip-consolidation`, ya NO existen `apps/client/knip.json` ni `apps/server/knip.json`.)
-- Ejecutar desde **dentro de un workspace** (`cd apps/server && npx knip`, o `npx knip --directory apps/server`) → knip NO encuentra config (`configFilePath: undefined`, verificado con `--debug` en 6.32.2: no sube al directorio raíz) y analiza con **defaults sin conciencia de monorepo** (`workspaces: []`). Usa los scripts npm de la raíz (`npm run knip:server`) en lugar de hacer `cd`.
+- Ejecutar desde la **raíz del repo** → solo se usa `./knip.jsonc`. (Desde el 2026-09-23, cambio `knip-consolidation`,
+  ya NO existen `apps/client/knip.json` ni `apps/server/knip.json`.)
+- Ejecutar desde **dentro de un workspace** (`cd apps/server && npx knip`, o `npx knip --directory apps/server`) → knip
+  NO encuentra config (`configFilePath: undefined`, verificado con `--debug` en 6.32.2: no sube al directorio raíz) y
+  analiza con **defaults sin conciencia de monorepo** (`workspaces: []`). Usa los scripts npm de la raíz
+  (`npm run knip:server`) en lugar de hacer `cd`.
 
 > ⚠️ Nota histórica: un requisito OpenSpec antiguo afirmaba que “`npx knip --workspace apps/client`
 > usa `apps/client/knip.json`”. **Era falso.** `--workspace` solo _filtra_ workspaces; el descubrimiento
@@ -79,7 +88,8 @@ Knip **NO** recorre el árbol hacia arriba y **NO** fusiona archivos `knip.json`
 // knip.ts    — configuración dinámica/tipada: admite RegExp en arrays ignore*, valores calculados
 ```
 
-**Los valores que defines SOBRESCRIBEN los valores por defecto — no se fusionan** (esto aplica a `entry` y `project`). Si defines `project`, reemplazas por completo el `project` por defecto.
+**Los valores que defines SOBRESCRIBEN los valores por defecto — no se fusionan** (esto aplica a `entry` y `project`).
+Si defines `project`, reemplazas por completo el `project` por defecto.
 
 ---
 
@@ -145,8 +155,10 @@ Existe UN archivo de configuración (desde el cambio `knip-consolidation`, 2026-
 
 Notas:
 
-- La sección `"."` (workspace raíz) cubre los scripts de la raíz (`scripts/`, `eslint.config.js`, hooks de husky) con `entry`/`project` explícitos en lugar de los valores implícitos por defecto.
-- La sección `"e2e"` cubre el workspace `e2e` (SÍ está en `package.json#workspaces: ["apps/*", "e2e"]`) con `project: ["tests/**/*.js", "playwright.config.js"]`.
+- La sección `"."` (workspace raíz) cubre los scripts de la raíz (`scripts/`, `eslint.config.js`, hooks de husky) con
+  `entry`/`project` explícitos en lugar de los valores implícitos por defecto.
+- La sección `"e2e"` cubre el workspace `e2e` (SÍ está en `package.json#workspaces: ["apps/*", "e2e"]`) con
+  `project: ["tests/**/*.js", "playwright.config.js"]`.
 - `rules.duplicates: off` está fijado a **nivel raíz** → aplica a cada workspace.
 
 ### Divergencia raíz vs anidadas (RESUELTA en `knip-consolidation`, 2026-09-23)
@@ -162,9 +174,13 @@ Notas:
 
 ### Por qué existen estos ignorados (contexto)
 
-- `ignoreBinaries` — eliminadas del config: los hints de knip confirmaron que `eslint`/`prettier`/`concurrently` no generan hallazgos de binarios (resueltos vía devDeps de la raíz donde viven los scripts).
-- `ignoreDependencies: ["msw", …]` — `msw`/`globals`/`@storybook/addon-docs`/`@chromatic-com/storybook` fueron removidas: `msw` se atribuye ahora vía globs ampliados (`tests/**`); `globals` y los addons de storybook resultaron genuinamente sin uso (solo referencias comentadas) y se reportan como hallazgo real.
-- `ignoreIssues: { "…": ["exports"] }` — archivos barril/`index.js` y módulos de esquemas/middleware que exportan intencionalmente para reutilización futura.
+- `ignoreBinaries` — eliminadas del config: los hints de knip confirmaron que `eslint`/`prettier`/`concurrently` no
+  generan hallazgos de binarios (resueltos vía devDeps de la raíz donde viven los scripts).
+- `ignoreDependencies: ["msw", …]` — `msw`/`globals`/`@storybook/addon-docs`/`@chromatic-com/storybook` fueron
+  removidas: `msw` se atribuye ahora vía globs ampliados (`tests/**`); `globals` y los addons de storybook resultaron
+  genuinamente sin uso (solo referencias comentadas) y se reportan como hallazgo real.
+- `ignoreIssues: { "…": ["exports"] }` — archivos barril/`index.js` y módulos de esquemas/middleware que exportan
+  intencionalmente para reutilización futura.
 - `ignoreExportsUsedInFile: true` — las exportaciones usadas solo dentro de su propio archivo no se informan.
 
 ---
@@ -179,7 +195,8 @@ Notas:
 { "$schema": "https://unpkg.com/knip@6/schema.json" }
 ```
 
-URL del esquema JSON → subrayados rojos en el IDE ante erratas. Usa `schema-jsonc.json` para JSONC. **Fija la major instalada** (`knip@6` mientras `knip@6.32.2` esté instalado).
+URL del esquema JSON → subrayados rojos en el IDE ante erratas. Usa `schema-jsonc.json` para JSONC. **Fija la major
+instalada** (`knip@6` mientras `knip@6.32.2` esté instalado).
 
 #### `entry` (array de globs, prefijo `!` = negación)
 
@@ -194,7 +211,8 @@ Patrones glob para **archivos de entrada** — las raíces del grafo de módulos
 }
 ```
 
-Entradas automáticas adicionales: campos `package.json#main`, `bin`, scripts de npm (analizador de scripts), entradas de plugins (vite → `index.html`, vitest → archivos de test, storybook → `*.stories.*`).
+Entradas automáticas adicionales: campos `package.json#main`, `bin`, scripts de npm (analizador de scripts), entradas de
+plugins (vite → `index.html`, vitest → archivos de test, storybook → `*.stories.*`).
 
 ```json
 {
@@ -209,11 +227,13 @@ Entradas automáticas adicionales: campos `package.json#main`, `bin`, scripts de
 }
 ```
 
-**Buena práctica:** mantén `entry` mínimo. Cada archivo de entrada extra (a) oculta las propias exportaciones sin usar de ese archivo, (b) saca todo su árbol de importaciones del estado "sin usar".
+**Buena práctica:** mantén `entry` mínimo. Cada archivo de entrada extra (a) oculta las propias exportaciones sin usar
+de ese archivo, (b) saca todo su árbol de importaciones del estado "sin usar".
 
 #### `project` (array de globs)
 
-El **alcance del análisis**. Los archivos que coinciden con `project` pero no se alcanzan desde `entry` se informan como archivos sin usar.
+El **alcance del análisis**. Los archivos que coinciden con `project` pero no se alcanzan desde `entry` se informan como
+archivos sin usar.
 
 ```json
 {
@@ -238,7 +258,8 @@ Negación = excluir del alcance (así se definen los límites del código base):
 
 #### `paths` (alias de importación)
 
-Knip lee automáticamente `compilerOptions.paths` de `tsconfig.json`. Para **alias de Vite** (`@/` → `src/`) en este repo, añádelos manualmente por workspace:
+Knip lee automáticamente `compilerOptions.paths` de `tsconfig.json`. Para **alias de Vite** (`@/` → `src/`) en este
+repo, añádelos manualmente por workspace:
 
 ```json
 {
@@ -253,7 +274,8 @@ Knip lee automáticamente `compilerOptions.paths` de `tsconfig.json`. Para **ali
 }
 ```
 
-Semántica TypeScript: arrays de rutas relativas; los patrones sin `*` son coincidencias exactas. Omitir esto es la causa n.º 1 de informes `unresolved` en proyectos Vite.
+Semántica TypeScript: arrays de rutas relativas; los patrones sin `*` son coincidencias exactas. Omitir esto es la causa
+n.º 1 de informes `unresolved` en proyectos Vite.
 
 ---
 
@@ -288,7 +310,8 @@ Cada workspace debe tener un `package.json`.
 
 - El workspace raíz se identifica con `"."`.
 - En un repo basado en workspaces, `entry`/`project` de nivel superior se **ignoran** — usa en su lugar la sección `"."`.
-- Las configs de workspace pueden contener **todas las opciones excepto las exclusivas de raíz**: `include`, `exclude`, `ignoreWorkspaces`, `workspaces`.
+- Las configs de workspace pueden contener **todas las opciones excepto las exclusivas de raíz**: `include`, `exclude`,
+  `ignoreWorkspaces`, `workspaces`.
 - Los workspaces no pueden anidarse _en la config_, pero las carpetas sí pueden anidarse en disco.
 - Ejecuta `npx knip --debug` para ver workspaces resueltos, configs, plugins, opciones de glob.
 
@@ -317,7 +340,8 @@ Valores de plugin: objeto (anula `config`/`entry`), `true` (forzar activación),
 ```
 
 - Configurable a nivel raíz y por workspace; un `false` en workspace desactiva un plugin activado en raíz y viceversa.
-- Anular `entry` rara vez es necesario — los plugins ya leen patrones de entrada desde la propia config de la herramienta (`vitest.config.js`, `.storybook/main.js`, `playwright.config.ts`…).
+- Anular `entry` rara vez es necesario — los plugins ya leen patrones de entrada desde la propia config de la
+  herramienta (`vitest.config.js`, `.storybook/main.js`, `playwright.config.ts`…).
 
 ---
 
@@ -347,8 +371,10 @@ Valores de plugin: objeto (anula `config`/`entry`), `true` (forzar activación),
 Notas:
 
 - `cycles` es `warn` por defecto (todos los demás tipos son `error`).
-- Incluir `dependencies` incluye/excluye automáticamente `devDependencies` + `optionalPeerDependencies`, pero esos dos aún pueden fijarse en `warn` individualmente.
-- **Estrategia de graduación:** empieza todo en `"warn"`, cambia cada tipo a `"error"` cuando llegue a cero. Así CI solo falla en los tipos ya limpios.
+- Incluir `dependencies` incluye/excluye automáticamente `devDependencies` + `optionalPeerDependencies`, pero esos dos
+  aún pueden fijarse en `warn` individualmente.
+- **Estrategia de graduación:** empieza todo en `"warn"`, cambia cada tipo a `"error"` cuando llegue a cero. Así CI solo
+  falla en los tipos ya limpios.
 
 #### `include` / `exclude` (solo raíz; equivalente en config de los filtros CLI)
 
@@ -365,7 +391,8 @@ Atajos CLI (config + CLI):
 
 > `nsExports`, `nsTypes`, `cycles` NO están en el informe por defecto — incluir solo esos **los añade** en vez de acotar.
 
-**Reglas vs filtros:** filtros = cómodos para CLI, gruesos (`include`/`exclude`); reglas = solo config, más finos (existe el nivel `warn`).
+**Reglas vs filtros:** filtros = cómodos para CLI, gruesos (`include`/`exclude`); reglas = solo config, más finos
+(existe el nivel `warn`).
 
 #### `tags` (directivas JSDoc/TSDoc)
 
@@ -390,7 +417,8 @@ export const helperForTests = () => {};
 export default Component;
 ```
 
-Las etiquetas no deben contener guiones ni `+`. Knip emite una **sugerencia de etiqueta** cuando una etiqueta supresora deja de ser necesaria.
+Las etiquetas no deben contener guiones ni `+`. Knip emite una **sugerencia de etiqueta** cuando una etiqueta supresora
+deja de ser necesaria.
 
 #### `preprocessor` / `preprocessorOptions`
 
@@ -409,13 +437,15 @@ Muta la lista de problemas antes de que corran los reporteros (ruta de archivo l
 { "treatConfigHintsAsErrors": true, "treatTagHintsAsErrors": true }
 ```
 
-Sale con `1` también ante sugerencias. Las sugerencias te avisan de brechas de config (alias de ruta sin resolver, entrada faltante…) — **nunca desactives las sugerencias**; trátalas como errores cuando la línea base esté limpia.
+Sale con `1` también ante sugerencias. Las sugerencias te avisan de brechas de config (alias de ruta sin resolver,
+entrada faltante…) — **nunca desactives las sugerencias**; trátalas como errores cuando la línea base esté limpia.
 
 ---
 
 ### 4.5 Opciones ignore (usar como ÚLTIMO recurso)
 
-Orden de preferencia oficial: **sugerencias de config → ajuste de `entry`/`project` → modo producción → otros `ignore*` → `ignore`**.
+Orden de preferencia oficial: **sugerencias de config → ajuste de `entry`/`project` → modo producción → otros `ignore*`
+→ `ignore`**.
 
 #### `ignore` — suprime TODOS los tipos de problema para archivos coincidentes (NO los excluye del análisis)
 
@@ -438,7 +468,8 @@ Truco de excepción — informar temporalmente SOLO problemas de un directorio: 
 { "ignoreFiles": ["src/generated/**", "fixtures/**"] }
 ```
 
-Úsalo cuando un archivo debe seguir analizándose por exportaciones/deps pero nunca informarse como huérfano. Sufijo `!` → solo modo producción.
+Úsalo cuando un archivo debe seguir analizándose por exportaciones/deps pero nunca informarse como huérfano. Sufijo `!`
+→ solo modo producción.
 
 #### `ignoreBinaries` — comandos de shell usados pero no provistos por una dependencia
 
@@ -456,7 +487,8 @@ Los binarios de este repo vienen de devDeps de la **raíz** con hoisting — ver
 { "ignoreGlobalBinaries": false, "ignoreBinaries": ["git"] }
 ```
 
-Mientras sea `true`, los comandos globales comunes (`git`, `docker`…) nunca se informan. Fija `false` para exigir una dependencia de paquete por cada comando. Los workspaces heredan el valor raíz.
+Mientras sea `true`, los comandos globales comunes (`git`, `docker`…) nunca se informan. Fija `false` para exigir una
+dependencia de paquete por cada comando. Los workspaces heredan el valor raíz.
 
 #### `ignoreDependencies` — nombres de paquete exentos de informes de no usadas/no listadas
 
@@ -511,7 +543,9 @@ Razones legítimas comunes (en este repo):
 }
 ```
 
-Claves = globs, valores = array de claves de tipo de problema (`files`, `exports`, `types`, `dependencies`, `unlisted`, `binaries`, `unresolved`, `enumMembers`, `namespaceMembers`, `duplicates`, `cycles`…). **Preferible a `ignore`** porque los demás tipos de problema del mismo archivo sí se siguen informando.
+Claves = globs, valores = array de claves de tipo de problema (`files`, `exports`, `types`, `dependencies`, `unlisted`,
+`binaries`, `unresolved`, `enumMembers`, `namespaceMembers`, `duplicates`, `cycles`…). **Preferible a `ignore`** porque
+los demás tipos de problema del mismo archivo sí se siguen informando.
 
 ---
 
@@ -531,7 +565,9 @@ Claves = globs, valores = array de claves de tipo de problema (`files`, `exports
 }
 ```
 
-Una exportación referenciada **dentro de su propio archivo** no se informa — pero cuando deja de usarse también internamente, _sí_ se informa. Configurable en raíz para todos los workspaces, o por workspace. Ambos workspaces de este repo lo fijan en `true`.
+Una exportación referenciada **dentro de su propio archivo** no se informa — pero cuando deja de usarse también
+internamente, _sí_ se informa. Configurable en raíz para todos los workspaces, o por workspace. Ambos workspaces de este
+repo lo fijan en `true`.
 
 #### `includeEntryExports`
 
@@ -539,7 +575,10 @@ Una exportación referenciada **dentro de su propio archivo** no se informa — 
 { "includeEntryExports": true }
 ```
 
-Por defecto las exportaciones de archivos de entrada están exentas (son "API pública"). En un **monorepo de apps privadas** (como este — nada se publica a npm), activarlo encuentra exportaciones realmente muertas en barriles `src/bin/index.js` / `src/main.jsx`. También activa el informe de miembros de enum/namespace. Los archivos de config de plugins (`next.config.js`…) siguen exentos.
+Por defecto las exportaciones de archivos de entrada están exentas (son "API pública"). En un **monorepo de apps
+privadas** (como este — nada se publica a npm), activarlo encuentra exportaciones realmente muertas en barriles
+`src/bin/index.js` / `src/main.jsx`. También activa el informe de miembros de enum/namespace. Los archivos de config de
+plugins (`next.config.js`…) siguen exentos.
 
 ---
 
@@ -571,7 +610,8 @@ Por defecto las exportaciones de archivos de entrada están exentas (son "API p�
 }
 ```
 
-Enseña a Knip a extraer importaciones de archivos no estándar (tipos de archivo personalizados, plantillas). Los compiladores integrados cubren formatos populares de frameworks (Svelte/Astro/HTML…).
+Enseña a Knip a extraer importaciones de archivos no estándar (tipos de archivo personalizados, plantillas). Los
+compiladores integrados cubren formatos populares de frameworks (Svelte/Astro/HTML…).
 
 ---
 
@@ -597,11 +637,19 @@ Enseña a Knip a extraer importaciones de archivos no estándar (tipos de archiv
 
 ## 6. Buenas prácticas de monorepo (para ESTE repo: npm workspaces `apps/*` + `e2e`)
 
-1. **Una config para gobernarlos a todos.** Mantén un único `knip.jsonc` raíz con una sección `workspaces` por app. Los `knip.json` anidados por app SOLO sirven para ejecuciones con `cd` dentro de la app y divergirán silenciosamente (ya lo han hecho — §3).
-2. **Declara cada workspace** — `package.json#workspaces: ["apps/*", "e2e"]` de la raíz se lee automáticamente; añade una sección `"."` para scripts de nivel raíz.
-3. **Delimita por workspace, no globalmente:** cada app tiene su propio `entry`/`project`/`ignore*`. Nunca pongas ignorados específicos de un workspace a nivel raíz.
-4. **Las importaciones entre workspaces deben basarse en dependencias.** Las importaciones relativas entre workspaces (`../../common/x.js`) NO tienen tratamiento especial → se informan como huérfanas. Declara deps estilo `@project-one/common` en `package.json` e importa por nombre de paquete.
-5. **El hoisting es invisible por workspace.** Binarios/deps instalados en raíz usados por un workspace → o bien los listas en el `package.json` del workspace (preferido, honesto) o usas `ignoreBinaries`/`ignoreDependencies` (enfoque actual).
+1. **Una config para gobernarlos a todos.** Mantén un único `knip.jsonc` raíz con una sección `workspaces` por app. Los
+   `knip.json` anidados por app SOLO sirven para ejecuciones con `cd` dentro de la app y divergirán silenciosamente (ya
+   lo han hecho — §3).
+2. **Declara cada workspace** — `package.json#workspaces: ["apps/*", "e2e"]` de la raíz se lee automáticamente; añade
+   una sección `"."` para scripts de nivel raíz.
+3. **Delimita por workspace, no globalmente:** cada app tiene su propio `entry`/`project`/`ignore*`. Nunca pongas
+   ignorados específicos de un workspace a nivel raíz.
+4. **Las importaciones entre workspaces deben basarse en dependencias.** Las importaciones relativas entre workspaces
+   (`../../common/x.js`) NO tienen tratamiento especial → se informan como huérfanas. Declara deps estilo
+   `@project-one/common` en `package.json` e importa por nombre de paquete.
+5. **El hoisting es invisible por workspace.** Binarios/deps instalados en raíz usados por un workspace → o bien los
+   listas en el `package.json` del workspace (preferido, honesto) o usas `ignoreBinaries`/`ignoreDependencies` (enfoque
+   actual).
 6. **Usa `--workspace` para iterar**, recuerda que arrastra ancestros/dependientes:
 
    ```bash
@@ -613,9 +661,12 @@ Enseña a Knip a extraer importaciones de archivos no estándar (tipos de archiv
    npx knip --workspace apps/client --workspace apps/server
    ```
 
-   El filtrado incluye workspaces **ancestros, dependencias y dependientes** (pueden proveer config/exportaciones que el objetivo usa). Para aislamiento: añade `--strict` (modo estricto de producción) o ejecuta desde dentro del directorio del workspace.
+   El filtrado incluye workspaces **ancestros, dependencias y dependientes** (pueden proveer config/exportaciones que el
+   objetivo usa). Para aislamiento: añade `--strict` (modo estricto de producción) o ejecuta desde dentro del directorio
+   del workspace.
 
-7. **`--debug` muestra la verdad:** workspaces resueltos, ruta de config cargada, plugins activados, globs, archivos. Lo primero que debes ejecutar cuando la salida te sorprenda.
+7. **`--debug` muestra la verdad:** workspaces resueltos, ruta de config cargada, plugins activados, globs, archivos. Lo
+   primero que debes ejecutar cuando la salida te sorprenda.
 
 ---
 
@@ -625,7 +676,7 @@ Trabaja en este orden (guía oficial — cada corrección reduce la siguiente ca
 
 ### 7.1 Archivos sin usar (huérfanos)
 
-```
+```text
 unused files = project − (entry + resolved)
 ```
 
@@ -648,7 +699,8 @@ Enfoque: `npx knip --files`.
 
 1. ¿El consumidor está fuera del alcance de `project`? → amplía `project` primero.
 2. Exportación usada solo dentro de su propio archivo → `ignoreExportsUsedInFile`.
-3. Barril que re-exporta intencionalmente para uso futuro → `ignoreIssues: { "index.js": ["exports"] }` (patrón actual del repo) o etiqueta `/** @public */`.
+3. Barril que re-exporta intencionalmente para uso futuro → `ignoreIssues: { "index.js": ["exports"] }` (patrón actual
+   del repo) o etiqueta `/** @public */`.
 4. API pública de un archivo de entrada → considera `includeEntryExports` en vez de adivinar.
 5. Ayudante solo de tests → `/** @internal */` + modo producción.
 6. Realmente muerta → `npx knip --fix --fix-type exports` (¡después de confiar en la config!).
@@ -662,7 +714,9 @@ Enfoque: `npx knip --files`.
 
 ### 7.5 Binarios
 
-`binaries` = comando en `package.json#scripts` (o yaml de CI / git hook) sin dependencia proveedora **en ese workspace**. Corrige añadiendo la dep al workspace, o `ignoreBinaries` para herramientas con hoisting/provistas desde la raíz.
+`binaries` = comando en `package.json#scripts` (o yaml de CI / git hook) sin dependencia proveedora **en ese
+workspace**. Corrige añadiendo la dep al workspace, o `ignoreBinaries` para herramientas con hoisting/provistas desde la
+raíz.
 
 ### 7.6 Adopción gradual (código heredado)
 
@@ -693,11 +747,13 @@ npx knip --workspace apps/client # limpia un workspace cada vez
 
 ### Por qué no puedes "fusionar" dos archivos de config en tiempo de ejecución
 
-Knip lee **un** archivo (§2). No hay `extends`, ni cascada, ni fusión automática de `apps/*/knip.json` en la raíz. "Fusionar" = **mover físicamente** las configs de workspace al objeto `workspaces` del archivo raíz — lo que este repo _ya hizo una vez_, y luego dejó divergir.
+Knip lee **un** archivo (§2). No hay `extends`, ni cascada, ni fusión automática de `apps/*/knip.json` en la raíz.
+"Fusionar" = **mover físicamente** las configs de workspace al objeto `workspaces` del archivo raíz — lo que este repo
+_ya hizo una vez_, y luego dejó divergir.
 
 ### Estado alcanzado (única fuente de verdad — HECHO en `knip-consolidation`, 2026-09-23)
 
-```
+```text
 /knip.jsonc                ← ÚNICA config. Usada por CI + local + editores.
 /apps/client/knip.json     ← ELIMINADO
 /apps/server/knip.json     ← ELIMINADO
@@ -706,16 +762,25 @@ Knip lee **un** archivo (§2). No hay `extends`, ni cascada, ni fusión automát
 ### Migración paso a paso
 
 1. **Mide la línea base de los dos puntos de entrada (solo lectura):**
+
    ```bash
    npx knip --no-progress --reporter json > knip-root-run.json      # desde la raíz del repo
    (cd apps/client && npx knip --no-progress) > knip-client-standalone.txt
    (cd apps/server && npx knip --no-progress) > knip-server-standalone.txt
    ```
+
    O sin salir de la raíz: `npx knip --directory apps/client --no-progress`.
-2. **Compara la sección workspace de la raíz vs el archivo anidado** (la tabla de divergencia en §3 es el resultado actual). Decide por cada entrada divergente cuál versión es correcta — normalmente la de la **raíz** es la más nueva (lleva la lista completa de 23 ignorados del cliente; el archivo anidado del cliente está desactualizado).
-3. **Reconcilia en el `knip.jsonc` raíz:** unión de `ignore`/`ignoreIssues`, un único `ignoreDependencies`, `ignoreBinaries`, `ignoreExportsUsedInFile`, `rules` locales de workspace si deben diferir de la raíz.
-4. **Elimina los archivos anidados** (preferido), O consérvalos pero añade un comentario de cabecera en el archivo raíz: _"`apps/_/knip.json`solo aplica a ejecuciones`cd <app> && npx knip` — sincronizar manualmente"\*. Mantener ambos garantiza divergencia.
+
+2. **Compara la sección workspace de la raíz vs el archivo anidado** (la tabla de divergencia en §3 es el resultado
+   actual). Decide por cada entrada divergente cuál versión es correcta — normalmente la de la **raíz** es la más nueva
+   (lleva la lista completa de 23 ignorados del cliente; el archivo anidado del cliente está desactualizado).
+3. **Reconcilia en el `knip.jsonc` raíz:** unión de `ignore`/`ignoreIssues`, un único `ignoreDependencies`,
+   `ignoreBinaries`, `ignoreExportsUsedInFile`, `rules` locales de workspace si deben diferir de la raíz.
+4. **Elimina los archivos anidados** (preferido), O consérvalos pero añade un comentario de cabecera en el archivo raíz:
+   _"`apps/_/knip.json`solo aplica a ejecuciones`cd <app> && npx knip` — sincronizar manualmente"\*. Mantener ambos
+   garantiza divergencia.
 5. **Si necesitas comandos por app**, añade scripts npm en vez de configs anidadas:
+
    ```json
    "scripts": {
      "knip": "knip",
@@ -724,16 +789,25 @@ Knip lee **un** archivo (§2). No hay `extends`, ni cascada, ni fusión automát
     "knip:ci": "knip --no-progress --reporter json"
    }
    ```
+
    Todos corren desde la raíz → siempre usan la config raíz.
+
 6. **Añade las secciones faltantes:** `"."` (scripts/archivos de config de la raíz) y `"e2e"`. — HECHO.
 7. **Verifica paridad** — HECHO (baseline antes→después en §11):
+
    ```bash
    npx knip --workspace=apps/client --no-progress | tail -5
    npx knip --workspace=apps/server --no-progress
    npx knip --workspace=. --no-progress
    ```
-8. **Corrige la afirmación OpenSpec** (`ci-prebuild-substage-structure/spec.md` §"Per-workspace knip.json"): `--workspace` no cambia archivos de config; el requisito ahora dice "secciones `workspaces` del `knip.jsonc` raíz". — HECHO vía delta del cambio.
-9. **Actualiza CI** (`.github/workflows/ci.yml`) — HECHO en `knip-consolidation`: `client-dead-code` ejecuta `npx knip --workspace=apps/client --no-progress --reporter json` y `server-dead-code` `npx knip --workspace=apps/server --no-progress`, ambos **sin `working-directory`** (raíz del repo) y con `continue-on-error: true` (Fase 1).
+
+8. **Corrige la afirmación OpenSpec** (`ci-prebuild-substage-structure/spec.md` §"Per-workspace knip.json"):
+   `--workspace` no cambia archivos de config; el requisito ahora dice "secciones `workspaces` del `knip.jsonc` raíz". —
+   HECHO vía delta del cambio.
+9. **Actualiza CI** (`.github/workflows/ci.yml`) — HECHO en `knip-consolidation`: `client-dead-code` ejecuta
+   `npx knip --workspace=apps/client --no-progress --reporter json` y `server-dead-code`
+   `npx knip --workspace=apps/server --no-progress`, ambos **sin `working-directory`** (raíz del repo) y con
+   `continue-on-error: true` (Fase 1).
 
 ### Hoja de referencia de semántica de fusión
 
@@ -817,7 +891,8 @@ npx knip --fix-type files                 # solo válido junto con la semántica
 
 Tipos corregibles: `dependencies`, `exports`, `types`, `files`, `catalog`.
 
-> **Nunca ejecutes `--fix` antes de confiar en la config** (sugerencias resueltas, entry/project verificados). Con una config rota, Knip borrará alegremente código vivo. Haz commit antes de corregir; revisa con `git diff`.
+> **Nunca ejecutes `--fix` antes de confiar en la config** (sugerencias resueltas, entry/project verificados). Con una
+> config rota, Knip borrará alegremente código vivo. Haz commit antes de corregir; revisa con `git diff`.
 
 ### Rendimiento / CI
 
@@ -853,31 +928,55 @@ Scripts npm de la raíz (`package.json`, deben coincidir exactamente):
 
 ## 10. Casos límite (leer dos veces)
 
-1. **Un archivo de config, basado en CWD.** La ejecución desde raíz ignora `apps/*/knip.json`; la ejecución anidada ignora la raíz y pierde conciencia de monorepo (`workspaces: []`). Verificado con `--debug` en knip 6.32.2.
-2. **`--workspace` filtra el análisis, NO el descubrimiento de config.** `npx knip --workspace=apps/client` sigue leyendo `/knip.jsonc`.
-3. **`--workspace` arrastra ancestros + dependientes + dependencias** del objetivo — la salida no es "solo esa carpeta". Para aislamiento usa `--strict` o entra con `cd`.
-4. **`ignore` ≠ exclusión.** Solo oculta informes; el archivo permanece en el grafo de módulos. Usa patrones `project` negados para excluir de verdad (salidas de compilación, fixtures).
-5. **No luches contra los plugins con `entry` negado.** Los plugins Vitest/Storybook inyectan archivos de test/stories como entradas; excluye los tests correctamente vía **modo producción** (`--production` + `patrón!`), no `ignore: ["**/*.test.js"]`.
-6. **`entry`/`project` anulan los valores por defecto — no se fusionan.** Olvidar un glob que usabas de los valores por defecto encoge/agranda silenciosamente el alcance.
+1. **Un archivo de config, basado en CWD.** La ejecución desde raíz ignora `apps/*/knip.json`; la ejecución anidada
+   ignora la raíz y pierde conciencia de monorepo (`workspaces: []`). Verificado con `--debug` en knip 6.32.2.
+2. **`--workspace` filtra el análisis, NO el descubrimiento de config.** `npx knip --workspace=apps/client` sigue
+   leyendo `/knip.jsonc`.
+3. **`--workspace` arrastra ancestros + dependientes + dependencias** del objetivo — la salida no es "solo esa carpeta".
+   Para aislamiento usa `--strict` o entra con `cd`.
+4. **`ignore` ≠ exclusión.** Solo oculta informes; el archivo permanece en el grafo de módulos. Usa patrones `project`
+   negados para excluir de verdad (salidas de compilación, fixtures).
+5. **No luches contra los plugins con `entry` negado.** Los plugins Vitest/Storybook inyectan archivos de test/stories
+   como entradas; excluye los tests correctamente vía **modo producción** (`--production` + `patrón!`), no
+   `ignore: ["**/*.test.js"]`.
+6. **`entry`/`project` anulan los valores por defecto — no se fusionan.** Olvidar un glob que usabas de los valores por
+   defecto encoge/agranda silenciosamente el alcance.
 7. **`entry`/`project` de nivel superior se ignoran en repos basados en workspaces** — deben vivir bajo `workspaces."."`.
 8. **Opciones solo-raíz en una sección de workspace = config inválida:** `include`, `exclude`, `ignoreWorkspaces`, `workspaces`.
-9. **Fijado de esquema:** `knip@6/schema-jsonc.json` (o `schema.json` en archivos `.json`) debe seguir a la major instalada (`6.32.2`), si no el IDE valida contra una forma incorrecta.
-10. **Las sugerencias de config son estructurales.** Silenciar sugerencias (o `--no-config-hints`) garantiza futuros falsos positivos. Corrige las sugerencias primero y considera `treatConfigHintsAsErrors`.
-11. **Las deps de la raíz con hoisting parecen "no listadas" por workspace.** npm workspaces: el binario/dep existe en raíz pero el `package.json` del workspace no lo declara → informes `binaries`/`unlisted` → hoy silenciados vía `ignoreBinaries`. La solución honesta = declarar en el workspace.
-12. **Glob `project` demasiado estrecho ⇒ deps fantasma sin usar.** Cliente `project: ["src/**/*.{js,jsx}"]` excluye `tests/setup/msw/server.js`, `.storybook/**`, `vite.config.js`, `*.config.js` → las deps usadas solo ahí (`msw`, `globals`, addons de storybook) se informan → hoy aparcadas en `ignoreDependencies`. Amplía `project` en su lugar.
-13. **`add` y `command` en `ignoreDependencies` del cliente son casi seguro instalaciones accidentales** (errata `npm i add`) — candidatas a desinstalar, no a ignorar.
-14. **La divergencia era real y ya está resuelta:** sección cliente raíz (23 ignorados) vs `apps/client/knip.json` (2 ignorados) — los anidados se eliminaron en `knip-consolidation` (2026-09-23). UNA sola fuente de verdad.
-15. **`--fix` antes de una config confiable = pérdida de datos.** El FAQ lo advierte explícitamente. Haz siempre commit primero; nunca `--fix` en CI.
+9. **Fijado de esquema:** `knip@6/schema-jsonc.json` (o `schema.json` en archivos `.json`) debe seguir a la major
+   instalada (`6.32.2`), si no el IDE valida contra una forma incorrecta.
+10. **Las sugerencias de config son estructurales.** Silenciar sugerencias (o `--no-config-hints`) garantiza futuros
+    falsos positivos. Corrige las sugerencias primero y considera `treatConfigHintsAsErrors`.
+11. **Las deps de la raíz con hoisting parecen "no listadas" por workspace.** npm workspaces: el binario/dep existe en
+    raíz pero el `package.json` del workspace no lo declara → informes `binaries`/`unlisted` → hoy silenciados vía
+    `ignoreBinaries`. La solución honesta = declarar en el workspace.
+12. **Glob `project` demasiado estrecho ⇒ deps fantasma sin usar.** Cliente `project: ["src/**/*.{js,jsx}"]` excluye
+    `tests/setup/msw/server.js`, `.storybook/**`, `vite.config.js`, `*.config.js` → las deps usadas solo ahí (`msw`,
+    `globals`, addons de storybook) se informan → hoy aparcadas en `ignoreDependencies`. Amplía `project` en su lugar.
+13. **`add` y `command` en `ignoreDependencies` del cliente son casi seguro instalaciones accidentales** (errata
+    `npm i add`) — candidatas a desinstalar, no a ignorar.
+14. **La divergencia era real y ya está resuelta:** sección cliente raíz (23 ignorados) vs `apps/client/knip.json` (2
+    ignorados) — los anidados se eliminaron en `knip-consolidation` (2026-09-23). UNA sola fuente de verdad.
+15. **`--fix` antes de una config confiable = pérdida de datos.** El FAQ lo advierte explícitamente. Haz siempre commit
+    primero; nunca `--fix` en CI.
 16. **`--fix` no borrará archivos sin `--allow-remove-files`** — esta es tu única "red de seguridad" integrada, úsala conscientemente.
-17. **Las exportaciones de archivos de entrada están ocultas por defecto.** Las exportaciones muertas en `src/bin/index.js`, `src/main.jsx`, `index.js` no se mostrarán salvo `includeEntryExports: true` (recomendado para monorepos de apps privadas).
-18. **`duplicates: off` (actual) oculta problemas de higiene de re-exportación** — bien como decisión por etapas, pero re-evalúalo cuando las exportaciones sean `error`.
-19. **`cycles` está doblemente apagado:** fuera del informe por defecto Y regla `warn`. Dos ajustes para que controle CI: `"include": ["cycles"]` + `"rules": {"cycles": "error"}`.
-20. **Las importaciones relativas entre workspaces son invisibles** para el grafo de workspaces de Knip — importa siempre vía nombre de paquete + declara la dependencia.
+17. **Las exportaciones de archivos de entrada están ocultas por defecto.** Las exportaciones muertas en
+    `src/bin/index.js`, `src/main.jsx`, `index.js` no se mostrarán salvo `includeEntryExports: true` (recomendado para
+    monorepos de apps privadas).
+18. **`duplicates: off` (actual) oculta problemas de higiene de re-exportación** — bien como decisión por etapas, pero
+    re-evalúalo cuando las exportaciones sean `error`.
+19. **`cycles` está doblemente apagado:** fuera del informe por defecto Y regla `warn`. Dos ajustes para que controle
+    CI: `"include": ["cycles"]` + `"rules": {"cycles": "error"}`.
+20. **Las importaciones relativas entre workspaces son invisibles** para el grafo de workspaces de Knip — importa
+    siempre vía nombre de paquete + declara la dependencia.
 21. **Regex en arrays `ignore*`:** la config JSON admite _cadenas_ regex (`"pm2-.+"`); objetos `RegExp` reales solo en `knip.ts`.
-22. **Sufijo `!` = solo producción** para elementos `entry`/`project`/`ignore*`; prefijo `!` en globs = negación (y anulación en `ignoreWorkspaces`). Mismo símbolo, dos significados — fácil de malinterpretar.
-23. **Archivos generados/`dist`:** compila ANTES de ejecutar Knip si el mapeo de fuentes depende de ellos, o Knip informará sus importaciones como huérfanas.
+22. **Sufijo `!` = solo producción** para elementos `entry`/`project`/`ignore*`; prefijo `!` en globs = negación (y
+    anulación en `ignoreWorkspaces`). Mismo símbolo, dos significados — fácil de malinterpretar.
+23. **Archivos generados/`dist`:** compila ANTES de ejecutar Knip si el mapeo de fuentes depende de ellos, o Knip
+    informará sus importaciones como huérfanas.
 24. **Caché obsoleta:** los `.gitignore` recién añadidos no se detectan — borra `node_modules/.cache/knip` en ese caso.
-25. **Los reporteros se apilan** (`--reporter` repetible) pero **los filtros no deduplican la salida** — `--reporter json` escribe UNA línea; redirige con cuidado (`> archivo`, no añadas dos veces).
+25. **Los reporteros se apilan** (`--reporter` repetible) pero **los filtros no deduplican la salida** —
+    `--reporter json` escribe UNA línea; redirige con cuidado (`> archivo`, no añadas dos veces).
 
 ---
 
@@ -940,7 +1039,9 @@ Scripts npm de la raíz (`package.json`, deben coincidir exactamente):
 }
 ```
 
-Los anidados ya fueron eliminados tras verificar paridad (`knip-consolidation`, 2026-09-23). Baseline por workspace antes→después de la consolidación (conteo de hallazgos; el aumento es esperado: los globs ampliados analizan `tests/`, `.storybook/`, `prisma/` y configs antes fuera de alcance):
+Los anidados ya fueron eliminados tras verificar paridad (`knip-consolidation`, 2026-09-23). Baseline por workspace
+antes→después de la consolidación (conteo de hallazgos; el aumento es esperado: los globs ampliados analizan `tests/`,
+`.storybook/`, `prisma/` y configs antes fuera de alcance):
 
 | Workspace     | Antes (nested/estrecho) | Después (globs ampliados) |
 | ------------- | ----------------------- | ------------------------- |
@@ -972,4 +1073,5 @@ npx knip --workspace=. --no-progress
 - Etiquetas JSDoc y TSDoc — <https://knip.dev/reference/jsdoc-tsdoc-tags>
 - Preguntas frecuentes — <https://knip.dev/reference/faq>
 - Verificación local: ejecuciones `npx knip --debug` contra este repo, knip 6.32.2 (2026-09-23)
-- Contexto del repo: `knip.jsonc`, `.github/workflows/ci.yml`, `openspec/specs/ci-prebuild-substage-structure/spec.md`, `openspec/changes/knip-consolidation/`
+- Contexto del repo: `knip.jsonc`, `.github/workflows/ci.yml`, `openspec/specs/ci-prebuild-substage-structure/spec.md`,
+  `openspec/changes/knip-consolidation/`

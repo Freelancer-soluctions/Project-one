@@ -1,7 +1,8 @@
 # Configuración de ESLint en Project One (Flat Config)
 
 > **Versión de ESLint:** `^9.39.2` (flat config es el formato por defecto desde ESLint v9.0.0)
-> **Archivo de configuración:** `eslint.config.js` (raíz del monorepo, formato ESM porque `package.json` declara `"type": "module"`)
+> **Archivo de configuración:** `eslint.config.js` (raíz del monorepo, formato ESM porque `package.json` declara
+> `"type": "module"`)
 > **Fuentes oficiales:** [eslint.org/docs/latest](https://eslint.org/docs/latest/)
 
 ---
@@ -23,20 +24,31 @@
 
 El formato **flat config** (configuración plana) reemplaza al formato heredado `.eslintrc.*`. La idea central es simple:
 
-> **`eslint.config.js` exporta un _array_ de _configuration objects_. ESLint evalúa cada archivo contra ese array y combina (merge) todos los objetos cuyo `files` coincide con el archivo.**
+> **`eslint.config.js` exporta un _array_ de _configuration objects_. ESLint evalúa cada archivo contra ese array y
+> combina (merge) todos los objetos cuyo `files` coincide con el archivo.**
 
 Reglas de oro del modelo mental:
 
-1. **Array, no cascada.** No hay `.eslintrc` anidados que se "heredan" por carpeta ni `root: true`. Exime **un solo archivo** en la raíz del proyecto. La jerarquía de carpetas ya no existe: la selección se hace con _globs_ (`files`).
-2. **Merge en orden.** Para cada archivo lintado, ESLint toma **todos** los objetos del array cuyo `files` coincide y los fusiona en orden: **el último objeto que define una opción gana**. Ejemplo: `eslint.config.js` → `[A, B, C]`; si `A` y `C` configuran la regla `semi`, se aplica la de `C`.
-3. **`files` = scoping.** Un objeto **con** `files: ['apps/server/**/*.js']` solo aplica a esos archivos. Un objeto **sin** `files` ni `ignores` aplica a _todos_ los archivos procesados (cualquier objeto con `files` los "arrastra").
-4. **`ignores` global vs no-global.** Si un objeto tiene **solo** la clave `ignores` (sin `files`, `rules`, etc.), actúa como **global ignores**: excluye esos patrones de _toda_ la configuración. Si va acompañada de otras claves, es un _exclude local_ de ese objeto.
-5. **Los plugins son objetos JS, no strings.** Se importan con `import` y se registran en `plugins: { nombre }`. Una vez registrados, sus reglas se referencian como `nombre/regla`.
-6. **Los presets son objetos/plans que se importan.** `js.configs.recommended`, `react.configs.recommended.rules`, etc. se combinan manualmente (esparciendo `...rules`), no mediante `extends: ["airbnb"]` mágico (aunque hoy existe una clave `extends` como azúcar sintáctico sobre el mismo mecanismo).
+1. **Array, no cascada.** No hay `.eslintrc` anidados que se "heredan" por carpeta ni `root: true`. Exime **un solo
+   archivo** en la raíz del proyecto. La jerarquía de carpetas ya no existe: la selección se hace con _globs_ (`files`).
+2. **Merge en orden.** Para cada archivo lintado, ESLint toma **todos** los objetos del array cuyo `files` coincide y
+   los fusiona en orden: **el último objeto que define una opción gana**. Ejemplo: `eslint.config.js` → `[A, B, C]`; si
+   `A` y `C` configuran la regla `semi`, se aplica la de `C`.
+3. **`files` = scoping.** Un objeto **con** `files: ['apps/server/**/*.js']` solo aplica a esos archivos. Un objeto
+   **sin** `files` ni `ignores` aplica a _todos_ los archivos procesados (cualquier objeto con `files` los "arrastra").
+4. **`ignores` global vs no-global.** Si un objeto tiene **solo** la clave `ignores` (sin `files`, `rules`, etc.), actúa
+   como **global ignores**: excluye esos patrones de _toda_ la configuración. Si va acompañada de otras claves, es un
+   _exclude local_ de ese objeto.
+5. **Los plugins son objetos JS, no strings.** Se importan con `import` y se registran en `plugins: { nombre }`. Una vez
+   registrados, sus reglas se referencian como `nombre/regla`.
+6. **Los presets son objetos/plans que se importan.** `js.configs.recommended`, `react.configs.recommended.rules`, etc.
+   se combinan manualmente (esparciendo `...rules`), no mediante `extends: ["airbnb"]` mágico (aunque hoy existe una
+   clave `extends` como azúcar sintáctico sobre el mismo mecanismo).
 
 ### 1.2 Scoping por workspace en un monorepo
 
-En este monorepo (npm workspaces: `apps/*` y `e2e`) la estrategia es **un único `eslint.config.js` en la raíz, con bloques separados por `files`**:
+En este monorepo (npm workspaces: `apps/*` y `e2e`) la estrategia es **un único `eslint.config.js` en la raíz, con
+bloques separados por `files`**:
 
 ```text
 eslint.config.js (raíz)
@@ -53,8 +65,10 @@ eslint.config.js (raíz)
 
 Esto tiene ventajas sobre un `.eslintrc` por workspace:
 
-- **Una sola instalación** de ESLint y plugins (devDependencies raíz) → sin _duplication_ ni versiones divergentes entre workspaces.
-- **Los workspaces ejecutan ESLint por su cuenta** con su propio glob (`npm run lint --workspace=apps/client` → `eslint "**/*.{js,jsx}" --max-warnings 0`), pero **comparten la misma configuración raíz**.
+- **Una sola instalación** de ESLint y plugins (devDependencies raíz) → sin _duplication_ ni versiones divergentes entre
+  workspaces.
+- **Los workspaces ejecutan ESLint por su cuenta** con su propio glob (`npm run lint --workspace=apps/client` →
+  `eslint "**/*.{js,jsx}" --max-warnings 0`), pero **comparten la misma configuración raíz**.
 - El scoping fino (`files`) garantiza que las reglas de React **nunca** se apliquen al backend y viceversa.
 
 ### 1.3 Flujo de evaluación (resumen)
@@ -74,13 +88,19 @@ Archivo: apps/client/src/pages/Home.jsx
        ▲ todo fusionado en orden → config final efectiva del archivo
 ```
 
-**Depuración:** `npx eslint --print-config ruta/al/archivo.js` muestra la configuración final efectiva tras el merge. También puede usarse el **ESLint Config Inspector** (`npx eslint-config-inspector` o `eslint --inspect-config` en versiones recientes) para ver visualmente qué bloque aporta cada opción.
+**Depuración:** `npx eslint --print-config ruta/al/archivo.js` muestra la configuración final efectiva tras el merge.
+También puede usarse el **ESLint Config Inspector** (`npx eslint-config-inspector` o `eslint --inspect-config` en
+versiones recientes) para ver visualmente qué bloque aporta cada opción.
 
 ---
 
 ## 2. Implementación actual: explicación bloque a bloque
 
-El archivo actual (`eslint.config.js`) exporta un array literal de configuración; el recuento exacto de líneas y elementos se puede verificar en cada momento con `wc -l eslint.config.js` (el archivo evolucionará con cada change, así que esta guía cita solo los rangos aproximados y el nombre de cada bloque). Nota de estilo: al ser un `.js` ESM, admite **comentarios `//` estilo JSONC** libremente (a diferencia de un `.eslintrc.json`, donde los comentarios no están permitidos). Todo el archivo está comentado **en español** para el equipo.
+El archivo actual (`eslint.config.js`) exporta un array literal de configuración; el recuento exacto de líneas y
+elementos se puede verificar en cada momento con `wc -l eslint.config.js` (el archivo evolucionará con cada change, así
+que esta guía cita solo los rangos aproximados y el nombre de cada bloque). Nota de estilo: al ser un `.js` ESM, admite
+**comentarios `//` estilo JSONC** libremente (a diferencia de un `.eslintrc.json`, donde los comentarios no están
+permitidos). Todo el archivo está comentado **en español** para el equipo.
 
 ### Bloque 0 — Imports (líneas 1–22)
 
@@ -97,8 +117,11 @@ import storybook from 'eslint-plugin-storybook'; // reglas para stories
 **Puntos clave:**
 
 - `@eslint/js` es el paquete oficial que expone `js.configs.recommended` (equivalente flat del antiguo `extends: "eslint:recommended"`).
-- `globals` **no** es un plugin: es un paquete de datos con conjuntos de variables globales (`globals.browser`, `globals.node`, `globals.jest`, ...). En flat config **ya no existe la opción `env`**; los "environments" de eslintrc se replican esparciendo estos objetos en `languageOptions.globals`.
-- `eslint-config-prettier` contiene **solo reglas apagadas**; su trabajo es desactivar todas las reglas de formato de ESLint que chocan con Prettier.
+- `globals` **no** es un plugin: es un paquete de datos con conjuntos de variables globales (`globals.browser`,
+  `globals.node`, `globals.jest`, ...). En flat config **ya no existe la opción `env`**; los "environments" de eslintrc
+  se replican esparciendo estos objetos en `languageOptions.globals`.
+- `eslint-config-prettier` contiene **solo reglas apagadas**; su trabajo es desactivar todas las reglas de formato de
+  ESLint que chocan con Prettier.
 
 ### Bloque 1 — `ignores` globales (líneas 29–39)
 
@@ -117,7 +140,8 @@ import storybook from 'eslint-plugin-storybook'; // reglas para stories
 ```
 
 - Es un objeto **con solo `ignores`** ⇒ actúa como **global ignores** (equivale al antiguo archivo `.eslintignore`).
-- Excluye artefactos de build (`dist`, `build`, `storybook-static`), cobertura, `node_modules` (aunque ESLint ya lo ignora por defecto junto con `.git/`) y utilidades no-lintables.
+- Excluye artefactos de build (`dist`, `build`, `storybook-static`), cobertura, `node_modules` (aunque ESLint ya lo
+  ignora por defecto junto con `.git/`) y utilidades no-lintables.
 - Los patros usan sintaxis **minimatch** y se evalúan **relativos a la ubicación de `eslint.config.js`**.
 
 ### Bloque 2 — Base JavaScript: `js.configs.recommended` (línea 51)
@@ -127,8 +151,10 @@ js.configs.recommended,
 ```
 
 - Aplica las ~100+ reglas recomendadas del core de ESLint a **todos** los archivos JS procesados (objeto sin `files`).
-- Incluye reglas fundamentales como `no-unused-vars`, `no-undef`, `no-console` (en recommended... _ver nota_), `eqeqeq` (no está en recommended, es un ejemplo de regla a añadir aparte), `no-debugger`, `no-empty`, etc.
-- Funciona como **capa base**: cualquier bloque posterior puede sobreescribir sus severidades (ej. `no-console: 'off'` en backend).
+- Incluye reglas fundamentales como `no-unused-vars`, `no-undef`, `no-console` (en recommended... _ver nota_), `eqeqeq`
+  (no está en recommended, es un ejemplo de regla a añadir aparte), `no-debugger`, `no-empty`, etc.
+- Funciona como **capa base**: cualquier bloque posterior puede sobreescribir sus severidades (ej. `no-console: 'off'`
+  en backend).
 
 ### Bloque 3 — Backend (Node.js): `apps/server/**/*.js` (líneas 57–88)
 
@@ -155,11 +181,18 @@ js.configs.recommended,
 ```
 
 - **`files`** limita todo el bloque al backend ⇒ _workspace scoping_.
-- **`plugins: { vitest }`** registra el plugin `@vitest/eslint-plugin` con namespace `vitest`; sus reglas se activan con `vitest/...`.
+- **`plugins: { vitest }`** registra el plugin `@vitest/eslint-plugin` con namespace `vitest`; sus reglas se activan con
+  `vitest/...`.
 - **`ecmaVersion: 'latest'`** — soporta la sintaxis ECMAScript más reciente soportada por ESLint.
 - **`sourceType: 'module'`** — el backend usa ESM (`import/export`); ESLint aplica strict mode de módulo.
-- **`globals`** — combina dos conjuntos: globals de Node y los de Vitest (`describe`, `it`, `expect`, ... disponibles en los tests del servidor).
-  - _✅ Corregido (change `eslint-configuration`):_ `...globals.browser` fue **eliminado** del backend — APIs de `window`/`document` no existen en Node y su presencia en globals anulaba la detección de `no-undef` para exactamente esa clase de bug. El backend usa solo `...globals.node` (+ globals de Vitest). Verificado con `npx eslint --print-config` (87 globals; `window`/`document` ausentes; `process`/`describe`/`expect` presentes) y `npm run lint --workspace=apps/server` (exit 0, sin `no-undef` nuevos). Frontend y Storybook conservan `globals.browser`.
+- **`globals`** — combina dos conjuntos: globals de Node y los de Vitest (`describe`, `it`, `expect`, ... disponibles en
+  los tests del servidor).
+  - _✅ Corregido (change `eslint-configuration`):_ `...globals.browser` fue **eliminado** del backend — APIs de
+    `window`/`document` no existen en Node y su presencia en globals anulaba la detección de `no-undef` para exactamente
+    esa clase de bug. El backend usa solo `...globals.node` (+ globals de Vitest). Verificado con
+    `npx eslint --print-config` (87 globals; `window`/`document` ausentes; `process`/`describe`/`expect` presentes) y
+    `npm run lint --workspace=apps/server` (exit 0, sin `no-undef` nuevos). Frontend y Storybook conservan
+    `globals.browser`.
 - **`no-console: 'off'`** — en servidores, `console.log` es legítimo para logging (aunque este proyecto usa `winston`).
 - **`...vitest.configs.recommended.rules`** — reglas `vitest/*` recomendadas para archivos de test dentro del server.
 
@@ -185,12 +218,18 @@ js.configs.recommended,
 },
 ```
 
-- **`plugins`** — registra `react` y `react-hooks` (namespace con guion: `'react-hooks': reactHooks` ⇒ reglas `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`).
-- **`parserOptions.ecmaFeatures.jsx: true`** — habilita el parseo JSX en el parser por defecto (**espree**). _Importante:_ soportar JSX ≠ soportar React; las reglas semánticas de React las aporta `eslint-plugin-react`.
-- **`settings.react.version: 'detect'`** — los plugins leen `settings` como _shared settings_; aquí `eslint-plugin-react` detecta automáticamente la versión instalada de React (18.3.1) para aplicar reglas dependientes de la versión.
+- **`plugins`** — registra `react` y `react-hooks` (namespace con guion: `'react-hooks': reactHooks` ⇒ reglas
+  `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`).
+- **`parserOptions.ecmaFeatures.jsx: true`** — habilita el parseo JSX en el parser por defecto (**espree**).
+  _Importante:_ soportar JSX ≠ soportar React; las reglas semánticas de React las aporta `eslint-plugin-react`.
+- **`settings.react.version: 'detect'`** — los plugins leen `settings` como _shared settings_; aquí
+  `eslint-plugin-react` detecta automáticamente la versión instalada de React (18.3.1) para aplicar reglas dependientes
+  de la versión.
 - **`rules`** — spread de los presets recomendados de React, Hooks y Vitest.
-- **`'react/react-in-jsx-scope': 'off'`** — con el nuevo JSX transform (React 17+) no hace falta `import React from 'react'` en cada archivo JSX.
-- Nuevamente: los tests de frontend (`*.test.js`) también matchean `apps/client/**/*.{js,jsx}`, por eso se incluyen los globals de Vitest en este bloque.
+- **`'react/react-in-jsx-scope': 'off'`** — con el nuevo JSX transform (React 17+) no hace falta
+  `import React from 'react'` en cada archivo JSX.
+- Nuevamente: los tests de frontend (`*.test.js`) también matchean `apps/client/**/*.{js,jsx}`, por eso se incluyen los
+  globals de Vitest en este bloque.
 
 ### Bloque 5 — Storybook: `apps/client/**/*.stories.*` y `apps/client/.storybook/**` (líneas 161–205)
 
@@ -216,9 +255,13 @@ js.configs.recommended,
 },
 ```
 
-- Este bloque **sobre-escribe** (en orden) al bloque frontend para los archivos `.stories.*`: como las reglas se fusionan y _gana el último_, `'react-hooks/rules-of-hooks': 'off'` y `'react/prop-types': 'off'` anulan el preset recomend del bloque anterior **solo para stories**.
-- Los plugins se re-declaran porque los plugins registrados en un objeto con `files` solo están disponibles para los archivos que matchean ese objeto.
-- Justificación documentada en el propio código: las _play functions_ de Storybook pueden usar hooks fuera del render estándar (`rules-of-hooks` daba falsos positivos) y las stories no usan `prop-types`.
+- Este bloque **sobre-escribe** (en orden) al bloque frontend para los archivos `.stories.*`: como las reglas se
+  fusionan y _gana el último_, `'react-hooks/rules-of-hooks': 'off'` y `'react/prop-types': 'off'` anulan el preset
+  recomend del bloque anterior **solo para stories**.
+- Los plugins se re-declaran porque los plugins registrados en un objeto con `files` solo están disponibles para los
+  archivos que matchean ese objeto.
+- Justificación documentada en el propio código: las _play functions_ de Storybook pueden usar hooks fuera del render
+  estándar (`rules-of-hooks` daba falsos positivos) y las stories no usan `prop-types`.
 
 ### Bloque 6 — Umbrales de complejidad por capa (core 15 / utils 10 / tests off)
 
@@ -236,10 +279,18 @@ js.configs.recommended,
   rules: { complexity: 'off', 'max-lines-per-function': 'off' } },
 ```
 
-- Los dos bloques legacy `complexity: max 20` por workspace fueron **eliminados** (change `eslint-complexity-rules`): un resto pisaría 15/10 porque "el último que define la regla gana".
+- Los dos bloques legacy `complexity: max 20` por workspace fueron **eliminados** (change `eslint-complexity-rules`): un
+  resto pisaría 15/10 porque "el último que define la regla gana".
 - **EL ORDEN IMPORTA**: los bloques se declaran core → utils → tests; el último que define la regla gana en el merge.
-- `max-lines-per-function` NO usa exención por patrón interno de la regla (no existe `ignorePattern`): las exenciones son bloques `files`/`ignores` (grepeables) o `eslint-disable` documentado. La exención temporal de client (`apps/client/src/**`, Fase 1) fue **eliminada** por el change `eslint-mlpf-client-phase2` (archivado 2026-09-24) tras refactorizar las funciones que superaban 80 líneas: hoy la regla aplica idéntica a server y client (`max: 80, skipBlankLines, skipComments`).
-- **✅ Coherencia local/CI (changes `eslint-configuration` y `eslint-complexity-rules`):** los jobs `client-complexity` y `server-complexity` de `.github/workflows/ci.yml` **no pasan `--rule '{"complexity": ...}'`** — ejecutan `npx eslint "src/**/*.{js,jsx}"` / `npx eslint "src/**/*.js"` y heredan los umbrales por capa de `eslint.config.js`, que es la **única fuente de verdad**. Cambios futuros del umbral se hacen solo en `eslint.config.js`. Ver §4.5.
+- `max-lines-per-function` NO usa exención por patrón interno de la regla (no existe `ignorePattern`): las exenciones
+  son bloques `files`/`ignores` (grepeables) o `eslint-disable` documentado. La exención temporal de client
+  (`apps/client/src/**`, Fase 1) fue **eliminada** por el change `eslint-mlpf-client-phase2` (archivado 2026-09-24) tras
+  refactorizar las funciones que superaban 80 líneas: hoy la regla aplica idéntica a server y client
+  (`max: 80, skipBlankLines, skipComments`).
+- **✅ Coherencia local/CI (changes `eslint-configuration` y `eslint-complexity-rules`):** los jobs `client-complexity` y
+  `server-complexity` de `.github/workflows/ci.yml` **no pasan `--rule '{"complexity": ...}'`** — ejecutan
+  `npx eslint "src/**/*.{js,jsx}"` / `npx eslint "src/**/*.js"` y heredan los umbrales por capa de `eslint.config.js`,
+  que es la **única fuente de verdad**. Cambios futuros del umbral se hacen solo en `eslint.config.js`. Ver §4.5.
 
 ### Bloque 8 — E2E (workspace e2e) y Prettier al final
 
@@ -252,9 +303,13 @@ js.configs.recommended,
 prettier, // ← SIEMPRE el último elemento del array
 ```
 
-- `eslint-config-prettier` es un objeto de config **sin `files`** que apaga (`'off'`) todas las reglas de estilo (`indent`, `quotes`, `semi`, `arrow-spacing`, ...) de core y plugins (React, etc.).
-- **Debe ir al final** para que su merge venza a cualquier regla de formato activada por bloques anteriores. Documentado tanto en la [guía oficial de Prettier](https://prettier.io/docs/en/install.html) como en `eslint-config-prettier`.
-- **No confundir:** `eslint-config-prettier` (solo desactiva reglas) ≠ `eslint-plugin-prettier` (ejecuta Prettier _como regla_ de ESLint — desaconsejado hoy: hace el lint mucho más lento y reporta formato como errores de lint). Este proyecto usa la integración correcta: **Prettier aparte + `eslint-config-prettier` al final**.
+- `eslint-config-prettier` es un objeto de config **sin `files`** que apaga (`'off'`) todas las reglas de estilo
+  (`indent`, `quotes`, `semi`, `arrow-spacing`, ...) de core y plugins (React, etc.).
+- **Debe ir al final** para que su merge venza a cualquier regla de formato activada por bloques anteriores. Documentado
+  tanto en la [guía oficial de Prettier](https://prettier.io/docs/en/install.html) como en `eslint-config-prettier`.
+- **No confundir:** `eslint-config-prettier` (solo desactiva reglas) ≠ `eslint-plugin-prettier` (ejecuta Prettier _como
+  regla_ de ESLint — desaconsejado hoy: hace el lint mucho más lento y reporta formato como errores de lint). Este
+  proyecto usa la integración correcta: **Prettier aparte + `eslint-config-prettier` al final**.
 
 ---
 
@@ -290,7 +345,8 @@ Un _configuration object_ de flat config puede contener estas claves (referencia
 { files: ['apps/server/**/*.js'], ignores: ['apps/server/scripts/**'], rules: { /* ... */ } }
 ```
 
-- Por defecto ESLint procesa `**/*.js`, `**/*.cjs`, `**/*.mjs`. Para lintear `.jsx` **hay** que declararlo en `files` (como hace el bloque frontend).
+- Por defecto ESLint procesa `**/*.js`, `**/*.cjs`, `**/*.mjs`. Para lintear `.jsx` **hay** que declararlo en `files`
+  (como hace el bloque frontend).
 - Patrones evaluados relativos a `eslint.config.js`.
 
 ### 3.2 `ignores` — global vs local, y `globalIgnores()`
@@ -308,7 +364,8 @@ export default defineConfig([
 ```
 
 - `globalIgnores(patterns, nombre?)` crea un bloque de ignores globales **con nombre** (mejor debuggeo).
-- Solo los _global ignores_ matchean **directorios completos**; los `ignores` de un bloque con `files` solo matchean nombres de archivo.
+- Solo los _global ignores_ matchean **directorios completos**; los `ignores` de un bloque con `files` solo matchean
+  nombres de archivo.
 - Se pueden combinar negaciones: `['build/**/*', '!build/test.js']`.
 - Alternativa CLI: `npx eslint . --ignore-pattern '.config/*'`.
 
@@ -340,7 +397,8 @@ languageOptions: {
 }
 ```
 
-- `ecmaVersion` y `sourceType` pueden ir aquí por compatibilidad, pero **se recomienda ponerlos directo en `languageOptions`** (si ambos existen, gana `parserOptions`).
+- `ecmaVersion` y `sourceType` pueden ir aquí por compatibilidad, pero **se recomienda ponerlos directo en
+  `languageOptions`** (si ambos existen, gana `parserOptions`).
 - Soportar JSX ≠ soportar React: para semántica de React se usa el plugin (o `@eslint-react/eslint-plugin`).
 
 ### 3.5 `languageOptions.parser` — parsers alternativos
@@ -380,8 +438,12 @@ import globals from 'globals';
 - Valores: `'readonly'` | `'writable'` | `'off'` (los booleanos `false`/`true` son alias **deprecados** de `readonly`/`writable`).
 - También se pueden declarar en un comentario: `/* global var1, var2:writable */`.
 - Las reglas que dependen de globals (`no-undef`, `no-native-reassign`) usan esta información.
-- **⚠️ El ejemplo combina browser+node a modo didáctico** — en este repo cada bloque declara solo lo que su entorno necesita: el backend (`apps/server/**`) usa `...globals.node` + globals de Vitest **sin** `...globals.browser` (change `eslint-configuration`); frontend y Storybook sí incluyen `globals.browser`. Ver Bloque 3/4/5 de §2.
-- **Regla práctica:** el **backend solo `globals.node`**, el **frontend `globals.browser`**, los **tests añaden los globals del framework**. Mezclar `browser` en el backend debilita `no-undef` — el bloque 3 lo hacía y fue corregido en el change `eslint-configuration`.
+- **⚠️ El ejemplo combina browser+node a modo didáctico** — en este repo cada bloque declara solo lo que su entorno
+  necesita: el backend (`apps/server/**`) usa `...globals.node` + globals de Vitest **sin** `...globals.browser` (change
+  `eslint-configuration`); frontend y Storybook sí incluyen `globals.browser`. Ver Bloque 3/4/5 de §2.
+- **Regla práctica:** el **backend solo `globals.node`**, el **frontend `globals.browser`**, los **tests añaden los
+  globals del framework**. Mezclar `browser` en el backend debilita `no-undef` — el bloque 3 lo hacía y fue corregido en
+  el change `eslint-configuration`.
 
 ### 3.7 `settings` — shared settings
 
@@ -396,7 +458,8 @@ import globals from 'globals';
 }
 ```
 
-- `settings` es un objeto genérico de pares clave-valor **legible por cualquier regla** (los plugins definen qué claves leen).
+- `settings` es un objeto genérico de pares clave-valor **legible por cualquier regla** (los plugins definen qué claves
+  leen).
 - No afecta al lint directamente; solo alimenta a los plugins.
 
 ### 3.8 `rules` — severidades, opciones y reglas de plugin
@@ -413,7 +476,8 @@ rules: {
 ```
 
 - **Prioridad:** comentarios inline (`/* eslint ... */`) > último objeto del array que la define > presets anteriores.
-- La documentación oficial recomienda: **`error`** para reglas que deben cumplirse en CI/pre-commit (exit code ≠ 0) y **`warn`** para adopción gradual o falsos positivos probables.
+- La documentación oficial recomienda: **`error`** para reglas que deben cumplirse en CI/pre-commit (exit code ≠ 0) y
+  **`warn`** para adopción gradual o falsos positivos probables.
 - Desactivar inline debe ir documentado: `/* eslint eqeqeq: "off" -- descripción del porqué */` (separador `--`).
 
 ### 3.9 `plugins`
@@ -460,7 +524,8 @@ export default defineConfig([
 }
 ```
 
-- `reportUnusedDisableDirectives` detecta `/* eslint-disable no-undef */` que ya no hace falta → higiene del código. Puede elevarse a `'error'` en CI.
+- `reportUnusedDisableDirectives` detecta `/* eslint-disable no-undef */` que ya no hace falta → higiene del código.
+  Puede elevarse a `'error'` en CI.
 - Equivalente CLI: `--report-unused-disable-directives` / `--report-unused-inline-configs`.
 - Para reglas de estilo sobre los propios comentarios de ESLint existe [`eslint-plugin-eslint-comments`](https://github.com/eslint-community/eslint-plugin-eslint-comments).
 
@@ -529,11 +594,15 @@ Separación semántica recomendada por la [documentación de reglas](https://esl
 
 ### 4.2 Scoping por workspace
 
-- **Un config raíz + `files` por workspace** (estrategia actual) en lugar de un `.eslintrc` por paquete: evita duplicación de plugins/versiones y garantiza consistencia.
+- **Un config raíz + `files` por workspace** (estrategia actual) en lugar de un `.eslintrc` por paquete: evita
+  duplicación de plugins/versiones y garantiza consistencia.
 - Cada workspace corre **su propio glob** con `--max-warnings 0`:
   - `apps/client`: `eslint "**/*.{js,jsx}" --max-warnings 0`
   - `apps/server`: `eslint "**/*.js" --max-warnings 0`
-- Añadir nuevos workspaces = añadir un bloque con su `files` y sus globals. El workspace `e2e/` ya está integrado así (change `eslint-complexity-rules`): bloque `files: ['e2e/**/*.js', 'e2e/*.js']` con `...globals.node + ...globals.browser` (los callbacks de `page.evaluate()` corren en el navegador), script `lint` en `e2e/package.json` y job `e2e-lint` en CI.
+- Añadir nuevos workspaces = añadir un bloque con su `files` y sus globals. El workspace `e2e/` ya está integrado así
+  (change `eslint-complexity-rules`): bloque `files: ['e2e/**/*.js', 'e2e/*.js']` con
+  `...globals.node + ...globals.browser` (los callbacks de `page.evaluate()` corren en el navegador), script `lint` en
+  `e2e/package.json` y job `e2e-lint` en CI.
 - Usar `name` en cada bloque para que `--print-config` y el Config Inspector identifiquen el origen de cada opción.
 
 ### 4.3 Selección de plugins (estándar del ecosistema)
@@ -551,9 +620,12 @@ Separación semántica recomendada por la [documentación de reglas](https://esl
 | `typescript-eslint`                         | Reglas TS                                                                        | ❌ (repo aún JS; añadir si se migra a TS)                                                                                                                                                                                                                                           |
 | `eslint-plugin-security` / `no-unsanitized` | Superficies de seguridad (complementan Semgrep, ya presente)                     | ❌ opcional                                                                                                                                                                                                                                                                         |
 
-Criterios de selección profesionales: (1) mantenimiento activo y compatibilidad con ESLint 9 / flat config, (2) presupuesto de reglas razonable (evitar 5 presets simultáneos), (3) `--fix` disponible, (4) falsos positivos acotados.
+Criterios de selección profesionales: (1) mantenimiento activo y compatibilidad con ESLint 9 / flat config, (2)
+presupuesto de reglas razonable (evitar 5 presets simultáneos), (3) `--fix` disponible, (4) falsos positivos acotados.
 
-> **Nota histórica:** `eslint-plugin-import` estuvo instalado pero sin registrar en la config (instalación huérfana: Dependabot lo bumping-eaba sin uso). Se desinstaló tras verificar cero consumidores (verificado en `eslint.config.js`, `apps/**`, `.github/**`). Si en el futuro se quiere activar, el ejemplo de integración era:
+> **Nota histórica:** `eslint-plugin-import` estuvo instalado pero sin registrar en la config (instalación huérfana:
+> Dependabot lo bumping-eaba sin uso). Se desinstaló tras verificar cero consumidores (verificado en `eslint.config.js`,
+> `apps/**`, `.github/**`). Si en el futuro se quiere activar, el ejemplo de integración era:
 
 ```js
 import importPlugin from 'eslint-plugin-import';
@@ -574,13 +646,16 @@ import importPlugin from 'eslint-plugin-import';
 
 ### 4.4 Integración con Prettier (división de responsabilidades)
 
-- **Prettier** → formato (indentación, comas, saltos de línea). **ESLint** → calidad (bugs, malas prácticas, estilo _semántico_ como `eqeqeq`).
+- **Prettier** → formato (indentación, comas, saltos de línea). **ESLint** → calidad (bugs, malas prácticas, estilo
+  _semántico_ como `eqeqeq`).
 - `eslint-config-prettier` **siempre al final** del array (como en este repo).
-- **No** usar `eslint-plugin-prettier` (correr Prettier como regla ESLint): lento y convierte issues de formato en errores de lint.
+- **No** usar `eslint-plugin-prettier` (correr Prettier como regla ESLint): lento y convierte issues de formato en
+  errores de lint.
 - Flujo de defensa en profundidad de este repo ([docs/quality/code-style.md](../quality/code-style.md)):
   1. Editor → save con Prettier (formato).
   2. `format:check` en CI → Prettier verifica.
-  3. Commit (Husky + lint-staged) → `prettier --write` + `eslint --fix --max-warnings 0 --no-warn-ignored` **solo sobre staged files**.
+  3. Commit (Husky + lint-staged) → `prettier --write` + `eslint --fix --max-warnings 0 --no-warn-ignored` **solo sobre
+     staged files**.
   4. CI `client-lint` / `server-lint` → lint completo del workspace.
 - `--no-warn-ignored` evita el aviso de archivos ignorados cuando lint-staged pasa archivos que están en `ignores`.
 
@@ -600,15 +675,20 @@ Estructura actual en `.github/workflows/ci.yml` (Substage 2B — Code Quality):
 Recomendaciones:
 
 - **`--max-warnings 0` en CI siempre**: un `warn` que se ignora indefinidamente se convierte en ruido invisible.
-- **✅ Coherencia de umbrales resuelta (changes `eslint-configuration` y `eslint-complexity-rules`):** los jobs `*-complexity` ya no usan `--rule` — `eslint.config.js` es la única fuente de verdad de los umbrales por capa (core 15 / utils 10 / tests off). Nunca dupliques un threshold entre CLI y config: el `--rule` de CLI gana silenciosamente sobre el config.
-- Mantener la separación por workspace (`client-lint`, `server-lint`) → feedback más rápido y _ownership_ claro; el gate final (`needs:` de los jobs de staging) los agrega.
+- **✅ Coherencia de umbrales resuelta (changes `eslint-configuration` y `eslint-complexity-rules`):** los jobs
+  `*-complexity` ya no usan `--rule` — `eslint.config.js` es la única fuente de verdad de los umbrales por capa (core 15
+  / utils 10 / tests off). Nunca dupliques un threshold entre CLI y config: el `--rule` de CLI gana silenciosamente
+  sobre el config.
+- Mantener la separación por workspace (`client-lint`, `server-lint`) → feedback más rápido y _ownership_ claro; el gate
+  final (`needs:` de los jobs de staging) los agrega.
 - Opcional: `--format github` (anotaciones inline en PRs) o `eslint-formatter-checkstyle` para reportes.
 
 ### 4.6 Comentarios y anotaciones para el equipo (hispanohablante)
 
 Convenio ya adoptado en `eslint.config.js` y recomendable para todo el equipo:
 
-- **Comentarios de config en español**, una línea de _qué_ + una de _por qué_ (ej. _"Debe aplicarse SIEMPRE al final"_ para Prettier).
+- **Comentarios de config en español**, una línea de _qué_ + una de _por qué_ (ej. _"Debe aplicarse SIEMPRE al final"_
+  para Prettier).
 - Secciones delimitadas con un banner:
 
   ```js
@@ -617,14 +697,16 @@ Convenio ya adoptado en `eslint.config.js` y recomendable para todo el equipo:
   // ----------------------------
   ```
 
-- Los comentarios `//` dentro de `eslint.config.js` son comentarios JS normales (formato "JSONC" permitido porque el archivo es `.js`, no `.json`).
+- Los comentarios `//` dentro de `eslint.config.js` son comentarios JS normales (formato "JSONC" permitido porque el
+  archivo es `.js`, no `.json`).
 - En código fuente, toda desactivación inline **documenta el porqué en español** tras el separador `--`:
 
   ```js
   /* eslint-disable-next-line complexity -- refactor en el issue #412, sprint 14 */
   ```
 
-- Nombres de bloques (`name: 'backend'`, `name: 'frontend-react'`) en inglés técnico corto para grep/inspector; prosa en español (consistencia con el resto de `docs/`).
+- Nombres de bloques (`name: 'backend'`, `name: 'frontend-react'`) en inglés técnico corto para grep/inspector; prosa en
+  español (consistencia con el resto de `docs/`).
 
 ### 4.7 Mantenimiento y debug
 
@@ -651,7 +733,8 @@ Convenio ya adoptado en `eslint.config.js` y recomendable para todo el equipo:
 
 ## 5. Tabla comparativa: `.eslintrc` (legacy) vs `eslint.config.js` (flat)
 
-Referencia: [Configuration Migration Guide](https://eslint.org/docs/latest/use/configure/migration-guide). Flat config es el formato **por defecto desde ESLint v9.0.0**; `.eslintrc` queda deprecado.
+Referencia: [Configuration Migration Guide](https://eslint.org/docs/latest/use/configure/migration-guide). Flat config
+es el formato **por defecto desde ESLint v9.0.0**; `.eslintrc` queda deprecado.
 
 | Aspecto                      | `.eslintrc.*` (legacy)                                       | `eslint.config.js` (flat)                                                                  | Nota                                                 |
 | ---------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
@@ -723,6 +806,8 @@ Referencia: [Configuration Migration Guide](https://eslint.org/docs/latest/use/c
 ### Documentación interna relacionada
 
 - [docs/quality/code-style.md](../quality/code-style.md) — política de formato, lint-staged y línea de defensa CRLF.
-- [docs/learning/eslint-complexity-configuration.md](eslint-complexity-configuration.md) — umbrales de complejidad por capa, `max-lines-per-function` sin patrón de exención interno, y wiring e2e lint.
-- [docs/quality/testing-architecture.md](../quality/testing-architecture.md) — arquitectura de tests (Vitest/Playwright) que motivan los globals de test.
+- [docs/learning/eslint-complexity-configuration.md](eslint-complexity-configuration.md) — umbrales de complejidad por
+  capa, `max-lines-per-function` sin patrón de exención interno, y wiring e2e lint.
+- [docs/quality/testing-architecture.md](../quality/testing-architecture.md) — arquitectura de tests (Vitest/Playwright)
+  que motivan los globals de test.
 - `.github/workflows/ci.yml` — jobs `client-lint`, `server-lint`, `e2e-lint`, `*-complexity`.

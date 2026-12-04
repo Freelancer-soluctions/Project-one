@@ -4,11 +4,16 @@
 > **Artefacto:** Plan de rollback (reversión de código, BD y feature flag)
 > **Nivel de adopción:** Core (Nivel 1 — Mínimo viable)
 >
-> **¿Qué es?** Documento que define cómo revertir un despliegue: código, migración de BD (expand/contract) y feature flag. Se produce en Diseño técnico, se prueba en staging y se ejecuta en Entrega si falla el release.
+> **¿Qué es?** Documento que define cómo revertir un despliegue: código, migración de BD (expand/contract) y feature
+> flag. Se produce en Diseño técnico, se prueba en staging y se ejecuta en Entrega si falla el release.
 >
-> **No confundir con:** plan de migración (expand/contract — cómo avanzar), plan de despliegue (release plan — cómo desplegar), runbook (operación post-deploy). El rollback es la reversión; la migración es el avance; el release plan es el despliegue; el runbook es la operación.
+> **No confundir con:** plan de migración (expand/contract — cómo avanzar), plan de despliegue (release plan — cómo
+> desplegar), runbook (operación post-deploy). El rollback es la reversión; la migración es el avance; el release plan
+> es el despliegue; el runbook es la operación.
 >
-> **Fuentes:** Prisma Data Guide — Expand and Contract Pattern [1], Google SRE — Canarying Releases [2], LaunchDarkly — Release Management [3], Atlassian — Rollback Planning [4], Martin Fowler — Blue-Green Deployment [5], AWS — Deployment Strategies [6], Google SRE Book — Postmortem Culture [7], Atlassian — How to run a blameless postmortem [8].
+> **Fuentes:** Prisma Data Guide — Expand and Contract Pattern [1], Google SRE — Canarying Releases [2], LaunchDarkly —
+> Release Management [3], Atlassian — Rollback Planning [4], Martin Fowler — Blue-Green Deployment [5], AWS — Deployment
+> Strategies [6], Google SRE Book — Postmortem Culture [7], Atlassian — How to run a blameless postmortem [8].
 >
 > ---
 >
@@ -59,7 +64,8 @@
 | **Migrate** (código soporta ambas formas, backfill en progreso) | ✅ Sí — revertir código a versión anterior (soporta forma antigua); no eliminar columnas nuevas hasta contract | Revertir código; mantener columnas nuevas (nullable)                 |
 | **Contract** (estructura antigua eliminada)                     | ❌ No — el rollback ya no depende de la estructura antigua                                                     | **No ejecutar contract hasta validar en producción por ≥ 2 semanas** |
 
-- **Regla de oro:** no ejecutar el paso Contract hasta que todas las instancias usen la nueva estructura y el rollback ya no dependa de la antigua.
+- **Regla de oro:** no ejecutar el paso Contract hasta que todas las instancias usen la nueva estructura y el rollback
+  ya no dependa de la antigua.
 - **Pasos:**
   1. Verificar en qué paso está la migración (expand/migrate/contract).
   2. Si está en expand o migrate: revertir código + revertir migración (si aplica).
@@ -106,7 +112,8 @@
 ### Escenario C: Fallo en producción (post-deploy, feature flag activado al 100%)
 
 - **Acción:** desactivar feature flag + revertir código si es necesario.
-- **Pasos:** desactivar flag → revertir código (si el flag no cubre todo) → revertir migración BD (si aplica) → verificar flujo legacy → investigar → corregir.
+- **Pasos:** desactivar flag → revertir código (si el flag no cubre todo) → revertir migración BD (si aplica) →
+  verificar flujo legacy → investigar → corregir.
 - **Tiempo:** <n> minutos (desactivar flag) + <n> horas (corrección + re-deploy).
 
 ### Escenario D: Fallo en producción (migración BD en paso contract)
@@ -169,16 +176,19 @@ Antes del release, ensayar el plan de rollback en staging:
 
 ## Referencias
 
-- [1] Prisma Data Guide — Using the expand and contract pattern for schema changes: https://www.prisma.io/dataguide/types/relational/expand-and-contract-pattern
-- [2] Google SRE Workbook — Canarying Releases: https://sre.google/workbook/canarying-releases
-- [3] LaunchDarkly — Release Management: A Guide on Best Practices & Processes: https://launchdarkly.com/blog/release-management-guide
-- [4] Atlassian — Rollback Planning: https://www.atlassian.com/continuous-delivery/deployment/rollback
-- [5] Martin Fowler — Blue-Green Deployment: https://martinfowler.com/bliki/BlueGreenDeployment.html
-- [6] AWS — Deployment Strategies: https://docs.aws.amazon.com/whitepapers/latest/introduction-devops-aws/deployment-strategies.html
-- [7] Google SRE Book — Postmortem Culture: https://sre.google/sre-book/postmortem-culture
-- [8] Atlassian — How to run a blameless postmortem: https://www.atlassian.com/incident-management/postmortem/blameless
+- [1] Prisma Data Guide — Using the expand and contract pattern for schema changes: <https://www.prisma.io/dataguide/types/relational/expand-and-contract-pattern>
+- [2] Google SRE Workbook — Canarying Releases: <https://sre.google/workbook/canarying-releases>
+- [3] LaunchDarkly — Release Management: A Guide on Best Practices & Processes: <https://launchdarkly.com/blog/release-management-guide>
+- [4] Atlassian — Rollback Planning: <https://www.atlassian.com/continuous-delivery/deployment/rollback>
+- [5] Martin Fowler — Blue-Green Deployment: <https://martinfowler.com/bliki/BlueGreenDeployment.html>
+- [6] AWS — Deployment Strategies: <https://docs.aws.amazon.com/whitepapers/latest/introduction-devops-aws/deployment-strategies.html>
+- [7] Google SRE Book — Postmortem Culture: <https://sre.google/sre-book/postmortem-culture>
+- [8] Atlassian — How to run a blameless postmortem: <https://www.atlassian.com/incident-management/postmortem/blameless>
 
-> **Nota:** Las referencias [2], [5], [6], [7] y [8] se incluyen para contexto de estrategias de release (canary, blue-green, deployment strategies) y gestión de incidentes (post-mortem), que complementan el plan de rollback aunque no tengan sección dedicada en este template. Para canary/blue-green, ver docs/De-stakeholder-a-produccion-flujo-completo-de una-feature.md (Etapa 7).
+> **Nota:** Las referencias [2], [5], [6], [7] y [8] se incluyen para contexto de estrategias de release (canary,
+> blue-green, deployment strategies) y gestión de incidentes (post-mortem), que complementan el plan de rollback aunque
+> no tengan sección dedicada en este template. Para canary/blue-green, ver
+> docs/De-stakeholder-a-produccion-flujo-completo-de una-feature.md (Etapa 7).
 
 ---
 

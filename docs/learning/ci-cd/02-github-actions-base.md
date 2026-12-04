@@ -4,8 +4,9 @@
 > arrastran nombres de un `ci.yml` anterior (p. ej. `Unit Tests - Client`; hoy `Tests: Unit - Client` — ver
 > `docs/CONTEXT-CICD.md` §3.3.1). Se conservan sin editar a propósito: el objetivo de la guía son los conceptos
 > (`runs-on`, `needs`, `if`, permisos, matriz), no la nomenclatura vigente.
-
-> **Guía 02 de 5 del nivel Fundamentos** | Prerequisitos: [`00-que-es-cicd.md`](00-que-es-cicd.md) + [`01-git-y-yaml.md`](01-git-y-yaml.md) completadas | Siguiente: [`03-secrets-variables.md`](03-secrets-variables.md)
+>
+> **Guía 02 de 5 del nivel Fundamentos** | Prerequisitos: [`00-que-es-cicd.md`](00-que-es-cicd.md) +
+> [`01-git-y-yaml.md`](01-git-y-yaml.md) completadas | Siguiente: [`03-secrets-variables.md`](03-secrets-variables.md)
 
 ---
 
@@ -14,22 +15,29 @@
 Al terminar esta guía, serás capaz de:
 
 - ✅ **Explicar la anatomía completa** de un workflow: `workflow` → `jobs` → `steps` y su jerarquía con diagrama
-- ✅ **Identificar y configurar los 4 triggers principales**: `push`, `pull_request`, `workflow_dispatch`, `cron` con ejemplos reales del proyecto
+- ✅ **Identificar y configurar los 4 triggers principales**: `push`, `pull_request`, `workflow_dispatch`, `cron` con
+  ejemplos reales del proyecto
 - ✅ **Diferenciar runners**: `ubuntu-latest` (GitHub-hosted) vs self-hosted y decidir cuándo usar cada uno
-- ✅ **Dominar la sintaxis de expresiones** `${{ }}` y los **5 contextos principales**: `github`, `secrets`, `vars`, `env`, `needs`
+- ✅ **Dominar la sintaxis de expresiones** `${{ }}` y los **5 contextos principales**: `github`, `secrets`, `vars`,
+  `env`, `needs`
 - ✅ **Distinguir outputs de job vs step** y pasar datos entre jobs usando `needs.<job_id>.outputs.<name>`
-- ✅ **Leer y explicar línea por línea** el workflow real `ci.yml` del proyecto (jobs: `changes` → `quality`/`tests`/`build`, `concurrency`, `permissions`)
+- ✅ **Leer y explicar línea por línea** el workflow real `ci.yml` del proyecto (jobs: `changes` →
+  `quality`/`tests`/`build`, `concurrency`, `permissions`)
 - ✅ **Conectar** cada concepto abstracto con su implementación concreta en los 9 workflows del repo
 
 ---
 
 ## 📋 Prerequisitos
 
-1. ✅ **Guía 00 completada** — Entiendes qué es CI/CD, pipeline stages, shifting left, métricas DORA, y conoces el inventario de 9 workflows del proyecto
-2. ✅ **Guía 01 completada** — Dominas flujo de ramas Git, Pull Requests, Conventional Commits, Husky + commitlint, y **sintaxis YAML completa** (escalares, listas, mapas, multilínea, anclas)
-3. ✅ **Conceptos Git claros** — Sabes qué es un commit, branch, PR, merge, push; entiendes que los workflows se disparan por eventos Git
+1. ✅ **Guía 00 completada** — Entiendes qué es CI/CD, pipeline stages, shifting left, métricas DORA, y conoces el
+   inventario de 9 workflows del proyecto
+2. ✅ **Guía 01 completada** — Dominas flujo de ramas Git, Pull Requests, Conventional Commits, Husky + commitlint, y
+   **sintaxis YAML completa** (escalares, listas, mapas, multilínea, anclas)
+3. ✅ **Conceptos Git claros** — Sabes qué es un commit, branch, PR, merge, push; entiendes que los workflows se disparan
+   por eventos Git
 
-> **Si no completaste las guías 00 y 01:** Vuelve a [`00-que-es-cicd.md`](00-que-es-cicd.md) y [`01-git-y-yaml.md`](01-git-y-yaml.md) — los conceptos de pipeline, YAML, y eventos Git se dan por sentados aquí.
+> **Si no completaste las guías 00 y 01:** Vuelve a [`00-que-es-cicd.md`](00-que-es-cicd.md) y
+> [`01-git-y-yaml.md`](01-git-y-yaml.md) — los conceptos de pipeline, YAML, y eventos Git se dan por sentados aquí.
 
 ---
 
@@ -37,13 +45,16 @@ Al terminar esta guía, serás capaz de:
 
 ### 1.1 ¿Qué es un Workflow?
 
-Un **workflow** es un **proceso automatizado configurable** que se ejecuta en la nube de GitHub (o en tus propios servidores) en respuesta a **eventos** (triggers). Piensa en él como una **receta de cocina ejecutable**: defines ingredientes (inputs), pasos (steps), utensilios (runners), y el resultado final (artefactos, deploy, reportes).
+Un **workflow** es un **proceso automatizado configurable** que se ejecuta en la nube de GitHub (o en tus propios
+servidores) en respuesta a **eventos** (triggers). Piensa en él como una **receta de cocina ejecutable**: defines
+ingredientes (inputs), pasos (steps), utensilios (runners), y el resultado final (artefactos, deploy, reportes).
 
-> **Analogía**: Si CI/CD es la "línea de montaje", el **workflow** es el **manual de operaciones** de esa línea. Cada archivo `.yml` en `.github/workflows/` = **un manual independiente**.
+> **Analogía**: Si CI/CD es la "línea de montaje", el **workflow** es el **manual de operaciones** de esa línea. Cada
+> archivo `.yml` en `.github/workflows/` = **un manual independiente**.
 
 ### 1.2 Jerarquía: Workflow → Job → Step
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │  WORKFLOW (archivo .yml completo)                               │
 │  ├── name: "CI"                                                 │
@@ -180,7 +191,8 @@ on:
     branches: [main]
 ```
 
-> **Qué hace**: Al hacer `git push origin main`, se disparan **ambos workflows** en paralelo. `deploy.yml` construye y despliega; `release.yml` gestiona versionado con Changesets.
+> **Qué hace**: Al hacer `git push origin main`, se disparan **ambos workflows** en paralelo. `deploy.yml` construye y
+> despliega; `release.yml` gestiona versionado con Changesets.
 
 #### B. `pull_request` — `ci.yml`, `security.yml`, `preview.yml`
 
@@ -219,7 +231,9 @@ on:
 
 #### C. `workflow_dispatch` — `deploy.yml`, `preview.yml`, `security.yml`, `scheduled-security.yml`
 
-> 🗑️ **`ci-enterprise.yml` ya no existe** en el repo (tampoco en el registro de GitHub Actions; ver `docs/CONTEXT-CICD.md` §5.9). Los snippets de esa sección se conservan **como material didáctico** de `workflow_dispatch` + `workflow_call`: no los copies como si el fichero estuviera ahí.
+> 🗑️ **`ci-enterprise.yml` ya no existe** en el repo (tampoco en el registro de GitHub Actions; ver
+> `docs/CONTEXT-CICD.md` §5.9). Los snippets de esa sección se conservan **como material didáctico** de
+> `workflow_dispatch` + `workflow_call`: no los copies como si el fichero estuviera ahí.
 
 ```yaml
 # Source: ../../../.github/workflows/deploy.yml (líneas 11-14)
@@ -307,7 +321,8 @@ jobs:
       run-server: ${{ needs.changes.outputs.backend }}
 ```
 
-> **Concepto**: `workflow_call` permite que **otro workflow invoque a este** como "sub-workflow" (reusable workflow). `ci.yml` llama a `quality.yml` pasando inputs dinámicos según qué código cambió.
+> **Concepto**: `workflow_call` permite que **otro workflow invoque a este** como "sub-workflow" (reusable workflow).
+> `ci.yml` llama a `quality.yml` pasando inputs dinámicos según qué código cambió.
 
 ---
 
@@ -329,7 +344,8 @@ runs-on: ubuntu-latest
 | `macos-latest`            | macOS 13/14         | 3 vCPU, 14 GB RAM           | Builds iOS/macOS, firma de apps                                        |
 | `ubuntu-latest` **arm64** | Ubuntu ARM64        | 2 vCPU, 7 GB RAM            | Builds multi-arch (Docker buildx)                                      |
 
-> **En este proyecto**: **Todos los jobs usan `ubuntu-latest`**. No hay runners Windows/macOS ni ARM64 en los 9 workflows actuales.
+> **En este proyecto**: **Todos los jobs usan `ubuntu-latest`**. No hay runners Windows/macOS ni ARM64 en los 9
+> workflows actuales.
 
 ### 3.2 Self-Hosted Runners (Cuando GitHub-Hosted No Basta)
 
@@ -345,7 +361,8 @@ runs-on: [self-hosted, linux, x64, mi-label-custom]
 | **Compliance / Seguridad**   | Datos no salen de tu infra, auditoría completa           | Sectores regulados (banca, salud, gov)            |
 | **Costos a escala**          | Miles de minutos/día → runner propio más barato          | Equipos grandes con CI constante                  |
 
-> **Trade-off**: Self-hosted = **tú mantienes** (SO, updates, escalado, seguridad, networking). GitHub-hosted = **gratis para públicos, 4000 min/mes privados, cero mantenimiento**.
+> **Trade-off**: Self-hosted = **tú mantienes** (SO, updates, escalado, seguridad, networking). GitHub-hosted = **gratis
+> para públicos, 4000 min/mes privados, cero mantenimiento**.
 
 ### 3.3 Runner Groups y Labels (Organización)
 
@@ -361,7 +378,8 @@ runs-on: [self-hosted, linux, x64, gpu, team-backend]
 
 ## 4. Teoría: Expresiones `${{ }}` y Contextos — El Cerebro Dinámico
 
-Las **expresiones** `${{ ... }}` se evalúan **en runtime** (cuando el workflow corre). Permiten lógica dinámica: condicionales, interpolación, acceso a datos del evento, secrets, variables, outputs previos.
+Las **expresiones** `${{ ... }}` se evalúan **en runtime** (cuando el workflow corre). Permiten lógica dinámica:
+condicionales, interpolación, acceso a datos del evento, secrets, variables, outputs previos.
 
 ### 4.1 Sintaxis Básica
 
@@ -378,7 +396,8 @@ env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
 ```
 
-> **Regla de oro**: **Siempre** usa `${{ }}` en claves `if:`, `env:`, `with:`, `run:` (cuando interpolas). En `run:` sin interpolación, no es obligatorio pero recomendado para claridad.
+> **Regla de oro**: **Siempre** usa `${{ }}` en claves `if:`, `env:`, `with:`, `run:` (cuando interpolas). En `run:` sin
+> interpolación, no es obligatorio pero recomendado para claridad.
 
 ### 4.2 Los 5 Contextos Principales (Tabla Comparativa)
 
@@ -456,7 +475,8 @@ secrets:
 | **En `deploy.yml`**     | `STAGING_*_SECRET_ARN`, `PROD_*_SECRET_ARN`                  | `AWS_ROLE_ARN`, `AWS_REGION`, `AWS_ACCOUNT_ID`                         |
 | **Gating condicional**  | `if: ${{ secrets.MY_SECRET != '' }}`                         | `if: ${{ vars.AWS_ROLE_ARN != '' }}`                                   |
 
-> **Regla de seguridad**: **NUNCA** pongas datos sensibles en `vars`. **SIEMPRE** usa `secrets` para credenciales, tokens, claves, connection strings. `vars` = configuración no sensible.
+> **Regla de seguridad**: **NUNCA** pongas datos sensibles en `vars`. **SIEMPRE** usa `secrets` para credenciales,
+> tokens, claves, connection strings. `vars` = configuración no sensible.
 
 ### 4.5 Contexto `needs` — Pasar Datos Entre Jobs
 
@@ -532,7 +552,8 @@ steps:
           - '.github/workflows/**'
 ```
 
-> **Cómo funciona**: La action `dorny/paths-filter@v4` internamente hace `echo "client=true" >> $GITHUB_OUTPUT`. El workflow expone `steps.filter.outputs.client` = `"true"` o `"false"`.
+> **Cómo funciona**: La action `dorny/paths-filter@v4` internamente hace `echo "client=true" >> $GITHUB_OUTPUT`. El
+> workflow expone `steps.filter.outputs.client` = `"true"` o `"false"`.
 
 ### 5.2 Output de Job (Hacia Jobs Downstream)
 
@@ -619,13 +640,15 @@ flowchart LR
     CHANGES --> DOWNSTREAM
 ```
 
-> **Por qué es potente**: **Solo ejecutas lo necesario**. Si el PR solo toca `apps/client/`, `test-unit-server`, `test-integration`, `e2e` se **saltan** (`if:` evalúa `false`). Ahorra minutos de CI y dinero.
+> **Por qué es potente**: **Solo ejecutas lo necesario**. Si el PR solo toca `apps/client/`, `test-unit-server`,
+> `test-integration`, `e2e` se **saltan** (`if:` evalúa `false`). Ahorra minutos de CI y dinero.
 
 ---
 
 ## 6. Implementación en el Proyecto: Desglose Línea por Línea de `ci.yml`
 
-Ahora diseccionamos **el workflow principal del proyecto** (`ci.yml`) completo, conectando cada línea con los conceptos aprendidos.
+Ahora diseccionamos **el workflow principal del proyecto** (`ci.yml`) completo, conectando cada línea con los conceptos
+aprendidos.
 
 > **Archivo fuente**: `../../../.github/workflows/ci.yml` (309 líneas totales)
 
@@ -655,7 +678,8 @@ concurrency:
 | 6-9   | `on: pull_request: branches: [main]` | Trigger: **solo PRs hacia `main`**. No `push` → evita doble run al mergear                                        |
 | 11-13 | `concurrency`                        | **Grupo único por PR number**. `cancel-in-progress: true` = cancela run anterior del mismo PR al hacer push nuevo |
 
-> **Por qué `pull_request` y no `push`**: En `push` a `main` (tras merge), `deploy.yml` y `release.yml` toman el control. `ci.yml` valida **antes** de mergear.
+> **Por qué `pull_request` y no `push`**: En `push` a `main` (tras merge), `deploy.yml` y `release.yml` toman el
+> control. `ci.yml` valida **antes** de mergear.
 
 ### 6.2 Job `changes`: Path Filtering (El Cerebro del Routing)
 
@@ -690,15 +714,15 @@ jobs:
               - '.github/workflows/**'
 ```
 
-| Sección                  | Explicación                                                                 |
-| ------------------------ | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `runs-on: ubuntu-latest` | Runner GitHub-hosted Linux                                                  |
-| `outputs:`               | **4 outputs** que jobs downstream leerán via `needs.changes.outputs.<name>` |
-| `timeout-minutes: 5`     | Límite de seguridad (job simple, no debe tardar >5 min)                     |
-| `actions/checkout@v5`    | Clona el repo (necesario para `paths-filter` analizar diff)                 |
-| `dorny/paths-filter@v4`  | Action que evalúa **qué paths cambiaron** en el PR (base→head)              |
-| `id: filter`             | **ID obligatorio** para referenciar `steps.filter.outputs.*`                |
-| `filters:` (multilínea ` | `)                                                                          | Mapa YAML: clave = output name, valor = lista de glob patterns |
+| Sección                      | Explicación                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `runs-on: ubuntu-latest`     | Runner GitHub-hosted Linux                                                  |
+| `outputs:`                   | **4 outputs** que jobs downstream leerán via `needs.changes.outputs.<name>` |
+| `timeout-minutes: 5`         | Límite de seguridad (job simple, no debe tardar >5 min)                     |
+| `actions/checkout@v5`        | Clona el repo (necesario para `paths-filter` analizar diff)                 |
+| `dorny/paths-filter@v4`      | Action que evalúa **qué paths cambiaron** en el PR (base→head)              |
+| `id: filter`                 | **ID obligatorio** para referenciar `steps.filter.outputs.*`                |
+| `filters:` (multilínea `\|`) | Mapa YAML: clave = output name, valor = lista de glob patterns              |
 
 > **Outputs posibles**: `"true"` o `"false"` (strings, no booleanos). Por eso en `if:` se compara `== 'true'`.
 
@@ -767,7 +791,8 @@ test-unit-client:
 | `setup-monorepo` (composite action)         | Instala deps, cachea, configura Node              | DRY: usado en 8+ jobs             |
 | `dorny/test-reporter@v3`                    | Publica JUnit en GitHub Checks UI                 | Visibilidad inmediata en PR       |
 
-> **Jobs de test en `ci.yml`**: `test-unit-client`, `test-unit-server`, `test-integration`, `test-smoke`, `e2e` — **todos** usan el mismo patrón `needs: changes` + `if:` condicional.
+> **Jobs de test en `ci.yml`**: `test-unit-client`, `test-unit-server`, `test-integration`, `test-smoke`, `e2e` —
+> **todos** usan el mismo patrón `needs: changes` + `if:` condicional.
 
 ### 6.5 Job `test-integration` y `test-smoke`: Service Containers (PostgreSQL)
 
@@ -832,7 +857,8 @@ test-integration:
 | `working-directory: apps/server` | Cambia directorio de trabajo para comandos Prisma/npm                                        |
 | `DATABASE_URL` env               | Apunta al service container `localhost:5432` (no host real)                                  |
 
-> **`test-smoke`** (líneas 157-205) es **idéntico** pero corre `npm run test:smoke:ci` (tests de humo rápidos vs integración completa).
+> **`test-smoke`** (líneas 157-205) es **idéntico** pero corre `npm run test:smoke:ci` (tests de humo rápidos vs
+> integración completa).
 
 ### 6.6 Job `build`: Always Runs (Incluso Si Tests Fallan)
 
@@ -862,7 +888,8 @@ build:
 | Sin `permissions:`                | Hereda `permissions: contents: read` del workflow root (suficiente para build)       |
 | `npm run build --ws --if-present` | Build de **todos los workspaces** (client + server) que tengan script `build`        |
 
-> **Por qué `always()`**: Queremos el artefacto de build (para debug, análisis de bundle size, etc.) aunque tests fallen. El build **no bloquea** el PR (no hay `checks: write` ni reporte).
+> **Por qué `always()`**: Queremos el artefacto de build (para debug, análisis de bundle size, etc.) aunque tests
+> fallen. El build **no bloquea** el PR (no hay `checks: write` ni reporte).
 
 ### 6.7 Job `e2e`: Playwright con Cache de Browsers
 
@@ -968,7 +995,8 @@ zombie-workflow-guard:
         echo "✅ All zombie workflows confirmed absent"
 ```
 
-> **Propósito**: **Previene regressions** — asegura que workflows eliminados en limpieza (agosto 2026) no reaparezcan por error (ej. merge conflict mal resuelto). Corre **sin `needs`** → en paralelo con todo, rápido (2 min).
+> **Propósito**: **Previene regressions** — asegura que workflows eliminados en limpieza (agosto 2026) no reaparezcan
+> por error (ej. merge conflict mal resuelto). Corre **sin `needs`** → en paralelo con todo, rápido (2 min).
 
 ---
 
@@ -976,7 +1004,10 @@ zombie-workflow-guard:
 
 ### 7.1 `ci-enterprise.yml` — 8 Jobs, `workflow_dispatch` + `workflow_call`
 
-> 🗑️ **Workflow retirado.** El archivo no existe hoy en `.github/workflows/` ni en el registro de GitHub Actions (ver `docs/CONTEXT-CICD.md` §5.9). Este apartado se mantiene porque el YAML es un buen espécimen para leer triggers, `needs` y permisos, y porque documenta los anti-patrones que **no** hay que replicar (paths `frontend/`/`backend/`, versión drift). Léelo como referencia histórica, no como estado del repo.
+> 🗑️ **Workflow retirado.** El archivo no existe hoy en `.github/workflows/` ni en el registro de GitHub Actions (ver
+> `docs/CONTEXT-CICD.md` §5.9). Este apartado se mantiene porque el YAML es un buen espécimen para leer triggers,
+> `needs` y permisos, y porque documenta los anti-patrones que **no** hay que replicar (paths `frontend/`/`backend/`,
+> versión drift). Léelo como referencia histórica, no como estado del repo.
 
 ```yaml
 # Source (histórico, workflow retirado): ci-enterprise.yml (líneas 1-15, 16-35)
@@ -1060,7 +1091,9 @@ jobs:
   notify-failure: # needs: gitleaks-full-scan, if: failure(), crea GitHub Issue
 ```
 
-> **Diferencia clave vs `security.yml`**: `gitleaks-full-scan` usa `--log-opts="--all"` (historial **completo** del repo) vs `security.yml` usa diff del PR (`base.sha..head.sha`). El cron corre **semanal** para detectar secretos en historial viejo.
+> **Diferencia clave vs `security.yml`**: `gitleaks-full-scan` usa `--log-opts="--all"` (historial **completo** del
+> repo) vs `security.yml` usa diff del PR (`base.sha..head.sha`). El cron corre **semanal** para detectar secretos en
+> historial viejo.
 
 ### 7.4 `preview.yml` — Concurrencia Dinámica por PR Number
 
@@ -1071,7 +1104,9 @@ concurrency:
   cancel-in-progress: true
 ```
 
-> **Expresión avanzada**: `github.event_name == 'pull_request' ? format('preview-{0}', github.event.pull_request.number) : 'preview-manual'`. Permite **un entorno preview por PR** + runs manuales separados.
+> **Expresión avanzada**:
+> `github.event_name == 'pull_request' ? format('preview-{0}', github.event.pull_request.number) : 'preview-manual'`.
+> Permite **un entorno preview por PR** + runs manuales separados.
 
 ### 7.5 `deploy.yml` — Gating con `vars.AWS_ROLE_ARN`, Environments, Job-Level Concurrency
 
@@ -1126,7 +1161,8 @@ jobs:
           commit-message: 'chore: version packages'
 ```
 
-> **Detalles**: `contents: write` = necesario para crear tags, releases, commitear version bump. `cancel-in-progress: false` = no cancelar release en curso. PR title real: **"chore: version packages"**.
+> **Detalles**: `contents: write` = necesario para crear tags, releases, commitear version bump.
+> `cancel-in-progress: false` = no cancelar release en curso. PR title real: **"chore: version packages"**.
 
 ---
 
@@ -1158,15 +1194,20 @@ jobs:
 
 ## 9. Siguiente Guía
 
-▶️ ** [`03-secrets-variables.md`](03-secrets-variables.md) ** — Profundizaremos en **Secrets vs Variables de GitHub**, **Environments** (staging/production), **Principio de Mínimo Privilegio**, y el **uso real en el proyecto**: gating con `vars.AWS_ROLE_ARN`, secrets `STAGING_*`/`PROD_*` para ECS task definitions, y referencias a [`workflows-mantenimiento-guia.md`](workflows-mantenimiento-guia.md) para anti-patterns y casos resueltos.
+▶️ **[`03-secrets-variables.md`](03-secrets-variables.md)** — Profundizaremos en **Secrets vs Variables de GitHub**,
+**Environments** (staging/production), **Principio de Mínimo Privilegio**, y el **uso real en el proyecto**: gating con
+`vars.AWS_ROLE_ARN`, secrets `STAGING_*`/`PROD_*` para ECS task definitions, y referencias a
+[`workflows-mantenimiento-guia.md`](workflows-mantenimiento-guia.md) para anti-patterns y casos resueltos.
 
-> 💡 **Por qué este orden**: Entender expresiones y contextos (`github`, `secrets`, `vars`, `needs`) **antes** de ver cómo se configuran y protegen los secrets/variables en GitHub UI y se consumen en workflows.
+> 💡 **Por qué este orden**: Entender expresiones y contextos (`github`, `secrets`, `vars`, `needs`) **antes** de ver
+> cómo se configuran y protegen los secrets/variables en GitHub UI y se consumen en workflows.
 
 ---
 
 ## 🔙 Guía Anterior
 
-> **[01-git-y-yaml.md](./01-git-y-yaml.md)** — Flujo de ramas Git, Pull Requests, Conventional Commits (Husky + commitlint real), sintaxis YAML completa (escalares, listas, mapas, multilínea, anclas).
+> **[01-git-y-yaml.md](./01-git-y-yaml.md)** — Flujo de ramas Git, Pull Requests, Conventional Commits (Husky +
+> commitlint real), sintaxis YAML completa (escalares, listas, mapas, multilínea, anclas).
 
 ## 🏠 Volver al Índice
 

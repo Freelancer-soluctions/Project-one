@@ -4,11 +4,17 @@
 > **Artefacto:** Reglas de negocio (RN-xxx)
 > **Nivel de adopción:** Core (Nivel 1 — Mínimo viable)
 >
-> **¿Qué es?** Una directiva específica, practicable y verificable, bajo control del negocio, que sirve como criterio para guidar el comportamiento, formar juicios o tomar decisiones (BABOK v3, glosario). Existe antes del proyecto y sobrevive a cambios de sistema. La regla es el "qué del negocio"; el requisito es el "cómo la enforcea el sistema".
+> **¿Qué es?** Una directiva específica, practicable y verificable, bajo control del negocio, que sirve como criterio
+> para guidar el comportamiento, formar juicios o tomar decisiones (BABOK v3, glosario). Existe antes del proyecto y
+> sobrevive a cambios de sistema. La regla es el "qué del negocio"; el requisito es el "cómo la enforcea el sistema".
 >
-> **No confundir con:** requisito funcional (RF-xxx — cómo el sistema implementa la regla), historia de usuario (US-xxx — valor para el usuario), lógica de UI/API (cómo se presenta al usuario). La regla es la ley del negocio; el requisito es la implementación.
+> **No confundir con:** requisito funcional (RF-xxx — cómo el sistema implementa la regla), historia de usuario (US-xxx
+> — valor para el usuario), lógica de UI/API (cómo se presenta al usuario). La regla es la ley del negocio; el requisito
+> es la implementación.
 >
-> **Fuentes:** Eclipse SW360 BR Template [1], IIBA BABOK Glossary [2], NashTech Business Rules Analysis [3], IREB CPRE Foundation Handbook [4], IREB CPRE Requirements Management Handbook [5], jam01 SRS Template (IEEE 830/29148) [6], BABOK Guide v3 [7].
+> **Fuentes:** Eclipse SW360 BR Template [1], IIBA BABOK Glossary [2], NashTech Business Rules Analysis [3], IREB CPRE
+> Foundation Handbook [4], IREB CPRE Requirements Management Handbook [5], jam01 SRS Template (IEEE 830/29148) [6],
+> BABOK Guide v3 [7].
 >
 > ---
 >
@@ -19,7 +25,8 @@
 > 3. El ID sigue el esquema `RN-<DOMINIO>-<NNN>` (dominio = módulo o área de negocio, NNN = secuencial).
 > 4. Completa todas las secciones. Si una no aplica, escríbelo explícitamente ("N/A — justificación").
 > 5. Redacta en presente, voz activa, sin ambigüedad (BABOK: específica, practicable, verificable).
-> 6. Persiste en `/docs/business-rules/` o `/docs/rules/`. Referénciala desde el change OpenSpec (`proposal.md` → "Stakeholders / validación") y desde la RTM.
+> 6. Persiste en `/docs/business-rules/` o `/docs/rules/`. Referénciala desde el change OpenSpec (`proposal.md` →
+>    "Stakeholders / validación") y desde la RTM.
 >
 > ---
 >
@@ -163,14 +170,14 @@ Feature: <nombre de la capacidad afectada>
 
 ## Referencias
 
-- [1] Eclipse SW360 — Business Rule Specification Template (SBVR/SBE, ISO/IEC/IEEE 29148): https://eclipse.dev/sw360/docs/businessrules/br-template
-- [2] IIBA — BABOK Guide Glossary (definición de business rule, behavioural/definitional): https://www.iiba.org/career-resources/a-business-analysis-professionals-foundation-for-success/babok/glossary
-- [3] NashTech — Business Rules Analysis: Practical Guide for Business Analysts (BABOK v3): https://blog.nashtechglobal.com/business-rules-analysis-practical-guide-for-business-analysts
-- [4] IREB — CPRE Foundation Level Handbook (templates, IEEE 29148 phrase templates): https://cockpit-v1.ireb.org/media/pages/downloads/cpre-foundation-level-handbook/0528b23807-1784882677/cpre_foundationlevel_handbook_en_v1.3.2.pdf
-- [5] IREB — CPRE Requirements Management Handbook (business rules en modelo de información de requisitos): https://cockpit-v1.ireb.org/media/pages/downloads/cpre-requirements-management-handbook/72c364dea0-1733311674/ireb-cpre-handbook-for-requirements-management-en-v2.1.pdf
-- [6] jam01/SRS-Template (markdown SRS basado en IEEE 830 / ISO/IEC/IEEE 29148): https://github.com/jam01/SRS-Template
-- [7] IIBA — BABOK Guide v3 (Business Rules Analysis): https://www.iiba.org/business-analysis-body-of-knowledge-babok/
-- [8] IEEE/ISO/IEC 29148-2018: https://standards.ieee.org/ieee/29148/6937/
+- [1] Eclipse SW360 — Business Rule Specification Template (SBVR/SBE, ISO/IEC/IEEE 29148): <https://eclipse.dev/sw360/docs/businessrules/br-template>
+- [2] IIBA — BABOK Guide Glossary (definición de business rule, behavioural/definitional): <https://www.iiba.org/career-resources/a-business-analysis-professionals-foundation-for-success/babok/glossary>
+- [3] NashTech — Business Rules Analysis: Practical Guide for Business Analysts (BABOK v3): <https://blog.nashtechglobal.com/business-rules-analysis-practical-guide-for-business-analysts>
+- [4] IREB — CPRE Foundation Level Handbook (templates, IEEE 29148 phrase templates): <https://cockpit-v1.ireb.org/media/pages/downloads/cpre-foundation-level-handbook/0528b23807-1784882677/cpre_foundationlevel_handbook_en_v1.3.2.pdf>
+- [5] IREB — CPRE Requirements Management Handbook (business rules en modelo de información de requisitos): <https://cockpit-v1.ireb.org/media/pages/downloads/cpre-requirements-management-handbook/72c364dea0-1733311674/ireb-cpre-handbook-for-requirements-management-en-v2.1.pdf>
+- [6] jam01/SRS-Template (markdown SRS basado en IEEE 830 / ISO/IEC/IEEE 29148): <https://github.com/jam01/SRS-Template>
+- [7] IIBA — BABOK Guide v3 (Business Rules Analysis): <https://www.iiba.org/business-analysis-body-of-knowledge-babok/>
+- [8] IEEE/ISO/IEC 29148-2018: <https://standards.ieee.org/ieee/29148/6937/>
 
 ---
 

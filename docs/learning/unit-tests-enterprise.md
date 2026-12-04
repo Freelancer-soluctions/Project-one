@@ -72,7 +72,8 @@ Política (§23.3 regla 5, línea de análisis 520):
 - Guard ejecutable: `scripts/ci/check-coverage.mjs <workspace>` lee los thresholds **del propio `vitest.config.js`**
   (single source of truth) y los compara contra `coverage-summary.json` (`total`). Exit 1 si baja. Usado por los jobs
   `client-coverage`/`server-coverage` (hoy `if: false`).
-- Targets por criticidad (no un global): CRÍTICO ≥80%, ALTO ≥60%, NORMAL best-effort (`docs/quality/testing-architecture.md` §16.1).
+- Targets por criticidad (no un global): CRÍTICO ≥80%, ALTO ≥60%, NORMAL best-effort
+  (`docs/quality/testing-architecture.md` §16.1).
   El global bajo es intencional.
 - Vitest 4 permite thresholds por glob (`coverage.thresholds['src/critical/**']`) y `perFile: true` — **no
   implementados**; hoy solo globales por workspace.
@@ -118,7 +119,7 @@ Política (§23.3 regla 5, línea de análisis 520):
   `dorny/test-reporter` y guard de cobertura informational). Es la superficie que detecta lo que el diff-scoped dejó
   fuera (orden, cache, deriva de dependencias).
 - Limitación documentada
-  (`docs/modules/requirements-engineering/adr/turborepo-evaluation.md`): `vitest --changed` es
+  (`docs/requirements-engineering/adr/turborepo-evaluation.md`): `vitest --changed` es
   **local y no persistente cross-machine** — en CI no hay cache de la memoria de tests entre
   runs (R5 del design: por eso el nocturno).
 - Excluidos por diseño de pre-push: E2E (Playwright) e integration con DB (requieren PostgreSQL) — pertenecen a CI.
@@ -398,7 +399,8 @@ cuando el contrato importa (`toHaveBeenCalledTimes(1)`). Tabla mental: Dummy/Stu
 - `docs/ci-cd/ci-cd-pipeline-empresarial.md` — §23.3 (diagrama STAGE 2 TESTING L2824-2832; reglas 16/18/20/21
   L284/L856/L858/L859; matriz TESTING L3409-3413; costos L3465; coverage tripwire L520), §23.6 Coverage Merge Gate
   (L3469-3494).
-- `docs/quality/testing-architecture.md` — §4 capas, §6 principios, §7.5 estrategia pre-commit/pre-push/CI, §8 híbrido, §9
+- `docs/quality/testing-architecture.md` — §4 capas, §6 principios, §7.5 estrategia pre-commit/pre-push/CI, §8 híbrido,
+  §9
   mocks/anti-patrones, §16 coverage targets, §18 cross-platform.
 - `docs/learning/quality-gates.md` — estado blocking/advisory por job y requisitos de activación.
 - `vitest.shared.js`, `apps/server/vitest.config.js`, `apps/client/vitest.config.js`, `scripts/ci/check-coverage.mjs`.
@@ -406,7 +408,7 @@ cuando el contrato importa (`toHaveBeenCalledTimes(1)`). Tabla mental: Dummy/Stu
   integration L1665, smoke L1717, e2e L1769, agregador L1946).
 - `.husky/pre-push`, `.husky/pre-commit`, `apps/{server,client}/package.json`.
 - `docs/learning/coverage-tripwire-floor-ratchet.md` — doc fully updated reference (CI + tier local + granularidad).
-- `docs/modules/requirements-engineering/adr/turborepo-evaluation.md` (límites de `--changed`
+- `docs/requirements-engineering/adr/turborepo-evaluation.md` (límites de `--changed`
   cross-machine), `docs/product/changelog.md` (migración del hook a scoped).
 
 **Externas (consultadas 2026-10-01):**

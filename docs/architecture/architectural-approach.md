@@ -2,9 +2,11 @@
 
 ## Purpose
 
-This document captures the architectural principles, design decisions, and best practice standards adopted across the project. It explains **why** we take certain approaches so that future decisions remain consistent.
+This document captures the architectural principles, design decisions, and best practice standards adopted across the
+project. It explains **why** we take certain approaches so that future decisions remain consistent.
 
-This is a living document — as new patterns are adopted or existing ones evolve, update this file to reflect the current architectural stance.
+This is a living document — as new patterns are adopted or existing ones evolve, update this file to reflect the current
+architectural stance.
 
 ---
 
@@ -12,7 +14,8 @@ This is a living document — as new patterns are adopted or existing ones evolv
 
 ### 1.1 Self-Contained Components
 
-Components that render data should declare their own data dependencies. Avoid prop-drilling data through intermediate components that never read it.
+Components that render data should declare their own data dependencies. Avoid prop-drilling data through intermediate
+components that never read it.
 
 **Why:** Reduces coupling, improves movability, eliminates dead props in intermediaries.
 
@@ -30,13 +33,16 @@ Components that render data should declare their own data dependencies. Avoid pr
 
 ### 1.2 RTK Query as the Unified Data Layer
 
-All server-state management uses RTK Query. No direct `axios` calls in components, no custom fetch wrappers, no hand-rolled caching.
+All server-state management uses RTK Query. No direct `axios` calls in components, no custom fetch wrappers, no
+hand-rolled caching.
 
-**Why:** RTK Query provides automatic deduplication, cache invalidation, loading state management, and request lifecycle handling. Custom solutions duplicate this work.
+**Why:** RTK Query provides automatic deduplication, cache invalidation, loading state management, and request lifecycle
+handling. Custom solutions duplicate this work.
 
 ### 1.3 Progressive Enhancement
 
-Adopt patterns as the need arises, not prematurely. Start with the simplest correct approach and add complexity only when the use case demands it.
+Adopt patterns as the need arises, not prematurely. Start with the simplest correct approach and add complexity only
+when the use case demands it.
 
 **Examples:**
 
@@ -54,11 +60,12 @@ Shared configuration (base URL, retry policy, refetch behavior) lives in one pla
 
 ## 2. Data Co-location Pattern
 
-**Decision:** Components that render data own their data fetching. Avoid passing data fetched in a parent through multiple intermediate components (prop-drilling).
+**Decision:** Components that render data own their data fetching. Avoid passing data fetched in a parent through
+multiple intermediate components (prop-drilling).
 
 ### Before (prop-drilling)
 
-```
+```text
 Home.jsx
   └── useGetAllCountNotesQuery()  ← Home fetches data for a distant child
        │
@@ -76,7 +83,7 @@ Problems:
 
 ### After (co-located data)
 
-```
+```text
 Home.jsx  ← no import from notesAPI
   │
   └── SideBar
@@ -130,7 +137,8 @@ const SideBar = ({ dataCountNotes }) => (
 
 ### 2.1 Shared `baseApi` Instance
 
-**Decision:** Use a single `createApi` call (`config/baseApi.js`) with shared `baseQuery`, `tagTypes`, and default behavior. All module APIs register via `injectEndpoints`.
+**Decision:** Use a single `createApi` call (`config/baseApi.js`) with shared `baseQuery`, `tagTypes`, and default
+behavior. All module APIs register via `injectEndpoints`.
 
 ```js
 // config/baseApi.js
@@ -165,7 +173,8 @@ export const notesApi = baseApi.injectEndpoints({
 
 ### 2.2 Composite Tags with LIST ID Pattern
 
-**Decision:** Use callback-based `providesTags` returning per-ID tags + a `LIST` sentinel tag. Mutations invalidate specific IDs where possible.
+**Decision:** Use callback-based `providesTags` returning per-ID tags + a `LIST` sentinel tag. Mutations invalidate
+specific IDs where possible.
 
 ```js
 // Query
@@ -356,7 +365,8 @@ When evaluating whether to adopt a new pattern or best practice:
 4. **Alternative**: Tag invalidation (simpler, reliable)
 5. **Reversible**: Yes — revert to plain invalidation
 
-**Verdict:** ⏸️ DEFER until a specific high-frequency interaction (like reactions or toggles) is implemented and latency is measured.
+**Verdict:** ⏸️ DEFER until a specific high-frequency interaction (like reactions or toggles) is implemented and latency
+is measured.
 
 ---
 

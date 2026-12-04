@@ -148,8 +148,10 @@ commit, cada deploy invalidaría todo el cache sin motivo.
 
 Para que la verificación no dependa solo de pasos manuales, `build.yml` incluye dos jobs:
 
-- **`frontend-determinism`**: ejecuta `vite build` dos veces y compara con `sha256sum` los archivos de `dist/assets/*.js`; falla si difieren (regresión de determinismo).
-- **`frontend-headers-smoke`**: levanta `nginx:alpine` con el `nginx.conf` del repo y el `dist/` montado, y verifica con `curl`:
+- **`frontend-determinism`**: ejecuta `vite build` dos veces y compara con `sha256sum` los archivos de
+  `dist/assets/*.js`; falla si difieren (regresión de determinismo).
+- **`frontend-headers-smoke`**: levanta `nginx:alpine` con el `nginx.conf` del repo y el `dist/` montado, y verifica con
+  `curl`:
   - `Cache-Control: public, max-age=31536000, immutable` en assets con hash.
   - `Cache-Control: no-cache` en `index.html`.
   - `404` en cualquier `.map`.

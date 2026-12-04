@@ -42,6 +42,8 @@ const SERVER_JOBS = new Set([
   'server-import-bounds',
   'db-contract',
   'api-contract',
+  // Delta del contrato OpenAPI contra la base del PR (change `ci-oasdiff-breaking-gate`).
+  'api-breaking-changes',
 ]);
 
 const ALWAYS_RUNNING_JOBS = new Set(['openspec-validate']);

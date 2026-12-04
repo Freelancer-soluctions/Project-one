@@ -1,6 +1,7 @@
 # 05 — Husky Git Hooks: Pre-commit, Commit-msg y Pre-push del Proyecto
 
-> **Guía 05 de 6 del nivel Intermedio** | Prerequisitos: **Nivel Fundamentos completado (guías 00-04)** | Anterior: [intermedio-README.md](./intermedio-README.md) | Siguiente: [`06-ci-yml-walkthrough.md`](06-ci-yml-walkthrough.md)
+> **Guía 05 de 6 del nivel Intermedio** | Prerequisitos: **Nivel Fundamentos completado (guías 00-04)** | Anterior:
+> [intermedio-README.md](./intermedio-README.md) | Siguiente: [`06-ci-yml-walkthrough.md`](06-ci-yml-walkthrough.md)
 
 ---
 
@@ -9,12 +10,18 @@
 Al terminar esta guía, serás capaz de:
 
 - ✅ **Explicar qué es un git hook** y cómo Husky los gestiona en el proyecto (`.husky/`)
-- ✅ **Desglosar el hook `pre-commit`**: lint-staged (config en `package.json` raíz) → Semgrep + Gitleaks en paralelo con `&` + `wait`, captura de exit codes
+- ✅ **Desglosar el hook `pre-commit`**: lint-staged (config en `package.json` raíz) → Semgrep + Gitleaks en paralelo con
+  `&` + `wait`, captura de exit codes
 - ✅ **Desglosar el hook `commit-msg`**: `commitlint --edit $1` y su relación con Conventional Commits (recordar [guía 01](./01-git-y-yaml.md))
-- ✅ **Desglosar el hook `pre-push`**: `git fetch origin main --depth=1`, verificación de `origin/main`, y `vitest run --changed origin/main` para server y client (tests scoped)
-- ✅ **Entender el gotcha del timeout de bash 120s**: commits `cf5e1bb` y `32d35a8`, falsos positivos, mitigación con `timeout 600 bash -c "git commit ..."`
-- ✅ **Entender el baseline de Semgrep**: 19 findings pre-existentes no bloqueadores; el hook solo falla por findings **nuevos** en archivos staged
-- ✅ **Explicar la config de lint-staged** en `package.json` (prettier + eslint con `--max-warnings 0` sobre archivos staged) y su contexto con [`docs/modules/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md)
+- ✅ **Desglosar el hook `pre-push`**: `git fetch origin main --depth=1`, verificación de `origin/main`, y
+  `vitest run --changed origin/main` para server y client (tests scoped)
+- ✅ **Entender el gotcha del timeout de bash 120s**: commits `cf5e1bb` y `32d35a8`, falsos positivos, mitigación con
+  `timeout 600 bash -c "git commit ..."`
+- ✅ **Entender el baseline de Semgrep**: 19 findings pre-existentes no bloqueadores; el hook solo falla por findings
+  **nuevos** en archivos staged
+- ✅ **Explicar la config de lint-staged** en `package.json` (prettier + eslint con `--max-warnings 0` sobre archivos
+  staged) y su contexto con
+  [`docs/requirements-engineering/adr/turborepo-evaluation.md`][adr-turborepo-evaluation]
 
 ---
 
@@ -25,7 +32,8 @@ Al terminar esta guía, serás capaz de:
 3. ✅ **Conceptos de testing** — Sabes qué es Vitest y `vitest --changed` (guías 02, 04, y `docs/quality/testing-architecture.md`)
 4. ✅ **Terminal cómoda** — Entiendes `&` (background), `wait`, exit codes, pipes
 
-> **Si no completaste Fundamentos:** Vuelve a [`./fundamentos-README.md`](./fundamentos-README.md) (nivel Fundamentos) y completa las guías 00-04. Este nivel **asume** esos conceptos y no los re-explica.
+> **Si no completaste Fundamentos:** Vuelve a [`./fundamentos-README.md`](./fundamentos-README.md) (nivel Fundamentos) y
+> completa las guías 00-04. Este nivel **asume** esos conceptos y no los re-explica.
 
 ---
 
@@ -33,7 +41,9 @@ Al terminar esta guía, serás capaz de:
 
 ### 1.1 Git Hooks: Automatización en el ciclo de vida de Git
 
-Un **git hook** (gancho de Git) es un **script que Git ejecuta automáticamente** en momentos específicos del ciclo de vida de un repositorio. No son configuración de GitHub Actions — corren **localmente en tu máquina** antes de que el código llegue al remoto.
+Un **git hook** (gancho de Git) es un **script que Git ejecuta automáticamente** en momentos específicos del ciclo de
+vida de un repositorio. No son configuración de GitHub Actions — corren **localmente en tu máquina** antes de que el
+código llegue al remoto.
 
 ```mermaid
 flowchart LR
@@ -58,13 +68,17 @@ flowchart LR
 | **commit-msg** | Tras escribir el mensaje, antes de finalizar commit                 | Valida Conventional Commits via `commitlint`                         |
 | **pre-push**   | Antes de enviar commits al remoto (`git push`)                      | Tests scoped (`vitest --changed origin/main`) server + client        |
 
-> 💡 **Analogía**: Los hooks son como **controles de calidad en la fábrica** antes de que el producto salga por la puerta. `pre-commit` = control de calidad en la línea de montaje. `commit-msg` = verificación de la etiqueta del producto. `pre-push` = prueba de manejo antes de enviar al cliente.
+> 💡 **Analogía**: Los hooks son como **controles de calidad en la fábrica** antes de que el producto salga por la
+> puerta. `pre-commit` = control de calidad en la línea de montaje. `commit-msg` = verificación de la etiqueta del
+> producto. `pre-push` = prueba de manejo antes de enviar al cliente.
 
 ---
 
 ### 1.2 Husky: El gestor de hooks moderno
 
-**Husky** es una herramienta que instala y gestiona git hooks de forma declarativa. En lugar de escribir scripts en `.git/hooks/` (que no se versionan), Husky usa la carpeta `.husky/` en la raíz del repo, que **sí se versiona y comparte con el equipo**.
+**Husky** es una herramienta que instala y gestiona git hooks de forma declarativa. En lugar de escribir scripts en
+`.git/hooks/` (que no se versionan), Husky usa la carpeta `.husky/` en la raíz del repo, que **sí se versiona y comparte
+con el equipo**.
 
 **Instalación en el proyecto** (ver `package.json` raíz, línea 26):
 
@@ -82,13 +96,14 @@ Al hacer `npm install` (o `npm ci` en CI), el script `prepare` se ejecuta autom�
 2. Crea `.git/hooks/commit-msg` → apunta a `.husky/commit-msg`
 3. Crea `.git/hooks/pre-push` → apunta a `.husky/pre-push`
 
-> **Por qué `prepare`**: Es un lifecycle script de npm que corre **después** de `npm install` y **antes** de cualquier otro script. Garantiza que los hooks estén instalados en cualquier máquina que clone el repo y haga `npm install`.
+> **Por qué `prepare`**: Es un lifecycle script de npm que corre **después** de `npm install` y **antes** de cualquier
+> otro script. Garantiza que los hooks estén instalados en cualquier máquina que clone el repo y haga `npm install`.
 
 ---
 
 ### 1.3 Estructura de `.husky/` en el proyecto
 
-```
+```text
 .husky/
 ├── pre-commit      # lint-staged → secret scan staged (capturado; sin SAST)
 ├── commit-msg      # DCO presence check + commitlint --edit $1
@@ -171,7 +186,10 @@ fi
 1. **Prettier** --write: Formatea **todos** los archivos staged (JS, TS, JSON, MD, etc.)
 2. **ESLint** --fix --max-warnings 0: Lint + autofix solo en archivos JS/JSX/CJS/MJS, **cero warnings permitidos**
 
-> 📖 **Contexto**: Esta config existe porque el proyecto usa **npm workspaces nativo** (no Turborepo aún). Ver [`docs/modules/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md) § "Problemática actual" — `lint-staged` es la solución actual para lint rápido en staged files. Si se migra a Turborepo, `turbo run lint` con cache inteligente podría reemplazar/paralelizar esto.
+> 📖 **Contexto**: Esta config existe porque el proyecto usa **npm workspaces nativo** (no Turborepo aún). Ver
+> [`docs/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md)
+> § "Problemática actual" — `lint-staged` es la solución actual para lint rápido en staged files. Si se migra a
+> Turborepo, `turbo run lint` con cache inteligente podría reemplazar/paralelizar esto.
 
 ---
 
@@ -200,7 +218,9 @@ documentada con sus 93 reglas `r/...`. Ver `docs/security/semgrep-rules.md` para
 - Semgrep reporta **19 findings** en el repo que son **baseline** (pre-existentes, no introducidos por tu cambio)
 - **No son bloqueadores** — el hook está configurado para fallar **solo por findings nuevos en archivos staged**
 - **No intentes "arreglar" los 19** a menos que se planifique un sprint dedicado de remediation
-- Ver [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales) — "Semgrep baseline"
+- Ver
+  [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales)
+  — "Semgrep baseline"
 
 ---
 
@@ -211,7 +231,8 @@ documentada con sus 93 reglas `r/...`. Ver `docs/security/semgrep-rules.md` para
 "security:secrets": "gitleaks protect --staged --verbose --redact --config .gitleaks.toml"
 ```
 
-**Qué hace**: Escanea **solo archivos staged** (`--staged`) buscando patrones de secretos (API keys, passwords, tokens, etc.) usando config custom `.gitleaks.toml`.
+**Qué hace**: Escanea **solo archivos staged** (`--staged`) buscando patrones de secretos (API keys, passwords, tokens,
+etc.) usando config custom `.gitleaks.toml`.
 
 **Flags clave**:
 
@@ -220,7 +241,8 @@ documentada con sus 93 reglas `r/...`. Ver `docs/security/semgrep-rules.md` para
 - `--redact`: Oculta el valor del secreto en output (seguridad)
 - `--config .gitleaks.toml`: Reglas custom del proyecto
 
-> **Gitleaks bloquea ejemplos sintéticos**: Si escribes una variable tipo `secret` con un valor de 10+ chars en un archivo staged, Gitleaks lo detectará. **Usa placeholders inertes** como `<PLACEHOLDER>` en ejemplos de código.
+> **Gitleaks bloquea ejemplos sintéticos**: Si escribes una variable tipo `secret` con un valor de 10+ chars en un
+> archivo staged, Gitleaks lo detectará. **Usa placeholders inertes** como `<PLACEHOLDER>` en ejemplos de código.
 
 ---
 
@@ -252,9 +274,12 @@ if [ $FAILED -ne 0 ]; then exit 1; fi
 - **`$!`**: Variable especial = PID del último proceso background
 - **`wait $PID`**: Bloquea hasta que ese PID termine, **devuelve su exit code**
 - **`|| { ...; FAILED=1; }`**: Si `wait` devuelve non-zero, ejecuta el bloque y marca fallo
-- **Ambos `wait` se ejecutan**: Aunque el primero falle, el segundo **también se espera** (no "short-circuit") — quieres ver TODOS los errores, no solo el primero
+- **Ambos `wait` se ejecutan**: Aunque el primero falle, el segundo **también se espera** (no "short-circuit") — quieres
+  ver TODOS los errores, no solo el primero
 
-> 📖 **Referencia**: [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales) — sección "Pre-commit hooks actuales"
+> 📖 **Referencia**:
+> [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales)
+> — sección "Pre-commit hooks actuales"
 
 ---
 
@@ -282,7 +307,7 @@ const config = {
 export default config;
 ```
 
-**Qué hace**: Extiende la config estándar de [@commitlint/config-conventional](https://github.com/conventional-changelog/commitlint/tree/master/@commitlint/config-conventional). Valida:
+**Qué hace**: Extiende la config estándar de [@commitlint/config-conventional][commitlint-config-conventional]. Valida:
 
 - Tipo válido: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `ci`, `build`, `style`, `revert`
 - Scope opcional entre paréntesis: `feat(auth): ...`
@@ -316,7 +341,8 @@ sequenceDiagram
     end
 ```
 
-> **`$1`**: Es el **path al archivo temporal** que Git crea con tu mensaje de commit. `commitlint --edit` lee ese archivo, lo valida, y si pasa, el commit procede. Si falla, Git **no crea el commit**.
+> **`$1`**: Es el **path al archivo temporal** que Git crea con tu mensaje de commit. `commitlint --edit` lee ese
+> archivo, lo valida, y si pasa, el commit procede. Si falla, Git **no crea el commit**.
 
 ---
 
@@ -371,18 +397,19 @@ echo "✅ Client scoped tests passed."
 
 ### 4.2 Desglose paso a paso
 
-| Línea(s)                                                                 | Qué hace                                                      | Por qué                                                                            |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------ |
-| `git fetch origin main --depth=1`                                        | Trae solo el último commit de `origin/main` (shallow)         | Velocidad: no clona todo el historial, solo necesita el SHA base para `--changed`  |
-| `git rev-parse --verify origin/main`                                     | Verifica que `origin/main` existe localmente tras fetch       | Safety net: si fetch falló (red, permisos), falla temprano con mensaje claro       |
-| `vitest run --changed origin/main --config apps/server/vitest.config.js` | Ejecuta **solo tests afectados** por cambios vs `origin/main` | **Scoped tests**: feedback en segundos, no minutos. Config explícita por workspace |
-| `                                                                        |                                                               | { echo "❌ ..."; exit 1; }`                                                        | Si tests fallan, bloquea el push | Calidad: no empujas código que rompe tests |
+| Línea(s)                                                                                         | Qué hace                                                      | Por qué                                                                            |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `git fetch origin main --depth=1`                                                                | Trae solo el último commit de `origin/main` (shallow)         | Velocidad: no clona todo el historial, solo necesita el SHA base para `--changed`  |
+| `git rev-parse --verify origin/main`                                                             | Verifica que `origin/main` existe localmente tras fetch       | Safety net: si fetch falló (red, permisos), falla temprano con mensaje claro       |
+| `vitest run --changed origin/main --config apps/server/vitest.config.js`                         | Ejecuta **solo tests afectados** por cambios vs `origin/main` | **Scoped tests**: feedback en segundos, no minutos. Config explícita por workspace |
+| `\|                                                               \| { echo "❌ ..."; exit 1; }` | Si tests fallan, bloquea el push                              | Calidad: no empujas código que rompe tests                                         |
 
 ---
 
 ### 4.3 `vitest --changed origin/main` — Cómo funciona
 
-**`--changed <commit>`** le dice a Vitest: _"Compara mi rama actual con `<commit>` y ejecuta solo los tests que tocan archivos modificados"_.
+**`--changed <commit>`** le dice a Vitest: _"Compara mi rama actual con `<commit>` y ejecuta solo los tests que tocan
+archivos modificados"_.
 
 ```mermaid
 flowchart LR
@@ -399,15 +426,20 @@ flowchart LR
 - **Server**: `--config apps/server/vitest.config.js` → busca `*.unit.test.js` y `*.integration.test.js` colocalizados
 - **Client**: `--config apps/client/vitest.config.js` → busca `*.unit.test.js` y `*.ui.test.js` con Testing Library
 
-> 📖 **Referencia**: [`docs/quality/testing-architecture.md`](../../quality/testing-architecture.md) § "Workspaces y Orquestación" — `npm run test:changed` usa el mismo principio. Ver también `package.json` línea 38: `"test:changed": "npm run test:changed --workspaces --if-present"`
+> 📖 **Referencia**: [`docs/quality/testing-architecture.md`](../../quality/testing-architecture.md) § "Workspaces y
+> Orquestación" — `npm run test:changed` usa el mismo principio. Ver también `package.json` línea 38:
+> `"test:changed": "npm run test:changed --workspaces --if-present"`
 
 ---
 
 ### 4.4 Por qué `--depth=1` en `git fetch` (y no `fetch-depth: 0`)
 
-En `pre-push`, **solo necesitas el SHA de `origin/main`** como base para el diff. Un shallow fetch (`--depth=1`) trae solo ese commit — es **rápido y suficiente**.
+En `pre-push`, **solo necesitas el SHA de `origin/main`** como base para el diff. Un shallow fetch (`--depth=1`) trae
+solo ese commit — es **rápido y suficiente**.
 
-**Contraste con CI**: En `.github/workflows/ci.yml`, los jobs que usan `dorny/test-reporter` **necesitan historial completo** (`fetch-depth: 0`) porque el reporter debe encontrar el merge commit SHA del PR para adjuntar check runs. Ver guía 06 (Caso 2).
+**Contraste con CI**: En `.github/workflows/ci.yml`, los jobs que usan `dorny/test-reporter` **necesitan historial
+completo** (`fetch-depth: 0`) porque el reporter debe encontrar el merge commit SHA del PR para adjuntar check runs. Ver
+guía 06 (Caso 2).
 
 ---
 
@@ -423,9 +455,12 @@ Durante los commits **`cf5e1bb`** y **`32d35a8`** (agosto 2026), la ejecución p
 
 **superó el timeout por defecto de bash (120 segundos)**.
 
-El hook fallaba con "exit 128" o "timeout" **falso positivo** — los checks eran correctos, solo necesitaban más tiempo en repos grandes.
+El hook fallaba con "exit 128" o "timeout" **falso positivo** — los checks eran correctos, solo necesitaban más tiempo
+en repos grandes.
 
-> 📖 **Documentado en**: [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales) — sección "⚠️ TIMEOUT GOTCHA — bash default 120s"
+> 📖 **Documentado en**:
+> [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales)
+> — sección "⚠️ TIMEOUT GOTCHA — bash default 120s"
 
 ---
 
@@ -451,9 +486,11 @@ git commit -m "feat: mi cambio"
 timeout 600 bash -c "git commit -m 'feat: mi cambio'"
 ```
 
-**Qué hace**: Ejecuta el commit dentro de un subshell bash con **timeout de 600 segundos (10 minutos)**. Si el hook tarda más de 10 min, `timeout` lo mata — pero 10 min es **muy generoso** para pre-commit.
+**Qué hace**: Ejecuta el commit dentro de un subshell bash con **timeout de 600 segundos (10 minutos)**. Si el hook
+tarda más de 10 min, `timeout` lo mata — pero 10 min es **muy generoso** para pre-commit.
 
-> **Alternativa**: Configurar `husky` con timeout mayor en config, pero `timeout` es más explícito y no requiere cambios en config compartida.
+> **Alternativa**: Configurar `husky` con timeout mayor en config, pero `timeout` es más explícito y no requiere cambios
+> en config compartida.
 
 ---
 
@@ -471,7 +508,8 @@ timeout 600 bash -c "git commit -m 'feat: mi cambio'"
 
 ### 6.1 Qué es el baseline
 
-Al ejecutar `semgrep` en el repo completo, se detectan **19 findings pre-existentes** en archivos que **no están relacionados con tu cambio actual**.
+Al ejecutar `semgrep` en el repo completo, se detectan **19 findings pre-existentes** en archivos que **no están
+relacionados con tu cambio actual**.
 
 Estos findings son **baseline** — existen desde antes, son conocidos, y **no son bloqueadores** para el commit.
 
@@ -504,15 +542,18 @@ npm run sast:semgrep:full
 node scripts/sast-diff.mjs
 ```
 
-> 📖 **Referencia**: [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales) — "Semgrep baseline"
+> 📖 **Referencia**:
+> [`docs/learning/ci-cd/workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales`](workflows-mantenimiento-guia.md#8-mantenimiento-de-pre-commit-hooks-locales)
+> — "Semgrep baseline"
 
 ---
 
-## 7. Contexto: `lint-staged` y `docs/modules/requirements-engineering/adr/turborepo-evaluation.md`
+## 7. Contexto: `lint-staged` y `docs/requirements-engineering/adr/turborepo-evaluation.md`
 
 ### 7.1 Por qué `lint-staged` existe en este proyecto
 
-El ADR [`docs/modules/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md) documenta la evaluación de migrar a **Turborepo** para cache inteligente de tasks.
+El ADR [`docs/requirements-engineering/adr/turborepo-evaluation.md`][adr-turborepo-evaluation] documenta la evaluación
+de migrar a **Turborepo** para cache inteligente de tasks.
 
 **Estado actual (sin Turborepo)**:
 
@@ -529,7 +570,9 @@ El ADR [`docs/modules/requirements-engineering/adr/turborepo-evaluation.md`](../
 - `turbo run test` paraleliza y cachea resultados
 - `lint-staged` podría simplificarse o reemplazarse por `turbo run lint --filter=...`
 
-> 📖 **Ver ADR completo**: [`docs/modules/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md) — § "Problemática actual", "Recommendation: Option A — Turborepo"
+> 📖 **Ver ADR completo**:
+> [`docs/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md)
+> — § "Problemática actual", "Recommendation: Option A — Turborepo"
 
 ---
 
@@ -558,14 +601,17 @@ Antes de pasar a la siguiente guía, verifica que puedes:
 - [ ] Desglosar `.husky/pre-commit` línea por línea: `set -e`, `lint-staged`, secret scan staged con salida capturada (0/1/otro)
 - [ ] Explicar `lint-staged` config en `package.json` (prettier + eslint `--max-warnings 0`)
 - [ ] Explicar por qué SAST NO corre en `pre-commit` y vive en `pre-push` + CI (necesita `--baseline-commit`)
-- [ ] Explicar `npm run security:secrets`: Gitleaks `--staged --redact` con config `.gitleaks.toml`, fail-open solo ante herramienta rota
+- [ ] Explicar `npm run security:secrets`: Gitleaks `--staged --redact` con config `.gitleaks.toml`, fail-open solo ante
+      herramienta rota
 - [ ] Explicar el patrón histórico `&` + `wait` + captura de PIDs + exit codes
 - [ ] Desglosar `.husky/commit-msg`: DCO presence check + `commitlint --edit $1`, config `commitlint.config.js`
-- [ ] Desglosar `.husky/pre-push`: `git fetch --depth=1`, verificación `origin/main`, gate de firma, etapa SAST diff-scoped (`scripts/sast-diff.mjs`), `test:changed` (server + client)
+- [ ] Desglosar `.husky/pre-push`: `git fetch --depth=1`, verificación `origin/main`, gate de firma, etapa SAST
+      diff-scoped (`scripts/sast-diff.mjs`), `test:changed` (server + client)
 - [ ] Explicar por qué `--depth=1` en pre-push vs `fetch-depth: 0` en CI
 - [ ] Explicar el gotcha timeout bash 120s (commits `cf5e1bb`, `32d35a8`) y mitigación `timeout 600`
 - [ ] Explicar el baseline Semgrep: 19 findings pre-existentes no bloqueadores
-- [ ] Conectar `lint-staged` con `docs/modules/requirements-engineering/adr/turborepo-evaluation.md` (solución actual vs futuro Turborepo)
+- [ ] Conectar `lint-staged` con `docs/requirements-engineering/adr/turborepo-evaluation.md` (solución actual vs futuro
+      Turborepo)
 
 Si tienes dudas en algún punto, relee la sección correspondiente. La guía 06 asume estos conceptos claros.
 
@@ -673,13 +719,14 @@ git commit --no-verify -m "fix: hotfix urgente"
 git push --no-verify
 ```
 
-> ⚠️ **Úsalo con extrema precaución**. Saltar hooks subvierte las quality gates del equipo. Si lo haces, **debes** correr los checks manualmente y crear un follow-up ticket para arreglar lo que causó el bloqueo.
+> ⚠️ **Úsalo con extrema precaución**. Saltar hooks subvierte las quality gates del equipo. Si lo haces, **debes**
+> correr los checks manualmente y crear un follow-up ticket para arreglar lo que causó el bloqueo.
 
 ### ¿Qué pasa si `origin/main` no existe en pre-push?
 
 El hook tiene un safety net: verifica con `git rev-parse --verify origin/main`. Si falla, muestra mensaje claro:
 
-```
+```text
 ❌ origin/main not found locally.
    Run 'git fetch origin main' first, then push again.
 ```
@@ -688,17 +735,20 @@ Ejecuta `git fetch origin main` y vuelve a intentar el push.
 
 ### ¿Por qué `--max-warnings 0` en ESLint?
 
-**Cero tolerancia a warnings**. Un warning hoy es un error mañana. `--max-warnings 0` hace que ESLint falle si hay **cualquier** warning, forzando al equipo a mantener código limpio. Ver [`docs/quality/code-style.md`](../../quality/code-style.md) para estándares completos.
+**Cero tolerancia a warnings**. Un warning hoy es un error mañana. `--max-warnings 0` hace que ESLint falle si hay
+**cualquier** warning, forzando al equipo a mantener código limpio. Ver
+[`docs/quality/code-style.md`](../../quality/code-style.md) para estándares completos.
 
 ### ¿El hook pre-push corre TODOS los tests o solo los afectados?
 
-**Solo los afectados** (`--changed origin/main`). Vitest calcula el diff entre `origin/main` y tu `HEAD`, mapea archivos modificados a tests, y ejecuta **solo esos tests**. Esto da feedback en **segundos** vs **minutos** de suite completa.
+**Solo los afectados** (`--changed origin/main`). Vitest calcula el diff entre `origin/main` y tu `HEAD`, mapea archivos
+modificados a tests, y ejecuta **solo esos tests**. Esto da feedback en **segundos** vs **minutos** de suite completa.
 
 ### ¿Cómo sé qué tests corrieron en pre-push?
 
 La output de Vitest muestra:
 
-```
+```text
 RUN  v4.0.18 apps/server/vitest.config.js
   PASS  src/modules/events/service.unit.test.js (3 tests)
   PASS  src/modules/users/dao.unit.test.js (2 tests)
@@ -729,7 +779,11 @@ Solo lista los archivos de test que ejecutó. Si quieres ver el diff que usó: `
 
 ## ➡️ Siguiente Guía
 
-▶️ **[`06-ci-yml-walkthrough.md`](06-ci-yml-walkthrough.md)** — Walkthrough profundo de `.github/workflows/ci.yml`: los 9 jobs (changes → quality → test-unit-client → test-unit-server → test-integration → test-smoke → build → e2e → zombie-guard), `dorny/paths-filter@v4` para path filtering, `concurrency` con `cancel-in-progress`, service container de PostgreSQL 16 con healthcheck, reporter JUnit con `dorny/test-reporter@v3` y el gotcha de `fetch-depth` (Caso 2) + Caso 1 `.nvmrc` SSOT.
+▶️ **[`06-ci-yml-walkthrough.md`](06-ci-yml-walkthrough.md)** — Walkthrough profundo de `.github/workflows/ci.yml`: los
+9 jobs (changes → quality → test-unit-client → test-unit-server → test-integration → test-smoke → build → e2e →
+zombie-guard), `dorny/paths-filter@v4` para path filtering, `concurrency` con `cancel-in-progress`, service container de
+PostgreSQL 16 con healthcheck, reporter JUnit con `dorny/test-reporter@v3` y el gotcha de `fetch-depth` (Caso 2) + Caso
+1 `.nvmrc` SSOT.
 
 ---
 
@@ -747,7 +801,8 @@ Solo lista los archivos de test que ejecutó. Si quieres ver el diff que usó: `
 
 ## 🧭 11. Flujo completo: del primer `git add` al `push` exitoso
 
-Para consolidar, veamos los **tres hooks en secuencia** con un ejemplo real. Imagina que arreglas un bug en `apps/server/src/modules/users/dao.unit.test.js` y lo commiteas:
+Para consolidar, veamos los **tres hooks en secuencia** con un ejemplo real. Imagina que arreglas un bug en
+`apps/server/src/modules/users/dao.unit.test.js` y lo commiteas:
 
 ```mermaid
 sequenceDiagram
@@ -802,13 +857,16 @@ sequenceDiagram
 | `commit-msg`                      | <1 s            | Mensaje no convencional                                        |
 | `pre-push` (fetch + tests scoped) | 5-30 s          | `origin/main` no disponible · tests afectados fallan           |
 
-> 💡 **Insight**: El pre-commit **no corre la suite completa de tests** — eso sería lento y repetiría trabajo de CI. La filosofía es **cercar el problema lo antes posible con el mínimo costo**: formato/tipos/secrets en pre-commit (rápido), tests afectados en pre-push (mediano), suite completa en CI (lento pero autoritativo).
+> 💡 **Insight**: El pre-commit **no corre la suite completa de tests** — eso sería lento y repetiría trabajo de CI. La
+> filosofía es **cercar el problema lo antes posible con el mínimo costo**: formato/tipos/secrets en pre-commit
+> (rápido), tests afectados en pre-push (mediano), suite completa en CI (lento pero autoritativo).
 
 ---
 
 ## 🌍 12. Hooks en otros ecosistemas (contexto para no sorprenderte)
 
-Los git hooks no son exclusivos de Husky ni de Node. Conocer el panorama te ayuda a entender **por qué Husky + lint-staged + commitlint** es la stack elegida aquí.
+Los git hooks no son exclusivos de Husky ni de Node. Conocer el panorama te ayuda a entender **por qué Husky +
+lint-staged + commitlint** es la stack elegida aquí.
 
 | Herramienta                | Ecosistema    | Cómo gestiona hooks                             | Comentario                                      |
 | -------------------------- | ------------- | ----------------------------------------------- | ----------------------------------------------- |
@@ -818,15 +876,20 @@ Los git hooks no son exclusivos de Husky ni de Node. Conocer el panorama te ayud
 | **pre-commit** (framework) | Python/multi  | `.pre-commit-config.yaml`, repos de hooks       | Estándar en Python; gestiona entornos virtuales |
 | **.git/hooks/` raw**       | Cualquier git | Scripts sueltos en `.git/hooks/`                | **No se versiona** — por eso Husky existe       |
 
-**¿Por qué este repo NO usa `pre-commit` (framework Python)?** Porque todo el toolchain ya es Node (npm scripts, Vitest, ESLint, Prettier, Semgrep via Docker). Añadir un gestor Python sumaría una dependencia de entorno extra. Husky se integra con `npm install` sin pasos manuales.
+**¿Por qué este repo NO usa `pre-commit` (framework Python)?** Porque todo el toolchain ya es Node (npm scripts, Vitest,
+ESLint, Prettier, Semgrep via Docker). Añadir un gestor Python sumaría una dependencia de entorno extra. Husky se
+integra con `npm install` sin pasos manuales.
 
-> 📖 **Referencia**: [`docs/learning/ci-cd/workflows-mantenimiento-guia.md`](workflows-mantenimiento-guia.md) § "Elección del gestor de hooks" — justificación histórica de por qué se adoptó Husky sobre scripts raw `.git/hooks/`.
+> 📖 **Referencia**: [`docs/learning/ci-cd/workflows-mantenimiento-guia.md`](workflows-mantenimiento-guia.md) §
+> "Elección del gestor de hooks" — justificación histórica de por qué se adoptó Husky sobre scripts raw `.git/hooks/`.
 
 ---
 
 ## 🔐 13. Profundización: Gitleaks y config custom `.gitleaks.toml`
 
-El script `npm run security:secrets` invoca `gitleaks protect` con `--config .gitleaks.toml`. Ese archivo **extiende las reglas por defecto** con patrones específicos del proyecto. Entender su estructura te ayuda a diagnosticar falsos positivos:
+El script `npm run security:secrets` invoca `gitleaks protect` con `--config .gitleaks.toml`. Ese archivo **extiende las
+reglas por defecto** con patrones específicos del proyecto. Entender su estructura te ayuda a diagnosticar falsos
+positivos:
 
 ```toml
 # Estructura típica de .gitleaks.toml (resumen — ver archivo real en repo raíz)
@@ -850,11 +913,16 @@ keywords = ["eyJ"]
 
 **Tres comportamientos clave**:
 
-1. **Allowlist de paths**: los markdown de las guías contienen ejemplos sintéticos (`secret: <...>`) que matchearían reglas. El `allowlist` los exime para que Gitleaks no bloquee tus propios commits a docs.
-2. **Reglas custom + keywords**: cada `[[rules]]` define un `regex` + `keywords` (pre-filter rápido). Gitleaks primero filtra por `keywords` (barato) y solo entonces aplica el `regex` (caro).
-3. **`secretGroup`**: índice del grupo de captura que contiene el "secreto" real — útil cuando el regex matchea una línea entera pero solo una parte es sensible.
+1. **Allowlist de paths**: los markdown de las guías contienen ejemplos sintéticos (`secret: <...>`) que matchearían
+   reglas. El `allowlist` los exime para que Gitleaks no bloquee tus propios commits a docs.
+2. **Reglas custom + keywords**: cada `[[rules]]` define un `regex` + `keywords` (pre-filter rápido). Gitleaks primero
+   filtra por `keywords` (barato) y solo entonces aplica el `regex` (caro).
+3. **`secretGroup`**: índice del grupo de captura que contiene el "secreto" real — útil cuando el regex matchea una
+   línea entera pero solo una parte es sensible.
 
-> ⚠️ **Gotcha frecuente**: Si añades un ejemplo en una guía que NO esté en el `allowlist`, Gitleaks lo bloqueará aunque uses `<...>`. Solución: o bien agregas el path al `allowlist` (cambio en `.gitleaks.toml`), o bien usas valores tan cortos que no matcheen el mínimo de longitud de la regla.
+> ⚠️ **Gotcha frecuente**: Si añades un ejemplo en una guía que NO esté en el `allowlist`, Gitleaks lo bloqueará aunque
+> uses `<...>`. Solución: o bien agregas el path al `allowlist` (cambio en `.gitleaks.toml`), o bien usas valores tan
+> cortos que no matcheen el mínimo de longitud de la regla.
 
 ---
 
@@ -864,7 +932,7 @@ Combina los gotchas de esta guía en un solo diagnóstico:
 
 **Escenario**: haces `git push` y ves:
 
-```
+```text
 🔬 Running diff-scoped SAST (shared script: scripts/sast-diff.mjs...
 🔬 SAST diff-scoped scan (mode: local, Semgrep 1.176.1)
    Baseline commit: 8dc24d6e... (git merge-base origin/main HEAD)
@@ -892,15 +960,18 @@ entorno): el contrato de exit codes del script (0/1/otro) existe exactamente par
 
 ## 📚 15. Lecturas complementarias (en el repo)
 
-| Recurso                                | Para qué                                                   | Enlace                                                                                                                                    |
-| -------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `workflows-mantenimiento-guia.md` §8   | Hooks locales, baseline Semgrep, timeout gotcha            | [`workflows-mantenimiento-guia.md`](workflows-mantenimiento-guia.md)                                                                      |
-| `adr/turborepo-evaluation.md`          | Por qué `lint-staged` y no `turbo` (todavía)               | [`docs/modules/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md) |
-| `docs/quality/code-style.md`           | Estándares que ESLint/`--max-warnings 0` hace obligatorios | [`../../code-style.md`](../../quality/code-style.md)                                                                                      |
-| `docs/quality/testing-architecture.md` | Pirámide de tests y `--changed` en profundidad             | [`../../testing-architecture.md`](../../quality/testing-architecture.md)                                                                  |
-| `commitlint.config.js`                 | Regla activa de Conventional Commits en el repo            | [`../../../commitlint.config.js`](../../../commitlint.config.js)                                                                          |
-| `.gitleaks.toml`                       | Reglas custom + allowlist de secret scanning               | [`../../../.gitleaks.toml`](../../../.gitleaks.toml)                                                                                      |
+| Recurso                                | Para qué                                                   | Enlace                                                                                                                            |
+| -------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `workflows-mantenimiento-guia.md` §8   | Hooks locales, baseline Semgrep, timeout gotcha            | [`workflows-mantenimiento-guia.md`](workflows-mantenimiento-guia.md)                                                              |
+| `adr/turborepo-evaluation.md`          | Por qué `lint-staged` y no `turbo` (todavía)               | [`docs/requirements-engineering/adr/turborepo-evaluation.md`](../../modules/requirements-engineering/adr/turborepo-evaluation.md) |
+| `docs/quality/code-style.md`           | Estándares que ESLint/`--max-warnings 0` hace obligatorios | [`../../code-style.md`](../../quality/code-style.md)                                                                              |
+| `docs/quality/testing-architecture.md` | Pirámide de tests y `--changed` en profundidad             | [`../../testing-architecture.md`](../../quality/testing-architecture.md)                                                          |
+| `commitlint.config.js`                 | Regla activa de Conventional Commits en el repo            | [`../../../commitlint.config.js`](../../../commitlint.config.js)                                                                  |
+| `.gitleaks.toml`                       | Reglas custom + allowlist de secret scanning               | [`../../../.gitleaks.toml`](../../../.gitleaks.toml)                                                                              |
 
 ---
 
 _Parte del cambio OpenSpec `learning-cicd-intermedio` — Nivel Intermedio, Guía 05 de 6_
+
+[commitlint-config-conventional]: https://github.com/conventional-changelog/commitlint/tree/master/@commitlint/config-conventional
+[adr-turborepo-evaluation]: ../../modules/requirements-engineering/adr/turborepo-evaluation.md

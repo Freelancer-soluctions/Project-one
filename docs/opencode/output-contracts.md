@@ -1,10 +1,14 @@
 # Output Contracts System
 
-> **Status (2026-11-02):** `spec-manager` and `git-manager` were retired and their schemas removed; references to them below are historical. The live contracts are `base.schema.json` plus the schemas for developer, orchestrator, planner, project-manager, researcher and reviewer.
+> **Status (2026-11-02):** `spec-manager` and `git-manager` were retired and their schemas removed; references to them
+> below are historical. The live contracts are `base.schema.json` plus the schemas for developer, orchestrator, planner,
+> project-manager, researcher and reviewer.
 
 ## Overview
 
-The Output Contract system provides **structured response formatting** for agent-to-orchestrator communication in the multi-agent orchestration layer. Every agent response is wrapped in an XML envelope containing a JSON payload that conforms to a defined JSON Schema.
+The Output Contract system provides **structured response formatting** for agent-to-orchestrator communication in the
+multi-agent orchestration layer. Every agent response is wrapped in an XML envelope containing a JSON payload that
+conforms to a defined JSON Schema.
 
 **Benefits:**
 
@@ -14,14 +18,26 @@ The Output Contract system provides **structured response formatting** for agent
 - Retry and escalation on validation failures
 - Graceful degradation when schemas are missing
 
-> **📌 Current State (2026-07-16)**: The output contract system is enforced via a **HYBRID 3-layer architecture** (see §Runtime Enforcement — Architecture below).
+> **📌 Current State (2026-07-16)**: The output contract system is enforced via a **HYBRID 3-layer architecture** (see
+> §Runtime Enforcement — Architecture below).
 >
-> - **Layer 1** — Prompt Self-Validation: Active since `output-contracts-hardening` (archived 2026-07-08). **Reinforced 2026-07-16**: CRITICAL first-line instruction added to all 8 prompts to prevent context-truncation envelope loss.
-> - **Layer 2** — Hook Runtime Validation: Active since `output-contracts-hook-migration` (archived 2026-07-16). Runtime-verified: 16 JSONL audit entries (all pre-fix), 0 post-fix entries after envelope-position fix.
+> - **Layer 1** — Prompt Self-Validation: Active since `output-contracts-hardening` (archived 2026-07-08). **Reinforced
+>   2026-07-16**: CRITICAL first-line instruction added to all 8 prompts to prevent context-truncation envelope loss.
+> - **Layer 2** — Hook Runtime Validation: Active since `output-contracts-hook-migration` (archived 2026-07-16).
+>   Runtime-verified: 16 JSONL audit entries (all pre-fix), 0 post-fix entries after envelope-position fix.
 > - **Layer 3** — Orchestrator Escalation: Active. Reads `metadata.contractValidation` from Layer 2.
-> - All 27/27 OpenSpec tasks completed. Verified by `@reviewer`: 17/17 spec scenarios covered, 8/8 design decisions followed, security PASS.
-> - **Envelope-Position Fix (2026-07-16)**: Root cause of persistent "Invalid or missing output-contract envelope" errors was that the `## OUTPUT CONTRACT` section sat in the MIDDLE of each prompt (line 48 for developer.md). Context truncation caused the instruction to be lost. Fix: CRITICAL first-line instruction placed at line 1 of all 8 prompts. Verified via trivial test task to @developer — envelope now produced correctly.
-> - **JSON-Payload-Parse Fix (2026-07-16)**: Root cause of "Failed to parse JSON payload" errors was competing output-format sections in 4 prompts (`researcher.md` `## OUTPUT FORMAT`, `spec-manager.md` `# REPORTING FORMAT`, `reviewer.md` `## OUTPUT FORMAT`, `project-manager.md` `# REPORTING FORMAT`) that confused the model into producing markdown/text inside the envelope instead of valid JSON. Fix: converted all 4 competing sections to "JSON Content Guidance" + added `**JSON Escaping Rules**` block to all 8 OUTPUT CONTRACT sections. Affected agents: researcher (2 errors), spec-manager (2 errors). Developer unaffected (no competing section).
+> - All 27/27 OpenSpec tasks completed. Verified by `@reviewer`: 17/17 spec scenarios covered, 8/8 design decisions
+>   followed, security PASS.
+> - **Envelope-Position Fix (2026-07-16)**: Root cause of persistent "Invalid or missing output-contract envelope"
+>   errors was that the `## OUTPUT CONTRACT` section sat in the MIDDLE of each prompt (line 48 for developer.md). Context
+>   truncation caused the instruction to be lost. Fix: CRITICAL first-line instruction placed at line 1 of all 8 prompts.
+>   Verified via trivial test task to @developer — envelope now produced correctly.
+> - **JSON-Payload-Parse Fix (2026-07-16)**: Root cause of "Failed to parse JSON payload" errors was competing
+>   output-format sections in 4 prompts (`researcher.md` `## OUTPUT FORMAT`, `spec-manager.md` `# REPORTING FORMAT`,
+>   `reviewer.md` `## OUTPUT FORMAT`, `project-manager.md` `# REPORTING FORMAT`) that confused the model into producing
+>   markdown/text inside the envelope instead of valid JSON. Fix: converted all 4 competing sections to "JSON Content
+>   Guidance" + added `**JSON Escaping Rules**` block to all 8 OUTPUT CONTRACT sections. Affected agents: researcher (2
+>   errors), spec-manager (2 errors). Developer unaffected (no competing section).
 
 ---
 
@@ -238,7 +254,7 @@ Location: `docs/opencode/prompts/contracts/contractValidator.js`
 
 `validateContract(response, agentName)` executes 6 sequential stages. Each stage short-circuits on failure:
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────┐
 │ validateContract(response, agentName)                        │
 ├──────────────────────────────────────────────────────────────┤
@@ -304,7 +320,8 @@ Location: `docs/opencode/prompts/contracts/contractValidator.js`
                                  version=(["'])(\d+)\5\s+agent=(["'])([^"']+)\7)\s*>/
 ```
 
-The regex uses **backreferences** (`\1`, `\3`, `\5`, `\7`) to enforce matching quote types. `agent="developer'` fails because `\1` requires the closing quote to match the opening quote character.
+The regex uses **backreferences** (`\1`, `\3`, `\5`, `\7`) to enforce matching quote types. `agent="developer'` fails
+because `\1` requires the closing quote to match the opening quote character.
 
 Closing tag uses `lastIndexOf('</output-contract>')` (not regex) to handle nested content naturally.
 
@@ -354,7 +371,8 @@ const errors = validate.errors.map((e) => {
 
 #### Stage 6 — Sub-Schema Dispatch
 
-The base schema validates fields common to all agents (from `base.schema.json`). The `responseTypes` sub-schemas validate fields specific to each response type:
+The base schema validates fields common to all agents (from `base.schema.json`). The `responseTypes` sub-schemas
+validate fields specific to each response type:
 
 ```json
 // developer.schema.json — responseTypes block
@@ -364,9 +382,11 @@ The base schema validates fields common to all agents (from `base.schema.json`).
 }
 ```
 
-Both sub-schemas are compiled separately with Ajv and cached under `${agentName}_success` / `${agentName}_failure`. Errors from both base validation and sub-schema validation are **aggregated** before returning.
+Both sub-schemas are compiled separately with Ajv and cached under `${agentName}_success` / `${agentName}_failure`.
+Errors from both base validation and sub-schema validation are **aggregated** before returning.
 
-If `responseTypes.success` / `responseTypes.failure` is missing from an agent's schema, sub-schema validation is skipped (backward compatibility).
+If `responseTypes.success` / `responseTypes.failure` is missing from an agent's schema, sub-schema validation is skipped
+(backward compatibility).
 
 ---
 
@@ -494,7 +514,10 @@ ajv.addKeyword({
 
 ---
 
-**Note:** The validation uses Ajv JSON Schema validator internally. Hand-rolled functions (checkRequiredFields, checkTypes, validateObjectFields, FORMAT_VALIDATORS, validatePayload, validateResponseType, validateSuccessPayload, validateFailurePayload) have been removed. All validation now routes through `validateContract` which uses Ajv with `allErrors: true` and `ajv-formats` for uri/date-time validation.
+**Note:** The validation uses Ajv JSON Schema validator internally. Hand-rolled functions (checkRequiredFields,
+checkTypes, validateObjectFields, FORMAT_VALIDATORS, validatePayload, validateResponseType, validateSuccessPayload,
+validateFailurePayload) have been removed. All validation now routes through `validateContract` which uses Ajv with
+`allErrors: true` and `ajv-formats` for uri/date-time validation.
 
 ---
 
@@ -502,7 +525,7 @@ ajv.addKeyword({
 
 All JSON Schema files are at `docs/opencode/prompts/contracts/`:
 
-```
+```text
 docs/opencode/prompts/contracts/
 ├── package.json                  # Local npm manifest (ajv ^8.17.1, ajv-formats ^3.0.1)
 ├── vitest.config.js              # Vitest config for local test runner
@@ -561,13 +584,15 @@ Agent schemas use `allOf` to combine `base.schema.json` with agent-specific fiel
 }
 ```
 
-`$schema` fields are stripped at load time (`contractValidator.js:32, 180`) before registering with Ajv, preventing meta-schema URI resolution issues.
+`$schema` fields are stripped at load time (`contractValidator.js:32, 180`) before registering with Ajv, preventing
+meta-schema URI resolution issues.
 
 ---
 
 ## Degraded Mode
 
-When an agent's `*.schema.json` file is missing or fails to load, `validateContract` enters **degraded mode** rather than failing the validation. This is a transitional state for early agent onboarding.
+When an agent's `*.schema.json` file is missing or fails to load, `validateContract` enters **degraded mode** rather
+than failing the validation. This is a transitional state for early agent onboarding.
 
 ### Lifecycle
 
@@ -600,7 +625,9 @@ const verdict2 = validateContract(rawResponse, 'newagent'); // now strict
 
 ### Production rule
 
-For both **runtime enforcement** (Phase 7, see `docs/opencode/prompts/orchestrator.md` Runtime Validation Hook) and **test/CI gating**, degraded mode should be treated as FAIL during production runs. Use `isDegraded(agentName)` to detect it before propagating responses:
+For both **runtime enforcement** (Phase 7, see `docs/opencode/prompts/orchestrator.md` Runtime Validation Hook) and
+**test/CI gating**, degraded mode should be treated as FAIL during production runs. Use `isDegraded(agentName)` to
+detect it before propagating responses:
 
 ```js
 if (verdict.degraded) {
@@ -610,27 +637,35 @@ if (verdict.degraded) {
 }
 ```
 
-The Coverage Gate (see `## Verification Workflow Integration`) checks that every long-lived agent has a schema file, so degraded mode should never persist beyond transient build windows.
+The Coverage Gate (see `## Verification Workflow Integration`) checks that every long-lived agent has a schema file, so
+degraded mode should never persist beyond transient build windows.
 
 ---
 
 ## Verification Workflow Integration
 
-When running `openspec-verify-change` (Phase 5 of SDD), add this **Contract Validation** step to the Coherence dimension. The three Coverage Gate checks are part of the change `output-contracts-hardening` and must pass before any change can be archived.
+When running `openspec-verify-change` (Phase 5 of SDD), add this **Contract Validation** step to the Coherence
+dimension. The three Coverage Gate checks are part of the change `output-contracts-hardening` and must pass before any
+change can be archived.
 
 1. **Schema Presence Check** (Coverage Gate a): Verify each declared agent has a corresponding `*.schema.json` file at `docs/opencode/prompts/contracts/`.
    - **Expected**: 8 files matching the names in `## Schema Files Location`.
    - **On missing file**: Fail with `Agent X has no schema — deploying would be unsafe (degraded mode would persist)`.
 
-2. **Prompt Section Check** (Coverage Gate b): Verify each agent prompt contains `## OUTPUT CONTRACT` BEFORE the `## REMEMBER` section (which MUST be h2-level, not h1-level).
+2. **Prompt Section Check** (Coverage Gate b): Verify each agent prompt contains `## OUTPUT CONTRACT` BEFORE the
+   `## REMEMBER` section (which MUST be h2-level, not h1-level).
    - **Expected**: `## OUTPUT CONTRACT` precedes `## REMEMBER` in all 8 agent prompts at `docs/opencode/prompts/<agent>.md`.
    - **On invalid ordering or wrong heading level**: Fail listing every offending file.
 
-3. **Example Parity Check** (Coverage Gate c): Extract the `## OUTPUT CONTRACT` example JSON payload from each agent prompt, run `validateContract(payload, <agentName>)`, assert `{valid:true}` (and `{degraded:false}` after schemas are deployed).
+3. **Example Parity Check** (Coverage Gate c): Extract the `## OUTPUT CONTRACT` example JSON payload from each agent
+   prompt, run `validateContract(payload, <agentName>)`, assert `{valid:true}` (and `{degraded:false}` after schemas are
+   deployed).
    - **Expected**: All 8 example payloads validate strictly.
    - **On validation failure**: Fail with the exact error and provide a fix suggestion matching the schema.
 
-4. **Test Suite Check**: Verify `contractValidator.test.js` passes via `npm test` from `docs/opencode/prompts/contracts/` (per the local `package.json` defined in `openchange = output-contracts-hardening` Phase 7.2). Coverage ≥90% for `contractValidator.js` is the goal.
+4. **Test Suite Check**: Verify `contractValidator.test.js` passes via `npm test` from
+   `docs/opencode/prompts/contracts/` (per the local `package.json` defined in `openchange = output-contracts-hardening`
+   Phase 7.2). Coverage ≥90% for `contractValidator.js` is the goal.
 
 **Verification Criteria:**
 
@@ -651,35 +686,49 @@ The output contract system uses three enforcement layers:
    - Covers 90-95% of cases: the agent catches its own malformed output.
    - No architectural dependency — works today.
 
-2. **Hook Runtime Validation (Layer 2 — active, archived 2026-07-16)**: Programmatic backstop via OpenCode `tool.execute.after` hook. OpenSpec change: `output-contracts-hook-migration` archived at `openspec/changes/archive/2026-07-16-output-contracts-hook-migration/`.
+2. **Hook Runtime Validation (Layer 2 — active, archived 2026-07-16)**: Programmatic backstop via OpenCode
+   `tool.execute.after` hook. OpenSpec change: `output-contracts-hook-migration` archived at
+   `openspec/changes/archive/2026-07-16-output-contracts-hook-migration/`.
    - Plugin: `.opencode/plugins/output-contracts.ts`
    - Hook: `tool.execute.after` filtered to `task` tool (subagent completions)
    - Audit log: `.opencode/logs/contract-audit.jsonl` (JSONL, one entry per validation failure)
    - Telemetry: In-memory per-agent counters `{ total, failed }` (reset on plugin reload)
-   - **Observe-only**: Does NOT mutate `output.output` — see [Architectural Rationale](#why-observe-only-no-outputoutput-rewriting) below.
+   - **Observe-only**: Does NOT mutate `output.output` — see [Architectural
+     Rationale](#why-observe-only-no-outputoutput-rewriting) below.
    - On failure: writes JSONL audit entry, sets `output.metadata.contractValidation`, emits `console.warn`
    - Validator: Lazy-loads `docs/opencode/prompts/contracts/contractValidator.js` with graceful fallback
    - Audit log directory (`.opencode/logs/`) created lazily on first failure (see plugin's `ensureLogDir()`)
 
-3. **Orchestrator Escalation (Layer 3 — coordination-level)**: Orchestrator reads `metadata.contractValidation` from subagent task results.
+3. **Orchestrator Escalation (Layer 3 — coordination-level)**: Orchestrator reads `metadata.contractValidation` from
+   subagent task results.
    - Documented in `docs/opencode/prompts/orchestrator.md` SELF-VALIDATION section.
    - On `contractValidation.valid === false`: orchestrator may re-delegate or escalate.
 
 **Migration path**: Complete.
 
 - **2026-07-08**: `output-contracts-hardening` archived. Layer 1 (self-validation) active in 8 agent prompts.
-- **2026-07-15**: `output-contracts-hook-migration` archived (UTC date 2026-07-16). Layer 2 (hook plugin) active. Runtime evidence: 7 audit log entries captured during the same day at `.opencode/logs/contract-audit.jsonl`, proving the hook fires for `task` tool invocations by subagents (`spec-manager`, `reviewer`, `developer`, `researcher`).
+- **2026-07-15**: `output-contracts-hook-migration` archived (UTC date 2026-07-16). Layer 2 (hook plugin) active.
+  Runtime evidence: 7 audit log entries captured during the same day at `.opencode/logs/contract-audit.jsonl`, proving
+  the hook fires for `task` tool invocations by subagents (`spec-manager`, `reviewer`, `developer`, `researcher`).
 - Layer 3 (orchestrator escalation) always available — reads `metadata.contractValidation` from Layer 2 when present.
 
-The original premise blocker (Issue #25918) was invalidated by external research: `tool.execute.after` has always fired for native `task` tool calls in OpenCode v1.18.1+. See archived `proposal.md` Why section for the full invalidation chain.
+The original premise blocker (Issue #25918) was invalidated by external research: `tool.execute.after` has always fired
+for native `task` tool calls in OpenCode v1.18.1+. See archived `proposal.md` Why section for the full invalidation
+chain.
 
-**Issue #25918 correction**: The original design doc noted Issue #25918 as a blocker for hook-based validation. External research confirmed this was a **false alarm** — `tool.execute.after` has always fired for native `task` tool calls in OpenCode v1.18.1+. The blocker was invalid.
+**Issue #25918 correction**: The original design doc noted Issue #25918 as a blocker for hook-based validation. External
+research confirmed this was a **false alarm** — `tool.execute.after` has always fired for native `task` tool calls in
+OpenCode v1.18.1+. The blocker was invalid.
 
 **Verification status (post-archive)**:
 
-- Spec coverage: 17/17 scenarios in `output-contracts-hook-migration/specs/output-contract-validation/spec.md` covered by the plugin code at `.opencode/plugins/output-contracts.ts`. See per-scenario implementation line references in the archived `proposal.md` Why section.
-- Main spec updated: `openspec/specs/output-contract-validation/spec.md` now contains 82 total scenarios (65 original + 17 new from Layer 2 plugin delta spec). All original scenarios preserved verbatim, no modifications.
-- @reviewer code review verdict: 1 minor SUGGESTION (`fileURLToPath` more idiomatic than `pathname.replace` for Windows path normalization) at `output-contracts.ts:54`. Non-blocking.
+- Spec coverage: 17/17 scenarios in `output-contracts-hook-migration/specs/output-contract-validation/spec.md` covered
+  by the plugin code at `.opencode/plugins/output-contracts.ts`. See per-scenario implementation line references in the
+  archived `proposal.md` Why section.
+- Main spec updated: `openspec/specs/output-contract-validation/spec.md` now contains 82 total scenarios (65 original +
+  17 new from Layer 2 plugin delta spec). All original scenarios preserved verbatim, no modifications.
+- @reviewer code review verdict: 1 minor SUGGESTION (`fileURLToPath` more idiomatic than `pathname.replace` for Windows
+  path normalization) at `output-contracts.ts:54`. Non-blocking.
 - npm test: 35/35 existing contractValidator tests pass (no regression from Layer 2 plugin code).
 
 ---
@@ -696,11 +745,14 @@ The original premise blocker (Issue #25918) was invalidated by external research
 "tool.execute.after": async (input, output) => { ... }
 ```
 
-The hook fires after **every** tool execution. The plugin filters to only process `input.tool === "task"` (subagent completions). Native tool executions (bash, read, write, edit, glob, grep, etc.) are ignored.
+The hook fires after **every** tool execution. The plugin filters to only process `input.tool === "task"` (subagent
+completions). Native tool executions (bash, read, write, edit, glob, grep, etc.) are ignored.
 
 ### Agent Identification
 
-Agent name extracted from `input.args.subagent_type` (e.g., `"developer"`, `"spec-manager"`, `"orchestrator"`). This works because the `task` tool's Parameters schema requires `subagent_type` — no session-lookup hack needed (OpenCode PR #15412 not required).
+Agent name extracted from `input.args.subagent_type` (e.g., `"developer"`, `"spec-manager"`, `"orchestrator"`). This
+works because the `task` tool's Parameters schema requires `subagent_type` — no session-lookup hack needed (OpenCode
+PR #15412 not required).
 
 ### Output Extraction
 
@@ -716,7 +768,8 @@ task_id: <session-id>
 </task_result>
 ```
 
-The plugin extracts content between `<task_result>` and `</task_result>` tags via regex. If extraction fails (format change), logs `console.warn` and skips validation (graceful fallback).
+The plugin extracts content between `<task_result>` and `</task_result>` tags via regex. If extraction fails (format
+change), logs `console.warn` and skips validation (graceful fallback).
 
 ### Validation Call
 
@@ -782,9 +835,10 @@ output.metadata.contractValidation = {
 
 This enables Layer 3 (orchestrator) to programmatically detect failures and decide whether to re-delegate.
 
-If metadata propagation fails (MCP/native boundary issue), the audit log still captures the failure — falls back to JSONL-only mode.
+If metadata propagation fails (MCP/native boundary issue), the audit log still captures the failure — falls back to
+JSONL-only mode.
 
-### Why Observe-Only (No output.output Rewriting)
+### Why Observe-Only (No `output.output` Rewriting)
 
 1. **Validator reports WHAT is wrong, not the CORRECT value** — cannot synthesize valid payload.
 2. **`<task_result>` wrapper must be preserved** — parent agent parsing depends on it.
@@ -792,13 +846,15 @@ If metadata propagation fails (MCP/native boundary issue), the audit log still c
 4. **Layer 1 handles correction via retry** — self-validation loop: validate → fix → re-validate.
 5. **Layer 3 can re-delegate** — orchestrator reads `metadata.contractValidation` and acts.
 
-This is Architectural Verdict 4 from the design evaluation: hooks cannot trigger agent retry because tool execution is already complete when the hook fires.
+This is Architectural Verdict 4 from the design evaluation: hooks cannot trigger agent retry because tool execution is
+already complete when the hook fires.
 
 ---
 
 ## SELF-VALIDATION Sections Unchanged
 
-The `## SELF-VALIDATION` sections in all 8 agent prompts (`docs/opencode/prompts/*.md`) remain **unchanged**. Layer 1 self-validation continues to handle retry loops; Layer 2 hook provides programmatic backstop + telemetry.
+The `## SELF-VALIDATION` sections in all 8 agent prompts (`docs/opencode/prompts/*.md`) remain **unchanged**. Layer 1
+self-validation continues to handle retry loops; Layer 2 hook provides programmatic backstop + telemetry.
 
 ---
 
@@ -806,18 +862,22 @@ The `## SELF-VALIDATION` sections in all 8 agent prompts (`docs/opencode/prompts
 
 ### Overview
 
-The Subagent Silent Exit Audit system captures and logs instances where a subagent completes its internal tool calls but produces no output or an output without a valid `<output-contract>` envelope. This is a known failure mode (AI SDK v6 maps finish reason `'other'` to terminal success, causing empty `<task_result>` serialization).
+The Subagent Silent Exit Audit system captures and logs instances where a subagent completes its internal tool calls but
+produces no output or an output without a valid `<output-contract>` envelope. This is a known failure mode (AI SDK v6
+maps finish reason `'other'` to terminal success, causing empty `<task_result>` serialization).
 
 Two log files capture complementary views of this problem:
 
 1. **Layer 2 (Plugin) — `contract-audit.jsonl`**: Marks **candidates** for silent exit detection at the validation layer
-2. **Layer 3 (Orchestrator) — `subagent-silent-exit-audit.jsonl`**: Records **recovery outcomes** from the orchestrator's retry protocol
+2. **Layer 3 (Orchestrator) — `subagent-silent-exit-audit.jsonl`**: Records **recovery outcomes** from the
+   orchestrator's retry protocol
 
 ### Layer 2: Plugin Candidate Detection (`silent_exit_candidate`)
 
 **File**: `.opencode/logs/contract-audit.jsonl`
 
-**Trigger**: The `extractTaskResult()` function in `.opencode/plugins/output-contracts.ts` returns `null` (empty `<task_result>` body or missing wrapper).
+**Trigger**: The `extractTaskResult()` function in `.opencode/plugins/output-contracts.ts` returns `null` (empty
+`<task_result>` body or missing wrapper).
 
 **Entry Schema**:
 
@@ -847,13 +907,15 @@ Two log files capture complementary views of this problem:
 
 - Logged in addition to the existing `console.warn`
 - Write failure is non-fatal (caught + `console.error`, session continues)
-- **Does not** fire for envelope-less responses (text without `<output-contract>` envelope) — those produce a `"contract-validation"` entry instead
+- **Does not** fire for envelope-less responses (text without `<output-contract>` envelope) — those produce a
+  `"contract-validation"` entry instead
 
 ### Layer 3: Orchestrator Recovery (`subagent.silent_exit`)
 
 **File**: `.opencode/logs/subagent-silent-exit-audit.jsonl`
 
-**Trigger**: Orchestrator detects silent exit per the `orchestrator-retry-protocol` spec (Layer-3 Retry Protocol section in `orchestrator.md`).
+**Trigger**: Orchestrator detects silent exit per the `orchestrator-retry-protocol` spec (Layer-3 Retry Protocol section
+in `orchestrator.md`).
 
 **Entry Schema**:
 
@@ -895,9 +957,12 @@ Two log files capture complementary views of this problem:
 **Envelope-less responses** (raw text output without `<output-contract>` XML envelope):
 
 - **Plugin (Layer 2)**: Produces a `"contract-validation"` entry (validation failure on missing envelope) — **NOT** `"silent_exit_candidate"`
-- **Orchestrator (Layer 3)**: Treats as silent exit per `orchestrator-retry-protocol` spec — parses `<task_result>`, finds no envelope, classifies as silent exit, triggers retry protocol
+- **Orchestrator (Layer 3)**: Treats as silent exit per `orchestrator-retry-protocol` spec — parses `<task_result>`,
+  finds no envelope, classifies as silent exit, triggers retry protocol
 
-This boundary exists because the plugin's `extractTaskResult()` successfully extracts the text content (it's not empty), but the validator rejects it for missing envelope. The orchestrator, however, sees the same empty-envelope condition and treats it as silent exit.
+This boundary exists because the plugin's `extractTaskResult()` successfully extracts the text content (it's not empty),
+but the validator rejects it for missing envelope. The orchestrator, however, sees the same empty-envelope condition and
+treats it as silent exit.
 
 ---
 
@@ -909,7 +974,8 @@ This boundary exists because the plugin's `extractTaskResult()` successfully ext
 | `output-contracts-ajv`            | Archived 2026-07-12       | Migration from hand-rolled validation functions to Ajv JSON Schema validator.                                                                                                                                    |
 | `output-contracts-hook-migration` | Archived 2026-07-16 (UTC) | Layer 2 hook plugin activation. +7 requirements, +17 scenarios merged into main spec. Archive path: `openspec/changes/archive/2026-07-16-output-contracts-hook-migration/`                                       |
 
-For task-level detail, audit log schema, and per-scenario implementation evidence, see the archived `tasks.md` and `proposal.md` files.
+For task-level detail, audit log schema, and per-scenario implementation evidence, see the archived `tasks.md` and
+`proposal.md` files.
 
 ---
 
@@ -917,7 +983,9 @@ For task-level detail, audit log schema, and per-scenario implementation evidenc
 
 ### Problem
 
-Audit log `.opencode/logs/contract-audit.jsonl` showed persistent "Invalid or missing output-contract envelope" errors across all subagent tasks (developer, spec-manager, reviewer, researcher). The `## OUTPUT CONTRACT` section existed in all 8 prompts, but subagents were not producing the envelope.
+Audit log `.opencode/logs/contract-audit.jsonl` showed persistent "Invalid or missing output-contract envelope" errors
+across all subagent tasks (developer, spec-manager, reviewer, researcher). The `## OUTPUT CONTRACT` section existed in
+all 8 prompts, but subagents were not producing the envelope.
 
 ### Root Cause
 
@@ -928,7 +996,8 @@ The `## OUTPUT CONTRACT` section sat in the **MIDDLE** of each prompt file:
 - `spec-manager.md` line 273 of 374
 - Other agents: similar mid-file positions
 
-When context windows filled or models didn't fully process the prompt, the envelope instruction was lost. Subagents produced raw output without the required `<output-contract>` wrapper.
+When context windows filled or models didn't fully process the prompt, the envelope instruction was lost. Subagents
+produced raw output without the required `<output-contract>` wrapper.
 
 ### Fix
 
@@ -938,13 +1007,17 @@ Added a **CRITICAL first-line instruction** to the TOP of all 8 agent prompts:
 > **CRITICAL**: You MUST wrap EVERY response in `<output-contract agent="{agent}" version="1">{...}</output-contract>`. Failure to do so causes validation errors. See full contract spec in the `## OUTPUT CONTRACT` section below.
 ```
 
-This line survives context truncation because it's at position 1 of the system prompt. The existing `## OUTPUT CONTRACT` section (with the full envelope template, schema reference, and examples) remains in its current mid-file location as the detailed spec.
+This line survives context truncation because it's at position 1 of the system prompt. The existing `## OUTPUT CONTRACT`
+section (with the full envelope template, schema reference, and examples) remains in its current mid-file location as
+the detailed spec.
 
 ### Verification
 
-- **Pre-fix audit log**: 16 entries with "Invalid or missing output-contract envelope" (all from 2026-07-15 to 2026-07-16 before the fix)
+- **Pre-fix audit log**: 16 entries with "Invalid or missing output-contract envelope" (all from 2026-07-15 to
+  2026-07-16 before the fix)
 - **Post-fix audit log**: 0 new error entries
-- **Runtime test**: Trivial task delegated to @developer (`read .gitignore`) produced a valid `<output-contract>` envelope — the hook validated it successfully and did NOT log an audit entry
+- **Runtime test**: Trivial task delegated to @developer (`read .gitignore`) produced a valid `<output-contract>`
+  envelope — the hook validated it successfully and did NOT log an audit entry
 
 ### Files Changed
 
@@ -962,7 +1035,10 @@ This line survives context truncation because it's at position 1 of the system p
 
 ### Key Takeaway
 
-**Prompt position matters.** Critical instructions must be placed at line 1 of the system prompt to survive context truncation. Instructions in the middle of the prompt get lost when the context window fills. The Layer 2 hook plugin detects missing envelopes but cannot fix them — the fix must be in Layer 1 (prompt instructions) so agents produce valid envelopes in the first place.
+**Prompt position matters.** Critical instructions must be placed at line 1 of the system prompt to survive context
+truncation. Instructions in the middle of the prompt get lost when the context window fills. The Layer 2 hook plugin
+detects missing envelopes but cannot fix them — the fix must be in Layer 1 (prompt instructions) so agents produce valid
+envelopes in the first place.
 
 ---
 
@@ -970,7 +1046,10 @@ This line survives context truncation because it's at position 1 of the system p
 
 ### Problem
 
-Audit log `.opencode/logs/contract-audit.jsonl` showed "Failed to parse JSON payload" errors from `researcher` (2 occurrences) and `spec-manager` (2 occurrences). The `contractValidator.js` Stage 1 (`parseContractEnvelope`) successfully matched the `<output-contract>` XML envelope, but `JSON.parse()` (line 86) failed on the content between the tags.
+Audit log `.opencode/logs/contract-audit.jsonl` showed "Failed to parse JSON payload" errors from `researcher` (2
+occurrences) and `spec-manager` (2 occurrences). The `contractValidator.js` Stage 1 (`parseContractEnvelope`)
+successfully matched the `<output-contract>` XML envelope, but `JSON.parse()` (line 86) failed on the content between
+the tags.
 
 ### Root Cause
 
@@ -983,7 +1062,8 @@ Four agent prompts had **competing output-format sections** that conflicted with
 | `reviewer.md`        | `## OUTPUT FORMAT`   | 104-143 | Markdown template (APPROVED/NEEDS CHANGES, severity lists) |
 | `project-manager.md` | `# REPORTING FORMAT` | 111-141 | Text template with ✅/❌ emoji prefixes                    |
 
-The model (deepseek-v4-flash-free) tried to obey BOTH the `## OUTPUT CONTRACT` (JSON in XML envelope) AND the competing format section, producing malformed JSON inside the envelope:
+The model (deepseek-v4-flash-free) tried to obey BOTH the `## OUTPUT CONTRACT` (JSON in XML envelope) AND the competing
+format section, producing malformed JSON inside the envelope:
 
 - Markdown headings inside JSON values
 - Unescaped newlines in strings
@@ -993,7 +1073,8 @@ The model (deepseek-v4-flash-free) tried to obey BOTH the `## OUTPUT CONTRACT` (
 
 ### Fix
 
-1. **Converted all 4 competing sections** to "JSON Content Guidance" — they now describe what content goes in which JSON field, not a standalone output template.
+1. **Converted all 4 competing sections** to "JSON Content Guidance" — they now describe what content goes in which JSON
+   field, not a standalone output template.
 2. **Added `**JSON Escaping Rules** block** to all 8 OUTPUT CONTRACT sections. The block explicitly forbids:
    - Trailing commas
    - Single quotes
@@ -1020,17 +1101,26 @@ The model (deepseek-v4-flash-free) tried to obey BOTH the `## OUTPUT CONTRACT` (
 
 ### Key Takeaway
 
-**One output format per agent.** Competing format sections (markdown templates, emoji-prefix text templates) confuse the model into producing hybrid output that fails JSON parsing. The `## OUTPUT CONTRACT` section must be the ONLY authority on response format. Content guidance sections should describe what goes IN the JSON fields, not alternative response templates.
+**One output format per agent.** Competing format sections (markdown templates, emoji-prefix text templates) confuse the
+model into producing hybrid output that fails JSON parsing. The `## OUTPUT CONTRACT` section must be the ONLY authority
+on response format. Content guidance sections should describe what goes IN the JSON fields, not alternative response
+templates.
 
 ---
 
 ## Design Rationale and Trade-offs (archived article)
 
-> Consolidated from the former `docs/opencode/output-contracts-article.md` (2026-07-09). Only the analysis that is not already covered above is preserved here.
+> Consolidated from the former `docs/opencode/output-contracts-article.md` (2026-07-09). Only the analysis that is not
+> already covered above is preserved here.
 
 ### Problem context
 
-Output Contracts was hardened in response to a critical finding: low-tier language models produce malformed responses at a **10-15% rate per call**. In an 8-agent chain, that compounds to a **>57% probability of at least one failure per cycle** (`1 - 0.85^8`). The researcher graded the issue **A = Critical**. Runtime validation in the orchestrator (`tool.execute.after`) was declared but does not fire in OpenCode v1.14.39 — tracked in [Issue #25918](https://github.com/sst/opencode/issues/25918). As a transitional solution, **Option D** (each agent self-validates before emitting) was implemented in 8/8 agent prompts.
+Output Contracts was hardened in response to a critical finding: low-tier language models produce malformed responses at
+a **10-15% rate per call**. In an 8-agent chain, that compounds to a **>57% probability of at least one failure per
+cycle** (`1 - 0.85^8`). The researcher graded the issue **A = Critical**. Runtime validation in the orchestrator
+(`tool.execute.after`) was declared but does not fire in OpenCode v1.14.39 — tracked in
+[Issue #25918](https://github.com/sst/opencode/issues/25918). As a transitional solution, **Option D** (each agent
+self-validates before emitting) was implemented in 8/8 agent prompts.
 
 ### Design decisions
 
@@ -1051,20 +1141,27 @@ Output Contracts was hardened in response to a critical finding: low-tier langua
 
 ### Advantages
 
-- **Early detection of malformations**: missing fields, wrong types, invalid formats, and null payloads are caught at emission time, before reaching the orchestrator.
-- **Chain-wide type safety**: each agent can trust that the previous agent's output is valid, reducing null-checks and type-assertions in consumers.
+- **Early detection of malformations**: missing fields, wrong types, invalid formats, and null payloads are caught at
+  emission time, before reaching the orchestrator.
+- **Chain-wide type safety**: each agent can trust that the previous agent's output is valid, reducing null-checks and
+  type-assertions in consumers.
 - **Actionable errors**: every error includes `{field, message}` with the full field path (e.g. `error.details.code`).
 - **Escalation with reissue**: `withRetry` supports a fresh response via an async `reissue` callback.
-- **Degraded mode for onboarding**: new agents can integrate without an existing schema; the DEGRADED_AGENTS fast-path avoids disk I/O entirely.
+- **Degraded mode for onboarding**: new agents can integrate without an existing schema; the DEGRADED_AGENTS fast-path
+  avoids disk I/O entirely.
 - **Explicit contract**: the XML envelope makes responses parseable by external tooling without knowing orchestrator internals.
 
 ### Limitations
 
-- **Additional latency**: regex match + JSON.parse + up to 3 file reads + recursive validation, roughly 5-15 ms per validation (~40-120 ms across an 8-agent chain). Mitigated by schema caching and the degraded fast-path.
+- **Additional latency**: regex match + JSON.parse + up to 3 file reads + recursive validation, roughly 5-15 ms per
+  validation (~40-120 ms across an 8-agent chain). Mitigated by schema caching and the degraded fast-path.
 - **Maintenance overhead**: 8 schema files must stay in sync with the fields each agent actually uses.
-- **Self-validation blind spots (Option D)**: it cannot catch orchestrator parse errors, transport errors, or orchestrator processing bugs. Layer 2 (runtime hook) covers these once Issue #25918 is fixed.
-- **JSON Schema incompleteness (conscious)**: `additionalProperties`, `patternProperties`, `anyOf`, `oneOf`, and `allOf` are not used by the schemas; full compliance is not required by the validator's scope.
-- **Degraded mode as a potential false positive**: a degraded agent with a genuinely malformed payload returns `valid: true, degraded: true`; callers must treat `verdict.degraded` as failure in production.
+- **Self-validation blind spots (Option D)**: it cannot catch orchestrator parse errors, transport errors, or
+  orchestrator processing bugs. Layer 2 (runtime hook) covers these once Issue #25918 is fixed.
+- **JSON Schema incompleteness (conscious)**: `additionalProperties`, `patternProperties`, `anyOf`, `oneOf`, and `allOf`
+  are not used by the schemas; full compliance is not required by the validator's scope.
+- **Degraded mode as a potential false positive**: a degraded agent with a genuinely malformed payload returns
+  `valid: true, degraded: true`; callers must treat `verdict.degraded` as failure in production.
 
 ### Alternatives considered
 
@@ -1079,17 +1176,26 @@ Output Contracts was hardened in response to a critical finding: low-tier langua
 | Setup complexity         | Baja             | Baja            | Alta      | Baja    | Alta    |
 | Coverage del change      | ✅ /opsx-verify  | ❌              | ❌        | ❌      | ❌      |
 
-Free-form responses leave every consumer to implement its own validation; TypeScript-only has no runtime validation of external responses; Protobuf/gRPC adds serialization and tooling overhead that LLMs do not produce natively; Zod/Yup validate but do not define a reusable external contract; GraphQL assumes a queryable graph, which does not match agent→orchestrator payloads.
+Free-form responses leave every consumer to implement its own validation; TypeScript-only has no runtime validation of
+external responses; Protobuf/gRPC adds serialization and tooling overhead that LLMs do not produce natively; Zod/Yup
+validate but do not define a reusable external contract; GraphQL assumes a queryable graph, which does not match
+agent→orchestrator payloads.
 
 ### Verification metrics
 
 - 35 unit tests on `contractValidator.js` (35/35 passing; ~95% coverage in the last run).
-- 10/10 end-to-end simulation scenarios (valid envelope, agent mismatch, missing field, caveman expansion + canonical-wins, degraded mode, null payload, format validators, withRetry reissue, canonical-wins collision, invalid responseType rejection).
+- 10/10 end-to-end simulation scenarios (valid envelope, agent mismatch, missing field, caveman expansion +
+  canonical-wins, degraded mode, null payload, format validators, withRetry reissue, canonical-wins collision, invalid
+  responseType rejection).
 - Coverage goal: >=90% on `contractValidator.js` (`npm run coverage` from `docs/opencode/prompts/contracts`).
 
 ### Future work
 
-1. **Orchestrator runtime hook**: when Issue #25918 is fixed, Layer 2 activates without code changes; Layers 1 and 2 become mutually reinforcing.
-2. **Schema evolution**: add the field to the agent schema, update the prompt example, run tests, and let the `/opsx-verify` Coverage Gate detect the change. For backwards-incompatible changes (e.g. renaming a field), consider a contract version bump via the envelope `version` field.
-3. **Expanded JSON Schema coverage**: `additionalProperties: false` to detect unexpected fields, and `anyOf`/`oneOf` for payload variants.
+1. **Orchestrator runtime hook**: when Issue #25918 is fixed, Layer 2 activates without code changes; Layers 1 and 2
+   become mutually reinforcing.
+2. **Schema evolution**: add the field to the agent schema, update the prompt example, run tests, and let the
+   `/opsx-verify` Coverage Gate detect the change. For backwards-incompatible changes (e.g. renaming a field), consider
+   a contract version bump via the envelope `version` field.
+3. **Expanded JSON Schema coverage**: `additionalProperties: false` to detect unexpected fields, and `anyOf`/`oneOf` for
+   payload variants.
 4. **Production CI gate**: run `contractValidator.test.js` coverage in CI; failing coverage or tests blocks merge.

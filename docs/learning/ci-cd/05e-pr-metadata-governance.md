@@ -2,7 +2,10 @@
 
 > **Guía 05e — Research Brief + Implementation Guide** (después de 05d) | Anterior: [05d-ci-commit-lint-implementation.md](./05d-ci-commit-lint-implementation.md)
 >
-> Esta guía documenta la investigación completa sobre **PR Metadata Checks** (DCO sign-off, PR title validation, body templates) con foco en entornos enterprise. Cubre el landscape de herramientas, interacción con squash-merge, patrones de implementación enterprise, y la **implementación completa** del change `ci-pr-metadata-governance` para Project-one.
+> Esta guía documenta la investigación completa sobre **PR Metadata Checks** (DCO sign-off, PR title validation, body
+> templates) con foco en entornos enterprise. Cubre el landscape de herramientas, interacción con squash-merge, patrones
+> de implementación enterprise, y la **implementación completa** del change `ci-pr-metadata-governance` para
+> Project-one.
 >
 > **Estado**: Implementado en `feat/ci-governance` (commits `128a0e8` → `31d445f`). Blocking desde
 > 2026-08-31. Admin-1 (squash = PR_TITLE) verificado por API; el resto de este doc se conserva como
@@ -34,7 +37,9 @@ Responder tres preguntas concretas:
 > **Dato medido**: template intacto = 1.134 caracteres de body → **0 caracteres de contenido útil**
 > tras normalizar — por eso un check "non-empty" es teatro puro.
 
-**Hallazgo estrella**: el lint de PR title **CIERRA** el gap documentado del squash-message (05d). Con `squash_merge_commit_title=PR_TITLE`, el título del PR se convierte en el mensaje del commit final en main — lintearlo = garantizar que main siempre tenga commits convencionales.
+**Hallazgo estrella**: el lint de PR title **CIERRA** el gap documentado del squash-message (05d). Con
+`squash_merge_commit_title=PR_TITLE`, el título del PR se convierte en el mensaje del commit final en main — lintearlo =
+garantizar que main siempre tenga commits convencionales.
 
 ---
 
@@ -42,13 +47,14 @@ Responder tres preguntas concretas:
 
 En un flujo PR-based, hay tres momentos donde se puede enforce governance:
 
-```
+```text
 1. ANTES del commit    → hook commit-msg (commitlint)       ← ya lo tenemos (05d)
 2. AL crear el PR      → PR title + body + signed-off-by     ← ESTE DOC
 3. AL hacer merge      → ruleset required checks             ← ya lo tenemos (ruleset 21227644)
 ```
 
-Los PR Metadata Checks operan en el **momento 2** — cuando se crea o actualiza el PR. Son la capa que validla **intención y trazabilidad** del cambio, no solo el formato del código.
+Los PR Metadata Checks operan en el **momento 2** — cuando se crea o actualiza el PR. Son la capa que validla
+**intención y trazabilidad** del cambio, no solo el formato del código.
 
 ### Los tres componentes
 
@@ -64,11 +70,12 @@ Los PR Metadata Checks operan en el **momento 2** — cuando se crea o actualiza
 
 ### ¿Qué es el DCO?
 
-**Developer Certificate of Origin** — declaración legal estandarizada (Linux Foundation, DCO v1.1) que certifica: _"Tengo derecho a contribuir este código bajo la licencia del proyecto"_.
+**Developer Certificate of Origin** — declaración legal estandarizada (Linux Foundation, DCO v1.1) que certifica:
+_"Tengo derecho a contribuir este código bajo la licencia del proyecto"_.
 
 Se manifiesta como un trailer en el commit:
 
-```
+```text
 feat: add payment flow
 
 Signed-off-by: DevJohan <johan@empresa.com>
@@ -89,7 +96,7 @@ Se añade con `git commit -s` (flag `-s`).
 
 ### ¿Cuándo importa el DCO?
 
-```
+```text
 ¿Quién contribuye?
 
 ├── Solo employees internos
@@ -127,7 +134,8 @@ Se añade con `git commit -s` (flag `-s`).
   - `release`: semantic-release[bot], release-please[bot]
 - **Parsing inteligente**: maneja edge cases de dependabot (email `support@github.com` ≠ author email)
 - **Action, no App**: no necesitas instalar GitHub App con permisos extendidos
-- **Políticas granulares**: `all` (exenta todos), `well-known` (solo categorías conocidas), `allowlist` (explícitos), `none` (nadie exento)
+- **Políticas granulares**: `all` (exenta todos), `well-known` (solo categorías conocidas), `allowlist` (explícitos),
+  `none` (nadie exento)
 
 ```toml
 # .github/dco-check.toml
@@ -140,11 +148,16 @@ categories = ["dependency-updaters"]
 
 El DCO se valida en **3 capas** (de más temprana a más autoritativa):
 
-1. **L1/L2 — hooks locales:** `prepare-commit-msg` añade el trailer automáticamente (idempotente, no suprimible por `--no-verify`) y `commit-msg` valida la presencia antes de commitlint (salta merge commits) — **único gate local**; `pre-push` **no valida DCO** (solo fetch + guard de `origin/main` + tests scoped). Feedback inmediato, antes de CI.
-2. **`/commit-all` (git-manager prompt, regla 10):** los commits generados por el agente usan SIEMPRE `git commit -S -s` → trailer `Signed-off-by: Name <email>` garantizado (defense-in-depth; `commit.signoff` no existe en git).
+1. **L1/L2 — hooks locales:** `prepare-commit-msg` añade el trailer automáticamente (idempotente, no suprimible por
+   `--no-verify`) y `commit-msg` valida la presencia antes de commitlint (salta merge commits) — **único gate local**;
+   `pre-push` **no valida DCO** (solo fetch + guard de `origin/main` + tests scoped). Feedback inmediato, antes de CI.
+2. **`/commit-all` (git-manager prompt, regla 10):** los commits generados por el agente usan SIEMPRE `git commit -S -s`
+   → trailer `Signed-off-by: Name <email>` garantizado (defense-in-depth; `commit.signoff` no existe en git).
 3. **L3 — CI KineticCafe:** el check `DCO` del ruleset (no-bypassable en el flujo normal) — parser autoritativo de trailers.
 
-El auto-signoff real lo aporta `.husky/prepare-commit-msg`; `commit.signoff` no existe en git y no inyecta nada (ver `docs/learning/dco.md` y `docs/CONTEXT-CICD.md` §10.3/§10.5). Detalle operativo de las capas: `docs/CONTEXT-CICD.md` §10-§11.
+El auto-signoff real lo aporta `.husky/prepare-commit-msg`; `commit.signoff` no existe en git y no inyecta nada (ver
+`docs/learning/dco.md` y `docs/CONTEXT-CICD.md` §10.3/§10.5). Detalle operativo de las capas: `docs/CONTEXT-CICD.md`
+§10-§11.
 
 ---
 
@@ -166,7 +179,7 @@ El auto-signoff real lo aporta `.husky/prepare-commit-msg`; `commit.signoff` no 
 
 ### Flujo completo con DCO + squash
 
-```
+```text
 PR con 3 commits:
   feat: A
   Signed-off-by: Juan <juan@empresa.com>
@@ -189,7 +202,8 @@ PR con 3 commits:
 
 ### CNCF/LF avala este patrón
 
-LF oficial recomienda: _"When merging... include Signed-off-by lines from every contributor, and add one for you as the person merging."_ → nuestro setting `COMMIT_MESSAGES` hace esto automáticamente.
+LF oficial recomienda: _"When merging... include Signed-off-by lines from every contributor, and add one for you as the
+person merging."_ → nuestro setting `COMMIT_MESSAGES` hace esto automáticamente.
 
 ### El workaround enterprise (4 opciones)
 
@@ -474,7 +488,7 @@ pr-title-lint:
 
 #### Flujo de validación
 
-```
+```text
 PR abierto → PR Title Lint corre
   ├── Título válido (feat: ..., fix: ...) → ✅ pass
   ├── Título inválido (feature: ..., add ...) → ❌ fail
@@ -491,7 +505,8 @@ PR abierto → PR Title Lint corre
 #### Por qué KineticCafe
 
 - **Policy `well-known`**: whitelist automática de dependabot[bot], renovate[bot], snyk-bot[bot]
-- **Edge case dependabot**: author email = `+dependabot[bot]@users.noreply.github.com`, sign-off = `support@github.com` — KineticCafe maneja esto; scripts custom fallan
+- **Edge case dependabot**: author email = `+dependabot[bot]@users.noreply.github.com`, sign-off = `support@github.com`
+  — KineticCafe maneja esto; scripts custom fallan
 - **TOML config**: versionable en el repo, no hardcoded
 - **Action, no App**: no necesita instalación de GitHub App con permisos extendidos
 
@@ -523,7 +538,8 @@ dco:
 
 #### Bug encontrado por reviewer: DCO permissions
 
-**Problema**: el job solo tenía `contents: read`. `KineticCafe/actions-dco` necesita `pull-requests: read` para enumerar commits del PR vía `pulls.listCommits`. Sin esto → HTTP 403 en runtime.
+**Problema**: el job solo tenía `contents: read`. `KineticCafe/actions-dco` necesita `pull-requests: read` para enumerar
+commits del PR vía `pulls.listCommits`. Sin esto → HTTP 403 en runtime.
 
 **Impacto histórico**: el bug quedó enmascarado por `continue-on-error: true` durante Phase 1. El fix
 (`d92f89b`) se aplicó antes de activar blocking, así que hoy el riesgo está **cerrado** — si el bug
@@ -556,7 +572,7 @@ categories = ["dependency-updaters"]
 
 #### Flujo de dependabot
 
-```
+```text
 dependabot abre PR → DCO job corre
   ├── Bot detectado → SKIPPED (well-known policy)
   ├── GitHub ve: DCO = success (skipped = success)
@@ -1118,7 +1134,8 @@ openspec/ @Freelancer-soluctions/architects
 docs/learning/ @Freelancer-soluctions/core-team
 ```
 
-**Función**: asegura que cada componente tenga reviewers especializados. Complementa la automatización de CI con review humana.
+**Función**: asegura que cada componente tenga reviewers especializados. Complementa la automatización de CI con review
+humana.
 
 ---
 
@@ -1156,11 +1173,13 @@ docs/learning/ @Freelancer-soluctions/core-team
 
 #### Admin-1: Squash Setting
 
-**Estado: HECHO** — verificado por API: `squash_merge_commit_title=PR_TITLE` y `squash_merge_commit_message=COMMIT_MESSAGES`. Se conserva el procedimiento como runbook.
+**Estado: HECHO** — verificado por API: `squash_merge_commit_title=PR_TITLE` y
+`squash_merge_commit_message=COMMIT_MESSAGES`. Se conserva el procedimiento como runbook.
 
 **Cambiar** `squash_merge_commit_title` de `COMMIT_OR_PR_TITLE` → `PR_TITLE`.
 
-**Por qué**: consistencia — PR title = squash subject en TODOS los casos. Con `COMMIT_OR_PR_TITLE`, single-commit PRs usan el commit message (commitlint), multi-commit usan PR title (PR Title Lint). Con `PR_TITLE`, siempre PR title.
+**Por qué**: consistencia — PR title = squash subject en TODOS los casos. Con `COMMIT_OR_PR_TITLE`, single-commit PRs
+usan el commit message (commitlint), multi-commit usan PR title (PR Title Lint). Con `PR_TITLE`, siempre PR title.
 
 **Cómo**:
 
@@ -1168,7 +1187,8 @@ docs/learning/ @Freelancer-soluctions/core-team
 2. Cambiar "Allow squash merging" → Default commit message → "Pull request title"
 3. Verificar que `squash_merge_commit_message` sigue siendo `COMMIT_MESSAGES`
 
-**Impacto**: single-commit PRs cuyo commit message es convencional pero PR title no → PR Title Lint falla. Esto es DESIRED — fuerza consistencia.
+**Impacto**: single-commit PRs cuyo commit message es convencional pero PR title no → PR Title Lint falla. Esto es
+DESIRED — fuerza consistencia.
 
 #### Admin-2: Ruleset Required Checks
 
@@ -1192,7 +1212,7 @@ gh api repos/{owner}/{repo}/rulesets/21227644 -X PUT -d @ruleset.json
 
 **Ruleset resultante** (estado hoy):
 
-```
+```text
 Required status checks:
   ├── Verify Commit Signatures            ← existing
   ├── Commit Lint (Conventional Commits)  ← existing
@@ -1207,7 +1227,7 @@ Bypass actors: NONE
 
 ### Rollout Phases
 
-```
+```text
 Phase 1 (Week 1-2): COMPLETADO (histórico)
   ├── continue-on-error: true en ambos jobs (estado original del rollout)
   ├── Jobs corren, reportan pass/fail, NO bloquean merge
@@ -1252,7 +1272,7 @@ Phase 3 (Ongoing): MANTENIMIENTO
 
 ### Commits Totales (feat/ci-governance)
 
-```
+```text
 31d445f docs(ci): add PR template, CODEOWNERS, and CONTRIBUTING.md
 d92f89b fix(ci): add pull-requests: read to DCO job permissions
 a5fb76b docs(openspec): mark Tasks 1-7 acceptance criteria complete
@@ -1267,18 +1287,23 @@ d8fdd6f fix(openspec): fix 5 critical planner issues in ci-pr-metadata-governanc
 
 ## ⚠️ Gotchas Enterprise
 
-1. **Exact-name case-sensitive**: el `name:` del job debe coincidir EXACTAMENTE con el string registrado en el ruleset. Mismatch → deadlock de "Expected — waiting".
-2. **Dependabot email mismatch**: author email es `+dependabot[bot]@users.noreply.github.com` pero sign-off es `support@github.com`. KineticCafe lo maneja; scripts custom necesitan whitelist explícita.
-3. **Squash trailer loss**: si `squash_merge_commit_message` no es `COMMIT_MESSAGES`, los Signed-off-by se pierden. Verificar setting ANTES de activar DCO check.
+1. **Exact-name case-sensitive**: el `name:` del job debe coincidir EXACTAMENTE con el string registrado en el ruleset.
+   Mismatch → deadlock de "Expected — waiting".
+2. **Dependabot email mismatch**: author email es `+dependabot[bot]@users.noreply.github.com` pero sign-off es
+   `support@github.com`. KineticCafe lo maneja; scripts custom necesitan whitelist explícita.
+3. **Squash trailer loss**: si `squash_merge_commit_message` no es `COMMIT_MESSAGES`, los Signed-off-by se pierden.
+   Verificar setting ANTES de activar DCO check.
 4. **probot/dco está muerto**: no instalar la DCO App clásica. Usar `cncf/dco2` (App) o `KineticCafe/actions-dco` (Action).
-5. **Zero-bypass ruleset**: dependabot, release-please, y otros bots generarán PRs que deben pasar los checks — whitelist OBLIGATORIO en las configs de los Actions.
+5. **Zero-bypass ruleset**: dependabot, release-please, y otros bots generarán PRs que deben pasar los checks —
+   whitelist OBLIGATORIO en las configs de los Actions.
 6. **PR body**: GitHub pre-rellena el template en la web UI, así que un check "body no vacío" pasa siempre;
    hay que normalizar y exigir contenido significativo. Nunca interpolar
    `${{ github.event.pull_request.body }}` ni el title en `run:` NI en `script:` (en `script:` se evalúa
    como JavaScript → exfiltración de token).
 7. **DCO permissions**: `KineticCafe/actions-dco` necesita `pull-requests: read` para enumerar commits. Solo
    `contents: read` → HTTP 403 silencioso (enmascarado por `continue-on-error` en Phase 1; hoy blocking).
-8. **Ruleset PATCH destructivo**: `PATCH` en GitHub API rulesets BORRA todos los required checks. Siempre usar GET → modify → PUT.
+8. **Ruleset PATCH destructivo**: `PATCH` en GitHub API rulesets BORRA todos los required checks. Siempre usar GET →
+   modify → PUT.
 9. **subjectPattern**: se reincorporó el 2026-08-31 (`^(?![A-Z]).+$`); rechaza mayúscula inicial pero
    permite acrónimos internos. Requiere `subjectPatternError` para que el fallo sea accionable.
 
@@ -1311,12 +1336,18 @@ d8fdd6f fix(openspec): fix 5 critical planner issues in ci-pr-metadata-governanc
 
 > **Nota**: la implementación core está completa. Los siguientes temas merecen un deep-dive dedicado:
 >
-> - **CLA (Contributor License Agreement)**: cuándo DCO no es suficiente y se necesita CLA bilateral (patent grants, relicensing rights, copyright assignment). Comparación DCO vs CLA en escenarios de auditoría SOC2/ISO27001 real.
-> - **Push rulesets para Signed-off-by**: regex en el commit message como defense-in-depth contra el squash-time stripping (requiere plan Team/Enterprise). Cómo configurar y rollout.
-> - **CODEOWNERS patterns**: design patterns para ownership boundaries en monorepos (client/server/e2e). Integración con required reviewers.
-> - **Automated compliance dashboards**: cómo exportar evidencia de DCO/title-lint/template-compliance para auditorías (GitHub API, audit log exports, SIEM integration).
-> - **Multi-repo governance**: cómo escalar PR metadata checks a nivel organization (org-wide rulesets, shared Actions, reusable workflows).
-> - **Patrones de Mantycore/MorganStanley/Netflix**: cómo empresas fintech/enterprise reales implementan DCO + CLA + CODEOWNERS como stack de compliance.
+> - **CLA (Contributor License Agreement)**: cuándo DCO no es suficiente y se necesita CLA bilateral (patent grants,
+>   relicensing rights, copyright assignment). Comparación DCO vs CLA en escenarios de auditoría SOC2/ISO27001 real.
+> - **Push rulesets para Signed-off-by**: regex en el commit message como defense-in-depth contra el squash-time
+>   stripping (requiere plan Team/Enterprise). Cómo configurar y rollout.
+> - **CODEOWNERS patterns**: design patterns para ownership boundaries en monorepos (client/server/e2e). Integración con
+>   required reviewers.
+> - **Automated compliance dashboards**: cómo exportar evidencia de DCO/title-lint/template-compliance para auditorías
+>   (GitHub API, audit log exports, SIEM integration).
+> - **Multi-repo governance**: cómo escalar PR metadata checks a nivel organization (org-wide rulesets, shared Actions,
+>   reusable workflows).
+> - **Patrones de Mantycore/MorganStanley/Netflix**: cómo empresas fintech/enterprise reales implementan DCO + CLA +
+>   CODEOWNERS como stack de compliance.
 > - **Danger.js para reglas multi-archivo** (p. ej. validar que el diff toca tests) — descartado para
 >   body: cubierto por el diseño de `pr-body-lint` (P2.1-P2.7; aterrizado en `pr-metadata.yml`) sin infraestructura extra.
 
@@ -1324,11 +1355,13 @@ d8fdd6f fix(openspec): fix 5 critical planner issues in ci-pr-metadata-governanc
 
 ## ➡️ Siguiente
 
-> **Has completado el research brief + implementación de PR Metadata Checks** — junto con 05c (signing) y 05d (commit-lint), cubre las tres capas de gobernanza de commits: quién firma, cómo se escribe, y qué metadatos acompaña cada PR.
+> **Has completado el research brief + implementación de PR Metadata Checks** — junto con 05c (signing) y 05d
+> (commit-lint), cubre las tres capas de gobernanza de commits: quién firma, cómo se escribe, y qué metadatos acompaña
+> cada PR.
 >
 > **Estado actual**: implementación completa en `feat/ci-governance`. Blocking desde 2026-08-31.
 > Admin-1 verificado por API; `pr-body-lint` aterrizado en `.github/workflows/pr-metadata.yml`
 > (change `pr-metadata-workflow`, blocking desde su 1er commit; el binding del ruleset FASE 3 se
 > completó el 2026-10-22, en el orden D7).
-
+>
 > **Índice**: [README Avanzado](./avanzado-README.md) · **Anterior**: [05d-ci-commit-lint-implementation.md](./05d-ci-commit-lint-implementation.md)

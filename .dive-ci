@@ -1,0 +1,31 @@
+# dive — eficiencia de capas de la imagen del servidor (change
+# `ci-image-layer-efficiency`). Lo consume el job `image-layer-efficiency` de
+# build.yml con `--ci --ci-config .dive-ci`, y sirve igual en local:
+#
+#   mise install --locked "aqua:wagoodman/dive"
+#   mise exec -- dive --source docker-archive server-image.tar --ci --ci-config .dive-ci
+#
+# El wrapper `rules:` es OBLIGATORIO: sin él dive ignora las claves y el gate
+# nunca falla (falso verde). `--ci`/`CI=true` sustituyen a la TUI y devuelven
+# exit 0 (todo pasa) o 1 (regla incumplida o imagen ilegible).
+#
+# Umbrales CONSERVADORES a propósito: dive es "beta quality" y su métrica de
+# eficiencia es experimental (estima bytes desperdiciados por archivos
+# duplicados o borrados entre capas). La calibración (0.95 / 20 MiB / 0.1)
+# queda para después de observar unos runs reales; apretar antes de tener datos
+# convierte el gate en ruido que alguien acabará desactivando.
+#
+# Unidad verificada empíricamente con dive 0.13.1: `1MiB` = 1048576 bytes.
+rules:
+  # Ratio 0-1: falla si efficiency < umbral.
+  lowestEfficiency: 0.9
+
+  # 50 MiB de bytes desperdiciados. Falla si wastedBytes > umbral (con el
+  # umbral EXACTAMENTE igualado dive da PASS: las tres comparaciones son
+  # estrictas, verificado con 0.13.1).
+  highestWastedBytes: 50MiB
+
+  # Ratio 0-1 sobre los bytes añadidos por las capas propias (la base no
+  # cuenta). Falla solo si SUPERA el umbral; el comentario "at least" del
+  # README de dive es engañoso.
+  highestUserWastedPercent: 0.2

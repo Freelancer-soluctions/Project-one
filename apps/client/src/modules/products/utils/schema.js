@@ -113,6 +113,19 @@ export const ProductsSchema = z
           })
           .optional()
       ),
+    offers: z
+      .array(
+        z.object({
+          providerId: z.number().int().positive(),
+          price: z.number().positive(),
+          cost: z.number().positive(),
+          minOrderQuantity: z.number().int().min(0).optional().nullable(),
+          leadTimeDays: z.number().int().min(0).optional().nullable(),
+          isPrimary: z.boolean().optional(),
+          active: z.boolean().optional(),
+        })
+      )
+      .optional(),
   })
   .passthrough();
 

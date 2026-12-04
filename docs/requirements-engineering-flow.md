@@ -1,6 +1,9 @@
 # Framework operativo para Project One
 
-> **Propósito:** definir el flujo de ingeniería de requisitos para Project One, especificando en qué etapa entra OpenSpec y cuándo se crean los tickets en Trello. Este documento es la referencia operativa del día a día; el "qué y por qué" de cada etapa, con nivel de detalle enterprise, vive en `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md`.
+> **Propósito:** definir el flujo de ingeniería de requisitos para Project One, especificando en qué etapa entra
+> OpenSpec y cuándo se crean los tickets en Trello. Este documento es la referencia operativa del día a día; el "qué y
+> por qué" de cada etapa, con nivel de detalle enterprise, vive en
+> `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md`.
 
 ## Flujo propuesto: manual → ADR → OpenSpec change
 
@@ -16,14 +19,20 @@
 | 6b        | Build               | OpenSpec                                           | `/opsx:apply`                          | `/opsx:apply` → código, tests, CI verde, code review                                                                                             | Sí                           |
 | 7         | Entrega             | OpenSpec + manual                                  | `/opsx:verify`, `/opsx:archive`        | `/opsx:verify` → `/opsx:archive`, RTM actualizada, deploy, monitoreo, DORA                                                                       | Sí (cierre)                  |
 
-> **Skills de automatización:** Las etapas 1-5 tienen skills dedicadas (`re-discovery`, `re-elicitation`, `re-specification`, `re-refinement`, `re-design`) que guían el flujo conversacional, evalúan condicionales, generan los artefactos y verifican los exit criteria. El entry point `requirements-engineering` rutea a la etapa correcta. Ver `AGENTS.md` (sección Requirements Engineering Skills) y `.opencode/skills/`.
+> **Skills de automatización:** Las etapas 1-5 tienen skills dedicadas (`re-discovery`, `re-elicitation`,
+> `re-specification`, `re-refinement`, `re-design`) que guían el flujo conversacional, evalúan condicionales, generan
+> los artefactos y verifican los exit criteria. El entry point `requirements-engineering` rutea a la etapa correcta. Ver
+> `AGENTS.md` (sección Requirements Engineering Skills) y `.opencode/skills/`.
 
 ## Por qué funciona este orden
 
 1. **El ADR existe antes del change** → `design.md` puede referenciarlo sin dependencia circular.
-2. **La especificación (RN-xxx, BDD, NFR) ya está hecha a mano** → al crear el change con `/opsx:propose`, el proposal y los delta specs se llenan con contenido ya validado, no se inventa sobre la marcha.
+2. **La especificación (RN-xxx, BDD, NFR) ya está hecha a mano** → al crear el change con `/opsx:propose`, el proposal y
+   los delta specs se llenan con contenido ya validado, no se inventa sobre la marcha.
 3. **OpenSpec entra solo cuando hay certeza** → no se crean changes prematuros con scope ambiguo.
-4. **El handoff es limpio:** el ADR (en `docs/requirements/<modulo>/<feature>/adr-NNNN-<titulo>.md`) + el paquete de spec validada (Feature Brief + RN-xxx + BDD + NFR + DoR) son el input de `/opsx:propose` (vía `@re-handoff` o `/opsx-propose-from-re`).
+4. **El handoff es limpio:** el ADR (en `docs/requirements/<modulo>/<feature>/adr-NNNN-<titulo>.md`) + el paquete de
+   spec validada (Feature Brief + RN-xxx + BDD + NFR + DoR) son el input de `/opsx:propose` (vía `@re-handoff` o
+   `/opsx-propose-from-re`).
 
 ## Qué queda manual vs. OpenSpec
 
@@ -39,20 +48,26 @@
 
 ## La única fricción
 
-Al crear el change, debes **traducir** los artefactos manuales (Feature Brief, RN-xxx, BDD) al formato OpenSpec (proposal, delta specs). No es duplicación si lo ves como "formalización": los artefactos manuales son el borrador; los artefactos OpenSpec son la versión versionada y verificable. El DoR (Etapa 4) debe incluir: "los artefactos manuales (Brief, RN-xxx, BDD, NFR, ADR) existen y están validados antes de crear el change".
+Al crear el change, debes **traducir** los artefactos manuales (Feature Brief, RN-xxx, BDD) al formato OpenSpec
+(proposal, delta specs). No es duplicación si lo ves como "formalización": los artefactos manuales son el borrador; los
+artefactos OpenSpec son la versión versionada y verificable. El DoR (Etapa 4) debe incluir: "los artefactos manuales
+(Brief, RN-xxx, BDD, NFR, ADR) existen y están validados antes de crear el change".
 
 ## Resumen
 
 1. **Manual:** Discovery → Elicitación → Especificación → Refinement → Diseño (ADR creado aquí).
 2. **OpenSpec:** `/opsx:propose` (formaliza) → `/opsx:apply` (construye) → `/opsx:verify` → `/opsx:archive` (cierra).
 
-OpenSpec no entra en Discovery ni Elicitación. Entra en la **creación del change**, después del ADR, y se encarga de la formalización, ejecución y cierre. Esto es coherente con el research: OpenSpec es una herramienta de _especificación y ejecución_ de cambios, no de investigación de producto.
+OpenSpec no entra en Discovery ni Elicitación. Entra en la **creación del change**, después del ADR, y se encarga de la
+formalización, ejecución y cierre. Esto es coherente con el research: OpenSpec es una herramienta de _especificación y
+ejecución_ de cambios, no de investigación de producto.
 
 ## OpenSpec y Trello: cómo encajan en el flujo
 
 ### OpenSpec: el motor de la especificación
 
-OpenSpec (`openspec/`) es donde vive la **especificación formal** del sistema. Su rol en el flujo de requisitos es el de **artefacto de especificación (Etapa 3)** y **verificación (Etapa 6-7)**:
+OpenSpec (`openspec/`) es donde vive la **especificación formal** del sistema. Su rol en el flujo de requisitos es el de
+**artefacto de especificación (Etapa 3)** y **verificación (Etapa 6-7)**:
 
 | Artefacto OpenSpec            | Etapa del flujo                              | Qué contiene                                                                                                          |
 | ----------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -72,7 +87,8 @@ OpenSpec (`openspec/`) es donde vive la **especificación formal** del sistema. 
 
 ### Trello: el backlog y el pipeline de ejecución
 
-Trello es donde vive el **backlog y el estado de ejecución** (Etapa 4 y 6). Su rol es complementario a OpenSpec: OpenSpec es la especificación técnica; Trello es la gestión del trabajo.
+Trello es donde vive el **backlog y el estado de ejecución** (Etapa 4 y 6). Su rol es complementario a OpenSpec:
+OpenSpec es la especificación técnica; Trello es la gestión del trabajo.
 
 **Estándar de cards (ver `docs/ci-cd/trello-workflow-guide.md`):**
 
@@ -83,7 +99,10 @@ Trello es donde vive el **backlog y el estado de ejecución** (Etapa 4 y 6). Su 
 
 **Relación 1:1:** cada change OpenSpec tiene al menos una card Trello (o un epic con cards por task-group).
 
-**Conexión con Trello:** La conexión con Trello se realiza vía **Composio MCP** (`https://connect.composio.dev/mcp`). El main agent **nunca llama Composio tools directo** — toda operación Trello se delega al subagente `@project-manager`, que es el único agente con permiso para usar tools de Composio. Los comandos `/trello-*` (`trello-create-card`, `trello-update-card`, `trello-delete-card`) son la interfaz preferida.
+**Conexión con Trello:** La conexión con Trello se realiza vía **Composio MCP** (`https://connect.composio.dev/mcp`). El
+main agent **nunca llama Composio tools directo** — toda operación Trello se delega al subagente `@project-manager`, que
+es el único agente con permiso para usar tools de Composio. Los comandos `/trello-*` (`trello-create-card`,
+`trello-update-card`, `trello-delete-card`) son la interfaz preferida.
 
 **Delegación en las skills RE:** Cada skill de RE incluye la operación Trello correspondiente como paso del proceso:
 
@@ -124,7 +143,7 @@ Trello es donde vive el **backlog y el estado de ejecución** (Etapa 4 y 6). Su 
 
 **Estructura de directorios de artefactos:**
 
-```
+```text
 docs/requirements/<modulo>/<feature>/
 ├── feature-brief.md               (Discovery)
 ├── elicitation-interview-guide.md  (Elicitación)
@@ -147,7 +166,9 @@ docs/requirements/<modulo>/<feature>/
 └── bpmn-to-be.md                  (Diseño, condicional)
 ```
 
-> **Un módulo puede tener varias features.** Cada feature genera su propio conjunto de artefactos en `docs/requirements/<modulo>/<feature>/`. Las templates (vacías) viven en `docs/requirements-engineering/<artefacto>/TEMPLATE.md`.
+> **Un módulo puede tener varias features.** Cada feature genera su propio conjunto de artefactos en
+> `docs/requirements/<modulo>/<feature>/`. Las templates (vacías) viven en
+> `docs/requirements-engineering/<artefacto>/TEMPLATE.md`.
 
 ### Mapa: Skill → Artefacto → Template → Condicionales
 
@@ -174,24 +195,43 @@ docs/requirements/<modulo>/<feature>/
 
 ### Reglas de oro de la integración
 
-- **OpenSpec es la fuente de verdad técnica; Trello es la fuente de verdad de ejecución.** No duplicar especificación en Trello ni estado en OpenSpec.
+- **OpenSpec es la fuente de verdad técnica; Trello es la fuente de verdad de ejecución.** No duplicar especificación en
+  Trello ni estado en OpenSpec.
 - **Toda investigación se persiste** en `docs/research/` y se cita en el change.
-- **Toda decisión arquitectural** se registra en `docs/requirements/<modulo>/<feature>/adr-NNNN-<titulo>.md` (generado por `re-design`) y se referencia en `design.md`. Los ADRs se numeran secuencialmente (ADR-0001, ADR-0002, ...). Un ADR nunca se elimina; si una decisión cambia, se crea un nuevo ADR que marca el anterior como `superseded by ADR-NNN`.
-- **Skills de automatización:** Las etapas 1-5 se pueden automatizar con las skills `re-discovery`, `re-elicitation`, `re-specification`, `re-refinement`, `re-design` (entry point: `requirements-engineering`). Cada skill genera los artefactos en `docs/requirements/<modulo>/<feature>/`, evalúa condicionales, verifica exit criteria y actualiza Trello.
+- **Toda decisión arquitectural** se registra en `docs/requirements/<modulo>/<feature>/adr-NNNN-<titulo>.md` (generado
+  por `re-design`) y se referencia en `design.md`. Los ADRs se numeran secuencialmente (ADR-0001, ADR-0002, ...). Un ADR
+  nunca se elimina; si una decisión cambia, se crea un nuevo ADR que marca el anterior como `superseded by ADR-NNN`.
+- **Skills de automatización:** Las etapas 1-5 se pueden automatizar con las skills `re-discovery`, `re-elicitation`,
+  `re-specification`, `re-refinement`, `re-design` (entry point: `requirements-engineering`). Cada skill genera los
+  artefactos en `docs/requirements/<modulo>/<feature>/`, evalúa condicionales, verifica exit criteria y actualiza
+  Trello.
 - **Toda card Trello** referencia su change OpenSpec; todo change referencia su Feature Brief/PRD.
-- **La RTM** es el pegamento: vincula requisito (Feature Brief) → change (OpenSpec) → spec (delta) → task → código → prueba → evidencia.
+- **La RTM** es el pegamento: vincula requisito (Feature Brief) → change (OpenSpec) → spec (delta) → task → código →
+  prueba → evidencia.
 
 ### Reglas de oro adicionales (de las skills y templates)
 
-- **Un artefacto existe solo si alguien lo lee y lo usa para decidir.** Si nadie lo consume, no lo produzcas. Aplica el nivel de adopción según el riesgo y la regulación del cambio, no según el tamaño del equipo.
-- **Un change = una capacidad de usuario verificable.** Si no se puede escribir un escenario GIVEN/WHEN/THEN que demuestre valor al usuario, no es un change válido (es una tarea técnica o un ADR). Máximo 5 días-persona por change; si excede, descomponer.
-- **No duplicar:** Los artefactos OpenSpec referencian los artefactos RE, no los duplican. El ADR se referencia (no se copia). Las RN-xxx se referencian (no se reescriben). El Feature Brief se sintetiza (no se copia verbatim).
-- **Forward-only coupling (patrón Spec Kit):** Las skills RE nunca auto-invocan OpenSpec. OpenSpec nunca auto-lee artefactos RE. El usuario dispara el handoff explícitamente con `/opsx-propose-from-re` o `@re-handoff`. Discovery y delivery son procesos separados.
-- **DoR gate estricto:** No crear el change si falta algún artefacto obligatorio (Feature Brief, RN-xxx, BDD, NFR, DoR, RTM, ADR si aplica, Sign-off). El costo de un change prematuro (scope ambiguo) es mayor que el costo de completar el RE.
-- **NFR críticos por defecto:** Incluso en Nivel 1, incluir NFR críticos (seguridad básica, performance). No esperar a Nivel 2 para pensar en seguridad.
+- **Un artefacto existe solo si alguien lo lee y lo usa para decidir.** Si nadie lo consume, no lo produzcas. Aplica el
+  nivel de adopción según el riesgo y la regulación del cambio, no según el tamaño del equipo.
+- **Un change = una capacidad de usuario verificable.** Si no se puede escribir un escenario GIVEN/WHEN/THEN que
+  demuestre valor al usuario, no es un change válido (es una tarea técnica o un ADR). Máximo 5 días-persona por change;
+  si excede, descomponer.
+- **No duplicar:** Los artefactos OpenSpec referencian los artefactos RE, no los duplican. El ADR se referencia (no se
+  copia). Las RN-xxx se referencian (no se reescriben). El Feature Brief se sintetiza (no se copia verbatim).
+- **Forward-only coupling (patrón Spec Kit):** Las skills RE nunca auto-invocan OpenSpec. OpenSpec nunca auto-lee
+  artefactos RE. El usuario dispara el handoff explícitamente con `/opsx-propose-from-re` o `@re-handoff`. Discovery y
+  delivery son procesos separados.
+- **DoR gate estricto:** No crear el change si falta algún artefacto obligatorio (Feature Brief, RN-xxx, BDD, NFR, DoR,
+  RTM, ADR si aplica, Sign-off). El costo de un change prematuro (scope ambiguo) es mayor que el costo de completar el
+  RE.
+- **NFR críticos por defecto:** Incluso en Nivel 1, incluir NFR críticos (seguridad básica, performance). No esperar a
+  Nivel 2 para pensar en seguridad.
 - **Threat model temprano:** Si toca auth o datos sensibles, el threat model debe existir antes del diseño, no después.
-- **Architect vs. Typist:** El humano define la frontera (decisiones, trade-offs, contexto histórico, decisiones rechazadas). La IA implementa dentro de esos límites. El humano dibuja la frontera en texto antes de que el agente abra una sesión.
-- **No crees la card hasta que tengas la historia con AC verificables.** Una card sin criterios de aceptación es solo un recordatorio, no un requisito.
+- **Architect vs. Typist:** El humano define la frontera (decisiones, trade-offs, contexto histórico, decisiones
+  rechazadas). La IA implementa dentro de esos límites. El humano dibuja la frontera en texto antes de que el agente
+  abra una sesión.
+- **No crees la card hasta que tengas la historia con AC verificables.** Una card sin criterios de aceptación es solo un
+  recordatorio, no un requisito.
 
 ### Niveles de adopción
 
@@ -232,7 +272,8 @@ docs/requirements/<modulo>/<feature>/
 
 Feature: "Notificación por email cuando una OC es rechazada" (startup de 5 personas).
 
-1. Día 1: escribes Feature Brief (problema: proveedores sin feedback; 3 rechazos/mes; objetivo: 100% notificados en < 1 min).
+1. Día 1: escribes Feature Brief (problema: proveedores sin feedback; 3 rechazos/mes; objetivo: 100% notificados en < 1
+   min).
 2. Día 2: lees como analista; escribes RN-NOTIF-001..003 y historia BDD (3 escenarios).
 3. Día 3: escribes ADR (si hay decisión arquitectural); si no, saltas al handoff.
 4. Día 3: `/opsx:propose add-po-rejection-notification` → proposal + delta spec + tasks. DoR verificada.
@@ -242,7 +283,8 @@ Feature: "Notificación por email cuando una OC es rechazada" (startup de 5 pers
 
 ## Artefactos necesarios para crear el change de OpenSpec
 
-Para crear el change (`/opsx:propose <change-name>`), necesitas el **paquete de especificación validada** que se produce en las Etapas 1-5 (manuales). OpenSpec no descubre ni elicitá — consume lo que ya validaste.
+Para crear el change (`/opsx:propose <change-name>`), necesitas el **paquete de especificación validada** que se produce
+en las Etapas 1-5 (manuales). OpenSpec no descubre ni elicitá — consume lo que ya validaste.
 
 ### Artefactos obligatorios (gate: DoR)
 
@@ -302,7 +344,9 @@ Alternativamente, si los artefactos RE no existen (Nivel 1, cambio simple), usar
 
 ### Regla de oro
 
-> **Un change = una capacidad de usuario verificable.** Si no se puede escribir un escenario GIVEN/WHEN/THEN que demuestre valor al usuario, no es un change válido (es una tarea técnica o un ADR). Máximo 5 días-persona por change; si excede, descomponer.
+> **Un change = una capacidad de usuario verificable.** Si no se puede escribir un escenario GIVEN/WHEN/THEN que
+> demuestre valor al usuario, no es un change válido (es una tarea técnica o un ADR). Máximo 5 días-persona por change;
+> si excede, descomponer.
 
 ### Resumen mínimo (Nivel 1 — startup/solo dev)
 
@@ -323,7 +367,9 @@ El ticket (card) en Trello se crea en **dos momentos distintos**, según el nive
 
 ### 1. Epic / Feature (Etapa 1 — Discovery)
 
-Cuando se escribe el **Feature Brief**, se crea un **Epic** en Trello (o una card de alto nivel) que representa la feature completa. En este punto solo tiene: título, problema, impacto y medida de éxito. No tiene criterios de aceptación todavía.
+Cuando se escribe el **Feature Brief**, se crea un **Epic** en Trello (o una card de alto nivel) que representa la
+feature completa. En este punto solo tiene: título, problema, impacto y medida de éxito. No tiene criterios de
+aceptación todavía.
 
 - **Quién:** PO / stakeholder (o el dev en modo stakeholder).
 - **Estado:** Backlog / Sprint Backlog (sin asignar).
@@ -331,7 +377,9 @@ Cuando se escribe el **Feature Brief**, se crea un **Epic** en Trello (o una car
 
 ### 2. Card de historia (Etapa 3 — Especificación, al terminar)
 
-Cuando la historia de usuario está escrita con criterios de aceptación BDD (GIVEN/WHEN/THEN), NFR y DoR, se crea la **card de historia** en Trello. En este punto ya tiene todo lo necesario para que alguien (o tú mismo) la pueda implementar.
+Cuando la historia de usuario está escrita con criterios de aceptación BDD (GIVEN/WHEN/THEN), NFR y DoR, se crea la
+**card de historia** en Trello. En este punto ya tiene todo lo necesario para que alguien (o tú mismo) la pueda
+implementar.
 
 - **Quién:** desarrollador / analista (o el dev en modo analista).
 - **Estado:** Sprint Backlog (lista para refinement).
@@ -352,7 +400,8 @@ La card ya existe. En refinement se:
 
 ### 4. Build (Etapa 6)
 
-La card se mueve a **"In Progress"** cuando se ejecuta `/opsx:apply`. Al mergear el PR, se mueve a **"In Review"** y luego a **"Done"**.
+La card se mueve a **"In Progress"** cuando se ejecuta `/opsx:apply`. Al mergear el PR, se mueve a **"In Review"** y
+luego a **"Done"**.
 
 ### Mapa integrado: etapa → ticket Trello
 
@@ -369,7 +418,9 @@ La card se mueve a **"In Progress"** cuando se ejecuta `/opsx:apply`. Al mergear
 
 ### Regla de oro para el solo dev
 
-> **No crees la card hasta que tengas la historia con AC verificables.** Una card sin criterios de aceptación es solo un recordatorio, no un requisito. Si no puedes escribir GIVEN/WHEN/THEN, el requisito no está listo para entrar al backlog.
+> **No crees la card hasta que tengas la historia con AC verificables.** Una card sin criterios de aceptación es solo un
+> recordatorio, no un requisito. Si no puedes escribir GIVEN/WHEN/THEN, el requisito no está listo para entrar al
+> backlog.
 
 ### Resumen
 

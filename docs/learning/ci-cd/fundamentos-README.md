@@ -2,7 +2,8 @@
 
 > **Ruta de aprendizaje incremental**: Fundamentos → Intermedio → Avanzado → Profesional
 > **Nivel actual**: Fundamentos (primer nivel de 4)
-> **Público objetivo**: Desarrollador Junior (0-2 años), JavaScript básico, **sin conocimiento previo** de YAML, GitHub Actions, Docker ni CI/CD
+> **Público objetivo**: Desarrollador Junior (0-2 años), JavaScript básico, **sin conocimiento previo** de YAML, GitHub
+> Actions, Docker ni CI/CD
 
 ---
 
@@ -46,7 +47,8 @@ Al completar este nivel, serás capaz de:
 | **Conocimiento Docker**         | **Ninguno** — se enseña en la guía 04                  |
 | **Conocimiento Git**            | Básico (commit, push, pull) — se profundiza en guía 01 |
 
-> 💡 **Nota**: Si ya conoces alguno de estos temas, puedes saltar a la guía correspondiente. Cada guía declara sus prerequisitos explícitamente.
+> 💡 **Nota**: Si ya conoces alguno de estos temas, puedes saltar a la guía correspondiente. Cada guía declara sus
+> prerequisitos explícitamente.
 
 ---
 
@@ -55,19 +57,26 @@ Al completar este nivel, serás capaz de:
 Esta ruta sigue un método pedagógico fijo, igual en todas las guías:
 
 1. **Teoría desde cero** con analogías cotidianas — no se asume ningún conocimiento previo
-2. **Implementación en el proyecto real** — cada concepto se conecta con archivos reales del repo (workflows, Dockerfile, configs), citando siempre la ruta fuente
+2. **Implementación en el proyecto real** — cada concepto se conecta con archivos reales del repo (workflows,
+   Dockerfile, configs), citando siempre la ruta fuente
 3. **Tablas comparativas** para contrastar conceptos (CI vs CD, secrets vs variables, etc.)
 4. **Diagramas mermaid** para flujos y jerarquías (pipeline, PR lifecycle, anatomy de workflow)
 5. **Resumen + enlace a la siguiente guía**
 
 **Recomendaciones de estudio:**
 
-- 📝 **Haz los ejercicios**: cada guía tiene ejercicios prácticos. Escribe YAML, crea una rama, lee un workflow. Leer sin practicar no sirve.
-- 🔍 **Abre los archivos reales**: cuando una guía cite `.github/workflows/ci.yml` o `apps/server/Dockerfile`, ábrelos en tu editor y sigue la lectura. La cita te dice exactamente dónde mirar.
-- ⏱️ **Respeta el ritmo**: cada guía tiene tiempo estimado. No apresures la guía 01 (YAML) ni la 02 (Actions) — son la base de todo lo demás.
-- 🔁 **Relee con un objetivo**: la primera lectura es "¿de qué se trata?". La segunda lectura es "¿puedo explicarlo con mis palabras?". Usa los checklists al final de cada guía.
+- 📝 **Haz los ejercicios**: cada guía tiene ejercicios prácticos. Escribe YAML, crea una rama, lee un workflow. Leer
+  sin practicar no sirve.
+- 🔍 **Abre los archivos reales**: cuando una guía cite `.github/workflows/ci.yml` o `apps/server/Dockerfile`, ábrelos
+  en tu editor y sigue la lectura. La cita te dice exactamente dónde mirar.
+- ⏱️ **Respeta el ritmo**: cada guía tiene tiempo estimado. No apresures la guía 01 (YAML) ni la 02 (Actions) — son la
+  base de todo lo demás.
+- 🔁 **Relee con un objetivo**: la primera lectura es "¿de qué se trata?". La segunda lectura es "¿puedo explicarlo con
+  mis palabras?". Usa los checklists al final de cada guía.
 
-> **Cómo están escritas las guías**: en español, con los términos técnicos en inglés (workflow, job, step, trigger, secret, runner) porque así aparecen en la herramienta real. Cada término se explica en español la primera vez que aparece.
+> **Cómo están escritas las guías**: en español, con los términos técnicos en inglés (workflow, job, step, trigger,
+> secret, runner) porque así aparecen en la herramienta real. Cada término se explica en español la primera vez que
+> aparece.
 
 ---
 
@@ -95,7 +104,8 @@ Esta ruta sigue un método pedagógico fijo, igual en todas las guías:
 > - [**Avanzado**](../../../openspec/changes/learning-cicd-avanzado/) — `openspec/changes/learning-cicd-avanzado/`
 > - [**Profesional**](../../../openspec/changes/learning-cicd-profesional/) — `openspec/changes/learning-cicd-profesional/`
 >
-> Estos directorios contienen la propuesta, especificaciones y tareas de cada nivel (work in progress). Cuando un nivel se implemente, sus guías aparecerán en este mismo directorio `docs/learning/ci-cd/` continuando la numeración.
+> Estos directorios contienen la propuesta, especificaciones y tareas de cada nivel (work in progress). Cuando un nivel
+> se implemente, sus guías aparecerán en este mismo directorio `docs/learning/ci-cd/` continuando la numeración.
 
 ---
 
@@ -110,7 +120,9 @@ Esta ruta sigue un método pedagógico fijo, igual en todas las guías:
 | 04  | [`04-docker-basico-para-cicd.md`](04-docker-basico-para-cicd.md)             | Dockerfile, multi-stage, compose, Floci intro                                                         | 02, 03        |
 | 04b | [`04b-merge-conflict-shallow-clone.md`](04b-merge-conflict-shallow-clone.md) | **Anexo Git**: caso real de `refusing to merge unrelated histories` (shallow clone) y cómo resolverlo | 01            |
 
-> **Nota 04b**: guía **anexa** del nivel Fundamentos (bloque Git). Complementa la guía 01 con un caso práctico de resolución de conflictos de merge. Es más densa técnicamente que el resto del nivel (útil también como referencia rápida).
+> **Nota 04b**: guía **anexa** del nivel Fundamentos (bloque Git). Complementa la guía 01 con un caso práctico de
+> resolución de conflictos de merge. Es más densa técnicamente que el resto del nivel (útil también como referencia
+> rápida).
 
 ### Objetivos detallados por guía
 
@@ -175,13 +187,14 @@ Las guías **referencian** (no copian) la documentación técnica existente. Est
 | **Viernes**       | Guías 03 + 04 (2-3 h)                              | Secrets + Dockerfile                        |
 | **Fin de semana** | Repaso + checklist del README                      | Explicar el flujo completo con tus palabras |
 
-> 💡 **Consejo**: No intentes hacerlo todo de una sentada. Cada guía tiene teoría densa — haz pausas, experimenta con los snippets, y vuelve al día siguiente.
+> 💡 **Consejo**: No intentes hacerlo todo de una sentada. Cada guía tiene teoría densa — haz pausas, experimenta con
+> los snippets, y vuelve al día siguiente.
 
 ---
 
 ## 🔗 Navegación rápida
 
-```
+```text
 fundamentos-README.md (estás aquí)
     │
     ▼
@@ -209,27 +222,36 @@ fundamentos-README.md (estás aquí)
 
 ### ¿Necesito saber Docker para empezar?
 
-**No.** La guía 04 te enseña Docker desde cero. Hasta la guía 03, solo necesitas saber que la imagen del servidor se construye con un `Dockerfile` — sin entrar en detalles.
+**No.** La guía 04 te enseña Docker desde cero. Hasta la guía 03, solo necesitas saber que la imagen del servidor se
+construye con un `Dockerfile` — sin entrar en detalles.
 
 ### ¿Tengo que memorizar la sintaxis YAML?
 
-**No.** La guía 01 te enseña a _leer_ YAML primero y a _escribirlo_ después con ayuda de ejemplos. Con práctica, la sintaxis se vuelve natural. Lo importante es entender la _estructura_ (escalares, listas, mapas) — los detalles se consultan.
+**No.** La guía 01 te enseña a _leer_ YAML primero y a _escribirlo_ después con ayuda de ejemplos. Con práctica, la
+sintaxis se vuelve natural. Lo importante es entender la _estructura_ (escalares, listas, mapas) — los detalles se
+consultan.
 
 ### ¿Puedo saltarme la guía 00 si "ya sé qué es CI/CD"?
 
-Si puedes explicar con tus palabras qué es _integración continua_ y qué es _entrega continua_ (y la diferencia entre entrega y despliegue), puedes saltarla. Si dudas, léela: son solo 45-60 minutos y conecta con el pipeline real del proyecto.
+Si puedes explicar con tus palabras qué es _integración continua_ y qué es _entrega continua_ (y la diferencia entre
+entrega y despliegue), puedes saltarla. Si dudas, léela: son solo 45-60 minutos y conecta con el pipeline real del
+proyecto.
 
 ### ¿Qué hago si un snippet de las guías no coincide con el archivo real?
 
-Los snippets se copian de los archivos reales y cada bloque cita su ruta fuente. Si el archivo real cambió, **el archivo real manda**. Abre la ruta citada y compara. Reporta la discrepancia al equipo.
+Los snippets se copian de los archivos reales y cada bloque cita su ruta fuente. Si el archivo real cambió, **el archivo
+real manda**. Abre la ruta citada y compara. Reporta la discrepancia al equipo.
 
 ### ¿Cuándo estarán listos los niveles Intermedio/Avanzado/Profesional?
 
-Son cambios OpenSpec planificados en `openspec/changes/learning-cicd-{intermedio,avanzado,profesional}/`. Están en fase de planificación (proposal + specs + tasks). Cuando se implementen, sus guías se publicarán en este directorio.
+Son cambios OpenSpec planificados en `openspec/changes/learning-cicd-{intermedio,avanzado,profesional}/`. Están en fase
+de planificación (proposal + specs + tasks). Cuando se implementen, sus guías se publicarán en este directorio.
 
 ### ¿Estas guías reemplazan la documentación técnica?
 
-**No.** `docs/CONTEXT-CICD.md`, `docs/CONTEXT-CICD.md` y `docs/learning/ci-cd/workflows-mantenimiento-guia.md` siguen siendo la fuente de verdad técnica. Estas guías son una _ruta de aprendizaje_ que te lleva hasta esa documentación. Cuando necesites el detalle técnico completo, las guías te enlazan a ella.
+**No.** `docs/CONTEXT-CICD.md`, `docs/CONTEXT-CICD.md` y `docs/learning/ci-cd/workflows-mantenimiento-guia.md` siguen
+siendo la fuente de verdad técnica. Estas guías son una _ruta de aprendizaje_ que te lleva hasta esa documentación.
+Cuando necesites el detalle técnico completo, las guías te enlazan a ella.
 
 ---
 
@@ -290,7 +312,9 @@ El siguiente nivel es **Intermedio** (guías 05-10), donde profundizaremos en:
 - Path filtering, concurrency groups, reusable workflows
 - Quality gates completos (lint, typecheck, tests unitarios, integración, E2E)
 
-**Planificación del nivel Intermedio**: [`openspec/changes/learning-cicd-intermedio/`](../../../openspec/changes/learning-cicd-intermedio/) — revisa su `proposal.md` para ver el detalle de las guías 05-10.
+**Planificación del nivel Intermedio**:
+[`openspec/changes/learning-cicd-intermedio/`](../../../openspec/changes/learning-cicd-intermedio/) — revisa su
+`proposal.md` para ver el detalle de las guías 05-10.
 
 > **Próxima guía (cuando se implemente)**: [`05-husky-git-hooks.md`](05-husky-git-hooks.md) (nivel Intermedio)
 
@@ -299,8 +323,10 @@ El siguiente nivel es **Intermedio** (guías 05-10), donde profundizaremos en:
 ## 📝 Notas para el lector del repo
 
 - Estas guías son **documentación didáctica nueva** — no modifican código, workflows ni infraestructura.
-- Se crearon como parte del cambio OpenSpec [`learning-cicd-fundamentos`](../../../openspec/changes/learning-cicd-fundamentos/) (nivel Fundamentos de la ruta).
-- Si encuentras un enlace roto o un snippet desactualizado, abre un issue o PR — la verificación de referencias es parte del contrato de estas guías.
+- Se crearon como parte del cambio OpenSpec
+  [`learning-cicd-fundamentos`](../../../openspec/changes/learning-cicd-fundamentos/) (nivel Fundamentos de la ruta).
+- Si encuentras un enlace roto o un snippet desactualizado, abre un issue o PR — la verificación de referencias es parte
+  del contrato de estas guías.
 
 ---
 

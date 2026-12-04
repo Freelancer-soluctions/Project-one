@@ -90,7 +90,7 @@ Ask the user for (or infer from context):
 ## References
 
 - Template: `docs/requirements-engineering/discovery-feature-brief/TEMPLATE.md`
-- Flujo operativo: `docs/requirements-engineering-flow.md` (Etapa 1)
+- Flujo operativo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (Etapa 1)
 - Flujo completo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (Etapa 1)
 - Índice de templates: `docs/requirements-engineering/README.md`
 

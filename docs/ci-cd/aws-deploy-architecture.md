@@ -2,7 +2,9 @@
 
 > **Target architecture for the Project One server deployment on AWS**
 >
-> This document describes the component inventory, relationships, network layout, and a Terraform reference for reproducible provisioning. It is designed to be read **before** any real AWS resources are created (Phase 2), following the pedagogical sequence: console-guided learning → Terraform codification (design decision D9).
+> This document describes the component inventory, relationships, network layout, and a Terraform reference for
+> reproducible provisioning. It is designed to be read **before** any real AWS resources are created (Phase 2),
+> following the pedagogical sequence: console-guided learning → Terraform codification (design decision D9).
 
 ---
 
@@ -148,7 +150,9 @@ sequenceDiagram
 
 ## 📦 Terraform Reference (State in S3)
 
-> **Design Decision D9**: Console-guided first for learning, Terraform reference documents reproducibility. This reference covers all components above as a **starting point** for real provisioning. It is not a complete production-ready module — adapt to your standards.
+> **Design Decision D9**: Console-guided first for learning, Terraform reference documents reproducibility. This
+> reference covers all components above as a **starting point** for real provisioning. It is not a complete
+> production-ready module — adapt to your standards.
 
 ### Backend Configuration
 

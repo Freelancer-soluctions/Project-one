@@ -208,6 +208,20 @@
  *         createdBy:
  *           type: integer
  *           example: 123
+ *         paymentMethod:
+ *           type: string
+ *           enum: [CASH, CARD, TRANSFER, OTHER]
+ *           nullable: true
+ *         providerId:
+ *           type: integer
+ *           nullable: true
+ *         providerName:
+ *           type: string
+ *           nullable: true
+ *         receiptUrl:
+ *           type: string
+ *           format: uri
+ *           nullable: true
  *         createdOn:
  *           type: string
  *           format: date-time
@@ -1227,6 +1241,10 @@
  *         productCost:
  *           type: number
  *           description: Costo del producto
+ *         unitCost:
+ *           type: number
+ *           nullable: true
+ *           description: Costo unitario del lote
  *         warehouseName:
  *           type: string
  *           description: Nombre del almacén
@@ -2326,16 +2344,11 @@
  *           example: "Monthly Rent Payment"
  *         total:
  *           type: number
- *           format: float
  *           example: 1200.50
  *         category:
  *           type: string
  *           maxLength: 100
  *           example: "Office Space"
- *         status:
- *           type: string
- *           enum: [RENTAL, UTILITIES, SALARIES, SUPPLIES, TRANSPORT, MAINTENANCE, MARKETING, SOFTWARE, PROFESSIONAL_SERVICES, TAXES, BANK_FEES, TRAVEL, TRAINING, OTHER]
- *           example: "RENTAL"
  *         createdOn:
  *           type: string
  *           format: date-time
@@ -2379,8 +2392,9 @@
  *           example: 500.75
  *         category:
  *           type: string
+ *           enum: [RENTAL, UTILITIES, SALARIES, SUPPLIES, TRANSPORT, MAINTENANCE, MARKETING, SOFTWARE, PROFESSIONAL_SERVICES, TAXES, BANK_FEES, TRAVEL, TRAINING, OTHER]
  *           maxLength: 100
- *           example: "Advertising"
+ *           example: "MARKETING"
  *         paymentMethod:
  *           type: string
  *           enum: [CASH, CARD, TRANSFER, OTHER]

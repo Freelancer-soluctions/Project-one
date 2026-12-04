@@ -1,8 +1,13 @@
 # 04b — Caso de Estudio: `refusing to merge unrelated histories` (Shallow Clone)
 
-> **Guía 04b de 5+1 — Nivel Fundamentos** | **Prerrequisitos:** [01-git-y-yaml.md](./01-git-y-yaml.md) completado (estrategias de merge) | **Anterior:** [04-docker-basico-para-cicd.md](./04-docker-basico-para-cicd.md) | **Siguiente:** [Nivel Intermedio (05)](05-husky-git-hooks.md)
+> **Guía 04b de 5+1 — Nivel Fundamentos** | **Prerrequisitos:** [01-git-y-yaml.md](./01-git-y-yaml.md) completado
+> (estrategias de merge) | **Anterior:** [04-docker-basico-para-cicd.md](./04-docker-basico-para-cicd.md) |
+> **Siguiente:** [Nivel Intermedio (05)](05-husky-git-hooks.md)
 >
-> Guía **complementaria del nivel Fundamentos**, ligada a la **01 (Git)**: crónica didáctica de un incidente real (PR #120) — cómo un **clone shallow** convirtió un merge rutinario en un `fatal: refusing to merge unrelated histories`, y cómo se resolvió conservando los cambios de la rama actual sin `--allow-unrelated-histories`. Esta guía es un **caso de estudio (post-mortem), no una guía teórica**: todo lo que describe ocurrió, con comandos y salidas reales.
+> Guía **complementaria del nivel Fundamentos**, ligada a la **01 (Git)**: crónica didáctica de un incidente real (PR
+> #120) — cómo un **clone shallow** convirtió un merge rutinario en un `fatal: refusing to merge unrelated histories`, y
+> cómo se resolvió conservando los cambios de la rama actual sin `--allow-unrelated-histories`. Esta guía es un **caso
+> de estudio (post-mortem), no una guía teórica**: todo lo que describe ocurrió, con comandos y salidas reales.
 
 ---
 
@@ -21,7 +26,7 @@ Al terminar esta guía sabrás:
 
 ## 📋 Resumen del incidente
 
-```
+```text
 Usuaria/o intenta mergear la rama ci/governance-gates (PR #120)
 
   GitHub UI: "This branch has conflicts that must be resolved"
@@ -45,13 +50,16 @@ Usuaria/o intenta mergear la rama ci/governance-gates (PR #120)
   Commit merge firmado  →  push  →  PR #120 = MERGEABLE
 ```
 
-**Resultado**: el conflicto desapareció del PR; el PR quedó `MERGEABLE`, con los status checks del ruleset (`Verify Commit Signatures`, `Commit Lint`) como único bloqueo transitorio.
+**Resultado**: el conflicto desapareció del PR; el PR quedó `MERGEABLE`, con los status checks del ruleset
+(`Verify Commit Signatures`, `Commit Lint`) como único bloqueo transitorio.
 
 ---
 
 ## 🚀 Cómo solucionarlo — receta completa (copy-paste)
 
-> **Si solo te llevas una cosa de esta guía, que sea este bloque.** Es el "antes" y el "después" del problema: primero **completa el historial** (para que git encuentre el ancestro común) y solo entonces **mergea y resuelve**. No uses `--allow-unrelated-histories`.
+> **Si solo te llevas una cosa de esta guía, que sea este bloque.** Es el "antes" y el "después" del problema: primero
+> **completa el historial** (para que git encuentre el ancestro común) y solo entonces **mergea y resuelve**. No uses
+> `--allow-unrelated-histories`.
 
 ### Paso 0 — Cerrar el área de trabajo
 
@@ -93,7 +101,8 @@ git status                        # lista los archivos en conflicto
 
 ### Paso 5 — Resolver conservando TU rama (`--ours`)
 
-> En un `git merge origin/main` dentro de tu rama: `ours` = tu rama actual, `theirs` = `main`. Para **conservar lo tuyo** usa `--ours`.
+> En un `git merge origin/main` dentro de tu rama: `ours` = tu rama actual, `theirs` = `main`. Para **conservar lo
+> tuyo** usa `--ours`.
 
 ```bash
 # 5a. Ver los archivos conflictivos y su estado de letra:
@@ -133,7 +142,8 @@ git push origin ci/governance-gates
 # MERGEABLE ≠ listo para mergear: "BLOCKED" = checks del ruleset pendientes (normal)
 ```
 
-> **Regla del repo**: `git commit -S` siempre, nunca `--no-verify`. Los hooks (lint-staged, gitleaks, semgrep) corren al commitear.
+> **Regla del repo**: `git commit -S` siempre, nunca `--no-verify`. Los hooks (lint-staged, gitleaks, semgrep) corren al
+> commitear.
 
 ---
 
@@ -149,13 +159,16 @@ git push origin ci/governance-gates
   - `opencode.jsonc`
 - **Estado de la rama**: `ci/governance-gates` = `origin/ci/governance-gates` (sincronizada, ni ahead ni behind).
 
-> **Regla operativa del repo**: estos 2 de los 4 archivos son sensibles — `docs/ci-cd/ci-cd-pipeline-empresarial.md` (INTOCABLE, no se modifica) y `docs/cicd-plantilla-completa.md` (RETENIDA, contiene datos únicos). Por eso la resolución debía **conservar** la versión de la rama, no la de `main`.
+> **Regla operativa del repo**: estos 2 de los 4 archivos son sensibles — `docs/ci-cd/ci-cd-pipeline-empresarial.md`
+> (INTOCABLE, no se modifica) y `docs/cicd-plantilla-completa.md` (RETENIDA, contiene datos únicos). Por eso la
+> resolución debía **conservar** la versión de la rama, no la de `main`.
 
 ---
 
 ## 🧠 Teoría primero: qué es un clone shallow
 
-Un **clone shallow** (o "parcial") es un clon de git que descarga **solo una parte del historial**, no todos los commits. Se crea con:
+Un **clone shallow** (o "parcial") es un clon de git que descarga **solo una parte del historial**, no todos los
+commits. Se crea con:
 
 ```bash
 git clone --depth <N> <repo>      # solo los últimos N commits
@@ -164,9 +177,10 @@ git clone --shallow-since <fecha> # solo commits desde una fecha
 
 ### Por qué causa `unrelated histories`
 
-Git decide si puede mergear dos ramas buscando un **ancestro común** (el `merge-base`). Si no existe, asume que las historias son "no relacionadas" y se niega a fusionarlas por seguridad:
+Git decide si puede mergear dos ramas buscando un **ancestro común** (el `merge-base`). Si no existe, asume que las
+historias son "no relacionadas" y se niega a fusionarlas por seguridad:
 
-```
+```text
         A---B---C   (tu rama: ci/governance-gates)
        /
 ...???  ← historial RECORTADO aquí (shallow): git no ve lo de abajo
@@ -178,15 +192,16 @@ Git decide si puede mergear dos ramas buscando un **ancestro común** (el `merge
 
 Sin el historial completo, git no encuentra el punto donde ambas ramas "se separaron" y lanza:
 
-```
+```text
 fatal: refusing to merge unrelated histories
 ```
 
 ### El síntoma visible: `(grafted)`
 
-En un clone shallow, los commits en el borde del historial se marcan como **grafted** (injertados), porque el historial se "cortó" ahí. En `git log --graph` se ve así:
+En un clone shallow, los commits en el borde del historial se marcan como **grafted** (injertados), porque el historial
+se "cortó" ahí. En `git log --graph` se ve así:
 
-```
+```text
 *   557ac53 chore: resolve PR merge conflicts with origin/main (governance gates)
 |\
 | * e5679c9 (grafted) Ci/governance gates (#116)    ← el historial se corta aquí
@@ -215,9 +230,13 @@ Cuando git se niega a mergear, la tentación es forzarlo:
 git merge --allow-unrelated-histories origin/main   # ❌ NO
 ```
 
-**Por qué es un desastre**: `--allow-unrelated-histories` le dice a git "trata estas dos ramas como si jamás hubieran compartido historia". Entonces git considera que **cada archivo existe en ambas ramas desde cero** y genera un conflicto en **cientos de archivos** (todo lo que existe en beide lados), no solo en los 4 que GitHub reportó. Resolver eso a mano es inviable y propenso a borrar trabajo.
+**Por qué es un desastre**: `--allow-unrelated-histories` le dice a git "trata estas dos ramas como si jamás hubieran
+compartido historia". Entonces git considera que **cada archivo existe en ambas ramas desde cero** y genera un conflicto
+en **cientos de archivos** (todo lo que existe en beide lados), no solo en los 4 que GitHub reportó. Resolver eso a mano
+es inviable y propenso a borrar trabajo.
 
-**Regla**: nunca fuerces el merge de historias no relacionadas. Primero **completa el historial** para que git recupere el ancestro común.
+**Regla**: nunca fuerces el merge de historias no relacionadas. Primero **completa el historial** para que git recupere
+el ancestro común.
 
 ---
 
@@ -256,7 +275,8 @@ git merge-base origin/main HEAD
 git merge origin/main
 ```
 
-Ahora git encuentra el ancestro y procede. En este caso detectó **16 archivos** en conflicto (los 4 originales + 12 derivados de renames en `openspec/`).
+Ahora git encuentra el ancestro y procede. En este caso detectó **16 archivos** en conflicto (los 4 originales + 12
+derivados de renames en `openspec/`).
 
 ---
 
@@ -289,15 +309,18 @@ Los estados de conflicto (letras) que se vieron:
 | `docs/learning/ci-cd/20-governance-stage.md` | `AA` (both added)                      | `--ours`                                      |
 | `docs/cicd-plantilla-completa.md`            | `DU` (deleted by us, modified by them) | `--ours` → **deleted** (como en nuestra rama) |
 
-> **Nota**: en `DU` (deleted by us / modified by them), `--ours` mantiene la **decisión local de eliminar** el archivo, que es lo que la rama quería.
+> **Nota**: en `DU` (deleted by us / modified by them), `--ours` mantiene la **decisión local de eliminar** el archivo,
+> que es lo que la rama quería.
 
 ### 12 conflictos por renames de `openspec/`
 
-El merge también encontró renames en `openspec/changes/` (el `ci-governance-pre-merge-gates` se archivó con fecha, mientras `main` lo tenía sin fecha). Direcciones:
+El merge también encontró renames en `openspec/changes/` (el `ci-governance-pre-merge-gates` se archivó con fecha,
+mientras `main` lo tenía sin fecha). Direcciones:
 
 - **6 `DD`** (`ci-governance-gates-culmination` → eliminado en ambas) → se eliminaron.
 - **6 `AU`** (added by us / updated by them en `archive/…`) → se conservó la **versión archivada de nuestra rama**.
-- **6 `UA`** (`ci-governance-pre-merge-gates` sin fecha, versión de `main`) → se eliminó (prevaleció la versión con fecha de la rama).
+- **6 `UA`** (`ci-governance-pre-merge-gates` sin fecha, versión de `main`) → se eliminó (prevaleció la versión con
+  fecha de la rama).
 
 Se marcaron todos con `git add` y se removieron las adiciones no-conflictivas de `main` (`governance-roadmap.md`, `ci-governance-pre-merge-gates/`).
 
@@ -315,7 +338,8 @@ git add <archivos resueltos>
 git commit -S      # merge commit firmado (ED25519); guarda el mensaje sugerido
 ```
 
-> En este repo, **todos** los commits (incluidos los de merge) se firman con la SSH key ED25519 dedicada (`-S`) y **nunca** `--no-verify`. Los hooks (lint-staged, gitleaks, semgrep) corren y pasan.
+> En este repo, **todos** los commits (incluidos los de merge) se firman con la SSH key ED25519 dedicada (`-S`) y
+> **nunca** `--no-verify`. Los hooks (lint-staged, gitleaks, semgrep) corren y pasan.
 
 ---
 
@@ -334,13 +358,16 @@ Resultado en este caso:
 | PR #120    | `mergeStateStatus: BLOCKED`               | ⏳ no es conflicto: son los **status checks del ruleset** pendientes |
 | Checks     | `Verify Commit Signatures`, `Commit Lint` | gate de gobernanza normal (deben pasar antes del merge)              |
 
-> **Diferencia clave**: `MERGEABLE` significa "GitHub ya puede hacer el merge técnicamente" (no hay conflicto). `BLOCKED` significa "hay una condición que impide mergear ahora" — en este caso, los required status checks. El conflicto (problema) se **resolvió**; el bloqueo (gobernanza) es el flujo normal del repo.
+> **Diferencia clave**: `MERGEABLE` significa "GitHub ya puede hacer el merge técnicamente" (no hay conflicto).
+> `BLOCKED` significa "hay una condición que impide mergear ahora" — en este caso, los required status checks. El
+> conflicto (problema) se **resolvió**; el bloqueo (gobernanza) es el flujo normal del repo.
 
 ---
 
 ## 🧠 Por qué ocurrió y cómo evitar que vuelva
 
-**Causa raíz**: el repo local era un **clone shallow**. Los síntomas (conflictos recurrentes, `unrelated histories`, `(grafted)`) son típicos de un clone parcial en un repo activo con muchos merges.
+**Causa raíz**: el repo local era un **clone shallow**. Los síntomas (conflictos recurrentes, `unrelated histories`,
+`(grafted)`) son típicos de un clone parcial en un repo activo con muchos merges.
 
 **Prevención / curación**:
 
@@ -351,7 +378,8 @@ Resultado en este caso:
    ```
 
 2. Revisa si algún workflow/script local cose en `--depth` de forma reiterada.
-3. Si trabajas con frecuencia en ramas largas, **evita clones shallow** para ramas de integración; usa `--depth` solo para clonados de un solo uso.
+3. Si trabajas con frecuencia en ramas largas, **evita clones shallow** para ramas de integración; usa `--depth` solo
+   para clonados de un solo uso.
 
 ---
 
@@ -409,24 +437,34 @@ cd .. && rm -rf demo
 
 ### ¿`refusing to merge unrelated histories` siempre es un shallow clone?
 
-No siempre, pero es la causa más común en la práctica. También ocurre si inicializas un repo y haces un primer commit sin relación con el remoto, o si dos historias se crearon independientes (p. ej. `git init` + `git remote add` en un repo que ya tenía commits). En todos los casos, la solución correcta es **recuperar un ancestro común** (fetch del historial completo o `--allow-unrelated-histories` solo cuando de verdad son historias independientes iniciales).
+No siempre, pero es la causa más común en la práctica. También ocurre si inicializas un repo y haces un primer commit
+sin relación con el remoto, o si dos historias se crearon independientes (p. ej. `git init` + `git remote add` en un
+repo que ya tenía commits). En todos los casos, la solución correcta es **recuperar un ancestro común** (fetch del
+historial completo o `--allow-unrelated-histories` solo cuando de verdad son historias independientes iniciales).
 
 ### ¿Puedo usar `--allow-unrelated-histories` cuando inicializo el repo?
 
-Sí, en el caso límite de **primer merge entre un repo local recién inicializado y su remoto** es el uso legítimo (cuando de verdad no comparten historia). Pero para un merge rutinario de una rama de trabajo existente, **no**: busca el ancestro común primero.
+Sí, en el caso límite de **primer merge entre un repo local recién inicializado y su remoto** es el uso legítimo (cuando
+de verdad no comparten historia). Pero para un merge rutinario de una rama de trabajo existente, **no**: busca el
+ancestro común primero.
 
 ### ¿Qué diferencia hay entre `MERGEABLE` y `BLOCKED` en un PR?
 
 - **`MERGEABLE`** = GitHub puede aplicar el merge técnicamente (no hay conflicto de archivos).
-- **`BLOCKED`** = hay una condición que impide mergear ahora (ej. required status checks pendientes, approvals faltantes). **No** significa conflicto.
+- **`BLOCKED`** = hay una condición que impide mergear ahora (ej. required status checks pendientes, approvals
+  faltantes). **No** significa conflicto.
 
 ### ¿Los merge commits también se firman?
 
-En Project One, sí. Todos los commits — incluidos los de merge — usan `-S` (SSH ED25519 dedicada) para satisfacer `Verify Commit Signatures` del ruleset.
+En Project One, sí. Todos los commits — incluidos los de merge — usan `-S` (SSH ED25519 dedicada) para satisfacer
+`Verify Commit Signatures` del ruleset.
 
 ### ¿Cómo se resuelve un conflicto de rename?
 
-Cuando ambos lados mueven/renombran archivos, git genera conflictos `rename/add`, `rename/modify` etc. Las letras de estado (`DD`, `AU`, `UA`, `DU`) indican qué pasó en cada lado. La regla es: decide qué versión del archivo prevalece y `git add` para aceptar. En este caso, para **conservar la rama**, se eligió la versión archivada con fecha de `ci/governance-gates` sobre la versión sin fecha de `main`.
+Cuando ambos lados mueven/renombran archivos, git genera conflictos `rename/add`, `rename/modify` etc. Las letras de
+estado (`DD`, `AU`, `UA`, `DU`) indican qué pasó en cada lado. La regla es: decide qué versión del archivo prevalece y
+`git add` para aceptar. En este caso, para **conservar la rama**, se eligió la versión archivada con fecha de
+`ci/governance-gates` sobre la versión sin fecha de `main`.
 
 ---
 
@@ -450,7 +488,8 @@ Cuando ambos lados mueven/renombran archivos, git genera conflictos `rename/add`
 - **Anterior**: [04-docker-basico-para-cicd.md](./04-docker-basico-para-cicd.md) (nivel Fundamentos)
 - **Relacionada**: [01-git-y-yaml.md](./01-git-y-yaml.md) — ramas, PRs, estrategias de merge, Conventional Commits
 - **Siguiente**: [05-husky-git-hooks.md](./05-husky-git-hooks.md) (inicio del nivel **Intermedio**)
-- **Contexto gobernanza**: [CONTEXT-CICD.md](../../CONTEXT-CICD.md) (reglas §7 reglas de oro; §5.9 sobre `disabled_manually` y regla "no asumir estado por código")
+- **Contexto gobernanza**: [CONTEXT-CICD.md](../../CONTEXT-CICD.md) (reglas §7 reglas de oro; §5.9 sobre
+  `disabled_manually` y regla "no asumir estado por código")
 
 > **Regla del repo**: commits siempre firmados (`git commit -S`, ED25519), Conventional Commits, nunca `--no-verify`.
 
@@ -458,4 +497,6 @@ Cuando ambos lados mueven/renombran archivos, git genera conflictos `rename/add`
 
 ## 🎓 Nivel
 
-Esta guía pertenece al **nivel Fundamentos** (bloque Git, complementa la guía 01). Es un anexo de caso práctico: técnicamente más denso que el resto del nivel, pero cubre un síntoma Git real y frecuente. Índice del nivel: [`fundamentos-README.md`](./fundamentos-README.md)
+Esta guía pertenece al **nivel Fundamentos** (bloque Git, complementa la guía 01). Es un anexo de caso práctico:
+técnicamente más denso que el resto del nivel, pero cubre un síntoma Git real y frecuente. Índice del nivel:
+[`fundamentos-README.md`](./fundamentos-README.md)

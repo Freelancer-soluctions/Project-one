@@ -4,11 +4,18 @@
 > **Artefacto:** Guía de entrevista / notas de elicitación
 > **Nivel de adopción:** Core (Nivel 1 — Mínimo viable)
 >
-> **¿Qué es?** El segundo artefacto del flujo de ingeniería de requisitos (después del Feature Brief / Discovery). Planifica, conduce y procesa una entrevista con un stakeholder para **descubrir** (no confirmar) requisitos, necesidades, problemas y contextos de uso, y convertir las notas crudas en hallazgos sintetizados y requisitos derivados.
+> **¿Qué es?** El segundo artefacto del flujo de ingeniería de requisitos (después del Feature Brief / Discovery).
+> Planifica, conduce y procesa una entrevista con un stakeholder para **descubrir** (no confirmar) requisitos,
+> necesidades, problemas y contextos de uso, y convertir las notas crudas en hallazgos sintetizados y requisitos
+> derivados.
 >
-> **Diferencia con Feature Brief:** el brief captura el problema y el impacto a nivel de negocio; la guía de entrevista descubre los requisitos detallados, casos borde y conflictos a nivel de rol/usuario. El brief precede a la entrevista; la entrevista precede a la especificación.
+> **Diferencia con Feature Brief:** el brief captura el problema y el impacto a nivel de negocio; la guía de entrevista
+> descubre los requisitos detallados, casos borde y conflictos a nivel de rol/usuario. El brief precede a la entrevista;
+> la entrevista precede a la especificación.
 >
-> **Fuentes:** IREB CPRE Elicitation Handbook [1][2], BABOK v3 §10.25 [3], Atlassian Requirements Gathering Guide [5], Kvale 2008 (entrevistador ideal) [1], Leffingwell & Widrig [6], IREB CPRE (conflict resolution) [7][8], ModernAnalyst (BABOK Elicitation, v2.0) [4], IREB CPRE (techniques taxonomy) [9].
+> **Fuentes:** IREB CPRE Elicitation Handbook \[1\]\[2\], BABOK v3 §10.25 [3], Atlassian Requirements Gathering Guide
+> [5], Kvale 2008 (entrevistador ideal) [1], Leffingwell & Widrig [6], IREB CPRE (conflict resolution) \[7\]\[8\],
+> ModernAnalyst (BABOK Elicitation, v2.0) [4], IREB CPRE (techniques taxonomy) [9].
 >
 > ---
 >
@@ -60,7 +67,8 @@
 | Note-taker    | [nombre] | Toma notas, registra citas textuales, gestiona tiempo |
 | Observadores  | [lista]  | Observan sin intervenir                               |
 
-> **Regla (IREB):** evita que el entrevistador sea también note-taker (cambio de modo cognitivo). El note-taker debe conocer el objetivo de elicitación y la guía antes de la sesión.
+> **Regla (IREB):** evita que el entrevistador sea también note-taker (cambio de modo cognitivo). El note-taker debe
+> conocer el objetivo de elicitación y la guía antes de la sesión.
 
 ---
 
@@ -75,7 +83,9 @@
 
 ## E. Preguntas por rol (guía de entrevista)
 
-> **Reglas (BABOK/IREB):** preguntas abiertas (no leading, no yes/no). Context-free primero (quién es el usuario, quién es el cliente, ¿difieren sus necesidades?). General → específico. Una pregunta a la vez. Dejar silencios. Hacer play-back (repetir lo escuchado para confirmar). Nunca solo managers — cubrir los 3 niveles.
+> **Reglas (BABOK/IREB):** preguntas abiertas (no leading, no yes/no). Context-free primero (quién es el usuario, quién
+> es el cliente, ¿difieren sus necesidades?). General → específico. Una pregunta a la vez. Dejar silencios. Hacer
+> play-back (repetir lo escuchado para confirmar). Nunca solo managers — cubrir los 3 niveles.
 
 ### E.1 Apertura (5 min)
 
@@ -117,10 +127,12 @@
 
 ### E.6 Preguntas adicionales modernas (según contexto)
 
-- **Privacidad y datos personales:** ¿qué datos de proveedores/empleados se manejan? ¿Hay consentimiento, minimización, retención? (GDPR/leyes locales) [3].
+- **Privacidad y datos personales:** ¿qué datos de proveedores/empleados se manejan? ¿Hay consentimiento, minimización,
+  retención? (GDPR/leyes locales) [3].
 - **Accesibilidad:** ¿hay usuarios con discapacidad visual/motriz/cognitiva? ¿Se requiere conformidad WCAG 2.2 AA [12]?
 - **Internacionalización:** ¿el sistema se usará en otros países/idiomas/monedas/zonas horarias? [3].
-- **Gobernanza de datos:** ¿cuánto tiempo se retienen los registros? ¿Quién es el dueño del dato? ¿Hay auditoría externa (DIAN, SOX)? [1].
+- **Gobernanza de datos:** ¿cuánto tiempo se retienen los registros? ¿Quién es el dueño del dato? ¿Hay auditoría externa
+  (DIAN, SOX)? [1].
 - **Seguridad:** ¿qué roles/permisos existen? ¿Hay segregación de funciones (quien aprueba no puede pagar)? [11].
 
 ### E.7 Preguntas de seguimiento (probes) previstas
@@ -202,7 +214,8 @@
 | RN-XXX-001  | <descripción> | Funcional              | Hallazgo #1, cita "..." | Must Have          | Básico    | Derivado      |
 | NFR-XXX-001 | <descripción> | NFR                    | Hallazgo #2             | Should Have        | Desempeño | Por confirmar |
 
-> **Regla:** cada requisito derivado tiene fuente trazable. No se prescribe solución antes de entender el problema. No se confirma requisito sin evidencia.
+> **Regla:** cada requisito derivado tiene fuente trazable. No se prescribe solución antes de entender el problema. No
+> se confirma requisito sin evidencia.
 
 ---
 
@@ -263,18 +276,18 @@
 
 ## Referencias
 
-- [1] IREB CPRE Elicitation Handbook (v2.2.0) — roles, preparación, preguntas, documentación: https://gasq.org/files/content/gasq/downloads/certification/IREB/IREB%20AL/advanced_level_elicitation_handbook_en_v2.2.0.pdf
-- [2] IREB CPRE Foundation Level Syllabus: https://cpre.ireb.org/en
-- [3] BABOK v3 — Elicitation & Collaboration (4.2 Conduct Elicitation, 10.25 Interview): https://www.iiba.org/business-analysis-body-of-knowledge-babok/
-- [4] ModernAnalyst — "Describe the Elicitation knowledge area of the BABOK and its key tasks (BABOK v2.0)": https://www.modernanalyst.com/Careers/InterviewQuestions/tabid/128/ID/1256/Describe-the-Elicitation-knowledge-area-of-the-BABOK-and-its-key-tasks-BABOK-v20.aspx
-- [5] Atlassian — "Requirements Gathering: The Ultimate Guide": https://www.atlassian.com/agile/product-management/requirements-gathering
+- [1] IREB CPRE Elicitation Handbook (v2.2.0) — roles, preparación, preguntas, documentación: <https://gasq.org/files/content/gasq/downloads/certification/IREB/IREB%20AL/advanced_level_elicitation_handbook_en_v2.2.0.pdf>
+- [2] IREB CPRE Foundation Level Syllabus: <https://cpre.ireb.org/en>
+- [3] BABOK v3 — Elicitation & Collaboration (4.2 Conduct Elicitation, 10.25 Interview): <https://www.iiba.org/business-analysis-body-of-knowledge-babok/>
+- [4] ModernAnalyst — "Describe the Elicitation knowledge area of the BABOK and its key tasks (BABOK v2.0)": <https://www.modernanalyst.com/Careers/InterviewQuestions/tabid/128/ID/1256/Describe-the-Elicitation-knowledge-area-of-the-BABOK-and-its-key-tasks-BABOK-v20.aspx>
+- [5] Atlassian — "Requirements Gathering: The Ultimate Guide": <https://www.atlassian.com/agile/product-management/requirements-gathering>
 - [6] Leffingwell & Widrig — _Managing Software Requirements: A Use Case Approach_ (context-free questions, top-3 needs)
-- [7] IREB CPRE — Conflict resolution (types, tasks, techniques): https://cpre.ireb.org/en
-- [8] IREB CPRE — Techniques taxonomy (questioning, observation, collaboration, artifact-based): https://cpre.ireb.org/en
-- [9] BABOK v3 — Elicitation techniques (interviews, workshops, observation, document analysis, prototyping, JTBD): https://www.iiba.org/business-analysis-body-of-knowledge-babok/
-- [10] Atlassian — Product Requirements Document template: https://atlassian.com/software/confluence/templates/product-requirements-document
-- [11] OWASP Cheat Sheet Series — Threat Modeling: https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html
-- [12] Web Content Accessibility Guidelines (WCAG) 2.2: https://www.w3.org/TR/WCAG22
+- [7] IREB CPRE — Conflict resolution (types, tasks, techniques): <https://cpre.ireb.org/en>
+- [8] IREB CPRE — Techniques taxonomy (questioning, observation, collaboration, artifact-based): <https://cpre.ireb.org/en>
+- [9] BABOK v3 — Elicitation techniques (interviews, workshops, observation, document analysis, prototyping, JTBD): <https://www.iiba.org/business-analysis-body-of-knowledge-babok/>
+- [10] Atlassian — Product Requirements Document template: <https://atlassian.com/software/confluence/templates/product-requirements-document>
+- [11] OWASP Cheat Sheet Series — Threat Modeling: <https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html>
+- [12] Web Content Accessibility Guidelines (WCAG) 2.2: <https://www.w3.org/TR/WCAG22>
 
 ---
 

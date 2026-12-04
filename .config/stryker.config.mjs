@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // promoted to `enforced` is mutation-tested without editing this file.
 const policy = JSON.parse(
   readFileSync(
-    new URL('./.coverage-critical-paths.json', import.meta.url),
+    new URL('../.coverage-critical-paths.json', import.meta.url),
     'utf8'
   )
 );

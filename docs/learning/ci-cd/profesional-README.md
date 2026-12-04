@@ -1,38 +1,54 @@
 # 🏆 Nivel Profesional — Guías 18 a 29
 
 > **Ruta de aprendizaje CI/CD · Nivel 4 de 4**
-> Índice del nivel **Profesional**: gobernanza y revisión (18-22), pipeline enterprise (23), DAG de infraestructura (24) y seguridad, Dependabot, mantenimiento y métricas DORA (25-29).
+> Índice del nivel **Profesional**: gobernanza y revisión (18-22), pipeline enterprise (23), DAG de infraestructura (24)
+> y seguridad, Dependabot, mantenimiento y métricas DORA (25-29).
 
-Bienvenido al nivel **Profesional**, el cuarto y último nivel de la ruta de aprendizaje de CI/CD del proyecto. Si has completado los niveles **Fundamentos** (guías 00-04), **Intermedio** (guías 05-10) y **Avanzado** (guías 11-17), estás listo para el salto de **Senior a Staff**: dejarás de "operar el CI" y empezarás a **diseñar, asegurar, medir y mantener el pipeline como un activo de producción**.
+Bienvenido al nivel **Profesional**, el cuarto y último nivel de la ruta de aprendizaje de CI/CD del proyecto. Si has
+completado los niveles **Fundamentos** (guías 00-04), **Intermedio** (guías 05-10) y **Avanzado** (guías 11-17), estás
+listo para el salto de **Senior a Staff**: dejarás de "operar el CI" y empezarás a **diseñar, asegurar, medir y mantener
+el pipeline como un activo de producción**.
 
-En este nivel aprenderás la familia de seguridad SAST/SCA/SBOM desde cero, el modelo de seguridad de 3 niveles (pre-commit / PR / cron), la gestión rutinaria de Dependabot, la filosofía de mantenimiento de workflows ("el código se pudre"), las métricas DORA y SLSA que separan a un Senior de un Staff, y los patrones de un pipeline enterprise de referencia.
+En este nivel aprenderás la familia de seguridad SAST/SCA/SBOM desde cero, el modelo de seguridad de 3 niveles
+(pre-commit / PR / cron), la gestión rutinaria de Dependabot, la filosofía de mantenimiento de workflows ("el código se
+pudre"), las métricas DORA y SLSA que separan a un Senior de un Staff, y los patrones de un pipeline enterprise de
+referencia.
 
 ## 🎯 Objetivos de aprendizaje
 
 Al completar este nivel serás capaz de:
 
-1. **Explicar la familia de seguridad de aplicaciones desde cero**: SAST (CodeQL), SCA (Trivy), SBOM (Anchore), detección de secrets (Gitleaks) y Dependency Review, y leer `security.yml` de principio a fin.
-2. **Operar la seguridad por cron**: el modelo de seguridad de 3 niveles (pre-commit / PR / cron), `scheduled-security.yml` (Gitleaks full-history) y `security-digest.yml` (SBOM + OSV + digest).
-3. **Gestionar Dependabot de forma rutinaria**: los 3 ecosistemas (npm, github-actions, docker), la rutina mensual de revisión y por qué Dependabot evita el drift de actions.
-4. **Mantener workflows con una filosofía clara**: `.nvmrc` como single source of truth, `fetch-depth: 0` opt-in, política de versionado de actions, checklist trimestral y anti-patrones.
-5. **Interpretar métricas DORA y SLSA**: las 4 métricas DORA, los niveles SLSA 1-4, y dónde se ubica el proyecto (Build L1, con camino abierto a L2).
-6. **Evaluar patrones enterprise**: qué capacidades (SLSA, VEX, IaC, entornos reales) separan realmente a un pipeline enterprise — más allá del número de jobs — y qué parte del future-proofing merece la pena.
+1. **Explicar la familia de seguridad de aplicaciones desde cero**: SAST (CodeQL), SCA (Trivy), SBOM (Anchore),
+   detección de secrets (Gitleaks) y Dependency Review, y leer `security.yml` de principio a fin.
+2. **Operar la seguridad por cron**: el modelo de seguridad de 3 niveles (pre-commit / PR / cron),
+   `scheduled-security.yml` (Gitleaks full-history) y `security-digest.yml` (SBOM + OSV + digest).
+3. **Gestionar Dependabot de forma rutinaria**: los 3 ecosistemas (npm, github-actions, docker), la rutina mensual de
+   revisión y por qué Dependabot evita el drift de actions.
+4. **Mantener workflows con una filosofía clara**: `.nvmrc` como single source of truth, `fetch-depth: 0` opt-in,
+   política de versionado de actions, checklist trimestral y anti-patrones.
+5. **Interpretar métricas DORA y SLSA**: las 4 métricas DORA, los niveles SLSA 1-4, y dónde se ubica el proyecto (Build
+   L1, con camino abierto a L2).
+6. **Evaluar patrones enterprise**: qué capacidades (SLSA, VEX, IaC, entornos reales) separan realmente a un pipeline
+   enterprise — más allá del número de jobs — y qué parte del future-proofing merece la pena.
 
 ## 📋 Prerequisitos
 
 Antes de empezar este nivel debes haber completado:
 
 - **Nivel Fundamentos** (guías 00-04): qué es CI/CD, Git y YAML, GitHub Actions, secrets y variables, Docker básico.
-- **Nivel Intermedio** (guías 05-10): husky y git hooks, walkthrough de `ci.yml`, workflows reutilizables, composite actions, caching y testing.
+- **Nivel Intermedio** (guías 05-10): husky y git hooks, walkthrough de `ci.yml`, workflows reutilizables, composite
+  actions, caching y testing.
 - **Nivel Avanzado** (guías 11-17): CD, AWS, Floci, `deploy.yml`, `preview.yml`, OIDC, ECS y Changesets.
 
 Se asume que ya conoces los workflows del proyecto, Husky, composite actions, caching, AWS CD con Floci/ECS/OIDC y Changesets.
 
-Si no has completado el nivel Avanzado, te recomendamos empezar por el [índice de Avanzado](./avanzado-README.md) antes de continuar.
+Si no has completado el nivel Avanzado, te recomendamos empezar por el [índice de Avanzado](./avanzado-README.md) antes
+de continuar.
 
 ## 🗺️ Roadmap de la ruta de aprendizaje
 
-La ruta completa de CI/CD del proyecto tiene **4 niveles**. Este índice corresponde al nivel **Profesional**, el cuarto y último:
+La ruta completa de CI/CD del proyecto tiene **4 niveles**. Este índice corresponde al nivel **Profesional**, el cuarto
+y último:
 
 | Nivel           | Guías | Estado        | Contenido                                                               |
 | --------------- | ----- | ------------- | ----------------------------------------------------------------------- |
@@ -60,14 +76,20 @@ La ruta completa de CI/CD del proyecto tiene **4 niveles**. Este índice corresp
 
 ### Nota sobre la numeración
 
-El plan original de este nivel asignaba a sus guías los números **18-23**, pero 18-22 ya estaban ocupadas por la serie de gobernanza y revisión y el 24 por el DAG. Para no romper enlaces ni renombrar archivos publicados, las guías pendientes se renumeran a **25-29** conservando su orden relativo (seguridad → cron → Dependabot → mantenimiento → DORA), y sólo la 23 coincide con el plan original. Las filas marcadas como "Planificada" **no tienen archivo todavía**: no son enlaces a propósito.
+El plan original de este nivel asignaba a sus guías los números **18-23**, pero 18-22 ya estaban ocupadas por la serie
+de gobernanza y revisión y el 24 por el DAG. Para no romper enlaces ni renombrar archivos publicados, las guías
+pendientes se renumeran a **25-29** conservando su orden relativo (seguridad → cron → Dependabot → mantenimiento →
+DORA), y sólo la 23 coincide con el plan original. Las filas marcadas como "Planificada" **no tienen archivo todavía**:
+no son enlaces a propósito.
 
 ## 🛣️ Orden de lectura recomendado
 
 Las guías están ordenadas de forma **acumulativa**: cada una asume los conceptos de la anterior.
 
-1. **Gobernanza y revisión (18-22)** — trunk-based development → governance gates → governance stage → code review → rulesets. Gobiernan _qué puede entrar_ en `main` y _cómo se revisa_.
-2. **Guía 23 (enterprise)** — el salto de escala: qué capacidades añade un pipeline enterprise y dónde está realmente este repo.
+1. **Gobernanza y revisión (18-22)** — trunk-based development → governance gates → governance stage → code review →
+   rulesets. Gobiernan _qué puede entrar_ en `main` y _cómo se revisa_.
+2. **Guía 23 (enterprise)** — el salto de escala: qué capacidades añade un pipeline enterprise y dónde está realmente
+   este repo.
 3. **Guía 24 (DAG)** — el grafo del pipeline: por qué el orden de los jobs no es el orden del archivo.
 4. **Guía 25 (security.yml)** — la base de seguridad del nivel: SAST, SCA, SBOM, secrets y dependency review.
 5. **Guía 26 (seguridad programada)** — el modelo de 3 niveles y la red de seguridad por cron.
@@ -75,13 +97,18 @@ Las guías están ordenadas de forma **acumulativa**: cada una asume los concept
 7. **Guía 28 (mantenimiento)** — la filosofía de mantener el pipeline vivo.
 8. **Guía 29 (DORA y performance)** — la medición: los marcos Staff-level y el cierre del nivel.
 
-> Si sigues la serie de gobernanza por separado: **18** (trunk-based) → **19** (governance gates) → **20** (governance stage) → **21** (code review) → **22** (rulesets). Tras gobernar _qué puede entrar_ en `main`, la guía 21 enseña _cómo se revisa_ y la 22 convierte las decisiones en reglas ejecutables.
+> Si sigues la serie de gobernanza por separado: **18** (trunk-based) → **19** (governance gates) → **20** (governance
+> stage) → **21** (code review) → **22** (rulesets). Tras gobernar _qué puede entrar_ en `main`, la guía 21 enseña _cómo
+> se revisa_ y la 22 convierte las decisiones en reglas ejecutables.
 
 ## 🔍 Descripción detallada de las guías
 
 ### Guía 23 — Pipeline enterprise de referencia
 
-**Objetivo**: cerrar la parte comparativa del nivel con el salto de escala. Aprenderás a medir la escala real del pipeline (y por qué "9 workflows" o "30+ jobs" no son métricas de madurez), qué capacidades definen un pipeline enterprise, los requisitos de SLSA Build L1-L3, VEX, el estado real del escaneo de IaC y qué parte del future-proofing (Kubernetes, canary, feature flags, OpenTelemetry) merece la pena.
+**Objetivo**: cerrar la parte comparativa del nivel con el salto de escala. Aprenderás a medir la escala real del
+pipeline (y por qué "9 workflows" o "30+ jobs" no son métricas de madurez), qué capacidades definen un pipeline
+enterprise, los requisitos de SLSA Build L1-L3, VEX, el estado real del escaneo de IaC y qué parte del future-proofing
+(Kubernetes, canary, feature flags, OpenTelemetry) merece la pena.
 
 **Contenido destacado**:
 
@@ -105,29 +132,39 @@ actual de pins (`setup-node` en dos versiones vs `paths-filter` en una) y audita
 
 ### Guía 25 — security.yml: SAST, SCA y SBOM
 
-**Objetivo**: construir la base de seguridad del nivel. Aprenderás la taxonomía de seguridad de aplicaciones **desde cero** — SAST, SCA, SBOM, secrets detection y dependency review — y leerás el workflow `security.yml` de principio a fin: sus 5 jobs, triggers, concurrency y el modelo de permisos de mínimo privilegio.
+**Objetivo**: construir la base de seguridad del nivel. Aprenderás la taxonomía de seguridad de aplicaciones **desde
+cero** — SAST, SCA, SBOM, secrets detection y dependency review — y leerás el workflow `security.yml` de principio a
+fin: sus 5 jobs, triggers, concurrency y el modelo de permisos de mínimo privilegio.
 
 **Contenido destacado**:
 
 - Tabla comparativa SAST vs SCA vs SBOM vs secrets detection vs dependency review.
-- Job `sast`: CodeQL `init@v4` + `analyze@v4`, `languages: javascript,actions`, autobuild comentado → `npm ci` manual (monorepo con workspaces).
-- Job `dependency-scan`: Trivy `aquasecurity/trivy-action@0.36.0`, scan fs, severidad CRITICAL/HIGH, `exit-code: '1'` (fail-closed), `ignore-unfixed: true`, SARIF upload con `if: always()`.
+- Job `sast`: CodeQL `init@v4` + `analyze@v4`, `languages: javascript,actions`, autobuild comentado → `npm ci` manual
+  (monorepo con workspaces).
+- Job `dependency-scan`: Trivy `aquasecurity/trivy-action@0.36.0`, scan fs, severidad CRITICAL/HIGH, `exit-code: '1'`
+  (fail-closed), `ignore-unfixed: true`, SARIF upload con `if: always()`.
 - Job `sbom`: `anchore/sbom-action@v0.24.0`, CycloneDX JSON, artifact 365 días.
-- Job `secrets`: Gitleaks OSS (diff scan) + licensed (gated por `${{ secrets.GIT_LEAKS }}`) + el gotcha del warning/skip silencioso.
+- Job `secrets`: Gitleaks OSS (diff scan) + licensed (gated por `${{ secrets.GIT_LEAKS }}`) + el gotcha del warning/skip
+  silencioso.
 - Job `dependency-review`: `actions/dependency-review-action@v5` (vuln + license check en PR).
-- Modelo de permisos: `security-events: write` en los workflows que suben SARIF, y la excepción histórica de `ci-enterprise.yml` (workflow **retirado**; el archivo ya no existe).
+- Modelo de permisos: `security-events: write` en los workflows que suben SARIF, y la excepción histórica de
+  `ci-enterprise.yml` (workflow **retirado**; el archivo ya no existe).
 
 **Hands-on**: leer `security.yml` en el repo y localizar cada job, trigger y permiso.
 
 ### Guía 26 — Seguridad programada (cron)
 
-**Objetivo**: entender la seguridad por cron como la red de seguridad que cubre lo que el diff no ve. Aprenderás el **modelo de seguridad de 3 niveles** (pre-commit / PR / cron) como principio organizador, y desglosarás `scheduled-security.yml` y `security-digest.yml`.
+**Objetivo**: entender la seguridad por cron como la red de seguridad que cubre lo que el diff no ve. Aprenderás el
+**modelo de seguridad de 3 niveles** (pre-commit / PR / cron) como principio organizador, y desglosarás
+`scheduled-security.yml` y `security-digest.yml`.
 
 **Contenido destacado**:
 
 - El modelo de 3 niveles con diagrama mermaid: pre-commit (Husky), PR (security.yml), cron (lunes 03:00 UTC).
-- `scheduled-security.yml`: cron `0 3 * * 1`, checkout `fetch-depth: 0`, Gitleaks full-history `--log-opts="--all"` → JSON + SARIF, uploads con `if: always()`.
-- `security-digest.yml`: mismo cron, SBOM + OSV Scanner, digest con `scripts/security/generate-security-digest.mjs`, comment opcional en PR.
+- `scheduled-security.yml`: cron `0 3 * * 1`, checkout `fetch-depth: 0`, Gitleaks full-history `--log-opts="--all"` →
+  JSON + SARIF, uploads con `if: always()`.
+- `security-digest.yml`: mismo cron, SBOM + OSV Scanner, digest con `scripts/security/generate-security-digest.mjs`,
+  comment opcional en PR.
 - Jobs `notify-failure`: `needs` + `if: failure()` + `issues: write` que crean issues en fallo.
 - Semántica fail-closed: `continue-on-error` removido, rol de `if: always()` en uploads.
 
@@ -135,7 +172,8 @@ actual de pins (`setup-node` en dos versiones vs `paths-filter` en una) y audita
 
 ### Guía 27 — Dependabot: 3 ecosistemas
 
-**Objetivo**: dominar la gestión rutinaria de dependencias con Dependabot. Aprenderás los 3 ecosistemas configurados en `.github/dependabot.yml`, la rutina mensual de revisión y por qué Dependabot es la defensa contra el drift de actions.
+**Objetivo**: dominar la gestión rutinaria de dependencias con Dependabot. Aprenderás los 3 ecosistemas configurados en
+`.github/dependabot.yml`, la rutina mensual de revisión y por qué Dependabot es la defensa contra el drift de actions.
 
 **Contenido destacado**:
 
@@ -144,18 +182,23 @@ actual de pins (`setup-node` en dos versiones vs `paths-filter` en una) y audita
 - Ecosistemas github-actions (prefix `ci`) y docker (`apps/server`, prefix `ci`).
 - Diferencia de cadencia npm vs github-actions (por qué las actions se priorizan).
 - Rutina mensual: revisar cluster de PRs, batch-merge patch+minor, evaluar major aparte.
-- Por qué Dependabot evita el drift de actions (medible en la tabla de pins de `CONTEXT-CICD.md` §13.5) y qué pasa si `dependabot.yml` desaparece.
+- Por qué Dependabot evita el drift de actions (medible en la tabla de pins de `CONTEXT-CICD.md` §13.5) y qué pasa si
+  `dependabot.yml` desaparece.
 
 **Hands-on**: revisar los PRs de Dependabot abiertos y clasificarlos por tipo de bump.
 
 ### Guía 28 — Mantenimiento de workflows
 
-**Objetivo**: adoptar la filosofía de mantenimiento "**los workflows son código y se pudren**". Aprenderás los casos reales del repo (Caso 1 EBADENGINE, Caso 2 test-reporter), las políticas de `.nvmrc`, `fetch-depth` y versionado de actions, el checklist trimestral y los anti-patrones.
+**Objetivo**: adoptar la filosofía de mantenimiento "**los workflows son código y se pudren**". Aprenderás los casos
+reales del repo (Caso 1 EBADENGINE, Caso 2 test-reporter), las políticas de `.nvmrc`, `fetch-depth` y versionado de
+actions, el checklist trimestral y los anti-patrones.
 
 **Contenido destacado**:
 
 - Filosofía de mantenimiento (`workflows-mantenimiento-guia.md` sección 1).
-- `.nvmrc` como single source of truth: Caso 1 (EBADENGINE omniroute@3.8.49, commit `cf5e1bb`) y su propagación atómica. El caso se resolvió con 9 archivos de workflow; hoy hay **15 archivos y 94 definiciones de job** (fuente: `CONTEXT-CICD.md` §3.4) — el número caduca, la regla de editar la fuente de verdad y propagar en un solo commit no.
+- `.nvmrc` como single source of truth: Caso 1 (EBADENGINE omniroute@3.8.49, commit `cf5e1bb`) y su propagación atómica.
+  El caso se resolvió con 9 archivos de workflow; hoy hay **15 archivos y 94 definiciones de job** (fuente:
+  `CONTEXT-CICD.md` §3.4) — el número caduca, la regla de editar la fuente de verdad y propagar en un solo commit no.
 - `fetch-depth: 0` opt-in: Caso 2 (dorny/test-reporter exit 128) y anti-patrones asociados.
 - Política de versionado de actions: tags vs SHA pinning (decisión: tags + Dependabot gana).
 - Gotcha del timeout de bash 120s en `.husky/pre-commit` (commits `cf5e1bb` y `32d35a8`).
@@ -166,15 +209,19 @@ actual de pins (`setup-node` en dos versiones vs `paths-filter` en una) y audita
 
 ### Guía 29 — Métricas DORA y performance tuning
 
-**Objetivo**: medir el pipeline con los marcos Staff-level y cerrar el nivel. Aprenderás las 4 métricas DORA, los niveles SLSA 1-4, y las técnicas de performance tuning del pipeline (jobs paralelos, cache hit ratio, path filtering, concurrency, composite actions, `act`).
+**Objetivo**: medir el pipeline con los marcos Staff-level y cerrar el nivel. Aprenderás las 4 métricas DORA, los
+niveles SLSA 1-4, y las técnicas de performance tuning del pipeline (jobs paralelos, cache hit ratio, path filtering,
+concurrency, composite actions, `act`).
 
 **Contenido destacado**:
 
 - Las 4 métricas DORA en tabla: Deployment Frequency, Lead Time for Changes, Change Failure Rate, MTTR.
 - Cómo el pipeline del proyecto afecta cada métrica (conexión con `docs/ci-cd/ci-cd-pipeline-empresarial.md` §26).
-- SLSA desde cero: niveles 1-4 y dónde se ubica el proyecto (Build L1: SBOM + dependency review sin provenance firmada; L2 = un job `actions/attest`).
+- SLSA desde cero: niveles 1-4 y dónde se ubica el proyecto (Build L1: SBOM + dependency review sin provenance firmada;
+  L2 = un job `actions/attest`).
 - Framing Staff-level: DORA y SLSA como marcadores de la transición Senior → Staff.
-- Performance tuning: jobs paralelos, cache hit ratio (npm/Vitest/Playwright), path filtering (`dorny/paths-filter`), cancelación por `concurrency`, composite actions.
+- Performance tuning: jobs paralelos, cache hit ratio (npm/Vitest/Playwright), path filtering (`dorny/paths-filter`),
+  cancelación por `concurrency`, composite actions.
 - `act` para dry-run local sin gastar minutos de GitHub Actions.
 
 **Hands-on**: calcular las 4 métricas DORA del proyecto con datos reales de GitHub Actions.
@@ -195,11 +242,14 @@ Cada guía sigue la misma estructura, consistente con los niveles anteriores:
 
 ### Regla de oro: link-don't-copy
 
-Las guías de este nivel **no copian** la documentación técnica existente del repo. Cuando un fragmento de un doc de referencia es esencial para el aprendizaje, se incluye como snippet corto (<40 líneas) con cita a la fuente; si es más largo, se enlaza. Busca siempre el marcador `# Source:` en los walkthroughs.
+Las guías de este nivel **no copian** la documentación técnica existente del repo. Cuando un fragmento de un doc de
+referencia es esencial para el aprendizaje, se incluye como snippet corto (<40 líneas) con cita a la fuente; si es más
+largo, se enlaza. Busca siempre el marcador `# Source:` en los walkthroughs.
 
 ### Documentos de referencia
 
-Estas guías se apoyan en la documentación técnica existente del proyecto. No necesitas leerlos completos antes, pero te serán útiles como referencia:
+Estas guías se apoyan en la documentación técnica existente del proyecto. No necesitas leerlos completos antes, pero te
+serán útiles como referencia:
 
 | Documento                                             | Contenido                                                             | Se usa en       |
 | ----------------------------------------------------- | --------------------------------------------------------------------- | --------------- |
@@ -226,35 +276,56 @@ Estas guías se apoyan en la documentación técnica existente del proyecto. No 
 
 ### ¿Necesito conocimientos previos de seguridad para este nivel?
 
-**No.** La guía 25 introduce la familia SAST/SCA/SBOM **desde cero**, con analogías y tablas comparativas. Si completaste los niveles anteriores, tienes el contexto de CI/CD necesario; la seguridad se construye sobre esa base. Las guías 29 y 23 hacen lo mismo con DORA, SLSA y VEX.
+**No.** La guía 25 introduce la familia SAST/SCA/SBOM **desde cero**, con analogías y tablas comparativas. Si
+completaste los niveles anteriores, tienes el contexto de CI/CD necesario; la seguridad se construye sobre esa base. Las
+guías 29 y 23 hacen lo mismo con DORA, SLSA y VEX.
 
 ### ¿Qué diferencia hay entre este nivel y el Avanzado?
 
-El nivel **Avanzado** se centra en el **CD**: cómo el código verificado se convierte en una imagen, se publica y se despliega (AWS, OIDC, ECS, Changesets). El nivel **Profesional** se centra en la **madurez del pipeline como activo**: seguridad en profundidad (SAST/SCA/SBOM), mantenimiento rutinario, métricas de rendimiento (DORA) y evaluación de patrones enterprise.
+El nivel **Avanzado** se centra en el **CD**: cómo el código verificado se convierte en una imagen, se publica y se
+despliega (AWS, OIDC, ECS, Changesets). El nivel **Profesional** se centra en la **madurez del pipeline como activo**:
+seguridad en profundidad (SAST/SCA/SBOM), mantenimiento rutinario, métricas de rendimiento (DORA) y evaluación de
+patrones enterprise.
 
 ### ¿Qué es el "modelo de seguridad de 3 niveles"?
 
-Es el principio organizador de la guía 26: la seguridad del proyecto se organiza en 3 capas complementarias — **pre-commit** (hooks de Husky locales: Semgrep + Gitleaks en staged), **PR/CI** (`security.yml` en cada PR: Trivy, CodeQL, Gitleaks diff, SBOM, Dependency Review) y **cron** (`scheduled-security.yml` + `security-digest.yml` cada lunes: Gitleaks full-history, OSV, digest). Cada capa tiene coste y cobertura distintos; juntas forman "shifting left con red de seguridad por cron".
+Es el principio organizador de la guía 26: la seguridad del proyecto se organiza en 3 capas complementarias —
+**pre-commit** (hooks de Husky locales: Semgrep + Gitleaks en staged), **PR/CI** (`security.yml` en cada PR: Trivy,
+CodeQL, Gitleaks diff, SBOM, Dependency Review) y **cron** (`scheduled-security.yml` + `security-digest.yml` cada lunes:
+Gitleaks full-history, OSV, digest). Cada capa tiene coste y cobertura distintos; juntas forman "shifting left con red
+de seguridad por cron".
 
 ### ¿Qué son las métricas DORA y por qué importan?
 
-**DORA** (DevOps Research and Assessment) define 4 métricas estándar de rendimiento de entrega: **Deployment Frequency** (frecuencia de deploys), **Lead Time for Changes** (tiempo de commit a producción), **Change Failure Rate** (% de deploys que causan incidentes) y **MTTR** (tiempo de recuperación). Son el estándar de la industria para medir si el pipeline es un activo o un freno. Guía 29.
+**DORA** (DevOps Research and Assessment) define 4 métricas estándar de rendimiento de entrega: **Deployment Frequency**
+(frecuencia de deploys), **Lead Time for Changes** (tiempo de commit a producción), **Change Failure Rate** (% de
+deploys que causan incidentes) y **MTTR** (tiempo de recuperación). Son el estándar de la industria para medir si el
+pipeline es un activo o un freno. Guía 29.
 
 ### ¿Qué es SLSA?
 
-**SLSA** (Supply-chain Levels for Software Artifacts) es un marco de niveles 1-4 para la seguridad de la cadena de suministro: cuánta confianza puedes tener en que un artifact se construyó de forma íntegra y verificable. El proyecto se ubica en **Build L1** (SBOM CycloneDX + dependency review, sin provenance firmada: no hay `attest`, `cosign`, `provenance` ni `sigstore` en los workflows); el OIDC hacia AWS no cuenta como SLSA Build. Alcanzar L2 es un job de `actions/attest`. Guías 29 y 23.
+**SLSA** (Supply-chain Levels for Software Artifacts) es un marco de niveles 1-4 para la seguridad de la cadena de
+suministro: cuánta confianza puedes tener en que un artifact se construyó de forma íntegra y verificable. El proyecto se
+ubica en **Build L1** (SBOM CycloneDX + dependency review, sin provenance firmada: no hay `attest`, `cosign`,
+`provenance` ni `sigstore` en los workflows); el OIDC hacia AWS no cuenta como SLSA Build. Alcanzar L2 es un job de
+`actions/attest`. Guías 29 y 23.
 
 ### ¿Qué es VEX?
 
-**VEX** (Vulnerability Exploitability Exchange) es un estándar para comunicar si una vulnerabilidad conocida **es explotable en tu contexto** específico. Tiene 4 statuses: `not_affected`, `affected`, `fixed` y `under_investigation`. Evita el ruido de alertas: una vuln que no afecta tu uso no debe bloquear el deploy. Guía 23.
+**VEX** (Vulnerability Exploitability Exchange) es un estándar para comunicar si una vulnerabilidad conocida **es
+explotable en tu contexto** específico. Tiene 4 statuses: `not_affected`, `affected`, `fixed` y `under_investigation`.
+Evita el ruido de alertas: una vuln que no afecta tu uso no debe bloquear el deploy. Guía 23.
 
 ### ¿Cuánto tiempo toma completar el nivel?
 
-Entre **10 y 14 horas** en total, dependiendo de tu ritmo: cada guía toma entre 60 y 120 minutos (ver tabla de guías). Las guías 25 y 26 (seguridad) son las más densas porque introducen conceptos desde cero.
+Entre **10 y 14 horas** en total, dependiendo de tu ritmo: cada guía toma entre 60 y 120 minutos (ver tabla de guías).
+Las guías 25 y 26 (seguridad) son las más densas porque introducen conceptos desde cero.
 
 ### ¿Puedo saltarme alguna guía?
 
-Las guías 25 y 26 son **prerequisito** de las demás del bloque de seguridad: sin la familia SAST/SCA/SBOM y sin el modelo de 3 niveles, las guías 27-29 serán difíciles de seguir. Las guías 27, 28 y 29 son más independientes entre sí, pero todas asumen el contexto de las dos primeras.
+Las guías 25 y 26 son **prerequisito** de las demás del bloque de seguridad: sin la familia SAST/SCA/SBOM y sin el
+modelo de 3 niveles, las guías 27-29 serán difíciles de seguir. Las guías 27, 28 y 29 son más independientes entre sí,
+pero todas asumen el contexto de las dos primeras.
 
 ### ¿Dónde están los archivos de los que hablan las guías?
 
@@ -269,7 +340,8 @@ La sección "Archivos fuente" de este README tiene la tabla completa con rutas.
 
 ### ¿Qué hago si encuentro un error en una guía?
 
-Abre un issue o un PR corrigiendo la guía. Las guías son parte del repo y siguen el mismo flujo de calidad que el código: cualquier cambio pasa por CI.
+Abre un issue o un PR corrigiendo la guía. Las guías son parte del repo y siguen el mismo flujo de calidad que el
+código: cualquier cambio pasa por CI.
 
 ## 📖 Glosario
 

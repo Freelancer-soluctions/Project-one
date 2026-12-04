@@ -1,17 +1,21 @@
 # Templates de Ingeniería de Requisitos — Project One
 
 > **Etapa:** Todas (Discovery → Entrega)
-> **Propósito:** Índice de templates de artefactos de ingeniería de requisitos, organizados por etapa RE. Cada template incluye instrucciones de uso, secciones con contenido, exit criteria y referencias con fuentes verificadas.
+> **Propósito:** Índice de templates de artefactos de ingeniería de requisitos, organizados por etapa RE. Cada template
+> incluye instrucciones de uso, secciones con contenido, exit criteria y referencias con fuentes verificadas.
 >
 > **Relación con otros documentos:**
 >
-> - Flujo de ingeniería de requisitos (operativo): [docs/requirements-engineering-flow.md](../requirements-engineering-flow.md)
+> - Flujo de ingeniería de requisitos (operativo): [docs/product/De-stakeholder-a-producción-flujo-completo-de
+>   > una-feature.md](../product/De-stakeholder-a-producción-flujo-completo-de una-feature.md)
 > - Flujo completo de una feature (conceptual): [docs/De-stakeholder-a-producción-flujo-completo-de una-feature.md](../De-stakeholder-a-producción-flujo-completo-de%20una-feature.md)
 > - Contexto de la aplicación: [docs/application-context.md](../application-context.md)
-> - Skills de automatización: `.opencode/skills/re-discovery/`, `re-elicitation/`, `re-specification/`, `re-refinement/`, `re-design/`, `re-handoff/`, `requirements-engineering/` (entry point)
+> - Skills de automatización: `.opencode/skills/re-discovery/`, `re-elicitation/`, `re-specification/`,
+>   `re-refinement/`, `re-design/`, `re-handoff/`, `requirements-engineering/` (entry point)
 > - Comando de handoff: `/opsx-propose-from-re <modulo> <feature>`
 >
-> **Dónde viven los artefactos generados:** `docs/requirements/<modulo>/<feature>/` — un módulo puede tener varias features, cada una con su propio conjunto de artefactos.
+> **Dónde viven los artefactos generados:** `docs/requirements/<modulo>/<feature>/` — un módulo puede tener varias
+> features, cada una con su propio conjunto de artefactos.
 >
 > **Idioma:** español.
 
@@ -40,7 +44,8 @@
 
 - **Nivel 1 (Mínimo viable):** Core (1, 2, 3, 4, 5, 6, 9, 10, 11, 12)
 - **Nivel 2 (Equipo maduro):** Core + Condicional (7, 8)
-- **Nivel 3 (Enterprise regulado):** Todos + artefactos avanzados (ISO 25010 completo, ATAM, ICD, PIA/DPIA, compliance matrix, mutation testing, DAST/IAST, chaos, hypercare, DORA completo)
+- **Nivel 3 (Enterprise regulado):** Todos + artefactos avanzados (ISO 25010 completo, ATAM, ICD, PIA/DPIA, compliance
+  matrix, mutation testing, DAST/IAST, chaos, hypercare, DORA completo)
 
 Ver sección "Niveles de adopción" en `docs/De-stakeholder-a-producción-flujo-completo-de una-feature.md`.
 
@@ -48,7 +53,8 @@ Ver sección "Niveles de adopción" en `docs/De-stakeholder-a-producción-flujo-
 
 ## Artefactos condicionales: en qué etapa se crean
 
-Ver tabla detallada en `docs/requirements-engineering-flow.md` (sección "Artefactos condicionales").
+Ver tabla detallada en `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (sección "Artefactos
+condicionales").
 
 | Artefacto               | Etapa RE típica                              | Disparador                                           |
 | ----------------------- | -------------------------------------------- | ---------------------------------------------------- |
@@ -66,7 +72,8 @@ Ver tabla detallada en `docs/requirements-engineering-flow.md` (sección "Artefa
 
 ## Regla de oro
 
-> **Un artefacto existe solo si alguien lo lee y lo usa para decidir.** Si nadie lo consume, no lo produzcas. Aplica el nivel de adopción según el riesgo y la regulación del cambio, no según el tamaño del equipo.
+> **Un artefacto existe solo si alguien lo lee y lo usa para decidir.** Si nadie lo consume, no lo produzcas. Aplica el
+> nivel de adopción según el riesgo y la regulación del cambio, no según el tamaño del equipo.
 
 ---
 

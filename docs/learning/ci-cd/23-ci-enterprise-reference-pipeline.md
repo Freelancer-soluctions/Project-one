@@ -5,7 +5,7 @@
 > escala de un pipeline sin autoengañarse con el número de workflows, qué es SLSA Level 3 y por qué este repo **no**
 > está en ese nivel, qué es VEX y por qué un SBOM sin VEX produce ruido, dónde está el escaneo de IaC de verdad, y qué
 > sería "future-proofing" para este proyecto.
-
+>
 > 🗑️ **El workflow de referencia `ci-enterprise.yml` está retirado.** Ya no existe en `.github/workflows/` ni en el
 > registro de GitHub Actions (ver `docs/CONTEXT-CICD.md` §5.9). Como el archivo era el mejor espécimen didáctico del
 > repo sobre **anti-patrones de portabilidad**, esta guía lo estudia a partir de los **snippets supervivientes** de las
@@ -34,7 +34,7 @@ Al terminar esta guía serás capaz de:
 
 ---
 
-# PARTE A — La escala: cómo se mide y qué significa
+## PARTE A — La escala: cómo se mide y qué significa
 
 ## 1. Tres números que la gente confunde con uno
 
@@ -89,7 +89,8 @@ El detalle instructivo: **al consolidar, el número de archivos bajó y el de jo
 
 ## 3. Qué significa "enterprise" de verdad
 
-`docs/ci-cd/ci-cd-pipeline-empresarial.md` describe el **pipeline genérico de 14 stages** (§2.3). Los 14 no son 14 jobs: son
+`docs/ci-cd/ci-cd-pipeline-empresarial.md` describe el **pipeline genérico de 14 stages** (§2.3). Los 14 no son 14 jobs:
+son
 14 _responsabilidades_ que un pipeline enterprise cubre explícitamente.
 
 | Stage (doc empresarial §2.3) | ¿Lo tiene este repo? | Dónde                                                                    |
@@ -125,7 +126,7 @@ Antes de "añadir stages", recuerda qué pagas por cada job nuevo (§26 del doc 
 
 ---
 
-# PARTE B — El espécimen: `ci-enterprise.yml` como referencia didáctica
+## PARTE B — El espécimen: `ci-enterprise.yml` como referencia didáctica
 
 ## 1. Qué era
 
@@ -227,7 +228,7 @@ caller real. Si falla cualquiera, no es una referencia: es deuda.
 
 ---
 
-# PARTE C — Los cuatro pilares enterprise que faltan
+## PARTE C — Los cuatro pilares enterprise que faltan
 
 ## 1. SLSA: dónde está este repo de verdad
 
@@ -338,7 +339,7 @@ tiene ni un entorno de producción desplegado. Eso no es madurez: es decorado. E
 
 ---
 
-# PARTE D — Hands-on
+## PARTE D — Hands-on
 
 ## 1. Medir la escala sin autoengañarte
 
@@ -453,17 +454,19 @@ SLSA se usa a menudo como argumento de staffing.
 | Siguiente        | [24 — Infraestructura del DAG](./24-dag-infraestructura.md) |
 | Índice del nivel | [Profesional](./profesional-README.md)                      |
 
-**Referencias del repo**: [`docs/ci-cd/ci-cd-pipeline-empresarial.md`](../../ci-cd/ci-cd-pipeline-empresarial.md) (§2.3 los 14
+**Referencias del repo**: [`docs/ci-cd/ci-cd-pipeline-empresarial.md`](../../ci-cd/ci-cd-pipeline-empresarial.md) (§2.3
+los 14
 stages, §25 supply chain, §26 DORA y coste, §27 progressive delivery), [`docs/CONTEXT-CICD.md`](../../CONTEXT-CICD.md)
 (inventario §3.4/§5.9, pins §13.5), guías [02 §7.1](./02-github-actions-base.md) y [09 §6](./09-caching-y-performance.md).
 
 ## 📚 Fuentes
 
-| Tema                | URL                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------ | --- | ------- | ----------------------- |
-| SLSA spec v1.2      | https://slsa.dev/spec/v1.2/                                                                |
-| SLSA levels         | https://slsa.dev/spec/v1.2/levels                                                          |
-| GitHub Attestations | https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations |
-| `actions/attest`    | https://github.com/actions/attest                                                          |
-| OpenVEX             | https://github.com/openvex/spec                                                            |     | Checkov | https://www.checkov.io/ |
-| OpenTelemetry       | https://opentelemetry.io/docs/                                                             |
+| Tema                | URL                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| SLSA spec v1.2      | <https://slsa.dev/spec/v1.2/>                                                                |
+| SLSA levels         | <https://slsa.dev/spec/v1.2/levels>                                                          |
+| GitHub Attestations | <https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations> |
+| `actions/attest`    | <https://github.com/actions/attest>                                                          |
+| OpenVEX             | <https://github.com/openvex/spec>                                                            |
+| Checkov             | <https://www.checkov.io/>                                                                    |
+| OpenTelemetry       | <https://opentelemetry.io/docs/>                                                             |

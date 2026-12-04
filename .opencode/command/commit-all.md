@@ -10,6 +10,13 @@ Optional context for commit messages: `$ARGUMENTS`
 
 Rules:
 
+- This command does NOT push. Never run `git push` (or any push) as part of this flow. Pushing belongs to `/push-pr`.
+
+- Before ANY git operation, verify the current branch:
+  - Run `git branch --show-current`.
+  - If the current branch is `main`, STOP immediately and report that commits must not be created directly on `main`. Do not stage or commit anything.
+  - Otherwise proceed on the current branch.
+
 - First inspect the full repository state:
   - `git status --short`
   - `git diff --stat`

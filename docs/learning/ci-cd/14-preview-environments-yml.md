@@ -2,7 +2,9 @@
 
 > **Nivel**: Avanzado · **Guía 14 de 7** · **Tema**: Entornos de preview por PR con Floci y Vercel
 
-Esta guía desglosa `.github/workflows/preview.yml`, el workflow que crea un **entorno de preview** para cada Pull Request: levanta el server con Floci y PostgreSQL, ejecuta migraciones y smoke tests, y publica la URL de preview de Vercel como comentario en el PR.
+Esta guía desglosa `.github/workflows/preview.yml`, el workflow que crea un **entorno de preview** para cada Pull
+Request: levanta el server con Floci y PostgreSQL, ejecuta migraciones y smoke tests, y publica la URL de preview de
+Vercel como comentario en el PR.
 
 ## 🎯 Objetivos de aprendizaje
 
@@ -27,7 +29,8 @@ Esta guía desglosa `.github/workflows/preview.yml`, el workflow que crea un **e
 
 ### 1.1 La idea
 
-Un **preview environment** es una versión efímera de la aplicación que se levanta para **cada Pull Request**. Permite que revisores y stakeholders prueben los cambios en un entorno real (con URL pública) **antes** de mergear.
+Un **preview environment** es una versión efímera de la aplicación que se levanta para **cada Pull Request**. Permite
+que revisores y stakeholders prueben los cambios en un entorno real (con URL pública) **antes** de mergear.
 
 ```mermaid
 flowchart LR
@@ -40,7 +43,7 @@ flowchart LR
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Abrir PR → preview.yml → [Server + Floci + Postgres] ─┐
                         → [Vercel preview URL] ───────┴→ Comentario en el PR
 ```
@@ -74,7 +77,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 PR opened/synchronize → Build imagen → Floci + Postgres → Prisma migrate → Arrancar server → Health check 200/503 → Smoke tests → Capturar URL Vercel → Comentar en el PR
 ```
 
@@ -138,7 +141,7 @@ ${{ github.event.pull_request.head.ref }} # nombre de la rama
 
 Igual que en `deploy.yml` (Guía 13), el job declara servicios que viven solo durante la ejecución:
 
-````yaml
+```yaml
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -165,6 +168,7 @@ jobs:
         ports:
           - 5432:5432
 ### 3.2 La configuración de Floci
+```
 
 ```yaml
 env:
@@ -176,7 +180,7 @@ options: >-
   --health-timeout 5s
   --health-retries 5
   --health-start-period 10s
-````
+```
 
 | Variable                         | Para qué                                                                       |
 | -------------------------------- | ------------------------------------------------------------------------------ |
@@ -184,7 +188,9 @@ options: >-
 | `FLOCI_HOSTNAME: floci`          | Hostname del contenedor para que el server lo resuelva en la red de servicios  |
 | `--health-cmd .../_floci/health` | Healthcheck nativo de la imagen floci (mismo criterio que deploy.yml, Guía 13) |
 
-> ℹ️ **Floci no usa la variable `SERVICES` de LocalStack**: siempre arranca con sus servicios emulados (68 en total). Lo que cambia es el _modo de almacenamiento_ (`memory` = efímero, sin persistencia). En este stack solo se ejercita Secrets Manager vía el smoke test; S3 y DynamoDB arrancan igualmente aunque el preview no los use.
+> ℹ️ **Floci no usa la variable `SERVICES` de LocalStack**: siempre arranca con sus servicios emulados (68 en total). Lo
+> que cambia es el _modo de almacenamiento_ (`memory` = efímero, sin persistencia). En este stack solo se ejercita
+> Secrets Manager vía el smoke test; S3 y DynamoDB arrancan igualmente aunque el preview no los use.
 
 ### 3.3 El build de la imagen del server
 
@@ -196,7 +202,8 @@ steps:
     run: docker build -t preview-server -f apps/server/Dockerfile .
 ```
 
-- `docker build` con `-f apps/server/Dockerfile` y **contexto raíz del monorepo** (necesario para que el Dockerfile acceda a `package-lock.json` y los workspaces).
+- `docker build` con `-f apps/server/Dockerfile` y **contexto raíz del monorepo** (necesario para que el Dockerfile
+  acceda a `package-lock.json` y los workspaces).
 - `-t preview-server`: tag local; la imagen queda en el runner y se reutiliza en el paso "Start server container".
 - **Sin registro**: no hay ECR ni credenciales AWS. Preview es un entorno de prueba, no un artefacto de producción.
 - El build valida además que el Dockerfile usado por `docker-compose.preview.yml` (Guía 12) sigue siendo válido.
@@ -205,26 +212,25 @@ steps:
   cache-from: type=gha
   cache-to: type=gha,mode=max
 
-````
-
 - `push: false` + `load: true`: la imagen queda en el runner, no se sube a ningún registro.
 - `tags: server:preview`: tag local para referenciarla después.
 - Caché `type=gha`: reutiliza capas de builds anteriores (Guía 09).
 
 ### 3.4 ¿Por qué no usar la imagen de ECR?
 
-En preview no hay ECR: la imagen se construye y se usa **en el mismo runner**. Es más rápido y no requiere credenciales AWS. El preview es un entorno de prueba, no un artefacto de producción.
+En preview no hay ECR: la imagen se construye y se usa **en el mismo runner**. Es más rápido y no requiere credenciales
+AWS. El preview es un entorno de prueba, no un artefacto de producción.
 
 ### 3.5 El orden de los pasos
 
 ```mermaid
 flowchart LR
     A[checkout] --> B[build imagen] --> C[prisma migrate] --> D[run contenedor] --> E[health check] --> F[smoke tests]
-````
+```
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 checkout → build imagen → prisma migrate → run contenedor → health check → smoke tests
 ```
 
@@ -236,42 +242,44 @@ Cada paso depende del anterior. Si el build falla, no hay migrate; si el migrate
 
 Antes de arrancar el server, hay que preparar la base de datos:
 
-````yaml
-  - name: Run Prisma migrations
 ```yaml
-  - name: Run Prisma migrations
-    working-directory: apps/server
-    run: npx prisma migrate deploy
-    env:
-      DATABASE_URL: postgresql://test:test@localhost:5432/project_one_preview
-````
+- name: Run Prisma migrations
+```
+
+```yaml
+- name: Run Prisma migrations
+  working-directory: apps/server
+  run: npx prisma migrate deploy
+  env:
+    DATABASE_URL: postgresql://test:test@localhost:5432/project_one_preview
+```
 
 - `prisma migrate deploy` aplica las migraciones pendientes a la BD.
 - Se usa `deploy` (no `dev`) porque es un entorno no interactivo.
 - La `DATABASE_URL` apunta al servicio `db` del job (`test`/`test`/`project_one_preview`).
 
-> 🔑 **Clave**: el orden importa. Primero migraciones, luego arrancar el server. Si el server arranca antes de que existan las tablas, falla al conectar.
+> 🔑 **Clave**: el orden importa. Primero migraciones, luego arrancar el server. Si el server arranca antes de que
+> existan las tablas, falla al conectar.
 
 ### 4.2 Arranque del contenedor con env vars dummy
 
-````yaml
 ```yaml
-  - name: Start server container
-    run: |
-      docker run -d \
-        --name preview-server \
-        --network host \
-        -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_preview \
-        -e AWS_ENDPOINT_URL=http://localhost:4566 \
-        -e AWS_ACCESS_KEY_ID=test \
-        -e AWS_SECRET_ACCESS_KEY=test \
-        -e AWS_REGION=us-east-1 \
-        -e PORT=3000 \
-        -e ENABLE_SMOKE_ROUTE=true \
-        -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
-        -e ALGORITHM=aes-256-gcm \
-        preview-server
-````
+- name: Start server container
+  run: |
+    docker run -d \
+      --name preview-server \
+      --network host \
+      -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_preview \
+      -e AWS_ENDPOINT_URL=http://localhost:4566 \
+      -e AWS_ACCESS_KEY_ID=test \
+      -e AWS_SECRET_ACCESS_KEY=test \
+      -e AWS_REGION=us-east-1 \
+      -e PORT=3000 \
+      -e ENABLE_SMOKE_ROUTE=true \
+      -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+      -e ALGORITHM=aes-256-gcm \
+      preview-server
+```
 
 Las variables son **dummy** (de prueba):
 
@@ -287,7 +295,9 @@ Las variables son **dummy** (de prueba):
 | `AES_GCM_KEY`           | Base64 dummy de 32 ceros                                    | Requerida por el bootstrap del middleware de cifrado (`encription-prisma-middleware.js`) |
 | `ALGORITHM`             | `aes-256-gcm`                                               | Algoritmo de cifrado                                                                     |
 
-> ℹ️ No se inyectan `SECRETKEY`/`REFRESHSECRETKEY` en preview: el server arranca con la ruta de smoke (`ENABLE_SMOKE_ROUTE`) y sin autenticación real. `--network host` evita publicar puertos con `-p` y simplifica la red con los servicios del job.
+> ℹ️ No se inyectan `SECRETKEY`/`REFRESHSECRETKEY` en preview: el server arranca con la ruta de smoke
+> (`ENABLE_SMOKE_ROUTE`) y sin autenticación real. `--network host` evita publicar puertos con `-p` y simplifica la red
+> con los servicios del job.
 > ⚠️ **Nunca** uses secrets reales en preview. El entorno es efímero y público; cualquier secret real sería un riesgo.
 
 ### 4.3 El health check (200 o 503)
@@ -315,32 +325,34 @@ El patrón de polling (mismo criterio que deploy.yml, Guía 13):
 3. Cualquier otro código (o error de conexión) → sigue esperando.
 4. Tras 30 intentos (~60s), falla con error.
 
-> 💡 **¿Por qué acepta 503?** El endpoint `/health` devuelve `503` cuando el server está vivo pero la BD aún no está lista (degraded). El health gate es de **supervivencia del proceso**: si el server responde 200 o 503, está de pie, y la evaluación real del backend se difiere a los smoke tests del paso siguiente.
+> 💡 **¿Por qué acepta 503?** El endpoint `/health` devuelve `503` cuando el server está vivo pero la BD aún no está
+> lista (degraded). El health gate es de **supervivencia del proceso**: si el server responde 200 o 503, está de pie, y
+> la evaluación real del backend se difiere a los smoke tests del paso siguiente.
 
 ### 4.4 Los smoke tests contra Floci
 
-````yaml
 ```yaml
-  - name: Run AWS emulation smoke tests
-    run: |
-      AWS_ENDPOINT_URL=http://localhost:4566 \
-      AWS_ACCESS_KEY_ID=test \
-      AWS_SECRET_ACCESS_KEY=test \
-      AWS_REGION=us-east-1 \
-      SERVER_BASE_URL=http://localhost:3000 \
-      node apps/server/scripts/preview-smoke.mjs
-    env:
-      AWS_ENDPOINT_URL: http://localhost:4566
-      AWS_ACCESS_KEY_ID: test
-      AWS_SECRET_ACCESS_KEY: test
-      AWS_REGION: us-east-1
-      SERVER_BASE_URL: http://localhost:3000
-````
+- name: Run AWS emulation smoke tests
+  run: |
+    AWS_ENDPOINT_URL=http://localhost:4566 \
+    AWS_ACCESS_KEY_ID=test \
+    AWS_SECRET_ACCESS_KEY=test \
+    AWS_REGION=us-east-1 \
+    SERVER_BASE_URL=http://localhost:3000 \
+    node apps/server/scripts/preview-smoke.mjs
+  env:
+    AWS_ENDPOINT_URL: http://localhost:4566
+    AWS_ACCESS_KEY_ID: test
+    AWS_SECRET_ACCESS_KEY: test
+    AWS_REGION: us-east-1
+    SERVER_BASE_URL: http://localhost:3000
+```
 
 El script `preview-smoke.mjs` (`apps/server/scripts/preview-smoke.mjs`) hace **dos comprobaciones** contra el stack emulado:
 
 1. **CreateSecret + GetSecretValue** directamente contra el Secrets Manager emulado por Floci.
-2. **`GET /_smoke/secrets`** contra el server (`SERVER_BASE_URL`): verifica que el `secretsClient` de la app puede leer un secreto a través de la ruta de smoke expuesta con `ENABLE_SMOKE_ROUTE=true`.
+2. **`GET /_smoke/secrets`** contra el server (`SERVER_BASE_URL`): verifica que el `secretsClient` de la app puede leer
+   un secreto a través de la ruta de smoke expuesta con `ENABLE_SMOKE_ROUTE=true`.
 
 ```js
 // apps/server/scripts/preview-smoke.mjs (patrón simplificado)
@@ -380,15 +392,19 @@ if (SecretString !== 'ok') {
 console.log('✅ Smoke test passed: CreateSecret + GetSecretValue OK');
 ```
 
-> 🔑 **Qué valida realmente**: que el server (o el script) puede hablar con Secrets Manager emulado y que la ruta de smoke de la app funciona. Si Floci no estuviera arriba, o el endpoint estuviera mal, el smoke test fallaría y el preview se marcaría como fallido.
+> 🔑 **Qué valida realmente**: que el server (o el script) puede hablar con Secrets Manager emulado y que la ruta de
+> smoke de la app funciona. Si Floci no estuviera arriba, o el endpoint estuviera mal, el smoke test fallaría y el
+> preview se marcaría como fallido.
 
 ### 5.1 El contexto
 
-El frontend (React) se despliega en **Vercel**. Cuando hay un PR, Vercel genera automáticamente una **preview deployment** con una URL propia. El workflow necesita descubrir esa URL y publicarla en el PR.
+El frontend (React) se despliega en **Vercel**. Cuando hay un PR, Vercel genera automáticamente una **preview
+deployment** con una URL propia. El workflow necesita descubrir esa URL y publicarla en el PR.
 
 ### 5.2 Commit status API
 
-Vercel integra con GitHub mediante **commit statuses**: cuando Vercel despliega una preview, crea un status en el commit del PR con la URL de la preview.
+Vercel integra con GitHub mediante **commit statuses**: cuando Vercel despliega una preview, crea un status en el commit
+del PR con la URL de la preview.
 
 ```mermaid
 sequenceDiagram
@@ -427,26 +443,28 @@ sequenceDiagram
     GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+```yaml
       echo "preview_url=$URL" >> "$GITHUB_OUTPUT"
       if [ -z "$URL" ]; then
         echo "::warning::No Vercel preview URL found after polling"
       fi
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-````
+```
 
 ### 5.4 Desglose del comando `gh api`
 
 ```bash
 gh api repos/owner/repo/commits/$SHA/status --jq '...'
+```
+
+| Parte                                                                              | Qué hace                                                               |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `gh api`                                                                           | Cliente de la API REST de GitHub                                       |
+| `repos/{owner}/{repo}/commits/{sha}/status`                                        | Endpoint que devuelve los statuses del commit                          |
+| `--jq '.statuses[] \| select(.context \| contains("vercel"))'`                     | Filtra los statuses cuyo contexto contiene "vercel"                    |
 | `--jq '.statuses[] \| select(.context \| ascii_downcase \| startswith("vercel"))'` | Filtra los statuses cuyo contexto (en minúsculas) empieza por "vercel" |
 
-| Parte | Qué hace |
-|---|---|
-| `gh api` | Cliente de la API REST de GitHub |
-| `repos/{owner}/{repo}/commits/{sha}/status` | Endpoint que devuelve los statuses del commit |
-| `--jq '.statuses[] \| select(.context \| contains("vercel"))'` | Filtra los statuses cuyo contexto contiene "vercel" |
 1. Consulta el status del commit cada 5 segundos.
 2. Si encuentra la URL → la guarda en `GITHUB_OUTPUT` (`steps.vercel-url.outputs.vercel_url`).
 3. Si se agota el tiempo (12 intentos ≈ 60 s) → avisa y continúa con URL vacía (no falla el job).
@@ -455,7 +473,7 @@ Vercel tarda en construir y desplegar la preview (a veces 1-2 minutos). El workf
 
 ```yaml
 echo "vercel_url=$STATUS" >> $GITHUB_OUTPUT
-````
+```
 
 El step expone `steps.vercel-url.outputs.vercel_url` para los pasos siguientes:
 
@@ -469,36 +487,40 @@ El step expone `steps.preview-url.outputs.preview_url` para los pasos siguientes
 ${{ steps.preview-url.outputs.preview_url }}
 ```
 
-El aviso (`⚠️ Vercel preview URL not found...`) **no falla el job** (`continue-on-error: true`). El comentario en el PR se publica igualmente, pero con el texto "Not yet available". Esto mantiene el workflow verde en repos sin Vercel.
+El aviso (`⚠️ Vercel preview URL not found...`) **no falla el job** (`continue-on-error: true`). El comentario en el PR
+se publica igualmente, pero con el texto "Not yet available". Esto mantiene el workflow verde en repos sin Vercel.
 
 ### 5.7 ¿Qué pasa si Vercel no está configurado?
 
-El `::warning::` avisa pero **no falla el job**. El comentario en el PR se publica igualmente, pero sin URL o con un aviso. Esto mantiene el workflow verde en repos sin Vercel.
+El `::warning::` avisa pero **no falla el job**. El comentario en el PR se publica igualmente, pero sin URL o con un
+aviso. Esto mantiene el workflow verde en repos sin Vercel.
 
-````yaml
-  - name: Find existing preview comment
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
-    uses: peter-evans/find-comment@v4
-    id: find-comment
-    with:
-      token: ${{ secrets.GITHUB_TOKEN }}
-      issue-number: ${{ github.event.pull_request.number }}
-      comment-author: 'github-actions[bot]'
-      body-includes: '<!-- preview-environments -->'
+```yaml
+- name: Find existing preview comment
+  if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
+  uses: peter-evans/find-comment@v4
+  id: find-comment
+  with:
+    token: ${{ secrets.GITHUB_TOKEN }}
+    issue-number: ${{ github.event.pull_request.number }}
+    comment-author: 'github-actions[bot]'
+    body-includes: '<!-- preview-environments -->'
 
-  - name: Create or update preview comment
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
-    uses: peter-evans/create-or-update-comment@v5
-    continue-on-error: true
-    with:
-      token: ${{ secrets.GITHUB_TOKEN }}
+- name: Create or update preview comment
+  if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
+  uses: peter-evans/create-or-update-comment@v5
+  continue-on-error: true
+  with:
+    token: ${{ secrets.GITHUB_TOKEN }}
+```
+
 ```yaml
 with:
   token: ${{ secrets.GITHUB_TOKEN }}
   issue-number: ${{ github.event.pull_request.number }}
   comment-id: ${{ steps.find-comment.outputs.comment-id }}
   edit-mode: replace
-````
+```
 
 | Paso             | Action                                    | Comportamiento                                                                  |
 | ---------------- | ----------------------------------------- | ------------------------------------------------------------------------------- |
@@ -546,7 +568,9 @@ Push 2 → mismo comentario, ahora "Preview URL: def.vercel.app"
 Push 3 → mismo comentario, ahora "Preview URL: ghi.vercel.app"
 ```
 
-> 🔑 **Clave**: sin `edit-mode: replace`, cada push crearía un comentario nuevo y el PR se llenaría de spam. El marker `<!-- preview-environments -->` (visible en el markdown del comentario) es el ancla que el action usa para encontrar el comentario a reemplazar.
+> 🔑 **Clave**: sin `edit-mode: replace`, cada push crearía un comentario nuevo y el PR se llenaría de spam. El marker
+> `<!-- preview-environments -->` (visible en el markdown del comentario) es el ancla que el action usa para encontrar
+> el comentario a reemplazar.
 
 ### 6.3 El flujo completo del comentario
 
@@ -561,7 +585,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 URL de Vercel detectada → ¿existe comentario con header preview-environments?
     ├─ Sí → Editar el comentario existente ─┐
     └─ No → Crear comentario nuevo ─────────┴→ PR con URL actualizada
@@ -577,7 +601,9 @@ El comentario incluye:
 
 ### 6.5 Limitaciones del preview
 
-> ⚠️ **Importante**: el server del preview corre en el runner de CI, que no es accesible desde Internet. Lo que los revisores ven es el **frontend** (Vercel), que apunta al backend de producción o de staging. El valor del preview está en verificar que **el build funciona y los smoke tests pasan**, no en tener un backend público por PR.
+> ⚠️ **Importante**: el server del preview corre en el runner de CI, que no es accesible desde Internet. Lo que los
+> revisores ven es el **frontend** (Vercel), que apunta al backend de producción o de staging. El valor del preview está
+> en verificar que **el build funciona y los smoke tests pasan**, no en tener un backend público por PR.
 
 ## 7. Concurrency: `preview-<n>` con cancelación
 
@@ -643,7 +669,7 @@ flowchart LR
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 PR #12: preview-12 run 1 --cancel-in-progress--> preview-12 run 2
 PR #13: preview-13 run 1   (corre en paralelo con PR #12)
 ```
@@ -668,7 +694,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 PR hacia main → Build imagen → Floci + Postgres → Prisma migrate → Contenedor server → Health check 200/503 → Smoke tests → Polling URL Vercel → Comentario sticky en PR
 ```
 
@@ -696,27 +722,37 @@ PR hacia main → Build imagen → Floci + Postgres → Prisma migrate → Conte
 
 ### ¿Puedo ver el server del preview desde mi navegador?
 
-No. El server corre dentro del runner de CI, que no es accesible desde Internet. Lo que ves es el frontend de Vercel. El valor del preview es verificar build + smoke tests.
+No. El server corre dentro del runner de CI, que no es accesible desde Internet. Lo que ves es el frontend de Vercel. El
+valor del preview es verificar build + smoke tests.
 
 ### ¿Por qué Floci solo con 3 servicios?
 
-Porque son los que el server usa en el preview. Menos servicios = arranque más rápido y menos memoria. Puedes añadir más si el server los necesita.
+Porque son los que el server usa en el preview. Menos servicios = arranque más rápido y menos memoria. Puedes añadir más
+si el server los necesita.
 
 ### ¿Qué pasa si cierro el PR sin mergear?
 
-El preview deja de ser relevante. El workflow no tiene un job de cleanup automático en este proyecto, pero los contenedores del runner se destruyen al terminar el job. La preview de Vercel se puede desactivar desde el dashboard.
+El preview deja de ser relevante. El workflow no tiene un job de cleanup automático en este proyecto, pero los
+contenedores del runner se destruyen al terminar el job. La preview de Vercel se puede desactivar desde el dashboard.
 
 ### ¿Por qué `workflow_dispatch`?
 
-Para poder regenerar un preview manualmente sin tocar el PR. Útil cuando un preview falló por un problema transitorio (red, timeout) y no quieres hacer un push vacío.
+Para poder regenerar un preview manualmente sin tocar el PR. Útil cuando un preview falló por un problema transitorio
+(red, timeout) y no quieres hacer un push vacío.
 
 ### ¿El comentario sticky funciona con cualquier action?
 
-Este proyecto usa `peter-evans/find-comment@v4` + `peter-evans/create-or-update-comment@v5` (sección 5.3): `find-comment` localiza el comentario previo por el marker `<!-- preview-environments -->` y `create-or-update-comment` lo edita (o crea uno nuevo si no existe). Otros actions (como `marocchino/sticky-pull-request-comment` o `thollander/actions-comment-pull-request`) implementan el mismo patrón header + edit-mode, pero no son los que usa este proyecto.
+Este proyecto usa `peter-evans/find-comment@v4` + `peter-evans/create-or-update-comment@v5` (sección 5.3):
+`find-comment` localiza el comentario previo por el marker `<!-- preview-environments -->` y `create-or-update-comment`
+lo edita (o crea uno nuevo si no existe). Otros actions (como `marocchino/sticky-pull-request-comment` o
+`thollander/actions-comment-pull-request`) implementan el mismo patrón header + edit-mode, pero no son los que usa este
+proyecto.
 
 ### ¿Cuánto cuesta un preview?
 
-En runners hospedados de GitHub, el costo es el de los minutos de CI. Floci y PostgreSQL son imágenes ligeras. En Vercel, las preview deployments son gratuitas en el plan Hobby. En general, los previews son mucho más baratos que un entorno de staging permanente.
+En runners hospedados de GitHub, el costo es el de los minutos de CI. Floci y PostgreSQL son imágenes ligeras. En
+Vercel, las preview deployments son gratuitas en el plan Hobby. En general, los previews son mucho más baratos que un
+entorno de staging permanente.
 
 ## 9. Glosario
 
@@ -757,7 +793,8 @@ _Guía 14 de 7 del nivel Avanzado. Siguiente: [15 — OIDC sin credenciales est�
 
 ## 10. Hands-on: reproducir el preview en local
 
-Puedes reproducir el flujo del preview **en tu máquina** sin GitHub Actions. Esto es exactamente lo que hace el workflow, paso a paso.
+Puedes reproducir el flujo del preview **en tu máquina** sin GitHub Actions. Esto es exactamente lo que hace el
+workflow, paso a paso.
 
 ### Ejercicio 1: levantar el stack de preview
 
@@ -851,7 +888,8 @@ SHA=$(git rev-parse HEAD)
 gh api repos/${{ github.repository }}/commits/$SHA/status --jq '.statuses[] | {context, target_url}'
 ```
 
-**Qué aprendes**: El comando que el workflow usa para descubrir la URL de Vercel. En un commit sin preview de Vercel, la lista estará vacía.
+**Qué aprendes**: El comando que el workflow usa para descubrir la URL de Vercel. En un commit sin preview de Vercel, la
+lista estará vacía.
 
 ## 11. Deep dive: el ciclo de vida completo de un preview
 
@@ -875,7 +913,7 @@ sequenceDiagram
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Developer → GitHub: push commit a rama feature
 GitHub → preview.yml: evento pull_request (synchronize)
 preview.yml: build imagen + Floci + Postgres → migraciones + health check + smoke tests
@@ -904,7 +942,9 @@ Developer → GitHub: revisa el PR con la URL de preview
 
 ### 11.5 El patrón en el contexto del proyecto
 
-El preview es el **escalón 2** del learning path (Floci → Consola → Terraform, Guía 12): demuestra que el stack emulado funciona de extremo a extremo en CI, sin tocar AWS real. Cuando el preview pasa, el deploy (Guía 13) puede confiar en la imagen.
+El preview es el **escalón 2** del learning path (Floci → Consola → Terraform, Guía 12): demuestra que el stack emulado
+funciona de extremo a extremo en CI, sin tocar AWS real. Cuando el preview pasa, el deploy (Guía 13) puede confiar en la
+imagen.
 
 ### 11.6 Limitaciones y mejoras futuras
 
@@ -936,7 +976,7 @@ flowchart LR
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 ci.yml (lint + tests) → preview.yml (build + smoke) → deploy.yml staging → deploy.yml producción
 ```
 
@@ -956,7 +996,8 @@ Cada workflow añade una capa de confianza:
 | `deploy.yml` staging    | No hay despliegue a staging                         |
 | `deploy.yml` producción | No hay despliegue a producción                      |
 
-> 🔑 **Regla mental**: cada workflow es una puerta. `ci.yml` es la puerta de entrada, `preview.yml` es la verificación del artefacto, `deploy.yml` es la puerta de salida a producción.
+> 🔑 **Regla mental**: cada workflow es una puerta. `ci.yml` es la puerta de entrada, `preview.yml` es la verificación
+> del artefacto, `deploy.yml` es la puerta de salida a producción.
 
 ### 12.4 El preview como herramienta de aprendizaje
 
@@ -975,19 +1016,23 @@ Si entiendes el preview, entiendes cómo encajan todas las piezas del pipeline.
 
 ### ¿Puedo ejecutar preview.yml manualmente sin PR?
 
-Sí, con `workflow_dispatch`. Pero el contexto `github.event.pull_request` estará vacío, así que el número de PR y el SHA del head no existirán. El workflow debe manejar ese caso (por ejemplo, usando `github.sha` como fallback).
+Sí, con `workflow_dispatch`. Pero el contexto `github.event.pull_request` estará vacío, así que el número de PR y el SHA
+del head no existirán. El workflow debe manejar ese caso (por ejemplo, usando `github.sha` como fallback).
 
 ### ¿Por qué el health check acepta 503 como "aún no listo"?
 
-Porque el server devuelve `503` explícitamente mientras inicializa. Es una señal de "estoy vivo pero ocupado". El polling distingue entre `503` (espera) y error de conexión (falla).
+Porque el server devuelve `503` explícitamente mientras inicializa. Es una señal de "estoy vivo pero ocupado". El
+polling distingue entre `503` (espera) y error de conexión (falla).
 
 ### ¿El comentario sticky funciona si el PR tiene muchos comentarios?
 
-Sí. El action busca el comentario por su **header** (`preview-environments`), no por posición. Aunque haya 50 comentarios, encuentra el correcto y lo reemplaza.
+Sí. El action busca el comentario por su **header** (`preview-environments`), no por posición. Aunque haya 50
+comentarios, encuentra el correcto y lo reemplaza.
 
 ### ¿Qué token usa `gh api`?
 
-`secrets.GITHUB_TOKEN`, el token automático de GitHub Actions. Tiene permisos limitados al repo actual y expira al terminar el job. No necesitas crear un PAT.
+`secrets.GITHUB_TOKEN`, el token automático de GitHub Actions. Tiene permisos limitados al repo actual y expira al
+terminar el job. No necesitas crear un PAT.
 
 ### ¿Puedo tener previews para ramas que no van a main?
 
@@ -995,4 +1040,5 @@ El filtro `branches: [main]` lo impide. Si quieres previews para otras ramas bas
 
 ### ¿Cuánto tarda un preview completo?
 
-Depende del caché: con caché de capas, el build tarda ~1-2 min; sin caché, ~3-5 min. El polling de Vercel puede añadir 1-2 min más. En total, típicamente 3-7 minutos.
+Depende del caché: con caché de capas, el build tarda ~1-2 min; sin caché, ~3-5 min. El polling de Vercel puede añadir
+1-2 min más. En total, típicamente 3-7 minutos.

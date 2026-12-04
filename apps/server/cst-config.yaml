@@ -1,0 +1,76 @@
+# container-structure-test — contenido y estructura de la imagen del servidor
+# change `ci-artifact-content-validation`; lo ejecuta el job
+# `artifact-content-validation` (build.yml) con `--driver tar` sobre el tar
+# exportado por buildx (sin daemon Docker, sin commandTests: el driver tar solo
+# soporta file existence + metadata).
+#
+# `envVars` es SUBSET: solo se comparan las claves listadas, no toda la env.
+# `user` y las labels son EXACT-MATCH sobre la config de la imagen.
+#
+# Lo que NO se valida aquí (y por qué):
+# - labels OCI (`revision`/`created`/`source`/`version`): las inyecta
+#   `docker/metadata-action` en el job `image`, no el Dockerfile. Este job
+#   reconstruye la imagen para exportarla, así que afirmar una label que el
+#   propio job acaba de fijar sería tautológico; su coherencia la valida el job
+#   `oci-labels-version-coherence` sobre la imagen publicada por digest.
+# - patrones glob (`.env.*`, `*.test.ts`, `*.spec.ts`): CST solo acepta rutas
+#   literales. Esos patrones los cubre el step "Glob absence sweep" del job,
+#   que recorre las capas del mismo tar.
+
+schemaVersion: '2.0.0'
+
+fileExistenceTests:
+  # ── esperados: lo que la app necesita en runtime ────────────────────────
+  - name: 'version.json (metadatos de build para GET /version)'
+    path: '/app/apps/server/dist/version.json'
+    shouldExist: true
+  - name: 'entrypoint compilado (dist/bin/index.js)'
+    path: '/app/apps/server/dist/bin/index.js'
+    shouldExist: true
+  - name: 'package.json del workspace server'
+    path: '/app/apps/server/package.json'
+    shouldExist: true
+  - name: 'schema Prisma (prisma migrate deploy dentro del contenedor)'
+    path: '/app/apps/server/prisma/schema.prisma'
+    shouldExist: true
+  - name: 'node_modules hoisted en la raíz'
+    path: '/app/node_modules'
+    shouldExist: true
+
+  # ── ausentes: higiene y superficie de ataque ────────────────────────────
+  - name: '.git ausente'
+    path: '/app/.git'
+    shouldExist: false
+  - name: '.env en la raíz ausente'
+    path: '/app/.env'
+    shouldExist: false
+  - name: '.env del server ausente'
+    path: '/app/apps/server/.env'
+    shouldExist: false
+  - name: '.env.local ausente'
+    path: '/app/apps/server/.env.local'
+    shouldExist: false
+  - name: '.env.production ausente'
+    path: '/app/apps/server/.env.production'
+    shouldExist: false
+  - name: 'árbol de tests ausente'
+    path: '/app/apps/server/tests'
+    shouldExist: false
+  - name: 'tests compilados ausentes (dist/tests)'
+    path: '/app/apps/server/dist/tests'
+    shouldExist: false
+
+metadataTest:
+  # `USER app` en el Dockerfile (UID/GID 1001). El config de la imagen guarda el
+  # nombre, no el UID resuelto: CST compara exact-match contra `app`.
+  user: 'app'
+  envVars:
+    - key: 'NODE_ENV'
+      value: 'production'
+  # Nada de secretos horneados (PRD: los inyecta el stage 6 al desplegar).
+  unboundEnvVars:
+    - key: 'DATABASE_URL'
+    - key: 'AES_GCM_KEY'
+    - key: 'JWT_SECRET'
+    - key: 'AWS_ACCESS_KEY_ID'
+    - key: 'AWS_SECRET_ACCESS_KEY'

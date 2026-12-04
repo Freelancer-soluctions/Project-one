@@ -1,7 +1,8 @@
 # Patrones de Diseño, Técnicas de Coding y Metodologías para Aplicación Profesional y Empresarial
 
 > **Proyecto:** Project One (monorepo `apps/client`, `apps/server`, `apps/e2e`)
-> **Stack:** React 18 + Vite + Tailwind + shadcn/ui + Redux Toolkit/RTK Query (client) · Express 4 + Prisma 5 + PostgreSQL (server) · TypeScript strict (server) / JavaScript (client) · Vitest + Playwright + MSW
+> **Stack:** React 18 + Vite + Tailwind + shadcn/ui + Redux Toolkit/RTK Query (client) · Express 4 + Prisma 5 +
+> PostgreSQL (server) · TypeScript strict (server) / JavaScript (client) · Vitest + Playwright + MSW
 > **Documento:** `docs/architecture/professional-enterprise-patterns.md`
 > **Estado:** Vivo — actualizar con cada OpenSpec change que cierre un gap
 > **Fecha de baseline:** 2026-11-25
@@ -10,11 +11,21 @@
 
 ## 1. Resumen Ejecutivo
 
-Project One **ya opera por encima del promedio** de un proyecto Node/React típico: CI con 18 workflows, SAST (Semgrep), SCA (Trivy), secret scanning (Gitleaks), mutation testing (Stryker), dependency-cruiser, knip, coverage ratchet, commit signing + DCO, TypeScript strict con `noUncheckedIndexedAccess`/`exactOptionalPropertyTypes`, RBAC por permisos, field-level encryption (AES-GCM), Helmet/CSP/HSTS, Swagger/OpenAPI, i18n EN/ES, Storybook, WebSocket + Redis adapter, Prometheus metrics, health/version endpoints, graceful shutdown, 22 módulos backend con capas `routes → controller → service → dao`.
+Project One **ya opera por encima del promedio** de un proyecto Node/React típico: CI con 18 workflows, SAST (Semgrep),
+SCA (Trivy), secret scanning (Gitleaks), mutation testing (Stryker), dependency-cruiser, knip, coverage ratchet, commit
+signing + DCO, TypeScript strict con `noUncheckedIndexedAccess`/`exactOptionalPropertyTypes`, RBAC por permisos,
+field-level encryption (AES-GCM), Helmet/CSP/HSTS, Swagger/OpenAPI, i18n EN/ES, Storybook, WebSocket + Redis adapter,
+Prometheus metrics, health/version endpoints, graceful shutdown, 22 módulos backend con capas
+`routes → controller → service → dao`.
 
-**Brecha principal hacia "enterprise de alto nivel" (FAANG/Stripe/Netflix tier):** no está en tooling (ya abundante) sino en **arquitectura de dominio** y **observabilidad runtime**. Faltan: tipado end-to-end en el cliente (sigue en JS/JSX), trazabilidad distribuida (OpenTelemetry), error tracking (Sentry), cache de datos (Redis), feature flags, patrones de dominio (DDD entities, Result/Either, DI), CQRS/eventos para casos de alto volumen, paginación por cursor, contract testing (Pact), accesibilidad WCAG automatizada, y cierre de 5 bugs HIGH conocidos.
+**Brecha principal hacia "enterprise de alto nivel" (FAANG/Stripe/Netflix tier):** no está en tooling (ya abundante)
+sino en **arquitectura de dominio** y **observabilidad runtime**. Faltan: tipado end-to-end en el cliente (sigue en
+JS/JSX), trazabilidad distribuida (OpenTelemetry), error tracking (Sentry), cache de datos (Redis), feature flags,
+patrones de dominio (DDD entities, Result/Either, DI), CQRS/eventos para casos de alto volumen, paginación por cursor,
+contract testing (Pact), accesibilidad WCAG automatizada, y cierre de 5 bugs HIGH conocidos.
 
-**Conclusión:** el proyecto es **Nivel 3–4 de madurez** (de 5). Las recomendaciones de este documento priorizan cerrar los gaps de **Nivel 4→5** con mayor ROI, sin reescribir lo que ya funciona.
+**Conclusión:** el proyecto es **Nivel 3–4 de madurez** (de 5). Las recomendaciones de este documento priorizan cerrar
+los gaps de **Nivel 4→5** con mayor ROI, sin reescribir lo que ya funciona.
 
 ---
 
@@ -24,7 +35,7 @@ Project One **ya opera por encima del promedio** de un proyecto Node/React típi
 
 | Área                 | Práctica aplicada                                                                                                                      | Evidencia (archivo)                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Arquitectura backend | Capas `routes → controller → service → dao` + HOF error handling                                                                       | `apps/server/src/modules/*/controller.ts`, `service.ts`, `dao.ts`; `docs/APPLICATION-CONTEXT.md §5.2` |
+| Arquitectura backend | Capas `routes → controller → service → dao` + HOF error handling                                                                       | `apps/server/src/modules/*/controller.ts`, `service.ts`, `dao.ts`; `docs/application-context.md §5.2` |
 | API                  | Versionado `/api/v1/`, respuesta estándar `{success, statusCode, data, message}`                                                       | `apps/server/src/routes/v1/index.ts`, `middleware/errorHandler.ts`                                    |
 | Auth                 | JWT (jsonwebtoken 9) + bcrypt + RBAC por `userPermits`                                                                                 | `middleware/verifyToken.ts`, `verifyRole.ts`, `docs/architecture/rbac-system.md`                      |
 | Criptografía         | AES-GCM field-level (payroll, employees)                                                                                               | `common/crypto/hashValue.ts`, `middleware/encription-prisma-middleware.ts`                            |
@@ -70,7 +81,7 @@ Project One **ya opera por encima del promedio** de un proyecto Node/React típi
 | G12 | Sin DI container; imports directos                                                                         | módulos importan `prisma` directo                    | Testabilidad y acoplamiento                     |
 | G13 | Sin DDD (entities/value objects/domain events)                                                             | capas anémicas (data bags)                           | Lógica de negocio dispersa en services          |
 | G14 | Sin CQRS/event sourcing (no aplica hoy)                                                                    | —                                                    | Solo si volumen/auditoría lo exige              |
-| G15 | 5 bugs HIGH abiertos (Events FK, Expenses enum, Vacation createdBy, ClientOrder/ProviderOrder sin backend) | `APPLICATION-CONTEXT.md §4.2`                        | Funcionalidad rota en producción                |
+| G15 | 5 bugs HIGH abiertos (Events FK, Expenses enum, Vacation createdBy, ClientOrder/ProviderOrder sin backend) | `application-context.md §4.2`                        | Funcionalidad rota en producción                |
 | G16 | Client bundle sin code-splitting documentado                                                               | —                                                    | TTI potencialmente alto                         |
 | G17 | Sin SBOM publicado                                                                                         | scancode solo local                                  | Supply chain sin trazabilidad                   |
 | G18 | Sin ADRs sistemáticos (solo 1 turborepo-evaluation)                                                        | `docs/requirements-engineering/adr/`                 | Decisiones no trazables                         |
@@ -81,25 +92,30 @@ Project One **ya opera por encima del promedio** de un proyecto Node/React típi
 
 ## 3. Recomendaciones por Categoría
 
-Cada recomendación incluye: **Qué**, **Por qué** (evidencia/estándar), **Cómo** (pasos para Project One), **Prioridad** (P0 blocker / P1 alto / P2 medio / P3 bajo) y **Esfuerzo** (S/M/L/XL).
+Cada recomendación incluye: **Qué**, **Por qué** (evidencia/estándar), **Cómo** (pasos para Project One), **Prioridad**
+(P0 blocker / P1 alto / P2 medio / P3 bajo) y **Esfuerzo** (S/M/L/XL).
 
 ### 3.1 Arquitectura y Patrones de Diseño
 
 #### R1.1 Cerrar los 5 bugs HIGH abiertos antes de cualquier feature nueva
 
 - **Qué:** Fix Events FK `type`, Expenses enum, Vacation `createdBy`, implementar módulos backend `clientOrder` y `providerOrder`.
-- **Por qué:** Un sistema con endpoints 404 y datos no persistidos no es "enterprise" independientemente del tooling. Estándar: Definition of Done incluye "sin bugs HIGH abiertos" (DoD del framework RE del proyecto, `docs/product/...`).
+- **Por qué:** Un sistema con endpoints 404 y datos no persistidos no es "enterprise" independientemente del tooling.
+  Estándar: Definition of Done incluye "sin bugs HIGH abiertos" (DoD del framework RE del proyecto, `docs/product/...`).
 - **Cómo:**
   1. Events: en `events/dao.ts` reconectar `type` si `foreignKeys.type` presente; service pasa `type` en `foreignKeys`.
   2. Expenses: unificar enum a `BANK_FEES`/`PROFESSIONAL_SERVICES` en client select y schema.
   3. Vacation: controller inyecta `req.userId` en `createdBy`/`updatedBy`.
-  4. ClientOrder/ProviderOrder: crear módulos `routes→controller→service→dao` siguiendo plantilla `clients`, montar en `routes/v1/index.ts`, añadir Swagger schemas.
+  4. ClientOrder/ProviderOrder: crear módulos `routes→controller→service→dao` siguiendo plantilla `clients`, montar en
+     `routes/v1/index.ts`, añadir Swagger schemas.
 - **Prioridad:** P0 · **Esfuerzo:** M
 
 #### R1.2 Migrar el cliente a TypeScript (incremental)
 
 - **Qué:** Convertir `apps/client/src` de JS/JSX a TS/TSX con `checkJs: true` progresivo y types compartidos.
-- **Por qué:** TypeScript reduce defectos en producción ~15% (estudio Microsoft/Stroustrup citado en TS docs); el server ya es TS strict; la frontera client/server sin tipos compartidos es el mayor riesgo de regresión. Estándar: "type safety end-to-end" (Google Engineering Practices).
+- **Por qué:** TypeScript reduce defectos en producción ~15% (estudio Microsoft/Stroustrup citado en TS docs); el server
+  ya es TS strict; la frontera client/server sin tipos compartidos es el mayor riesgo de regresión. Estándar: "type
+  safety end-to-end" (Google Engineering Practices).
 - **Cómo:**
   1. Habilitar `allowJs: true, checkJs: true` en `tsconfig.client.json` por directorio (usar `// @ts-check`).
   2. Renombrar módulo por módulo (empezar por `hooks/`, `utils/`, `services/`).
@@ -109,58 +125,80 @@ Cada recomendación incluye: **Qué**, **Por qué** (evidencia/estándar), **Có
 
 #### R1.3 Introducir capa de Dominio (DDD táctico) solo donde haya lógica compleja
 
-- **Qué:** Entities con invariantes, Value Objects para IDs/emails/money, Domain Services para reglas cross-aggregate (ej. payroll calculation, stock movement).
-- **Por qué:** DDD (Evans 2003) reduce "anemic domain model" (Fowler). Project One ya tiene lógica compleja (payroll, inventory movements, event RSVP state machine) que hoy vive en services procedurales. Estándar: Clean Architecture (Martin 2017) — dependencias apuntan hacia el dominio.
-- **Cómo:** empezar por `events/stateMachine.ts` (ya existe un state machine — buen candidato) y `payroll` (cálculos). Mover reglas a `modules/<m>/domain/`. Mantener capas `routes/controller/service/dao` como adaptadores.
+- **Qué:** Entities con invariantes, Value Objects para IDs/emails/money, Domain Services para reglas cross-aggregate
+  (ej. payroll calculation, stock movement).
+- **Por qué:** DDD (Evans 2003) reduce "anemic domain model" (Fowler). Project One ya tiene lógica compleja (payroll,
+  inventory movements, event RSVP state machine) que hoy vive en services procedurales. Estándar: Clean Architecture
+  (Martin 2017) — dependencias apuntan hacia el dominio.
+- **Cómo:** empezar por `events/stateMachine.ts` (ya existe un state machine — buen candidato) y `payroll` (cálculos).
+  Mover reglas a `modules/<m>/domain/`. Mantener capas `routes/controller/service/dao` como adaptadores.
 - **Prioridad:** P2 · **Esfuerzo:** L
 
 #### R1.4 Result/Either para errores de dominio (en módulos nuevos)
 
-- **Qué:** Tipo `Result<T, E>` en lugar de `throw` para errores esperados (validación de negocio, not found). Reservar `throw` para errores inesperados.
-- **Por qué:** Errores tipados = exhaustiveness checking en TS; patrón usado por Rust/Go y librerías como `neverthrow`. Reduce try/catch anidados.
-- **Cómo:** crear `common/result.ts` con `ok`/`err` y `match`; adoptar en un módulo piloto (`events` RSVP) y medir. No refactorizar todo de golpe (decisión framework §5 del architectural-approach).
+- **Qué:** Tipo `Result<T, E>` en lugar de `throw` para errores esperados (validación de negocio, not found). Reservar
+  `throw` para errores inesperados.
+- **Por qué:** Errores tipados = exhaustiveness checking en TS; patrón usado por Rust/Go y librerías como `neverthrow`.
+  Reduce try/catch anidados.
+- **Cómo:** crear `common/result.ts` con `ok`/`err` y `match`; adoptar en un módulo piloto (`events` RSVP) y medir. No
+  refactorizar todo de golpe (decisión framework §5 del architectural-approach).
 - **Prioridad:** P3 · **Esfuerzo:** M
 
 #### R1.5 Dependency Injection (lightweight, sin framework pesado)
 
-- **Qué:** Inyectar `prisma`, `logger`, `secretsClient` vía factory en vez de import directo. Sin contenedor (Inversify) — solo factory functions.
-- **Por qué:** Testabilidad (mock en unit tests sin `vi.mock`), desacoplamiento. Estándar: SOLID (DIP). Evitar frameworks DI pesados en Node (overhead).
+- **Qué:** Inyectar `prisma`, `logger`, `secretsClient` vía factory en vez de import directo. Sin contenedor (Inversify)
+  — solo factory functions.
+- **Por qué:** Testabilidad (mock en unit tests sin `vi.mock`), desacoplamiento. Estándar: SOLID (DIP). Evitar
+  frameworks DI pesados en Node (overhead).
 - **Cómo:** `createClientService({ prisma, logger })` retorna handlers; routes construyen la instancia. Migrar módulo piloto.
 - **Prioridad:** P3 · **Esfuerzo:** L
 
 #### R1.6 API: cursor-based pagination para listados grandes
 
-- **Qué:** Añadir `cursor`/`limit` además de `page`/`limit` en endpoints de alto volumen (products, stock movements, audit logs).
-- **Por qué:** Offset pagination degrada O(n) en PostgreSQL con tablas grandes; cursor pagination es O(log n) con índice. Estándar: Stripe/Slack/GitHub APIs usan cursor. Prisma soporta `cursor` nativamente.
-- **Cómo:** añadir `cursor?: string` a filtros, DAO usa `prisma.<model>.findMany({ cursor, take, skip: cursor?1:0 })`, respuesta incluye `nextCursor`.
+- **Qué:** Añadir `cursor`/`limit` además de `page`/`limit` en endpoints de alto volumen (products, stock movements,
+  audit logs).
+- **Por qué:** Offset pagination degrada O(n) en PostgreSQL con tablas grandes; cursor pagination es O(log n) con
+  índice. Estándar: Stripe/Slack/GitHub APIs usan cursor. Prisma soporta `cursor` nativamente.
+- **Cómo:** añadir `cursor?: string` a filtros, DAO usa `prisma.<model>.findMany({ cursor, take, skip: cursor?1:0 })`,
+  respuesta incluye `nextCursor`.
 - **Prioridad:** P2 · **Esfuerzo:** M
 
 #### R1.7 Event-driven para side effects (domain events)
 
-- **Qué:** Emitir eventos de dominio (`ClientCreated`, `PayrollProcessed`) a un bus in-process (EventEmitter) o Redis/BullMQ para side effects (emails, audit log, websocket notify).
-- **Por qué:** Desacopla side effects del flujo principal; base para CQRS/auditoría. Estándar: DDD Domain Events (Evans). Solo si hay side effects reales (hoy notificaciones websocket).
-- **Cómo:** crear `common/eventBus.ts` (typed EventEmitter), emitir en services, suscribir en `socket/` para broadcast. Migrar notificaciones de menciones en notes.
+- **Qué:** Emitir eventos de dominio (`ClientCreated`, `PayrollProcessed`) a un bus in-process (EventEmitter) o
+  Redis/BullMQ para side effects (emails, audit log, websocket notify).
+- **Por qué:** Desacopla side effects del flujo principal; base para CQRS/auditoría. Estándar: DDD Domain Events
+  (Evans). Solo si hay side effects reales (hoy notificaciones websocket).
+- **Cómo:** crear `common/eventBus.ts` (typed EventEmitter), emitir en services, suscribir en `socket/` para broadcast.
+  Migrar notificaciones de menciones en notes.
 - **Prioridad:** P3 · **Esfuerzo:** M
 
 ### 3.2 Calidad de Código y Estándares
 
 #### R2.1 SOLID aplicado al stack
 
-- **Qué:** Checklist por PR: SRP (funciones < 50 líneas, un motivo de cambio), OCP (extender vía composition), LSP (subtipos sustituibles), ISP (interfaces pequeñas), DIP (depender de abstracciones).
-- **Por qué:** SOLID (Martin 2000) correlaciona con menor defect density (estudios empíricos en "Clean Code"). Ya se aplica parcialmente.
-- **Cómo:** añadir sección a `docs/quality/code-review-checklist.md` con ejemplos del proyecto; ESLint rule `max-lines-per-function` (ya configurado? verificar) y `complexity`.
+- **Qué:** Checklist por PR: SRP (funciones < 50 líneas, un motivo de cambio), OCP (extender vía composition), LSP
+  (subtipos sustituibles), ISP (interfaces pequeñas), DIP (depender de abstracciones).
+- **Por qué:** SOLID (Martin 2000) correlaciona con menor defect density (estudios empíricos en "Clean Code"). Ya se
+  aplica parcialmente.
+- **Cómo:** añadir sección a `docs/quality/code-review-checklist.md` con ejemplos del proyecto; ESLint rule
+  `max-lines-per-function` (ya configurado? verificar) y `complexity`.
 - **Prioridad:** P2 · **Esfuerzo:** S
 
 #### R2.2 Logging estructurado con correlation IDs
 
-- **Qué:** Añadir `requestId` (UUID) a cada log vía middleware; propagar a client (header `X-Request-Id`); winston incluye `requestId`, `userId`, `module`.
-- **Por qué:** Observabilidad distribuida (12-factor XI: logs como event streams). Sin correlation ID no se puede trazar un request end-to-end. Estándar: OpenTelemetry semantic conventions.
-- **Cómo:** middleware `requestId` (uuid v4) → `req.id`; winston child logger con `defaultMeta: { requestId }`; incluir en respuesta de error.
+- **Qué:** Añadir `requestId` (UUID) a cada log vía middleware; propagar a client (header `X-Request-Id`); winston
+  incluye `requestId`, `userId`, `module`.
+- **Por qué:** Observabilidad distribuida (12-factor XI: logs como event streams). Sin correlation ID no se puede trazar
+  un request end-to-end. Estándar: OpenTelemetry semantic conventions.
+- **Cómo:** middleware `requestId` (uuid v4) → `req.id`; winston child logger con `defaultMeta: { requestId }`; incluir
+  en respuesta de error.
 - **Prioridad:** P1 · **Esfuerzo:** S
 
 #### R2.3 Configuración 12-factor
 
-- **Qué:** Validar env vars al bootstrap con schema (Zod/Joi) y fallar rápido; no defaults silenciosos para secrets; `.env.example` completo.
+- **Qué:** Validar env vars al bootstrap con schema (Zod/Joi) y fallar rápido; no defaults silenciosos para secrets;
+  `.env.example` completo.
 - **Por qué:** 12-factor III (config en env). Hoy `dotenv.ts` lee sin validación. Estándar: 12-factor app.
 - **Cómo:** crear `config/env.schema.ts` con Zod; `bootstrap()` valida y aborta si falta. Documentar en `docs/backend/server-bootstrap-env-vars.md`.
 - **Prioridad:** P2 · **Esfuerzo:** S
@@ -174,7 +212,8 @@ Cada recomendación incluye: **Qué**, **Por qué** (evidencia/estándar), **Có
 
 ### 3.3 Seguridad
 
-El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-enterprise-guide.md`) y OWASP Top 10 implementado (`SECURITY.md`). Gaps específicos:
+El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-enterprise-guide.md`) y OWASP Top 10
+implementado (`SECURITY.md`). Gaps específicos:
 
 #### R3.1 SAST en PR (no solo nightly)
 
@@ -208,12 +247,13 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 
 - **Qué:** Revisar los 12 módulos que usan `$queryRaw` para asegurar `Prisma.sql` parametrizado (no interpolación de strings).
 - **Por qué:** SQL injection si se concatena. Prisma protege solo con `Prisma.sql`. Estándar: OWASP A03.
-- **Cómo:** grep `\$queryRaw\`` y auditar; añadir regla Semgrep custom (ya hay `semgrep-rules.md`).
+- **Cómo:** grep `\$queryRaw\`` y auditar; añadir regla Semgrep custom (ya hay`semgrep-rules.md`).
 - **Prioridad:** P1 · **Esfuerzo:** S
 
 #### R3.6 Rate limiting por usuario/IP en endpoints sensibles
 
-- **Qué:** Rate limit específico en login, password reset, export; usar `express-rate-limit` con store Redis (cuando Redis esté).
+- **Qué:** Rate limit específico en login, password reset, export; usar `express-rate-limit` con store Redis (cuando
+  Redis esté).
 - **Por qué:** Brute force/credential stuffing (OWASP A07). Hoy rateLimit global.
 - **Cómo:** middleware dedicado en rutas auth con `keyGenerator` por IP+email; store Redis para multi-instancia.
 - **Prioridad:** P2 · **Esfuerzo:** S
@@ -223,7 +263,8 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 #### R4.1 Contract testing client↔server (Pact)
 
 - **Qué:** Pact consumer tests en client (RTK Query) + provider verification en server.
-- **Por qué:** Detecta breaking changes de API antes de deploy (microservices best practice, Pact Foundation). Crítico con 22 módulos y 25 slices client.
+- **Por qué:** Detecta breaking changes de API antes de deploy (microservices best practice, Pact Foundation). Crítico
+  con 22 módulos y 25 slices client.
 - **Cómo:** añadir `@pact-foundation/pact` a client devDeps; generar pacts en CI; verificar en server job.
 - **Prioridad:** P2 · **Esfuerzo:** M
 
@@ -413,15 +454,20 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 
 ### Fase 0 — Quick Wins (1-2 sprints, alto ROI)
 
-- R1.1 (bugs HIGH), R3.5 (raw query audit), R3.1 (SAST en PR), R3.3 (dep vuln gating), R4.5 (coverage floor), R7.1 (OpenAPI CI), R9.1 (Sentry), R2.2 (correlation IDs), R10.1 (npm ci).
+- R1.1 (bugs HIGH), R3.5 (raw query audit), R3.1 (SAST en PR), R3.3 (dep vuln gating), R4.5 (coverage floor), R7.1
+  (OpenAPI CI), R9.1 (Sentry), R2.2 (correlation IDs), R10.1 (npm ci).
 
 ### Fase 1 — Medium-term (3-6 sprints)
 
-- R1.2 (TS client incremental), R1.6 (cursor pagination), R2.3 (env validation), R3.2 (DAST), R3.4 (SBOM), R3.6 (rate limit auth), R4.1 (Pact), R4.2 (Chromatic), R4.3 (axe), R5.2 (zero-downtime migrations), R6.1 (Redis cache), R6.2 (code splitting), R9.2 (OTel), R9.4 (health deep), R10.2 (license compliance).
+- R1.2 (TS client incremental), R1.6 (cursor pagination), R2.3 (env validation), R3.2 (DAST), R3.4 (SBOM), R3.6 (rate
+  limit auth), R4.1 (Pact), R4.2 (Chromatic), R4.3 (axe), R5.2 (zero-downtime migrations), R6.1 (Redis cache), R6.2
+  (code splitting), R9.2 (OTel), R9.4 (health deep), R10.2 (license compliance).
 
 ### Fase 2 — Long-term (6-12 sprints)
 
-- R1.3 (DDD táctico), R1.4 (Result/Either), R1.5 (DI), R1.7 (domain events), R4.4 (k6), R5.1 (blue-green), R5.3 (IaC), R5.4 (feature flags), R6.3 (virtualization), R6.4 (images), R8.1 (WCAG audit), R8.2 (i18n completo), R9.3 (SLOs/alerting), R2.4 (ADRs), R7.2/R7.3 (docs).
+- R1.3 (DDD táctico), R1.4 (Result/Either), R1.5 (DI), R1.7 (domain events), R4.4 (k6), R5.1 (blue-green), R5.3 (IaC),
+  R5.4 (feature flags), R6.3 (virtualization), R6.4 (images), R8.1 (WCAG audit), R8.2 (i18n completo), R9.3
+  (SLOs/alerting), R2.4 (ADRs), R7.2/R7.3 (docs).
 
 ---
 
@@ -445,7 +491,10 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 
 ## 11. Patrones de Diseño y Arquitectónicos — Investigación 2025-2026
 
-> Investigación realizada con fuentes web (2025-2026) sobre patrones empresariales aplicables al stack actual (Express 4 + Prisma 7 + PostgreSQL 16 + React 18 + Vite + RTK Query + monorepo). Validada contra el estado real del código (25 módulos, 43 modelos Prisma, 3 roles RBAC, ~65 permission codes, TS strict en server, JS/JSX en client).
+> Investigación realizada con fuentes web (2025-2026) sobre patrones empresariales aplicables al stack actual (Express 4
+>
+> - Prisma 7 + PostgreSQL 16 + React 18 + Vite + RTK Query + monorepo). Validada contra el estado real del código (25
+>   módulos, 43 modelos Prisma, 3 roles RBAC, ~65 permission codes, TS strict en server, JS/JSX en client).
 
 ### 11.1 Patrones actuales ya aplicados (refuerzo)
 
@@ -489,26 +538,35 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 
 ### 11.3 Patrones a evitar (over-engineering para ERP-lite)
 
-- **Event Sourcing** (XL esfuerzo, L impacto) — audit log table + soft delete sufice para Project One. Solo reconsiderar si requisitos regulatorios exigen historial inmutable (finanzas, fuera de scope).
+- **Event Sourcing** (XL esfuerzo, L impacto) — audit log table + soft delete sufice para Project One. Solo reconsiderar
+  si requisitos regulatorios exigen historial inmutable (finanzas, fuera de scope).
 - **Microservices / BFF como servicio separado** — un solo client, un deploy. Usar módulos in-process + endpoints de agregación.
 - **Heavy DI container** (Inversify/tsyringe) — factory functions bastan; el container añade indirección y costo de startup.
-- **Full CQRS con DB de lectura separada** — usar read projections/`$queryRaw` + Redis cache; revisitar solo si latencia de lectura medida es problema.
+- **Full CQRS con DB de lectura separada** — usar read projections/`$queryRaw` + Redis cache; revisitar solo si latencia
+  de lectura medida es problema.
 - **Saga framework** — usar Prisma `$transaction` para atomicidad DB; Saga solo cuando sistemas externos entren al flujo.
-- **DDD entities en todas partes** — solo donde hay invariantes complejos (`payroll`, `inventoryMovement`, RSVP de `events`). Modelos anémicos aceptables para módulos CRUD.
+- **DDD entities en todas partes** — solo donde hay invariantes complejos (`payroll`, `inventoryMovement`, RSVP de
+  `events`). Modelos anémicos aceptables para módulos CRUD.
 - **Migración TS del client en un solo salto** — incremental, módulo por módulo, con gates `// @ts-check` (Strangler Fig).
 - **tRPC** — no recomendado: alto costo de reescritura, 25 módulos, RBAC, OpenAPI existente. REST se mantiene.
 - **Migración RTK Query → TanStack Query** — no migrar; RTK Query con composite tags es suficiente.
 
 ### 11.4 Anti-patrones específicos del stack
 
-- **Prisma N+1 y FK sin índices:** PostgreSQL no auto-indexa columnas FK; `include` anidado sin `select` puede explotar. Auditar y añadir índices FK; revisar query plans.
+- **Prisma N+1 y FK sin índices:** PostgreSQL no auto-indexa columnas FK; `include` anidado sin `select` puede explotar.
+  Auditar y añadir índices FK; revisar query plans.
 - **Leaking de modelos Prisma al client:** crea acoplamiento y expone campos sensibles; mitigar con DTOs compartidos.
-- **Client RBAC confundido con seguridad:** el gating en client es solo UX; `checkRoleAuthOrPermisssion` sigue siendo la frontera (ya correcto — mantener).
-- **Cache invalidation races:** delete-on-write puede ser sobreescrito por un reader stale. Definir ventana de stale aceptable; usar claves versionadas o bypass de cache para paths críticos (auth, inventario).
-- **Domain events fallando silenciosamente:** `EventEmitter` in-process traga errores de handlers; wrap handlers, loguear, evitar unhandled rejections.
-- **Soft delete inconsistente:** si el filtro vive en algunos DAOs pero no otros, filas borradas se filtran. Centralizar con Prisma extensions.
+- **Client RBAC confundido con seguridad:** el gating en client es solo UX; `checkRoleAuthOrPermisssion` sigue siendo la
+  frontera (ya correcto — mantener).
+- **Cache invalidation races:** delete-on-write puede ser sobreescrito por un reader stale. Definir ventana de stale
+  aceptable; usar claves versionadas o bypass de cache para paths críticos (auth, inventario).
+- **Domain events fallando silenciosamente:** `EventEmitter` in-process traga errores de handlers; wrap handlers,
+  loguear, evitar unhandled rejections.
+- **Soft delete inconsistente:** si el filtro vive en algunos DAOs pero no otros, filas borradas se filtran. Centralizar
+  con Prisma extensions.
 - **Joi/Zod drift:** dos fuentes de validación divergen. Converger en Zod compartido.
-- **RTK Query tag over-invalidation:** tags amplios causan refetch storms; usar composite LIST ID tags (ya en place) e invalidación precisa.
+- **RTK Query tag over-invalidation:** tags amplios causan refetch storms; usar composite LIST ID tags (ya en place) e
+  invalidación precisa.
 - **Raw SQL sin `Prisma.sql`:** auditar los 12 módulos que usan `$queryRaw`; usar `Prisma.sql`.
 - **Offset pagination en tablas sin límite:** añadir cursor para listados high-volume.
 - **AES-GCM key rotation/logging:** nunca loguear plaintext de campos sensibles; documentar lifecycle de claves.
@@ -552,124 +610,129 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 
 ### 11.7 Next steps
 
-1. **Crear ADR** `0001-adopt-design-patterns-roadmap.md` en `docs/adr/` (o `openspec/adr/`) registrando la decisión de adoptar los top-5 y rechazar explícitamente Event Sourcing, microservices y DI pesado (con rationale).
-2. **Abrir OpenSpec changes** para los top 5, en orden, cada uno con `proposal.md` + `design.md` (referenciando el ADR) + `tasks.md`:
+1. **Crear ADR** `0001-adopt-design-patterns-roadmap.md` en `docs/adr/` (o `openspec/adr/`) registrando la decisión de
+   adoptar los top-5 y rechazar explícitamente Event Sourcing, microservices y DI pesado (con rationale).
+2. **Abrir OpenSpec changes** para los top 5, en orden, cada uno con `proposal.md` + `design.md` (referenciando el ADR)
+   - `tasks.md`:
    - `backend-unit-of-work` (P0, emparejado con fix de los 5 bugs HIGH).
    - `client-rbac-gating` (P0/P1).
    - `dto-mapper-shared-types` (P1).
    - `backend-repository-abstraction` (P2, piloto en `payroll` + `employees`).
    - `strategy-movement-types` (P2, quick win en `inventoryMovement` + `expenses`).
 3. **Fold Specification pattern** en el change de repository (no change separado).
-4. **Defer** Saga, full CQRS, Event Sourcing, microservices/BFF service, heavy DI container, Atomic Design reorg hasta que haya necesidad medida (per `architectural-approach.md §5`).
-5. **Actualizar** `docs/architecture/professional-enterprise-patterns.md` §3.1 para cross-referenciar este reporte (§11) y mantener alineación.
+4. **Defer** Saga, full CQRS, Event Sourcing, microservices/BFF service, heavy DI container, Atomic Design reorg hasta
+   que haya necesidad medida (per `architectural-approach.md §5`).
+5. **Actualizar** `docs/architecture/professional-enterprise-patterns.md` §3.1 para cross-referenciar este reporte (§11)
+   y mantener alineación.
 
 ### 11.8 Referencias (investigación web 2025-2026)
 
 **Modular monolith / Clean Architecture:**
 
-- Medium — "Building a Scalable Express API Using Clean Architecture and a Modular Monolith (with TypeScript)": https://medium.com/@mwwtstq/building-a-scalable-express-api-using-clean-architecture-and-a-modular-monolith-with-typescript-c855614b05dc
-- Wojciechowski — "Clean Architecture and DDD in Practice 2025": https://wojciechowski.app/en/articles/clean-architecture-domain-driven-design-2025
-- Pramud Nadula — "Clean Architecture Patterns in Node.js & Express": https://pramudnadula.com/blog/express-clean-architecture
-- Medium (Shadi Sbaih) — "Four-Layer Module Architecture": https://medium.com/@shadisbaih/module-architecture-with-four-layers-presentation-application-domain-infrastructure-63f042a7ddca
+- Medium — "Building a Scalable Express API Using Clean Architecture and a Modular Monolith (with TypeScript)": <https://medium.com/@mwwtstq/building-a-scalable-express-api-using-clean-architecture-and-a-modular-monolith-with-typescript-c855614b05dc>
+- Wojciechowski — "Clean Architecture and DDD in Practice 2025": <https://wojciechowski.app/en/articles/clean-architecture-domain-driven-design-2025>
+- Pramud Nadula — "Clean Architecture Patterns in Node.js & Express": <https://pramudnadula.com/blog/express-clean-architecture>
+- Medium (Shadi Sbaih) — "Four-Layer Module Architecture": <https://medium.com/@shadisbaih/module-architecture-with-four-layers-presentation-application-domain-infrastructure-63f042a7ddca>
 
 **Unit of Work / Repository:**
 
-- Prisma transactions docs: https://www.prisma.io/docs/orm/fundamentals/transactions
-- `prisma-unit-of-work` (zhuravlevma): https://github.com/zhuravlevma/prisma-unit-of-work
-- beezwax — Repository & Unit of Work: https://blog.beezwax.net/the-repository-and-unit-of-work-design-patterns
-- expona.dev — Unit of Work pattern: https://expona.dev/blog/unit-of-work
-- codelit.io — Repository Pattern: https://codelit.io/blog/repository-pattern-data-access
+- Prisma transactions docs: <https://www.prisma.io/docs/orm/fundamentals/transactions>
+- `prisma-unit-of-work` (zhuravlevma): <https://github.com/zhuravlevma/prisma-unit-of-work>
+- beezwax — Repository & Unit of Work: <https://blog.beezwax.net/the-repository-and-unit-of-work-design-patterns>
+- expona.dev — Unit of Work pattern: <https://expona.dev/blog/unit-of-work>
+- codelit.io — Repository Pattern: <https://codelit.io/blog/repository-pattern-data-access>
 
 **RTK Query / Frontend:**
 
-- The Road to Enterprise — RTK Query scalable patterns: https://theroadtoenterprise.com/blog/how-to-use-rtk-query-the-right-scalable-way
-- Refine — RTK Query 2025: https://refine.dev/blog/rtk-query-redux-toolkit-2025
-- Reddit — RTK Query enterprise: https://www.reddit.com/r/reactjs/comments/1g4pq7q/rtk_query_on_enterprise_project
-- RTK Query vs TanStack Query: https://theroadtoenterprise.com/blog/rtk-query-vs-tanstack-query
+- The Road to Enterprise — RTK Query scalable patterns: <https://theroadtoenterprise.com/blog/how-to-use-rtk-query-the-right-scalable-way>
+- Refine — RTK Query 2025: <https://refine.dev/blog/rtk-query-redux-toolkit-2025>
+- Reddit — RTK Query enterprise: <https://www.reddit.com/r/reactjs/comments/1g4pq7q/rtk_query_on_enterprise_project>
+- RTK Query vs TanStack Query: <https://theroadtoenterprise.com/blog/rtk-query-vs-tanstack-query>
 
 **RBAC client-side:**
 
-- Permit.io — React RBAC: https://www.permit.io/blog/implementing-react-rbac-authorization
-- WorkOS — React Router v7 authorization 2026: https://workos.com/blog/react-router-v7-authorization-guide
+- Permit.io — React RBAC: <https://www.permit.io/blog/implementing-react-rbac-authorization>
+- WorkOS — React Router v7 authorization 2026: <https://workos.com/blog/react-router-v7-authorization-guide>
 
 **DTO / Mapper / Shared types:**
 
-- Khalil Stemmler — DDD with TypeScript (Repository, DTO, Mapper): https://khalilstemmler.com/articles/typescript-domain-driven-design/repository-dto-mapper
+- Khalil Stemmler — DDD with TypeScript (Repository, DTO, Mapper): <https://khalilstemmler.com/articles/typescript-domain-driven-design/repository-dto-mapper>
 
 **Domain Events:**
 
-- Milan Jovanovic — Domain vs Integration events: https://milanjovanovic.tech/blog/domain-events-vs-integration-events
-- Milan Jovanovic — Strangler Fig modular monolith migration: https://milanjovanovic.tech/blog/strangler-fig-modular-monolith-migration
-- Sevalla — Event-driven architecture with DDD (outbox): https://sevalla.com/blog/event-driven-architecture-ddd
-- The T-Shaped Dev — Domain events production failures: https://thetshaped.dev/p/domain-events-production-failures-nodejs-typescript
+- Milan Jovanovic — Domain vs Integration events: <https://milanjovanovic.tech/blog/domain-events-vs-integration-events>
+- Milan Jovanovic — Strangler Fig modular monolith migration: <https://milanjovanovic.tech/blog/strangler-fig-modular-monolith-migration>
+- Sevalla — Event-driven architecture with DDD (outbox): <https://sevalla.com/blog/event-driven-architecture-ddd>
+- The T-Shaped Dev — Domain events production failures: <https://thetshaped.dev/p/domain-events-production-failures-nodejs-typescript>
 
 **Redis cache-aside:**
 
-- Redis docs — cache-aside pattern: https://redis.io/tutorials/howtos/solutions/microservices/caching
-- Guepard — cache-aside can reintroduce stale data: https://guepard.run/blog/redis-cache-aside-can-reintroduce-stale-data
-- Upstash — Redis caching patterns 2026: https://upstash.com/blog/redis-caching-patterns-2026
-- DigitalApplied — Redis caching strategies: https://www.digitalapplied.com/blog/redis-caching-strategies-nextjs-production
+- Redis docs — cache-aside pattern: <https://redis.io/tutorials/howtos/solutions/microservices/caching>
+- Guepard — cache-aside can reintroduce stale data: <https://guepard.run/blog/redis-cache-aside-can-reintroduce-stale-data>
+- Upstash — Redis caching patterns 2026: <https://upstash.com/blog/redis-caching-patterns-2026>
+- DigitalApplied — Redis caching strategies: <https://www.digitalapplied.com/blog/redis-caching-strategies-nextjs-production>
 
 **OpenTelemetry:**
 
-- OneUptime — Trace Prisma with OpenTelemetry: https://oneuptime.com/blog/post/2026-02-06-trace-prisma-client-database-calls-opentelemetry/view
-- Prisma tracing tutorial: https://www.prisma.io/blog/tracing-tutorial-prisma-pmkddgq1lm2
+- OneUptime — Trace Prisma with OpenTelemetry: <https://oneuptime.com/blog/post/2026-02-06-trace-prisma-client-database-calls-opentelemetry/view>
+- Prisma tracing tutorial: <https://www.prisma.io/blog/tracing-tutorial-prisma-pmkddgq1lm2>
 
 **Prisma Client Extensions:**
 
-- Prisma docs v7 — client extensions: https://www.prisma.io/docs/orm/v7/prisma-client/client-extensions
-- Prisma blog — client extensions preview: https://www.prisma.io/blog/client-extensions-preview-8t3w27xkrxxn
-- ZenStack — use cases and pitfalls: https://zenstack.dev/blog/prisma-client-extensions
-- Prisma v6→v7 migration guide (middleware removal): https://tomodahinata.com/en/blog/prisma-orm-v6-to-v7-migration-guide
-- Prisma ORM manifesto 2026 (extension-based): https://www.prisma.io/blog/prisma-orm-manifesto-2026
+- Prisma docs v7 — client extensions: <https://www.prisma.io/docs/orm/v7/prisma-client/client-extensions>
+- Prisma blog — client extensions preview: <https://www.prisma.io/blog/client-extensions-preview-8t3w27xkrxxn>
+- ZenStack — use cases and pitfalls: <https://zenstack.dev/blog/prisma-client-extensions>
+- Prisma v6→v7 migration guide (middleware removal): <https://tomodahinata.com/en/blog/prisma-orm-v6-to-v7-migration-guide>
+- Prisma ORM manifesto 2026 (extension-based): <https://www.prisma.io/blog/prisma-orm-manifesto-2026>
 
 **tRPC vs REST (decisión de no adoptar):**
 
-- Encore — tRPC in 2026: https://encore.dev/articles/trpc
-- APIScout — tRPC vs GraphQL vs REST 2026: https://apiscout.dev/guides/trpc-vs-graphql-vs-rest-2026
-- tRPC monorepo discussion #6980: https://github.com/trpc/trpc/discussions/6980
+- Encore — tRPC in 2026: <https://encore.dev/articles/trpc>
+- APIScout — tRPC vs GraphQL vs REST 2026: <https://apiscout.dev/guides/trpc-vs-graphql-vs-rest-2026>
+- tRPC monorepo discussion #6980: <https://github.com/trpc/trpc/discussions/6980>
 
 **Monorepo tooling:**
 
-- Nx vs Turborepo: https://nx.dev/docs/kb/nx-vs-turborepo
-- Feature-Sliced Design — monorepo 2025: https://feature-sliced.design/blog/frontend-monorepo-explained
-- Turborepo vs Nx migration (Medium): https://navanathjadhav.medium.com/turborepo-vs-nx-i-migrated-a-monorepo-twice-to-compare-38e95e434273
-- Prisma Turborepo guide: https://www.prisma.io/docs/guides/deployment/turborepo
-- monorepo.tools — TypeScript: https://monorepo.tools/typescript
-- Nx — managing TS packages in monorepos: https://nx.dev/blog/managing-ts-packages-in-monorepos
+- Nx vs Turborepo: <https://nx.dev/docs/kb/nx-vs-turborepo>
+- Feature-Sliced Design — monorepo 2025: <https://feature-sliced.design/blog/frontend-monorepo-explained>
+- Turborepo vs Nx migration (Medium): <https://navanathjadhav.medium.com/turborepo-vs-nx-i-migrated-a-monorepo-twice-to-compare-38e95e434273>
+- Prisma Turborepo guide: <https://www.prisma.io/docs/guides/deployment/turborepo>
+- monorepo.tools — TypeScript: <https://monorepo.tools/typescript>
+- Nx — managing TS packages in monorepos: <https://nx.dev/blog/managing-ts-packages-in-monorepos>
 
 **Feature Flags:**
 
-- Flagsmith vs Unleash (DEV): https://dev.to/cosmicflood/flagsmith-vs-unleash-which-open-source-feature-flag-tool-wins-7ea
-- Flagsmith — Node.js feature flags: https://www.flagsmith.com/blog/nodejs-feature-flags
-- Unleash React docs: https://docs.getunleash.io/guides/feature-flag-examples-react
-- Martin Fowler — Feature Toggles: https://martinfowler.com/articles/feature-toggles.html
+- Flagsmith vs Unleash (DEV): <https://dev.to/cosmicflood/flagsmith-vs-unleash-which-open-source-feature-flag-tool-wins-7ea>
+- Flagsmith — Node.js feature flags: <https://www.flagsmith.com/blog/nodejs-feature-flags>
+- Unleash React docs: <https://docs.getunleash.io/guides/feature-flag-examples-react>
+- Martin Fowler — Feature Toggles: <https://martinfowler.com/articles/feature-toggles.html>
 
 **Hexagonal Architecture:**
 
-- parraletz — express-hexagonal-architecture: https://github.com/parraletz/express-hexagonal-architecture
-- Matthew Wong — Hexagonal architecture TS: https://www.matthewswong.com/en/blog/hexagonal-architecture-ports-and-adapters
-- Create Express Auth — clean architecture boilerplate: https://dev.to/francemazzi/create-express-auth-a-clean-architecture-boilerplate-for-modern-apis-l04
+- parraletz — express-hexagonal-architecture: <https://github.com/parraletz/express-hexagonal-architecture>
+- Matthew Wong — Hexagonal architecture TS: <https://www.matthewswong.com/en/blog/hexagonal-architecture-ports-and-adapters>
+- Create Express Auth — clean architecture boilerplate: <https://dev.to/francemazzi/create-express-auth-a-clean-architecture-boilerplate-for-modern-apis-l04>
 
 **Clean Architecture anti-patterns:**
 
-- Milan Jovanovic — Clean Architecture anti-patterns: https://milanjovanovic.tech/blog/clean-architecture-anti-patterns
-- gusilveiramp — node-clean-architecture-api: https://github.com/gusilveiramp/node-clean-architecture-api
+- Milan Jovanovic — Clean Architecture anti-patterns: <https://milanjovanovic.tech/blog/clean-architecture-anti-patterns>
+- gusilveiramp — node-clean-architecture-api: <https://github.com/gusilveiramp/node-clean-architecture-api>
 
 **Fuentes autoritativas:**
 
-- Martin Fowler — PoEAA catalog: https://martinfowler.com/eaaCatalog/
-- Martin Fowler — Strangler Fig: https://martinfowler.com/bliki/StranglerFigApplication.html
-- Martin Fowler — CQRS: https://martinfowler.com/bliki/CQRS.html
-- Clean Architecture (Uncle Bob): https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
-- MADR 4.0.0: https://adr.github.io/madr/
-- 12-Factor App: https://12factor.net/
-- OWASP Top 10: https://owasp.org/Top10/
-- OpenTelemetry: https://opentelemetry.io/
+- Martin Fowler — PoEAA catalog: <https://martinfowler.com/eaaCatalog/>
+- Martin Fowler — Strangler Fig: <https://martinfowler.com/bliki/StranglerFigApplication.html>
+- Martin Fowler — CQRS: <https://martinfowler.com/bliki/CQRS.html>
+- Clean Architecture (Uncle Bob): <https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html>
+- MADR 4.0.0: <https://adr.github.io/madr/>
+- 12-Factor App: <https://12factor.net/>
+- OWASP Top 10: <https://owasp.org/Top10/>
+- OpenTelemetry: <https://opentelemetry.io/>
 
 ### 11.9 Referencias internas
 
-- `docs/architecture/professional-enterprise-patterns.md` §1-10 — guía enterprise original (seguridad, CI/CD, observabilidad, testing).
+- `docs/architecture/professional-enterprise-patterns.md` §1-10 — guía enterprise original (seguridad, CI/CD,
+  observabilidad, testing).
 - `docs/architecture/architectural-approach.md` — decisiones RTK Query, data co-location.
 - `docs/architecture/rbac-system.md` — modelo RBAC y gaps client-side.
 - `docs/application-context.md` — scope de producto, módulos, bugs conocidos.
@@ -682,24 +745,24 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 
 ### Estándares y frameworks
 
-- **OWASP Top 10 (2021)** — https://owasp.org/Top10/
-- **OWASP SAMM** — https://owaspsamm.org/
-- **12-Factor App** — https://12factor.net/
+- **OWASP Top 10 (2021)** — <https://owasp.org/Top10/>
+- **OWASP SAMM** — <https://owaspsamm.org/>
+- **12-Factor App** — <https://12factor.net/>
 - **Clean Architecture** (Robert C. Martin, 2017)
 - **Domain-Driven Design** (Eric Evans, 2003)
 - **SOLID Principles** (Robert C. Martin, 2000)
 - **Clean Code** (Robert C. Martin, 2008)
-- **WCAG 2.1** — https://www.w3.org/TR/WCAG21/
-- **OpenTelemetry** — https://opentelemetry.io/
-- **SLSA** — https://slsa.dev/
+- **WCAG 2.1** — <https://www.w3.org/TR/WCAG21/>
+- **OpenTelemetry** — <https://opentelemetry.io/>
+- **SLSA** — <https://slsa.dev/>
 - **CycloneDX / SPDX** — SBOM standards
 - **OpenChain** — license compliance
-- **Google SRE Book** — https://sre.google/sre-book/
-- **Keep a Changelog** — https://keepachangelog.com/
+- **Google SRE Book** — <https://sre.google/sre-book/>
+- **Keep a Changelog** — <https://keepachangelog.com/>
 
 ### Documentación interna de referencia
 
-- `docs/APPLICATION-CONTEXT.md` — contexto de aplicación y bugs conocidos
+- `docs/application-context.md` — contexto de aplicación y bugs conocidos
 - `docs/architecture/architectural-approach.md` — decisiones RTK Query
 - `docs/architecture/rbac-system.md` — RBAC
 - `docs/security/security-enterprise-guide.md` — seguridad enterprise
@@ -719,4 +782,6 @@ El proyecto ya tiene una guía enterprise de seguridad (`docs/security/security-
 
 ### Notas de pragmatismo
 
-No todo aplica a un proyecto de este tamaño. Las prioridades P3 son "nice-to-have" y deben justificarse caso por caso con el framework de decisión de `docs/architecture/architectural-approach.md §5`. Evitar sobrediseño: empezar simple, añadir complejidad solo cuando se mida un problema real.
+No todo aplica a un proyecto de este tamaño. Las prioridades P3 son "nice-to-have" y deben justificarse caso por caso
+con el framework de decisión de `docs/architecture/architectural-approach.md §5`. Evitar sobrediseño: empezar simple,
+añadir complejidad solo cuando se mida un problema real.

@@ -8,18 +8,21 @@
 
 ## Por qué existe este doc
 
-El server Express aborta el proceso Node **antes de escuchar en el puerto 3000** si faltan env vars exigidas por módulos que se cargan en el bootstrap (import top-level). El síntoma en CI es:
+El server Express aborta el proceso Node **antes de escuchar en el puerto 3000** si faltan env vars exigidas por módulos
+que se cargan en el bootstrap (import top-level). El síntoma en CI es:
 
-```
+```text
 ⏳ Waiting for server... (1/30) [HTTP 000]
 ...
 ❌ Server health check failed after 60s
 Error: Process completed with exit code 7.
 ```
 
-`curl` exit code 7 = **connection refused** (ningún proceso escucha en el puerto). No es un timeout de health check — el proceso nunca llegó a `httpServer.listen(3000)`.
+`curl` exit code 7 = **connection refused** (ningún proceso escucha en el puerto). No es un timeout de health check — el
+proceso nunca llegó a `httpServer.listen(3000)`.
 
-Root cause: `apps/server/src/middleware/encription-prisma-middleware.js` líneas 4-17, importado por `db.js` → `app.js` → `bin/index.js`:
+Root cause: `apps/server/src/middleware/encription-prisma-middleware.js` líneas 4-17, importado por `db.js` → `app.js` →
+`bin/index.js`:
 
 ```js
 const ALGORITHM = dotenv('ALGORITHM'); // línea 4
@@ -34,7 +37,9 @@ if (ENCRYPTION_KEY.length !== 32) {
 }
 ```
 
-Cada workflow o stack que arranque el contenedor del server debe inyectar estas env vars ANTES del `docker run` / task definition. Las tareas de SDD activas ya lo reflejan tras la remediación del 2026-08-10 (change `cd-aws-deploy-pipeline`, task 0.5).
+Cada workflow o stack que arranque el contenedor del server debe inyectar estas env vars ANTES del `docker run` / task
+definition. Las tareas de SDD activas ya lo reflejan tras la remediación del 2026-08-10 (change
+`cd-aws-deploy-pipeline`, task 0.5).
 
 ---
 
@@ -50,9 +55,15 @@ Cada workflow o stack que arranque el contenedor del server debe inyectar estas 
 | **Staging**                       | `deploy.yml` job `deploy-staging`         | Push a `main` (si `vars.AWS_ROLE_ARN`) + ECR push OK    | **AWS ECS Fargate real** (`project-one-staging`) — gated por `environment: staging`            | Sí                       | auto-deploy; health check + smoke post-deploy                                                                                                                      |
 | **Production**                    | `deploy.yml` job `deploy-production`      | Tras staging OK + **approval manual** (protection rule) | **AWS ECS Fargate real** (`project-one-prod`) — `environment: production`                      | Sí                       | **approval humano** + health check 5 min + smoke remoto                                                                                                            |
 
-**¿Qué es `preview.yml`?** (para no técnicos): cuando abres un PR contra `main`, GitHub levanta un "mini-proyecto" temporal: arranca el servidor backend real (build de Docker), una base de datos PostgreSQL efímera, un emulador de AWS (Floci, para probar Secrets Manager sin credenciales reales), y ejecuta smoke tests. En paralelo, Vercel despliega una URL temporal del frontend. Al final, `preview.yml` **publica un comentario en el PR** con: ✅/❌ validación del backend + URL del preview del frontend. Todo muere cuando cierras el PR — no es un entorno persistente.
+**¿Qué es `preview.yml`?** (para no técnicos): cuando abres un PR contra `main`, GitHub levanta un "mini-proyecto"
+temporal: arranca el servidor backend real (build de Docker), una base de datos PostgreSQL efímera, un emulador de AWS
+(Floci, para probar Secrets Manager sin credenciales reales), y ejecuta smoke tests. En paralelo, Vercel despliega una
+URL temporal del frontend. Al final, `preview.yml` **publica un comentario en el PR** con: ✅/❌ validación del backend +
+URL del preview del frontend. Todo muere cuando cierras el PR — no es un entorno persistente.
 
-**Relación entre los dos flujos emulados**: `preview.yml` (por PR, feedback temprano) y `deploy.yml:docker-build` (post-merge, gate del CD) hacen **la misma validación emulada** en dos momentos del ciclo. El researcher 2026-08-10 sugirió extraer un reusable workflow para evitar drift (ver `docs/CONTEXT-CICD.md` §17).
+**Relación entre los dos flujos emulados**: `preview.yml` (por PR, feedback temprano) y `deploy.yml:docker-build`
+(post-merge, gate del CD) hacen **la misma validación emulada** en dos momentos del ciclo. El researcher 2026-08-10
+sugirió extraer un reusable workflow para evitar drift (ver `docs/CONTEXT-CICD.md` §17).
 
 ---
 
@@ -84,7 +95,8 @@ Categorías:
 | `SECRETCOOKIEKEY`                                   | 🟡 Condicional                                                                                            | cookie signing implícito                                                                                                      | sin default                                                                                                  | Cookies no firmadas                                                                                                                                                                                                                |
 | `DEFAULT_QUERY_LIMIT` / `MAX_QUERY_LIMIT`           | 🟢 Default                                                                                                | `utils/pagination/pagination.js:10,15`                                                                                        | `20` / `100`                                                                                                 | Usa defaults                                                                                                                                                                                                                       |
 
-**Nota**: `dotenv.js` (`apps/server/src/config/dotenv.js`) carga `.env.{NODE_ENV}` y luego `.env` como fallback. En CI/containers no hay `.env` — todo debe venir via env vars reales.
+**Nota**: `dotenv.js` (`apps/server/src/config/dotenv.js`) carga `.env.{NODE_ENV}` y luego `.env` como fallback. En
+CI/containers no hay `.env` — todo debe venir via env vars reales.
 
 ---
 
@@ -92,7 +104,9 @@ Categorías:
 
 ### `preview.yml` (PR validation, efímero)
 
-Levanta el contenedor del server para validar el Dockerfile + migraciones + smoke contra Floci (Secrets Manager emulado). **Necesita las 🔴 + las 🟡 que el smoke route toque** (`/_smoke/secrets` usa `secretsClient`, necesita `AWS_*`).
+Levanta el contenedor del server para validar el Dockerfile + migraciones + smoke contra Floci (Secrets Manager
+emulado). **Necesita las 🔴 + las 🟡 que el smoke route toque** (`/_smoke/secrets` usa `secretsClient`, necesita
+`AWS_*`).
 
 **Env vars que ya pasa** (`preview.yml`):
 
@@ -107,10 +121,15 @@ Levanta el contenedor del server para validar el Dockerfile + migraciones + smok
 
 **Pasa desde 2026-10-22** (fix B1 del review de `server-restore-helmet-middleware`): además de las 8 de arriba,
 
-- `NODE_ENV=development` — exigida en module scope por `helmet.config.ts` (requireEnv). **No** se usa `production` en este stack emulado: la dummy `AES_GCM_KEY` solo es válida fuera de producción (guard de `encription-prisma-middleware.js`); la imagen defaulta a `production` (Dockerfile) y este `docker run` lo sobreescribe.
-- `FRONTEND_URL=http://localhost:5173` — también requerida por `helmet.config.ts`; placeholder explícito (en CI no hay navegador, la CSP solo exige un origin sintácticamente válido).
+- `NODE_ENV=development` — exigida en module scope por `helmet.config.ts` (requireEnv). **No** se usa `production` en
+  este stack emulado: la dummy `AES_GCM_KEY` solo es válida fuera de producción (guard de
+  `encription-prisma-middleware.js`); la imagen defaulta a `production` (Dockerfile) y este `docker run` lo
+  sobreescribe.
+- `FRONTEND_URL=http://localhost:5173` — también requerida por `helmet.config.ts`; placeholder explícito (en CI no hay
+  navegador, la CSP solo exige un origin sintácticamente válido).
 
-**Sigue sin pasar** (no las necesita para el smoke que corre): `SECRETKEY`, `REFRESHSECRETKEY`, `ORIGIN_CORS`, `CLOUD_*`, `SECRETCOOKIEKEY`, `BCRYPT_SALT`.
+**Sigue sin pasar** (no las necesita para el smoke que corre): `SECRETKEY`, `REFRESHSECRETKEY`, `ORIGIN_CORS`,
+`CLOUD_*`, `SECRETCOOKIEKEY`, `BCRYPT_SALT`.
 
 ### `deploy.yml` job `docker-build` (post-merge, validación emulada)
 
@@ -120,11 +139,13 @@ Idéntico a `preview.yml` pero con:
 - Tags de imagen `project-one-server:${GITHUB_SHA}` + `:latest`
 - `AES_GCM_KEY` dummy inline (mismo valor que `preview.yml`)
 - `ALGORITHM=aes-256-gcm` inline
-- `NODE_ENV=development` + `FRONTEND_URL=http://localhost:5173` (mismo porqué que `preview.yml`: ambas requeridas en module scope por `helmet.config.ts`; la dummy key es incompatible con `production`)
+- `NODE_ENV=development` + `FRONTEND_URL=http://localhost:5173` (mismo porqué que `preview.yml`: ambas requeridas en
+  module scope por `helmet.config.ts`; la dummy key es incompatible con `production`)
 
 ### `deploy.yml` jobs `deploy-staging` / `deploy-production` (ECS Fargate real)
 
-Aquí **NO** se puede usar el dummy key: el server en staging/producción **sí** cifra y descifra datos reales (Payroll, Employees, User.email). El trato correcto:
+Aquí **NO** se puede usar el dummy key: el server en staging/producción **sí** cifra y descifra datos reales (Payroll,
+Employees, User.email). El trato correcto:
 
 | Env var                                      | Cómo se pasa al task definition                     | 渠道                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -137,7 +158,10 @@ Aquí **NO** se puede usar el dummy key: el server en staging/producción **sí*
 | `NODE_ENV`, `PORT`                           | `environment` (`staging`/`production`, `3000`)      | constantes                                                                                                                                                                                                                                                                                                                                                        |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | **no se pasan**                                     | ECS usa task role IAM (OIDC, ver design `cd-aws-deploy-pipeline` D4)                                                                                                                                                                                                                                                                                              |
 
-**Env vars runtime restantes a provisionar** (tasks 6.4/8.2 del change `cd-aws-deploy-pipeline` — paridad con los reads del código): `ORIGIN_CORS`, `ORIGIN_CORS_TEST`, `FRONTEND_URL`, `BCRYPT_SALT`, `CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET`, `SECRETCOOKIEKEY` — via Secrets Manager ARN (`STAGING_*` / `PROD_*`). Sin ellas el server arranca pero CORS, CSP, bcrypt y Cloudinary fallan en runtime.
+**Env vars runtime restantes a provisionar** (tasks 6.4/8.2 del change `cd-aws-deploy-pipeline` — paridad con los reads
+del código): `ORIGIN_CORS`, `ORIGIN_CORS_TEST`, `FRONTEND_URL`, `BCRYPT_SALT`, `CLOUD_NAME`, `CLOUD_API_KEY`,
+`CLOUD_API_SECRET`, `SECRETCOOKIEKEY` — via Secrets Manager ARN (`STAGING_*` / `PROD_*`). Sin ellas el server arranca
+pero CORS, CSP, bcrypt y Cloudinary fallan en runtime.
 
 ---
 
@@ -152,14 +176,20 @@ Aquí **NO** se puede usar el dummy key: el server en staging/producción **sí*
 **Principios**:
 
 1. **Cero secretos reales en YAML** — `gitleaks` los detecta y bloquea el PR.
-2. **GitHub Secrets son accesibles solo via `secrets.*` context** — no pueden usarse en `if:` de job (usar `vars.*` para gates, ej. `vars.AWS_ROLE_ARN`).
+2. **GitHub Secrets son accesibles solo via `secrets.*` context** — no pueden usarse en `if:` de job (usar `vars.*` para
+   gates, ej. `vars.AWS_ROLE_ARN`).
 3. **Separar environments** — `staging.AES_GCM_KEY` ≠ `production.AES_GCM_KEY` (si una se filtra, la otra sigue segura).
-4. **Dummy keys solo en CI** — nunca llegan a producción; el dummy key de CI (`AAAA…=`) **no desencripta datos reales** porque en preview/staging-CD no hay datos reales que descifrar (solo migraciones + smoke). **Guard de defensa (2026-08-10)**: `encription-prisma-middleware.js` lanza un error claro si detecta la dummy key con `NODE_ENV=production` — previene el copy-paste accidental a un entorno real.
-5. **Constantes públicas** como `ALGORITHM=aes-256-gcm` o `NODE_ENV=production` van inline — gastar un secret es overhead sin beneficio de seguridad.
+4. **Dummy keys solo en CI** — nunca llegan a producción; el dummy key de CI (`AAAA…=`) **no desencripta datos reales**
+   porque en preview/staging-CD no hay datos reales que descifrar (solo migraciones + smoke). **Guard de defensa
+   (2026-08-10)**: `encription-prisma-middleware.js` lanza un error claro si detecta la dummy key con
+   `NODE_ENV=production` — previene el copy-paste accidental a un entorno real.
+5. **Constantes públicas** como `ALGORITHM=aes-256-gcm` o `NODE_ENV=production` van inline — gastar un secret es
+   overhead sin beneficio de seguridad.
 
 Referencias:
 
-- Decisión original: design `cd-aws-deploy-pipeline` D8 ("Secrets de la app en staging/prod: GitHub env secrets primero, Secrets Manager en fase 2").
+- Decisión original: design `cd-aws-deploy-pipeline` D8 ("Secrets de la app en staging/prod: GitHub env secrets primero,
+  Secrets Manager en fase 2").
 - Migración a Secrets Manager requiere wiring de código: task 7.4 (`src/config/aws/secrets.js` hoy es código muerto).
 
 ---
@@ -167,17 +197,24 @@ Referencias:
 ## Bug histórico referenciado
 
 - **Symptom**: `preview.yml` fallaba en el step "Wait for server health" con `curl exit code 7` tras 60s de retries.
-- **Root cause**: el workflow no pasaba `AES_GCM_KEY` ni `ALGORITHM` al `docker run`. Cambio archivado `ci-preview-environments` (2026-08-08) omitió estas env vars en sus artefactos; sus tasks 5.2/5.3 (verificación en CI real) estaban `[~]` deferred non-blocking, por eso no se detectó en `/opsx-verify`.
-- **Fix aplicado** (2026-08-10): añadir dummy `AES_GCM_KEY` + `ALGORITHM=aes-256-gcm` inline en `preview.yml`, `deploy.yml:docker-build`, `apps/server/docker-compose.preview.yml`; editar specs de `cd-aws-deploy-pipeline` para documentar el Requirement en staging/production via Secrets Manager ARN.
+- **Root cause**: el workflow no pasaba `AES_GCM_KEY` ni `ALGORITHM` al `docker run`. Cambio archivado
+  `ci-preview-environments` (2026-08-08) omitió estas env vars en sus artefactos; sus tasks 5.2/5.3 (verificación en CI
+  real) estaban `[~]` deferred non-blocking, por eso no se detectó en `/opsx-verify`.
+- **Fix aplicado** (2026-08-10): añadir dummy `AES_GCM_KEY` + `ALGORITHM=aes-256-gcm` inline en `preview.yml`,
+  `deploy.yml:docker-build`, `apps/server/docker-compose.preview.yml`; editar specs de `cd-aws-deploy-pipeline` para
+  documentar el Requirement en staging/production via Secrets Manager ARN.
 - **Memoria**: obs #528 (bugfix, topic `bugfix/preview-workflow-aes-gcm-key`).
 
 ---
 
 ## Mantenimiento
 
-Cualquier nueva env var que se lea **en módulos importados por `db.js` o `app.js`** (cadena top-level) es automáticamente una 🔴 Crítica. Cualquier throw top-level en un middleware importado por la cadena del bootstrap es una trampa latente — documentar aquí y proteger con tests.
+Cualquier nueva env var que se lea **en módulos importados por `db.js` o `app.js`** (cadena top-level) es
+automáticamente una 🔴 Crítica. Cualquier throw top-level en un middleware importado por la cadena del bootstrap es una
+trampa latente — documentar aquí y proteger con tests.
 
-**Recomendación de robustez (no aplicada aún)**: refactorizar `encription-prisma-middleware.js` para que el error sea más claro:
+**Recomendación de robustez (no aplicada aún)**: refactorizar `encription-prisma-middleware.js` para que el error sea
+más claro:
 
 ```js
 // Sugerencia: mensaje orientado a "qué env var falta", no debug críptico

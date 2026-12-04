@@ -86,7 +86,8 @@ The script interprets the scan result through a fixed contract (RF-FAIL-01):
   switch turned a slow-but-working scan into `tool-broken` → fail-open, i.e. the local gate blocked
   nothing on Windows. **Re-measured on this repo (2026-10-20)**: Windows + Docker Desktop, image
   already cached, 385 files / 81 rules → **135 s** on a clean clone, **149 s** in a linked
-  worktree and **207 s** in a worktree while another process loaded the machine; the same diff on `ubuntu-latest` took **22.7 s**. The earlier 42-45 s / 68 s figures
+  worktree and **207 s** in a worktree while another process loaded the machine; the same diff on `ubuntu-latest` took
+  **22.7 s**. The earlier 42-45 s / 68 s figures
   described a much smaller tree and no longer hold. Note that `--baseline-commit` scans the **whole
   tree at both revisions**, so the cost tracks the repo size, not the diff size.
 - **Linked worktrees**: the git dir of a linked worktree lives outside the tree, so the plain
@@ -463,13 +464,16 @@ custom rule that covers the same weakness class (`CUSTOM`).
 **Sin cobertura alguna (3):**
 
 - `javascript.browser.security.dom-based-xss.dom-based-xss` — sin ninguna cobertura en packs ni en reglas custom
-- `javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell` — sin ninguna cobertura en packs ni en reglas custom
+- `javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell` — sin ninguna cobertura en packs ni en
+  reglas custom
 - `javascript.lang.security.audit.spawn-shell-true.spawn-shell-true` — sin ninguna cobertura en packs ni en reglas custom
 
 **Cobertura parcial (2):**
 
-- `javascript.browser.security.insecure-document-method.insecure-document-method` — cobertura parcial: `xss-dom-intermediate` (ERROR) cubre el sink principal, no todas sus variantes
-- `javascript.browser.security.insecure-innerhtml.insecure-innerhtml` — cobertura parcial: `xss-dom-intermediate` (ERROR) cubre el sink principal, no todas sus variantes
+- `javascript.browser.security.insecure-document-method.insecure-document-method` — cobertura parcial:
+  `xss-dom-intermediate` (ERROR) cubre el sink principal, no todas sus variantes
+- `javascript.browser.security.insecure-innerhtml.insecure-innerhtml` — cobertura parcial: `xss-dom-intermediate`
+  (ERROR) cubre el sink principal, no todas sus variantes
 
 ### Disposition of the critical gaps
 

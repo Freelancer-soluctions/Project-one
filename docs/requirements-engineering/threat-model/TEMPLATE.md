@@ -4,11 +4,16 @@
 > **Artefacto:** Threat model (modelado de amenazas)
 > **Nivel de adopción:** Condicional (Nivel 2 — Equipo maduro; Core en Nivel 3 — Enterprise regulado)
 >
-> **¿Qué es?** Artefacto que identifica amenazas sobre el flujo/funcionalidad, las vincula a controles y a tests, y se revisa en Diseño técnico. Usa STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) como taxonomía. Se crea en Especificación (semilla) y se refina en Diseño (controles concretos).
+> **¿Qué es?** Artefacto que identifica amenazas sobre el flujo/funcionalidad, las vincula a controles y a tests, y se
+> revisa en Diseño técnico. Usa STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service,
+> Elevation of Privilege) como taxonomía. Se crea en Especificación (semilla) y se refina en Diseño (controles
+> concretos).
 >
-> **No confundir con:** security audit (OWASP Top 10 — revisión de código), penetration test (prueba dinámica), SAST/SCA (herramientas de CI). El threat model es un artefacto de diseño que precede al código.
+> **No confundir con:** security audit (OWASP Top 10 — revisión de código), penetration test (prueba dinámica), SAST/SCA
+> (herramientas de CI). El threat model es un artefacto de diseño que precede al código.
 >
-> **Fuentes:** OWASP Cheat Sheet Series — Threat Modeling [1], Threat Modeling Manifesto [2], Adam Shostack — _Threat Modeling: Designing for Security_ (Wiley) [3], Microsoft STRIDE [4], OWASP Top 10 [5], NIST SP 800-154 [6].
+> **Fuentes:** OWASP Cheat Sheet Series — Threat Modeling [1], Threat Modeling Manifesto [2], Adam Shostack — _Threat
+> Modeling: Designing for Security_ (Wiley) [3], Microsoft STRIDE [4], OWASP Top 10 [5], NIST SP 800-154 [6].
 >
 > ---
 >
@@ -16,7 +21,8 @@
 >
 > 1. Copia y renombra: `threat-model-<feature-slug>.md`.
 > 2. Completa la sección 1 (alcance y diagrama) antes de escribir amenazas.
-> 3. Usa STRIDE por elemento del diagrama (DFD: procesos, almacenes de datos, flujos de datos, entidades externas, límites de confianza).
+> 3. Usa STRIDE por elemento del diagrama (DFD: procesos, almacenes de datos, flujos de datos, entidades externas,
+>    límites de confianza).
 > 4. Cada amenaza debe vincularse a un control y a un test (o justificar N/A).
 > 5. Persiste en `/docs/threat-models/` o en el change OpenSpec (`design.md` → sección threat model).
 > 6. Revisa en Etapa 5 (Diseño técnico) con controles concretos y mitigaciones específicas.
@@ -37,11 +43,12 @@
 
 ### 1.2 Diagrama de flujo de datos (DFD)
 
-```
+```text
 [Entidad externa] --(flujo de datos)--> [Proceso] --(flujo)--> [Almacén de datos]
 ```
 
-> Usar DFD (Data Flow Diagram) con elementos: procesos (círculos), almacenes de datos (rectángulos paralelos), flujos de datos (flechas), entidades externas (rectángulos), límites de confianza (líneas discontinuas).
+> Usar DFD (Data Flow Diagram) con elementos: procesos (círculos), almacenes de datos (rectángulos paralelos), flujos de
+> datos (flechas), entidades externas (rectángulos), límites de confianza (líneas discontinuas).
 
 ### 1.3 Límites de confianza (trust boundaries)
 
@@ -121,7 +128,8 @@ Para cada elemento del DFD, evaluar las 6 categorías STRIDE:
 
 ## 5. Revisión en Diseño técnico (Etapa 5)
 
-- [ ] Controles verificados contra el diseño concreto (validación de rol, parametrización de queries, rate limiting, audit log inmutable)
+- [ ] Controles verificados contra el diseño concreto (validación de rol, parametrización de queries, rate limiting,
+      audit log inmutable)
 - [ ] Mitigaciones específicas añadidas
 - [ ] C4 diagramas revisados con los límites de confianza
 - [ ] Diseño de API revisado (autorización, IDOR, inyección)
@@ -143,14 +151,14 @@ Para cada elemento del DFD, evaluar las 6 categorías STRIDE:
 
 ## Referencias
 
-- [1] OWASP Cheat Sheet Series — Threat Modeling: https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html
-- [2] Threat Modeling Manifesto: https://www.threatmodelingmanifesto.org/
+- [1] OWASP Cheat Sheet Series — Threat Modeling: <https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html>
+- [2] Threat Modeling Manifesto: <https://www.threatmodelingmanifesto.org/>
 - [3] Adam Shostack — _Threat Modeling: Designing for Security_ (Wiley, 2014)
-- [4] Microsoft — STRIDE (The STRIDE Threat Model): https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats
-- [5] OWASP Top 10: https://owasp.org/Top10/
-- [6] NIST SP 800-154 — Guide to Data-Centric System Threat Modeling: https://csrc.nist.gov/publications/detail/sp/800-154/draft
-- [7] IEEE/ISO/IEC 29148:2018: https://standards.ieee.org/ieee/29148/6937/
-- [8] SWEBOK v4: https://www.computer.org/education/bodies-of-knowledge/software-engineering
+- [4] Microsoft — STRIDE (The STRIDE Threat Model): <https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats>
+- [5] OWASP Top 10: <https://owasp.org/Top10/>
+- [6] NIST SP 800-154 — Guide to Data-Centric System Threat Modeling: <https://csrc.nist.gov/publications/detail/sp/800-154/draft>
+- [7] IEEE/ISO/IEC 29148:2018: <https://standards.ieee.org/ieee/29148/6937/>
+- [8] SWEBOK v4: <https://www.computer.org/education/bodies-of-knowledge/software-engineering>
 
 ---
 

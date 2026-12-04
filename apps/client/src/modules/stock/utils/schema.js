@@ -55,6 +55,7 @@ export const StockSchema = z
       .refine((date) => !date || !isNaN(date.getTime()), {
         error: getZodErrorMessage('zod.stock.expirationDate.invalid'),
       }),
+    unitCost: z.coerce.number().min(0).optional().nullable(),
     productId: z
       .string()
       .min(1, { error: getZodErrorMessage('zod.stock.productId.empty') })

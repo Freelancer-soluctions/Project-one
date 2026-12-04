@@ -2,9 +2,12 @@
 
 > **Progressive, Floci-based learning path to unlock each real-AWS phase of the CD pipeline**
 >
-> This document maps each AWS service (ECR → ECS → RDS → OIDC) to a hands-on emulated practice with Floci and a verifiable checkpoint. Complete each milestone to unlock the corresponding Phase 2 task in `openspec/changes/cd-aws-deploy-pipeline/tasks.md`.
+> This document maps each AWS service (ECR → ECS → RDS → OIDC) to a hands-on emulated practice with Floci and a
+> verifiable checkpoint. Complete each milestone to unlock the corresponding Phase 2 task in
+> `openspec/changes/cd-aws-deploy-pipeline/tasks.md`.
 >
-> **Key principle**: All learning runs locally/CI with Floci — **zero AWS account, zero cloud cost** (design decision D1, spec `cd-aws-learning-path`).
+> **Key principle**: All learning runs locally/CI with Floci — **zero AWS account, zero cloud cost** (design decision
+> D1, spec `cd-aws-learning-path`).
 
 ---
 
@@ -19,17 +22,21 @@
 
 > **Cross-references**:
 >
-> - `docs/ci-cd/aws-learning-with-floci.md` — Progressive AWS learning levels 1–5 (sibling `ci-preview-environments`), including the dev-local Floci setup (host vs container, Secrets Manager path)
+> - `docs/ci-cd/aws-learning-with-floci.md` — Progressive AWS learning levels 1–5 (sibling `ci-preview-environments`),
+>   including the dev-local Floci setup (host vs container, Secrets Manager path)
 >
-> **Note**: The Floci tag used throughout this learning path is `floci/floci:1.5.31` (the actual published tag on Docker Hub), not `v1.5.11` which does not exist.
+> **Note**: The Floci tag used throughout this learning path is `floci/floci:1.5.31` (the actual published tag on Docker
+> Hub), not `v1.5.11` which does not exist.
 
 ---
 
 ## 📚 Pedagogical Sequence: Console-Guided → Terraform
 
-> **Design Decision D9**: Learn by touching services in the AWS Console first, then codify in Terraform. This document guides the **console-guided practice**; `docs/ci-cd/aws-deploy-architecture.md` provides the **Terraform reference** for reproducibility.
+> **Design Decision D9**: Learn by touching services in the AWS Console first, then codify in Terraform. This document
+> guides the **console-guided practice**; `docs/ci-cd/aws-deploy-architecture.md` provides the **Terraform reference**
+> for reproducibility.
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │  LEARNING PHASE (Floci, zero cost)                             │
 ├─────────────────────────────────────────────────────────────────┤
@@ -60,7 +67,8 @@
 
 ### Concept
 
-Private Docker registry for immutable SHA-tagged images. The CD pipeline pushes `project-one-server:${GITHUB_SHA}` and `latest`; rollback redeploys a previous SHA tag.
+Private Docker registry for immutable SHA-tagged images. The CD pipeline pushes `project-one-server:${GITHUB_SHA}` and
+`latest`; rollback redeploys a previous SHA tag.
 
 ### Floci Emulated Practice
 
@@ -124,7 +132,9 @@ aws --endpoint-url=http://localhost:4566 ecr describe-repositories \
 
 ### Concept
 
-Serverless container orchestration. Deployment = (1) `register-task-definition` with new SHA image (new revision), (2) `update-service --force-new-deployment` with circuit breaker. ALB provides stickiness + idle timeout ≥ 65s for Socket.IO.
+Serverless container orchestration. Deployment = (1) `register-task-definition` with new SHA image (new revision), (2)
+`update-service --force-new-deployment` with circuit breaker. ALB provides stickiness + idle timeout ≥ 65s for
+Socket.IO.
 
 ### Floci Emulated Practice
 
@@ -219,7 +229,8 @@ aws --endpoint-url=http://localhost:4566 ecs describe-services \
 
 ### Unlocks
 
-- **Tasks 6.2–6.5**: Provision real VPC, ALB (stickiness + idle timeout ≥ 65s), ECS staging cluster, GitHub `staging` environment secrets, real deploy
+- **Tasks 6.2–6.5**: Provision real VPC, ALB (stickiness + idle timeout ≥ 65s), ECS staging cluster, GitHub `staging`
+  environment secrets, real deploy
 
 ---
 
@@ -227,7 +238,8 @@ aws --endpoint-url=http://localhost:4566 ecs describe-services \
 
 ### Concept
 
-Managed PostgreSQL with automated backups, PITR, and security group isolation. Prisma migrations run as part of deploy (preferably via ECS one-off task to avoid runner IP whitelisting).
+Managed PostgreSQL with automated backups, PITR, and security group isolation. Prisma migrations run as part of deploy
+(preferably via ECS one-off task to avoid runner IP whitelisting).
 
 ### Floci Emulated Practice
 
@@ -300,7 +312,8 @@ SQL
 
 ### Unlocks
 
-- **Tasks 7.2–7.4**: Provision real RDS (staging: t3.micro, prod: Multi-AZ), `DATABASE_URL` as GitHub env secret → Secrets Manager, wire `loadSecrets()` in app bootstrap
+- **Tasks 7.2–7.4**: Provision real RDS (staging: t3.micro, prod: Multi-AZ), `DATABASE_URL` as GitHub env secret →
+  Secrets Manager, wire `loadSecrets()` in app bootstrap
 
 ---
 
@@ -308,7 +321,8 @@ SQL
 
 ### Concept
 
-Federate GitHub OIDC provider with IAM role. No long-lived access keys. Role trust policy restricted to `repo:<owner>/<repo>` + environment filter. Least-privilege policy for ECR + ECS.
+Federate GitHub OIDC provider with IAM role. No long-lived access keys. Role trust policy restricted to
+`repo:<owner>/<repo>` + environment filter. Least-privilege policy for ECR + ECS.
 
 ### Floci Emulated Practice
 
@@ -469,7 +483,8 @@ aws --endpoint-url=http://localhost:4566 iam list-attached-role-policies \
    - Staging: stop instance nights/weekends (`aws rds stop-db-instance`)
    - Prod: keep running (Multi-AZ required for HA), but use `db.t3.micro` + Serverless v2 min capacity
 
-3. **NAT Gateway**: Single NAT for staging (or use NAT Instance for dev), or VPC endpoints for ECR/S3/Secrets Manager to avoid NAT traffic
+3. **NAT Gateway**: Single NAT for staging (or use NAT Instance for dev), or VPC endpoints for ECR/S3/Secrets Manager to
+   avoid NAT traffic
 
 4. **Fargate Spot** (staging only): Up to 70% discount, acceptable for non-prod
 
@@ -477,9 +492,11 @@ aws --endpoint-url=http://localhost:4566 iam list-attached-role-policies \
 
 ### Zero-Cost Learning Guarantee
 
-> **Spec `cd-aws-learning-path` Requirement**: "All practice exercises run against Floci and local ephemeral services, so no cloud resources or costs are incurred during the learning phase."
+> **Spec `cd-aws-learning-path` Requirement**: "All practice exercises run against Floci and local ephemeral services,
+> so no cloud resources or costs are incurred during the learning phase."
 >
-> ✅ **This learning path is 100% executable without an AWS account.** All milestones use Floci emulator (`floci/floci:1.5.31`) and local PostgreSQL. No AWS credentials needed. No cloud resources created. Zero cost.
+> ✅ **This learning path is 100% executable without an AWS account.** All milestones use Floci emulator
+> (`floci/floci:1.5.31`) and local PostgreSQL. No AWS credentials needed. No cloud resources created. Zero cost.
 
 ---
 
@@ -487,7 +504,7 @@ aws --endpoint-url=http://localhost:4566 iam list-attached-role-policies \
 
 Copy this to your local notes and check off as you complete each milestone:
 
-```
+```text
 # AWS CD Learning Log — Project One
 
 ## Milestone 1: ECR

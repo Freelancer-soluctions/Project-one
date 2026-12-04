@@ -2,7 +2,9 @@
 
 ## 1. Propósito
 
-Este documento define las políticas de seguridad del proyecto con el objetivo de mitigar los riesgos identificados en el **OWASP Top 10 (2021/2024)**, con especial énfasis en **A02: Cryptographic Failures**, y extendiéndose a los controles necesarios desde **A03 en adelante**.
+Este documento define las políticas de seguridad del proyecto con el objetivo de mitigar los riesgos identificados en el
+**OWASP Top 10 (2021/2024)**, con especial énfasis en **A02: Cryptographic Failures**, y extendiéndose a los controles
+necesarios desde **A03 en adelante**.
 
 El contenido sirve como:
 
@@ -121,7 +123,8 @@ La configuración criptográfica se revisa periódicamente para verificar:
 - Uso de ORM / query builders para acceso a datos
 - Validación y sanitización de entradas
 
-Prevenir vulnerabilidades de inyección (SQL, NoSQL, ORM, Command Injection, Mass Assignment) asegurando que toda entrada proveniente del cliente sea validada explícitamente antes de ser procesada por la aplicación.
+Prevenir vulnerabilidades de inyección (SQL, NoSQL, ORM, Command Injection, Mass Assignment) asegurando que toda entrada
+proveniente del cliente sea validada explícitamente antes de ser procesada por la aplicación.
 
 Alcance
 
@@ -147,7 +150,7 @@ No se permite acceso directo a req.body, req.params o req.query desde la lógica
 
 La validación se realiza mediante esquemas declarativos (Joi u otro validador equivalente).
 
-2. Whitelisting estricto de campos
+1. Whitelisting estricto de campos
 
 La aplicación utiliza listas blancas (whitelisting) para definir qué campos son aceptados por cada endpoint.
 
@@ -165,7 +168,7 @@ Mass Assignment
 
 Manipulación de payloads
 
-3. Validación por tipo, formato, longitud y rango
+1. Validación por tipo, formato, longitud y rango
 
 Cada campo de entrada es validado explícitamente según:
 
@@ -179,7 +182,7 @@ Reglas de obligatoriedad
 
 No se aceptan valores implícitos, coerción silenciosa ni datos parcialmente válidos.
 
-4. Corte temprano del flujo (Fail Fast)
+1. Corte temprano del flujo (Fail Fast)
 
 Si la validación falla:
 
@@ -191,7 +194,7 @@ No se ejecuta lógica de negocio ni consultas a bases de datos
 
 Esto reduce la superficie de ataque y evita que payloads maliciosos lleguen a capas sensibles.
 
-5. Mensajes de error controlados
+1. Mensajes de error controlados
 
 Los errores de validación:
 
@@ -201,7 +204,7 @@ No revelan detalles de implementación
 
 Devuelven únicamente mensajes de validación controlados
 
-6. Separación entre validación y lógica de negocio
+1. Separación entre validación y lógica de negocio
 
 La validación de entrada está desacoplada de:
 
@@ -245,7 +248,15 @@ Reducción de superficie de ataque desde el input
 
 Control de exposición de registros (Data Exposure Control)
 
-La aplicación implementa controles explícitos para evitar la exposición masiva de registros como consecuencia de consultas manipuladas o no acotadas, mitigando escenarios comunes de explotación asociados a A03: Injection. Todas las operaciones de lectura que soportan paginación utilizan valores de limit y offset validados, tipados y acotados previamente, impidiendo que el cliente fuerce consultas sin límites o con rangos arbitrarios. El acceso a datos se realiza exclusivamente mediante ORMs, query builders o consultas parametrizadas, evitando la interpolación directa de valores provenientes del cliente. Adicionalmente, el total de registros (count) requerido para paginación se obtiene mediante consultas controladas y separadas, garantizando que la lógica de conteo no reutilice ni exponga consultas dinámicas no validadas. Este enfoque reduce la superficie de ataque, previene enumeración de datos y asegura que el sistema permanezca resiliente incluso ante intentos de manipulación de parámetros de paginación o filtrado.
+La aplicación implementa controles explícitos para evitar la exposición masiva de registros como consecuencia de
+consultas manipuladas o no acotadas, mitigando escenarios comunes de explotación asociados a A03: Injection. Todas las
+operaciones de lectura que soportan paginación utilizan valores de limit y offset validados, tipados y acotados
+previamente, impidiendo que el cliente fuerce consultas sin límites o con rangos arbitrarios. El acceso a datos se
+realiza exclusivamente mediante ORMs, query builders o consultas parametrizadas, evitando la interpolación directa de
+valores provenientes del cliente. Adicionalmente, el total de registros (count) requerido para paginación se obtiene
+mediante consultas controladas y separadas, garantizando que la lógica de conteo no reutilice ni exponga consultas
+dinámicas no validadas. Este enfoque reduce la superficie de ataque, previene enumeración de datos y asegura que el
+sistema permanezca resiliente incluso ante intentos de manipulación de parámetros de paginación o filtrado.
 
 Validación fuerte de todos los parámetros
 
@@ -376,11 +387,12 @@ The rules include checks for:
 - SSRF
 - Insecure crypto usage
 
-# Dependency Vulnerability Scanning
+## Dependency Vulnerability Scanning
 
-## Overview
+### Overview
 
-This project performs **dependency vulnerability scanning** to detect known security issues in third-party libraries used by the application.
+This project performs **dependency vulnerability scanning** to detect known security issues in third-party libraries
+used by the application.
 
 The project uses **Trivy** to analyze dependencies and identify vulnerabilities listed in public vulnerability databases.
 
@@ -395,13 +407,13 @@ This process is part of the project's **Shift-Left security strategy**.
 
 ---
 
-# Scope
+### Scope
 
 The repository is structured as a **monorepo using npm workspaces**.
 
 Dependencies are resolved through the root lockfile:
 
-```
+```text
 package-lock.json
 ```
 
@@ -409,7 +421,7 @@ Because of this, dependency scanning runs at the **repository root**, covering a
 
 Example structure:
 
-```
+```text
 root
 │
 ├── package.json
@@ -421,7 +433,7 @@ root
 
 ---
 
-# Vulnerability Detection
+### Vulnerability Detection
 
 The dependency scanner identifies vulnerabilities in:
 
@@ -440,11 +452,11 @@ Vulnerabilities are classified by severity:
 
 ---
 
-# Security Enforcement
+### Security Enforcement
 
 The project enforces security checks through multiple layers:
 
-```
+```text
 Developer machine
 │
 ├─ Static Analysis (Semgrep)
@@ -456,7 +468,7 @@ Dependency vulnerabilities classified as **HIGH or CRITICAL** should be addresse
 
 ---
 
-# Remediation Process
+### Remediation Process
 
 If a vulnerability is detected, developers should:
 
@@ -473,19 +485,23 @@ If a patch is not available:
 
 ---
 
-# Reporting Security Issues
+### Reporting Security Issues
 
-If a security issue related to dependencies is discovered, it should be reported following the repository's vulnerability reporting process.
+If a security issue related to dependencies is discovered, it should be reported following the repository's
+vulnerability reporting process.
 
 Security issues should **not be disclosed publicly until they are properly addressed**.
 
-# Secret Detection
+## Secret Detection
 
-## Overview
+### Overview
 
-This project performs **secret detection scanning** to identify sensitive information that may have been accidentally committed to the repository.
+This project performs **secret detection scanning** to identify sensitive information that may have been accidentally
+committed to the repository.
 
-The project uses **GitHub native secret scanning** (free for public repositories) as the primary detection layer, complemented by **Gitleaks open source** (`zricethezav/gitleaks` Docker image, MIT licensed) for CI gate enforcement — no commercial license required.
+The project uses **GitHub native secret scanning** (free for public repositories) as the primary detection layer,
+complemented by **Gitleaks open source** (`zricethezav/gitleaks` Docker image, MIT licensed) for CI gate enforcement —
+no commercial license required.
 
 Secret detection helps prevent exposure of:
 
@@ -495,13 +511,14 @@ Secret detection helps prevent exposure of:
 - private cryptographic keys
 - passwords and secrets embedded in code
 
-Detecting secrets early reduces the risk of credential leakage and unauthorized access to infrastructure or third-party services.
+Detecting secrets early reduces the risk of credential leakage and unauthorized access to infrastructure or third-party
+services.
 
 This process is part of the project's **Shift-Left security strategy**.
 
 ---
 
-# Scope
+### Scope
 
 The repository is structured as a **monorepo using npm workspaces**.
 
@@ -521,7 +538,7 @@ All files staged for commit are analyzed regardless of the workspace they belong
 
 ---
 
-# Secret Detection Rules
+### Secret Detection Rules
 
 Secret detection is performed using the configuration defined in: .gitleaks.toml
 
@@ -544,19 +561,24 @@ Typical detection patterns include:
 
 ---
 
-# GitHub Secret Scanning
+## GitHub Secret Scanning
 
-## Overview
+### Overview
 
 This project uses a **two-layer secret detection strategy**:
 
-1. **GitHub Native Secret Scanning** (primary layer) — Enabled on this repository since 2026-11-08 (verified via `security_and_analysis`). Runs automatically on every push. Free for public repositories; requires GitHub Advanced Security (GHAS) for private repositories. Provides real-time alerts in the Security tab and push protection (also enabled).
+1. **GitHub Native Secret Scanning** (primary layer) — Enabled on this repository since 2026-11-08 (verified via
+   `security_and_analysis`). Runs automatically on every push. Free for public repositories; requires GitHub Advanced
+   Security (GHAS) for private repositories. Provides real-time alerts in the Security tab and push protection (also
+   enabled).
 
-2. **Gitleaks Open Source in CI** (enforcement layer) — Runs on every pull request and merge-queue group (diff-scoped scan), weekly (full-history audit scan) and before every release (full-history, fail-closed) via GitHub Actions. Uses the `zricethezav/gitleaks` Docker image (MIT licensed). No commercial license or secret required.
+2. **Gitleaks Open Source in CI** (enforcement layer) — Runs on every pull request and merge-queue group (diff-scoped
+   scan), weekly (full-history audit scan) and before every release (full-history, fail-closed) via GitHub Actions. Uses
+   the `zricethezav/gitleaks` Docker image (MIT licensed). No commercial license or secret required.
 
-### Layer 1: GitHub Native Secret Scanning
+#### Layer 1: GitHub Native Secret Scanning
 
-#### Enabling Secret Scanning (Repository Admin)
+##### Enabling Secret Scanning (Repository Admin)
 
 **Via UI (recommended):**
 
@@ -572,78 +594,12 @@ gh api -X PATCH repos/{owner}/{repo} \
   -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled'
 ```
 
-> **Note for private repositories:** GitHub Secret Scanning and Push Protection require **GitHub Advanced Security (GHAS)**, which is a paid feature. If the repository is private and GHAS is not enabled, the native layer cannot be activated. In this case, the operational detection layer is **Gitleaks OSS only** — the CI workflows will still run and detect secrets via the open-source tool.
+> **Note for private repositories:** GitHub Secret Scanning and Push Protection require **GitHub Advanced Security
+> (GHAS)**, which is a paid feature. If the repository is private and GHAS is not enabled, the native layer cannot be
+> activated. In this case, the operational detection layer is **Gitleaks OSS only** — the CI workflows will still run
+> and detect secrets via the open-source tool.
 
-#### Handling Alerts
-
-When GitHub Secret Scanning detects a secret:
-
-1. An **alert appears in the Security tab** with the secret type, file path, and commit
-2. **Review the alert** — confirm whether it is a true positive or false positive
-3. **If true positive:**
-   - **Rotate the secret immediately** (revoke and regenerate)
-   - **Remove the secret from history** if needed (e.g., `git filter-repo`, BFG Repo-Cleaner)
-   - Update the application configuration with the new secret
-4. **Dismiss the alert** with appropriate justification:
-   - "False positive" — not actually a secret
-   - "Won't fix" — secret is intentionally in the repo (e.g., test fixtures, documented examples)
-   - "Revoked" — secret has been rotated and is no longer valid
-
-### Layer 2: Gitleaks in CI
-
-> **Estado operativo (verificado 2026-11-08):** `security.yml` (Security Pipeline) y `scheduled-security.yml` (Scheduled Security Scan) están **`active`** en GitHub (ver `docs/CONTEXT-CICD.md` §3.4/§3.5), y la capa nativa `secret_scanning` + `secret_scanning_push_protection` está **habilitada** en el repo público (§5.7). El job `Secret Detection` no figura como required check del ruleset (solo los checks de governance), pero desde el change `secret-scanning-history-governance` el agregador `prebuild-security-complete` falla si ese job queda `skipped` en un PR, corre también en `merge_group` y el pipeline de release ejecuta un escaneo full-history antes de publicar.
-
-#### PR-Time Gate (Pull Request Scan)
-
-- **Trigger:** Every PR targeting `main`
-- **Scope:** Diff-only scan (`base.sha..head.sha`) — only new/changed lines in the PR
-- **Behavior:** **Fail-closed** — if a secret is detected in the PR diff, the check fails and blocks merge
-- **Tool:** `docker://zricethezav/gitleaks:v8.22.1` with `git --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" --redact --verbose`
-- **Graceful degradation:** If `GIT_LEAKS` secret is not configured, the job still runs using open-source Gitleaks and emits a warning (does not fail)
-
-#### Weekly Full-History Scan (Scheduled)
-
-- **Trigger:** Weekly cron (Monday 03:00 UTC) + manual `workflow_dispatch`
-- **Scope:** Full repository history (`--log-opts="--all"`) — all refs and commits
-- **Behavior:** **Audit mode** — findings do NOT fail the run (`continue-on-error: true`); el run reporta hallazgos (artifact JSON + SARIF) y continúa, de modo que los findings siguen visibles sin romper la automatización (spec `ci-secret-scanning`, R2). Solo falla ante errores de infra (y entonces `notify-failure` abre un issue)
-- **Outputs:**
-  - JSON artifact (`gitleaks-report`) uploaded for 30 days (with `--redact` to avoid exposing secrets in the artifact)
-  - SARIF uploaded to **Security tab** for centralized visibility (requires `security-events: write` permission)
-- **Tool:** `docker://zricethezav/gitleaks:v8.22.1` with `git --log-opts="--all" --report-format=json --report-path=gitleaks-report.json --redact` (and a second invocation for SARIF)
-
----
-
-# GitHub Secret Scanning
-
-## Overview
-
-This project uses a **two-layer secret detection strategy**:
-
-1. **GitHub Native Secret Scanning** (primary layer) — Enabled on this repository since 2026-11-08 (verified via `security_and_analysis`). Runs automatically on every push. Free for public repositories; requires GitHub Advanced Security (GHAS) for private repositories. Provides real-time alerts in the Security tab and push protection (also enabled).
-
-2. **Gitleaks Open Source in CI** (enforcement layer) — Runs on every pull request and merge-queue group (diff-scoped scan), weekly (full-history audit scan) and before every release (full-history, fail-closed) via GitHub Actions. Uses the `zricethezav/gitleaks` Docker image (MIT licensed). No commercial license or secret required.
-
-### Layer 1: GitHub Native Secret Scanning
-
-#### Enabling Secret Scanning (Repository Admin)
-
-**Via UI (recommended):**
-
-1. Navigate to **Settings → Security → Secret scanning & push protection**
-2. Click **Enable** for "Secret scanning"
-3. Click **Enable** for "Push protection" to block pushes containing recognized secrets
-
-**Via API (one-liner, automatable):**
-
-```bash
-gh api -X PATCH repos/{owner}/{repo} \
-  -f 'security_and_analysis[secret_scanning][status]=enabled' \
-  -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled'
-```
-
-> **Note for private repositories:** GitHub Secret Scanning and Push Protection require **GitHub Advanced Security (GHAS)**, which is a paid feature. If the repository is private and GHAS is not enabled, the native layer cannot be activated. In this case, the operational detection layer is **Gitleaks OSS only** — the CI workflows will still run and detect secrets via the open-source tool.
-
-#### Handling Alerts
+##### Handling Alerts
 
 When GitHub Secret Scanning detects a secret:
 
@@ -658,31 +614,43 @@ When GitHub Secret Scanning detects a secret:
    - "Won't fix" — secret is intentionally in the repo (e.g., test fixtures, documented examples)
    - "Revoked" — secret has been rotated and is no longer valid
 
-### Layer 2: Gitleaks in CI
+#### Layer 2: Gitleaks in CI
 
-> **Estado operativo (verificado 2026-11-08):** `security.yml` (Security Pipeline) y `scheduled-security.yml` (Scheduled Security Scan) están **`active`** en GitHub (ver `docs/CONTEXT-CICD.md` §3.4/§3.5), y la capa nativa `secret_scanning` + `secret_scanning_push_protection` está **habilitada** en el repo público (§5.7). El job `Secret Detection` no figura como required check del ruleset (solo los checks de governance), pero desde el change `secret-scanning-history-governance` el agregador `prebuild-security-complete` falla si ese job queda `skipped` en un PR, corre también en `merge_group` y el pipeline de release ejecuta un escaneo full-history antes de publicar.
+> **Estado operativo (verificado 2026-11-08):** `security.yml` (Security Pipeline) y `scheduled-security.yml` (Scheduled
+> Security Scan) están **`active`** en GitHub (ver `docs/CONTEXT-CICD.md` §3.4/§3.5), y la capa nativa `secret_scanning`
+>
+> - `secret_scanning_push_protection` está **habilitada** en el repo público (§5.7). El job `Secret Detection` no figura
+>   como required check del ruleset (solo los checks de governance), pero desde el change
+>   `secret-scanning-history-governance` el agregador `prebuild-security-complete` falla si ese job queda `skipped` en un
+>   PR, corre también en `merge_group` y el pipeline de release ejecuta un escaneo full-history antes de publicar.
 
-#### PR-Time Gate (Pull Request Scan)
+##### PR-Time Gate (Pull Request Scan)
 
 - **Trigger:** Every PR targeting `main`
 - **Scope:** Diff-only scan (`base.sha..head.sha`) — only new/changed lines in the PR
 - **Behavior:** **Fail-closed** — if a secret is detected in the PR diff, the check fails and blocks merge
-- **Tool:** `docker://zricethezav/gitleaks:v8.22.1` with `git --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" --redact --verbose`
-- **Graceful degradation:** If `GIT_LEAKS` secret is not configured, the job still runs using open-source Gitleaks and emits a warning (does not fail)
+- **Tool:** `docker://zricethezav/gitleaks:v8.22.1` with
+  `git --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" --redact --verbose`
+- **Graceful degradation:** If `GIT_LEAKS` secret is not configured, the job still runs using open-source Gitleaks and
+  emits a warning (does not fail)
 
-#### Weekly Full-History Scan (Scheduled)
+##### Weekly Full-History Scan (Scheduled)
 
 - **Trigger:** Weekly cron (Monday 03:00 UTC) + manual `workflow_dispatch`
 - **Scope:** Full repository history (`--log-opts="--all"`) — all refs and commits
-- **Behavior:** **Audit mode** — findings do NOT fail the run (`continue-on-error: true`); el run reporta hallazgos (artifact JSON + SARIF) y continúa, de modo que los findings siguen visibles sin romper la automatización (spec `ci-secret-scanning`, R2). Solo falla ante errores de infra (y entonces `notify-failure` abre un issue)
+- **Behavior:** **Audit mode** — findings do NOT fail the run (`continue-on-error: true`); el run reporta hallazgos
+  (artifact JSON + SARIF) y continúa, de modo que los findings siguen visibles sin romper la automatización (spec
+  `ci-secret-scanning`, R2). Solo falla ante errores de infra (y entonces `notify-failure` abre un issue)
 - **Outputs:**
   - JSON artifact (`gitleaks-report`) uploaded for 30 days (with `--redact` to avoid exposing secrets in the artifact)
   - SARIF uploaded to **Security tab** for centralized visibility (requires `security-events: write` permission)
-- **Tool:** `docker://zricethezav/gitleaks:v8.22.1` with `git --log-opts="--all" --report-format=json --report-path=gitleaks-report.json --redact` (and a second invocation for SARIF)
+- **Tool:** `docker://zricethezav/gitleaks:v8.22.1` with
+  `git --log-opts="--all" --report-format=json --report-path=gitleaks-report.json --redact` (and a second invocation for
+  SARIF)
 
 ---
 
-# Security Enforcement
+### Security Enforcement
 
 Security checks are executed at multiple stages of the development lifecycle.
 
@@ -700,13 +668,15 @@ This prevents accidental leaks from reaching the version control system.
 In CI, secret detection runs at two additional stages:
 
 1. **Pull Request gate** — Diff-scoped scan on every PR to `main` (fail-closed)
-2. **Weekly scheduled scan** — Full-history audit every Monday 03:00 UTC (fail-closed, findings fail the run; report artifacts still uploaded (if: always()))
+2. **Weekly scheduled scan** — Full-history audit every Monday 03:00 UTC (fail-closed, findings fail the run; report
+   artifacts still uploaded (if: always()))
 
-This multi-layered approach ensures secrets are caught both before commit and after merge, covering the gap where a secret already in history would not be detected by pre-commit or PR-time scans alone.
+This multi-layered approach ensures secrets are caught both before commit and after merge, covering the gap where a
+secret already in history would not be detected by pre-commit or PR-time scans alone.
 
 ---
 
-# Commit Protection
+### Commit Protection
 
 Secret detection runs during the **pre-commit phase** of the development workflow.
 
@@ -720,7 +690,7 @@ This mechanism prevents sensitive information from being committed to the reposi
 
 ---
 
-# Remediation Process
+### Remediation Process
 
 If a secret is detected during scanning, developers should:
 
@@ -738,57 +708,67 @@ If the secret has already been exposed:
 
 ---
 
-# Reporting Security Issues
+### Reporting Security Issues
 
-If a security issue related to exposed secrets is discovered, it should be reported following the repository's vulnerability reporting process.
+If a security issue related to exposed secrets is discovered, it should be reported following the repository's
+vulnerability reporting process.
 
 Sensitive information should **never be disclosed publicly** until the issue has been properly mitigated.
 
 ---
 
-# Scheduled Security Digest
+## Scheduled Security Digest
 
-## Overview
+### Overview
 
-This project runs a **weekly scheduled security digest** every **Monday at 03:00 UTC** via the GitHub Actions workflow `.github/workflows/security-digest.yml`. The digest consolidates three security analyses into a single human-readable markdown report:
+This project runs a **weekly scheduled security digest** every **Monday at 03:00 UTC** via the GitHub Actions workflow
+`.github/workflows/security-digest.yml`. The digest consolidates three security analyses into a single human-readable
+markdown report:
 
 1. **SBOM Generation** — CycloneDX Software Bill of Materials for the merged `main` branch state
-2. **Vulnerability & License Review** — OSV Scanner analysis of `package-lock.json` for known vulnerabilities and license compliance
-3. **Secret Scan Cross-Reference** — Findings from the sibling `scheduled-security.yml` workflow (Gitleaks full-history scan)
+2. **Vulnerability & License Review** — OSV Scanner analysis of `package-lock.json` for known vulnerabilities and
+   license compliance
+3. **Secret Scan Cross-Reference** — Findings from the sibling `scheduled-security.yml` workflow (Gitleaks full-history
+   scan)
 
-The workflow also supports manual execution via `workflow_dispatch` with an optional `pull_request_number` input to post an actionable summary as a PR comment.
+The workflow also supports manual execution via `workflow_dispatch` with an optional `pull_request_number` input to post
+an actionable summary as a PR comment.
 
 ---
 
-## Cadence
+### Cadence
 
 | Trigger                          | Schedule                       | Notes                                                                 |
 | -------------------------------- | ------------------------------ | --------------------------------------------------------------------- |
 | **Scheduled (cron)**             | `0 3 * * 1` — Monday 03:00 UTC | Same cadence as `scheduled-security.yml` for artifact cross-reference |
 | **Manual (`workflow_dispatch`)** | On-demand                      | Optional `pull_request_number` input enables PR summary comment       |
 
-> **Note**: GitHub disables scheduled workflows after 60 days of repository inactivity. Use `workflow_dispatch` to re-enable or run manually.
+> **Note**: GitHub disables scheduled workflows after 60 days of repository inactivity. Use `workflow_dispatch` to
+> re-enable or run manually.
 
 ---
 
-## What Runs
+### What Runs
 
-### 1. SBOM Generation (`sbom` job)
+#### 1. SBOM Generation (`sbom` job)
 
 - **Tool**: `anchore/sbom-action@v0.24.0` (Syft)
 - **Format**: CycloneDX JSON (`sbom-project-one.json`)
 - **Scope**: Entire repository (npm workspaces hoisted to root `package-lock.json`)
 - **Artifact**: `sbom` (retention: 365 days)
 
-### 2. Vulnerability & License Review (`vulnerability-review` job)
+#### 2. Vulnerability & License Review (`vulnerability-review` job)
 
-- **Tool**: `osv-scanner` v2.5.0 — descarga del release oficial (`osv-scanner_linux_amd64`) con **verificación SHA-256** (`edcfc41d…24e0c`), no `google/osv-scanner-action@v2.5.0` (su `action.yml` raíz no declara `runs:` y la action anidada cambia de CLI entre minors)
+- **Tool**: `osv-scanner` v2.5.0 — descarga del release oficial (`osv-scanner_linux_amd64`) con **verificación SHA-256**
+  (`edcfc41d…24e0c`), no `google/osv-scanner-action@v2.5.0` (su `action.yml` raíz no declara `runs:` y la action anidada
+  cambia de CLI entre minors)
 - **Target**: `package-lock.json` (root lockfile covering all workspaces)
-- **Output**: JSON report (`osv-report.json`) con vulnerabilidades y severidad (en la salida v2 la etiqueta vive en `database_specific.severity` y el score en `groups[].max_severity`)
+- **Output**: JSON report (`osv-report.json`) con vulnerabilidades y severidad (en la salida v2 la etiqueta vive en
+  `database_specific.severity` y el score en `groups[].max_severity`)
 - **Mode**: Fail-closed — findings fail the run; report artifacts still uploaded (if: always())
 - **Artifact**: `osv-report` (default retention)
 
-### 3. Security Digest Generation (`digest` job)
+#### 3. Security Digest Generation (`digest` job)
 
 - **Dependencies**: `needs: [sbom, vulnerability-review]` with `if: always() && !cancelled()`
 - **Script**: `scripts/security/generate-security-digest.mjs` (pure Node.js ≥20, zero npm dependencies)
@@ -797,19 +777,20 @@ The workflow also supports manual execution via `workflow_dispatch` with an opti
   - `osv-report.json` (from `vulnerability-review` job)
   - `gitleaks-report.json` (optional, from latest `scheduled-security.yml` run)
 - **Output**: `security-digest.md` artifact
-- **Optional PR Comment**: When `pull_request_number` input is provided, posts a summary comment **only if actionable findings exist** (critical/high vulnerabilities or deny-listed licenses)
+- **Optional PR Comment**: When `pull_request_number` input is provided, posts a summary comment **only if actionable
+  findings exist** (critical/high vulnerabilities or deny-listed licenses)
 
 ---
 
-## How to Read the Digest
+### How to Read the Digest
 
 The generated `security-digest.md` contains the following sections:
 
-### 📦 Total Dependencies
+#### 📦 Total Dependencies
 
 Count of packages in the dependency tree derived from the CycloneDX SBOM components array.
 
-### 🔍 Vulnerable Packages
+#### 🔍 Vulnerable Packages
 
 Vulnerabilities grouped by severity with badges:
 
@@ -820,9 +801,11 @@ Vulnerabilities grouped by severity with badges:
 
 Each entry shows: package name, version, vulnerability ID (CVE/GHSA), title, and CVSS score (if available).
 
-The parser (`parseOsVReport`) acepta las dos formas de severidad de OSV: el string de v1 y la salida real de **v2** (`severity` como array de vectores CVSS + `database_specific.severity`, con `MODERATE` normalizado a `MEDIUM`). Si no hay etiqueta, cae a `groups[].max_severity`; solo entonces queda `UNKNOWN`.
+The parser (`parseOsVReport`) acepta las dos formas de severidad de OSV: el string de v1 y la salida real de **v2**
+(`severity` como array de vectores CVSS + `database_specific.severity`, con `MODERATE` normalizado a `MEDIUM`). Si no
+hay etiqueta, cae a `groups[].max_severity`; solo entonces queda `UNKNOWN`.
 
-### ⚖️ License Summary
+#### ⚖️ License Summary
 
 Table of all licenses found in the SBOM with counts and status:
 
@@ -831,14 +814,14 @@ Table of all licenses found in the SBOM with counts and status:
 
 Packages with deny-listed licenses are listed individually with name, version, and license.
 
-### 🔐 Secret Scan Cross-Reference
+#### 🔐 Secret Scan Cross-Reference
 
 - **Findings: N** — Number of secrets detected by Gitleaks in the latest `scheduled-security.yml` run
 - **Secret report unavailable** — Sibling workflow artifact not found (workflow not yet run, artifact expired, or run failed)
 
 ---
 
-## Artifact Locations
+### Artifact Locations
 
 All artifacts are available in the **GitHub Actions → Artifacts** tab of the `security-digest` workflow run:
 
@@ -852,12 +835,13 @@ The sibling `gitleaks-report` artifact (from `scheduled-security.yml`) has 30-da
 
 ---
 
-## License Deny List (`LICENSE_DENY_LIST`)
+### License Deny List (`LICENSE_DENY_LIST`)
 
-The following licenses are flagged as **deny-listed** in the digest. This list is aligned with the default deny-list of `actions/dependency-review-action` (used in the sibling `security.yml` workflow):
+The following licenses are flagged as **deny-listed** in the digest. This list is aligned with the default deny-list of
+`actions/dependency-review-action` (used in the sibling `security.yml` workflow):
 
 | License        | Family              |
-| -------------- | ------------------- | --- | ---------- | ---- |
+| -------------- | ------------------- |
 | `GPL-1.0`      | GPL                 |
 | `GPL-1.0+`     | GPL                 |
 | `GPL-2.0`      | GPL                 |
@@ -868,20 +852,29 @@ The following licenses are flagged as **deny-listed** in the digest. This list i
 | `LGPL-1.0+`    | LGPL                |
 | `LGPL-2.0`     | LGPL                |
 | `LGPL-2.1`     | LGPL                |
-| `LGPL-3.0`     | LGPL                |     | `AGPL-1.0` | AGPL |
+| `LGPL-3.0`     | LGPL                |
+| `AGPL-1.0`     | AGPL                |
 | `AGPL-1.0+`    | AGPL                |
 | `AGPL-3.0`     | AGPL                |
 | `AGPL-3.0+`    | AGPL                |
 | `SSPL-1.0`     | SSPL                |
 | `CC-BY-NC-4.0` | CC (non-commercial) |
 
-**Rationale**: These copyleft licenses impose redistribution requirements that may be incompatible with the project's distribution model. `SSPL-1.0` is aggravated service copyleft and `CC-BY-NC-4.0` is non-commercial (incompatible with production use). The deny-list is defined as a static constant in `scripts/security/generate-security-digest.mjs` and documented here for auditability.
+**Rationale**: These copyleft licenses impose redistribution requirements that may be incompatible with the project's
+distribution model. `SSPL-1.0` is aggravated service copyleft and `CC-BY-NC-4.0` is non-commercial (incompatible with
+production use). The deny-list is defined as a static constant in `scripts/security/generate-security-digest.mjs` and
+documented here for auditability.
 
-**Note on scope**: This list contains **17 entries**: the 15 GPL/LGPL/AGPL family entries below, **plus `SSPL-1.0` and `CC-BY-NC-4.0`** so that it remains a **superset of the PR gate deny-list** (`ci.yml` job `dependency-review`, key `deny-licenses` — requirement of `openspec/specs/license-compliance`). The digest (weekly, advisory) must flag at least everything the blocking gate denies. The list still omits the `LGPL-2.0+`, `LGPL-2.1+`, `LGPL-3.0+` "or later" variants of the action's default: the base LGPL family is already covered and the `-+` suffixes are omitted to avoid over-blocking. This is a deliberate scope reduction, not an oversight.
+**Note on scope**: This list contains **17 entries**: the 15 GPL/LGPL/AGPL family entries below, **plus `SSPL-1.0` and
+`CC-BY-NC-4.0`** so that it remains a **superset of the PR gate deny-list** (`ci.yml` job `dependency-review`, key
+`deny-licenses` — requirement of `openspec/specs/license-compliance`). The digest (weekly, advisory) must flag at least
+everything the blocking gate denies. The list still omits the `LGPL-2.0+`, `LGPL-2.1+`, `LGPL-3.0+` "or later" variants
+of the action's default: the base LGPL family is already covered and the `-+` suffixes are omitted to avoid
+over-blocking. This is a deliberate scope reduction, not an oversight.
 
 ---
 
-## Manual Execution
+### Manual Execution
 
 To run the digest manually and optionally post a PR comment:
 
@@ -889,11 +882,12 @@ To run the digest manually and optionally post a PR comment:
 2. (Optional) Enter a **Pull Request number** in the `pull_request_number` field
 3. Click **Run workflow**
 
-If a PR number is provided and the digest contains actionable findings (critical/high vulnerabilities or deny-listed licenses), a summary comment will be posted to that PR with a link to the full artifact.
+If a PR number is provided and the digest contains actionable findings (critical/high vulnerabilities or deny-listed
+licenses), a summary comment will be posted to that PR with a link to the full artifact.
 
 ---
 
-## Related Workflows
+### Related Workflows
 
 | Workflow                 | Purpose                           | Relationship                                                                                  |
 | ------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------- |

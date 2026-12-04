@@ -1,7 +1,9 @@
 # 🐳 Guía 12 — Floci: emulador de AWS
 
 > **Nivel Avanzado · Guía 12 de 7**
-> En esta guía aprenderás a usar **Floci**, el emulador open source de AWS que el proyecto usa en desarrollo y CI. Entenderás qué es, cómo se compara con LocalStack, cómo se configura en `docker-compose.preview.yml` y cómo interactuar con él mediante comandos y scripts.
+> En esta guía aprenderás a usar **Floci**, el emulador open source de AWS que el proyecto usa en desarrollo y CI.
+> Entenderás qué es, cómo se compara con LocalStack, cómo se configura en `docker-compose.preview.yml` y cómo
+> interactuar con él mediante comandos y scripts.
 
 ## 🎯 Objetivos de aprendizaje
 
@@ -26,12 +28,14 @@ Al terminar esta guía serás capaz de:
 
 ### 1.1 El problema que resuelve
 
-Los servicios AWS (Secrets Manager, S3, DynamoDB...) son **servicios en la nube**: para usarlos necesitas una cuenta, credenciales y conexión a Internet. Eso es un problema para:
+Los servicios AWS (Secrets Manager, S3, DynamoDB...) son **servicios en la nube**: para usarlos necesitas una cuenta,
+credenciales y conexión a Internet. Eso es un problema para:
 
 - **Desarrollo local**: no quieres crear recursos reales (cuestan dinero) cada vez que pruebas.
 - **CI**: los runners de GitHub Actions no tienen acceso a tu cuenta AWS (y no deberían tenerlo).
 
-**Floci** resuelve esto: es un **emulador** que corre en un contenedor Docker y **replica el comportamiento de los servicios AWS en tu máquina**, con la misma API.
+**Floci** resuelve esto: es un **emulador** que corre en un contenedor Docker y **replica el comportamiento de los
+servicios AWS en tu máquina**, con la misma API.
 
 ### 1.2 Datos clave
 
@@ -46,7 +50,9 @@ Los servicios AWS (Secrets Manager, S3, DynamoDB...) son **servicios en la nube*
 
 ### 1.3 Cómo funciona
 
-Floci expone un **único endpoint** (`http://localhost:4566`) que implementa la API REST de los servicios AWS. Cualquier cliente que hable con AWS (la AWS CLI, el SDK de JavaScript, `aws-sdk-client-mock`...) puede apuntar a ese endpoint y funcionar igual.
+Floci expone un **único endpoint** (`http://localhost:4566`) que implementa la API REST de los servicios AWS. Cualquier
+cliente que hable con AWS (la AWS CLI, el SDK de JavaScript, `aws-sdk-client-mock`...) puede apuntar a ese endpoint y
+funcionar igual.
 
 La magia está en la **variable de entorno**:
 
@@ -54,17 +60,20 @@ La magia está en la **variable de entorno**:
 AWS_ENDPOINT_URL=http://localhost:4566
 ```
 
-Con esa variable, la AWS CLI y los SDKs envían las peticiones a Floci en lugar de a AWS real. El código de tu aplicación **no cambia**: solo cambia a dónde apunta.
+Con esa variable, la AWS CLI y los SDKs envían las peticiones a Floci en lugar de a AWS real. El código de tu aplicación
+**no cambia**: solo cambia a dónde apunta.
 
 ### 1.4 Enlaces de referencia
 
-Floci está documentado en el repo en `docs/ci-cd/aws-learning-with-floci.md`, que cubre tanto el aprendizaje de AWS como el setup de desarrollo local (host vs contenedor).
+Floci está documentado en el repo en `docs/ci-cd/aws-learning-with-floci.md`, que cubre tanto el aprendizaje de AWS como
+el setup de desarrollo local (host vs contenedor).
 
 Esta guía es la versión didáctica de esos documentos: explica los conceptos desde cero y te guía paso a paso.
 
 ## 2. Floci vs LocalStack
 
-**LocalStack** es el emulador de AWS más conocido. Floci es una alternativa más ligera. Esta tabla compara ambos para que entiendas por qué el proyecto eligió Floci:
+**LocalStack** es el emulador de AWS más conocido. Floci es una alternativa más ligera. Esta tabla compara ambos para
+que entiendas por qué el proyecto eligió Floci:
 
 | Aspecto              | Floci                  | LocalStack                                         |
 | -------------------- | ---------------------- | -------------------------------------------------- |
@@ -83,7 +92,8 @@ Tres razones principales:
 
 1. **Open source de verdad (MIT)**: sin riesgo de licencia para uso comercial en CI.
 2. **Ligereza**: ~90MB de imagen y arranque en milisegundos — perfecto para runners de CI donde cada segundo cuenta.
-3. **Suficiente cobertura**: los ~68 servicios incluyen todo lo que el proyecto necesita (Secrets Manager, S3, DynamoDB, etc.).
+3. **Suficiente cobertura**: los ~68 servicios incluyen todo lo que el proyecto necesita (Secrets Manager, S3, DynamoDB,
+   etc.).
 
 ### 2.2 ¿Cuándo elegirías LocalStack?
 
@@ -93,11 +103,13 @@ Tres razones principales:
 
 ### 2.3 Regla práctica
 
-> Si Floci cubre tus necesidades, úsalo: es más simple y barato. Migra a LocalStack solo si necesitas algo que Floci no ofrece.
+> Si Floci cubre tus necesidades, úsalo: es más simple y barato. Migra a LocalStack solo si necesitas algo que Floci no
+> ofrece.
 
 ## 3. Desglose de docker-compose.preview.yml
 
-El archivo `apps/server/docker-compose.preview.yml` define el stack que se usa en los entornos de preview (guía 14) y en la Fase 1 de `deploy.yml` (guía 13). Tiene **tres servicios**:
+El archivo `apps/server/docker-compose.preview.yml` define el stack que se usa en los entornos de preview (guía 14) y en
+la Fase 1 de `deploy.yml` (guía 13). Tiene **tres servicios**:
 
 **# Source:** `apps/server/docker-compose.preview.yml`
 
@@ -154,7 +166,7 @@ server:
 
 ### 3.4 Lectura del stack
 
-```
+```text
 ┌─────────────┐     ┌─────────────┐
 │   floci     │     │     db      │
 │  (AWS fake) │     │ (Postgres)  │
@@ -199,7 +211,9 @@ Floci expone un endpoint de salud. Verifícalo con curl:
 curl http://localhost:4566/_floci/health
 ```
 
-> 💡 Nota: El endpoint nativo de Floci es `/_floci/health` (expone el catálogo de servicios emulados con su estado). También responde el alias de compatibilidad `/_localstack/health` para facilitar la migración desde LocalStack. La convención del repo es usar el endpoint nativo.
+> 💡 Nota: El endpoint nativo de Floci es `/_floci/health` (expone el catálogo de servicios emulados con su estado).
+> También responde el alias de compatibilidad `/_localstack/health` para facilitar la migración desde LocalStack. La
+> convención del repo es usar el endpoint nativo.
 
 La respuesta es un JSON con el estado de los servicios emulados:
 
@@ -226,7 +240,8 @@ export AWS_ENDPOINT_URL=http://localhost:4566
 
 **# Source:** patrón de env vars dummy de `apps/server/docker-compose.preview.yml` (servicio `server`).
 
-> ⚠️ **Importante**: Floci **no valida credenciales**. Cualquier valor sirve (`test`/`test` es la convención del proyecto). Esto es posible porque es un emulador local — en AWS real las credenciales se validan contra IAM.
+> ⚠️ **Importante**: Floci **no valida credenciales**. Cualquier valor sirve (`test`/`test` es la convención del
+> proyecto). Esto es posible porque es un emulador local — en AWS real las credenciales se validan contra IAM.
 
 ### 4.5 Probar un servicio emulado
 
@@ -270,7 +285,8 @@ El script ejecuta dos operaciones contra el Secrets Manager **emulado** (Floci):
 1. **CreateSecret** — crea un secreto de prueba.
 2. **GetSecretValue** — lo lee y verifica que el valor coincide.
 
-Si ambas operaciones funcionan, el patrón de integración con AWS está correcto. Si fallan, el smoke test falla y el workflow se detiene.
+Si ambas operaciones funcionan, el patrón de integración con AWS está correcto. Si fallan, el smoke test falla y el
+workflow se detiene.
 
 ### 5.2 El patrón en pseudocódigo
 
@@ -309,10 +325,12 @@ if (result.SecretString !== 'smoke-test-value') {
 
 Este smoke test verifica **el patrón completo** que usará el server en producción:
 
-- En **producción**, el server lee `JWT_SECRET` y otros secretos de Secrets Manager real (inyectados por ECS en la task definition).
+- En **producción**, el server lee `JWT_SECRET` y otros secretos de Secrets Manager real (inyectados por ECS en la task
+  definition).
 - En **dev/CI**, el mismo código lee de Floci.
 
-Si el patrón CreateSecret/GetSecretValue funciona contra Floci, es muy probable que funcione contra AWS real — la API es la misma.
+Si el patrón CreateSecret/GetSecretValue funciona contra Floci, es muy probable que funcione contra AWS real — la API es
+la misma.
 
 ### 5.4 El flujo en el workflow
 
@@ -331,11 +349,13 @@ Además del script de Secrets Manager, los workflows hacen un smoke test HTTP co
 curl -f http://localhost:3000/health
 ```
 
-Esto verifica que el server arrancó, conectó con Postgres y responde. Los detalles de tiempos y retries los verás en las guías 13 y 14.
+Esto verifica que el server arrancó, conectó con Postgres y responde. Los detalles de tiempos y retries los verás en las
+guías 13 y 14.
 
 ## 6. La secuencia pedagógica: Floci → Consola → Terraform
 
-Floci no es un fin en sí mismo: es el **primer escalón** de una ruta de aprendizaje hacia AWS real. El documento `docs/ci-cd/aws-cd-learning-path.md` define esta secuencia:
+Floci no es un fin en sí mismo: es el **primer escalón** de una ruta de aprendizaje hacia AWS real. El documento
+`docs/ci-cd/aws-cd-learning-path.md` define esta secuencia:
 
 **# Source:** `docs/ci-cd/aws-cd-learning-path.md`
 
@@ -349,25 +369,30 @@ Floci no es un fin en sí mismo: es el **primer escalón** de una ruta de aprend
 
 ### 6.2 Por qué este orden
 
-1. **Floci primero**: aprendes la API de AWS (crear secretos, subir objetos a S3...) sin riesgo ni costo. Los errores no cuestan dinero.
+1. **Floci primero**: aprendes la API de AWS (crear secretos, subir objetos a S3...) sin riesgo ni costo. Los errores no
+   cuestan dinero.
 2. **Consola después**: cuando entiendes los conceptos, los ves en AWS real con la UI. Creas recursos pequeños y los destruyes.
 3. **Terraform al final**: cuando ya sabes qué recursos necesitas, los declaras como código para que sean reproducibles.
 
 ### 6.3 Dónde está el proyecto en esta ruta
 
-El proyecto ya está en el **escalón 3**: la infraestructura está definida en Terraform (`infra/`). Floci se usa como herramienta de **desarrollo y CI**, no como sustituto de la infraestructura real.
+El proyecto ya está en el **escalón 3**: la infraestructura está definida en Terraform (`infra/`). Floci se usa como
+herramienta de **desarrollo y CI**, no como sustituto de la infraestructura real.
 
 ### 6.4 Analogía
 
-Aprender AWS con Floci es como aprender a conducir en un simulador: aprendes los controles y las reglas sin riesgo de accidente. La consola es el coche real en un parking vacío. Terraform es el manual de mantenimiento del coche.
+Aprender AWS con Floci es como aprender a conducir en un simulador: aprendes los controles y las reglas sin riesgo de
+accidente. La consola es el coche real en un parking vacío. Terraform es el manual de mantenimiento del coche.
 
 ## 7. ⚠️ Floci NO es un proveedor de hosting
 
-Esta es la advertencia más importante de la guía. Es fácil malinterpretar Floci y pensar que "desplegamos en Floci". **No es así.**
+Esta es la advertencia más importante de la guía. Es fácil malinterpretar Floci y pensar que "desplegamos en Floci".
+**No es así.**
 
 ### 7.1 Qué es Floci
 
-Floci es un **emulador de la API de AWS** para desarrollo y CI. Emula servicios como Secrets Manager, S3 o DynamoDB **en tu máquina o en un runner**.
+Floci es un **emulador de la API de AWS** para desarrollo y CI. Emula servicios como Secrets Manager, S3 o DynamoDB **en
+tu máquina o en un runner**.
 
 ### 7.2 Qué NO es Floci
 
@@ -380,8 +405,9 @@ Floci es un **emulador de la API de AWS** para desarrollo y CI. Emula servicios 
 
 Los documentos de referencia lo dicen literalmente:
 
-> **# Source:** `docs/ci-cd/aws-learning-with-floci.md` — Floci es un emulador para desarrollo local, no un sustituto de AWS en producción.
-
+> **# Source:** `docs/ci-cd/aws-learning-with-floci.md` — Floci es un emulador para desarrollo local, no un sustituto de
+> AWS en producción.
+>
 > **# Source:** `docs/ci-cd/aws-learning-with-floci.md:21` — Floci sirve para aprender la API de AWS, no para alojar aplicaciones.
 
 ### 7.4 El flujo real de producción
@@ -404,20 +430,24 @@ Floci solo aparece en **desarrollo local** y en la **Fase 1 de CI** (para verifi
 En esta guía has aprendido:
 
 1. **Qué es Floci**: emulador open source (MIT) de ~68 servicios AWS, puerto 4566, imagen ~90MB, arranque ~24ms.
-2. **Floci vs LocalStack**: Floci es más ligero y 100% open source; LocalStack tiene más servicios y features pero licencia más restrictiva.
-3. **El stack de preview**: `docker-compose.preview.yml` tiene tres servicios — `floci` (AWS emulado), `db` (Postgres real) y `server` (la app).
+2. **Floci vs LocalStack**: Floci es más ligero y 100% open source; LocalStack tiene más servicios y features pero
+   licencia más restrictiva.
+3. **El stack de preview**: `docker-compose.preview.yml` tiene tres servicios — `floci` (AWS emulado), `db` (Postgres
+   real) y `server` (la app).
 4. **Hands-on**: levantar Floci, verificar el healthcheck, usar env vars dummy (`test`/`test`) y probar CreateSecret/GetSecretValue.
 5. **El patrón del smoke test**: `preview-smoke.mjs` verifica CreateSecret + GetSecretValue contra el emulador.
 6. **La ruta pedagógica**: Floci → Consola AWS → Terraform.
 7. **La advertencia clave**: Floci **NO es hosting** — es un emulador para dev/CI; producción usa AWS real.
 
-**Siguiente paso**: en la [guía 13](./13-deploy-yml-walkthrough.md) verás Floci en acción dentro del workflow de despliegue real (`deploy.yml`), en la Fase 1 de build y smoke tests.
+**Siguiente paso**: en la [guía 13](./13-deploy-yml-walkthrough.md) verás Floci en acción dentro del workflow de
+despliegue real (`deploy.yml`), en la Fase 1 de build y smoke tests.
 
 ## ❓ FAQ
 
 ### ¿Floci reemplaza a AWS?
 
-**No.** Floci emula la API de AWS para desarrollo y CI. Producción usa AWS real (ECR, ECS, RDS, Secrets Manager). Confundir esto es el error más común del nivel.
+**No.** Floci emula la API de AWS para desarrollo y CI. Producción usa AWS real (ECR, ECS, RDS, Secrets Manager).
+Confundir esto es el error más común del nivel.
 
 ### ¿Puedo usar Floci en producción?
 
@@ -425,15 +455,18 @@ En esta guía has aprendido:
 
 ### ¿Floci es gratis?
 
-Sí, es MIT: gratis incluso para uso comercial. LocalStack Community también es gratis, pero su versión Pro (con más features) es de pago.
+Sí, es MIT: gratis incluso para uso comercial. LocalStack Community también es gratis, pero su versión Pro (con más
+features) es de pago.
 
 ### ¿Qué servicios emula Floci?
 
-~68 servicios AWS, incluyendo Secrets Manager, S3, DynamoDB, SQS, SNS, Lambda, etc. El proyecto usa principalmente Secrets Manager.
+~68 servicios AWS, incluyendo Secrets Manager, S3, DynamoDB, SQS, SNS, Lambda, etc. El proyecto usa principalmente
+Secrets Manager.
 
 ### ¿Por qué las credenciales son `test`/`test`?
 
-Porque Floci **no valida credenciales**: cualquier valor funciona. Es un emulador local; la validación real ocurre en IAM cuando usas AWS de verdad.
+Porque Floci **no valida credenciales**: cualquier valor funciona. Es un emulador local; la validación real ocurre en
+IAM cuando usas AWS de verdad.
 
 ### ¿Los datos de Floci persisten?
 
@@ -441,7 +474,8 @@ Porque Floci **no valida credenciales**: cualquier valor funciona. Es un emulado
 
 ### ¿Dónde está el docker-compose?
 
-En `apps/server/docker-compose.preview.yml`. Se usa en los workflows de preview (guía 14) y en la Fase 1 de deploy (guía 13).
+En `apps/server/docker-compose.preview.yml`. Se usa en los workflows de preview (guía 14) y en la Fase 1 de deploy (guía
+13).
 
 ### ¿Necesito Docker para esta guía?
 
@@ -510,7 +544,8 @@ aws s3 ls s3://mi-bucket-test
 
 ## 11. Deep dive: emulación de S3 en Floci
 
-S3 (Simple Storage Service) es el servicio de almacenamiento de objetos de AWS. Floci lo emula de forma local, lo que permite probar flujos de subida/descarga de archivos sin tocar AWS real.
+S3 (Simple Storage Service) es el servicio de almacenamiento de objetos de AWS. Floci lo emula de forma local, lo que
+permite probar flujos de subida/descarga de archivos sin tocar AWS real.
 
 ### 11.1 Qué emula Floci de S3
 
@@ -543,7 +578,8 @@ export AWS_DEFAULT_REGION=us-east-1
 export AWS_ENDPOINT_URL=http://localhost:4566
 ```
 
-> 💡 **Nota**: `AWS_ENDPOINT_URL` es la variable moderna (AWS CLI v2). En versiones antiguas se usaba `--endpoint-url` en cada comando.
+> 💡 **Nota**: `AWS_ENDPOINT_URL` es la variable moderna (AWS CLI v2). En versiones antiguas se usaba `--endpoint-url`
+> en cada comando.
 
 ### 11.3 Ejemplo completo: ciclo de vida de un objeto
 
@@ -577,13 +613,15 @@ En el proyecto, el server de Express podría usar S3 para guardar archivos (avat
 
 ### 11.5 Limitación clave: S3 no persiste
 
-Floci guarda los objetos en memoria o en un volumen temporal. Si reinicias el contenedor sin volumen persistente, los buckets y objetos desaparecen. Esto es **intencional**: cada preview debe empezar limpio.
+Floci guarda los objetos en memoria o en un volumen temporal. Si reinicias el contenedor sin volumen persistente, los
+buckets y objetos desaparecen. Esto es **intencional**: cada preview debe empezar limpio.
 
 > 🔑 **Regla mental**: S3 en Floci = almacenamiento efímero para pruebas. S3 en AWS = almacenamiento durable de producción.
 
 ## 12. Deep dive: emulación de DynamoDB en Floci
 
-DynamoDB es la base de datos NoSQL clave-valor de AWS. Floci la emula localmente, lo que permite probar el modelo de datos sin provisionar una tabla real.
+DynamoDB es la base de datos NoSQL clave-valor de AWS. Floci la emula localmente, lo que permite probar el modelo de
+datos sin provisionar una tabla real.
 
 ### 12.1 Qué emula Floci de DynamoDB
 
@@ -628,7 +666,9 @@ aws --endpoint-url=http://localhost:4566 dynamodb list-tables
 
 ### 12.3 El formato de los ítems
 
-DynamoDB usa un formato tipado: cada atributo declara su tipo (`S` = string, `N` = number, `B` = binary, `BOOL` = booleano, `L` = lista, `M` = mapa). El SDK de AWS traduce automáticamente entre JSON y este formato, pero la CLI lo muestra en crudo.
+DynamoDB usa un formato tipado: cada atributo declara su tipo (`S` = string, `N` = number, `B` = binary, `BOOL` =
+booleano, `L` = lista, `M` = mapa). El SDK de AWS traduce automáticamente entre JSON y este formato, pero la CLI lo
+muestra en crudo.
 
 ```json
 {
@@ -640,17 +680,22 @@ DynamoDB usa un formato tipado: cada atributo declara su tipo (`S` = string, `N`
 
 ### 12.4 Por qué DynamoDB en el proyecto
 
-El proyecto usa PostgreSQL (Prisma) como base principal. DynamoDB aparecería solo si una feature concreta lo requiere (por ejemplo, caché distribuida o sesiones de alta velocidad). Floci permite **evaluar** si DynamoDB encaja sin crear una cuenta AWS.
+El proyecto usa PostgreSQL (Prisma) como base principal. DynamoDB aparecería solo si una feature concreta lo requiere
+(por ejemplo, caché distribuida o sesiones de alta velocidad). Floci permite **evaluar** si DynamoDB encaja sin crear
+una cuenta AWS.
 
 ### 12.5 Limitación clave: consistencia
 
-DynamoDB real ofrece consistencia eventual por defecto y consistencia fuerte bajo demanda. Floci simplifica esto: las lecturas son casi siempre consistentes porque todo vive en un solo proceso. No uses Floci para medir latencias ni comportamientos de consistencia.
+DynamoDB real ofrece consistencia eventual por defecto y consistencia fuerte bajo demanda. Floci simplifica esto: las
+lecturas son casi siempre consistentes porque todo vive en un solo proceso. No uses Floci para medir latencias ni
+comportamientos de consistencia.
 
 > 🔑 **Regla mental**: DynamoDB en Floci = validar el modelo de datos. DynamoDB en AWS = validar rendimiento y consistencia.
 
 ## 13. 🔧 Troubleshooting: problemas comunes
 
-Cuando levantas Floci en local o en CI, es normal encontrarte con estos problemas. Aquí tienes los 6 más comunes y cómo resolverlos.
+Cuando levantas Floci en local o en CI, es normal encontrarte con estos problemas. Aquí tienes los 6 más comunes y cómo
+resolverlos.
 
 ### 13.1 Conflicto de puertos (4566 ya en uso)
 
@@ -693,13 +738,15 @@ sleep 15
 curl -s http://localhost:4566/_floci/health | jq
 ```
 
-> 💡 En CI, el workflow de preview ya espera el healthcheck antes de lanzar los smoke tests. Si el timeout es corto, el job falla con un error de "service not ready".
+> 💡 En CI, el workflow de preview ya espera el healthcheck antes de lanzar los smoke tests. Si el timeout es corto, el
+> job falla con un error de "service not ready".
 
 ### 13.3 Permisos de volumen (permission denied)
 
 **Síntoma**: Floci arranca pero no puede escribir en el volumen, o el contenedor `db` falla al montar datos.
 
-**Causa**: En Windows/WSL2 o en CI con runners Linux, los permisos del directorio montado no coinciden con el usuario del contenedor.
+**Causa**: En Windows/WSL2 o en CI con runners Linux, los permisos del directorio montado no coinciden con el usuario
+del contenedor.
 
 **Solución**:
 
@@ -730,7 +777,8 @@ docker volume ls | grep floci
 docker volume rm <volume-name>
 ```
 
-> 🔑 En el workflow de preview, cada PR crea un stack limpio. Si reutilizas el mismo runner, asegúrate de que el `down -v` se ejecute en el cleanup.
+> 🔑 En el workflow de preview, cada PR crea un stack limpio. Si reutilizas el mismo runner, asegúrate de que el
+> `down -v` se ejecute en el cleanup.
 
 ### 13.5 La AWS CLI no conecta (connection refused)
 
@@ -763,7 +811,8 @@ docker compose -f docker-compose.preview.yml down -v --remove-orphans
 docker system prune -f
 ```
 
-> 💡 En GitHub Actions, los runners hospedados se destruyen al terminar, pero en runners self-hosted la limpieza es responsabilidad tuya.
+> 💡 En GitHub Actions, los runners hospedados se destruyen al terminar, pero en runners self-hosted la limpieza es
+> responsabilidad tuya.
 
 ## 14. Hands-on adicionales con solución
 
@@ -799,7 +848,8 @@ aws --endpoint-url=http://localhost:4566 secretsmanager get-secret-value \
 curl -s http://localhost:4566/_floci/health | jq '.services | to_entries[] | select(.value == "available") | .key'
 ```
 
-**Qué aprendes**: El endpoint de health de Floci expone el estado de cada servicio. Es la misma información que usa el workflow para decidir si puede continuar.
+**Qué aprendes**: El endpoint de health de Floci expone el estado de cada servicio. Es la misma información que usa el
+workflow para decidir si puede continuar.
 
 ### Ejercicio 7: simular un fallo de Secrets Manager
 
@@ -814,11 +864,13 @@ aws --endpoint-url=http://localhost:4566 secretsmanager get-secret-value \
 # Error: ResourceNotFoundException
 ```
 
-**Qué aprendes**: El SDK de AWS lanza excepciones tipadas (`ResourceNotFoundException`). El script `preview-smoke.mjs` captura este error para decidir si el flujo de creación funcionó.
+**Qué aprendes**: El SDK de AWS lanza excepciones tipadas (`ResourceNotFoundException`). El script `preview-smoke.mjs`
+captura este error para decidir si el flujo de creación funcionó.
 
 ### Ejercicio 8: el ciclo completo de preview
 
-**Enunciado**: Reproduce el flujo del workflow de preview manualmente: 1) levantar el stack, 2) esperar healthcheck, 3) crear un secreto, 4) leerlo, 5) parar y limpiar.
+**Enunciado**: Reproduce el flujo del workflow de preview manualmente: 1) levantar el stack, 2) esperar healthcheck, 3)
+crear un secreto, 4) leerlo, 5) parar y limpiar.
 
 **Solución**:
 
@@ -862,29 +914,38 @@ aws --endpoint-url=http://localhost:4566 dynamodb create-table \
   --billing-mode PAY_PER_REQUEST
 ```
 
-**Qué aprendes**: S3 y DynamoDB son servicios independientes con namespaces separados. Pueden compartir nombre sin conflicto. En AWS real también es así.
+**Qué aprendes**: S3 y DynamoDB son servicios independientes con namespaces separados. Pueden compartir nombre sin
+conflicto. En AWS real también es así.
 
 ## ❓ FAQ extendida
 
 ### ¿Floci funciona en Windows nativo o necesito WSL2?
 
-Floci corre en Docker. En Windows, Docker Desktop con WSL2 es la vía recomendada. En CI (GitHub Actions), los runners Linux ejecutan Floci sin problema. Si usas Windows nativo sin WSL2, Docker Desktop lo gestiona igualmente, pero el rendimiento de bind mounts es peor.
+Floci corre en Docker. En Windows, Docker Desktop con WSL2 es la vía recomendada. En CI (GitHub Actions), los runners
+Linux ejecutan Floci sin problema. Si usas Windows nativo sin WSL2, Docker Desktop lo gestiona igualmente, pero el
+rendimiento de bind mounts es peor.
 
 ### ¿Puedo usar Floci para tests de integración en el server?
 
-Sí, y es uno de sus usos principales. Puedes levantar Floci en un contenedor de test, apuntar el server a `http://localhost:4566` y escribir tests que creen secretos, buckets o tablas. El patrón es idéntico al de `preview-smoke.mjs`.
+Sí, y es uno de sus usos principales. Puedes levantar Floci en un contenedor de test, apuntar el server a
+`http://localhost:4566` y escribir tests que creen secretos, buckets o tablas. El patrón es idéntico al de
+`preview-smoke.mjs`.
 
 ### ¿Floci consume muchos recursos?
 
-Floci (~90MB de imagen) es ligero comparado con LocalStack. En un runner de CI con 2 vCPU y 4GB de RAM, Floci + PostgreSQL + el server caben sin problema. Eso es parte de por qué el proyecto lo eligió.
+Floci (~90MB de imagen) es ligero comparado con LocalStack. En un runner de CI con 2 vCPU y 4GB de RAM, Floci +
+PostgreSQL + el server caben sin problema. Eso es parte de por qué el proyecto lo eligió.
 
 ### ¿Qué pasa si dos PRs levantan Floci a la vez en el mismo runner?
 
-En GitHub Actions, cada job corre en un runner aislado, así que no hay conflicto. En local, si levantas dos stacks con el mismo `docker-compose.preview.yml`, el segundo fallará por conflicto de puertos (ver sección 13.1).
+En GitHub Actions, cada job corre en un runner aislado, así que no hay conflicto. En local, si levantas dos stacks con
+el mismo `docker-compose.preview.yml`, el segundo fallará por conflicto de puertos (ver sección 13.1).
 
 ### ¿Floci emula IAM y permisos?
 
-No de forma real. Acepta credenciales `test`/`test` y no valida políticas IAM. Esto es una ventaja para pruebas (no configuras permisos) y una limitación (no puedes probar errores de autorización). Para eso necesitas AWS real o un emulador más completo.
+No de forma real. Acepta credenciales `test`/`test` y no valida políticas IAM. Esto es una ventaja para pruebas (no
+configuras permisos) y una limitación (no puedes probar errores de autorización). Para eso necesitas AWS real o un
+emulador más completo.
 
 ### ¿Cómo actualizo Floci a una versión más reciente?
 
@@ -893,7 +954,8 @@ docker pull floci/floci:1.5.31
 docker compose -f docker-compose.preview.yml up -d --force-recreate
 ```
 
-> 💡 El proyecto fija la versión de la imagen en `docker-compose.preview.yml` para que CI y local usen exactamente la misma. No uses `latest` en CI.
+> 💡 El proyecto fija la versión de la imagen en `docker-compose.preview.yml` para que CI y local usen exactamente la
+> misma. No uses `latest` en CI.
 
 ## 15. Glosario ampliado
 

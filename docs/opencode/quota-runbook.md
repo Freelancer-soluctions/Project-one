@@ -17,7 +17,8 @@ Before using this runbook you need:
 - The recording script `scripts/eval/record-tokens.mjs` available and executable.
 - The rubric `docs/opencode/eval/rubric.md` (to classify a phase as paid vs free).
 - Git hooks active (`husky` installed) so commit/PR evidence is captured.
-- A 3-day baseline is **not** required to start — thresholds are provisional until the baseline (§9) is captured; treat §4 traffic lights as advisory until then.
+- A 3-day baseline is **not** required to start — thresholds are provisional until the baseline (§9) is captured; treat
+  §4 traffic lights as advisory until then.
 
 ## 1. Purpose & scope
 
@@ -50,7 +51,7 @@ formula alone.
 
 ## 3. Daily budget
 
-```
+```text
 daily_budget = (monthly_quota × 0.85) / 22
 ```
 
@@ -194,13 +195,16 @@ schema in `docs/opencode/eval/token-recording-template.md`, and
    is representative.
 2. **Days 1-3:** run three **ordinary** workdays (not eval-only days). For each
    agent/phase combination append one row:
+
    ```bash
    node scripts/eval/record-tokens.mjs --date YYYY-MM-DD \
      --agent developer --phase implement --in <n> --out <n> \
      --source opencode-quota --notes "<note>"
    ```
+
    Columns: `date, agent, phase, task_id, run_id, input_tokens, output_tokens,
 total_tokens, source, notes`.
+
 3. **Each day at midday:** compute `consumption / daily_budget` as a dry run of
    §4 and note the band. Do not change behavior — this is capture only.
 4. **End of day 3:** aggregate tokens per phase and per agent; compute mean and
@@ -236,7 +240,7 @@ only if the measurement that produced them was wrong, and say so in the note.
 
 ## 12. Quick reference card
 
-```
+```text
 daily_budget = (monthly_quota × 0.85) / 22     [min over plan windows]
 midday: <50% green | 50-70% yellow (low-risk → free) | >70% red (free only)
 split:  70% implement / 20% review / 10% contingency   [calibrate after baseline]

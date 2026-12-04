@@ -49,11 +49,9 @@ ALTER TABLE "productProviderOffer" ADD CONSTRAINT "productProviderOffer_productI
 -- AddForeignKey
 ALTER TABLE "productProviderOffer" ADD CONSTRAINT "productProviderOffer_providerId_fkey" FOREIGN KEY ("providerId") REFERENCES "productProviders"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
-ALTER TABLE "productProviderOffer" ADD CONSTRAINT "productProviderOffer_createdBy_fkey" FOREIGN KEY ("createdBy") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "productProviderOffer" ADD CONSTRAINT "productProviderOffer_updatedBy_fkey" FOREIGN KEY ("updatedBy") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- NOTE: FK constraints on createdBy/updatedBy are intentionally omitted to match
+-- the Prisma schema (plain Int fields, no @relation). The schema treats these
+-- as audit fields without referential integrity, consistent with other models.
 
 -- Backfill (RN-PO-005): one primary offer per product from the legacy link.
 -- Idempotent: products that already have offers are skipped.

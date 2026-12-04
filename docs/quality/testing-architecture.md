@@ -1,8 +1,9 @@
-    # Testing Architecture
+# Testing Architecture
 
 ## 1. Overview
 
-Este monorepo implementa una arquitectura de testing basada en separación de responsabilidades, orientada a garantizar calidad, escalabilidad y feedback rápido durante el desarrollo.
+Este monorepo implementa una arquitectura de testing basada en separación de responsabilidades, orientada a garantizar
+calidad, escalabilidad y feedback rápido durante el desarrollo.
 
 La estrategia no está centrada en herramientas, sino en capas de validación del sistema.
 
@@ -26,7 +27,7 @@ docs/            # Documentación técnica
 
 Se utiliza una pirámide de testing clásica:
 
-```
+```text
 E2E (Playwright)
 -------------------------
 Integration (Backend)
@@ -125,7 +126,7 @@ test: {
 > **Note:** `globalSetup` runs **before** `setupFiles`. The `setupGlobal.js`
 > must load `.env.test` itself because `setupTest.js` (the setup file) runs after
 > the global setup has already completed.
-
+>
 > **Nota gap C2 (migración TS, Fase 0):** los `include` anteriores y los filtros por
 > substring de `apps/server/package.json` (`".unit.test.js"` / `".integration.test.js"`)
 > deben ampliarse a `.{js,ts}` ANTES del primer test convertido; si no, los tests `.ts`
@@ -190,7 +191,8 @@ El root actúa como **orquestador**, delegando la ejecución a cada workspace me
 npm run <script> --workspaces --if-present
 ```
 
-Cada workspace define sus propios scripts granulares (`test:unit`, `test:integration`, `test:watch`, `test:changed`), lo que permite aislar la ejecución por tipo de test y por workspace.
+Cada workspace define sus propios scripts granulares (`test:unit`, `test:integration`, `test:watch`, `test:changed`), lo
+que permite aislar la ejecución por tipo de test y por workspace.
 
 ---
 
@@ -238,13 +240,14 @@ _.ui.test.js → componentes (UI testing con React Testing Library)
 \*.integration.test.js → integración entre módulos (store, router, APIs)
 \*.properties.unit.test.js → property-based testing (fast-check)
 
-Se evita el uso genérico de _.test.js o _.spec.js sin contexto, ya que no permite identificar la intención del test.
+Se evita el uso genérico de _.test.js o_.spec.js sin contexto, ya que no permite identificar la intención del test.
 
 ---
 
 ### Backend
 
-Backend adopta **enfoque híbrido** (ver sección 8). Migración **completada** — los 161 unit tests ya están colocados junto a sus módulos:
+Backend adopta **enfoque híbrido** (ver sección 8). Migración **completada** — los 161 unit tests ya están colocados
+junto a sus módulos:
 
 ```plaintext
 # Unit tests: COLOCADOS junto al código que prueban (migración completa)
@@ -301,7 +304,9 @@ e2e/
   tests/
 ```
 
-**Migración completa**: los 161 unit tests existentes fueron movidos de `tests/unit/` a sus módulos correspondientes en `src/modules/` y `src/utils/`. La carpeta `tests/unit/` ya no contiene tests — solo `manual-test.js` (script, no test real). Los unit tests nuevos se colocan directamente junto al módulo desde día uno.
+**Migración completa**: los 161 unit tests existentes fueron movidos de `tests/unit/` a sus módulos correspondientes en
+`src/modules/` y `src/utils/`. La carpeta `tests/unit/` ya no contiene tests — solo `manual-test.js` (script, no test
+real). Los unit tests nuevos se colocan directamente junto al módulo desde día uno.
 
 ---
 
@@ -396,7 +401,8 @@ pagar la suite). **No hay re-check DCO** en este hook (`commit-msg` es el único
 - `origin/main` cubre TODOS los commits de la rama desde el fork point
 - Es el estándar de la industria: Nx Affected, Turbo­repo `--filter`, y Vitest `--changed` usan `origin/main`
 - Compatible con TBD (Trunk-Based Development): branches cortas, pushes frecuentes
-- El SAST usa además `git merge-base origin/main HEAD` (no `origin/main` a secas) para no atribuir al cambio hallazgos introducidos por terceros si `main` avanzó desde que se abrió la rama
+- El SAST usa además `git merge-base origin/main HEAD` (no `origin/main` a secas) para no atribuir al cambio hallazgos
+  introducidos por terceros si `main` avanzó desde que se abrió la rama
 
 **Excluidos de pre-push:**
 
@@ -533,7 +539,8 @@ ingestión de historial, cobertura limitada al diff) por lo que local y CI no pu
 2. Ejecuta `npm run test:tia` y revisa que pasa con la cobertura limitada al diff.
 3. Si tocaste `package.json`, `package-lock.json`, `.github/workflows/**`, `.dependency-cruiser.cjs`, `tsconfig.json`,
    `vitest.shared.js`, `vitest.sequencer.js`, configs de `vite`/`vitest` o `apps/server/prisma/**` (cualquier ruta
-   `shared`), o si borraste la cache (`test:tia:reset`), corre el full suite localmente (`npm run test:coverage`) antes de
+   `shared`), o si borraste la cache (`test:tia:reset`), corre el full suite localmente (`npm run test:coverage`) antes
+   de
    push — CI lo hará también, pero con timeout mayor. Si dudas de la selección en el PR, pide la etiqueta
    `ci:full-suite`: fuerza la suite completa sin tocar el código.
 4. Revisa el step summary del PR cuando CI corra: el step **Resolve TIA shadow metric** muestra `N/T = %` y `scope=changed`
@@ -591,7 +598,9 @@ sin scoping TIA). Ver el comentario junto al job `e2e` en `.github/workflows/ci.
 
 ## 8. Organización de Tests: Enfoque Híbrido (Consenso 2025-2026)
 
-Backend adopta un **enfoque híbrido** para la organización de tests: unit tests **colocados** junto al código que prueban, integration tests **centralizados** en `tests/integration/`, E2E tests **top-level** en `e2e/`. Este es el consenso que emerged en la comunidad Node.js/TypeScript entre 2025 y 2026.
+Backend adopta un **enfoque híbrido** para la organización de tests: unit tests **colocados** junto al código que
+prueban, integration tests **centralizados** en `tests/integration/`, E2E tests **top-level** en `e2e/`. Este es el
+consenso que emerged en la comunidad Node.js/TypeScript entre 2025 y 2026.
 
 ### 8.1 Colocated vs Centralized — Comparación
 
@@ -614,7 +623,8 @@ Industria técnica consultada (2025-2026):
 > _"Co-locate unit tests with the code they test. Put E2E tests in a separate top-level folder."_
 
 - **Posición**: Colocación fuerte para unit tests (`*.spec.ts` junto al módulo). E2E en `test/` separado.
-- **Por qué**: NestJS CLI genera `*.spec.ts` junto al archivo del módulo. El contenedor DI hace trivial el mocking, así los unit tests están inherentemente acoplados al módulo. E2E cruza módulos y necesita su propio espacio.
+- **Por qué**: NestJS CLI genera `*.spec.ts` junto al archivo del módulo. El contenedor DI hace trivial el mocking, así
+  los unit tests están inherentemente acoplados al módulo. E2E cruza módulos y necesita su propio espacio.
 - **Fuente**: [Encore — NestJS Project Structure Best Practices](https://encore.dev/resources/nestjs-project-structure-best-practices)
 
 #### Kent C. Dodds (Blog "Colocation", 2019)
@@ -622,7 +632,9 @@ Industria técnica consultada (2025-2026):
 > _"Co-locate unit test files next to source files. Put integration/E2E at root level."_
 
 - **Posición**: Colocar unit tests. E2E tests en raíz del proyecto.
-- **Por qué**: Testing debe ser como los comentarios de código — mantenerlos cerca de lo que describen. Refactors que mueven source mueven tests automáticamente. Import paths cortos. Si fuera otra ubicación, sería como un `DOCUMENTATION.md` gigante — nobody wants that.
+- **Por qué**: Testing debe ser como los comentarios de código — mantenerlos cerca de lo que describen. Refactors que
+  mueven source mueven tests automáticamente. Import paths cortos. Si fuera otra ubicación, sería como un
+  `DOCUMENTATION.md` gigante — nobody wants that.
 - **Fuente**: [Kent C. Dodds — Colocation](https://kentcdodds.com/blog/colocation)
 
 #### TypeScript TV (2026)
@@ -630,7 +642,8 @@ Industria técnica consultada (2025-2026):
 > _"Co-located Tests Scale Better"_
 
 - **Posición**: Colocación gana a centralizado en codebases TypeScript.
-- **Por qué**: Discovery instantáneo (test es el siguiente archivo en el sidebar), refactors sobreviven (mover carpeta = mover tests), visibilidad de gaps (no test file = señal visual), import paths cortos, ownership claro por squad.
+- **Por qué**: Discovery instantáneo (test es el siguiente archivo en el sidebar), refactors sobreviven (mover carpeta =
+  mover tests), visibilidad de gaps (no test file = señal visual), import paths cortos, ownership claro por squad.
 - **Fuente**: [TypeScript TV — Co-located Tests Scale Better](https://typescript.tv/best-practices/co-located-tests-scale-better/)
 
 #### Clean Architecture (Robert C. Martin)
@@ -638,19 +651,23 @@ Industria técnica consultada (2025-2026):
 > _"Tests are independently deployable components. Strong structural coupling between test and production code is an anti-pattern."_
 
 - **Posición**: Tests como componentes independientes. Acoplamiento estructural entre test y producción code es dañino.
-- **Por qué**: El "Fragile Tests Problem" ocurre cuando tests están estructuralmente acoplados al código de producción. Una Testing API debería desacoplarlos. La colocación inherentemente crea acoplamiento estructural.
+- **Por qué**: El "Fragile Tests Problem" ocurre cuando tests están estructuralmente acoplados al código de producción.
+  Una Testing API debería desacoplarlos. La colocación inherentemente crea acoplamiento estructural.
 - **Esta es la ARGUMENTACIÓN EN CONTRA más fuerte desde una fuente autoritativa.**
 - **Fuente**: Clean Architecture (Robert C. Martin), capítulo sobre testing
 
 #### Goldbergyoni / Node.js Best Practices
 
 - **Posición**: Estructura por componentes de negocio, no por capas. Tests implícitos como parte de cada componente.
-- **Por qué**: La recomendación 3-tier (entry-points / domain / data-access por componente) se presta naturalmente a tests colocados dentro de cada carpeta de componente. Pero el guide NO prescribe explícitamente la ubicación de archivos.
+- **Por qué**: La recomendación 3-tier (entry-points / domain / data-access por componente) se presta naturalmente a
+  tests colocados dentro de cada carpeta de componente. Pero el guide NO prescribe explícitamente la ubicación de
+  archivos.
 - **Fuentes**: [nodebestpractices](https://github.com/goldbergyoni/nodebestpractices), [nodejs-testing-best-practices](https://github.com/goldbergyoni/nodejs-testing-best-practices)
 
 #### Google Testing Blog
 
-- **Posición**: Sin prescripción explícita de ubicación de archivos. El monorepo interno (Bazel) típicamente coloca test targets en BUILD files junto al source.
+- **Posición**: Sin prescripción explícita de ubicación de archivos. El monorepo interno (Bazel) típicamente coloca test
+  targets en BUILD files junto al source.
 - **Focus**: Automation, TDD, continuous testing, test pyramid.
 - **Fuente**: [testing.googleblog.com](https://testing.googleblog.com/)
 
@@ -669,7 +686,8 @@ Industria técnica consultada (2025-2026):
 | Strapi      | Centralizado `test/` folder       | 65K   | Herencia                                      |
 | Payload CMS | Centralizado `tests/`             | 30K   | Herencia                                      |
 
-**Patrón**: Enterprise Express projects overwhelmingly use centralized test directories — pero es históricamente cultural, no óptimo. Estos proyectos pre-datan la trend de colocación.
+**Patrón**: Enterprise Express projects overwhelmingly use centralized test directories — pero es históricamente
+cultural, no óptimo. Estos proyectos pre-datan la trend de colocación.
 
 ### 8.3 Consenso Híbrido (2025-2026)
 
@@ -683,9 +701,12 @@ Industria técnica consultada (2025-2026):
 
 ### 8.4 Estado de la Migración — COMPLETADA
 
-La migración fue ejecutada en el change `refactor-test-architecture`. Los 161 unit tests fueron movidos de `tests/unit/` a sus ubicaciones coloadas en `src/`. La carpeta `tests/unit/` ya no contiene archivos de test (solo `manual-test.js` — script, no test).
+La migración fue ejecutada en el change `refactor-test-architecture`. Los 161 unit tests fueron movidos de `tests/unit/`
+a sus ubicaciones coloadas en `src/`. La carpeta `tests/unit/` ya no contiene archivos de test (solo `manual-test.js` —
+script, no test).
 
-La estrategia "move-when-touched" sigue siendo válida para **futuros cambios**: al modificar un módulo, si encuentra tests en `tests/unit/`, muévalos junto al módulo como parte del mismo PR.
+La estrategia "move-when-touched" sigue siendo válida para **futuros cambios**: al modificar un módulo, si encuentra
+tests en `tests/unit/`, muévalos junto al módulo como parte del mismo PR.
 
 ### 8.5 Vitest Config — Patrones de Inclusión
 
@@ -709,23 +730,25 @@ Esto permite coexistencia sin fricción durante la migración incremental.
 
 ### 8.6 REFERENCIAS
 
-- NestJS Best Practices: https://encore.dev/resources/nestjs-project-structure-best-practices
-- Kent C. Dodds — Colocation: https://kentcdodds.com/blog/colocation
-- TypeScript TV — Co-located Tests Scale Better: https://typescript.tv/best-practices/co-located-tests-scale-better/
-- Node.js Best Practices (goldbergyoni): https://github.com/goldbergyoni/nodebestpractices
-- Node.js Testing Best Practices: https://github.com/goldbergyoni/nodejs-testing-best-practices
-- Martin Fowler — Testing: https://martinfowler.com/testing/
-- Google Testing Blog: https://testing.googleblog.com/
-- Ghost CMS: https://github.com/TryGhost/Ghost
-- KeystoneJS: https://github.com/keystonejs/keystone
-- Strapi: https://github.com/strapi/strapi
+- NestJS Best Practices: <https://encore.dev/resources/nestjs-project-structure-best-practices>
+- Kent C. Dodds — Colocation: <https://kentcdodds.com/blog/colocation>
+- TypeScript TV — Co-located Tests Scale Better: <https://typescript.tv/best-practices/co-located-tests-scale-better/>
+- Node.js Best Practices (goldbergyoni): <https://github.com/goldbergyoni/nodebestpractices>
+- Node.js Testing Best Practices: <https://github.com/goldbergyoni/nodejs-testing-best-practices>
+- Martin Fowler — Testing: <https://martinfowler.com/testing/>
+- Google Testing Blog: <https://testing.googleblog.com/>
+- Ghost CMS: <https://github.com/TryGhost/Ghost>
+- KeystoneJS: <https://github.com/keystonejs/keystone>
+- Strapi: <https://github.com/strapi/strapi>
 - Clean Architecture (Robert C. Martin) — libro, capítulo sobre testing
 
 ---
 
 ## 9. Estrategia de Mocks
 
-La estrategia de mocks define cómo se controlan las dependencias externas durante el testing, garantizando pruebas deterministas, rápidas y mantenibles. En este proyecto, se adopta un enfoque por capas alineado con buenas prácticas modernas en aplicaciones React con Redux Toolkit y RTK Query.
+La estrategia de mocks define cómo se controlan las dependencias externas durante el testing, garantizando pruebas
+deterministas, rápidas y mantenibles. En este proyecto, se adopta un enfoque por capas alineado con buenas prácticas
+modernas en aplicaciones React con Redux Toolkit y RTK Query.
 
 ---
 
@@ -740,14 +763,14 @@ La estrategia de mocks define cómo se controlan las dependencias externas duran
 
 ### 9.2 Qué se Mockea
 
-#### ✅ Se mockea:
+#### ✅ Se mockea
 
 - Requests HTTP (APIs externas)
 - Navegación (`react-router`)
 - Funciones de librerías externas no deterministas
 - Tiempo (`Date`, `setTimeout`, etc.)
 
-#### ❌ No se mockea:
+#### ❌ No se mockea
 
 - Lógica de negocio interna
 - Selectores de Redux
@@ -957,7 +980,9 @@ Se recomienda:
 
 ## 12. Smoke Testing
 
-Smoke tests (pruebas de humo) son validaciones rápidas de verificación post-deploy que confirman que los servicios críticos responden correctamente. No testean lógica de negocio profunda, solo confirman que la infraestructura y los endpoints esenciales están "vivos".
+Smoke tests (pruebas de humo) son validaciones rápidas de verificación post-deploy que confirman que los servicios
+críticos responden correctamente. No testean lógica de negocio profunda, solo confirman que la infraestructura y los
+endpoints esenciales están "vivos".
 
 ### 12.1 Qué Son Smoke Tests
 
@@ -968,7 +993,7 @@ Smoke tests (pruebas de humo) son validaciones rápidas de verificación post-de
 
 ### 12.2 Ubicación
 
-```
+```text
 apps/server/tests/smoke/
   health.smoke.test.js        # Health check + métricas
   database.smoke.test.js      # Conectividad Prisma/PostgreSQL
@@ -1031,7 +1056,8 @@ Timeout estricto: 60s máximo (fallo rápido si el deploy está roto).
 
 ## 13. Regression Testing
 
-Regression testing es la suite que protege contra regresiones en módulos core. Combina unit + integration tests de los módulos críticos y se ejecuta automáticamente en pre-push y CI.
+Regression testing es la suite que protege contra regresiones en módulos core. Combina unit + integration tests de los
+módulos críticos y se ejecuta automáticamente en pre-push y CI.
 
 ### 13.1 Qué Es la Regression Suite
 
@@ -1083,7 +1109,8 @@ vitest run --changed origin/main --config vitest.regression.config.js
 - **Timeout**: ~30s (límite SSH GitHub)
 - **Excluidos**: E2E tests, smoke tests, integración con DB real
 
-> **Por qué no en pre-commit**: La suite de regresión tarda ~15-45s. Pre-commit debe ser <10s para no bloquear flujo de trabajo.
+> **Por qué no en pre-commit**: La suite de regresión tarda ~15-45s. Pre-commit debe ser <10s para no bloquear flujo de
+> trabajo.
 
 ### 13.5 Módulos Críticos Cubiertos
 
@@ -1097,7 +1124,8 @@ vitest run --changed origin/main --config vitest.regression.config.js
 
 ## 14. Priority Testing (Módulos ERP)
 
-La priorización de testing sigue el principio de **riesgo de negocio**: módulos que mueven dinero o gestionan identidad tienen prioridad máxima. Recursos limitados → máximo impacto.
+La priorización de testing sigue el principio de **riesgo de negocio**: módulos que mueven dinero o gestionan identidad
+tienen prioridad máxima. Recursos limitados → máximo impacto.
 
 ### 14.1 Tabla de Prioridades (3 Niveles)
 
@@ -1118,8 +1146,10 @@ La priorización de testing sigue el principio de **riesgo de negocio**: módulo
 
 **ALTO (Negocio Core)**:
 
-- **inventoryMovement / stock / products**: Trazabilidad inventario, costo promedio, stockouts. Error = rupture stock, valuación errónea.
-- **employees / attendance / vacation / permission**: RRHH core, compliance laboral, liquidaciones. Error = incumplimiento legal, conflictos internos.
+- **inventoryMovement / stock / products**: Trazabilidad inventario, costo promedio, stockouts. Error = rupture stock,
+  valuación errónea.
+- **employees / attendance / vacation / permission**: RRHH core, compliance laboral, liquidaciones. Error =
+  incumplimiento legal, conflictos internos.
 
 **NORMAL (Soporte)**:
 
@@ -1160,7 +1190,7 @@ Guía completa para ejecutar, mantener y extender la suite E2E con Playwright.
 
 ### 15.2 Estructura de Tests
 
-```
+```text
 e2e/
   tests/
     specs/
@@ -1315,7 +1345,8 @@ npm run test:e2e -- --project=chromium
 
 ## 16. Coverage Targets
 
-Metas de cobertura diferenciadas por criticidad del módulo. No existe un target único global — forzar 80% en todo el código genera tests de bajo valor en código trivial.
+Metas de cobertura diferenciadas por criticidad del módulo. No existe un target único global — forzar 80% en todo el
+código genera tests de bajo valor en código trivial.
 
 ### 16.1 Targets por Prioridad
 
@@ -1375,7 +1406,8 @@ export const coverageConfig = {
 };
 ```
 
-**Nota**: Los thresholds globales son bajos intencionalmente — la métrica real se valida **por módulo** en code review usando la tabla de la Sección 16.1. El coverage global puede ser bajo por módulos NORMAL sin que falle CI.
+**Nota**: Los thresholds globales son bajos intencionalmente — la métrica real se valida **por módulo** en code review
+usando la tabla de la Sección 16.1. El coverage global puede ser bajo por módulos NORMAL sin que falle CI.
 
 ### 16.4 Exclusiones Estándar
 
@@ -1417,18 +1449,22 @@ No está diseñada alrededor de herramientas, sino de validación del sistema.
 
 ## 18. Cross-Platform Considerations (Windows / Linux / macOS)
 
-Esta sección documenta los problemas de compatibilidad multiplataforma encontrados y las soluciones adoptadas para garantizar que la suite de testing funcione consistentemente en Windows (Git Bash/MSYS2), Linux y macOS.
+Esta sección documenta los problemas de compatibilidad multiplataforma encontrados y las soluciones adoptadas para
+garantizar que la suite de testing funcione consistentemente en Windows (Git Bash/MSYS2), Linux y macOS.
 
 ### 18.1 Windows Spawn Loop Issue con `npx`
 
-**Problema:** En Windows con Git Bash (MSYS2), `npx` invoca un shim `.cmd` que no propaga correctamente `EOF`/`SIGTERM`, causando procesos colgados (spawn loop) que no terminan — visible en Task Manager como múltiples procesos `node.exe` huérfanos tras ejecutar `npm run test`.
+**Problema:** En Windows con Git Bash (MSYS2), `npx` invoca un shim `.cmd` que no propaga correctamente `EOF`/`SIGTERM`,
+causando procesos colgados (spawn loop) que no terminan — visible en Task Manager como múltiples procesos `node.exe`
+huérfanos tras ejecutar `npm run test`.
 
 **Referencias:**
 
 - [npm/cli#8259](https://github.com/npm/cli/issues/8259) — `npx` no propaga señales en Windows
 - [nodejs/node#52681](https://github.com/nodejs/node/issues/52681) — Child process handling en Windows
 
-**Solución adoptada (D5, D12):** Eliminar `npx` de **todos** los scripts npm. Usar bins directos resolvidos por npm automáticamente desde `node_modules/.bin/`:
+**Solución adoptada (D5, D12):** Eliminar `npx` de **todos** los scripts npm. Usar bins directos resolvidos por npm
+automáticamente desde `node_modules/.bin/`:
 
 ```json
 // ❌ MALO - causa spawn loop en Windows
@@ -1447,9 +1483,13 @@ Esta sección documenta los problemas de compatibilidad multiplataforma encontra
 
 ### 18.2 Patrón de Delegación a Workspaces (`--workspaces --if-present`)
 
-**Problema:** Scripts root que invocan `npx vitest --config apps/X/vitest.config.js` ejecutan desde CWD incorrecto, rompen resolución de paths y añaden proceso intermediario. Adicionalmente, scripts root que encadenan workspaces con `&&` (ej. `npm run X --workspace=A && npm run X --workspace=B`) causan spawn loops en Windows: npm envuelve el `&&` en `cmd.exe /d /s /c`, perdiendo PATH y propagación de EOF (ver npm/cli#8259, npm/cli#7768).
+**Problema:** Scripts root que invocan `npx vitest --config apps/X/vitest.config.js` ejecutan desde CWD incorrecto,
+rompen resolución de paths y añaden proceso intermediario. Adicionalmente, scripts root que encadenan workspaces con
+`&&` (ej. `npm run X --workspace=A && npm run X --workspace=B`) causan spawn loops en Windows: npm envuelve el `&&` en
+`cmd.exe /d /s /c`, perdiendo PATH y propagación de EOF (ver npm/cli#8259, npm/cli#7768).
 
-**Solución (D6 + corrección Windows):** Usar `--workspaces --if-present` para delegar a todos los workspaces, o `concurrently -m 1 --kill-others-on-fail` para cadenas secuenciales:
+**Solución (D6 + corrección Windows):** Usar `--workspaces --if-present` para delegar a todos los workspaces, o
+`concurrently -m 1 --kill-others-on-fail` para cadenas secuenciales:
 
 ```json
 // ✅ Multi-workspace — npm maneja iteración internamente, sin cmd.exe wrapper
@@ -1489,7 +1529,8 @@ Esta sección documenta los problemas de compatibilidad multiplataforma encontra
 reporters: ['default', 'hanging-process'];
 ```
 
-**Uso:** Cuando vitest no termina, este reporter imprime handles abiertos (timers, connections, file handles) para identificar la causa raíz.
+**Uso:** Cuando vitest no termina, este reporter imprime handles abiertos (timers, connections, file handles) para
+identificar la causa raíz.
 
 ### 18.4 Pool Forks + `singleFork` Condicional (CI-only)
 
@@ -1505,7 +1546,8 @@ poolOptions: {
 ```
 
 - **Dev local:** Paralelismo completo (múltiples forks) → velocidad
-- **CI (Windows GitHub Actions):** `singleFork: true` → un solo proceso hijo → evita agotamiento de recursos / spawn issues en runners Windows
+- **CI (Windows GitHub Actions):** `singleFork: true` → un solo proceso hijo → evita agotamiento de recursos / spawn
+  issues en runners Windows
 
 ### 18.5 Husky Hooks sin `npx` (D12)
 
@@ -1550,7 +1592,8 @@ Previene tests colgados indefinidamente. Fail-fast principle.
 
 **Uso:** Cuando los tests no terminan, ejecutar `npm run test:debug` para ver qué handles mantienen el proceso vivo.
 
-**Dependencia:** `why-is-node-running` agregado como `devDependency` formal en `apps/server/package.json` y `apps/client/package.json` (D10) — no depender de copias en `docs/opencode/.../node_modules/`.
+**Dependencia:** `why-is-node-running` agregado como `devDependency` formal en `apps/server/package.json` y
+`apps/client/package.json` (D10) — no depender de copias en `docs/opencode/.../node_modules/`.
 
 ### 18.8 Resumen de Patrones Cross-Platform
 
@@ -1580,11 +1623,14 @@ Antes de mergear cambios a testing:
 
 ## 19. Diagnóstico de Tests Colgados (npm run test:debug)
 
-Esta sección documenta cómo diagnosticar tests que **cuelgan** (no terminan, no fallan, no pasan — el proceso se queda vivo indefinidamente).
+Esta sección documenta cómo diagnosticar tests que **cuelgan** (no terminan, no fallan, no pasan — el proceso se queda
+vivo indefinidamente).
 
 ### 19.1 Qué es `npm run test:debug`
 
-`test:debug` es un script de diagnóstico que utiliza `why-is-node-running` para imprimir todos los handles abiertos (timers, sockets, conexiones de base de datos, file handles, etc.) que mantienen el proceso de Node.js vivo después de que los tests deberían haber terminado.
+`test:debug` es un script de diagnóstico que utiliza `why-is-node-running` para imprimir todos los handles abiertos
+(timers, sockets, conexiones de base de datos, file handles, etc.) que mantienen el proceso de Node.js vivo después de
+que los tests deberían haber terminado.
 
 **Cuándo usarlo:**
 
@@ -1606,7 +1652,8 @@ El script en `package.json` (root):
 "test:debug": "node --import why-is-node-running/include node_modules/vitest/vitest.mjs run --config apps/server/vitest.config.js"
 ```
 
-Ejecuta Vitest con el módulo `why-is-node-running` importado via `--import`. Este módulo se engancha en el event loop de Node y, al finalizar (o al recibir SIGINT), imprime una lista de todos los handles abiertos con sus stack traces.
+Ejecuta Vitest con el módulo `why-is-node-running` importado via `--import`. Este módulo se engancha en el event loop de
+Node y, al finalizar (o al recibir SIGINT), imprime una lista de todos los handles abiertos con sus stack traces.
 
 ### 19.3 Ejemplo de Comando
 
@@ -1615,11 +1662,12 @@ Ejecuta Vitest con el módulo `why-is-node-running` importado via `--import`. Es
 npm run test:debug
 ```
 
-> **Nota**: El script actual apunta a `apps/server/vitest.config.js`. Para diagnosticar tests del client, crear un script variante o editar temporalmente el config path.
+> **Nota**: El script actual apunta a `apps/server/vitest.config.js`. Para diagnosticar tests del client, crear un
+> script variante o editar temporalmente el config path.
 
 ### 19.4 Ejemplo de Output
 
-```
+```text
 [why-is-node-running] Open handles preventing exit:
 ──────────────────────────────────────────────────────
 Timer (setTimeout)
@@ -1647,16 +1695,20 @@ TCPWRAP (socket)
 | **FSReqCallback**                  | File handle abierto (logs, uploads)           | Cerrar streams, usar `await fileHandle.close()`    |
 | **Immediate**                      | `setImmediate` no limpiado                    | Raro — revisar librerías terceras                  |
 
-**Patrón común en este proyecto:** Prisma Client mantiene pool de conexiones. Asegurar `afterAll(async () => { await prisma.$disconnect() })` en tests de integración.
+**Patrón común en este proyecto:** Prisma Client mantiene pool de conexiones. Asegurar
+`afterAll(async () => { await prisma.$disconnect() })` en tests de integración.
 
 ### 19.6 Limitaciones
 
-- **No identifica el handle exacto que causa el hang** — lista **todos** los handles abiertos al momento de la impresión. Debes correlacionar con tu código.
-- **Solo funciona si el proceso termina** — si el hang es un deadlock total, `why-is-node-running` puede no imprimir nada (el event loop nunca llega al checkpoint).
+- **No identifica el handle exacto que causa el hang** — lista **todos** los handles abiertos al momento de la
+  impresión. Debes correlacionar con tu código.
+- **Solo funciona si el proceso termina** — si el hang es un deadlock total, `why-is-node-running` puede no imprimir
+  nada (el event loop nunca llega al checkpoint).
 - **Requiere reproducción local** — algunos hangs solo ocurren en CI (diferentes recursos, límites de procesos).
-- **Output verbose** — en suites grandes puede listar decenas de handles; filtrar por stack trace de tu código (`apps/server/src/`, `apps/client/src/`).
+- **Output verbose** — en suites grandes puede listar decenas de handles; filtrar por stack trace de tu código
+  (`apps/server/src/`, `apps/client/src/`).
 
 ### 19.7 Referencia Externa
 
-- Documentación oficial: https://github.com/nuxt/why-is-node-running
+- Documentación oficial: <https://github.com/nuxt/why-is-node-running>
 - Issue relacionado en este repo: Cross-Platform Considerations §18.7

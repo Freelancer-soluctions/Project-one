@@ -40,6 +40,7 @@ export interface StockCreateData {
   maximum?: number | null;
   lot?: string | null;
   unitMeasure: unitMeasureStock;
+  unitCost?: number | null;
   expirationDate?: Date | null;
   createdOn: Date;
   createdBy: number;
@@ -55,6 +56,7 @@ export interface StockUpdateData {
   lot?: string | null;
   unitMeasure?: unitMeasureStock | undefined;
   expirationDate?: Date | null | undefined;
+  unitCost?: number | null;
   updatedOn: Date;
   updatedBy: number;
   warehouseId?: number | undefined;
@@ -68,6 +70,7 @@ export interface StockInput {
   maximum?: number | null;
   lot?: string | null;
   unitMeasure?: unitMeasureStock;
+  unitCost?: number | null;
   expirationDate?: Date | string | null;
   warehouseId?: number;
   productId?: number;

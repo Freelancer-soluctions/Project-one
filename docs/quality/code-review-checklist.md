@@ -79,7 +79,8 @@ reviewed run.
 
 ### Automated vs Human Review (2026)
 
-- [ ] Mechanics are delegated to CI: commit signing, Conventional Commits, PR title, DCO (the 4 checks of the ruleset) + dependency review — the human does NOT re-check these
+- [ ] Mechanics are delegated to CI: commit signing, Conventional Commits, PR title, DCO (the 4 checks of the ruleset) +
+      dependency review — the human does NOT re-check these
 - [ ] AI tools (Copilot/agents) used as a first "junior reviewer" pass for smells; AI comments do NOT count as an approval
 - [ ] Final design/judgment decisions and the actual **approve** come from a person
 - [ ] Reviewer focuses human effort on design, intent, security-of-design, and maintainability (non-automatable)
@@ -88,7 +89,9 @@ reviewed run.
 
 ## JSDoc Documentation Validation
 
-> **⚠️ Temporal (migración TS total, 2026-10-14):** el JSDoc de `apps/server` es provisional y **muere por archivo convertido** a `.ts`. Hoy `src/` solo usa `@param`/`@returns` (~2.586); `@typedef`/`@type` = 0 — no exigir `@typedef` en review. Fuente: `docs/backend/server-typescript-migration-research.md` §9.
+> **⚠️ Temporal (migración TS total, 2026-10-14):** el JSDoc de `apps/server` es provisional y **muere por archivo
+> convertido** a `.ts`. Hoy `src/` solo usa `@param`/`@returns` (~2.586); `@typedef`/`@type` = 0 — no exigir `@typedef`
+> en review. Fuente: `docs/backend/server-typescript-migration-research.md` §9.
 
 Use this dedicated section when reviewing JSDoc documentation in pull requests. It focuses exclusively on JSDoc standards.
 
@@ -182,7 +185,8 @@ Use this dedicated section when reviewing JSDoc documentation in pull requests. 
 ## Review Process
 
 1. **First Pass — Context**: read the PR title and body (what, why, how it was tested); check CI checks are green
-2. **Second Pass — Dimensions**: verify the 6 dimensions above (functionality, design, security, testing, performance, style) + JSDoc
+2. **Second Pass — Dimensions**: verify the 6 dimensions above (functionality, design, security, testing, performance,
+   style) + JSDoc
 3. **Third Pass — Severity**: tag findings Blocker / Warning / Nit; resolve blockers before merge; allow nits as follow-up
 4. **Final Pass — Verify**: run tests and linting locally if needed
 5. **Approval**: approve only when blockers resolved, warnings addressed (or justified), and all required checks pass

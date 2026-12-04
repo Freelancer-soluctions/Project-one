@@ -1,4 +1,6 @@
 import * as productsDao from './dao.js';
+import { prisma } from '../../config/db.js';
+import ClientError from '../../utils/responses&Errors/errors.js';
 import { getSafePagination } from '../../utils/pagination/pagination.js';
 import type {
   ProductAttributeRecord,
@@ -75,39 +77,149 @@ export const getAllProductsFilters = async () => {
  * @param {string} [data.barCode] - The optional barcode of the product (max 25 characters).
  * @returns {Promise<Object>} The created product.
  */
-export const createOne = async (userId: number, data: ProductInput) => {
-  const newProduct: ProductCreateData = {
-    sku: String(data.sku),
-    name: String(data.name),
-    productCategoryId: Number(data.productCategoryId),
-    productProviderId: Number(data.productProviderId),
-    price: Number(data.price),
-    cost: Number(data.cost),
-    stock: Number(data.stock),
-    description: data.description ? String(data.description) : null,
-    productStatusId: Number(data.productStatusId),
-    barCode: data.barCode ? String(data.barCode) : null, // Opcional
-    minOrderQuantity:
-      data.minOrderQuantity === undefined ||
-      data.minOrderQuantity === null ||
-      data.minOrderQuantity === ''
-        ? null
-        : Number(data.minOrderQuantity),
-    leadTimeDays:
-      data.leadTimeDays === undefined ||
-      data.leadTimeDays === null ||
-      data.leadTimeDays === ''
-        ? null
-        : Number(data.leadTimeDays),
-    taxRate:
-      data.taxRate === undefined || data.taxRate === null || data.taxRate === ''
-        ? 0
-        : Number(data.taxRate),
-    createdOn: new Date(),
-    createdBy: Number(userId),
-  };
 
-  return productsDao.createRow(newProduct);
+const createProductOffers = async (
+  productId: number,
+  userId: number,
+  offers: Array<Record<string, unknown>>,
+  data: ProductInput,
+  primaryOffer: unknown
+) => {
+  const legacyProviderId =
+    !offers.length && data.productProviderId != null
+      ? Number(data.productProviderId)
+      : null;
+  const offersToCreate = offers.length
+    ? offers
+    : legacyProviderId != null
+      ? [
+          {
+            providerId: legacyProviderId,
+            price: data.price,
+            cost: data.cost,
+            minOrderQuantity: data.minOrderQuantity,
+            leadTimeDays: data.leadTimeDays,
+            isPrimary: true,
+            active: true,
+          },
+        ]
+      : [];
+
+  if (!offersToCreate.length) return;
+
+  await prisma.$transaction(async (tx) => {
+    let primaryId: number | null = null;
+    for (const o of offersToCreate) {
+      const createdOffer = await tx.productProviderOffer.create({
+        data: {
+          productId,
+          providerId: Number(o['providerId']),
+          price: Number(o['price']),
+          cost: Number(o['cost']),
+          minOrderQuantity:
+            o['minOrderQuantity'] === undefined ||
+            o['minOrderQuantity'] === null ||
+            o['minOrderQuantity'] === ''
+              ? null
+              : Number(o['minOrderQuantity']),
+          leadTimeDays:
+            o['leadTimeDays'] === undefined ||
+            o['leadTimeDays'] === null ||
+            o['leadTimeDays'] === ''
+              ? null
+              : Number(o['leadTimeDays']),
+          isPrimary: Boolean(o['isPrimary'] ?? o === primaryOffer),
+          active: (o['active'] as boolean | undefined) ?? true,
+          createdOn: new Date(),
+          createdBy: Number(userId),
+        },
+      });
+      if (createdOffer.isPrimary) primaryId = createdOffer.id;
+    }
+    if (primaryId != null) {
+      const primary =
+        offersToCreate.find(
+          (o) => (o as Record<string, unknown>)['isPrimary']
+        ) ?? offersToCreate[0];
+      await tx.products.update({
+        where: { id: productId },
+        data: {
+          primaryOfferId: primaryId,
+          productProviderId: Number(
+            (primary as Record<string, unknown>)['providerId']
+          ),
+          price: Number((primary as Record<string, unknown>)['price']),
+          cost: Number((primary as Record<string, unknown>)['cost']),
+        },
+      });
+    }
+  });
+};
+
+const toNumberOrNull = (v: unknown): number | null => {
+  if (v === undefined || v === null || v === '') return null;
+  return Number(v);
+};
+
+const buildProductCreateData = (
+  data: ProductInput,
+  offers: Array<Record<string, unknown>>,
+  primaryOffer: Record<string, unknown> | null
+): ProductCreateData => ({
+  sku: String(data.sku),
+  name: String(data.name),
+  productCategoryId: Number(data.productCategoryId),
+  productProviderId: offers.length
+    ? Number((primaryOffer as Record<string, unknown> | null)?.['providerId'])
+    : data.productProviderId != null
+      ? Number(data.productProviderId)
+      : null,
+  price: offers.length
+    ? Number(
+        (primaryOffer as Record<string, unknown> | null)?.['price'] ??
+          data.price
+      )
+    : Number(data.price),
+  cost: offers.length
+    ? Number(
+        (primaryOffer as Record<string, unknown> | null)?.['cost'] ?? data.cost
+      )
+    : Number(data.cost),
+  stock: Number(data.stock),
+  description: data.description ? String(data.description) : null,
+  productStatusId: Number(data.productStatusId),
+  barCode: data.barCode ? String(data.barCode) : null,
+  minOrderQuantity: toNumberOrNull(data.minOrderQuantity),
+  leadTimeDays: toNumberOrNull(data.leadTimeDays),
+  taxRate:
+    data.taxRate === undefined || data.taxRate === null || data.taxRate === ''
+      ? 0
+      : Number(data.taxRate),
+  createdOn: new Date(),
+  createdBy: 0,
+});
+
+export const createOne = async (userId: number, data: ProductInput) => {
+  const offers = Array.isArray(data.offers) ? data.offers : [];
+  const primaryOffer =
+    offers.find((o) => o.isPrimary) ?? (offers.length ? offers[0] : null);
+
+  const newProduct = buildProductCreateData(
+    data,
+    offers,
+    (primaryOffer ?? null) as Record<string, unknown> | null
+  );
+  newProduct.createdBy = Number(userId);
+
+  const created = await productsDao.createRow(newProduct);
+  await createProductOffers(
+    created.id,
+    userId,
+    offers,
+    data,
+    (primaryOffer ?? null) as Record<string, unknown> | null
+  );
+  return created;
 };
 
 /**
@@ -243,4 +355,62 @@ export const saveProductAttributes = async (data: ProductAttributeInput[]) => {
 export const deleteProductsAttributeById = async (id: number | string) => {
   const rowId = Number(id);
   return productsDao.deleteProductsAttributeById({ id: rowId });
+};
+
+export const getProductOffers = async (productId: number) =>
+  productsDao.getProductOffers(productId);
+
+export const createProductOffer = async (
+  productId: number,
+  data: Record<string, unknown>,
+  userId: number
+) => {
+  try {
+    const offer = await productsDao.createProductOffer({
+      productId,
+      providerId: Number(data['providerId']),
+      price: Number(data['price']),
+      cost: Number(data['cost']),
+      minOrderQuantity: data['minOrderQuantity'] as number | null,
+      leadTimeDays: data['leadTimeDays'] as number | null,
+      isPrimary: (data['isPrimary'] as boolean | undefined) ?? false,
+      active: (data['active'] as boolean | undefined) ?? true,
+      createdBy: userId,
+    });
+    if (offer.isPrimary) {
+      await prisma.products.update({
+        where: { id: productId },
+        data: {
+          primaryOfferId: offer.id,
+          productProviderId: offer.providerId,
+          price: offer.price,
+          cost: offer.cost,
+        },
+      });
+    }
+    return offer;
+  } catch (error: unknown) {
+    const err = error as { code?: string; message?: string };
+    if (
+      err?.code === 'P2002' ||
+      String(err?.message || '').includes('Unique constraint')
+    )
+      throw new ClientError('Offer already exists for this provider', 409);
+    throw error;
+  }
+};
+
+export const deleteProductOffer = async (id: number, productId: number) => {
+  const result = await productsDao.deleteProductOffer(id, productId);
+  if (!result || result.count === 0) {
+    throw new ClientError('Offer not found', 404);
+  }
+};
+
+export const setPrimaryProductOffer = async (
+  productId: number,
+  offerId: number,
+  userId: number
+) => {
+  return productsDao.setPrimaryProductOffer(productId, offerId, userId);
 };

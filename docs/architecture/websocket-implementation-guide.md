@@ -2,7 +2,7 @@
 
 ## Cómo estudiar los niveles (guía de lectura)
 
-```
+```text
 Nivel 1  → level-01-conceptos.js     (solo teoría — empieza aquí)
 Nivel 2  → level-02-server.js        (servidor productivo + cliente)
 Nivel 3  → auth.js / level-04-auth   (autenticación JWT)
@@ -15,19 +15,22 @@ Nivel 9  → nginx.conf + Docker       (WSS + despliegue)
 Nivel 10 → adapter.js / level-11     (escalamiento Redis)
 ```
 
-**Orden recomendado:** Lee cada nivel en orden. Cada nivel educativo (`level-XX-*.js`) es un archivo standalone que puedes ejecutar con `node` para verlo funcionar. El archivo `level-02-server.js` es especial: es TAMBIÉN el servidor productivo integrado en Express.
+**Orden recomendado:** Lee cada nivel en orden. Cada nivel educativo (`level-XX-*.js`) es un archivo standalone que
+puedes ejecutar con `node` para verlo funcionar. El archivo `level-02-server.js` es especial: es TAMBIÉN el servidor
+productivo integrado en Express.
 
 ---
 
 ## ¿Qué se implementó? (10 niveles)
 
-El sistema WebSocket se implementó siguiendo **10 niveles progresivos** en `apps/server/src/socket/` y su contraparte cliente en `apps/client/src/`. Cada nivel es un change OpenSpec archivado en `openspec/changes/archive/`.
+El sistema WebSocket se implementó siguiendo **10 niveles progresivos** en `apps/server/src/socket/` y su contraparte
+cliente en `apps/client/src/`. Cada nivel es un change OpenSpec archivado en `openspec/changes/archive/`.
 
 ---
 
 ## Mapa de Arquitectura Actual
 
-```
+```text
 apps/server/src/socket/
 ├── auth.js                        # Middleware JWT (HS256, misma SECRETKEY que Express)
 ├── rooms.js                       # Gestión de salas user:<ID>
@@ -71,7 +74,8 @@ apps/client/src/
 
 **Archivos:** `level-01-conceptos.js` (solo comentarios)
 
-**Qué hace:** Explica teoría WebSocket vs HTTP, qué es Socket.IO, Engine.IO, lifecycle de conexión, diferencia entre `io.emit`, `socket.emit`, `socket.broadcast`.
+**Qué hace:** Explica teoría WebSocket vs HTTP, qué es Socket.IO, Engine.IO, lifecycle de conexión, diferencia entre
+`io.emit`, `socket.emit`, `socket.broadcast`.
 
 **Implementado:** ✅ Sí — archivo educativo con 0 código, solo documentación inline.
 
@@ -108,7 +112,8 @@ apps/client/src/
 - `test-client.html` — Cliente HTML educativo
 - `useSocket.js` — Hook React (conexión, auth, refresh token, room join)
 
-**Implementado:** ✅ Sí, completamente. Integrado en `bin/index.js` vía `attachSocketServer(httpServer)`. Express y Socket.IO comparten el mismo puerto 3000.
+**Implementado:** ✅ Sí, completamente. Integrado en `bin/index.js` vía `attachSocketServer(httpServer)`. Express y
+Socket.IO comparten el mismo puerto 3000.
 
 ---
 
@@ -141,7 +146,8 @@ apps/client/src/
 
 - `rooms.js` — `joinUserRoom()`, `leaveUserRoom()`, `getActiveUserSockets()`, `isUserOnline()`, `getActiveRoomCount()`
 
-**Convención:** `user:<ID>` — cada usuario tiene su sala personal. Multi-tab soportado naturalmente (varios sockets en misma sala). Socket.IO maneja cleanup automático al desconectar.
+**Convención:** `user:<ID>` — cada usuario tiene su sala personal. Multi-tab soportado naturalmente (varios sockets en
+misma sala). Socket.IO maneja cleanup automático al desconectar.
 
 **Cliente:** `useSocket.js` emite `room:join` tras conexión exitosa.
 
@@ -154,7 +160,8 @@ apps/client/src/
 **Archivos productivos:**
 
 - `events/schemas.js` — Validación Joi: envelope + payload, XSS prevention (`noHtml`)
-- `events/mentionEvents.js` — Handlers `mention:new` (envía a sala del mencionado) y `mention:read` (broadcast a otros sockets del mismo usuario)
+- `events/mentionEvents.js` — Handlers `mention:new` (envía a sala del mencionado) y `mention:read` (broadcast a otros
+  sockets del mismo usuario)
 
 **Catálogo de eventos:**
 
@@ -184,7 +191,7 @@ apps/client/src/
 
 **Arquitectura Clave:**
 
-```
+```text
 Controller HTTP → Service Layer → notificationBus → Socket.IO → Cliente
        │                │                │                │
     createNote()    mentionParser()   EventEmitter    io.to(room)
@@ -280,7 +287,7 @@ handleConnection(io, socket, getBacklogFn);
 
 **Árbol de decisión:**
 
-```
+```text
 ¿Un servidor alcanza? → Sí → Fin
    ↓ No
 ¿CPU limitada? → PM2 cluster (ecosystem.config.js)
@@ -296,7 +303,7 @@ handleConnection(io, socket, getBacklogFn);
 
 ---
 
-# ✅ CAMBIOS IMPLEMENTADOS
+## ✅ CAMBIOS IMPLEMENTADOS
 
 ## Gap #1: Socket.IO integrado en bootstrap ✅
 
@@ -305,7 +312,8 @@ handleConnection(io, socket, getBacklogFn);
 - `src/bin/index.js` — ahora usa `createServer(app)`, importa `attachSocketServer(httpServer)`, graceful shutdown unificado
 - `src/socket/levels/level-02-server.js` — refactorizado a función `attachSocketServer(httpServer)` exportada
 
-**Ya no necesitas hacer nada.** Socket.IO arranca automáticamente con `npm run dev`. Express y WS comparten el mismo puerto (3000).
+**Ya no necesitas hacer nada.** Socket.IO arranca automáticamente con `npm run dev`. Express y WS comparten el mismo
+puerto (3000).
 
 ---
 
@@ -319,11 +327,12 @@ handleConnection(io, socket, getBacklogFn);
 - `createNote()` — emite `MENTION_CREATED` por cada mención detectada después de guardar
 - `updateNoteById()` — emite `MENTION_CREATED` por cada mención al actualizar contenido
 
-**Ya no necesitas hacer nada.** El flujo completo funciona: al crear/editar nota con @mención → `bus.emit()` → Socket.IO → `io.to(user:ID).emit('mention:new')` → cliente muestra toast.
+**Ya no necesitas hacer nada.** El flujo completo funciona: al crear/editar nota con @mención → `bus.emit()` → Socket.IO
+→ `io.to(user:ID).emit('mention:new')` → cliente muestra toast.
 
 ---
 
-# ⚠️ LO QUE QUEDA PENDIENTE (TU RESPONSABILIDAD)
+## ⚠️ LO QUE QUEDA PENDIENTE (TU RESPONSABILIDAD)
 
 ## Pendiente: Probar el flujo completo
 

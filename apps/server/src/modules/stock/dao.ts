@@ -43,7 +43,7 @@ export const getAllStock = async ({
           WHEN s."expirationDate" < CURRENT_DATE THEN 'EXPIRED'
           ELSE 'NOT EXPIRED'
         END AS "expirationStatus",
-        (s."quantity" * p."price") AS "totalCost"
+        (s."quantity" * COALESCE(s."unitCost", p."cost")) AS "totalCost"
 
       FROM "stock" s
       LEFT JOIN "users" u ON s."createdBy" = u.id
@@ -143,6 +143,7 @@ export const createStock = async (
       ...(data.expirationDate !== undefined && {
         expirationDate: data.expirationDate,
       }),
+      ...(data.unitCost !== undefined && { unitCost: data.unitCost }),
 
       createdOn: data.createdOn,
       warehouse: {
@@ -189,6 +190,7 @@ export const updateStock = async (
       ...(data.expirationDate !== undefined && {
         expirationDate: data.expirationDate,
       }),
+      ...(data.unitCost !== undefined && { unitCost: data.unitCost }),
       updatedOn: data.updatedOn,
       ...(data.warehouseId !== undefined && {
         warehouse: {

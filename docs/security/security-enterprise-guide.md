@@ -12,10 +12,12 @@
 
 ### 1.1 Propósito
 
-Esta guía establece el **marco de seguridad enterprise** para el monorepo **Project One** (Node.js/Express + Prisma + PostgreSQL + React/Vite + JWT + GitHub Actions + AWS ECS/RDS + Vercel + Floci). Su objetivo es:
+Esta guía establece el **marco de seguridad enterprise** para el monorepo **Project One** (Node.js/Express + Prisma +
+PostgreSQL + React/Vite + JWT + GitHub Actions + AWS ECS/RDS + Vercel + Floci). Su objetivo es:
 
 - **Unificar** criterios, estándares y prácticas de seguridad en un solo documento de referencia
-- **Complementar** (no duplicar) la documentación existente: `SECURITY.md` (políticas OWASP Top 10 implementadas y defense in depth post-implementación), `semgrep-rules.md` (reglas Semgrep SAST)
+- **Complementar** (no duplicar) la documentación existente: `SECURITY.md` (políticas OWASP Top 10 implementadas y
+  defense in depth post-implementación), `semgrep-rules.md` (reglas Semgrep SAST)
 - **Proveer** una hoja de ruta madurez seguridad (niveles 1–5) con gap analysis accionable
 - **Servir** como evidencia para auditorías (ISO 27001, SOC 2, FedRAMP, PCI-DSS, GDPR/CCPA)
 
@@ -107,7 +109,8 @@ Esta guía establece el **marco de seguridad enterprise** para el monorepo **Pro
 | **Respond (RS)**  | A.16.1                   | 13, 16, 17, 18         | CC7.1–7.5            | Operations     | RR.1–RR.2       | —           | IR-1–IR-9               | 12.10                     | 164.308(a)(6) | Art. 33–34     |
 | **Recover (RC)**  | A.17.1–17.2              | 11, 17, 18             | CC7.1–7.5            | —              | —               | —           | CP-1–CP-10              | 12.10                     | 164.308(a)(7) | Art. 32        |
 
-> **Nota**: La función **Govern (GV)** es **nueva en CSF 2.0** (2024). Establece la gobernanza, estrategia y supervisión del programa de ciberseguridad. Antes estaba implícita; ahora es explícita y medible.
+> **Nota**: La función **Govern (GV)** es **nueva en CSF 2.0** (2024). Establece la gobernanza, estrategia y supervisión
+> del programa de ciberseguridad. Antes estaba implícita; ahora es explícita y medible.
 
 ### 3.2 Mapeo Controles Críticos Project One → Estándares
 
@@ -147,7 +150,7 @@ Esta guía establece el **marco de seguridad enterprise** para el monorepo **Pro
 
 ### 4.2 Cuándo Usar Cada Una (Decision Tree)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  ¿Nuevo feature o cambio arquitectónico significativo?      │
 └──────────────┬──────────────────────────────────────────────┘
@@ -690,7 +693,7 @@ graph TB
 
 **Arquitectura SSO Project One**:
 
-```
+```text
 ┌─────────────┐     SAML/OIDC      ┌──────────────────┐
 │  IdP Corp   │◄──────────────────►│   Project One    │
 │ (Azure AD,  │   Federation       │   (Auth Service) │
@@ -2321,7 +2324,8 @@ jobs:
 | **Cost**         | Gratis (OSS)                | Gratis (OSS)                                         | Gratis (público), GHAS (privado)        |
 | **Best For**     | CI gates, pre-commit, local | High-confidence detection, verification              | Always-on, push protection, compliance  |
 
-**Project One**: **Capas múltiples** — Gitleaks pre-commit (staged) + Gitleaks CI (PR diff) + GitHub Secret Scanning (push protection) + Gitleaks scheduled (full history weekly).
+**Project One**: **Capas múltiples** — Gitleaks pre-commit (staged) + Gitleaks CI (PR diff) + GitHub Secret Scanning
+(push protection) + Gitleaks scheduled (full history weekly).
 
 ### 15.3 Integración CI/CD Project One (Actual + Plan)
 
@@ -2377,7 +2381,9 @@ graph LR
 
 ## 16. CI/CD Security Enterprise (APARTADO ESTRELLA)
 
-> **Esta es la sección más detallada y crítica del documento. Cubre hardening pipeline, SLSA, sigstore, artifact signing, SBOM/VEX, runner security, GH Environments, attack vectors, pipeline YAML completo, y diagrama DevSecOps end-to-end.**
+> **Esta es la sección más detallada y crítica del documento. Cubre hardening pipeline, SLSA, sigstore, artifact
+> signing, SBOM/VEX, runner security, GH Environments, attack vectors, pipeline YAML completo, y diagrama DevSecOps
+> end-to-end.**
 
 ### 16.1 Pipeline Hardening
 
@@ -2698,7 +2704,8 @@ docker push myorg/project-one:tag  # Firma automática con clave local
 docker trust inspect --pretty myorg/project-one:tag
 ```
 
-> **Recomendación**: Usar **cosign keyless** (Sigstore) en lugar de DCT/Notary. Sin gestión de claves, identidad OIDC, transparency log (Rekor).
+> **Recomendación**: Usar **cosign keyless** (Sigstore) en lugar de DCT/Notary. Sin gestión de claves, identidad OIDC,
+> transparency log (Rekor).
 
 ### 16.4 Dependency Pinning
 
@@ -2793,11 +2800,14 @@ updates:
 | **Ephemeral Self-Hosted**       | Si necesario: `actions-runner-controller` en K8s con pods efímeros por job                                                 |
 | **Hardening Runner**            | Clean checkout, sin secrets en `env` globales, `actions/checkout` con persist-credentials: false, pinning de actions a SHA |
 
-> **Regla Project One**: GitHub-Hosted runners para el 100% de los jobs. Prohibido runners persistentes self-hosted (riesgo de contaminación y fuga de secrets). Si se requiere self-hosted, usar ARC con pods efímeros + GitHub Environments para restringir acceso a secrets.
+> **Regla Project One**: GitHub-Hosted runners para el 100% de los jobs. Prohibido runners persistentes self-hosted
+> (riesgo de contaminación y fuga de secrets). Si se requiere self-hosted, usar ARC con pods efímeros + GitHub
+> Environments para restringir acceso a secrets.
 
 ### 16.6 GitHub Environments (Gates de Deploy)
 
-GitHub Environments añaden **capas de protección** sobre secrets y deploys. Cada entorno tiene su propio conjunto de secrets, reglas de protección y visibilidad.
+GitHub Environments añaden **capas de protección** sobre secrets y deploys. Cada entorno tiene su propio conjunto de
+secrets, reglas de protección y visibilidad.
 
 | Entorno         | Required Reviewers                 | Deployment Branches | Wait Timer  | Secrets Scoped | Uso Project One                              |
 | --------------- | ---------------------------------- | ------------------- | ----------- | -------------- | -------------------------------------------- |
@@ -2843,13 +2853,16 @@ jobs:
         run: aws ecs deploy --cluster project-one-prod --service api --codedeploy-appspec appspec.yml
 ```
 
-**Jerarquía de Secrets**: `Repository secrets` < `Environment secrets` < `Organization secrets`. Las environment secrets solo se inyectan en jobs con ese `environment:` — un atacante que comprometa un PR **no puede** acceder a secrets de producción si el job no las declara.
+**Jerarquía de Secrets**: `Repository secrets` < `Environment secrets` < `Organization secrets`. Las environment secrets
+solo se inyectan en jobs con ese `environment:` — un atacante que comprometa un PR **no puede** acceder a secrets de
+producción si el job no las declara.
 
 **Cross-ref**: ver `../CONTEXT-CICD.md` sección 6 para los 4 entornos definidos (Local, Preview, Staging, Prod).
 
 ### 16.7 Pipeline Attack Vectors (Cómo te Atacan el CI/CD)
 
-Los pipelines son un **objetivo de alto valor**: dan acceso a secrets, producción y la cadena de suministro. Estos son los vectores más explotados:
+Los pipelines son un **objetivo de alto valor**: dan acceso a secrets, producción y la cadena de suministro. Estos son
+los vectores más explotados:
 
 | Vector                                  | Descripción                                                     | Ejemplo Vulnerable                                                                     | Mitigación                                                                                                                                    |
 | --------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2883,7 +2896,8 @@ jobs:
 
 ### 16.8 SBOM en CI + VEX
 
-**SBOM** (Software Bill of Materials): inventario machine-readable de componentes, versiones y dependencias de un artifact. **Obligatorio** para cumplir con la Orden Ejecutiva US 14028, SLSA, y estándares enterprise.
+**SBOM** (Software Bill of Materials): inventario machine-readable de componentes, versiones y dependencias de un
+artifact. **Obligatorio** para cumplir con la Orden Ejecutiva US 14028, SLSA, y estándares enterprise.
 
 | Aspecto              | CycloneDX 1.6                         | SPDX 3.0                            |
 | -------------------- | ------------------------------------- | ----------------------------------- |
@@ -2894,7 +2908,8 @@ jobs:
 | **Extras**           | CBOM (crypto BOM), services, pedigree | AI/ML model cards, dataset profiles |
 | **Casos de uso**     | Seguridad app, VEX, compliance        | Licensing, SBOM general, AI         |
 
-**VEX** (Vulnerability Exploitability eXchange): declara si una vulnerabilidad conocida en un componente **es explotable en tu contexto**. Evita alertas falsas.
+**VEX** (Vulnerability Exploitability eXchange): declara si una vulnerabilidad conocida en un componente **es explotable
+en tu contexto**. Evita alertas falsas.
 
 | Estado VEX            | Significado                                                             |
 | --------------------- | ----------------------------------------------------------------------- |
@@ -2943,11 +2958,14 @@ jobs:
           path: sbom.*.json
 ```
 
-**Caso de uso VEX**: Trivy reporta `CVE-2024-XXXXX` en `axios@1.6.0` que afecta a la feature de `server-sent events`. Si Project One **no usa SSE**, el equipo de seguridad emite un statement VEX `not_affected` con justificación. El pipeline deja de bloquear el deploy, pero el statement queda como evidencia auditable.
+**Caso de uso VEX**: Trivy reporta `CVE-2024-XXXXX` en `axios@1.6.0` que afecta a la feature de `server-sent events`. Si
+Project One **no usa SSE**, el equipo de seguridad emite un statement VEX `not_affected` con justificación. El pipeline
+deja de bloquear el deploy, pero el statement queda como evidencia auditable.
 
 ### 16.9 DORA Metrics + DevSecOps
 
-Las métricas DORA miden el **rendimiento de entrega** y se integran con seguridad para probar que **seguridad no ralentiza el delivery** (DevSecOps: seguridad como acelerador, no como freno).
+Las métricas DORA miden el **rendimiento de entrega** y se integran con seguridad para probar que **seguridad no
+ralentiza el delivery** (DevSecOps: seguridad como acelerador, no como freno).
 
 | Métrica                   | Definición                                   | Elite    | High           | Medium         | Low        |
 | ------------------------- | -------------------------------------------- | -------- | -------------- | -------------- | ---------- |
@@ -2965,11 +2983,13 @@ Las métricas DORA miden el **rendimiento de entrega** y se integran con segurid
 | **MTTR**                 | Runbooks de IR listos, rollback automatizado (blue/green), observabilidad (Falco, SIEM) detectan antes                   |
 | **CFR**                  | Scanning automático en CI atrapa vulnerabilidades antes del merge, reduciendo fallos en prod                             |
 
-**Cross-ref**: ver KPIs y estado actual en `../CONTEXT-CICD.md` sección 12. Objetivo Project One: **High tier** en las 4 métricas con cero regresiones de seguridad.
+**Cross-ref**: ver KPIs y estado actual en `../CONTEXT-CICD.md` sección 12. Objetivo Project One: **High tier** en las 4
+métricas con cero regresiones de seguridad.
 
 ### 16.10 Pipeline YAML Seguro Completo (Node/Express + React + Prisma + GH Actions + AWS)
 
-Workflow de referencia con **todos** los controles: least-privilege, OIDC, scans, SBOM, signing, SLSA, environments con gates.
+Workflow de referencia con **todos** los controles: least-privilege, OIDC, scans, SBOM, signing, SLSA, environments con
+gates.
 
 ```yaml
 # .github/workflows/ci-cd.yml
@@ -3391,13 +3411,13 @@ La seguridad no termina en el deploy. El **runtime** requiere protección activa
 
 ### 17.1 RASP (Runtime Application Self-Protection)
 
-| Aspecto | WAF | RASP |
-|---------|-----|------|
-| **Dónde** | Edge (red) | Dentro de la aplicación (runtime) |
-| **Visibilidad** | Tráfico HTTP | Contexto completo (app, data, framework) |
-| **Precisión** | Falsos positivos por falta de contexto | Alta precisión (entiende el stack) |
-| **Ejemplo** | AWS WAF, CloudFlare | Contrast Security, Datadog ASM, Sqreen |
-| **Coste** | Bajo | Mayor (instrumentación) |
+| Aspecto         | WAF                                    | RASP                                     |
+| --------------- | -------------------------------------- | ---------------------------------------- |
+| **Dónde**       | Edge (red)                             | Dentro de la aplicación (runtime)        |
+| **Visibilidad** | Tráfico HTTP                           | Contexto completo (app, data, framework) |
+| **Precisión**   | Falsos positivos por falta de contexto | Alta precisión (entiende el stack)       |
+| **Ejemplo**     | AWS WAF, CloudFlare                    | Contrast Security, Datadog ASM, Sqreen   |
+| **Coste**       | Bajo                                   | Mayor (instrumentación)                  |
 
 **Recomendación enterprise**: usar **ambos** — WAF en edge para protección volumétrica, RASP en runtime para ataques que requieren contexto de la aplicación (SQLi paramétrico, RCE, auth bypass).
 
@@ -3405,11 +3425,11 @@ La seguridad no termina en el deploy. El **runtime** requiere protección activa
 
 Tecnología que ejecuta programas seguros en el kernel sin modificar código del kernel. Permite observabilidad profunda de syscalls, red y procesos.
 
-| Herramienta | Qué hace | Uso |
-|-------------|----------|-----|
-| **Cilium** | CNI + eBPF para red K8s, Hubble observabilidad | Network policies, service mesh, L7 visibility |
-| **Tetragon** | Runtime security con eBPF (Cilium) | Detección de procesos maliciosos, actividades sospechosas |
-| **Falco** (CNCF) | Runtime security engine, reglas de syscalls | Alertas en tiempo real (shell en container, escalada) |
+| Herramienta      | Qué hace                                       | Uso                                                       |
+| ---------------- | ---------------------------------------------- | --------------------------------------------------------- |
+| **Cilium**       | CNI + eBPF para red K8s, Hubble observabilidad | Network policies, service mesh, L7 visibility             |
+| **Tetragon**     | Runtime security con eBPF (Cilium)             | Detección de procesos maliciosos, actividades sospechosas |
+| **Falco** (CNCF) | Runtime security engine, reglas de syscalls    | Alertas en tiempo real (shell en container, escalada)     |
 
 ```yaml
 # Falco - Regla: shell ejecutado dentro de container
@@ -3482,7 +3502,8 @@ function logAuditEvent({ actor, action, target, outcome, ip, metadata = {} }) {
 }
 ```
 
-> **Regla**: Nunca loggear secrets, tokens, passwords o PII sin enmascarar. El formato JSON estructurado permite SIEM parsing y correlación por `requestId`.
+> **Regla**: Nunca loggear secrets, tokens, passwords o PII sin enmascarar. El formato JSON estructurado permite SIEM
+> parsing y correlación por `requestId`.
 
 ---
 
@@ -3578,7 +3599,8 @@ EXPOSE 3000
 CMD ["dist/index.js"]
 ```
 
-**Beneficios distroless**: sin shell, sin package manager, sin compiladores — superficie de ataque mínima. Si el atacante logra RCE, no tiene shell para pivotar.
+**Beneficios distroless**: sin shell, sin package manager, sin compiladores — superficie de ataque mínima. Si el
+atacante logra RCE, no tiene shell para pivotar.
 
 ### 19.2 Hardening de Container
 
@@ -3744,7 +3766,8 @@ spec:
 | **Linkerd** | ✅ Auto   | ✅                          | Más ligero, Rust data plane |
 | **Cilium**  | ✅ (eBPF) | ✅ Hubble                   | CNI + mesh en uno           |
 
-> **Patrón enterprise**: mTLS automático entre services (identidad por workload, no por IP), zero-trust interno, sin exponer servicios al network externo.
+> **Patrón enterprise**: mTLS automático entre services (identidad por workload, no por IP), zero-trust interno, sin
+> exponer servicios al network externo.
 
 ---
 
@@ -3760,7 +3783,7 @@ spec:
 
 **Fórmula de priorización**:
 
-```
+```text
 Prioridad = f(CVSS v4 severity, EPSS percentile, KEV presence, business exposure)
 
 Reglas:
@@ -3783,7 +3806,7 @@ Reglas:
 
 ### 20.3 Workflow de Gestión
 
-```
+```text
 DETECT → TRIAGE → ASSIGN → REMEDIATE → VERIFY → CLOSE
    │        │         │          │          │         │
  Trivy    CVSS+    Security   Fix/      Re-scan    Registrar
@@ -3905,7 +3928,8 @@ graph LR
 | **Formato**       | 60–90 min, inyectar eventos, evaluar decisiones                 |
 | **Output**        | Gaps en runbooks, decisiones de escalado, entrenamiento         |
 
-> **Compliance**: GDPR exige notificar breach a la autoridad en **72 horas** y a los afectados sin demora injustificada. Los runbooks deben incluir contactos legales y de reguladores.
+> **Compliance**: GDPR exige notificar breach a la autoridad en **72 horas** y a los afectados sin demora injustificada.
+> Los runbooks deben incluir contactos legales y de reguladores.
 
 ---
 
@@ -3964,7 +3988,7 @@ resources:
 
 ### 22.5 Preparación de Auditoría
 
-```
+```text
 1. Gap assessment (vs framework objetivo)
 2. Control owners asignados
 3. Evidence readiness: buckets de evidencia automatizados
@@ -4048,7 +4072,8 @@ const result = safeMathEvaluator(req.body.expression); // parser whitelist
 | **L2** | Sistemas con datos sensibles           | L1 + manual review, threat modeling         |
 | **L3** | Sistemas críticos (financieros, salud) | L2 + diseño verificado, pen test, hardening |
 
-Capítulos ASVS: V1 Arquitectura, V2 Autenticación, V3 Sesión, V4 Acceso, V5 Validación, V6 Storage, V7 Cripto, V8 Comunicación, V9 Errores/Logging, V10 Datos, V11 Malicioso, V12 Negocio, V13 Archivos, V14 API.
+Capítulos ASVS: V1 Arquitectura, V2 Autenticación, V3 Sesión, V4 Acceso, V5 Validación, V6 Storage, V7 Cripto, V8
+Comunicación, V9 Errores/Logging, V10 Datos, V11 Malicioso, V12 Negocio, V13 Archivos, V14 API.
 
 ### 23.5 Certificaciones de Seguridad
 
@@ -4228,160 +4253,160 @@ flowchart LR
 
 ### 26.1 SAST (Static Application Security Testing)
 
-| Herramienta   | Open Source / Commercial     | Para qué                               | CI/CD            | Link                         |
-| ------------- | ---------------------------- | -------------------------------------- | ---------------- | ---------------------------- |
-| **CodeQL**    | Freemium (GitHub)            | SAST profundo, code query language     | ✅ GitHub-native | https://codeql.github.com/   |
-| **Semgrep**   | OSS + Commercial             | SAST rápido, reglas custom, pre-commit | ✅               | https://semgrep.dev/         |
-| **SonarQube** | OSS (Community) + Commercial | SAST + code quality + coverage         | ✅               | https://www.sonarsource.com/ |
-| **Snyk Code** | Commercial                   | SAST + SCA integrados                  | ✅               | https://snyk.io/             |
+| Herramienta   | Open Source / Commercial     | Para qué                               | CI/CD            | Link                           |
+| ------------- | ---------------------------- | -------------------------------------- | ---------------- | ------------------------------ |
+| **CodeQL**    | Freemium (GitHub)            | SAST profundo, code query language     | ✅ GitHub-native | <https://codeql.github.com/>   |
+| **Semgrep**   | OSS + Commercial             | SAST rápido, reglas custom, pre-commit | ✅               | <https://semgrep.dev/>         |
+| **SonarQube** | OSS (Community) + Commercial | SAST + code quality + coverage         | ✅               | <https://www.sonarsource.com/> |
+| **Snyk Code** | Commercial                   | SAST + SCA integrados                  | ✅               | <https://snyk.io/>             |
 
 ### 26.2 DAST (Dynamic Application Security Testing)
 
-| Herramienta    | OS/Commercial           | Para qué                              | CI/CD | Link                                       |
-| -------------- | ----------------------- | ------------------------------------- | ----- | ------------------------------------------ |
-| **OWASP ZAP**  | OSS                     | DAST automatizado, proxy, active scan | ✅    | https://www.zaproxy.org/                   |
-| **Burp Suite** | Commercial (+Community) | Pentesting manual + automated         | ⚠️    | https://portswigger.net/burp               |
-| **Nuclei**     | OSS                     | Template-based vulnerability scanner  | ✅    | https://github.com/projectdiscovery/nuclei |
-| **Nikto**      | OSS                     | Web server scanner                    | ✅    | https://github.com/sullo/nikto             |
+| Herramienta    | OS/Commercial           | Para qué                              | CI/CD | Link                                         |
+| -------------- | ----------------------- | ------------------------------------- | ----- | -------------------------------------------- |
+| **OWASP ZAP**  | OSS                     | DAST automatizado, proxy, active scan | ✅    | <https://www.zaproxy.org/>                   |
+| **Burp Suite** | Commercial (+Community) | Pentesting manual + automated         | ⚠️    | <https://portswigger.net/burp>               |
+| **Nuclei**     | OSS                     | Template-based vulnerability scanner  | ✅    | <https://github.com/projectdiscovery/nuclei> |
+| **Nikto**      | OSS                     | Web server scanner                    | ✅    | <https://github.com/sullo/nikto>             |
 
 ### 26.3 IAST (Interactive AST)
 
-| Herramienta           | OS/Commercial | Para qué                    | CI/CD | Link                              |
-| --------------------- | ------------- | --------------------------- | ----- | --------------------------------- |
-| **Contrast Security** | Commercial    | IAST con agentes en runtime | ✅    | https://www.contrastsecurity.com/ |
-| **Datadog ASM**       | Commercial    | RASP + ASM en runtime       | ✅    | https://www.datadoghq.com/        |
+| Herramienta           | OS/Commercial | Para qué                    | CI/CD | Link                                |
+| --------------------- | ------------- | --------------------------- | ----- | ----------------------------------- |
+| **Contrast Security** | Commercial    | IAST con agentes en runtime | ✅    | <https://www.contrastsecurity.com/> |
+| **Datadog ASM**       | Commercial    | RASP + ASM en runtime       | ✅    | <https://www.datadoghq.com/>        |
 
 ### 26.4 SCA (Software Composition Analysis)
 
-| Herramienta     | OS/Commercial         | Para qué                      | CI/CD | Link                                  |
-| --------------- | --------------------- | ----------------------------- | ----- | ------------------------------------- |
-| **Trivy**       | OSS (Aqua)            | SCA + container + IaC scanner | ✅    | https://trivy.dev/                    |
-| **Snyk**        | Freemium + Commercial | SCA + fix PRs + container     | ✅    | https://snyk.io/                      |
-| **Dependabot**  | Gratis (GitHub)       | PRs de upgrade automáticos    | ✅    | https://github.com/dependabot         |
-| **Renovate**    | OSS + Commercial      | Dependency updates avanzadas  | ✅    | https://www.mend.io/renovate/         |
-| **OSV-Scanner** | OSS (Google)          | Vulnerabilidades vía OSV.dev  | ✅    | https://google.github.io/osv-scanner/ |
+| Herramienta     | OS/Commercial         | Para qué                      | CI/CD | Link                                    |
+| --------------- | --------------------- | ----------------------------- | ----- | --------------------------------------- |
+| **Trivy**       | OSS (Aqua)            | SCA + container + IaC scanner | ✅    | <https://trivy.dev/>                    |
+| **Snyk**        | Freemium + Commercial | SCA + fix PRs + container     | ✅    | <https://snyk.io/>                      |
+| **Dependabot**  | Gratis (GitHub)       | PRs de upgrade automáticos    | ✅    | <https://github.com/dependabot>         |
+| **Renovate**    | OSS + Commercial      | Dependency updates avanzadas  | ✅    | <https://www.mend.io/renovate/>         |
+| **OSV-Scanner** | OSS (Google)          | Vulnerabilidades vía OSV.dev  | ✅    | <https://google.github.io/osv-scanner/> |
 
 ### 26.5 Secret Scanning
 
-| Herramienta                | OS/Commercial    | Para qué                            | CI/CD     | Link                                  |
-| -------------------------- | ---------------- | ----------------------------------- | --------- | ------------------------------------- |
-| **Gitleaks**               | OSS              | Secret scanning en repo/git history | ✅        | https://github.com/gitleaks/gitleaks  |
-| **TruffleHog**             | OSS + Commercial | Deep secret scanning + verification | ✅        | https://trufflesecurity.com/          |
-| **GitHub Secret Scanning** | Gratis (GitHub)  | Detecta secrets conocidos en repo   | ✅ nativo | https://docs.github.com/code-security |
+| Herramienta                | OS/Commercial    | Para qué                            | CI/CD     | Link                                    |
+| -------------------------- | ---------------- | ----------------------------------- | --------- | --------------------------------------- |
+| **Gitleaks**               | OSS              | Secret scanning en repo/git history | ✅        | <https://github.com/gitleaks/gitleaks>  |
+| **TruffleHog**             | OSS + Commercial | Deep secret scanning + verification | ✅        | <https://trufflesecurity.com/>          |
+| **GitHub Secret Scanning** | Gratis (GitHub)  | Detecta secrets conocidos en repo   | ✅ nativo | <https://docs.github.com/code-security> |
 
 ### 26.6 Container Scanning
 
-| Herramienta        | OS/Commercial | Para qué                      | CI/CD | Link                             |
-| ------------------ | ------------- | ----------------------------- | ----- | -------------------------------- |
-| **Grype**          | OSS (Anchore) | CVE scan de imágenes          | ✅    | https://github.com/anchore/grype |
-| **Trivy**          | OSS           | Container + SBOM + IaC        | ✅    | https://trivy.dev/               |
-| **Snyk Container** | Commercial    | Container + base image fixing | ✅    | https://snyk.io/                 |
+| Herramienta        | OS/Commercial | Para qué                      | CI/CD | Link                               |
+| ------------------ | ------------- | ----------------------------- | ----- | ---------------------------------- |
+| **Grype**          | OSS (Anchore) | CVE scan de imágenes          | ✅    | <https://github.com/anchore/grype> |
+| **Trivy**          | OSS           | Container + SBOM + IaC        | ✅    | <https://trivy.dev/>               |
+| **Snyk Container** | Commercial    | Container + base image fixing | ✅    | <https://snyk.io/>                 |
 
 ### 26.7 IaC Scanning
 
-| Herramienta     | OS/Commercial    | Para qué                            | CI/CD | Link                                  |
-| --------------- | ---------------- | ----------------------------------- | ----- | ------------------------------------- |
-| **Checkov**     | OSS (Bridgecrew) | Terraform/CloudFormation/K8s policy | ✅    | https://www.checkov.io/               |
-| **tfsec**       | OSS              | Terraform security                  | ✅    | https://github.com/aquasecurity/tfsec |
-| **KICS**        | OSS (Checkmarx)  | Multi-IaC scanning                  | ✅    | https://kics.io/                      |
-| **Semgrep IaC** | OSS              | IaC + SAST unificado                | ✅    | https://semgrep.dev/                  |
+| Herramienta     | OS/Commercial    | Para qué                            | CI/CD | Link                                    |
+| --------------- | ---------------- | ----------------------------------- | ----- | --------------------------------------- |
+| **Checkov**     | OSS (Bridgecrew) | Terraform/CloudFormation/K8s policy | ✅    | <https://www.checkov.io/>               |
+| **tfsec**       | OSS              | Terraform security                  | ✅    | <https://github.com/aquasecurity/tfsec> |
+| **KICS**        | OSS (Checkmarx)  | Multi-IaC scanning                  | ✅    | <https://kics.io/>                      |
+| **Semgrep IaC** | OSS              | IaC + SAST unificado                | ✅    | <https://semgrep.dev/>                  |
 
 ### 26.8 License Compliance + SBOM
 
-| Herramienta             | OS/Commercial | Para qué                           | CI/CD | Link                                     |
-| ----------------------- | ------------- | ---------------------------------- | ----- | ---------------------------------------- |
-| **FOSSA**               | Commercial    | License + vulnerability compliance | ✅    | https://fossa.com/                       |
-| **ScanCode**            | OSS           | License detection                  | ✅    | https://github.com/nexB/scancode-toolkit |
-| **Syft**                | OSS (Anchore) | Generación SBOM (CycloneDX/SPDX)   | ✅    | https://github.com/anchore/syft          |
-| **anchore/sbom-action** | OSS           | SBOM en GitHub Actions             | ✅    | https://github.com/anchore/sbom-action   |
-| **CycloneDX**           | OSS (OWASP)   | Estándar + tooling SBOM            | ✅    | https://cyclonedx.org/                   |
-| **SPDX**                | OSS (LF)      | Estándar SBOM                      | ✅    | https://spdx.dev/                        |
+| Herramienta             | OS/Commercial | Para qué                           | CI/CD | Link                                       |
+| ----------------------- | ------------- | ---------------------------------- | ----- | ------------------------------------------ |
+| **FOSSA**               | Commercial    | License + vulnerability compliance | ✅    | <https://fossa.com/>                       |
+| **ScanCode**            | OSS           | License detection                  | ✅    | <https://github.com/nexB/scancode-toolkit> |
+| **Syft**                | OSS (Anchore) | Generación SBOM (CycloneDX/SPDX)   | ✅    | <https://github.com/anchore/syft>          |
+| **anchore/sbom-action** | OSS           | SBOM en GitHub Actions             | ✅    | <https://github.com/anchore/sbom-action>   |
+| **CycloneDX**           | OSS (OWASP)   | Estándar + tooling SBOM            | ✅    | <https://cyclonedx.org/>                   |
+| **SPDX**                | OSS (LF)      | Estándar SBOM                      | ✅    | <https://spdx.dev/>                        |
 
 ### 26.9 Supply Chain / Signing
 
-| Herramienta               | OS/Commercial  | Para qué                         | CI/CD | Link                                                    |
-| ------------------------- | -------------- | -------------------------------- | ----- | ------------------------------------------------------- |
-| **cosign**                | OSS (Sigstore) | Firma/verificación de artifacts  | ✅    | https://github.com/sigstore/cosign                      |
-| **Fulcio**                | OSS            | CA rootless (certificados OIDC)  | ✅    | https://github.com/sigstore/fulcio                      |
-| **Rekor**                 | OSS            | Transparency log                 | ✅    | https://github.com/sigstore/rekor                       |
-| **slsa-github-generator** | OSS            | SLSA provenance en GH Actions    | ✅    | https://github.com/slsa-framework/slsa-github-generator |
-| **slsa-verifier**         | OSS            | Verificación de provenance       | ✅    | https://github.com/slsa-framework/slsa-verifier         |
-| **OpenSSF Scorecard**     | OSS            | Puntuación de seguridad de repos | ✅    | https://securityscorecards.dev/                         |
+| Herramienta               | OS/Commercial  | Para qué                         | CI/CD | Link                                                      |
+| ------------------------- | -------------- | -------------------------------- | ----- | --------------------------------------------------------- |
+| **cosign**                | OSS (Sigstore) | Firma/verificación de artifacts  | ✅    | <https://github.com/sigstore/cosign>                      |
+| **Fulcio**                | OSS            | CA rootless (certificados OIDC)  | ✅    | <https://github.com/sigstore/fulcio>                      |
+| **Rekor**                 | OSS            | Transparency log                 | ✅    | <https://github.com/sigstore/rekor>                       |
+| **slsa-github-generator** | OSS            | SLSA provenance en GH Actions    | ✅    | <https://github.com/slsa-framework/slsa-github-generator> |
+| **slsa-verifier**         | OSS            | Verificación de provenance       | ✅    | <https://github.com/slsa-framework/slsa-verifier>         |
+| **OpenSSF Scorecard**     | OSS            | Puntuación de seguridad de repos | ✅    | <https://securityscorecards.dev/>                         |
 
 ### 26.10 Runtime Security
 
-| Herramienta  | OS/Commercial | Para qué                        | CI/CD        | Link                                   |
-| ------------ | ------------- | ------------------------------- | ------------ | -------------------------------------- |
-| **Falco**    | OSS (CNCF)    | Runtime security K8s/containers | ⚠️ (runtime) | https://falco.org/                     |
-| **Tetragon** | OSS (Cilium)  | eBPF-based runtime security     | ⚠️ (runtime) | https://tetragon.io/                   |
-| **tracee**   | OSS (Aqua)    | Runtime tracing de syscalls     | ⚠️ (runtime) | https://aquasecurity.github.io/tracee/ |
-| **Cilium**   | OSS (CNCF)    | Networking + eBPF + Hubble      | ✅ (mesh)    | https://cilium.io/                     |
+| Herramienta  | OS/Commercial | Para qué                        | CI/CD        | Link                                     |
+| ------------ | ------------- | ------------------------------- | ------------ | ---------------------------------------- |
+| **Falco**    | OSS (CNCF)    | Runtime security K8s/containers | ⚠️ (runtime) | <https://falco.org/>                     |
+| **Tetragon** | OSS (Cilium)  | eBPF-based runtime security     | ⚠️ (runtime) | <https://tetragon.io/>                   |
+| **tracee**   | OSS (Aqua)    | Runtime tracing de syscalls     | ⚠️ (runtime) | <https://aquasecurity.github.io/tracee/> |
+| **Cilium**   | OSS (CNCF)    | Networking + eBPF + Hubble      | ✅ (mesh)    | <https://cilium.io/>                     |
 
 ### 26.11 RASP
 
-| Herramienta     | OS/Commercial | Para qué    | CI/CD | Link                              |
-| --------------- | ------------- | ----------- | ----- | --------------------------------- |
-| **Datadog ASM** | Commercial    | RASP + ASM  | ✅    | https://www.datadoghq.com/        |
-| **Contrast**    | Commercial    | RASP + IAST | ✅    | https://www.contrastsecurity.com/ |
+| Herramienta     | OS/Commercial | Para qué    | CI/CD | Link                                |
+| --------------- | ------------- | ----------- | ----- | ----------------------------------- |
+| **Datadog ASM** | Commercial    | RASP + ASM  | ✅    | <https://www.datadoghq.com/>        |
+| **Contrast**    | Commercial    | RASP + IAST | ✅    | <https://www.contrastsecurity.com/> |
 
 ### 26.12 Kubernetes Policy
 
-| Herramienta                    | OS/Commercial | Para qué                       | CI/CD | Link                                            |
-| ------------------------------ | ------------- | ------------------------------ | ----- | ----------------------------------------------- |
-| **OPA Gatekeeper**             | OSS (CNCF)    | Policy-as-Code admission       | ✅    | https://open-policy-agent.github.io/gatekeeper/ |
-| **Kyverno**                    | OSS (CNCF)    | Policy nativa K8s (YAML)       | ✅    | https://kyverno.io/                             |
-| **Sigstore policy-controller** | OSS           | Verify signatures en admission | ✅    | https://docs.sigstore.dev/policy-controller/    |
-| **Istio**                      | OSS (CNCF)    | Service mesh + mTLS            | ✅    | https://istio.io/                               |
-| **Linkerd**                    | OSS (CNCF)    | Service mesh ligero + mTLS     | ✅    | https://linkerd.io/                             |
+| Herramienta                    | OS/Commercial | Para qué                       | CI/CD | Link                                              |
+| ------------------------------ | ------------- | ------------------------------ | ----- | ------------------------------------------------- |
+| **OPA Gatekeeper**             | OSS (CNCF)    | Policy-as-Code admission       | ✅    | <https://open-policy-agent.github.io/gatekeeper/> |
+| **Kyverno**                    | OSS (CNCF)    | Policy nativa K8s (YAML)       | ✅    | <https://kyverno.io/>                             |
+| **Sigstore policy-controller** | OSS           | Verify signatures en admission | ✅    | <https://docs.sigstore.dev/policy-controller/>    |
+| **Istio**                      | OSS (CNCF)    | Service mesh + mTLS            | ✅    | <https://istio.io/>                               |
+| **Linkerd**                    | OSS (CNCF)    | Service mesh ligero + mTLS     | ✅    | <https://linkerd.io/>                             |
 
 ### 26.13 Cloud AWS
 
-| Herramienta         | OS/Commercial    | Para qué               | CI/CD | Link                                    |
-| ------------------- | ---------------- | ---------------------- | ----- | --------------------------------------- |
-| **GuardDuty**       | Commercial (AWS) | Threat detection       | ✅    | https://aws.amazon.com/guardduty/       |
-| **Security Hub**    | Commercial (AWS) | Posture + aggregation  | ✅    | https://aws.amazon.com/security-hub/    |
-| **Inspector**       | Commercial (AWS) | Vuln scan de workloads | ✅    | https://aws.amazon.com/inspector/       |
-| **Macie**           | Commercial (AWS) | PII/classification     | ✅    | https://aws.amazon.com/macie/           |
-| **Config**          | Commercial (AWS) | Compliance drift       | ✅    | https://aws.amazon.com/config/          |
-| **CloudTrail**      | Commercial (AWS) | Audit trail API        | ✅    | https://aws.amazon.com/cloudtrail/      |
-| **KMS**             | Commercial (AWS) | Key management         | ✅    | https://aws.amazon.com/kms/             |
-| **Secrets Manager** | Commercial (AWS) | Secret rotation        | ✅    | https://aws.amazon.com/secrets-manager/ |
+| Herramienta         | OS/Commercial    | Para qué               | CI/CD | Link                                      |
+| ------------------- | ---------------- | ---------------------- | ----- | ----------------------------------------- |
+| **GuardDuty**       | Commercial (AWS) | Threat detection       | ✅    | <https://aws.amazon.com/guardduty/>       |
+| **Security Hub**    | Commercial (AWS) | Posture + aggregation  | ✅    | <https://aws.amazon.com/security-hub/>    |
+| **Inspector**       | Commercial (AWS) | Vuln scan de workloads | ✅    | <https://aws.amazon.com/inspector/>       |
+| **Macie**           | Commercial (AWS) | PII/classification     | ✅    | <https://aws.amazon.com/macie/>           |
+| **Config**          | Commercial (AWS) | Compliance drift       | ✅    | <https://aws.amazon.com/config/>          |
+| **CloudTrail**      | Commercial (AWS) | Audit trail API        | ✅    | <https://aws.amazon.com/cloudtrail/>      |
+| **KMS**             | Commercial (AWS) | Key management         | ✅    | <https://aws.amazon.com/kms/>             |
+| **Secrets Manager** | Commercial (AWS) | Secret rotation        | ✅    | <https://aws.amazon.com/secrets-manager/> |
 
 ### 26.14 Secret Management (General)
 
-| Herramienta         | OS/Commercial    | Para qué                        | CI/CD | Link                         |
-| ------------------- | ---------------- | ------------------------------- | ----- | ---------------------------- |
-| **HashiCorp Vault** | OSS + Commercial | Secrets + dynamic secrets + K/V | ✅    | https://www.vaultproject.io/ |
-| **Doppler**         | Commercial       | Secret management multi-env     | ✅    | https://www.doppler.com/     |
-| **Infisical**       | OSS + Commercial | Secret management open source   | ✅    | https://infisical.com/       |
+| Herramienta         | OS/Commercial    | Para qué                        | CI/CD | Link                           |
+| ------------------- | ---------------- | ------------------------------- | ----- | ------------------------------ |
+| **HashiCorp Vault** | OSS + Commercial | Secrets + dynamic secrets + K/V | ✅    | <https://www.vaultproject.io/> |
+| **Doppler**         | Commercial       | Secret management multi-env     | ✅    | <https://www.doppler.com/>     |
+| **Infisical**       | OSS + Commercial | Secret management open source   | ✅    | <https://infisical.com/>       |
 
 ### 26.15 Incident Response
 
-| Herramienta     | OS/Commercial          | Para qué                    | CI/CD | Link                                        |
-| --------------- | ---------------------- | --------------------------- | ----- | ------------------------------------------- |
-| **PagerDuty**   | Commercial             | On-call + escalation        | ⚠️    | https://www.pagerduty.com/                  |
-| **Opsgenie**    | Commercial (Atlassian) | On-call + alerting          | ⚠️    | https://www.atlassian.com/software/opsgenie |
-| **incident.io** | Commercial             | IR management + postmortems | ⚠️    | https://incident.io/                        |
-| **Rootly**      | Commercial             | IR automation               | ⚠️    | https://www.rootly.com/                     |
+| Herramienta     | OS/Commercial          | Para qué                    | CI/CD | Link                                          |
+| --------------- | ---------------------- | --------------------------- | ----- | --------------------------------------------- |
+| **PagerDuty**   | Commercial             | On-call + escalation        | ⚠️    | <https://www.pagerduty.com/>                  |
+| **Opsgenie**    | Commercial (Atlassian) | On-call + alerting          | ⚠️    | <https://www.atlassian.com/software/opsgenie> |
+| **incident.io** | Commercial             | IR management + postmortems | ⚠️    | <https://incident.io/>                        |
+| **Rootly**      | Commercial             | IR automation               | ⚠️    | <https://www.rootly.com/>                     |
 
 ### 26.16 Compliance
 
-| Herramienta           | OS/Commercial    | Para qué              | CI/CD | Link                                  |
-| --------------------- | ---------------- | --------------------- | ----- | ------------------------------------- |
-| **Vanta**             | Commercial       | SOC 2/ISO automation  | ✅    | https://www.vanta.com/                |
-| **Drata**             | Commercial       | SOC 2/ISO automation  | ✅    | https://drata.com/                    |
-| **Secureframe**       | Commercial       | Compliance automation | ✅    | https://secureframe.com/              |
-| **AWS Audit Manager** | Commercial (AWS) | Evidence collection   | ✅    | https://aws.amazon.com/audit-manager/ |
+| Herramienta           | OS/Commercial    | Para qué              | CI/CD | Link                                    |
+| --------------------- | ---------------- | --------------------- | ----- | --------------------------------------- |
+| **Vanta**             | Commercial       | SOC 2/ISO automation  | ✅    | <https://www.vanta.com/>                |
+| **Drata**             | Commercial       | SOC 2/ISO automation  | ✅    | <https://drata.com/>                    |
+| **Secureframe**       | Commercial       | Compliance automation | ✅    | <https://secureframe.com/>              |
+| **AWS Audit Manager** | Commercial (AWS) | Evidence collection   | ✅    | <https://aws.amazon.com/audit-manager/> |
 
 ### 26.17 Training
 
-| Herramienta    | OS/Commercial | Para qué                      | CI/CD | Link                          |
-| -------------- | ------------- | ----------------------------- | ----- | ----------------------------- |
-| **SecureFlag** | Commercial    | Hands-on secure coding        | —     | https://secureflag.com/       |
-| **Snyk Learn** | Freemium      | Security lessons interactivas | —     | https://learn.snyk.io/        |
-| **Kontra**     | Commercial    | Secure coding training        | —     | https://application.security/ |
-| **HackTheBox** | Freemium      | CTF + labs                    | —     | https://www.hackthebox.com/   |
-| **TryHackMe**  | Freemium      | CTF + learning paths          | —     | https://tryhackme.com/        |
+| Herramienta    | OS/Commercial | Para qué                      | CI/CD | Link                            |
+| -------------- | ------------- | ----------------------------- | ----- | ------------------------------- |
+| **SecureFlag** | Commercial    | Hands-on secure coding        | —     | <https://secureflag.com/>       |
+| **Snyk Learn** | Freemium      | Security lessons interactivas | —     | <https://learn.snyk.io/>        |
+| **Kontra**     | Commercial    | Secure coding training        | —     | <https://application.security/> |
+| **HackTheBox** | Freemium      | CTF + labs                    | —     | <https://www.hackthebox.com/>   |
+| **TryHackMe**  | Freemium      | CTF + learning paths          | —     | <https://tryhackme.com/>        |
 
 ---
 
@@ -4389,91 +4414,91 @@ flowchart LR
 
 ### NIST (National Institute of Standards and Technology)
 
-- NIST CSF 2.0 (CSWP 29, 2024): https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf
-- NIST SP 800-207 (Zero Trust Architecture): https://csrc.nist.gov/pubs/sp/800/207/final
-- NIST SP 800-218 (SSDF — Secure Software Development Framework): https://csrc.nist.gov/pubs/sp/800/218/final
-- NIST SP 800-61 r2 (Computer Security Incident Handling): https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-61r2.pdf
-- NIST SP 800-53 r5 (Security Controls): https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
+- NIST CSF 2.0 (CSWP 29, 2024): <https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf>
+- NIST SP 800-207 (Zero Trust Architecture): <https://csrc.nist.gov/pubs/sp/800/207/final>
+- NIST SP 800-218 (SSDF — Secure Software Development Framework): <https://csrc.nist.gov/pubs/sp/800/218/final>
+- NIST SP 800-61 r2 (Computer Security Incident Handling): <https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-61r2.pdf>
+- NIST SP 800-53 r5 (Security Controls): <https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final>
 
 ### OWASP
 
-- OWASP Top 10 (2021): https://owasp.org/www-project-top-ten/
-- OWASP API Security Top 10 (2023): https://owasp.org/API-Security/editions/2023/en/0x11-t10/
-- OWASP ASVS (Application Security Verification Standard): https://owasp.org/www-project-application-security-verification-standard/
-- OWASP SAMM (Software Assurance Maturity Model): https://owasp.org/www-project-samm/
-- OWASP Cheat Sheet Series: https://cheatsheetseries.owasp.org/
-- OWASP Threat Modeling: https://owasp.org/www-community/Threat_Modeling
-- OWASP ZAP: https://www.zaproxy.org/
+- OWASP Top 10 (2021): <https://owasp.org/www-project-top-ten/>
+- OWASP API Security Top 10 (2023): <https://owasp.org/API-Security/editions/2023/en/0x11-t10/>
+- OWASP ASVS (Application Security Verification Standard): <https://owasp.org/www-project-application-security-verification-standard/>
+- OWASP SAMM (Software Assurance Maturity Model): <https://owasp.org/www-project-samm/>
+- OWASP Cheat Sheet Series: <https://cheatsheetseries.owasp.org/>
+- OWASP Threat Modeling: <https://owasp.org/www-community/Threat_Modeling>
+- OWASP ZAP: <https://www.zaproxy.org/>
 
 ### SLSA (Supply-chain Levels for Software Artifacts)
 
-- SLSA Spec v1.0: https://slsa.dev/spec/v1.0/
-- SLSA Levels: https://slsa.dev/spec/v1.0/levels
-- SLSA What's New (v1.0): https://slsa.dev/spec/v1.0/whats-new
-- slsa-github-generator: https://github.com/slsa-framework/slsa-github-generator
+- SLSA Spec v1.0: <https://slsa.dev/spec/v1.0/>
+- SLSA Levels: <https://slsa.dev/spec/v1.0/levels>
+- SLSA What's New (v1.0): <https://slsa.dev/spec/v1.0/whats-new>
+- slsa-github-generator: <https://github.com/slsa-framework/slsa-github-generator>
 
 ### Sigstore
 
-- Sigstore docs: https://docs.sigstore.dev/
-- cosign: https://github.com/sigstore/cosign
-- Fulcio: https://github.com/sigstore/fulcio
-- Rekor: https://github.com/sigstore/rekor
-- policy-controller: https://docs.sigstore.dev/policy-controller/
+- Sigstore docs: <https://docs.sigstore.dev/>
+- cosign: <https://github.com/sigstore/cosign>
+- Fulcio: <https://github.com/sigstore/fulcio>
+- Rekor: <https://github.com/sigstore/rekor>
+- policy-controller: <https://docs.sigstore.dev/policy-controller/>
 
 ### SBOM
 
-- CycloneDX (OWASP) 1.6: https://cyclonedx.org/
-- CycloneDX 1.6 Release: https://cyclonedx.org/news/cyclonedx-v1.6-released/
-- SPDX 3.0 (Linux Foundation): https://spdx.dev/
-- NTIA Minimum Elements for SBOM: https://www.ntia.gov/sites/default/files/publications/ntia_sbom_framing_2_2020.pdf
+- CycloneDX (OWASP) 1.6: <https://cyclonedx.org/>
+- CycloneDX 1.6 Release: <https://cyclonedx.org/news/cyclonedx-v1.6-released/>
+- SPDX 3.0 (Linux Foundation): <https://spdx.dev/>
+- NTIA Minimum Elements for SBOM: <https://www.ntia.gov/sites/default/files/publications/ntia_sbom_framing_2_2020.pdf>
 
 ### CIS (Center for Internet Security)
 
-- CIS Controls v8: https://www.cisecurity.org/controls/v8
-- CIS Benchmarks: https://www.cisecurity.org/cis-benchmarks
+- CIS Controls v8: <https://www.cisecurity.org/controls/v8>
+- CIS Benchmarks: <https://www.cisecurity.org/cis-benchmarks>
 
 ### MITRE
 
-- MITRE ATT&CK: https://attack.mitre.org/
-- MITRE D3FEND: https://d3fend.mitre.org/
-- MITRE CAPEC: https://capec.mitre.org/
+- MITRE ATT&CK: <https://attack.mitre.org/>
+- MITRE D3FEND: <https://d3fend.mitre.org/>
+- MITRE CAPEC: <https://capec.mitre.org/>
 
 ### CISA
 
-- KEV (Known Exploited Vulnerabilities Catalog): https://www.cisa.gov/known-exploited-vulnerabilities-catalog
-- Zero Trust Maturity Model: https://www.cisa.gov/zero-trust-maturity-model
-- SBOM Resources: https://www.cisa.gov/sbom
+- KEV (Known Exploited Vulnerabilities Catalog): <https://www.cisa.gov/known-exploited-vulnerabilities-catalog>
+- Zero Trust Maturity Model: <https://www.cisa.gov/zero-trust-maturity-model>
+- SBOM Resources: <https://www.cisa.gov/sbom>
 
 ### ISO / Standards Bodies
 
-- ISO/IEC 27001: https://www.iso.org/standard/27001
-- ISO/IEC 27002:2022: https://www.iso.org/standard/75652.html
-- AICPA SOC 2 (TSC): https://aipca.soc2.co/
+- ISO/IEC 27001: <https://www.iso.org/standard/27001>
+- ISO/IEC 27002:2022: <https://www.iso.org/standard/75652.html>
+- AICPA SOC 2 (TSC): <https://aipca.soc2.co/>
 
 ### OpenSSF (Open Source Security Foundation)
 
-- OpenSSF Scorecard: https://securityscorecards.dev/
-- OpenSSF Best Practices Badge: https://bestpractices.coreinfrastructure.org/
-- OpenSSF Sigstore: https://openssf.org/projects/sigstore/
+- OpenSSF Scorecard: <https://securityscorecards.dev/>
+- OpenSSF Best Practices Badge: <https://bestpractices.coreinfrastructure.org/>
+- OpenSSF Sigstore: <https://openssf.org/projects/sigstore/>
 
 ### FIRST (Forum of Incident Response and Security Teams)
 
-- CVSS v4.0: https://www.first.org/cvss/
-- EPSS (Exploit Prediction Scoring System): https://www.first.org/epss/
+- CVSS v4.0: <https://www.first.org/cvss/>
+- EPSS (Exploit Prediction Scoring System): <https://www.first.org/epss/>
 
 ### Government & Regulatory
 
-- FedRAMP: https://www.fedramp.gov/
-- PCI DSS (PCI SSC): https://www.pcisecuritystandards.org/
-- HHS HIPAA: https://www.hhs.gov/hipaa/index.html
-- EU GDPR: https://gdpr-info.eu/
+- FedRAMP: <https://www.fedramp.gov/>
+- PCI DSS (PCI SSC): <https://www.pcisecuritystandards.org/>
+- HHS HIPAA: <https://www.hhs.gov/hipaa/index.html>
+- EU GDPR: <https://gdpr-info.eu/>
 
 ### GitHub / AWS (Herramientas específicas)
 
-- GitHub Actions Security Hardening: https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions
-- AWS IAM OIDC Federation: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html
-- AWS GuardDuty: https://aws.amazon.com/guardduty/
-- Falco (CNCF): https://falco.org/
+- GitHub Actions Security Hardening: <https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions>
+- AWS IAM OIDC Federation: <https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html>
+- AWS GuardDuty: <https://aws.amazon.com/guardduty/>
+- Falco (CNCF): <https://falco.org/>
 
 ---
 

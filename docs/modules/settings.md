@@ -10,23 +10,23 @@
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `settings` |
-| **Estado** | Released / Implementado |
-| **Versión** | `1.0.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/settings/` |
-| **Path Client** | `apps/client/src/modules/settings/` |
-| **Base URL API** | `/api/v1/settings` |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA |
+| Campo            | Valor                               |
+| ---------------- | ----------------------------------- |
+| **Módulo**       | `settings`                          |
+| **Estado**       | Released / Implementado             |
+| **Versión**      | `1.0.0`                             |
+| **Owner**        | Backend Guild — Express Track       |
+| **Path Server**  | `apps/server/src/modules/settings/` |
+| **Path Client**  | `apps/client/src/modules/settings/` |
+| **Base URL API** | `/api/v1/settings`                  |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016      |
+| **Audiencia**    | Engineers, Architects, QA           |
 
 ### Historial
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 1.0.0 | 2026-06-11 | Docs Bot | Creación inicial. 7 endpoints (2 sub-recursos), 1 modelo Prisma settings + 1 productCategories. |
+| Versión | Fecha      | Autor    | Cambios                                                                                         |
+| ------- | ---------- | -------- | ----------------------------------------------------------------------------------------------- |
+| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial. 7 endpoints (2 sub-recursos), 1 modelo Prisma settings + 1 productCategories. |
 
 ---
 
@@ -34,7 +34,8 @@
 
 Gestiona preferencias de usuario y catálogo de categorías de producto.
 
-**Settings**: Preferencias de idioma (`es`/`en`) y visualización (display de módulos: Events, Notes, News, Profile, Language, Reports, Payroll, Stock). Upsert por userId.
+**Settings**: Preferencias de idioma (`es`/`en`) y visualización (display de módulos: Events, Notes, News, Profile,
+Language, Reports, Payroll, Stock). Upsert por userId.
 
 **ProductCategories**: CRUD de catálogo de categorías con code (3 chars) y description (50 chars).
 
@@ -42,7 +43,7 @@ Gestiona preferencias de usuario y catálogo de categorías de producto.
 
 ## 3. Contexto y Alcance
 
-```
+```text
 [User / Admin / Manager]
       |
 [Settings Module] <--Upsert/CRUD--> [/api/v1/settings]
@@ -57,15 +58,15 @@ Gestiona preferencias de usuario y catálogo de categorías de producto.
 
 ## 4. Restricciones
 
-| ID | Restricción |
-| -- | ------------------------------------------------------------ |
-| C-01 | PostgreSQL + Prisma ORM |
-| C-02 | Express.js + React (axiosPrivate directo, sin RTK Query) |
-| C-03 | JWT + `verifyToken` global (sin middleware en algunos endpoints) |
-| C-04 | Language: `es` o `en` (VarChar(2)) |
+| ID   | Restricción                                                             |
+| ---- | ----------------------------------------------------------------------- |
+| C-01 | PostgreSQL + Prisma ORM                                                 |
+| C-02 | Express.js + React (axiosPrivate directo, sin RTK Query)                |
+| C-03 | JWT + `verifyToken` global (sin middleware en algunos endpoints)        |
+| C-04 | Language: `es` o `en` (VarChar(2))                                      |
 | C-05 | Display: 8 booleanos independientes en DB, agrupados como objeto en API |
-| C-06 | ProductCategory code: unique VarChar(3), max 3 chars |
-| C-07 | ProductCategory description: unique VarChar(50) |
+| C-06 | ProductCategory code: unique VarChar(3), max 3 chars                    |
+| C-07 | ProductCategory description: unique VarChar(50)                         |
 
 ---
 
@@ -77,7 +78,7 @@ Express, Prisma, PostgreSQL, React, axios, Joi, react-hook-form.
 
 ## 6. Arquitectura del Módulo
 
-```
+```text
 apps/server/src/modules/settings/
 ├── routes.js                # 7 rutas, OpenAPI inline
 ├── controller.js            # 7 handlers
@@ -99,18 +100,19 @@ apps/client/src/modules/settings/
 
 ### Router
 
-| Método | Ruta | Middleware | Handler |
-| ------ | ------------------------------------ | ------------------------------------------------------------ | ----------------------------------- |
-| GET | `/:id` | `validatePathParam` | `getSettingsById` |
-| POST | `/language/` | `validateSchema(SettingsLanguage)` | `createOrUpdateSettingsLanguage` |
-| POST | `/display/` | `validateSchema(SettingsDisplay)` | `createOrUpdateSettingsDisplay` |
-| GET | `/product/categories` | `canViewCategory`, `validateQueryParams(filters)` | `getAllProductCategories` |
-| POST | `/product/categories` | `canCreateCategory`, `validateSchema(create)` | `createProductCategory` |
-| PATCH | `/product/categories/:id` | `canEditCategory`, `validatePathParam`, `validateSchema(update)` | `updateProductCategoryById` |
-| DELETE | `/product/categories/:id` | `canDeleteCategory`, `validatePathParam` | `deleteProductCategoryById` |
-| PATCH | `/:id` | `validatePathParam`, `validateSchema(SettingsUpdate)` | `patchSettingsById` |
+| Método | Ruta                      | Middleware                                                       | Handler                          |
+| ------ | ------------------------- | ---------------------------------------------------------------- | -------------------------------- |
+| GET    | `/:id`                    | `validatePathParam`                                              | `getSettingsById`                |
+| POST   | `/language/`              | `validateSchema(SettingsLanguage)`                               | `createOrUpdateSettingsLanguage` |
+| POST   | `/display/`               | `validateSchema(SettingsDisplay)`                                | `createOrUpdateSettingsDisplay`  |
+| GET    | `/product/categories`     | `canViewCategory`, `validateQueryParams(filters)`                | `getAllProductCategories`        |
+| POST   | `/product/categories`     | `canCreateCategory`, `validateSchema(create)`                    | `createProductCategory`          |
+| PATCH  | `/product/categories/:id` | `canEditCategory`, `validatePathParam`, `validateSchema(update)` | `updateProductCategoryById`      |
+| DELETE | `/product/categories/:id` | `canDeleteCategory`, `validatePathParam`                         | `deleteProductCategoryById`      |
+| PATCH  | `/:id`                    | `validatePathParam`, `validateSchema(SettingsUpdate)`            | `patchSettingsById`              |
 
-Roles: Settings/language/display GET/PATCH sin middleware de roles (solo verifyToken). SettingsProductCategories: ADMIN/MANAGER/USER (view), ADMIN/MANAGER (create/edit/delete).
+Roles: Settings/language/display GET/PATCH sin middleware de roles (solo verifyToken). SettingsProductCategories:
+ADMIN/MANAGER/USER (view), ADMIN/MANAGER (create/edit/delete).
 
 ### Controller
 
@@ -131,9 +133,12 @@ Roles: Settings/language/display GET/PATCH sin middleware de roles (solo verifyT
 
 ### DAO
 
-**Settings**: `prisma.settings.findFirst({ where: { userId } })`, `prisma.settings.update/create` con `userSettingCreated: { connect: { id: userId } }`.
+**Settings**: `prisma.settings.findFirst({ where: { userId } })`, `prisma.settings.update/create` con
+`userSettingCreated: { connect: { id: userId } }`.
 
-**ProductCategories**: `prisma.productCategories.findMany({ where: { description: { contains }, code: { contains } }, orderBy: { code: 'asc' } })`, count, create, update, delete.
+**ProductCategories**:
+`prisma.productCategories.findMany({ where: { description: { contains }, code: { contains } }, orderBy: { code: 'asc' } })`, <!-- markdownlint-disable-line MD013 -->
+count, create, update, delete.
 
 ---
 
@@ -154,31 +159,31 @@ Redux slice + custom hooks para estado global de settings.
 
 ### Entidad `settings`
 
-| Columna | Tipo | Constraints |
-| ---------------- | ------------ | ------------------------------ |
-| `id` | `Int` | PK, autoincrement |
-| `displayEvents` | `Boolean?` | DEFAULT false |
-| `displayNotes` | `Boolean?` | DEFAULT false |
-| `displayNews` | `Boolean?` | DEFAULT false |
-| `displayProfile` | `Boolean?` | DEFAULT false |
-| `displayLanguage` | `Boolean?` | DEFAULT false |
-| `displayReports` | `Boolean?` | DEFAULT false |
-| `displayPayroll` | `Boolean?` | DEFAULT false |
-| `displayStock` | `Boolean?` | DEFAULT false |
-| `language` | `String?` | `@db.VarChar(2)` — 'es'/'en' |
-| `userId` | `Int` | FK → users.id, UNIQUE (uno por user) |
-| `createdOn` | `DateTime` | `@db.Timestamp(3)` |
-| `updatedOn` | `DateTime?` | `@db.Timestamp(3)` |
+| Columna           | Tipo        | Constraints                          |
+| ----------------- | ----------- | ------------------------------------ |
+| `id`              | `Int`       | PK, autoincrement                    |
+| `displayEvents`   | `Boolean?`  | DEFAULT false                        |
+| `displayNotes`    | `Boolean?`  | DEFAULT false                        |
+| `displayNews`     | `Boolean?`  | DEFAULT false                        |
+| `displayProfile`  | `Boolean?`  | DEFAULT false                        |
+| `displayLanguage` | `Boolean?`  | DEFAULT false                        |
+| `displayReports`  | `Boolean?`  | DEFAULT false                        |
+| `displayPayroll`  | `Boolean?`  | DEFAULT false                        |
+| `displayStock`    | `Boolean?`  | DEFAULT false                        |
+| `language`        | `String?`   | `@db.VarChar(2)` — 'es'/'en'         |
+| `userId`          | `Int`       | FK → users.id, UNIQUE (uno por user) |
+| `createdOn`       | `DateTime`  | `@db.Timestamp(3)`                   |
+| `updatedOn`       | `DateTime?` | `@db.Timestamp(3)`                   |
 
 ### Entidad `productCategories`
 
-| Columna | Tipo | Constraints |
-| ----------- | ------------ | ------------------------------ |
-| `id` | `Int` | PK, autoincrement |
-| `code` | `String` | UNIQUE, `@db.VarChar(3)` |
-| `description` | `String` | UNIQUE, `@db.VarChar(50)` |
-| `createdOn` | `DateTime` | `@db.Timestamp(3)` |
-| `updatedOn` | `DateTime?` | `@db.Timestamp(3)` |
+| Columna       | Tipo        | Constraints               |
+| ------------- | ----------- | ------------------------- |
+| `id`          | `Int`       | PK, autoincrement         |
+| `code`        | `String`    | UNIQUE, `@db.VarChar(3)`  |
+| `description` | `String`    | UNIQUE, `@db.VarChar(50)` |
+| `createdOn`   | `DateTime`  | `@db.Timestamp(3)`        |
+| `updatedOn`   | `DateTime?` | `@db.Timestamp(3)`        |
 
 Relación: `productCategories 1:N products`.
 
@@ -187,33 +192,41 @@ Relación: `productCategories 1:N products`.
 ## 10. Contratos de API
 
 ### GET /api/v1/settings/:id
+
 Response 200: settings object.
 
 ### POST /api/v1/settings/language/
+
 Body: `{ id?, language: 'es'|'en' }`.
 Response 200: settings object.
 
 ### POST /api/v1/settings/display/
+
 Body: `{ id?, displayOptions: { displayEvents, displayNotes, ... } }`.
 Response 200: settings object.
 
 ### PATCH /api/v1/settings/:id
+
 Body: `{ language?, displayOptions? }`.
 Response 200: settings object.
 
 ### GET /api/v1/settings/product/categories
+
 Query: `description`, `code`, `page`, `limit`.
 Response: `{ dataList, total }`.
 
 ### POST /api/v1/settings/product/categories
+
 Body: `{ code (max3), description (max50) }`.
 Response 201: `{ message }`.
 
 ### PATCH /api/v1/settings/product/categories/:id
+
 Body: `{ code?, description? }`.
 Response 200: `{ message }`.
 
 ### DELETE /api/v1/settings/product/categories/:id
+
 Response 200: `{ message }`.
 
 ---
@@ -243,22 +256,22 @@ SettingsUpdate: { language?, displayOptions? (8 booleans opt) }
 
 ## 13. Riesgos y Deuda Técnica
 
-| ID | Descripción | Severidad |
-| -- | ------------------------------------------------------------ | --------- |
-| R-001 | **Settings GET sin middleware de roles**: Solo verifyToken, cualquiera puede leer settings de cualquier userId. | MEDIUM |
-| R-002 | **Controller createProductCategory sin req.userId**: No audita createdBy ni conecta con user. | MEDIUM |
-| R-003 | **Sin tests**: 0% cobertura. | HIGH |
-| R-004 | **Sin manejo Prisma errors**: P2002 (unique code/description), P2025 no capturados. | HIGH |
+| ID    | Descripción                                                                                                     | Severidad |
+| ----- | --------------------------------------------------------------------------------------------------------------- | --------- |
+| R-001 | **Settings GET sin middleware de roles**: Solo verifyToken, cualquiera puede leer settings de cualquier userId. | MEDIUM    |
+| R-002 | **Controller createProductCategory sin req.userId**: No audita createdBy ni conecta con user.                   | MEDIUM    |
+| R-003 | **Sin tests**: 0% cobertura.                                                                                    | HIGH      |
+| R-004 | **Sin manejo Prisma errors**: P2002 (unique code/description), P2025 no capturados.                             | HIGH      |
 
 ---
 
 ## 14. Glosario
 
-| Término | Definición |
-| --------- | --------------------------------------------------------------------------- |
-| **displayOptions** | Objeto API con 8 booleanos que se mapea a columnas individuales en DB. |
-| **productCategories** | Catálogo de categorías de producto con code (3 chars) y description. |
-| **SettingsLanguage** | Preferencia de idioma 'es' o 'en'. |
+| Término               | Definición                                                             |
+| --------------------- | ---------------------------------------------------------------------- |
+| **displayOptions**    | Objeto API con 8 booleanos que se mapea a columnas individuales en DB. |
+| **productCategories** | Catálogo de categorías de producto con code (3 chars) y description.   |
+| **SettingsLanguage**  | Preferencia de idioma 'es' o 'en'.                                     |
 
 ---
 
@@ -266,14 +279,14 @@ SettingsUpdate: { language?, displayOptions? (8 booleans opt) }
 
 ### Archivos
 
-```
+```text
 SERVER: routes.js (488), controller.js (168), service.js (158), dao.js (201), schemas/settings.joi.js (84)
 CLIENT: api/settingsAPI.js (21), hooks/, pages/, components/, slice/
 ```
 
 ### DB Column Mapping (Display → DB)
 
-```
+```text
 API: { displayOptions: { displayEvents, displayNotes, displayNews, displayProfile, displayLanguage, displayReports, displayPayroll, displayStock } }
 DB:  settings.displayEvents, settings.displayNotes, ... (8 columns boolean)
 ```

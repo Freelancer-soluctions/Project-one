@@ -124,6 +124,24 @@ describe('quality-aggregator-verdict', () => {
     ).toEqual(['server-format-check: skipped']);
   });
 
+  it('authorizes api-breaking-changes skip only when the server area did not change', () => {
+    expect(
+      evaluateQualityAggregator({
+        needs: { 'api-breaking-changes': { result: 'skipped' } },
+        eventName: 'pull_request',
+        areas: { server: 'false' },
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateQualityAggregator({
+        needs: { 'api-breaking-changes': { result: 'skipped' } },
+        eventName: 'pull_request',
+        areas: { server: 'true' },
+      })
+    ).toEqual(['api-breaking-changes: skipped']);
+  });
+
   it('does not authorize skipping openspec-validate in a PR', () => {
     const problematic = evaluateQualityAggregator({
       needs: { 'openspec-validate': { result: 'skipped' } },

@@ -104,6 +104,7 @@
     "updated_on": "Actualizado el",
     "updated_by": "Actualizado por",
     "price": "Precio ($)",
+    "unit_cost": "Costo Unitario ($)",
     "cost": "Costo ($)",
     "stock": "Inventario",
     "new_product": "Nuevo Producto",
@@ -122,6 +123,10 @@
     "min_order_quantity": "Cantidad Mín. de Pedido (MOQ)",
     "lead_time_days": "Tiempo de Entrega (días)",
     "tax_rate": "Tasa de Impuesto (%)",
+    "offer": "Oferta",
+    "offers": "Ofertas",
+    "add_offer": "Agregar oferta",
+    "primary": "Principal",
     "generate_barcode_automatically_placeholder": "Generar código de barras automáticamente",
     "generate": "Generar",
     "attribute_name_placeholder": "Ej.: Color, Tamaño, Material",
@@ -264,6 +269,12 @@
     "payment_method": "Método de pago",
     "select_payment_method": "Seleccione un método de pago",
     "payment_method_none": "Sin método de pago",
+    "receipt_url": "URL del comprobante",
+    "receipt_url_placeholder": "https://...",
+    "view_receipt": "Ver comprobante",
+    "supplier": "Proveedor",
+    "select_supplier": "Seleccionar proveedor",
+    "none": "Ninguno",
     "invoice_number": "Número de factura",
     "invoice_number_placeholder": "Ingrese el número de factura",
     "paid_at": "Pagado el",
@@ -492,6 +503,21 @@
           "empty": "El costo es obligatorio.",
           "positive": "El costo debe ser un número positivo.",
           "multipleOf": "El costo debe estar en formato monetario válido."
+        },
+        "min_order_quantity": {
+          "integer": "La cantidad mínima debe ser un entero.",
+          "min": "La cantidad mínima no puede ser negativa.",
+          "multipleOf": "La cantidad mínima debe ser válida."
+        },
+        "lead_time_days": {
+          "integer": "Los días de entrega deben ser un entero.",
+          "min": "Los días de entrega no pueden ser negativos.",
+          "multipleOf": "Los días de entrega deben ser válidos."
+        },
+        "tax_rate": {
+          "multipleOf": "La tasa de impuesto debe tener máximo 2 decimales.",
+          "min": "La tasa de impuesto no puede ser negativa.",
+          "max": "La tasa de impuesto no puede superar 100."
         },
         "attributes": {
           "name": {
@@ -722,7 +748,8 @@
         },
         "deductions": {
           "invalid": "Valor de deducciones inválido.",
-          "nonnegative": "Las deducciones deben ser no negativas."
+          "nonnegative": "Las deducciones deben ser no negativas.",
+          "breakdownMismatch": "Las deducciones deben ser iguales a la suma del desglose."
         }
       },
       "performanceEvaluation": {

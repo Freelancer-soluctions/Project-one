@@ -30,7 +30,8 @@ Back end
 
 Global
 
-- El sistema posee varias capas de seguridad siendo tales como middlewares de control de acceso para verificacion de tokens jwt, roles y permisos, (Broken access control owasp top 10)
+- El sistema posee varias capas de seguridad siendo tales como middlewares de control de acceso para verificacion de
+  tokens jwt, roles y permisos, (Broken access control owasp top 10)
 - Se esta usando workspaces de npm
 - Paginacion y ordenamiento nativo para tablas implaemntadas con tanstack table
 - Sistema de permisos robusto (Ver que tipo de sietma se implemento RBAC + ABAC ajustar de ser necesario)
@@ -110,29 +111,30 @@ Posibilidad de personalizar los campos de los productos y reportes según necesi
 Automatización de compras si el stock baja de un nivel crítico.
 
 Tabla: Acceso por rol a los módulos del ERP
-| Módulo | Admin | Manager | User |
+
+| Módulo                  | Admin | Manager | User |
 | ----------------------- | :---: | :-----: | :--: |
-| Dashboard | ✅ | ✅ | ✅ |
-| Gestión de productos | ✅ | ✅ | 🔲 |
-| Proveedores | ✅ | ✅ | 🔲 |
-| Inventario | ✅ | ✅ | 🔲 |
-| Categorías de productos | ✅ | ✅ | 🔲 |
-| Atributos de producto | ✅ | ✅ | 🔲 |
-| Gestión de ventas | ✅ | ✅ | 🔲 |
-| Gestión de compras | ✅ | ✅ | 🔲 |
-| Gestión de clientes | ✅ | ✅ | ✅ |
-| Gestión de empleados | ✅ | ✅ | 🔲 |
-| Evaluación de desempeño | ✅ | ✅ | 🔲 |
-| Nómina | ✅ | ✅ | 🔲 |
-| Asistencia | ✅ | ✅ | 🔲 |
-| Vacaciones | ✅ | ✅ | 🔲 |
-| Noticias | ✅ | ✅ | ✅ |
-| Configuración de acceso | ✅ | 🔲 | 🔲 |
-| Gestión de usuarios | ✅ | 🔲 | 🔲 |
-| Órdenes de clientes | ✅ | ✅ | ✅ |
-| Órdenes de proveedores | ✅ | ✅ | 🔲 |
-| Gastos | ✅ | ✅ | 🔲 |
-| Reportes / Estadísticas | ✅ | ✅ | ✅ |
+| Dashboard               |  ✅   |   ✅    |  ✅  |
+| Gestión de productos    |  ✅   |   ✅    |  🔲  |
+| Proveedores             |  ✅   |   ✅    |  🔲  |
+| Inventario              |  ✅   |   ✅    |  🔲  |
+| Categorías de productos |  ✅   |   ✅    |  🔲  |
+| Atributos de producto   |  ✅   |   ✅    |  🔲  |
+| Gestión de ventas       |  ✅   |   ✅    |  🔲  |
+| Gestión de compras      |  ✅   |   ✅    |  🔲  |
+| Gestión de clientes     |  ✅   |   ✅    |  ✅  |
+| Gestión de empleados    |  ✅   |   ✅    |  🔲  |
+| Evaluación de desempeño |  ✅   |   ✅    |  🔲  |
+| Nómina                  |  ✅   |   ✅    |  🔲  |
+| Asistencia              |  ✅   |   ✅    |  🔲  |
+| Vacaciones              |  ✅   |   ✅    |  🔲  |
+| Noticias                |  ✅   |   ✅    |  ✅  |
+| Configuración de acceso |  ✅   |   🔲    |  🔲  |
+| Gestión de usuarios     |  ✅   |   🔲    |  🔲  |
+| Órdenes de clientes     |  ✅   |   ✅    |  ✅  |
+| Órdenes de proveedores  |  ✅   |   ✅    |  🔲  |
+| Gastos                  |  ✅   |   ✅    |  🔲  |
+| Reportes / Estadísticas |  ✅   |   ✅    |  ✅  |
 
 Tabla de permisos booleanos por rol (para manager y user) SDSD
 
@@ -213,7 +215,8 @@ Tabla de permisos booleanos por rol (para manager y user) SDSD
 No se han aplicado los de client order y reports queda faltando mas modulos
 
 Segmentación de Permisos por Funcionalidad
-Decidiste que el sistema crecerá, por lo tanto optamos por segmentar los permisos en categorías lógicas para mayor claridad y control granular:
+Decidiste que el sistema crecerá, por lo tanto optamos por segmentar los permisos en categorías lógicas para mayor
+claridad y control granular:
 
 Ejemplo de categorías:
 📦 Productos → canCreateProduct, canEditProduct, etc.
@@ -233,9 +236,22 @@ user tiene acceso parcial (ver dashboard, clientes, órdenes, etc.).
 
 Esto se convirtió en data semilla para la tabla RolePermit, uniendo cada roleId con los permissionId correspondientes.
 
-Quiero que hagas lo siguiente: 1- crea la estructura para expenses siguiendo como ejemplo clients y lo hecho en el server de clients, 2- usa la misma estructura de codigo, es importante que respetes como esta escrito el codigo lo que quiero es que lo adaptes a expenses siguiendo la misma estructura que esta en clients . 3- crealo dentro de modules siguiendo la estructura de archivos. 4- usa el mismo codigo de clients pero adaptado a expenses, y estos cambios son los del front end, no debes de realizar ningun cambio en el back end, 5 verifica los modelos de expenses en el back end (server) para que sepas como es la estructura del fromulario en el front end, antes de hacer algun cambio por favor lee la estructura y el codebase de clients que es el ejemplo no crees ni añadas codigo que no existe en clients quiero estrictamente la misma estructura adapatada apara a expenses, preguntame si tienes dudas
+Quiero que hagas lo siguiente: 1- crea la estructura para expenses siguiendo como ejemplo clients y lo hecho en el
+server de clients, 2- usa la misma estructura de codigo, es importante que respetes como esta escrito el codigo lo que
+quiero es que lo adaptes a expenses siguiendo la misma estructura que esta en clients . 3- crealo dentro de modules
+siguiendo la estructura de archivos. 4- usa el mismo codigo de clients pero adaptado a expenses, y estos cambios son los
+del front end, no debes de realizar ningun cambio en el back end, 5 verifica los modelos de expenses en el back end
+(server) para que sepas como es la estructura del fromulario en el front end, antes de hacer algun cambio por favor lee
+la estructura y el codebase de clients que es el ejemplo no crees ni añadas codigo que no existe en clients quiero
+estrictamente la misma estructura adapatada apara a expenses, preguntame si tienes dudas
 
-Quiero que hagas lo siguiente: 1- crea la estructura para vacation siguiendo como ejemplo clients y el modelo de prisma de vacation, 2- usa la misma estructura de codigo, es importante que respetes como esta escrito el codigo lo que quiero es que lo adaptes a vacation siguiendo la misma estructura que esta en clients. 3- crealo dentro de components siguiendo la estructura de archivos. reviza el codigo porque no lo estas haciendo bien quiero que sea exacto yo estoy usando esmodules y tu lo estas haciendo de otra forma, tambien ten presente las HOF que tienen los controladores porque no estoy haciendo uso de try catch 4- Crea los esquemas de Joi específicos para vacation, también la documentacion de Swagger correspondientes en folder docs/schemas.js y los comentarios de jsdoc en controller, service y dao
+Quiero que hagas lo siguiente: 1- crea la estructura para vacation siguiendo como ejemplo clients y el modelo de prisma
+de vacation, 2- usa la misma estructura de codigo, es importante que respetes como esta escrito el codigo lo que quiero
+es que lo adaptes a vacation siguiendo la misma estructura que esta en clients. 3- crealo dentro de components siguiendo
+la estructura de archivos. reviza el codigo porque no lo estas haciendo bien quiero que sea exacto yo estoy usando
+esmodules y tu lo estas haciendo de otra forma, tambien ten presente las HOF que tienen los controladores porque no
+estoy haciendo uso de try catch 4- Crea los esquemas de Joi específicos para vacation, también la documentacion de
+Swagger correspondientes en folder docs/schemas.js y los comentarios de jsdoc en controller, service y dao
 
 llaves de env generadas
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" <- se uso esta
@@ -254,7 +270,7 @@ Configuracion de prettier
 {
 // Esquema oficial para que editores (VS Code, WebStorm)
 // validen y autocompleten las opciones de Prettier
-"$schema": "https://json.schemastore.org/prettierrc",
+"$schema": "<https://json.schemastore.org/prettierrc>",
 
 // Longitud máxima de una línea antes de que Prettier haga saltos
 // Valor recomendado por Prettier y estándar en equipos
@@ -381,7 +397,8 @@ Uso de gitleaks con chocolatey
 
 ## Static Application Security Testing (SAST)
 
-This project integrates **Semgrep** for **Static Application Security Testing (SAST)** as part of a **Shift-Left security strategy**.
+This project integrates **Semgrep** for **Static Application Security Testing (SAST)** as part of a **Shift-Left
+security strategy**.
 Semgrep analyzes the source code to detect common vulnerabilities during development before code reaches the CI pipeline.
 
 Security rules are aligned with common web application vulnerabilities such as:
@@ -395,7 +412,7 @@ Security rules are aligned with common web application vulnerabilities such as:
 
 The full list of rules is documented in:
 
-```
+```text
 docs/security/semgrep-rules.md
 ```
 
@@ -405,7 +422,8 @@ docs/security/semgrep-rules.md
 
 Developers are encouraged to run Semgrep **before committing code** to detect potential security issues early.
 
-The project runs Semgrep using a **Docker container**, ensuring a consistent scanning environment without requiring a local installation.
+The project runs Semgrep using a **Docker container**, ensuring a consistent scanning environment without requiring a
+local installation.
 
 ---
 
@@ -435,7 +453,7 @@ npm run sast:semgrep or pre-commit githook configuration
 
 Script executed:
 
-```
+```text
 scripts/security/semgrep-staged.ps1
 ```
 
@@ -455,7 +473,7 @@ npm run sast:semgrep:full
 
 Script executed:
 
-```
+```text
 scripts/security/semgrep.ps1
 ```
 
@@ -468,18 +486,18 @@ A typical secure development workflow is:
 1. Implement a feature
 2. Stage the changes
 
-```
+```text
 git add .
 ```
 
-3. Run the staged security scan in precommit hook
+1. Run the staged security scan in precommit hook
 
-```
+```text
 npm run sast:semgrep
 ```
 
-4. Fix any detected vulnerabilities
-5. Commit the changes
+1. Fix any detected vulnerabilities
+2. Commit the changes
 
 This ensures vulnerabilities are detected **before code is pushed to the repository**.
 
@@ -489,7 +507,7 @@ This ensures vulnerabilities are detected **before code is pushed to the reposit
 
 Additional security documentation can be found in:
 
-```
+```text
 docs/security/SECURITY.md (Static Application Security Testing (SAST))
 docs/security/semgrep-rules.md
 
@@ -503,9 +521,11 @@ These documents describe:
 
 ## Dependency Vulnerability Scanning
 
-This project integrates **Trivy** for **dependency vulnerability scanning** as part of the project's **Shift-Left security strategy**.
+This project integrates **Trivy** for **dependency vulnerability scanning** as part of the project's **Shift-Left
+security strategy**.
 
-Trivy analyzes project dependencies to detect **known vulnerabilities (CVEs)** in third-party packages before they reach production.
+Trivy analyzes project dependencies to detect **known vulnerabilities (CVEs)** in third-party packages before they reach
+production.
 
 The scan evaluates both **direct and transitive dependencies** defined in the repository lockfile.
 
@@ -527,9 +547,11 @@ These vulnerabilities may affect packages used by the application and can introd
 
 # Running Dependency Scan Locally
 
-Developers are encouraged to run the dependency scan periodically to detect vulnerable packages early in the development process.
+Developers are encouraged to run the dependency scan periodically to detect vulnerable packages early in the development
+process.
 
-The project runs Trivy using a **Docker container**, ensuring a consistent scanning environment without requiring a local installation.
+The project runs Trivy using a **Docker container**, ensuring a consistent scanning environment without requiring a
+local installation.
 
 ---
 
@@ -555,7 +577,7 @@ npm run security:trivy:deps
 
 Script executed:
 
-```
+```text
 scripts/security/trivy-deps.ps1
 ```
 
@@ -563,17 +585,18 @@ scripts/security/trivy-deps.ps1
 
 ## What the Scan Analyzes
 
-Because this project uses a **monorepo architecture with npm workspaces**, dependencies are installed at the repository root.
+Because this project uses a **monorepo architecture with npm workspaces**, dependencies are installed at the repository
+root.
 
 For this reason, the dependency scan analyzes the root lockfile:
 
-```
+```text
 package-lock.json
 ```
 
 This allows Trivy to evaluate **all dependencies used across the workspace**, including:
 
-```
+```text
 apps/client
 apps/server
 ```
@@ -586,7 +609,7 @@ When vulnerabilities are detected, Trivy reports them with their severity level.
 
 Example output:
 
-```
+```text
 package-lock.json
 
 Total: 1 (HIGH: 1)
@@ -606,37 +629,37 @@ Developers should prioritize fixing **HIGH and CRITICAL vulnerabilities**.
 
 ---
 
-# Recommended Developer Workflow
+# Recommended Developer Workflow (Dependencies)
 
 A typical secure development workflow is:
 
 1. Install or update dependencies
 
-```
+```text
 npm install
 ```
 
-2. Run the dependency vulnerability scan
+1. Run the dependency vulnerability scan
 
-```
+```text
 npm run security:trivy:deps
 ```
 
-3. Review detected vulnerabilities
+1. Review detected vulnerabilities
 
-4. Upgrade vulnerable dependencies
+2. Upgrade vulnerable dependencies
 
-5. Verify the vulnerability is resolved
+3. Verify the vulnerability is resolved
 
 This ensures vulnerable dependencies are detected **before deployment or CI execution**.
 
 ---
 
-# Security Documentation
+# Security Documentation (Dependencies)
 
 Additional security documentation can be found in:
 
-```
+```text
 docs/security/SECURITY.md (Dependency Vulnerability Scanning)
 ```
 
@@ -652,7 +675,8 @@ These documents describe:
 
 This project integrates **Gitleaks** to detect sensitive information that may be accidentally committed to the repository.
 
-Secret detection is part of the project's **Shift-Left security strategy**, allowing security issues to be identified **directly on the developer's machine before code reaches the repository**.
+Secret detection is part of the project's **Shift-Left security strategy**, allowing security issues to be identified
+**directly on the developer's machine before code reaches the repository**.
 
 The scanner helps prevent exposure of sensitive information such as:
 
@@ -800,9 +824,17 @@ Developer Machine
 
 Running security checks **locally before code is committed** helps catch security issues earlier in the development lifecycle.
 
-The security:secrets command runs gitleaks protect --staged, which scans only the files currently staged for commit in Git (i.e., the files added with git add). This command is typically executed as part of a pre-commit hook to prevent secrets such as API keys, tokens, passwords, or private keys from being committed to the repository. The --verbose flag provides detailed output about the scan process, while --redact ensures that detected secrets are masked in the console output to avoid exposing them in logs.
+The security:secrets command runs gitleaks protect --staged, which scans only the files currently staged for commit in
+Git (i.e., the files added with git add). This command is typically executed as part of a pre-commit hook to prevent
+secrets such as API keys, tokens, passwords, or private keys from being committed to the repository. The --verbose flag
+provides detailed output about the scan process, while --redact ensures that detected secrets are masked in the console
+output to avoid exposing them in logs.
 
-The security:secrets:full command runs gitleaks detect --source ., which performs a full repository scan, including the entire Git history and all files in the project. This allows detection of secrets that may have been committed in the past, even if the files were later modified or removed. This type of scan is typically executed in CI pipelines or security audits to identify historical credential leaks and ensure the repository remains free of exposed secrets over time.
+The security:secrets:full command runs gitleaks detect --source ., which performs a full repository scan, including the
+entire Git history and all files in the project. This allows detection of secrets that may have been committed in the
+past, even if the files were later modified or removed. This type of scan is typically executed in CI pipelines or
+security audits to identify historical credential leaks and ensure the repository remains free of exposed secrets over
+time.
 
 # 🧠 OpenSpec + Multi-Agent Orchestration
 
@@ -880,7 +912,7 @@ El sistema sigue estrictamente el workflow de OpenSpec:
 
 Genera:
 
-```
+```text
 openspec/changes/<feature>/
  ├── proposal.md
  ├── design.md

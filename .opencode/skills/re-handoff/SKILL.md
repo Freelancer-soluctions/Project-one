@@ -186,7 +186,7 @@ Delegar a `@project-manager`:
 
 ## References
 
-- Flujo operativo: `docs/requirements-engineering-flow.md` (sección "Artefactos necesarios para crear el change de OpenSpec")
+- Flujo operativo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` (sección "Artefactos necesarios para crear el change de OpenSpec")
 - Flujo completo: `docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md`
 - RE skills: `re-discovery`, `re-elicitation`, `re-specification`, `re-refinement`, `re-design`
 - OpenSpec command: `/opsx:propose`

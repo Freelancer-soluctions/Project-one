@@ -82,16 +82,21 @@ Mirror interno: Nexus, Artifactory o Harbor, con los artefactos de `mise.lock`
 replicados.
 
 1. En una máquina **con red**, genera la caché semilla:
+
    ```bash
    mise install --locked
    cp -R ~/.cache/mise/downloads-cas ./mise-seed/
    ```
+
    (En Windows la ruta equivalente está bajo `%LOCALAPPDATA%\mise`.)
+
 2. Transfiere `mise-seed/` al entorno aislado y, allí:
+
    ```bash
    scripts/mise-bootstrap.sh ./mise-seed           # siembra + instala
    scripts/mise-bootstrap.sh ./mise-seed --dry-run  # solo muestra qué haría
    ```
+
 3. El script usa `MISE_OFFLINE=1` y `MISE_LOCKED=1`: si falta un artefacto,
    falla en lugar de descargar.
 

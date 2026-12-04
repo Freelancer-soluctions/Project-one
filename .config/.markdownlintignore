@@ -1,5 +1,9 @@
 # Exclusiones de markdownlint (gitignore syntax; solo markdownlint-cli lo soporta,
 # decisión documentada en docs/learning/docs-changelog-validation.md §3)
+#
+# Solo rutas que NO son documentación fuente. El inventario legacy de `docs/`
+# ya está normalizado (change `docs-normalize`), así que no hay grandfathering:
+# cualquier `.md` de `docs/` que aparezca con hallazgos es un fallo real.
 
 # Dependencias y artefactos de build
 node_modules/
@@ -18,90 +22,5 @@ reports/
 package-lock.json
 apps/server/prisma/generated/
 
-# ============================================================
-# Grandfathering (FASE 1 del gate docs-validation, PR #133, 2026-09-29)
-#
-# El gate adopta un config exigente (MD013@120, MD040, MD034, ...) sobre un
-# árbol de documentación legacy con ~5.9k violaciones acumuladas. Estrategia
-# de adopción (docs/learning/docs-changelog-validation.md §6.3): el gate
-# arranca en fase advisory sobre el contenido NORMALIZADO y todo doc nuevo
-# que se cree a partir de ahora; los archivos de abajo quedan excluidos
-# temporalmente y salen de esta lista uno a uno cuando se normalice su
-# contenido (`npx markdownlint --fix <archivo>` + revisión manual).
-#
-# Nota: la primera lista se generó con `npx markdownlint "docs/**/*.md" "docs/*.md"`
-# sobre el inventario al adoptar el gate (75 archivos con violaciones).
-# ============================================================
-
-# Curso/aula CI-CD extenso (normalización pendiente, directorio completo)
-docs/learning/ci-cd/
-
-# Internals de tooling de agentes (no son docs de producto)
-docs/opencode/
-
-# Inventario legacy al adoptar el gate (2026-09-29)
-docs/CONTEXT-CICD.md
-docs/backend/api-rest-design-analysis.md
-docs/architecture/architectural-approach.md
-docs/ci-cd/aws-cd-learning-path.md
-docs/ci-cd/aws-learning-with-floci.md
-docs/ci-cd/ci-cd-pipeline-empresarial.md
-docs/ci-cd/omniroute-install-tutorial.md
-docs/ci-cd/pre-merge-gates-governance.md
-docs/quality/testing-architecture.md
-docs/modules/requirements-engineering/adr/turborepo-evaluation.md
-docs/ci-cd/aws-deploy-architecture.md
-docs/product/changelog.md
-docs/quality/code-review-checklist.md
-docs/quality/code-style.md
-docs/learning/containerfile-lint.md
-docs/learning/dependency-review.md
-docs/learning/docs-changelog-validation.md
-docs/learning/eslint-configuration.md
-docs/learning/iac-scanning.md
-docs/learning/knip-configuration.md
-docs/learning/license-compliance.md
-docs/learning/license-policy.md
-docs/learning/pipeline-config-scan.md
-docs/learning/prettier-configuration.md
-docs/learning/quality-gates.md
-docs/learning/sast-implementation.md
-docs/learning/sca-dependency-lockfile-scan.md
-docs/learning/secret-scanning.md
-docs/learning/typescript-strict-check.md
-docs/learning/typosquatting-detection.md
-docs/modules/INDEX.md
-docs/modules/attendance.md
-docs/modules/auth.md
-docs/modules/clientOrder.md
-docs/modules/clients.md
-docs/modules/employees.md
-docs/modules/events.md
-docs/modules/expenses.md
-docs/modules/home.md
-docs/modules/inventoryMovement.md
-docs/modules/news.md
-docs/modules/notes.md
-docs/modules/payroll.md
-docs/modules/performanceEvaluation.md
-docs/modules/permission.md
-docs/modules/products.md
-docs/modules/providerOrder.md
-docs/modules/providers.md
-docs/modules/purchase.md
-docs/modules/sales.md
-docs/modules/security.md
-docs/modules/settings.md
-docs/modules/settingsProductCategories.md
-docs/modules/stock.md
-docs/modules/users.md
-docs/modules/vacation.md
-docs/modules/warehouse.md
-docs/architecture/rbac-system.md
-docs/security/SECURITY.md
-docs/security/security-enterprise-guide.md
-docs/security/semgrep-rules.md
-docs/backend/server-bootstrap-env-vars.md
-docs/ci-cd/trello-workflow-guide.md
-docs/architecture/websocket-implementation-guide.md
-docs/architecture/workspaces.md
+.opencode/skills/**
+openspec/**

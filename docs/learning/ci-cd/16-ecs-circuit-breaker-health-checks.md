@@ -1,15 +1,20 @@
 # Guía 16 — ECS: circuit breaker y health checks
 
-> **Nivel**: Avanzado · **Guía 16 de 7** · **Tema**: Despliegues seguros en ECS con SHA pinning, circuit breaker y smoke tests
+> **Nivel**: Avanzado · **Guía 16 de 7** · **Tema**: Despliegues seguros en ECS con SHA pinning, circuit breaker y smoke
+> tests
 
-Esta guía desglosa cómo el proyecto convierte un deploy a ECS en una operación **segura y reversible**: la task definition se pinea por SHA (inmutabilidad), el servicio usa el **circuit breaker** de ECS para hacer rollback automático ante fallos, los **health checks** deciden cuándo un deployment es sano, y los **smoke tests post-deploy** verifican que la aplicación responde antes de dar el deploy por bueno.
+Esta guía desglosa cómo el proyecto convierte un deploy a ECS en una operación **segura y reversible**: la task
+definition se pinea por SHA (inmutabilidad), el servicio usa el **circuit breaker** de ECS para hacer rollback
+automático ante fallos, los **health checks** deciden cuándo un deployment es sano, y los **smoke tests post-deploy**
+verifican que la aplicación responde antes de dar el deploy por bueno.
 
 ## 🎯 Objetivos de aprendizaje
 
 - [ ] Explicar por qué la task definition se pinea por Git SHA y qué ganamos con esa inmutabilidad.
 - [ ] Explicar `aws ecs update-service --force-new-deployment` y qué dispara exactamente.
 - [ ] Explicar el `deploymentCircuitBreaker` (`enable: true`, `rollback: true`) y su comportamiento de rollback automático.
-- [ ] Detallar la configuración de health check (interval, timeout, retries, startPeriod, path) y el significado de cada parámetro.
+- [ ] Detallar la configuración de health check (interval, timeout, retries, startPeriod, path) y el significado de cada
+      parámetro.
 - [ ] Explicar los smoke tests post-deploy y la diferencia de rigor entre staging y producción.
 - [ ] Contrastar el patrón "production-grade" del proyecto vs un deploy naive.
 - [ ] Cerrar con resumen y enlace a la Guía 17.
@@ -41,7 +46,8 @@ Esto fuerza un nuevo deployment, pero **no verifica nada**:
 - No sabe si el servicio queda sano.
 - No hace rollback si algo falla.
 
-Si la imagen nueva crashea al arrancar, el servicio se queda en `RUNNING` con tasks fallando en bucle, y **nadie se entera hasta que un usuario reporta el problema**.
+Si la imagen nueva crashea al arrancar, el servicio se queda en `RUNNING` con tasks fallando en bucle, y **nadie se
+entera hasta que un usuario reporta el problema**.
 
 ### 1.2 El deploy production-grade
 
@@ -55,13 +61,15 @@ El proyecto combina cinco capas de protección:
 | 4. Salud               | Health checks (interval, timeout, retries, startPeriod) | ¿Cuándo se considera sano?     |
 | 5. Verificación        | Smoke tests post-deploy                                 | ¿La app responde de verdad?    |
 
-> 🔑 **Regla mental**: un deploy naive dice "he lanzado la imagen". Un deploy production-grade dice "he lanzado la imagen, he verificado que arranca, que responde y que, si no, he vuelto atrás".
+> 🔑 **Regla mental**: un deploy naive dice "he lanzado la imagen". Un deploy production-grade dice "he lanzado la
+> imagen, he verificado que arranca, que responde y que, si no, he vuelto atrás".
 
 ## 2. SHA pinning: la task definition inmutable
 
 ### 2.1 ¿Qué es una task definition?
 
-Una **task definition** es el "plano" de un contenedor en ECS: imagen, CPU, memoria, puertos, variables de entorno, health check, etc. Se registra en ECS con un nombre y una **revisión** (`my-task-def:1`, `my-task-def:2`, ...).
+Una **task definition** es el "plano" de un contenedor en ECS: imagen, CPU, memoria, puertos, variables de entorno,
+health check, etc. Se registra en ECS con un nombre y una **revisión** (`my-task-def:1`, `my-task-def:2`, ...).
 
 ### 2.2 ¿Por qué pinear por SHA y no por tag?
 
@@ -83,20 +91,23 @@ aws ecs register-task-definition \
 | **Rollback**         | Difícil (¿a qué "latest" anterior?) | Trivial: vuelve al SHA anterior           |
 | **Debugging**        | "¿qué hay en prod?" es ambiguo      | `git show a1b2c3d` te da el código exacto |
 
-> 🔑 **Regla mental**: un tag es una **etiqueta que se mueve**; un SHA es una **huella que no cambia**. Para desplegar de forma reproducible, pineas la huella, no la etiqueta.
+> 🔑 **Regla mental**: un tag es una **etiqueta que se mueve**; un SHA es una **huella que no cambia**. Para desplegar
+> de forma reproducible, pineas la huella, no la etiqueta.
 
 ### 2.3 La cadena de inmutabilidad
 
-```
+```text
 commit a1b2c3d ──► imagen ECR:a1b2c3d ──► task-def:a1b2c3d ──► ECS service
      (git)              (docker)              (ECS)            (runtime)
 ```
 
-Cada eslabón referencia el mismo SHA. Si necesitas saber qué corre en producción, sigues la cadena hacia atrás hasta el commit.
+Cada eslabón referencia el mismo SHA. Si necesitas saber qué corre en producción, sigues la cadena hacia atrás hasta el
+commit.
 
 ### 2.4 ¿Y si el SHA no existe en ECR?
 
-El deploy falla en el paso de `register-task-definition` o en el `update-service` con un error de imagen no encontrada. Eso es **bueno**: el fallo ocurre antes de tocar el servicio, no después.
+El deploy falla en el paso de `register-task-definition` o en el `update-service` con un error de imagen no encontrada.
+Eso es **bueno**: el fallo ocurre antes de tocar el servicio, no después.
 
 ## 3. `--force-new-deployment`: disparar el deploy
 
@@ -111,7 +122,8 @@ aws ecs update-service \
   --force-new-deployment
 ```
 
-`--force-new-deployment` le dice a ECS: **"inicia un nuevo deployment ahora mismo"**, aunque la task definition no haya cambiado. Sin esta flag, ECS solo crea un deployment nuevo si la task definition o el service config cambian.
+`--force-new-deployment` le dice a ECS: **"inicia un nuevo deployment ahora mismo"**, aunque la task definition no haya
+cambiado. Sin esta flag, ECS solo crea un deployment nuevo si la task definition o el service config cambian.
 
 ### 3.2 Cuándo la necesitas
 
@@ -124,7 +136,7 @@ aws ecs update-service \
 
 ### 3.3 El ciclo de vida de un deployment ECS
 
-```
+```text
 update-service
       │
       ▼
@@ -145,15 +157,19 @@ update-service
 
 Si el deployment nuevo falla y el circuit breaker está activo, ECS **revierte a PRIMARY el deployment anterior** (rollback).
 
-> 🔑 **Regla mental**: `--force-new-deployment` es el "botón de reiniciar" del servicio. El circuit breaker es el "airbag" que se activa si el reinicio sale mal.
+> 🔑 **Regla mental**: `--force-new-deployment` es el "botón de reiniciar" del servicio. El circuit breaker es el
+> "airbag" que se activa si el reinicio sale mal.
 
 ## 4. El circuit breaker de ECS
 
 ### 4.1 ¿Qué es un circuit breaker?
 
-En ingeniería de fiabilidad, un **circuit breaker** es un mecanismo que **interrumpe una operación que probablemente va a fallar**, en lugar de dejarla intentar una y otra vez. En ECS, el `deploymentCircuitBreaker` hace exactamente eso con los deployments:
+En ingeniería de fiabilidad, un **circuit breaker** es un mecanismo que **interrumpe una operación que probablemente va
+a fallar**, en lugar de dejarla intentar una y otra vez. En ECS, el `deploymentCircuitBreaker` hace exactamente eso con
+los deployments:
 
-- Si un porcentaje de tasks del deployment nuevo **no alcanza el estado sano** dentro de un tiempo límite, ECS **detiene el deployment** y **revierte al deployment anterior** (que seguía sirviendo tráfico).
+- Si un porcentaje de tasks del deployment nuevo **no alcanza el estado sano** dentro de un tiempo límite, ECS **detiene
+  el deployment** y **revierte al deployment anterior** (que seguía sirviendo tráfico).
 
 ### 4.2 La configuración en el proyecto
 
@@ -190,7 +206,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 update-service con nueva task def → ECS inicia deployment nuevo
     → ¿Tasks nuevas sanas antes del timeout?
         ├─ Sí → DEPLOYMENT PRIMARY (servicio actualizado)
@@ -200,7 +216,9 @@ update-service con nueva task def → ECS inicia deployment nuevo
 
 ### 4.4 ¿Qué cuenta como "fallo"?
 
-El circuit breaker se activa si el deployment nuevo no alcanza un porcentaje mínimo de tasks sanas (por defecto, el 100%... en la práctica, el `minimumHealthyPercent`) dentro del periodo de `deploymentCircuitBreaker` timeout. Las tasks se consideran **no sanas** si:
+El circuit breaker se activa si el deployment nuevo no alcanza un porcentaje mínimo de tasks sanas (por defecto, el
+100%... en la práctica, el `minimumHealthyPercent`) dentro del periodo de `deploymentCircuitBreaker` timeout. Las tasks
+se consideran **no sanas** si:
 
 - El contenedor crashea al arrancar (exit code ≠ 0).
 - El health check del contenedor falla repetidamente.
@@ -209,9 +227,12 @@ El circuit breaker se activa si el deployment nuevo no alcanza un porcentaje mí
 
 ### 4.5 ¿Por qué es importante `rollback: true`?
 
-Sin rollback, un deployment fallido deja el servicio en un estado intermedio: parte de las tasks nuevas (rotas) y parte de las viejas (sanas). Con `rollback: true`, ECS **restaura el deployment anterior completo** y lo vuelve a poner como PRIMARY. El servicio queda exactamente como estaba antes del intento.
+Sin rollback, un deployment fallido deja el servicio en un estado intermedio: parte de las tasks nuevas (rotas) y parte
+de las viejas (sanas). Con `rollback: true`, ECS **restaura el deployment anterior completo** y lo vuelve a poner como
+PRIMARY. El servicio queda exactamente como estaba antes del intento.
 
-> 🔑 **Regla mental**: el circuit breaker con rollback es el "commit automático" de ECS: si el cambio nuevo rompe algo, vuelve al estado anterior sin intervención humana.
+> 🔑 **Regla mental**: el circuit breaker con rollback es el "commit automático" de ECS: si el cambio nuevo rompe algo,
+> vuelve al estado anterior sin intervención humana.
 
 ### 4.6 Limitaciones del circuit breaker
 
@@ -221,7 +242,8 @@ Sin rollback, un deployment fallido deja el servicio en un estado intermedio: pa
 | No cubre fallos posteriores al deploy              | Por eso existen los smoke tests post-deploy (sección 6)                              |
 | Depende de un health check **bien configurado**    | Si el health check es demasiado laxo, el circuit breaker nunca se activa             |
 
-> ⚠️ **Ojo**: el circuit breaker es la última línea de defensa técnica, pero la primera línea es un **health check correcto**. Un health check mal configurado puede dar el deploy por bueno cuando la app está rota.
+> ⚠️ **Ojo**: el circuit breaker es la última línea de defensa técnica, pero la primera línea es un **health check
+> correcto**. Un health check mal configurado puede dar el deploy por bueno cuando la app está rota.
 
 ## 5. Health checks: los parámetros uno a uno
 
@@ -254,7 +276,7 @@ Sin rollback, un deployment fallido deja el servicio en un estado intermedio: pa
 
 ### 5.3 La línea de tiempo de un arranque
 
-```
+```text
 t=0          t=60s                    t=90s                t=150s
 │  arranca   │  fin startPeriod       │  check #1 falla    │  retries agotadas
 │  (grace)   │  checks empiezan a     │  check #2 falla    │  → UNHEALTHY
@@ -262,14 +284,16 @@ t=0          t=60s                    t=90s                t=150s
 └────────────┴────────────────────────┴────────────────────┴──────────────
 ```
 
-1. **t=0 → t=60s** (`startPeriod`): el contenedor arranca. Aunque el check falle, ECS no lo marca como unhealthy. Da tiempo a que la app inicialice (conexiones a BD, migraciones, warm-up).
+1. **t=0 → t=60s** (`startPeriod`): el contenedor arranca. Aunque el check falle, ECS no lo marca como unhealthy. Da
+   tiempo a que la app inicialice (conexiones a BD, migraciones, warm-up).
 2. **t=60s en adelante**: los checks se ejecutan cada `interval` (30s).
 3. **3 fallos consecutivos** (`retries`): el contenedor pasa a `UNHEALTHY`.
 4. El circuit breaker detecta tasks unhealthy y **activa el rollback**.
 
 ### 5.4 ¿Por qué el health check apunta a `/health`?
 
-El endpoint `/health` es un endpoint **específico para health checks**: devuelve `200 OK` cuando la app está lista para recibir tráfico, y `503` cuando no. No es el endpoint de negocio (`/api/...`), porque:
+El endpoint `/health` es un endpoint **específico para health checks**: devuelve `200 OK` cuando la app está lista para
+recibir tráfico, y `503` cuando no. No es el endpoint de negocio (`/api/...`), porque:
 
 - No depende de la lógica de negocio (que puede fallar por motivos ajenos a la salud del contenedor).
 - Es barato de ejecutar (no hace queries pesadas).
@@ -283,7 +307,8 @@ app.get('/health', (_req, res) => {
 });
 ```
 
-> 🔑 **Regla mental**: el health check debe responder "¿puede este contenedor recibir tráfico?", no "¿funciona la feature X?".
+> 🔑 **Regla mental**: el health check debe responder "¿puede este contenedor recibir tráfico?", no "¿funciona la
+> feature X?".
 
 ### 5.5 Cómo elegir los valores
 
@@ -294,15 +319,18 @@ app.get('/health', (_req, res) => {
 | Health check costoso (hace queries)           | `interval` alto (60s+), `timeout` holgado |
 | Detección rápida de fallos                    | `retries` bajo (2-3), `interval` bajo     |
 
-> ⚠️ **Advertencia**: no copies valores a ciegas. Un `startPeriod` de 60s no sirve si tu app tarda 3 minutos en arrancar — el circuit breaker mataría el deploy aunque la app esté bien.
+> ⚠️ **Advertencia**: no copies valores a ciegas. Un `startPeriod` de 60s no sirve si tu app tarda 3 minutos en arrancar
+> — el circuit breaker mataría el deploy aunque la app esté bien.
 
 ## 6. Smoke tests post-deploy
 
 ### 6.1 ¿Qué es un smoke test post-deploy?
 
-Un **smoke test** es una verificación rápida de que la aplicación **responde y funciona** después del deploy. No es una suite de tests completa: es un "humo" — si sale humo, hay fuego; si no, seguimos.
+Un **smoke test** es una verificación rápida de que la aplicación **responde y funciona** después del deploy. No es una
+suite de tests completa: es un "humo" — si sale humo, hay fuego; si no, seguimos.
 
-En el proyecto, tras el `update-service`, el workflow espera a que el servicio esté estable y luego hace peticiones reales al endpoint de salud:
+En el proyecto, tras el `update-service`, el workflow espera a que el servicio esté estable y luego hace peticiones
+reales al endpoint de salud:
 
 ```bash
 # Source: .github/workflows/deploy.yml (extracto — patrón de smoke test)
@@ -324,11 +352,13 @@ curl -f --retry 30 --retry-delay 10 \
 | **Staging**    | `services-stable` | 30 retries × 10s de delay |
 | **Producción** | `services-stable` | 30 retries × 10s de delay |
 
-Ambos entornos usan **30 retries × 10s** (hasta 5 minutos de espera). Pero **NO es que producción tenga un health window más largo** — la diferencia de rigor entre entornos está en otra parte.
+Ambos entornos usan **30 retries × 10s** (hasta 5 minutos de espera). Pero **NO es que producción tenga un health window
+más largo** — la diferencia de rigor entre entornos está en otra parte.
 
 ### 6.3 La diferencia de rigor entre staging y producción
 
-Esta es la lección clave de la guía: **el rigor extra de producción NO viene del smoke test**. Viene de dos mecanismos que viste en guías anteriores:
+Esta es la lección clave de la guía: **el rigor extra de producción NO viene del smoke test**. Viene de dos mecanismos
+que viste en guías anteriores:
 
 #### (a) La aprobación manual vía GitHub Environments
 
@@ -341,7 +371,8 @@ deploy-production:
     cancel-in-progress: false
 ```
 
-El job de producción usa `environment: production`, que tiene una **protection rule** configurada en GitHub: **un humano debe aprobar el deploy** antes de que el job se ejecute. El smoke test de producción corre _después_ de esa aprobación.
+El job de producción usa `environment: production`, que tiene una **protection rule** configurada en GitHub: **un humano
+debe aprobar el deploy** antes de que el job se ejecute. El smoke test de producción corre _después_ de esa aprobación.
 
 #### (b) El concurrency group separado
 
@@ -368,16 +399,19 @@ Producción tiene su **propio concurrency group** (`deploy-production`) con `can
 | Riesgo si falla      | Bajo (entorno de pruebas) | Alto (usuarios reales)                  |
 | **Rigor extra**      | —                         | **Aprobación humana + no interrupción** |
 
-> 🔑 **Regla mental**: el smoke test verifica la _máquina_; la aprobación manual y el concurrency verifican el _proceso_. Producción es más rigurosa porque añade control humano y serialización, no porque espere más tiempo.
+> 🔑 **Regla mental**: el smoke test verifica la _máquina_; la aprobación manual y el concurrency verifican el
+> _proceso_. Producción es más rigurosa porque añade control humano y serialización, no porque espere más tiempo.
 
 ### 6.5 ¿Qué pasa si el smoke test falla?
 
 1. El job de deploy falla con exit code ≠ 0.
 2. GitHub Actions marca el check como fallido.
 3. El commit queda señalado como "deploy fallido" en la UI.
-4. **El circuit breaker ya habría hecho rollback** si el fallo era de arranque; si el fallo es lógico (la app responde pero mal), el smoke test lo detecta y el equipo interviene manualmente.
+4. **El circuit breaker ya habría hecho rollback** si el fallo era de arranque; si el fallo es lógico (la app responde
+   pero mal), el smoke test lo detecta y el equipo interviene manualmente.
 
-> ⚠️ **Importante**: el smoke test NO hace rollback automático. El rollback automático es del circuit breaker (fallos de arranque/salud). El smoke test es una **alarma** que requiere intervención humana si detecta un fallo lógico.
+> ⚠️ **Importante**: el smoke test NO hace rollback automático. El rollback automático es del circuit breaker (fallos de
+> arranque/salud). El smoke test es una **alarma** que requiere intervención humana si detecta un fallo lógico.
 
 ## 7. Deploy naive vs deploy production-grade
 
@@ -397,11 +431,18 @@ Producción tiene su **propio concurrency group** (`deploy-production`) con `can
 
 ### 7.2 La historia de los dos deploys
 
-**Deploy naive**: un equipo sube `latest` a ECS un viernes a las 17:00. La imagen nueva crashea al arrancar. El servicio queda con tasks en bucle de reinicio. El lunes, los usuarios reportan que la app no carga. El equipo investiga, descubre el deploy del viernes, y revierte manualmente. **Horas de caída, sin auditoría, sin saber qué versión se desplegó.**
+**Deploy naive**: un equipo sube `latest` a ECS un viernes a las 17:00. La imagen nueva crashea al arrancar. El servicio
+queda con tasks en bucle de reinicio. El lunes, los usuarios reportan que la app no carga. El equipo investiga, descubre
+el deploy del viernes, y revierte manualmente. **Horas de caída, sin auditoría, sin saber qué versión se desplegó.**
 
-**Deploy production-grade**: el mismo equipo mergea a main. El pipeline construye la imagen con el SHA, registra la task definition, fuerza el deployment. El health check falla 3 veces seguidas → el circuit breaker **revierte automáticamente** al deployment anterior. El job de Actions falla con el log del smoke test. El equipo recibe la notificación, mira el commit exacto (`git show a1b2c3d`), arregla el bug y reintenta. **Minutos de impacto, rollback automático, auditoría completa.**
+**Deploy production-grade**: el mismo equipo mergea a main. El pipeline construye la imagen con el SHA, registra la task
+definition, fuerza el deployment. El health check falla 3 veces seguidas → el circuit breaker **revierte
+automáticamente** al deployment anterior. El job de Actions falla con el log del smoke test. El equipo recibe la
+notificación, mira el commit exacto (`git show a1b2c3d`), arregla el bug y reintenta. **Minutos de impacto, rollback
+automático, auditoría completa.**
 
-> 🔑 **Regla mental**: el deploy naive optimiza el _tiempo de escribir el comando_; el production-grade optimiza el _tiempo de recuperación ante fallos_. En producción, lo segundo vale mucho más.
+> 🔑 **Regla mental**: el deploy naive optimiza el _tiempo de escribir el comando_; el production-grade optimiza el
+> _tiempo de recuperación ante fallos_. En producción, lo segundo vale mucho más.
 
 ## 8. Walkthrough: el deploy completo paso a paso
 
@@ -425,7 +466,7 @@ flowchart TD
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Push a main → Build + test → Login ECR + push imagen SHA → Register task definition SHA
 → update-service --force-new-deployment + circuit breaker → ECS: deployment nuevo
 → ¿Health checks OK?
@@ -477,7 +518,8 @@ aws ecs describe-services --cluster my-cluster --services my-service \
   --query "services[0].events[0:5]"
 ```
 
-Los eventos del servicio son la **bitácora** del deploy: verás `service my-service has reached a steady state`, `(service my-service) deployment failed` o `(service my-service) deployment rolled back` según el resultado.
+Los eventos del servicio son la **bitácora** del deploy: verás `service my-service has reached a steady state`,
+`(service my-service) deployment failed` o `(service my-service) deployment rolled back` según el resultado.
 
 ## 9. Parámetros de deployment adicionales
 
@@ -503,11 +545,13 @@ aws ecs update-service \
 - `minimumHealthyPercent: 100` → **cero downtime**: nunca hay menos tasks sanas de las necesarias.
 - `maximumPercent: 200` → ECS puede tener el doble de tasks durante la transición (requiere capacidad en el cluster).
 
-> 🔑 **Regla mental**: `minimumHealthyPercent` protege la _capacidad_ (nunca menos de lo necesario); `maximumPercent` limita el _pico_ (nunca más de lo permitido). Juntos definen la estrategia de rolling update.
+> 🔑 **Regla mental**: `minimumHealthyPercent` protege la _capacidad_ (nunca menos de lo necesario); `maximumPercent`
+> limita el _pico_ (nunca más de lo permitido). Juntos definen la estrategia de rolling update.
 
 ### 9.3 El deployment timeout
 
-ECS también tiene un **timeout de deployment** (por defecto 10 minutos): si el deployment nuevo no alcanza el estado estable en ese tiempo, se considera fallido y el circuit breaker (si está activo) hace rollback.
+ECS también tiene un **timeout de deployment** (por defecto 10 minutos): si el deployment nuevo no alcanza el estado
+estable en ese tiempo, se considera fallido y el circuit breaker (si está activo) hace rollback.
 
 | Parámetro                         | Valor por defecto | Qué controla                                          |
 | --------------------------------- | ----------------- | ----------------------------------------------------- |
@@ -539,17 +583,19 @@ aws ecs describe-services --cluster my-cluster --services my-service \
   --query "services[0].deployments[].{id:id,status:status,rollout:rolloutState}"
 ```
 
-**Resultado esperado**: el deployment nuevo pasa a `FAILED`, el anterior vuelve a `PRIMARY`, y el servicio sigue sirviendo la versión buena.
+**Resultado esperado**: el deployment nuevo pasa a `FAILED`, el anterior vuelve a `PRIMARY`, y el servicio sigue
+sirviendo la versión buena.
 
 ### 10.2 Qué observar en los eventos
 
-```
+```text
 (service my-service) has reached a steady state.          ← deploy anterior, sano
 (service my-service) deployment failed: tasks did not become healthy in time.
 (service my-service) deployment rolled back.              ← circuit breaker actuó
 ```
 
-> ⚠️ **Advertencia**: haz este experimento en **staging**, nunca en producción. Y recuerda restaurar la task definition correcta después.
+> ⚠️ **Advertencia**: haz este experimento en **staging**, nunca en producción. Y recuerda restaurar la task definition
+> correcta después.
 
 ## 11. Ejercicios
 
@@ -563,7 +609,8 @@ Tu app tarda ~90 segundos en arrancar (conecta a BD, corre migraciones) y el hea
 2. Justifica cada valor.
 3. ¿Qué pasaría si usaras `startPeriod: 10`?
 
-**Criterio de éxito**: `startPeriod` ≥ 90s (o justificas por qué menos), y explicas que un `startPeriod` corto mataría el deploy aunque la app esté sana.
+**Criterio de éxito**: `startPeriod` ≥ 90s (o justificas por qué menos), y explicas que un `startPeriod` corto mataría
+el deploy aunque la app esté sana.
 
 ### Ejercicio 2 — Explica la diferencia de rigor
 
@@ -573,7 +620,8 @@ Tu app tarda ~90 segundos en arrancar (conecta a BD, corre migraciones) y el hea
 2. ¿De dónde viene el rigor extra de producción? Nombra los dos mecanismos.
 3. ¿Qué pasaría si producción usara `cancel-in-progress: true`?
 
-**Criterio de éxito**: respondes "No" a la 1, nombras la protection rule y el concurrency group separado en la 2, y explicas que un deploy nuevo cancelaría el que está en marcha en la 3.
+**Criterio de éxito**: respondes "No" a la 1, nombras la protection rule y el concurrency group separado en la 2, y
+explicas que un deploy nuevo cancelaría el que está en marcha en la 3.
 
 ### Ejercicio 3 — Simula un rollback
 
@@ -583,7 +631,8 @@ Tu app tarda ~90 segundos en arrancar (conecta a BD, corre migraciones) y el hea
 2. Describe qué ve un operador en `describe-services` cuando el deploy falla.
 3. ¿Qué dos tipos de fallo detecta el circuit breaker y cuál NO detecta?
 
-**Criterio de éxito**: el comando incluye `deploymentCircuitBreaker={enable=true,rollback=true}`, describes `FAILED` + rollback, y mencionas que el circuit breaker NO detecta fallos lógicos (eso es trabajo del smoke test).
+**Criterio de éxito**: el comando incluye `deploymentCircuitBreaker={enable=true,rollback=true}`, describes `FAILED` +
+rollback, y mencionas que el circuit breaker NO detecta fallos lógicos (eso es trabajo del smoke test).
 
 ## 12. Troubleshooting
 
@@ -600,22 +649,27 @@ Tu app tarda ~90 segundos en arrancar (conecta a BD, corre migraciones) y el hea
 ## 13. FAQ
 
 **¿El circuit breaker reemplaza a los smoke tests?**
-No. Son complementarios: el circuit breaker detecta fallos de arranque/salud y hace rollback automático; el smoke test detecta fallos lógicos y genera una alarma. El primero actúa solo; el segundo requiere intervención.
+No. Son complementarios: el circuit breaker detecta fallos de arranque/salud y hace rollback automático; el smoke test
+detecta fallos lógicos y genera una alarma. El primero actúa solo; el segundo requiere intervención.
 
 **¿Por qué pinear por SHA y no por tag?**
-Por reproducibilidad y auditoría. Un SHA identifica un commit exacto para siempre; un tag mutable (`latest`) cambia con cada push y no puedes saber qué versión corre.
+Por reproducibilidad y auditoría. Un SHA identifica un commit exacto para siempre; un tag mutable (`latest`) cambia con
+cada push y no puedes saber qué versión corre.
 
 **¿`--force-new-deployment` es peligroso?**
-No, es el mecanismo estándar para iniciar un deploy. El peligro está en _no_ tener circuit breaker ni health checks: entonces un deploy roto deja el servicio caído sin rollback.
+No, es el mecanismo estándar para iniciar un deploy. El peligro está en _no_ tener circuit breaker ni health checks:
+entonces un deploy roto deja el servicio caído sin rollback.
 
 **¿Cuánto tarda un deploy completo?**
-Depende: build + push (~2-5 min), deployment ECS (hasta que las tasks pasan el health check, ~1-3 min), smoke tests (hasta 5 min). En total, típicamente 5-15 minutos.
+Depende: build + push (~2-5 min), deployment ECS (hasta que las tasks pasan el health check, ~1-3 min), smoke tests
+(hasta 5 min). En total, típicamente 5-15 minutos.
 
 **¿Puedo probar el circuit breaker con Floci?**
 No. Floci no emula ECS ni el deployment lifecycle. El circuit breaker se prueba en staging real (sección 10).
 
 **¿Qué pasa si el health check devuelve 503?**
-El contenedor se marca como unhealthy (tras `retries` fallos) y el circuit breaker puede activar el rollback. El endpoint `/health` devuelve 503 cuando la app no está lista (p. ej. BD caída).
+El contenedor se marca como unhealthy (tras `retries` fallos) y el circuit breaker puede activar el rollback. El
+endpoint `/health` devuelve 503 cuando la app no está lista (p. ej. BD caída).
 
 ## 14. Glosario
 
@@ -630,8 +684,7 @@ El contenedor se marca como unhealthy (tras `retries` fallos) y el circuit break
 | **startPeriod**           | Periodo de gracia al arrancar durante el cual los fallos del health check no cuentan.  |
 | **Smoke test**            | Verificación rápida post-deploy de que la app responde.                                |
 | **services-stable**       | Wait de AWS CLI que bloquea hasta que el servicio alcanza estado estable.              |
-| **Protection rule**       | Regla de GitHub Environments que exige aprobación manual para desplega                 |
-| r.                        |
+| **Protection rule**       | Regla de GitHub Environments que exige aprobación manual para desplegar.               |
 | **Concurrency group**     | Mecanismo de GitHub Actions que serializa ejecuciones de un grupo.                     |
 | **minimumHealthyPercent** | % mínimo de tasks sanas durante el deploy (protege capacidad).                         |
 | **maximumPercent**        | % máximo de tasks simultáneas durante el deploy (limita pico).                         |
@@ -649,9 +702,14 @@ El contenedor se marca como unhealthy (tras `retries` fallos) y el circuit break
 
 ## 16. Resumen y siguiente guía
 
-En esta guía viste cómo el proyecto convierte el deploy a ECS en una operación segura y reversible: SHA pinning para saber exactamente qué se despliega, `--force-new-deployment` para disparar el deploy, circuit breaker para rollback automático, health checks bien calibrados para decidir la salud, y smoke tests para verificar que la app responde. La lección central: **el rigor de producción no está en esperar más, sino en la aprobación humana y en no interrumpir los deploys en marcha**.
+En esta guía viste cómo el proyecto convierte el deploy a ECS en una operación segura y reversible: SHA pinning para
+saber exactamente qué se despliega, `--force-new-deployment` para disparar el deploy, circuit breaker para rollback
+automático, health checks bien calibrados para decidir la salud, y smoke tests para verificar que la app responde. La
+lección central: **el rigor de producción no está en esperar más, sino en la aprobación humana y en no interrumpir los
+deploys en marcha**.
 
-**Siguiente**: [Guía 17 — Changesets y release.yml](./17-changesets-release-yml.md), la última del nivel, donde verás cómo se versiona y publica el paquete a npm.
+**Siguiente**: [Guía 17 — Changesets y release.yml](./17-changesets-release-yml.md), la última del nivel, donde verás
+cómo se versiona y publica el paquete a npm.
 
 **Anterior**: [Guía 15 — OIDC](./15-oidc-sin-credenciales-estaticas.md) · **Índice**: [README Avanzado](./avanzado-README.md)
 
@@ -659,9 +717,10 @@ En esta guía viste cómo el proyecto convierte el deploy a ECS en una operació
 
 ### 17.1 Rolling update (la del proyecto)
 
-El proyecto usa el **rolling update** por defecto de ECS: las tasks nuevas se crean de a poco mientras las viejas se retiran, manteniendo `minimumHealthyPercent` de capacidad.
+El proyecto usa el **rolling update** por defecto de ECS: las tasks nuevas se crean de a poco mientras las viejas se
+retiran, manteniendo `minimumHealthyPercent` de capacidad.
 
-```
+```text
 Antes:   [T1][T2][T3]  (versión A)
 Durante: [T1][T2][T3][T4]  (T4 = versión B, maximumPercent 200)
          [T1][T2][T4][T5]  (T3 retirada, T5 = versión B)
@@ -677,9 +736,10 @@ Después: [T4][T5][T6]  (versión B)
 
 ### 17.2 Blue/green (alternativa)
 
-En **blue/green** se despliega la versión nueva (green) en paralelo a la vieja (blue), se valida, y luego se cambia el tráfico de golpe.
+En **blue/green** se despliega la versión nueva (green) en paralelo a la vieja (blue), se valida, y luego se cambia el
+tráfico de golpe.
 
-```
+```text
 Blue:  [T1][T2][T3]  versión A (sirviendo tráfico)
 Green: [T4][T5][T6]  versión B (validando, sin tráfico)
 Cambio de tráfico → Green sirve, Blue se retira
@@ -701,7 +761,8 @@ Cambio de tráfico → Green sirve, Blue se retira
 | Costo sensible                               | Rolling                |
 | Cumplimiento estricto (auditoría de versión) | Blue/green             |
 
-> 🔑 **Regla mental**: rolling optimiza costo y simplicidad; blue/green optimiza seguridad de validación. El proyecto elige rolling + circuit breaker + smoke tests, que cubre la mayoría de los casos con menos infraestructura.
+> 🔑 **Regla mental**: rolling optimiza costo y simplicidad; blue/green optimiza seguridad de validación. El proyecto
+> elige rolling + circuit breaker + smoke tests, que cubre la mayoría de los casos con menos infraestructura.
 
 ## 18. Observabilidad del deploy
 
@@ -718,7 +779,7 @@ Cambio de tráfico → Green sirve, Blue se retira
 
 ### 18.2 El dashboard mental del operador
 
-```
+```text
 1. ¿El deployment llegó a PRIMARY?        → describe-services
 2. ¿Las tasks están RUNNING y sanas?      → describe-tasks + health
 3. ¿Los logs no tienen errores nuevos?    → CloudWatch Logs
@@ -738,7 +799,8 @@ Si cualquiera de las cinco falla, el deploy no está completo aunque el job de A
 | `CPUUtilization` > 85% sostenido | Posible problema de capacidad    | Media     |
 | Exit code ≠ 0 en tasks           | El contenedor crashea            | Alta      |
 
-> 🔑 **Regla mental**: un deploy no termina cuando el job de CI dice "success"; termina cuando las **métricas y los logs** confirman que la app está sana y estable.
+> 🔑 **Regla mental**: un deploy no termina cuando el job de CI dice "success"; termina cuando las **métricas y los
+> logs** confirman que la app está sana y estable.
 
 ## 19. El patrón completo en contexto
 
@@ -756,13 +818,14 @@ Si cualquiera de las cinco falla, el deploy no está completo aunque el job de A
 
 ### 19.2 La cadena de confianza
 
-```
+```text
 PR → preview (Guía 14) → merge a main → build/test → OIDC (15)
    → push imagen SHA → task def SHA → circuit breaker (16)
    → health checks (16) → smoke tests (16) → release (17)
 ```
 
-Cada eslabón añade una garantía: el preview valida el cambio, OIDC autentica, el SHA pinea, el circuit breaker protege, el health check mide, el smoke test verifica, y changesets versiona.
+Cada eslabón añade una garantía: el preview valida el cambio, OIDC autentica, el SHA pinea, el circuit breaker protege,
+el health check mide, el smoke test verifica, y changesets versiona.
 
 ## 20. Referencias y fuentes
 
@@ -777,7 +840,11 @@ Cada eslabón añade una garantía: el preview valida el cambio, OIDC autentica,
 
 ## 21. Cierre
 
-El deploy a ECS del proyecto no es "subir una imagen": es una **operación con cinco capas de protección** — inmutabilidad por SHA, disparo explícito, rollback automático, salud medida y verificación real. Y la lección más sutil: el rigor de producción no se mide en segundos de espera, sino en **control humano y serialización**. Con esto, el pipeline puede desplegar con confianza. La última guía del nivel cierra el ciclo con el **versionado y la publicación** del paquete.
+El deploy a ECS del proyecto no es "subir una imagen": es una **operación con cinco capas de protección** —
+inmutabilidad por SHA, disparo explícito, rollback automático, salud medida y verificación real. Y la lección más sutil:
+el rigor de producción no se mide en segundos de espera, sino en **control humano y serialización**. Con esto, el
+pipeline puede desplegar con confianza. La última guía del nivel cierra el ciclo con el **versionado y la publicación**
+del paquete.
 
 **Siguiente**: [Guía 17 — Changesets y release.yml](./17-changesets-release-yml.md)
 
@@ -809,19 +876,25 @@ El deploy a ECS del proyecto no es "subir una imagen": es una **operación con c
 
 ### 22.3 La mentalidad
 
-> 🔑 **Regla final**: un deploy es una **hipótesis** ("esta versión funciona en producción") que el pipeline debe **verificar** antes de declararla verdadera. SHA pinning, circuit breaker, health checks y smoke tests son los instrumentos de esa verificación. Sin ellos, estás desplegando con los ojos cerrados.
+> 🔑 **Regla final**: un deploy es una **hipótesis** ("esta versión funciona en producción") que el pipeline debe
+> **verificar** antes de declararla verdadera. SHA pinning, circuit breaker, health checks y smoke tests son los
+> instrumentos de esa verificación. Sin ellos, estás desplegando con los ojos cerrados.
 
-Con esto cierras la guía 16. El pipeline ya sabe desplegar de forma segura; la guía 17 te enseña a **versionar y publicar** el resultado.
+Con esto cierras la guía 16. El pipeline ya sabe desplegar de forma segura; la guía 17 te enseña a **versionar y
+publicar** el resultado.
 
 **Siguiente**: [Guía 17 — Changesets y release.yml](./17-changesets-release-yml.md)
 
 ## 23. Nota sobre versiones de la CLI
 
-Los comandos de esta guía usan la AWS CLI v2. Si tu entorno usa v1, la sintaxis de `--deployment-configuration` con `deploymentCircuitBreaker` puede variar ligeramente. Verifica con:
+Los comandos de esta guía usan la AWS CLI v2. Si tu entorno usa v1, la sintaxis de `--deployment-configuration` con
+`deploymentCircuitBreaker` puede variar ligeramente. Verifica con:
 
 ```bash
 aws --version
 aws ecs update-service help | grep -A 5 "deploymentCircuitBreaker"
 ```
 
-> 💡 **Tip**: en la AWS CLI v2, los parámetros anidados como `deploymentCircuitBreaker={enable=true,rollback=true}` se pasan como string JSON. En v1, algunos flags requieren archivos JSON (`--deployment-configuration file://config.json`). Consulta la ayuda de tu versión antes de copiar comandos.
+> 💡 **Tip**: en la AWS CLI v2, los parámetros anidados como `deploymentCircuitBreaker={enable=true,rollback=true}` se
+> pasan como string JSON. En v1, algunos flags requieren archivos JSON
+> (`--deployment-configuration file://config.json`). Consulta la ayuda de tu versión antes de copiar comandos.

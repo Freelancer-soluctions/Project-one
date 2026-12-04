@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **ClientOrder** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/clientOrder/`) como el frontend (`apps/client/src/modules/clientOrder/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -34,23 +35,23 @@
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `clientOrder` |
-| **Estado** | En Desarrollo (routes no conectadas a Express) |
-| **Versión** | `0.5.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/clientOrder/` |
-| **Path Client** | `apps/client/src/modules/clientOrder/` |
-| **Base URL API** | `/api/v1/clientOrder` (previsto) |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                          |
+| ---------------- | ---------------------------------------------- |
+| **Módulo**       | `clientOrder`                                  |
+| **Estado**       | En Desarrollo (routes no conectadas a Express) |
+| **Versión**      | `0.5.0`                                        |
+| **Owner**        | Backend Guild — Express Track                  |
+| **Path Server**  | `apps/server/src/modules/clientOrder/`         |
+| **Path Client**  | `apps/client/src/modules/clientOrder/`         |
+| **Base URL API** | `/api/v1/clientOrder` (previsto)               |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                 |
+| **Audiencia**    | Engineers, Architects, QA, Security Reviewers  |
 
 ### Historial de Revisiones
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 0.5.0 | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 4 endpoints server, 4 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 2 modelos Prisma (clientOrder + clientOrderDetail). Módulo sin rutas registradas. |
+| Versión | Fecha      | Autor    | Cambios                                                                                                                                                                                                                                                                       |
+| ------- | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.5.0   | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 4 endpoints server, 4 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 2 modelos Prisma (clientOrder + clientOrderDetail). Módulo sin rutas registradas. |
 
 ---
 
@@ -58,7 +59,9 @@
 
 ### 2.1 Propósito
 
-El módulo **ClientOrder** gestiona órdenes de clientes (pedidos). Permite registrar, consultar, actualizar y eliminar órdenes de compra realizadas por clientes del sistema. Cada orden puede convertirse posteriormente en una venta (`sale`) cuando es confirmada. El módulo está estrechamente relacionado con `clients` (clientes) y `sales` (ventas).
+El módulo **ClientOrder** gestiona órdenes de clientes (pedidos). Permite registrar, consultar, actualizar y eliminar
+órdenes de compra realizadas por clientes del sistema. Cada orden puede convertirse posteriormente en una venta (`sale`)
+cuando es confirmada. El módulo está estrechamente relacionado con `clients` (clientes) y `sales` (ventas).
 
 Funcionalidades principales:
 
@@ -71,19 +74,19 @@ Funcionalidades principales:
 
 ### 2.2 Alcance Funcional
 
-| ID | Función | Actor | Cubre |
-| ------ | ---------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| F-001 | Listar órdenes de cliente con filtros y paginación | ADMIN/MANAGER | GET `/api/v1/clientOrder` |
-| F-002 | Crear orden de cliente | ADMIN/MANAGER | POST `/api/v1/clientOrder` |
-| F-003 | Actualizar orden de cliente | ADMIN/MANAGER | PATCH `/api/v1/clientOrder/:id` |
-| F-004 | Eliminar orden de cliente | ADMIN/MANAGER | DELETE `/api/v1/clientOrder/:id` |
+| ID    | Función                                            | Actor         | Cubre                            |
+| ----- | -------------------------------------------------- | ------------- | -------------------------------- |
+| F-001 | Listar órdenes de cliente con filtros y paginación | ADMIN/MANAGER | GET `/api/v1/clientOrder`        |
+| F-002 | Crear orden de cliente                             | ADMIN/MANAGER | POST `/api/v1/clientOrder`       |
+| F-003 | Actualizar orden de cliente                        | ADMIN/MANAGER | PATCH `/api/v1/clientOrder/:id`  |
+| F-004 | Eliminar orden de cliente                          | ADMIN/MANAGER | DELETE `/api/v1/clientOrder/:id` |
 
 ### 2.3 Alcance No Funcional
 
-| ID | Requisito | Tipo |
-| ------ | ------------------------------------------------------------ | --------- |
-| Q-001 | Respuesta < 500ms para listados paginados con ≤ 10K registros | Performance |
-| Q-002 | La orden solo puede eliminarse si no tiene venta asociada | Integridad |
+| ID    | Requisito                                                                          | Tipo          |
+| ----- | ---------------------------------------------------------------------------------- | ------------- |
+| Q-001 | Respuesta < 500ms para listados paginados con ≤ 10K registros                      | Performance   |
+| Q-002 | La orden solo puede eliminarse si no tiene venta asociada                          | Integridad    |
 | Q-003 | Los timestamps de auditoría (createdOn/updatedOn) deben ser precisos y automáticos | Auditabilidad |
 
 ---
@@ -92,7 +95,7 @@ Funcionalidades principales:
 
 ### 3.1 Diagrama de Contexto (C4 Nivel 1)
 
-```
+```text
 [Usuario Admin/Manager]
        |
        v
@@ -108,35 +111,36 @@ Funcionalidades principales:
 
 - **Incluido**: CRUD de órdenes de cliente, paginación, filtros, auditoría.
 - **No incluido**: Conversión automática a venta (pendiente), lógica de inventario, notificaciones.
-- **Dependencias externas**: Tabla `clients` (FK clientId), tabla `users` (FK createdBy/updatedBy), tabla `products` (FK en detail).
+- **Dependencias externas**: Tabla `clients` (FK clientId), tabla `users` (FK createdBy/updatedBy), tabla `products` (FK
+  en detail).
 - **Dependencias internas**: `clientOrderDetail` (subentidad 1:N), `sale` (relación opcional 1:1 por saleId).
 
 ---
 
 ## 4. Restricciones
 
-| ID | Restricción | Motivo |
-| -- | ------------------------------------------------------------ | --------------------------------------------------- |
-| C-01 | PostgreSQL como BD relacional | Stack definido (Prisma ORM) |
-| C-02 | Express.js para la capa HTTP | Stack backend establecido |
-| C-03 | React + RTK Query para el frontend | Stack frontend definido |
-| C-04 | Autenticación vía JWT + middleware `verifyToken` | Seguridad corporativa |
-| C-05 | `req.userId` provisto por middleware de autenticación | Estándar del proyecto |
+| ID   | Restricción                                           | Motivo                      |
+| ---- | ----------------------------------------------------- | --------------------------- |
+| C-01 | PostgreSQL como BD relacional                         | Stack definido (Prisma ORM) |
+| C-02 | Express.js para la capa HTTP                          | Stack backend establecido   |
+| C-03 | React + RTK Query para el frontend                    | Stack frontend definido     |
+| C-04 | Autenticación vía JWT + middleware `verifyToken`      | Seguridad corporativa       |
+| C-05 | `req.userId` provisto por middleware de autenticación | Estándar del proyecto       |
 
 ---
 
 ## 5. Stack Tecnológico
 
-| Componente | Tecnología | Versión |
-| ---------- | --------------------------------------------- | ------- |
-| ORM | Prisma (`@prisma/client`) | ~6.x |
-| Base de datos | PostgreSQL (via schema.prisma) | ~16.x |
-| Validación server | Joi (schemas en `utils/joiSchemas/joi.js`) | ~17.x |
-| Validación client | Zod + hookform/resolvers | ~3.x |
-| HTTP Server | Express.js | ~4.x |
-| API Client | RTK Query (Redux Toolkit) | ~2.x |
-| UI Framework | React + shadcn/ui | ~18.x |
-| Formularios | react-hook-form | ~7.x |
+| Componente        | Tecnología                                 | Versión |
+| ----------------- | ------------------------------------------ | ------- |
+| ORM               | Prisma (`@prisma/client`)                  | ~6.x    |
+| Base de datos     | PostgreSQL (via schema.prisma)             | ~16.x   |
+| Validación server | Joi (schemas en `utils/joiSchemas/joi.js`) | ~17.x   |
+| Validación client | Zod + hookform/resolvers                   | ~3.x    |
+| HTTP Server       | Express.js                                 | ~4.x    |
+| API Client        | RTK Query (Redux Toolkit)                  | ~2.x    |
+| UI Framework      | React + shadcn/ui                          | ~18.x   |
+| Formularios       | react-hook-form                            | ~7.x    |
 
 ---
 
@@ -144,7 +148,7 @@ Funcionalidades principales:
 
 ### 6.1 Estructura de Directorios
 
-```
+```text
 apps/server/src/modules/clientOrder/
 ├── routes.js              # Router de Express (VACÍO — sin implementar)
 ├── controller.js           # Handlers HTTP (4 endpoints)
@@ -152,7 +156,7 @@ apps/server/src/modules/clientOrder/
 ├── dao.js                  # Acceso a datos (Prisma + raw SQL)
 ```
 
-```
+```text
 apps/client/src/modules/clientOrder/
 ├── api/
 │   └── clientOrderApi.js   # RTK Query (4 endpoints)
@@ -170,7 +174,7 @@ apps/client/src/modules/clientOrder/
 
 ### 6.2 Patrón Arquitectónico
 
-```
+```text
 Controller → Service → DAO → Prisma Client → PostgreSQL
      ^
      |
@@ -179,7 +183,7 @@ Controller → Service → DAO → Prisma Client → PostgreSQL
 
 El cliente sigue el patrón:
 
-```
+```text
 Page → Components (Datatable, Dialog, FiltersForm)
   ↓
 RTK Query (clientOrderApi) → axiosPrivateBaseQuery → Express API
@@ -191,25 +195,26 @@ RTK Query (clientOrderApi) → axiosPrivateBaseQuery → Express API
 
 ### 7.1 Router (`routes.js`)
 
-**Archivo vacío (0 líneas).** No contiene definiciones de rutas. El módulo **no está conectado** al router principal de Express en `routes/v1/index.js`.
+**Archivo vacío (0 líneas).** No contiene definiciones de rutas. El módulo **no está conectado** al router principal de
+Express en `routes/v1/index.js`.
 
 Comportamiento esperado (inferido de controller):
 
-| Método | Ruta | Handler | Middleware |
-| ------ | ---------------- | ----------------------------- | ------------------------ |
-| GET | `/` | `getAllClientOrders` | `verifyToken`, `safeQuery(clientOrderFiltersSchema)` |
-| POST | `/` | `createClientOrder` | `verifyToken`, `validateData(clientOrderCreateUpdateSchema)` |
-| PATCH | `/:id` | `updateClientOrderById` | `verifyToken`, `validateData(clientOrderCreateUpdateSchema)` |
-| DELETE | `/:id` | `deleteClientOrderById` | `verifyToken` |
+| Método | Ruta   | Handler                 | Middleware                                                   |
+| ------ | ------ | ----------------------- | ------------------------------------------------------------ |
+| GET    | `/`    | `getAllClientOrders`    | `verifyToken`, `safeQuery(clientOrderFiltersSchema)`         |
+| POST   | `/`    | `createClientOrder`     | `verifyToken`, `validateData(clientOrderCreateUpdateSchema)` |
+| PATCH  | `/:id` | `updateClientOrderById` | `verifyToken`, `validateData(clientOrderCreateUpdateSchema)` |
+| DELETE | `/:id` | `deleteClientOrderById` | `verifyToken`                                                |
 
 ### 7.2 Controller (`controller.js`)
 
-| Función | Ruta | Request | Response | Auditoría |
-| ------- | ---------------- | ------------------------------ | --------------- | ------------------- |
-| `getAllClientOrders` | GET / | `req.safeQuery` (page, limit, clientId, status) | 200 + `{ dataList, total }` | No |
-| `createClientOrder` | POST / | `req.body` (clientId, total, details, status) + `req.userId` | 201 + objeto creado | `createdBy: req.userId` |
-| `updateClientOrderById` | PATCH /:id | `req.params.id` + `req.body` + `req.userId` | 200 + objeto actualizado | `updatedBy: req.userId` |
-| `deleteClientOrderById` | DELETE /:id | `req.params.id` | 200 + `{ message: 'ClientOrder deleted successfully' }` | No |
+| Función                 | Ruta        | Request                                                      | Response                                                | Auditoría               |
+| ----------------------- | ----------- | ------------------------------------------------------------ | ------------------------------------------------------- | ----------------------- |
+| `getAllClientOrders`    | GET /       | `req.safeQuery` (page, limit, clientId, status)              | 200 + `{ dataList, total }`                             | No                      |
+| `createClientOrder`     | POST /      | `req.body` (clientId, total, details, status) + `req.userId` | 201 + objeto creado                                     | `createdBy: req.userId` |
+| `updateClientOrderById` | PATCH /:id  | `req.params.id` + `req.body` + `req.userId`                  | 200 + objeto actualizado                                | `updatedBy: req.userId` |
+| `deleteClientOrderById` | DELETE /:id | `req.params.id`                                              | 200 + `{ message: 'ClientOrder deleted successfully' }` | No                      |
 
 Detalles:
 
@@ -239,12 +244,12 @@ globalResponse(res, 200, { message: 'ClientOrder deleted successfully' });
 
 ### 7.3 Service (`service.js`)
 
-| Función | Parámetros | Validación | Llama |
-| ------- | --------------------------- | -------------------------------------------------- | -------------------------- |
-| `getAllClientOrders` | `filters` | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `getAllClientOrdersDao(filters, take, skip)` |
-| `createClientOrder` | `data` | Ninguna | `createClientOrderDao(dataClientOrder)` |
-| `updateClientOrderById` | `id, data` | `Number(id)` | `updateClientOrderByIdDao(Number(id), dataClientOrder)` |
-| `deleteClientOrderById` | `id` | `Number(id)` | `deleteClientOrderByIdDao(Number(id))` |
+| Función                 | Parámetros | Validación                                                  | Llama                                                   |
+| ----------------------- | ---------- | ----------------------------------------------------------- | ------------------------------------------------------- |
+| `getAllClientOrders`    | `filters`  | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `getAllClientOrdersDao(filters, take, skip)`            |
+| `createClientOrder`     | `data`     | Ninguna                                                     | `createClientOrderDao(dataClientOrder)`                 |
+| `updateClientOrderById` | `id, data` | `Number(id)`                                                | `updateClientOrderByIdDao(Number(id), dataClientOrder)` |
+| `deleteClientOrderById` | `id`       | `Number(id)`                                                | `deleteClientOrderByIdDao(Number(id))`                  |
 
 - `createClientOrder`: Agrega `createdOn: new Date()` al payload.
 - `updateClientOrderById`: Agrega `updatedOn: new Date()` al payload.
@@ -278,9 +283,12 @@ LIMIT ? OFFSET ?
 ```js
 prisma.clientOrder.create({
   data: {
-    clientId, status, notes, createdOn,
-    userClientOrderCreated: { connect: { id: createdBy } }
-  }
+    clientId,
+    status,
+    notes,
+    createdOn,
+    userClientOrderCreated: { connect: { id: createdBy } },
+  },
 });
 ```
 
@@ -292,9 +300,12 @@ prisma.clientOrder.create({
 prisma.clientOrder.update({
   where: { id },
   data: {
-    clientId, status, notes, updatedOn,
-    userClientOrderUpdated: { connect: { id: updatedBy } }
-  }
+    clientId,
+    status,
+    notes,
+    updatedOn,
+    userClientOrderUpdated: { connect: { id: updatedBy } },
+  },
 });
 ```
 
@@ -315,12 +326,12 @@ prisma.clientOrder.delete({ where: { id } });
 
 ### 8.1 RTK Query API (`clientOrderApi.js`)
 
-| Endpoint | Hook | Método | Ruta | Tags |
-| ---------------- | ------------------------------- | ------ | ------------------ | ------------ |
-| `getAllClientOrder` | `useLazyGetAllClientOrderQuery` / `useGetAllClientOrderQuery` | GET | `/clientOrder` | `['ClientOrder']` |
-| `createClientOrder` | `useCreateClientOrderMutation` | POST | `/clientOrder/` | `['ClientOrder']` |
-| `updateClientOrderById` | `useUpdateClientOrderByIdMutation` | PATCH | `/clientOrder/${id}` | `['ClientOrder']` |
-| `deleteClientOrderById` | `useDeleteClientOrderByIdMutation` | DELETE | `/clientOrder/${id}` | `['ClientOrder']` |
+| Endpoint                | Hook                                                          | Método | Ruta                 | Tags              |
+| ----------------------- | ------------------------------------------------------------- | ------ | -------------------- | ----------------- |
+| `getAllClientOrder`     | `useLazyGetAllClientOrderQuery` / `useGetAllClientOrderQuery` | GET    | `/clientOrder`       | `['ClientOrder']` |
+| `createClientOrder`     | `useCreateClientOrderMutation`                                | POST   | `/clientOrder/`      | `['ClientOrder']` |
+| `updateClientOrderById` | `useUpdateClientOrderByIdMutation`                            | PATCH  | `/clientOrder/${id}` | `['ClientOrder']` |
+| `deleteClientOrderById` | `useDeleteClientOrderByIdMutation`                            | DELETE | `/clientOrder/${id}` | `['ClientOrder']` |
 
 - **Base URL**: `import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'`.
 - **Base Query**: `axiosPrivateBaseQuery` (axios con interceptors JWT).
@@ -331,19 +342,19 @@ prisma.clientOrder.delete({ where: { id } });
 
 Estado local:
 
-| Variable | Tipo | Inicial | Propósito |
-| -------------- | --------- | ----------- | -------------------------- |
-| `selectedRow` | `Object` | `{}` | Fila seleccionada para edición |
-| `openDialog` | `boolean` | `false` | Control del diálogo modal |
-| `openAlertDialog` | `boolean` | `false` | Control del diálogo de alerta |
-| `alertProps` | `Object` | `{}` | Props del diálogo de alerta |
-| `actionDialog` | `string` | `''` | Título del diálogo (add/edit) |
-| `filters` | `Object` | `{}` | Filtros activos |
-| `pagination` | `Object` | `{ pageIndex: 0, pageSize: 20 }` | Estado de paginación |
+| Variable          | Tipo      | Inicial                          | Propósito                      |
+| ----------------- | --------- | -------------------------------- | ------------------------------ |
+| `selectedRow`     | `Object`  | `{}`                             | Fila seleccionada para edición |
+| `openDialog`      | `boolean` | `false`                          | Control del diálogo modal      |
+| `openAlertDialog` | `boolean` | `false`                          | Control del diálogo de alerta  |
+| `alertProps`      | `Object`  | `{}`                             | Props del diálogo de alerta    |
+| `actionDialog`    | `string`  | `''`                             | Título del diálogo (add/edit)  |
+| `filters`         | `Object`  | `{}`                             | Filtros activos                |
+| `pagination`      | `Object`  | `{ pageIndex: 0, pageSize: 20 }` | Estado de paginación           |
 
 Flujo de datos:
 
-```
+```text
 [User Action] → handleSubmitFilters / handleSubmit / handleDelete
        ↓
   setPagination / setFilters → useEffect → getAllClientOrder({ page, limit, ...filters })
@@ -357,14 +368,14 @@ Flujo de datos:
 
 #### ClientOrderDatatable
 
-| Columna | AccessorKey | Tipo | Formato |
-| --------- | --------------- | -------- | --------------- |
-| clientId | `clientId` | number | Valor directo |
-| status | `status` | string | `.toUpperCase()` |
-| notes | `notes` | string | `.toUpperCase()` |
-| createdOn | `createdOn` | date | `format(new Date(), 'PPP')` |
+| Columna   | AccessorKey | Tipo      | Formato                            |
+| --------- | ----------- | --------- | ---------------------------------- |
+| clientId  | `clientId`  | number    | Valor directo                      |
+| status    | `status`    | string    | `.toUpperCase()`                   |
+| notes     | `notes`     | string    | `.toUpperCase()`                   |
+| createdOn | `createdOn` | date      | `format(new Date(), 'PPP')`        |
 | updatedOn | `updatedOn` | date/null | `format(new Date(), 'PPP')` o null |
-| saleId | `saleId` | number | Valor directo |
+| saleId    | `saleId`    | number    | Valor directo                      |
 
 - Props: `dataClientOrder`, `onEditDialog`, `pagination`, `onPaginationChange`.
 - Usa componente `<DataTable>` genérico con columnas definidas.
@@ -373,11 +384,11 @@ Flujo de datos:
 
 Campos del formulario:
 
-| Campo | Tipo | Requerido | Label i18n | Placeholder i18n |
-| --------- | ------ | --------- | --------------------------- | --------------------------------- |
-| clientId | number | Sí | `clientId` | `clientOrder_clientId_placeholder` |
-| notes | text | No | `notes` | `clientOrder_notes_placeholder` |
-| saleId | number | No | `saleId` | `clientOrder_saleId_placeholder` |
+| Campo    | Tipo   | Requerido | Label i18n | Placeholder i18n                   |
+| -------- | ------ | --------- | ---------- | ---------------------------------- |
+| clientId | number | Sí        | `clientId` | `clientOrder_clientId_placeholder` |
+| notes    | text   | No        | `notes`    | `clientOrder_notes_placeholder`    |
+| saleId   | number | No        | `saleId`   | `clientOrder_saleId_placeholder`   |
 
 **Estado comentado**: El campo `status` (Select con orderStatus) está comentado, no se renderiza.
 
@@ -398,10 +409,10 @@ Campos del formulario:
 
 Campos de filtro:
 
-| Campo | Tipo | Placeholder i18n |
-| --------- | ------ | --------------------------------- |
+| Campo    | Tipo   | Placeholder i18n                   |
+| -------- | ------ | ---------------------------------- |
 | clientId | number | `clientOrder_clientId_placeholder` |
-| status | text | `clientOrder_status_placeholder` |
+| status   | text   | `clientOrder_status_placeholder`   |
 
 - Botones: Search, Add, Clear.
 - Usa `zodResolver()` sin esquema.
@@ -412,7 +423,7 @@ Campos de filtro:
 
 ### 9.1 Listar Órdenes
 
-```
+```text
 [Page mount / pagination change / filter change]
   →
   useEffect → getAllClientOrder({ page, limit, clientId?, status? })
@@ -424,7 +435,7 @@ Campos de filtro:
 
 ### 9.2 Crear Orden
 
-```
+```text
 [User fills dialog → clicks Save]
   →
   handleSubmit(data) → createClientOrder(data).unwrap()
@@ -438,7 +449,7 @@ Campos de filtro:
 
 ### 9.3 Actualizar Orden
 
-```
+```text
 [User edits row → clicks Update]
   →
   handleSubmit({ id, body: changes }) → updateClientOrderById({ id, data: changes }).unwrap()
@@ -452,7 +463,7 @@ Campos de filtro:
 
 ### 9.4 Eliminar Orden
 
-```
+```text
 [User clicks Delete → confirm]
   →
   handleDelete(id) → deleteClientOrderById(id).unwrap()
@@ -470,17 +481,17 @@ Campos de filtro:
 
 ### 10.1 Entidad `clientOrder`
 
-| Columna | Tipo | Constraints | Descripción |
-| ----------- | ------------ | ------------------------------ | ------------------------------------------ |
-| `id` | `Int` | PK, autoincrement | Identificador único |
-| `clientId` | `Int` | FK → `clients.id`, NOT NULL | Cliente asociado |
-| `createdBy` | `Int` | FK → `users.id`, NOT NULL | Usuario creador |
-| `updatedBy` | `Int?` | FK → `users.id`, nullable | Usuario última modificación |
-| `status` | `orderStatus` | DEFAULT `PENDING` | Estado de la orden |
-| `notes` | `String?` | nullable | Notas u observaciones |
-| `createdOn` | `DateTime` | NOT NULL, `@db.Timestamp(3)` | Fecha de creación |
-| `updatedOn` | `DateTime?` | nullable, `@db.Timestamp(3)` | Fecha de última modificación |
-| `saleId` | `Int?` | FK → `sale.id`, nullable | Venta generada a partir de la orden |
+| Columna     | Tipo          | Constraints                  | Descripción                         |
+| ----------- | ------------- | ---------------------------- | ----------------------------------- |
+| `id`        | `Int`         | PK, autoincrement            | Identificador único                 |
+| `clientId`  | `Int`         | FK → `clients.id`, NOT NULL  | Cliente asociado                    |
+| `createdBy` | `Int`         | FK → `users.id`, NOT NULL    | Usuario creador                     |
+| `updatedBy` | `Int?`        | FK → `users.id`, nullable    | Usuario última modificación         |
+| `status`    | `orderStatus` | DEFAULT `PENDING`            | Estado de la orden                  |
+| `notes`     | `String?`     | nullable                     | Notas u observaciones               |
+| `createdOn` | `DateTime`    | NOT NULL, `@db.Timestamp(3)` | Fecha de creación                   |
+| `updatedOn` | `DateTime?`   | nullable, `@db.Timestamp(3)` | Fecha de última modificación        |
+| `saleId`    | `Int?`        | FK → `sale.id`, nullable     | Venta generada a partir de la orden |
 
 **Enumeración `orderStatus`**:
 
@@ -497,17 +508,17 @@ enum orderStatus {
 
 ### 10.2 Entidad `clientOrderDetail`
 
-| Columna | Tipo | Constraints | Descripción |
-| --------- | ------- | -------------------------------- | ------------------------- |
-| `id` | `Int` | PK, autoincrement | Identificador único |
-| `orderId` | `Int` | FK → `clientOrder.id`, NOT NULL | Orden padre |
-| `productId` | `Int` | FK → `products.id`, NOT NULL | Producto |
-| `quantity` | `Int` | NOT NULL | Cantidad |
-| `unitPrice` | `Float` | NOT NULL | Precio unitario |
+| Columna     | Tipo    | Constraints                     | Descripción         |
+| ----------- | ------- | ------------------------------- | ------------------- |
+| `id`        | `Int`   | PK, autoincrement               | Identificador único |
+| `orderId`   | `Int`   | FK → `clientOrder.id`, NOT NULL | Orden padre         |
+| `productId` | `Int`   | FK → `products.id`, NOT NULL    | Producto            |
+| `quantity`  | `Int`   | NOT NULL                        | Cantidad            |
+| `unitPrice` | `Float` | NOT NULL                        | Precio unitario     |
 
 ### 10.3 Relaciones
 
-```
+```text
 clientOrder 1──N clientOrderDetail
 clientOrder N──1 clients (clientId)
 clientOrder N──1 users (createdBy)
@@ -518,7 +529,7 @@ clientOrderDetail N──1 products (productId)
 
 ### 10.4 Diagrama DER (textual)
 
-```
+```text
 ┌───────────────────┐       ┌──────────────────────────┐
 │     clients       │       │      clientOrder          │
 ├───────────────────┤       ├──────────────────────────┤
@@ -554,14 +565,14 @@ clientOrderDetail N──1 products (productId)
 
 **Query Parameters:**
 
-| Parámetro | Tipo | Requerido | Descripción |
-| --------- | ------ | --------- | -------------------------------- |
-| `page` | integer | No | Número de página (default 1) |
-| `limit` | integer | No | Items por página (default 20) |
-| `clientId` | integer | No | Filtrar por ID de cliente |
-| `status` | string | No | Filtrar por estado (ILIKE) |
-| `startDate` | date | No | (Documentado en controller, NO implementado en DAO) |
-| `endDate` | date | No | (Documentado en controller, NO implementado en DAO) |
+| Parámetro   | Tipo    | Requerido | Descripción                                         |
+| ----------- | ------- | --------- | --------------------------------------------------- |
+| `page`      | integer | No        | Número de página (default 1)                        |
+| `limit`     | integer | No        | Items por página (default 20)                       |
+| `clientId`  | integer | No        | Filtrar por ID de cliente                           |
+| `status`    | string  | No        | Filtrar por estado (ILIKE)                          |
+| `startDate` | date    | No        | (Documentado en controller, NO implementado en DAO) |
+| `endDate`   | date    | No        | (Documentado en controller, NO implementado en DAO) |
 
 **Response 200:**
 
@@ -656,12 +667,16 @@ export const clientOrderCreateUpdateSchema = Joi.object({
 ### 12.2 Zod (Client) — `utils/schema.js`
 
 ```js
-export const ClientOrderSchema = z.object({
-  clientId: z.string().min(1, { message: getZodMessage('zod.clientOrder.clientId.empty') }),
-  status: z.string().optional(),
-  notes: z.string().optional(),
-  saleId: z.string().optional(),
-}).passthrough();
+export const ClientOrderSchema = z
+  .object({
+    clientId: z
+      .string()
+      .min(1, { message: getZodMessage('zod.clientOrder.clientId.empty') }),
+    status: z.string().optional(),
+    notes: z.string().optional(),
+    saleId: z.string().optional(),
+  })
+  .passthrough();
 
 export const ClientOrderFiltersSchema = z.object({
   clientId: z.string().optional(),
@@ -671,11 +686,11 @@ export const ClientOrderFiltersSchema = z.object({
 
 ### 12.3 Discrepancias entre Joi y Zod
 
-| Campo | Joi (server) | Zod (client) |
-| --------- | ---------------------------- | --------------------------- |
-| `clientId` | `number().integer().required()` | `string().min(1)` — string, no number |
-| `status` | `string().required()` | `string().optional()` |
-| `saleId` | `number().integer().allow(null)` | `string().optional()` — string, no number/null |
+| Campo      | Joi (server)                     | Zod (client)                                   |
+| ---------- | -------------------------------- | ---------------------------------------------- |
+| `clientId` | `number().integer().required()`  | `string().min(1)` — string, no number          |
+| `status`   | `string().required()`            | `string().optional()`                          |
+| `saleId`   | `number().integer().allow(null)` | `string().optional()` — string, no number/null |
 
 ---
 
@@ -709,17 +724,17 @@ export const ClientOrderFiltersSchema = z.object({
 
 ### 14.1 Errores Conocidos (Sin Manejo)
 
-| Error | Causa | Impacto |
-| --------- | ------------------------------------------------------------- | ---------------------------------------- |
-| P2025 | DELETE de orden inexistente | Prisma lanza excepción no capturada → 500 |
-| P2003 | DELETE de orden con detalles hijos | Violación FK → Prisma lanza excepción |
-| Validación | `clientId` no existe en tabla `clients` | Violación FK → Prisma lanza excepción |
+| Error      | Causa                                   | Impacto                                   |
+| ---------- | --------------------------------------- | ----------------------------------------- |
+| P2025      | DELETE de orden inexistente             | Prisma lanza excepción no capturada → 500 |
+| P2003      | DELETE de orden con detalles hijos      | Violación FK → Prisma lanza excepción     |
+| Validación | `clientId` no existe en tabla `clients` | Violación FK → Prisma lanza excepción     |
 
 ### 14.2 Errores del Servicio
 
-| Condición | Error | Código |
-| ------------------------------------- | ------------------------------------ | ------ |
-| Paginación sin `take` | `'Pagination is required'` | 500 |
+| Condición             | Error                      | Código |
+| --------------------- | -------------------------- | ------ |
+| Paginación sin `take` | `'Pagination is required'` | 500    |
 
 ### 14.3 Errores del Cliente
 
@@ -759,10 +774,10 @@ export const ClientOrderFiltersSchema = z.object({
 
 ### 16.1 Rendimiento
 
-| Escenario | Objetivo | Métrica |
-| --------------- | ----------- | ----------------- |
-| Listar 10K órdenes con filtros | < 500ms | Tiempo de respuesta |
-| Crear orden con 1 detalle | < 200ms | Tiempo de respuesta |
+| Escenario                      | Objetivo | Métrica             |
+| ------------------------------ | -------- | ------------------- |
+| Listar 10K órdenes con filtros | < 500ms  | Tiempo de respuesta |
+| Crear orden con 1 detalle      | < 200ms  | Tiempo de respuesta |
 
 ### 16.2 Mantenibilidad
 
@@ -782,8 +797,10 @@ export const ClientOrderFiltersSchema = z.object({
 ### ADR-001: Inconsistencia raw SQL + Prisma en GET vs CREATE/UPDATE
 
 - **Contexto**: GET usa `prisma.$queryRaw` para JOINs con nombres; CREATE/UPDATE usan Prisma ORM.
-- **Decisión**: Mantener ambos enfoques. Raw SQL permite SELECT con JOINs de tablas relacionadas (`clients`, `users`). Prisma ORM para CUD.
-- **Consecuencia**: La respuesta GET tiene campos virtuales (`clientName`, `userClientOrderCreatedName`) que no existen en el modelo. El COUNT usa `prisma.clientOrder.count` (Prisma) en lugar de raw SQL.
+- **Decisión**: Mantener ambos enfoques. Raw SQL permite SELECT con JOINs de tablas relacionadas (`clients`, `users`).
+  Prisma ORM para CUD.
+- **Consecuencia**: La respuesta GET tiene campos virtuales (`clientName`, `userClientOrderCreatedName`) que no existen
+  en el modelo. El COUNT usa `prisma.clientOrder.count` (Prisma) en lugar de raw SQL.
 
 ### ADR-002: Estado del campo `status` en UI (comentado)
 
@@ -803,39 +820,39 @@ export const ClientOrderFiltersSchema = z.object({
 
 ### 18.1 Bugs
 
-| ID | Descripción | Severidad | Archivo |
-| -- | ------------------------------------------------------------ | --------- | ------------------------------------------ |
-| R-001 | **routes.js vacío** — El módulo no está conectado a Express. Las rutas no existen. | CRITICAL | `apps/server/src/modules/clientOrder/routes.js` |
-| R-002 | **DAO no filtra por fechas** — `startDate`/`endDate` documentados en controller JSDoc pero no implementados en DAO. | HIGH | `apps/server/src/modules/clientOrder/dao.js` |
-| R-003 | **saleId ignorado en persistencia** — Campo existe en modelo y Joi schema pero no en DAO create/update. | MEDIUM | `apps/server/src/modules/clientOrder/dao.js` |
-| R-004 | **zodResolver sin esquema** — `ClientOrderDialog` y `ClientOrderFiltersForm` llaman `zodResolver()` sin argumento. Sin validación client-side. | HIGH | `apps/client/src/modules/clientOrder/components/ClientOrderDialog.jsx`, `ClientOrderFiltersForm.jsx` |
-| R-005 | **Status field comentado** — Select de orderStatus no se renderiza. Usuario no puede cambiar estado desde UI. | MEDIUM | `apps/client/src/modules/clientOrder/components/ClientOrderDialog.jsx` |
-| R-006 | **Zod clientId como string** — `ClientOrderSchema.clientId` es `z.string()` mientras Joi espera `number().integer()`. Desajuste de tipos. | HIGH | `apps/client/src/modules/clientOrder/utils/schema.js` |
-| R-007 | **DELETE sin verificar integridad referencial** — Elimina orden sin validar si tiene detalles hijos o venta asociada. | HIGH | `apps/server/src/modules/clientOrder/dao.js` |
-| R-008 | **Sin manejo de errores Prisma (P2025/P2003/P2002)** — Ninguna operación captura errores de Prisma. | HIGH | `apps/server/src/modules/clientOrder/dao.js`, `controller.js` |
-| R-009 | **console.log(req.body) en producción** — Línea de debug en createClientOrder. | LOW | `apps/server/src/modules/clientOrder/controller.js` (línea 43) |
-| R-010 | **Sin tests** — No hay cobertura de tests unitarios ni de integración. | HIGH | `apps/server/src/modules/clientOrder/`, `apps/client/src/modules/clientOrder/` |
+| ID    | Descripción                                                                                                                                    | Severidad | Archivo                                                                                              |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
+| R-001 | **routes.js vacío** — El módulo no está conectado a Express. Las rutas no existen.                                                             | CRITICAL  | `apps/server/src/modules/clientOrder/routes.js`                                                      |
+| R-002 | **DAO no filtra por fechas** — `startDate`/`endDate` documentados en controller JSDoc pero no implementados en DAO.                            | HIGH      | `apps/server/src/modules/clientOrder/dao.js`                                                         |
+| R-003 | **saleId ignorado en persistencia** — Campo existe en modelo y Joi schema pero no en DAO create/update.                                        | MEDIUM    | `apps/server/src/modules/clientOrder/dao.js`                                                         |
+| R-004 | **zodResolver sin esquema** — `ClientOrderDialog` y `ClientOrderFiltersForm` llaman `zodResolver()` sin argumento. Sin validación client-side. | HIGH      | `apps/client/src/modules/clientOrder/components/ClientOrderDialog.jsx`, `ClientOrderFiltersForm.jsx` |
+| R-005 | **Status field comentado** — Select de orderStatus no se renderiza. Usuario no puede cambiar estado desde UI.                                  | MEDIUM    | `apps/client/src/modules/clientOrder/components/ClientOrderDialog.jsx`                               |
+| R-006 | **Zod clientId como string** — `ClientOrderSchema.clientId` es `z.string()` mientras Joi espera `number().integer()`. Desajuste de tipos.      | HIGH      | `apps/client/src/modules/clientOrder/utils/schema.js`                                                |
+| R-007 | **DELETE sin verificar integridad referencial** — Elimina orden sin validar si tiene detalles hijos o venta asociada.                          | HIGH      | `apps/server/src/modules/clientOrder/dao.js`                                                         |
+| R-008 | **Sin manejo de errores Prisma (P2025/P2003/P2002)** — Ninguna operación captura errores de Prisma.                                            | HIGH      | `apps/server/src/modules/clientOrder/dao.js`, `controller.js`                                        |
+| R-009 | **console.log(req.body) en producción** — Línea de debug en createClientOrder.                                                                 | LOW       | `apps/server/src/modules/clientOrder/controller.js` (línea 43)                                       |
+| R-010 | **Sin tests** — No hay cobertura de tests unitarios ni de integración.                                                                         | HIGH      | `apps/server/src/modules/clientOrder/`, `apps/client/src/modules/clientOrder/`                       |
 
 ### 18.2 Deuda Técnica
 
-| ID | Descripción | Impacto | Archivos |
-| -- | ------------------------------------------------------------ | --------- | ----------------------------------------- |
-| T-001 | Módulo sin registrar en `routes/v1/index.js` | No accesible | `apps/server/src/routes/v1/index.js` |
-| T-002 | Sin middlawares de role/permission check | Sin control de acceso | `apps/server/src/modules/clientOrder/controller.js` |
-| T-003 | Estados de orden hardcodeados en enum Prisma pero no expuestos en UI | UX incompleta | `apps/client/src/modules/clientOrder/components/ClientOrderDialog.jsx` |
-| T-004 | Esquemas Zod definidos pero sin conectar al resolver | Validación client-side ausente | `apps/client/src/modules/clientOrder/utils/schema.js` |
+| ID    | Descripción                                                          | Impacto                        | Archivos                                                               |
+| ----- | -------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| T-001 | Módulo sin registrar en `routes/v1/index.js`                         | No accesible                   | `apps/server/src/routes/v1/index.js`                                   |
+| T-002 | Sin middlawares de role/permission check                             | Sin control de acceso          | `apps/server/src/modules/clientOrder/controller.js`                    |
+| T-003 | Estados de orden hardcodeados en enum Prisma pero no expuestos en UI | UX incompleta                  | `apps/client/src/modules/clientOrder/components/ClientOrderDialog.jsx` |
+| T-004 | Esquemas Zod definidos pero sin conectar al resolver                 | Validación client-side ausente | `apps/client/src/modules/clientOrder/utils/schema.js`                  |
 
 ---
 
 ## 19. Glosario
 
-| Término | Definición |
-| --------- | --------------------------------------------------------------------------- |
-| **ClientOrder** | Orden de compra realizada por un cliente. Precursor de una venta (`sale`). |
-| **clientOrderDetail** | Detalle de línea de productos dentro de una orden de cliente. |
-| **orderStatus** | Enumeración de posibles estados de una orden (PENDING, PROCESSING, SHIPPED, RECEIVED, COMPLETED, CANCELLED). |
-| **saleId** | Referencia opcional a la venta generada cuando la orden es confirmada. |
-| **Auditoría** | Trazabilidad de quién creó/modificó cada registro (createdBy/updatedBy) y cuándo (createdOn/updatedOn). |
+| Término               | Definición                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **ClientOrder**       | Orden de compra realizada por un cliente. Precursor de una venta (`sale`).                                   |
+| **clientOrderDetail** | Detalle de línea de productos dentro de una orden de cliente.                                                |
+| **orderStatus**       | Enumeración de posibles estados de una orden (PENDING, PROCESSING, SHIPPED, RECEIVED, COMPLETED, CANCELLED). |
+| **saleId**            | Referencia opcional a la venta generada cuando la orden es confirmada.                                       |
+| **Auditoría**         | Trazabilidad de quién creó/modificó cada registro (createdBy/updatedBy) y cuándo (createdOn/updatedOn).      |
 
 ---
 
@@ -843,7 +860,7 @@ export const ClientOrderFiltersSchema = z.object({
 
 ### 20.1 Archivos del Módulo
 
-```
+```text
 SERVER (5 archivos):
 - routes.js              — Router vacío (0 líneas)
 - controller.js           — 4 handlers HTTP (84 líneas)
@@ -863,18 +880,18 @@ CLIENT (7 archivos):
 
 ### 20.2 Estados de ordenStatus (Prisma enum)
 
-| Estado | Descripción |
-| ----------- | --------------------------------------------------- |
-| `PENDING` | Orden creada, pendiente de procesamiento |
-| `PROCESSING` | Orden en proceso de preparación |
-| `SHIPPED` | Orden enviada al cliente |
-| `RECEIVED` | Cliente ha recibido la orden |
-| `COMPLETED` | Orden completada exitosamente |
-| `CANCELLED` | Orden cancelada |
+| Estado       | Descripción                              |
+| ------------ | ---------------------------------------- |
+| `PENDING`    | Orden creada, pendiente de procesamiento |
+| `PROCESSING` | Orden en proceso de preparación          |
+| `SHIPPED`    | Orden enviada al cliente                 |
+| `RECEIVED`   | Cliente ha recibido la orden             |
+| `COMPLETED`  | Orden completada exitosamente            |
+| `CANCELLED`  | Orden cancelada                          |
 
 ### 20.3 Stack de Middlewares (esperado)
 
-```
+```text
 Request
   → rateLimiter (limit)
   → csrfConditional

@@ -3,7 +3,8 @@
 > Documentación técnica integral del módulo **Clients** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
 > Cubre tanto el backend (`apps/server/src/modules/clients/`) como el frontend (`apps/client/src/modules/clients/`).
 >
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores de seguridad y QA.
+> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
+> de seguridad y QA.
 
 ---
 
@@ -34,23 +35,23 @@
 
 ## 1. Metadatos del Documento e Historial de Revisiones
 
-| Campo | Valor |
-| ---------------- | ------------------------------------------------ |
-| **Módulo** | `clients` |
-| **Estado** | Released / Implementado |
-| **Versión** | `1.0.0` |
-| **Owner** | Backend Guild — Express Track |
-| **Path Server** | `apps/server/src/modules/clients/` |
-| **Path Client** | `apps/client/src/modules/clients/` |
-| **Base URL API** | `/api/v1/clients` |
-| **Estándar** | arc42 + C4 (L1/L2) + IEEE 1016 |
-| **Audiencia** | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                         |
+| ---------------- | --------------------------------------------- |
+| **Módulo**       | `clients`                                     |
+| **Estado**       | Released / Implementado                       |
+| **Versión**      | `1.0.0`                                       |
+| **Owner**        | Backend Guild — Express Track                 |
+| **Path Server**  | `apps/server/src/modules/clients/`            |
+| **Path Client**  | `apps/client/src/modules/clients/`            |
+| **Base URL API** | `/api/v1/clients`                             |
+| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                |
+| **Audiencia**    | Engineers, Architects, QA, Security Reviewers |
 
 ### Historial de Revisiones
 
-| Versión | Fecha | Autor | Cambios |
-| ------- | ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| 1.0.0 | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 5 endpoints server, 5 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 1 modelo Prisma (clients). |
+| Versión | Fecha      | Autor    | Cambios                                                                                                                                                                                                                |
+| ------- | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 5 endpoints server, 5 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 1 modelo Prisma (clients). |
 
 ---
 
@@ -58,7 +59,9 @@
 
 ### 2.1 Propósito
 
-El módulo **Clients** gestiona el catálogo de clientes del sistema. Proporciona operaciones CRUD completas para registrar, consultar, actualizar y eliminar clientes. Cada cliente puede tener asociadas ventas (sale) y órdenes de cliente (clientOrder).
+El módulo **Clients** gestiona el catálogo de clientes del sistema. Proporciona operaciones CRUD completas para
+registrar, consultar, actualizar y eliminar clientes. Cada cliente puede tener asociadas ventas (sale) y órdenes de
+cliente (clientOrder).
 
 Funcionalidades principales:
 
@@ -69,21 +72,21 @@ Funcionalidades principales:
 
 ### 2.2 Alcance Funcional
 
-| ID | Función | Actor | Cubre |
-| ------ | ---------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| F-001 | Listar clientes con filtros y paginación | ADMIN/MANAGER/USER | GET `/api/v1/clients` con `checkRoleAuthOrPermisssion(canViewClient)` |
+| ID    | Función                                      | Actor              | Cubre                                                                                |
+| ----- | -------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------ |
+| F-001 | Listar clientes con filtros y paginación     | ADMIN/MANAGER/USER | GET `/api/v1/clients` con `checkRoleAuthOrPermisssion(canViewClient)`                |
 | F-002 | Obtener todos los clientes (para filtros UI) | ADMIN/MANAGER/USER | GET `/api/v1/clients/clientsFilters` con `checkRoleAuthOrPermisssion(canViewClient)` |
-| F-003 | Crear cliente nuevo | ADMIN/MANAGER | POST `/api/v1/clients` con `checkRoleAuthOrPermisssion(canCreateClient)` |
-| F-004 | Actualizar cliente | ADMIN/MANAGER | PATCH `/api/v1/clients/:id` con `checkRoleAuthOrPermisssion(canEditClient)` |
-| F-005 | Eliminar cliente | ADMIN/MANAGER | DELETE `/api/v1/clients/:id` con `checkRoleAuthOrPermisssion(canDeleteClient)` |
+| F-003 | Crear cliente nuevo                          | ADMIN/MANAGER      | POST `/api/v1/clients` con `checkRoleAuthOrPermisssion(canCreateClient)`             |
+| F-004 | Actualizar cliente                           | ADMIN/MANAGER      | PATCH `/api/v1/clients/:id` con `checkRoleAuthOrPermisssion(canEditClient)`          |
+| F-005 | Eliminar cliente                             | ADMIN/MANAGER      | DELETE `/api/v1/clients/:id` con `checkRoleAuthOrPermisssion(canDeleteClient)`       |
 
 ### 2.3 Alcance No Funcional
 
-| ID | Requisito | Tipo |
-| ------ | ------------------------------------------------------------ | --------- |
-| Q-001 | Respuesta < 500ms para listados paginados con ≤ 5K registros | Performance |
-| Q-002 | Unicidad de email por cliente | Integridad |
-| Q-003 | Timestamps de auditoría precisos y automáticos | Auditabilidad |
+| ID    | Requisito                                                    | Tipo          |
+| ----- | ------------------------------------------------------------ | ------------- |
+| Q-001 | Respuesta < 500ms para listados paginados con ≤ 5K registros | Performance   |
+| Q-002 | Unicidad de email por cliente                                | Integridad    |
+| Q-003 | Timestamps de auditoría precisos y automáticos               | Auditabilidad |
 
 ---
 
@@ -91,7 +94,7 @@ Funcionalidades principales:
 
 ### 3.1 Diagrama de Contexto (C4 Nivel 1)
 
-```
+```text
 [Usuario Admin/Manager/User]
        |
        v
@@ -113,29 +116,29 @@ Funcionalidades principales:
 
 ## 4. Restricciones
 
-| ID | Restricción | Motivo |
-| -- | ------------------------------------------------------------ | --------------------------------------------------- |
-| C-01 | PostgreSQL como BD relacional | Stack definido (Prisma ORM) |
-| C-02 | Express.js para la capa HTTP | Stack backend establecido |
-| C-03 | React + RTK Query para el frontend | Stack frontend definido |
-| C-04 | Autenticación vía JWT + middleware `verifyToken` | Seguridad corporativa |
-| C-05 | Email único en tabla `clients` | Integridad de datos |
-| C-06 | `name`, `email`, `phone`, `address` con longitud máxima definida | Consistencia de datos |
+| ID   | Restricción                                                      | Motivo                      |
+| ---- | ---------------------------------------------------------------- | --------------------------- |
+| C-01 | PostgreSQL como BD relacional                                    | Stack definido (Prisma ORM) |
+| C-02 | Express.js para la capa HTTP                                     | Stack backend establecido   |
+| C-03 | React + RTK Query para el frontend                               | Stack frontend definido     |
+| C-04 | Autenticación vía JWT + middleware `verifyToken`                 | Seguridad corporativa       |
+| C-05 | Email único en tabla `clients`                                   | Integridad de datos         |
+| C-06 | `name`, `email`, `phone`, `address` con longitud máxima definida | Consistencia de datos       |
 
 ---
 
 ## 5. Stack Tecnológico
 
-| Componente | Tecnología | Versión |
-| ---------- | --------------------------------------------- | ------- |
-| ORM | Prisma (`@prisma/client`) | ~6.x |
-| Base de datos | PostgreSQL (via schema.prisma) | ~16.x |
-| Validación server | Joi (schema propio en `schemas/clients.joi.js`) | ~17.x |
-| Validación client | Zod + hookform/resolvers | ~3.x |
-| HTTP Server | Express.js | ~4.x |
-| API Client | RTK Query (Redux Toolkit) | ~2.x |
-| UI Framework | React + shadcn/ui | ~18.x |
-| Formularios | react-hook-form | ~7.x |
+| Componente        | Tecnología                                      | Versión |
+| ----------------- | ----------------------------------------------- | ------- |
+| ORM               | Prisma (`@prisma/client`)                       | ~6.x    |
+| Base de datos     | PostgreSQL (via schema.prisma)                  | ~16.x   |
+| Validación server | Joi (schema propio en `schemas/clients.joi.js`) | ~17.x   |
+| Validación client | Zod + hookform/resolvers                        | ~3.x    |
+| HTTP Server       | Express.js                                      | ~4.x    |
+| API Client        | RTK Query (Redux Toolkit)                       | ~2.x    |
+| UI Framework      | React + shadcn/ui                               | ~18.x   |
+| Formularios       | react-hook-form                                 | ~7.x    |
 
 ---
 
@@ -143,7 +146,7 @@ Funcionalidades principales:
 
 ### 6.1 Estructura de Directorios
 
-```
+```text
 apps/server/src/modules/clients/
 ├── routes.js                       # Router de Express (5 rutas, OpenAPI inline)
 ├── controller.js                   # Handlers HTTP (5 endpoints)
@@ -153,7 +156,7 @@ apps/server/src/modules/clients/
     └── clients.joi.js              # Esquemas Joi (filters, create, update)
 ```
 
-```
+```text
 apps/client/src/modules/clients/
 ├── api/
 │   └── clientsApi.js               # RTK Query (5 endpoints)
@@ -171,7 +174,7 @@ apps/client/src/modules/clients/
 
 ### 6.2 Patrón Arquitectónico
 
-```
+```text
 Controller → Service → DAO → Prisma Client → PostgreSQL
      ^
      |
@@ -180,7 +183,7 @@ Controller → Service → DAO → Prisma Client → PostgreSQL
 
 El cliente sigue el patrón:
 
-```
+```text
 Page → Components (Datatable, Dialog, FiltersForm)
   ↓
 RTK Query (clientsApi) → axiosPrivateBaseQuery → Express API
@@ -192,13 +195,13 @@ RTK Query (clientsApi) → axiosPrivateBaseQuery → Express API
 
 ### 7.1 Router (`routes.js`)
 
-| Método | Ruta | Middleware | Handler |
-| ------ | ---------------------- | ------------------------------------------------------------ | ----------------------- |
-| GET | `/` | `checkRoleAuthOrPermisssion(canViewClient)`, `validateQueryParams(clientFiltersSchema)` | `getAllClients` |
-| GET | `/clientsFilters` | `checkRoleAuthOrPermisssion(canViewClient)` | `getAllClientsFilters` |
-| POST | `/` | `checkRoleAuthOrPermisssion(canCreateClient)`, `validateSchema(clientCreateSchema)` | `createClient` |
-| PATCH | `/:id` | `checkRoleAuthOrPermisssion(canEditClient)`, `validatePathParam`, `validateSchema(clientUpdateSchema)` | `updateClientById` |
-| DELETE | `/:id` | `checkRoleAuthOrPermisssion(canDeleteClient)`, `validatePathParam` | `deleteClientById` |
+| Método | Ruta              | Middleware                                                                                             | Handler                |
+| ------ | ----------------- | ------------------------------------------------------------------------------------------------------ | ---------------------- |
+| GET    | `/`               | `checkRoleAuthOrPermisssion(canViewClient)`, `validateQueryParams(clientFiltersSchema)`                | `getAllClients`        |
+| GET    | `/clientsFilters` | `checkRoleAuthOrPermisssion(canViewClient)`                                                            | `getAllClientsFilters` |
+| POST   | `/`               | `checkRoleAuthOrPermisssion(canCreateClient)`, `validateSchema(clientCreateSchema)`                    | `createClient`         |
+| PATCH  | `/:id`            | `checkRoleAuthOrPermisssion(canEditClient)`, `validatePathParam`, `validateSchema(clientUpdateSchema)` | `updateClientById`     |
+| DELETE | `/:id`            | `checkRoleAuthOrPermisssion(canDeleteClient)`, `validatePathParam`                                     | `deleteClientById`     |
 
 - **Roles**: ADMIN, MANAGER, USER para lectura; ADMIN, MANAGER para escritura/eliminación.
 - **Permisos**: `canViewClient`, `canCreateClient`, `canEditClient`, `canDeleteClient`.
@@ -206,23 +209,23 @@ RTK Query (clientsApi) → axiosPrivateBaseQuery → Express API
 
 ### 7.2 Controller (`controller.js`)
 
-| Función | Ruta | Request | Response | Auditoría |
-| ---------------- | ---------------------- | ------------------------------ | --------------- | ------------------- |
-| `getAllClients` | GET / | `req.safeQuery` (page, limit, name, email) | 200 + `{ dataList, total }` | No |
-| `getAllClientsFilters` | GET /clientsFilters | (ninguno) | 200 + `Array<clients>` | No |
-| `createClient` | POST / | `req.body` (name, email, phone, address) + `req.userId` | 201 + objeto creado | `createdBy: req.userId` |
-| `updateClientById` | PATCH /:id | `req.params.id` + `req.body` + `req.userId` | 200 + objeto actualizado | `updatedBy: req.userId` |
-| `deleteClientById` | DELETE /:id | `req.params.id` | 200 + mensaje | No |
+| Función                | Ruta                | Request                                                 | Response                    | Auditoría               |
+| ---------------------- | ------------------- | ------------------------------------------------------- | --------------------------- | ----------------------- |
+| `getAllClients`        | GET /               | `req.safeQuery` (page, limit, name, email)              | 200 + `{ dataList, total }` | No                      |
+| `getAllClientsFilters` | GET /clientsFilters | (ninguno)                                               | 200 + `Array<clients>`      | No                      |
+| `createClient`         | POST /              | `req.body` (name, email, phone, address) + `req.userId` | 201 + objeto creado         | `createdBy: req.userId` |
+| `updateClientById`     | PATCH /:id          | `req.params.id` + `req.body` + `req.userId`             | 200 + objeto actualizado    | `updatedBy: req.userId` |
+| `deleteClientById`     | DELETE /:id         | `req.params.id`                                         | 200 + mensaje               | No                      |
 
 ### 7.3 Service (`service.js`)
 
-| Función | Parámetros | Validación | Llama |
-| --------------------- | ----------- | -------------------------------------------------- | --------------------------- |
-| `getAllClients` | `filters` | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `getAllClientsDao(filters, take, skip)` |
-| `getAllClientsFilters` | — | Ninguna | `getAllClientsFiltersDao()` |
-| `createClient` | `data` | Ninguna | `createClientDao(dataClient)` |
-| `updateClientById` | `id, data` | `Number(id)` | `updateClientByIdDao(Number(id), dataClient)` |
-| `deleteClientById` | `id` | `Number(id)` | `deleteClientByIdDao(Number(id))` |
+| Función                | Parámetros | Validación                                                  | Llama                                         |
+| ---------------------- | ---------- | ----------------------------------------------------------- | --------------------------------------------- |
+| `getAllClients`        | `filters`  | `getSafePagination` — lanza error si `!take \|\| take <= 0` | `getAllClientsDao(filters, take, skip)`       |
+| `getAllClientsFilters` | —          | Ninguna                                                     | `getAllClientsFiltersDao()`                   |
+| `createClient`         | `data`     | Ninguna                                                     | `createClientDao(dataClient)`                 |
+| `updateClientById`     | `id, data` | `Number(id)`                                                | `updateClientByIdDao(Number(id), dataClient)` |
+| `deleteClientById`     | `id`       | `Number(id)`                                                | `deleteClientByIdDao(Number(id))`             |
 
 - `createClient`: Agrega `createdOn: new Date()` al payload.
 - `updateClientById`: Agrega `updatedOn: new Date()` al payload.
@@ -260,9 +263,13 @@ prisma.clients.findMany(); // Retorna todos los registros sin paginación
 ```js
 prisma.clients.create({
   data: {
-    name, email, phone, address, createdOn,
-    userClientCreated: { connect: { id: createdBy } }
-  }
+    name,
+    email,
+    phone,
+    address,
+    createdOn,
+    userClientCreated: { connect: { id: createdBy } },
+  },
 });
 ```
 
@@ -272,9 +279,13 @@ prisma.clients.create({
 prisma.clients.update({
   where: { id },
   data: {
-    name, email, phone, address, updatedOn,
-    userClientUpdated: { connect: { id: updatedBy } }
-  }
+    name,
+    email,
+    phone,
+    address,
+    updatedOn,
+    userClientUpdated: { connect: { id: updatedBy } },
+  },
 });
 ```
 
@@ -292,13 +303,13 @@ prisma.clients.delete({ where: { id } });
 
 ### 8.1 RTK Query API (`clientsApi.js`)
 
-| Endpoint | Hook | Método | Ruta | Tags |
-| ---------------------- | ------------------------------------------ | ------ | ---------------------------- | ------------ |
-| `getAllClients` | `useLazyGetAllClientsQuery` / `useGetAllClientsQuery` | GET | `/clients` | `['Clients']` |
-| `getAllClientsFilters` | `useGetAllClientsFiltersQuery` | GET | `/clients/clientsFilters` | `['Clients']` |
-| `createClient` | `useCreateClientMutation` | POST | `/clients/` | `['Clients']` |
-| `updateClientById` | `useUpdateClientByIdMutation` | PATCH | `/clients/${id}` | `['Clients']` |
-| `deleteClientById` | `useDeleteClientByIdMutation` | DELETE | `/clients/${id}` | `['Clients']` |
+| Endpoint               | Hook                                                  | Método | Ruta                      | Tags          |
+| ---------------------- | ----------------------------------------------------- | ------ | ------------------------- | ------------- |
+| `getAllClients`        | `useLazyGetAllClientsQuery` / `useGetAllClientsQuery` | GET    | `/clients`                | `['Clients']` |
+| `getAllClientsFilters` | `useGetAllClientsFiltersQuery`                        | GET    | `/clients/clientsFilters` | `['Clients']` |
+| `createClient`         | `useCreateClientMutation`                             | POST   | `/clients/`               | `['Clients']` |
+| `updateClientById`     | `useUpdateClientByIdMutation`                         | PATCH  | `/clients/${id}`          | `['Clients']` |
+| `deleteClientById`     | `useDeleteClientByIdMutation`                         | DELETE | `/clients/${id}`          | `['Clients']` |
 
 - **Base URL**: `import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1'`.
 - **Base Query**: `axiosPrivateBaseQuery` (axios con interceptors JWT).
@@ -309,15 +320,15 @@ prisma.clients.delete({ where: { id } });
 
 Estado local:
 
-| Variable | Tipo | Inicial | Propósito |
-| -------------- | --------- | ----------- | -------------------------- |
-| `selectedRow` | `Object` | `{}` | Fila seleccionada para edición |
-| `openDialog` | `boolean` | `false` | Control del diálogo modal |
-| `openAlertDialog` | `boolean` | `false` | Control del diálogo de alerta |
-| `alertProps` | `Object` | `{}` | Props del diálogo de alerta |
-| `actionDialog` | `string` | `''` | Título del diálogo (add/edit) |
-| `filters` | `Object` | `{}` | Filtros activos |
-| `pagination` | `Object` | `{ pageIndex: 0, pageSize: 20 }` | Estado de paginación |
+| Variable          | Tipo      | Inicial                          | Propósito                      |
+| ----------------- | --------- | -------------------------------- | ------------------------------ |
+| `selectedRow`     | `Object`  | `{}`                             | Fila seleccionada para edición |
+| `openDialog`      | `boolean` | `false`                          | Control del diálogo modal      |
+| `openAlertDialog` | `boolean` | `false`                          | Control del diálogo de alerta  |
+| `alertProps`      | `Object`  | `{}`                             | Props del diálogo de alerta    |
+| `actionDialog`    | `string`  | `''`                             | Título del diálogo (add/edit)  |
+| `filters`         | `Object`  | `{}`                             | Filtros activos                |
+| `pagination`      | `Object`  | `{ pageIndex: 0, pageSize: 20 }` | Estado de paginación           |
 
 - Usa custom hooks `useQueryData` y `useLoadingState` para manejar estados de query.
 - `useEffect` reactivo para refetch en cambios de paginación/filtros.
@@ -326,13 +337,13 @@ Estado local:
 
 #### ClientsDatatable
 
-| Columna | AccessorKey | Tipo | Formato |
-| --------- | --------------- | -------- | --------------- |
-| name | `name` | string | `.toUpperCase()` |
-| email | `email` | string | `.toUpperCase()` |
-| phone | `phone` | string | `.toUpperCase()` |
-| address | `address` | string | `.toUpperCase()` |
-| createdOn | `createdOn` | date | `format(new Date(), 'PPP')` |
+| Columna   | AccessorKey | Tipo      | Formato                            |
+| --------- | ----------- | --------- | ---------------------------------- |
+| name      | `name`      | string    | `.toUpperCase()`                   |
+| email     | `email`     | string    | `.toUpperCase()`                   |
+| phone     | `phone`     | string    | `.toUpperCase()`                   |
+| address   | `address`   | string    | `.toUpperCase()`                   |
+| createdOn | `createdOn` | date      | `format(new Date(), 'PPP')`        |
 | updatedOn | `updatedOn` | date/null | `format(new Date(), 'PPP')` o null |
 
 - Props: `dataClients`, `onEditDialog`, `pagination`, `onPaginationChange`.
@@ -342,16 +353,16 @@ Estado local:
 
 Campos del formulario:
 
-| Campo | Tipo | Requerido | Label i18n | Límite |
-| --------------------------------- | ------ | --------- | ---------------------------- | ------------------------- |
-| `name` | text | Sí | `name` | `FIELD_LIMITS.clients.name` |
-| `email` | email | Sí | `email` | `FIELD_LIMITS.clients.email` |
-| `phone` | tel | Sí | `phone` | `FIELD_LIMITS.clients.phone` |
-| `address` | text | Sí | `address` | `FIELD_LIMITS.clients.address` |
-| `userClientCreatedName` | text | Solo edición | `created_by` | Deshabilitado |
-| `createdOn` | date | Solo edición | `created_on` | Calendar deshabilitado |
-| `userClientUpdatedName` | text | Solo edición (si updatedOn) | `updated_by` | Deshabilitado |
-| `updatedOn` | date | Solo edición (si updatedOn) | `updated_on` | Calendar deshabilitado |
+| Campo                   | Tipo  | Requerido                   | Label i18n   | Límite                         |
+| ----------------------- | ----- | --------------------------- | ------------ | ------------------------------ |
+| `name`                  | text  | Sí                          | `name`       | `FIELD_LIMITS.clients.name`    |
+| `email`                 | email | Sí                          | `email`      | `FIELD_LIMITS.clients.email`   |
+| `phone`                 | tel   | Sí                          | `phone`      | `FIELD_LIMITS.clients.phone`   |
+| `address`               | text  | Sí                          | `address`    | `FIELD_LIMITS.clients.address` |
+| `userClientCreatedName` | text  | Solo edición                | `created_by` | Deshabilitado                  |
+| `createdOn`             | date  | Solo edición                | `created_on` | Calendar deshabilitado         |
+| `userClientUpdatedName` | text  | Solo edición (si updatedOn) | `updated_by` | Deshabilitado                  |
+| `updatedOn`             | date  | Solo edición (si updatedOn) | `updated_on` | Calendar deshabilitado         |
 
 - Usa `zodResolver(ClientSchema)` — esquema conectado.
 - Usa `pickDirty(data, dirtyFields)` para actualizaciones parciales.
@@ -361,9 +372,9 @@ Campos del formulario:
 
 Campos de filtro:
 
-| Campo | Tipo | Límite |
-| --------- | -------- | ------------------------- |
-| name | text | `FIELD_LIMITS.clients.name` |
+| Campo | Tipo  | Límite                       |
+| ----- | ----- | ---------------------------- |
+| name  | text  | `FIELD_LIMITS.clients.name`  |
 | email | email | `FIELD_LIMITS.clients.email` |
 
 - Botones: Search, Add, Clear.
@@ -375,7 +386,7 @@ Campos de filtro:
 
 ### 9.1 Listar Clientes con Filtros
 
-```
+```text
 [Page mount / pagination change / filter change]
   →
   useEffect → getAllClients({ page, limit, name?, email? })
@@ -392,7 +403,7 @@ Campos de filtro:
 
 ### 9.2 Obtener Clientes para Filtros UI
 
-```
+```text
 [Component mount (clients filter dropdown)]
   →
   getAllClientsFilters()
@@ -406,7 +417,7 @@ Campos de filtro:
 
 ### 9.3 Crear Cliente
 
-```
+```text
 [User fills dialog → clicks Save]
   →
   handleSubmit(data) → createClient(data).unwrap()
@@ -420,7 +431,7 @@ Campos de filtro:
 
 ### 9.4 Actualizar Cliente
 
-```
+```text
 [User edits row → clicks Update]
   →
   handleSubmit({ id, body: changes }) → updateClientById({ id, data: changes }).unwrap()
@@ -434,7 +445,7 @@ Campos de filtro:
 
 ### 9.5 Eliminar Cliente
 
-```
+```text
 [User clicks Delete → confirm]
   →
   handleDelete(id) → deleteClientById(id).unwrap()
@@ -452,21 +463,21 @@ Campos de filtro:
 
 ### 10.1 Entidad `clients`
 
-| Columna | Tipo | Constraints | Descripción |
-| ----------- | ------------ | ------------------------------ | -------------------------------------- |
-| `id` | `Int` | PK, autoincrement | Identificador único |
-| `name` | `String` | NOT NULL, `@db.VarChar(100)` | Nombre del cliente |
-| `email` | `String` | NOT NULL, `@db.VarChar(100)` | Correo electrónico |
-| `phone` | `String` | NOT NULL, `@db.VarChar(15)` | Teléfono |
-| `address` | `String` | NOT NULL, `@db.VarChar(120)` | Dirección |
-| `createdOn` | `DateTime` | NOT NULL, `@db.Timestamp(3)` | Fecha de creación |
+| Columna     | Tipo        | Constraints                  | Descripción                  |
+| ----------- | ----------- | ---------------------------- | ---------------------------- |
+| `id`        | `Int`       | PK, autoincrement            | Identificador único          |
+| `name`      | `String`    | NOT NULL, `@db.VarChar(100)` | Nombre del cliente           |
+| `email`     | `String`    | NOT NULL, `@db.VarChar(100)` | Correo electrónico           |
+| `phone`     | `String`    | NOT NULL, `@db.VarChar(15)`  | Teléfono                     |
+| `address`   | `String`    | NOT NULL, `@db.VarChar(120)` | Dirección                    |
+| `createdOn` | `DateTime`  | NOT NULL, `@db.Timestamp(3)` | Fecha de creación            |
 | `updatedOn` | `DateTime?` | nullable, `@db.Timestamp(3)` | Fecha de última modificación |
-| `createdBy` | `Int` | FK → `users.id`, NOT NULL | Usuario creador |
-| `updatedBy` | `Int?` | FK → `users.id`, nullable | Usuario última modificación |
+| `createdBy` | `Int`       | FK → `users.id`, NOT NULL    | Usuario creador              |
+| `updatedBy` | `Int?`      | FK → `users.id`, nullable    | Usuario última modificación  |
 
 ### 10.2 Relaciones
 
-```
+```text
 clients 1──N sale (saleClient)
 clients 1──N clientOrder (orderClient)
 clients N──1 users (createdBy: userClientCreated)
@@ -475,7 +486,7 @@ clients N──1 users? (updatedBy: userClientUpdated)
 
 ### 10.3 Diagrama DER (textual)
 
-```
+```text
 ┌───────────────────┐       ┌───────────────────┐
 │      users        │       │     clients        │
 ├───────────────────┤       ├───────────────────┤
@@ -501,12 +512,12 @@ clients N──1 users? (updatedBy: userClientUpdated)
 
 **Query Parameters:**
 
-| Parámetro | Tipo | Requerido | Descripción |
-| --------- | ------ | --------- | -------------------------------- |
-| `page` | integer | No | Número de página (default 1) |
-| `limit` | integer | No | Items por página (default 20) |
-| `name` | string | No | Filtrar por nombre (ILIKE) |
-| `email` | string | No | Filtrar por email (ILIKE) |
+| Parámetro | Tipo    | Requerido | Descripción                   |
+| --------- | ------- | --------- | ----------------------------- |
+| `page`    | integer | No        | Número de página (default 1)  |
+| `limit`   | integer | No        | Items por página (default 20) |
+| `name`    | string  | No        | Filtrar por nombre (ILIKE)    |
+| `email`   | string  | No        | Filtrar por email (ILIKE)     |
 
 **Response 200:**
 
@@ -606,27 +617,40 @@ export const clientUpdateSchema = Joi.object({
 ### 12.2 Zod (Client) — `utils/schema.js`
 
 ```js
-export const ClientSchema = z.object({
-  name: z.string().min(1, { message: getZodMessage('zod.clients.name.empty') }),
-  email: z.string().email({ message: getZodMessage('zod.clients.email.invalid') }),
-  phone: z.string().min(1, { message: getZodMessage('zod.clients.phone.empty') }),
-  address: z.string().min(1, { message: getZodMessage('zod.clients.address.empty') }),
-}).passthrough();
+export const ClientSchema = z
+  .object({
+    name: z
+      .string()
+      .min(1, { message: getZodMessage('zod.clients.name.empty') }),
+    email: z
+      .string()
+      .email({ message: getZodMessage('zod.clients.email.invalid') }),
+    phone: z
+      .string()
+      .min(1, { message: getZodMessage('zod.clients.phone.empty') }),
+    address: z
+      .string()
+      .min(1, { message: getZodMessage('zod.clients.address.empty') }),
+  })
+  .passthrough();
 
 export const ClientsFiltersSchema = z.object({
   name: z.string().optional(),
-  email: z.string().email({ message: getZodMessage('zod.clients.email.invalid') }).optional(),
+  email: z
+    .string()
+    .email({ message: getZodMessage('zod.clients.email.invalid') })
+    .optional(),
 });
 ```
 
 ### 12.3 Consistencia Joi vs Zod
 
-| Campo | Joi (server) | Zod (client) | Coinciden |
-| --------- | -------------------------------------- | --------------------------- | --------- |
-| `name` | `string().max(100).required()` | `string().min(1)` | Parcial (server tiene max) |
-| `email` | `string().email().required()` | `string().email()` | ✓ |
-| `phone` | `string().max(15).required()` | `string().min(1)` | Parcial (server tiene max) |
-| `address` | `string().max(120).required()` | `string().min(1)` | Parcial (server tiene max) |
+| Campo     | Joi (server)                   | Zod (client)       | Coinciden                  |
+| --------- | ------------------------------ | ------------------ | -------------------------- |
+| `name`    | `string().max(100).required()` | `string().min(1)`  | Parcial (server tiene max) |
+| `email`   | `string().email().required()`  | `string().email()` | ✓                          |
+| `phone`   | `string().max(15).required()`  | `string().min(1)`  | Parcial (server tiene max) |
+| `address` | `string().max(120).required()` | `string().min(1)`  | Parcial (server tiene max) |
 
 ---
 
@@ -640,13 +664,13 @@ export const ClientsFiltersSchema = z.object({
 
 Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
-| Endpoint | Roles Permitidos | Permiso |
-| ---------------- | --------------------------- | ------------------- |
-| GET / | ADMIN, MANAGER, USER | `canViewClient` |
-| GET /clientsFilters | ADMIN, MANAGER, USER | `canViewClient` |
-| POST / | ADMIN, MANAGER | `canCreateClient` |
-| PATCH /:id | ADMIN, MANAGER | `canEditClient` |
-| DELETE /:id | ADMIN, MANAGER | `canDeleteClient` |
+| Endpoint            | Roles Permitidos     | Permiso           |
+| ------------------- | -------------------- | ----------------- |
+| GET /               | ADMIN, MANAGER, USER | `canViewClient`   |
+| GET /clientsFilters | ADMIN, MANAGER, USER | `canViewClient`   |
+| POST /              | ADMIN, MANAGER       | `canCreateClient` |
+| PATCH /:id          | ADMIN, MANAGER       | `canEditClient`   |
+| DELETE /:id         | ADMIN, MANAGER       | `canDeleteClient` |
 
 ### 13.3 Validación de Entrada
 
@@ -668,18 +692,18 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 14.1 Errores Conocidos
 
-| Error | Causa | Impacto |
-| --------- | ------------------------------------------------------------- | ---------------------------------------- |
-| P2002 | Email duplicado en creación/actualización | Prisma lanza excepción no capturada → 500 |
-| P2025 | DELETE de cliente inexistente | Prisma lanza excepción no capturada → 500 |
-| P2003 | DELETE de cliente con ventas u órdenes asociadas | Violación FK → Prisma lanza excepción |
-| Validación | Campos exceden longitud máxima Joi | 400 Bad Request |
+| Error      | Causa                                            | Impacto                                   |
+| ---------- | ------------------------------------------------ | ----------------------------------------- |
+| P2002      | Email duplicado en creación/actualización        | Prisma lanza excepción no capturada → 500 |
+| P2025      | DELETE de cliente inexistente                    | Prisma lanza excepción no capturada → 500 |
+| P2003      | DELETE de cliente con ventas u órdenes asociadas | Violación FK → Prisma lanza excepción     |
+| Validación | Campos exceden longitud máxima Joi               | 400 Bad Request                           |
 
 ### 14.2 Errores del Servicio
 
-| Condición | Error | Código |
-| ------------------------------------- | ------------------------------------ | ------ |
-| Paginación sin `take` | `'Pagination is required'` | 500 |
+| Condición             | Error                      | Código |
+| --------------------- | -------------------------- | ------ |
+| Paginación sin `take` | `'Pagination is required'` | 500    |
 
 ### 14.3 Errores del Cliente
 
@@ -728,11 +752,11 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 16.1 Rendimiento
 
-| Escenario | Objetivo | Métrica |
-| --------------- | ----------- | ----------------- |
-| Listar 5K clientes con filtros | < 500ms | Tiempo de respuesta |
-| GET /clientsFilters (todos los registros) | < 200ms | Tiempo de respuesta |
-| Crear/actualizar cliente | < 200ms | Tiempo de respuesta |
+| Escenario                                 | Objetivo | Métrica             |
+| ----------------------------------------- | -------- | ------------------- |
+| Listar 5K clientes con filtros            | < 500ms  | Tiempo de respuesta |
+| GET /clientsFilters (todos los registros) | < 200ms  | Tiempo de respuesta |
+| Crear/actualizar cliente                  | < 200ms  | Tiempo de respuesta |
 
 ### 16.2 Mantenibilidad
 
@@ -776,34 +800,34 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 18.1 Bugs
 
-| ID | Descripción | Severidad | Archivo |
-| -- | ------------------------------------------------------------ | --------- | ----------------------------------------------- |
-| R-001 | **Filtro phone no implementado en DAO** — controller JSDoc documenta filtro por phone pero DAO no lo incluye en whereClauses. | LOW | `apps/server/src/modules/clients/dao.js` |
-| R-002 | **Filtro address no implementado en DAO** — No existe filtro por address aunque sería útil. | LOW | `apps/server/src/modules/clients/dao.js` |
-| R-003 | **GET /clientsFilters sin paginación** — Retorna todos los registros sin límite. Riesgo de performance con grandes volúmenes. | MEDIUM | `apps/server/src/modules/clients/dao.js:71` |
-| R-004 | **DELETE sin verificar integridad referencial** — Elimina cliente sin validar si tiene ventas u órdenes asociadas. | HIGH | `apps/server/src/modules/clients/dao.js` |
-| R-005 | **Sin manejo de errores Prisma (P2002/P2025/P2003)** — Ninguna operación captura errores de Prisma. | HIGH | `apps/server/src/modules/clients/dao.js` |
-| R-006 | **Sin tests** — No hay cobertura de tests unitarios ni de integración. | HIGH | `apps/server/src/modules/clients/`, `apps/client/src/modules/clients/` |
-| R-007 | **Respuesta inconsistente en getAllClientsFilters** — Retorna array plano, no `{ dataList, total }`. | LOW | `apps/server/src/modules/clients/controller.js` |
+| ID    | Descripción                                                                                                                   | Severidad | Archivo                                                                |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------- |
+| R-001 | **Filtro phone no implementado en DAO** — controller JSDoc documenta filtro por phone pero DAO no lo incluye en whereClauses. | LOW       | `apps/server/src/modules/clients/dao.js`                               |
+| R-002 | **Filtro address no implementado en DAO** — No existe filtro por address aunque sería útil.                                   | LOW       | `apps/server/src/modules/clients/dao.js`                               |
+| R-003 | **GET /clientsFilters sin paginación** — Retorna todos los registros sin límite. Riesgo de performance con grandes volúmenes. | MEDIUM    | `apps/server/src/modules/clients/dao.js:71`                            |
+| R-004 | **DELETE sin verificar integridad referencial** — Elimina cliente sin validar si tiene ventas u órdenes asociadas.            | HIGH      | `apps/server/src/modules/clients/dao.js`                               |
+| R-005 | **Sin manejo de errores Prisma (P2002/P2025/P2003)** — Ninguna operación captura errores de Prisma.                           | HIGH      | `apps/server/src/modules/clients/dao.js`                               |
+| R-006 | **Sin tests** — No hay cobertura de tests unitarios ni de integración.                                                        | HIGH      | `apps/server/src/modules/clients/`, `apps/client/src/modules/clients/` |
+| R-007 | **Respuesta inconsistente en getAllClientsFilters** — Retorna array plano, no `{ dataList, total }`.                          | LOW       | `apps/server/src/modules/clients/controller.js`                        |
 
 ### 18.2 Deuda Técnica
 
-| ID | Descripción | Impacto | Archivos |
-| -- | ------------------------------------------------------------ | --------- | ----------------------------------------- |
-| T-001 | Ruta `/clientsFilters` duplica lógica vs GET principal | Mantenibilidad | `apps/server/src/modules/clients/routes.js` |
-| T-002 | Sin validación de unicidad de email client-side | UX | `apps/client/src/modules/clients/utils/schema.js` |
-| T-003 | Métricas de performance no implementadas | Observabilidad | — |
+| ID    | Descripción                                            | Impacto        | Archivos                                          |
+| ----- | ------------------------------------------------------ | -------------- | ------------------------------------------------- |
+| T-001 | Ruta `/clientsFilters` duplica lógica vs GET principal | Mantenibilidad | `apps/server/src/modules/clients/routes.js`       |
+| T-002 | Sin validación de unicidad de email client-side        | UX             | `apps/client/src/modules/clients/utils/schema.js` |
+| T-003 | Métricas de performance no implementadas               | Observabilidad | —                                                 |
 
 ---
 
 ## 19. Glosario
 
-| Término | Definición |
-| --------- | --------------------------------------------------------------------------- |
-| **Clients** | Catálogo de clientes del sistema. Entidad raíz para ventas y órdenes. |
+| Término                  | Definición                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| **Clients**              | Catálogo de clientes del sistema. Entidad raíz para ventas y órdenes.                               |
 | **getAllClientsFilters** | Endpoint específico que retorna todos los clientes sin paginación para componentes UI de selección. |
-| **pickDirty** | Técnica para extraer solo los campos modificados de un formulario RHF. |
-| **ILIKE** | Operador PostgreSQL para comparación case-insensitive. |
+| **pickDirty**            | Técnica para extraer solo los campos modificados de un formulario RHF.                              |
+| **ILIKE**                | Operador PostgreSQL para comparación case-insensitive.                                              |
 
 ---
 
@@ -811,7 +835,7 @@ Middlewares `checkRoleAuthOrPermisssion` con roles y permisos específicos:
 
 ### 20.1 Archivos del Módulo
 
-```
+```text
 SERVER (5 archivos):
 - routes.js                       — Router Express con 5 rutas + OpenAPI inline (266 líneas)
 - controller.js                   — 5 handlers HTTP (97 líneas)
@@ -832,7 +856,7 @@ CLIENT (7 archivos):
 
 ### 20.2 Stack de Middlewares
 
-```
+```text
 Request
   → rateLimiter (limit)
   → csrfConditional
@@ -847,9 +871,9 @@ Request
 
 ### 20.3 FIELD_LIMITS (cliente)
 
-| Campo | Límite |
-| --------- | --------------------------- |
-| `name` | `FIELD_LIMITS.clients.name` |
-| `email` | `FIELD_LIMITS.clients.email` |
-| `phone` | `FIELD_LIMITS.clients.phone` |
+| Campo     | Límite                         |
+| --------- | ------------------------------ |
+| `name`    | `FIELD_LIMITS.clients.name`    |
+| `email`   | `FIELD_LIMITS.clients.email`   |
+| `phone`   | `FIELD_LIMITS.clients.phone`   |
 | `address` | `FIELD_LIMITS.clients.address` |

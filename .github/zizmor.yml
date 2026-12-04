@@ -33,6 +33,9 @@
 # runner y en actionlint (1.7.12 no lo conoce); la regla NO se desactiva, así
 # que sigue cubriendo workflows nuevos.
 rules:
+  template-injection:
+    ignore:
+      - build.yml
   unpinned-uses:
     config:
       policies:

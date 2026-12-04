@@ -1,11 +1,15 @@
 # Pipeline CI/CD Empresarial y Profesional: Guía Exhaustiva por Stages
 
-> **Documento de investigación técnica** — Cómo aplicar un pipeline de CI/CD (Continuous Integration / Continuous Delivery & Deployment) con estándares empresariales y profesionales.
+> **Documento de investigación técnica** — Cómo aplicar un pipeline de CI/CD (Continuous Integration / Continuous
+> Delivery & Deployment) con estándares empresariales y profesionales.
 >
 > **Fecha:** agosto 2026
-> **Contexto del proyecto:** monorepo Node.js/Express + React (Vite) con GitHub Actions como runner CI/CD (ver `docs/CONTEXT-CICD.md`). Herramientas actuales: Vitest, Testing Library, Playwright, Prisma, Husky, Conventional Commits.
+> **Contexto del proyecto:** monorepo Node.js/Express + React (Vite) con GitHub Actions como runner CI/CD (ver
+> `docs/CONTEXT-CICD.md`). Herramientas actuales: Vitest, Testing Library, Playwright, Prisma, Husky, Conventional
+> Commits.
 > **Alcance:** documento genérico/educativo con notas contextuales para stacks Node.js/React.
-> **Idioma:** español técnico, conservando términos en inglés cuando son estándar de la industria (SAST, DAST, blue/green, canary, etc.).
+> **Idioma:** español técnico, conservando términos en inglés cuando son estándar de la industria (SAST, DAST,
+> blue/green, canary, etc.).
 
 ---
 
@@ -35,9 +39,9 @@
 21. [Glosario](#21-glosario)
 22. [Fuentes consultadas](#22-fuentes-consultadas)
 23. [Orden correcto de stages — Evidencia de fuentes autoritativas (apéndice)](#23-orden-correcto-de-stages--evidencia-de-fuentes-autoritativas-apéndice)
-    - [23.3.1 Governance Lifecycle — Los 6 pasos del commit al merge](#2331-governance-lifecycle--los-6-pasos-del-commit-al-merge)
+    - [23.3.1 Governance Lifecycle — Los 7 pasos del commit al merge](#2331-governance-lifecycle--los-7-pasos-del-commit-al-merge)
     - [23.3.1.1 Ciclo completo de Governance (7 momentos)](#23311-ciclo-completo-de-governance-7-momentos-commit-a-audit)
-    - [23.3.2 Matriz completa de Governance por momento](#2332-matriz-completa-de-governance-por-momento-del-pipeline)
+    - [23.3.2 Matriz completa de Governance por momento](#2332-matriz-completa-de-governance-por-momento-del-pipeline-governance-en-su-totalidad)
     - [23.6 Coverage Merge Gate (requerido con sharding)](#236-coverage-merge-gate-requerido-con-sharding)
     - [23.7 Rollback Automation Gate (requerido para ERP)](#237-rollback-automation-gate-requerido-para-erp)
     - [23.8 CI vs CD Boundary — Discriminación por Stage](#238-ci-vs-cd-boundary--discriminación-por-stage)
@@ -91,26 +95,40 @@
 
 ### 1.1 ¿Qué es CI/CD?
 
-CI/CD es la disciplina de **automatizar el camino del código desde el commit hasta la producción** (o hasta la entrega lista para desplegar), aplicando verificaciones automáticas en cada etapa. Se compone de tres prácticas complementarias:
+CI/CD es la disciplina de **automatizar el camino del código desde el commit hasta la producción** (o hasta la entrega
+lista para desplegar), aplicando verificaciones automáticas en cada etapa. Se compone de tres prácticas complementarias:
 
-- **Continuous Integration (CI):** integrar el trabajo de todos los desarrolladores en una rama principal (trunk) con alta frecuencia (varias veces al día). Cada integración dispara automáticamente la construcción y la ejecución de pruebas. El objetivo es detectar conflictos y errores de integración **temprano**, cuando son baratos de corregir.
-- **Continuous Delivery (CD):** mantener el software **siempre desplegable**. Cada cambio que pasa todas las verificaciones queda listo en un artifact versionado que puede desplegarse a producción con un solo comando/acción manual o automatizada. La entrega (release) es un evento de negocio, no técnico.
-- **Continuous Deployment:** la extensión extrema de CD: cada cambio que pasa todas las verificaciones se despliega a producción **automáticamente, sin intervención humana**. Requiere la máxima madurez de testing, observabilidad y rollback.
+- **Continuous Integration (CI):** integrar el trabajo de todos los desarrolladores en una rama principal (trunk) con
+  alta frecuencia (varias veces al día). Cada integración dispara automáticamente la construcción y la ejecución de
+  pruebas. El objetivo es detectar conflictos y errores de integración **temprano**, cuando son baratos de corregir.
+- **Continuous Delivery (CD):** mantener el software **siempre desplegable**. Cada cambio que pasa todas las
+  verificaciones queda listo en un artifact versionado que puede desplegarse a producción con un solo comando/acción
+  manual o automatizada. La entrega (release) es un evento de negocio, no técnico.
+- **Continuous Deployment:** la extensión extrema de CD: cada cambio que pasa todas las verificaciones se despliega a
+  producción **automáticamente, sin intervención humana**. Requiere la máxima madurez de testing, observabilidad y
+  rollback.
 
-> **Nota contextual (project-one):** el proyecto actual implementa CI completo + CD con deployment a ECS Fargate desde GitHub Actions, PR como puerta de entrada, preview environments por PR y circuit breaker en el deploy (ver `docs/CONTEXT-CICD.md`). La adopción de Continuous Deployment total dependerá de la madurez de las verificaciones automáticas descritas en este documento.
+> **Nota contextual (project-one):** el proyecto actual implementa CI completo + CD con deployment a ECS Fargate desde
+> GitHub Actions, PR como puerta de entrada, preview environments por PR y circuit breaker en el deploy (ver
+> `docs/CONTEXT-CICD.md`). La adopción de Continuous Deployment total dependerá de la madurez de las verificaciones
+> automáticas descritas en este documento.
 
 ### 1.2 ¿Por qué importa? Evidencia DORA
 
-El informe anual **Accelerate State of DevOps** de DORA (DevOps Research and Assessment) mide el desempeño de entrega de software con 4 métricas clave (lead time, deployment frequency, change failure rate, time to restore). Los hallazgos históricos son contundentes:
+El informe anual **Accelerate State of DevOps** de DORA (DevOps Research and Assessment) mide el desempeño de entrega de
+software con 4 métricas clave (lead time, deployment frequency, change failure rate, time to restore). Los hallazgos
+históricos son contundentes:
 
 - Las organizaciones de alto desempeño despliegan **973 veces más frecuentemente** que las de bajo desempeño.
 - Su lead time desde commit hasta deploy es **6.570 veces más rápido**.
 - Su tiempo de recuperación tras un fallo (MTTR) es **7 veces más rápido**.
-- Su tasa de fallo de cambios (change failure rate) es **3 veces menor** (porcentaje mucho más bajo de cambios que degradan producción).
+- Su tasa de fallo de cambios (change failure rate) es **3 veces menor** (porcentaje mucho más bajo de cambios que
+  degradan producción).
 
 Fuente: [DORA 2019 Accelerate State of DevOps Report — Google Cloud Blog](https://cloud.google.com/blog/products/devops-sre/dora-2019-accelerate-state-of-devops-report)
 
-El CI/CD maduro es la infraestructura que hace posibles estas cifras: automatización, verificación continua y despliegues de bajo riesgo.
+El CI/CD maduro es la infraestructura que hace posibles estas cifras: automatización, verificación continua y
+despliegues de bajo riesgo.
 
 ### 1.3 Principios rectores del pipeline empresarial
 
@@ -142,9 +160,11 @@ El CI/CD maduro es la infraestructura que hace posibles estas cifras: automatiza
 
 ### 2.1 Diagrama ASCII del "golden path"
 
-> **Nota:** El orden correcto de stages está respaldado por investigación (ver sección 23). Unit tests, SAST, SCA y lint van ANTES del build porque operan sobre source code. E2E y DAST van DESPUÉS del deploy porque necesitan la app corriendo.
+> **Nota:** El orden correcto de stages está respaldado por investigación (ver sección 23). Unit tests, SAST, SCA y lint
+> van ANTES del build porque operan sobre source code. E2E y DAST van DESPUÉS del deploy porque necesitan la app
+> corriendo.
 
-```
+```text
 ┌────────────────────────────────────────────────────────────────────────────┐
 │                     PIPELINE CI/CD EMPRESARIAL (golden path)               │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -228,7 +248,8 @@ flowchart LR
 
 ### 2.3 Vista consolidada de los 14 stages (orden corregido)
 
-> **Nota:** El orden fue corregido según investigación de fuentes autoritativas (sección 23). Las secciones individuales (3-16) describen cada stage en profundidad; el orden aquí refleja la secuencia correcta de ejecución.
+> **Nota:** El orden fue corregido según investigación de fuentes autoritativas (sección 23). Las secciones individuales
+> (3-16) describen cada stage en profundidad; el orden aquí refleja la secuencia correcta de ejecución.
 
 | Orden | Stage                    | Categoría | Puerta (gate) principal                          | Entorno típico         |
 | ----- | ------------------------ | --------- | ------------------------------------------------ | ---------------------- |
@@ -252,36 +273,69 @@ flowchart LR
 
 ## 3. Stage 1 — Source / Commit Stage
 
-> **Nota sobre orden:** Las secciones 3-16 describen cada stage en profundidad. El **orden correcto de ejecución** (con evidencia de fuentes autoritativas) está definido en la sección 23 y en la tabla 2.3. En resumen: Code Quality, Security Scanning y Testing (unit) van ANTES del Build; Integration va después del Build; Acceptance/DAST van después del Deploy a Staging.
+> **Nota sobre orden:** Las secciones 3-16 describen cada stage en profundidad. El **orden correcto de ejecución** (con
+> evidencia de fuentes autoritativas) está definido en la sección 23 y en la tabla 2.3. En resumen: Code Quality,
+> Security Scanning y Testing (unit) van ANTES del Build; Integration va después del Build; Acceptance/DAST van después
+> del Deploy a Staging.
 
 ### 3.1 Descripción
 
-Es la **puerta de entrada** del pipeline. Todo empieza en el sistema de control de versiones: convenciones de commits, ramas, firmas y políticas de protección. Aquí se aplican las verificaciones más baratas posibles, idealmente **antes** de que el código llegue al runner de CI (pre-commit) y en el momento del PR.
+Es la **puerta de entrada** del pipeline. Todo empieza en el sistema de control de versiones: convenciones de commits,
+ramas, firmas y políticas de protección. Aquí se aplican las verificaciones más baratas posibles, idealmente **antes**
+de que el código llegue al runner de CI (pre-commit) y en el momento del PR.
 
 ### 3.2 Objetivo de negocio
 
-- Reducir el costo de corrección: detectar errores triviales en segundos, en la máquina del desarrollador, en vez de minutos/horas después en CI.
+- Reducir el costo de corrección: detectar errores triviales en segundos, en la máquina del desarrollador, en vez de
+  minutos/horas después en CI.
 - Mantener un historial legible y auditable (convenciones de commits, autoría, trazabilidad con issues).
 - Evitar que código mal formado, con secretos o sin firmar ingrese al repositorio.
 
 ### 3.3 Prácticas recomendadas (exhaustivo)
 
-1. **Conventional Commits:** mensajes con formato `tipo(alcance): descripción` (ej. `feat(auth): agregar refresh tokens`). Tipos estándar: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`. Permite generar changelogs y versionados automáticos. Fuente: [conventionalcommits.org](https://www.conventionalcommits.org/)
-2. **Versionado Semántico (SemVer):** `MAJOR.MINOR.PATCH` con reglas de compatibilidad (breaking change = MAJOR, nueva feature retrocompatible = MINOR, bugfix = PATCH). Fuente: [semver.org](https://semver.org/)
-3. **Pre-commit hooks (Husky + lint-staged):** ejecutar en local antes del commit: linter (ESLint), formateador (Prettier), type-check (tsc), y **escaneo de secretos (Gitleaks)**. `lint-staged` limita la ejecución a los archivos modificados para mantenerla rápida.
-4. **Commitlint:** validar el formato del mensaje de commit en el hook `commit-msg` (fails fast si no cumple Conventional Commits).
-5. **Firma de commits:** firmar commits y tags con SSH/Sigstore/GPG. GitHub lo soporta nativamente y permite verificar identidad. Fuente: [About commit signature verification — GitHub Docs](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)
-6. **Protected branches:** la rama principal protegida: requiere PR, revisiones aprobatorias, checks obligatorios verdes, sin push directo, sin force-push, actualización de la rama (draft) y administradores sujetos a las mismas reglas. Fuente: [About protected branches — GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
-7. **Branch policies:** ramas cortas y descriptivas (`fix/login-token-expiry`), con vinculación a issues/tickets cuando aplique (trazabilidad).
-8. **Merge queues:** en equipos grandes, encolar PRs listos para integrarlos secuencialmente contra la rama actualizada, evitando que CI se ejecute en código obsoleto. Fuente: [About merge queues — GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-merge-queue/about-merge-queues)
-9. **Dependabot / Renovate:** PRs automáticos de actualización de dependencias (npm/pip/maven), incluyendo alertas de seguridad (GitHub Dependabot alerts y dependency review).
+1. **Conventional Commits:** mensajes con formato `tipo(alcance): descripción` (ej.
+   `feat(auth): agregar refresh tokens`). Tipos estándar: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
+   `build`, `ci`, `chore`, `revert`. Permite generar changelogs y versionados automáticos. Fuente:
+   [conventionalcommits.org](https://www.conventionalcommits.org/)
+2. **Versionado Semántico (SemVer):** `MAJOR.MINOR.PATCH` con reglas de compatibilidad (breaking change = MAJOR, nueva
+   feature retrocompatible = MINOR, bugfix = PATCH). Fuente: [semver.org](https://semver.org/)
+3. **Pre-commit hooks (Husky + lint-staged):** ejecutar en local antes del commit: linter (ESLint), formateador
+   (Prettier), type-check (tsc), y **escaneo de secretos (Gitleaks)**. `lint-staged` limita la ejecución a los archivos
+   modificados para mantenerla rápida.
+4. **Commitlint:** validar el formato del mensaje de commit en el hook `commit-msg` (fails fast si no cumple
+   Conventional Commits).
+5. **Firma de commits:** firmar commits y tags con SSH/Sigstore/GPG. GitHub lo soporta nativamente y permite verificar
+   identidad. Fuente: [About commit signature verification — GitHub
+   Docs](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)
+6. **Protected branches:** la rama principal protegida: requiere PR, revisiones aprobatorias, checks obligatorios
+   verdes, sin push directo, sin force-push, actualización de la rama (draft) y administradores sujetos a las mismas
+   reglas. Fuente: [About protected branches — GitHub
+   Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+7. **Branch policies:** ramas cortas y descriptivas (`fix/login-token-expiry`), con vinculación a issues/tickets cuando
+   aplique (trazabilidad).
+8. **Merge queues:** en equipos grandes, encolar PRs listos para integrarlos secuencialmente contra la rama actualizada,
+   evitando que CI se ejecute en código obsoleto. Fuente: [About merge queues — GitHub
+   Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-merge-queue/about-merge-queues)
+9. **Dependabot / Renovate:** PRs automáticos de actualización de dependencias (npm/pip/maven), incluyendo alertas de
+   seguridad (GitHub Dependabot alerts y dependency review).
 10. **CODEOWNERS:** asignar revisores responsables por directorio/dominio (ej. `apps/server/` a los dueños del backend).
-11. **Branch naming enforcement:** scripts/CI que validan el nombre de rama y el formato del PR (template de PR con checklist de QA).
+11. **Branch naming enforcement:** scripts/CI que validan el nombre de rama y el formato del PR (template de PR con
+    checklist de QA).
 12. **Secret scanning en PR:** GitHub secret scanning y Gitleaks en CI para detectar credenciales filtradas antes del merge.
-13. **Trunk-based development:** commits pequeños y frecuentes directamente o vía PR cortos hacia `main`; evitar ramas largas y merges masivos. Fuente: [Trunk Based Development](https://trunkbaseddevelopment.com/)
-14. **Zero-downtime de repositorio:** `main` siempre debe estar en estado desplegable (green). Prohibir merges que rompan la rama principal.
-15. **Large-file guard:** prevenir la adición de archivos binarios grandes (>500KB) o de tipos no permitidos (_.zip, _.exe, \*.jar) al repositorio. Se implementa como pre-commit hook o check en CI que rechaza el commit si detecta archivos que exceden el umbral de tamaño. Herramientas: `git-secrets`, custom scripts con `git diff --cached --name-only --diff-filter=A` + `wc -c`, o LFS para assets grandes legítimos (imágenes, videos). Evita la degradación del historial de Git y tiempos de clone excesivos.
-16. **Pre-push hooks — scoped tests:** ejecutar un subconjunto rápido de tests antes del push (no el suite completo). El hook `pre-push` de Husky ejecuta solo los tests afectados por los archivos modificados (`vitest --changed` o scripts con `git diff --name-only HEAD@{1}`), proporcionando feedback antes de que CI consuma recursos. Diferencia con pre-commit: pre-push corre tests (más lento que lint, pero más barato que CI completo). Si el developer trabaja offline, CI actúa como fallback obligatorio (defense-in-depth).
+13. **Trunk-based development:** commits pequeños y frecuentes directamente o vía PR cortos hacia `main`; evitar ramas
+    largas y merges masivos. Fuente: [Trunk Based Development](https://trunkbaseddevelopment.com/)
+14. **Zero-downtime de repositorio:** `main` siempre debe estar en estado desplegable (green). Prohibir merges que
+    rompan la rama principal.
+15. **Large-file guard:** prevenir la adición de archivos binarios grandes (>500KB) o de tipos no permitidos
+    (_.zip,_.exe, \*.jar) al repositorio. Se implementa como pre-commit hook o check en CI que rechaza el commit si
+    detecta archivos que exceden el umbral de tamaño. Herramientas: `git-secrets`, custom scripts con
+    `git diff --cached --name-only --diff-filter=A` + `wc -c`, o LFS para assets grandes legítimos (imágenes, videos).
+    Evita la degradación del historial de Git y tiempos de clone excesivos.
+16. **Pre-push hooks — scoped tests:** ejecutar un subconjunto rápido de tests antes del push (no el suite completo). El
+    hook `pre-push` de Husky ejecuta solo los tests afectados por los archivos modificados (`vitest --changed` o scripts
+    con `git diff --name-only HEAD@{1}`), proporcionando feedback antes de que CI consuma recursos. Diferencia con
+    pre-commit: pre-push corre tests (más lento que lint, pero más barato que CI completo). Si el developer trabaja
+    offline, CI actúa como fallback obligatorio (defense-in-depth).
 
 ### 3.4 Herramientas comunes
 
@@ -306,7 +360,8 @@ Es la **puerta de entrada** del pipeline. Todo empieza en el sistema de control 
 - Push directo a `main` sin PR ni revisión.
 - PRs gigantes (miles de líneas) que nadie puede revisar de verdad.
 - Mensajes de commit sin contexto (`fix`, `update`, `wip`).
-- Confiar en el pre-commit hook local como único gate (los desarrolladores pueden saltárselo con `--no-verify`; el CI debe re-verificar).
+- Confiar en el pre-commit hook local como único gate (los desarrolladores pueden saltárselo con `--no-verify`; el CI
+  debe re-verificar).
 - Ramas de larga duración que divergen y producen conflictos masivos al mergear.
 - Secretos commiteados por error (el anti-patrón más caro: rotación de credenciales + historial reescrito).
 
@@ -320,13 +375,13 @@ Es la **puerta de entrada** del pipeline. Todo empieza en el sistema de control 
 
 ### 3.8 Fuentes
 
-- https://www.conventionalcommits.org/
-- https://semver.org/
-- https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification
-- https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
-- https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-merge-queue/about-merge-queues
-- https://trunkbaseddevelopment.com/
-- https://gitleaks.io/
+- <https://www.conventionalcommits.org/>
+- <https://semver.org/>
+- <https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification>
+- <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches>
+- <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-merge-queue/about-merge-queues>
+- <https://trunkbaseddevelopment.com/>
+- <https://gitleaks.io/>
 
 ### 3.9 Ejemplo práctico — GitHub Actions
 
@@ -386,7 +441,10 @@ jobs:
 
 ### 4.1 Descripción
 
-El stage de build toma el código fuente verificado y produce **artifacts de construcción**: bundles, binarios, imágenes Docker, paquetes npm, etc. Es el primer punto donde el pipeline puede fallar por errores de compilación, dependencias rotas o configuración incorrecta. En un monorepo como project-one, el build puede ser por workspace (client, server, e2e).
+El stage de build toma el código fuente verificado y produce **artifacts de construcción**: bundles, binarios, imágenes
+Docker, paquetes npm, etc. Es el primer punto donde el pipeline puede fallar por errores de compilación, dependencias
+rotas o configuración incorrecta. En un monorepo como project-one, el build puede ser por workspace (client, server,
+e2e).
 
 ### 4.2 Objetivo de negocio
 
@@ -396,17 +454,33 @@ El stage de build toma el código fuente verificado y produce **artifacts de con
 
 ### 4.3 Prácticas recomendadas (exhaustivo)
 
-1. **Lockfiles versionados:** `package-lock.json` / `yarn.lock` / `pnpm-lock.yaml` en el repositorio, con instalación reproducible (`npm ci` en CI en vez de `npm install`).
-2. **Caché de dependencias:** `actions/cache` (GitHub Actions) o caché nativo del runner para node_modules y caché de npm/pnpm, reduciendo el tiempo de build drásticamente. Fuente: [Caching dependencies — GitHub Docs](https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows)
-3. **Build determinista:** evitar timestamps embebidos, rutas absolutas, números de versión inyectados aleatoriamente. Usar `--frozen-lockfile`, y considerar determinismo de builds de Vite/esbuild (production build minificado).
-4. **Type-check estricto:** `tsc --noEmit` para TypeScript como gate previo al bundle (en project-one: client y server son TypeScript).
-5. **Build matrix:** compilar/probar en múltiples versiones de Node (LTS + actual) y OS si aplica (Linux/macOS/Windows) para detectar incompatibilidades de plataforma.
-6. **Build por workspace:** en monorepos, construir solo los paquetes afectados (detección de cambios: `turbo`, `nx`, o scripts custom con `git diff`), para CI rápido.
-7. **Imágenes de contenedor multi-stage:** si se empaqueta en Docker, usar builds multi-stage (build → runtime) con imágenes base distroless/alpine minimalistas; etiquetar con SHA del commit + tag semver.
-8. **SBOM temprana:** generar la lista de dependencias (CycloneDX/SPDX) en el build para trazabilidad de supply chain (ver Stage 6 Artifact / Packaging).
-9. **Fail fast en dependencias:** comprobar integridad (checksums), rechazar versiones pinneadas a rangos no exactos para producción.
-10. **Paralelización:** dividir el build en jobs paralelos independientes (lint, typecheck, unit, build) con pasos combinables (concurrency groups, dependencias entre jobs).
-11. **Tree-shaking verification:** verificar que el bundler (Vite/Rollup/esbuild) elimina correctamente código no utilizado del bundle de producción. El tree-shaking es una optimización que elimina imports no referenciados; si falla, el bundle crece innecesariamente. Verificar: (a) analizar el bundle con `rollup-plugin-visualizer` o `webpack-bundle-analyzer` para identificar módulos grandes no esperados; (b) usar `size-limit` para comparar tamaño del bundle contra un threshold; (c) verificar que no haya `sideEffects: false` ausente en package.json de dependencias (impide el tree-shaking). En CI: ejecutar como step post-build y comparar contra baseline.
+1. **Lockfiles versionados:** `package-lock.json` / `yarn.lock` / `pnpm-lock.yaml` en el repositorio, con instalación
+   reproducible (`npm ci` en CI en vez de `npm install`).
+2. **Caché de dependencias:** `actions/cache` (GitHub Actions) o caché nativo del runner para node_modules y caché de
+   npm/pnpm, reduciendo el tiempo de build drásticamente. Fuente: [Caching dependencies — GitHub
+   Docs](https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows)
+3. **Build determinista:** evitar timestamps embebidos, rutas absolutas, números de versión inyectados aleatoriamente.
+   Usar `--frozen-lockfile`, y considerar determinismo de builds de Vite/esbuild (production build minificado).
+4. **Type-check estricto:** `tsc --noEmit` para TypeScript como gate previo al bundle (en project-one: client y server
+   son TypeScript).
+5. **Build matrix:** compilar/probar en múltiples versiones de Node (LTS + actual) y OS si aplica (Linux/macOS/Windows)
+   para detectar incompatibilidades de plataforma.
+6. **Build por workspace:** en monorepos, construir solo los paquetes afectados (detección de cambios: `turbo`, `nx`, o
+   scripts custom con `git diff`), para CI rápido.
+7. **Imágenes de contenedor multi-stage:** si se empaqueta en Docker, usar builds multi-stage (build → runtime) con
+   imágenes base distroless/alpine minimalistas; etiquetar con SHA del commit + tag semver.
+8. **SBOM temprana:** generar la lista de dependencias (CycloneDX/SPDX) en el build para trazabilidad de supply chain
+   (ver Stage 6 Artifact / Packaging).
+9. **Fail fast en dependencias:** comprobar integridad (checksums), rechazar versiones pinneadas a rangos no exactos
+   para producción.
+10. **Paralelización:** dividir el build en jobs paralelos independientes (lint, typecheck, unit, build) con pasos
+    combinables (concurrency groups, dependencias entre jobs).
+11. **Tree-shaking verification:** verificar que el bundler (Vite/Rollup/esbuild) elimina correctamente código no
+    utilizado del bundle de producción. El tree-shaking es una optimización que elimina imports no referenciados; si
+    falla, el bundle crece innecesariamente. Verificar: (a) analizar el bundle con `rollup-plugin-visualizer` o
+    `webpack-bundle-analyzer` para identificar módulos grandes no esperados; (b) usar `size-limit` para comparar tamaño
+    del bundle contra un threshold; (c) verificar que no haya `sideEffects: false` ausente en package.json de
+    dependencias (impide el tree-shaking). En CI: ejecutar como step post-build y comparar contra baseline.
 
 ### 4.4 Herramientas comunes
 
@@ -442,10 +516,10 @@ El stage de build toma el código fuente verificado y produce **artifacts de con
 
 ### 4.8 Fuentes
 
-- https://docs.github.com/en/actions/using/workflows/using-github-cli-in-workflows (build context) — mejor: https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows
-- https://docs.docker.com/build/building/multi-stage/
-- https://cyclonedx.org/
-- https://syft/anchore — https://github.com/anchore/syft
+- <https://docs.github.com/en/actions/using/workflows/using-github-cli-in-workflows> (build context) — mejor: <https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows>
+- <https://docs.docker.com/build/building/multi-stage/>
+- <https://cyclonedx.org/>
+- <https://syft/anchore> — <https://github.com/anchore/syft>
 
 ### 4.9 Ejemplo práctico — GitHub Actions
 
@@ -503,7 +577,9 @@ jobs:
 
 ### 5.1 Descripción
 
-Este stage aplica **análisis estático de calidad** sobre el código: estilo, reglas de lint, complejidad, duplicación, cobertura de pruebas y mantenibilidad. Es distinto del análisis de seguridad (Stage 4), aunque ambos son "estáticos" en el sentido de no ejecutar la aplicación. Se ejecuta automáticamente en cada PR y de forma completa en cada merge.
+Este stage aplica **análisis estático de calidad** sobre el código: estilo, reglas de lint, complejidad, duplicación,
+cobertura de pruebas y mantenibilidad. Es distinto del análisis de seguridad (Stage 4), aunque ambos son "estáticos" en
+el sentido de no ejecutar la aplicación. Se ejecuta automáticamente en cada PR y de forma completa en cada merge.
 
 ### 5.2 Objetivo de negocio
 
@@ -513,22 +589,53 @@ Este stage aplica **análisis estático de calidad** sobre el código: estilo, r
 
 ### 5.3 Prácticas recomendadas (exhaustivo)
 
-1. **Linter con reglas de equipo:** ESLint (con `typescript-eslint` para TS) con reglas de calidad, no solo de estilo; reglas de accesibilidad (eslint-plugin-jsx-a11y) para frontend.
+1. **Linter con reglas de equipo:** ESLint (con `typescript-eslint` para TS) con reglas de calidad, no solo de estilo;
+   reglas de accesibilidad (eslint-plugin-jsx-a11y) para frontend.
 2. **Formateador automático:** Prettier (integración con editor, `pre-commit`, y check en CI `--check`).
-3. **TypeScript strict mode:** `strict: true` y reglas adicionales de `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`; forbid `any` implícito.
-4. **Análisis estático avanzado (SonarQube/SonarCloud):** bugs, code smells, vulnerabilidades, duplicación, cobertura. Quality Gates configurables (ej. coverage mínima, 0 bugs críticos/bloqueantes).
-5. **Coverage tripwire (floor ratchet, no gate primario):** Vitest `coverage.thresholds` con el v8 provider como tripwire de piso absoluto — no como quality gate. c8/V8 instrumenta source en runtime (NODE_V8_COVERAGE) sin necesidad de build, así que los datos de cobertura son un byproduct casi gratuito del unit-test run. Configurar: `coverage.include` explícito (Vitest 4 eliminó `coverage.all`), `autoUpdate: false` (nunca dejar que CI reescriba el piso), threshold bajo como tripwire (ej. 60% global) para atrapar abandono catastrófico (módulo nuevo con 0 tests). **El gate de cobertura AUTORITATIVO es STAGE 4** — SonarQube quality gate sobre **new-code coverage** (≥80% en código nuevo, "Clean as You Code"), no sobre el global absoluto que es ruidoso y gameable (refactors, deletions, shallow tests). Si unit tests pasan pero coverage es bajo, **build de todas formas pero no merge** — coverage es gate de merge/release, no de build. El artifact es necesario para integration/E2E downstream. Ver §36.3 para detalles.
-6. **Análisis de complejidad:** ciclomática por función/método, profundidad de anidamiento, límite de líneas por función. **PRE-Build:** ESLint `complexity`/`max-lines-per-rule` reglas (source-level, sin build). **POST-Build:** SonarQube/SonarCloud análisis completo (cyclomatic, cognitive, MI, Halstead) — requiere build artifact + datos de cobertura de test para métricas precisas (§23.3 STAGE 4).
-7. **Detector de duplicación (POST-Build):** la detección de código duplicado pertenece al stage post-build (STAGE 4) porque SonarQube — la herramienta principal — requiere el artifact compilado y datos de cobertura para análisis preciso. **SonarQube/SonarCloud** detecta duplicación a nivel de líneas (cross-file) y bloques duplicados, generando métricas de `duplicated_lines_density`. **jscpd** puede ejecutarse como check rápido pre-build (language-agnostic, parsea AST sin compilar) como indicador temprano, pero el análisis definitivo es post-build. En monorepos, la duplicación cross-workspace es un problema frecuente — refactorizar duplicados a helpers/compartidos compartidos. Ver §36.3 para la explicación completa y §23.3 STAGE 4.
+3. **TypeScript strict mode:** `strict: true` y reglas adicionales de `noUnusedLocals`, `noUnusedParameters`,
+   `noFallthroughCasesInSwitch`; forbid `any` implícito.
+4. **Análisis estático avanzado (SonarQube/SonarCloud):** bugs, code smells, vulnerabilidades, duplicación, cobertura.
+   Quality Gates configurables (ej. coverage mínima, 0 bugs críticos/bloqueantes).
+5. **Coverage tripwire (floor ratchet, no gate primario):** Vitest `coverage.thresholds` con el v8 provider como
+   tripwire de piso absoluto — no como quality gate. c8/V8 instrumenta source en runtime (NODE_V8_COVERAGE) sin
+   necesidad de build, así que los datos de cobertura son un byproduct casi gratuito del unit-test run. Configurar:
+   `coverage.include` explícito (Vitest 4 eliminó `coverage.all`), `autoUpdate: false` (nunca dejar que CI reescriba el
+   piso), threshold bajo como tripwire (ej. 60% global) para atrapar abandono catastrófico (módulo nuevo con 0 tests).
+   **El gate de cobertura AUTORITATIVO es STAGE 4** — SonarQube quality gate sobre **new-code coverage** (≥80% en código
+   nuevo, "Clean as You Code"), no sobre el global absoluto que es ruidoso y gameable (refactors, deletions, shallow
+   tests). Si unit tests pasan pero coverage es bajo, **build de todas formas pero no merge** — coverage es gate de
+   merge/release, no de build. El artifact es necesario para integration/E2E downstream. Ver §36.3 para detalles.
+6. **Análisis de complejidad:** ciclomática por función/método, profundidad de anidamiento, límite de líneas por
+   función. **PRE-Build:** ESLint `complexity`/`max-lines-per-rule` reglas (source-level, sin build). **POST-Build:**
+   SonarQube/SonarCloud análisis completo (cyclomatic, cognitive, MI, Halstead) — requiere build artifact + datos de
+   cobertura de test para métricas precisas (§23.3 STAGE 4).
+7. **Detector de duplicación (POST-Build):** la detección de código duplicado pertenece al stage post-build (STAGE 4)
+   porque SonarQube — la herramienta principal — requiere el artifact compilado y datos de cobertura para análisis
+   preciso. **SonarQube/SonarCloud** detecta duplicación a nivel de líneas (cross-file) y bloques duplicados, generando
+   métricas de `duplicated_lines_density`. **jscpd** puede ejecutarse como check rápido pre-build (language-agnostic,
+   parsea AST sin compilar) como indicador temprano, pero el análisis definitivo es post-build. En monorepos, la
+   duplicación cross-workspace es un problema frecuente — refactorizar duplicados a helpers/compartidos compartidos. Ver
+   §36.3 para la explicación completa y §23.3 STAGE 4.
 8. **Check de formato en CI:** `prettier --check` falla el pipeline si hay archivos sin formatear.
-9. **Quality gate en PR:** comentar el estado del análisis en el PR (SonarQube PR analysis, CodeQL PR comments), bloqueando el merge si el gate no pasa.
-10. **Reglas de dependencias (import boundaries):** prohibir imports cruzados indebidos (ej. `apps/server` importando código de `apps/client`) con ESLint `import/no-restricted-paths` o herramientas como dependency-cruiser.
-11. **Análisis de tipos en el PR:** el type-check corre en el stage de build; aquí se puede añadir `tsc --noEmit --incremental` con caché.
+9. **Quality gate en PR:** comentar el estado del análisis en el PR (SonarQube PR analysis, CodeQL PR comments),
+   bloqueando el merge si el gate no pasa.
+10. **Reglas de dependencias (import boundaries):** prohibir imports cruzados indebidos (ej. `apps/server` importando
+    código de `apps/client`) con ESLint `import/no-restricted-paths` o herramientas como dependency-cruiser.
+11. **Análisis de tipos en el PR:** el type-check corre en el stage de build; aquí se puede añadir
+    `tsc --noEmit --incremental` con caché.
 12. **Dead code detection:** knip, ts-prune (detectar exports/módulos no usados).
-13. **Docs generadas:** JSDoc/TSDoc review automático (ver la sección JSDoc de `docs/quality/code-review-checklist.md` en project-one).
-14. **Baseline y evolución:** fijar la deuda actual como baseline y exigir que las métricas no empeoren (quality trend en el PR).
-15. **PR Review Automation:** herramientas de revisión automática de código que analizan cada PR y comentan sugerencias de calidad, bugs potenciales, vulnerabilidades y code smells directamente en el pull request. Herramientas principales: DeepSource (análisis estático multi-lenguaje con auto-fix), CodeRabbit (AI-powered review que comenta en el PR con explicaciones), SonarQube PR Analysis (quality gate comentado en el PR). Ventaja: feedback inmediato sin esperar un reviewer humano; el reviewer se enfoca en lógica de negocio mientras la herramienta cubre calidad estática. Desventaja: falsos positivos que generan ruido; requiere calibración de reglas para evitar alert fatigue.
-16. **Dependency Analysis (POST-Build):** detección de dependencias no utilizadas (unused) y faltantes (missing) con `depcheck`. Ver §36.3 item 13 para la explicación completa.
+13. **Docs generadas:** JSDoc/TSDoc review automático (ver la sección JSDoc de `docs/quality/code-review-checklist.md`
+    en project-one).
+14. **Baseline y evolución:** fijar la deuda actual como baseline y exigir que las métricas no empeoren (quality trend
+    en el PR).
+15. **PR Review Automation:** herramientas de revisión automática de código que analizan cada PR y comentan sugerencias
+    de calidad, bugs potenciales, vulnerabilidades y code smells directamente en el pull request. Herramientas
+    principales: DeepSource (análisis estático multi-lenguaje con auto-fix), CodeRabbit (AI-powered review que comenta
+    en el PR con explicaciones), SonarQube PR Analysis (quality gate comentado en el PR). Ventaja: feedback inmediato
+    sin esperar un reviewer humano; el reviewer se enfoca en lógica de negocio mientras la herramienta cubre calidad
+    estática. Desventaja: falsos positivos que generan ruido; requiere calibración de reglas para evitar alert fatigue.
+16. **Dependency Analysis (POST-Build):** detección de dependencias no utilizadas (unused) y faltantes (missing) con
+    `depcheck`. Ver §36.3 item 13 para la explicación completa.
 
 ### 5.4 Herramientas comunes
 
@@ -546,7 +653,8 @@ Este stage aplica **análisis estático de calidad** sobre el código: estilo, r
 ### 5.5 Mejores prácticas
 
 - Automatizar todo lo automatizable: el CI debe ser el árbitro final de estilo y calidad.
-- Configuración de lint/format versionada en el repo (`.eslintrc`, `prettier.config`, `eslint.config.js` flat config en ESLint 9+).
+- Configuración de lint/format versionada en el repo (`.eslintrc`, `prettier.config`, `eslint.config.js` flat config en
+  ESLint 9+).
 - Quality gates acordes al riesgo: frontend y backend pueden tener umbrales distintos.
 - El análisis completo (Sonar) corre en `main`; el análisis incremental corre en PRs (más rápido).
 
@@ -568,12 +676,12 @@ Este stage aplica **análisis estático de calidad** sobre el código: estilo, r
 
 ### 5.8 Fuentes
 
-- https://eslint.org/
-- https://prettier.io/
-- https://www.sonarsource.com/products/sonarqube/
-- https://www.typescriptlang.org/tsconfig
-- https://vitest.dev/guide/coverage
-- https://github.com/david-04/knip — https://knip.dev/
+- <https://eslint.org/>
+- <https://prettier.io/>
+- <https://www.sonarsource.com/products/sonarqube/>
+- <https://www.typescriptlang.org/tsconfig>
+- <https://vitest.dev/guide/coverage>
+- <https://github.com/david-04/knip> — <https://knip.dev/>
 
 ### 5.9 Ejemplo práctico — GitHub Actions
 
@@ -657,7 +765,9 @@ jobs:
 
 ### 6.1 Descripción
 
-El stage de seguridad aplica **escaneo automático** sobre el código y las dependencias en cada PR/commit. Es la materialización del principio _shift-left_ aplicado a la seguridad: detectar vulnerabilidades cuando son baratas de corregir, antes de producción. Se integra con el framework OWASP (Top 10 y DevSecOps Guideline).
+El stage de seguridad aplica **escaneo automático** sobre el código y las dependencias en cada PR/commit. Es la
+materialización del principio _shift-left_ aplicado a la seguridad: detectar vulnerabilidades cuando son baratas de
+corregir, antes de producción. Se integra con el framework OWASP (Top 10 y DevSecOps Guideline).
 
 ### 6.2 Objetivo de negocio
 
@@ -667,25 +777,72 @@ El stage de seguridad aplica **escaneo automático** sobre el código y las depe
 
 ### 6.3 Prácticas recomendadas (exhaustivo)
 
-1. **SAST (Static Application Security Testing):** analiza el código fuente sin ejecutarlo en busca de patrones inseguros (SQLi, XSS, inyección, deserialización insegura). Ejemplos: Semgrep, CodeQL, SonarQube (security rules), ESLint security plugins. Fuente: [CodeQL — GitHub](https://codeql.github.com/), [Semgrep](https://semgrep.dev/)
-2. **DAST (Dynamic Application Security Testing):** ejecuta la aplicación y la ataca con peticiones maliciosas contra el entorno staging/preview. Ejemplos: OWASP ZAP, Burp Suite, GitLab DAST. Se ejecuta típicamente tras el deploy a staging.
-3. **SCA (Software Composition Analysis):** analiza las dependencias de terceros contra bases de datos de vulnerabilidades (CVE) y licencias. Ejemplos: Dependabot, Snyk, Trivy, `npm audit`. Fuente: [About dependency review — GitHub Docs](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review)
-4. **IAST (Interactive Application Security Testing):** instrumenta la aplicación y detecta vulnerabilidades durante la ejecución de pruebas funcionales (Contrast Security, Checkmarx IAST). Complementa SAST/DAST con contexto real.
-5. **Secret scanning:** Gitleaks (pre-commit + CI), GitHub secret scanning (repositorio y PRs), detect-secrets, trufflehog. Bloquea el merge si se detecta un secreto.
-6. **Container scanning:** escanear imágenes Docker por vulnerabilidades del sistema base y dependencias (Trivy, Grype, Snyk, Anchore, Scan de Docker Hub). Idealmente dentro del stage de artifact (post-build, después de Build).
-7. **IaC scanning:** analizar Terraform/CloudFormation/Kubernetes manifests en busca de configuraciones inseguras (Checkov, tfsec, Terrascan, KICS). Fuente: [Checkov](https://www.checkov.io/), [tfsec (archivado, reemplazado por Trivy IaC)](https://github.com/aquasecurity/tfsec)
-8. **Supply chain hardening — SLSA:** aplicar el framework Supply-chain Levels for Software Artifacts (niveles 1-4) para garantizar integridad y procedencia. Fuente: [slsa.dev](https://slsa.dev/) y [SLSA Spec v1.2](https://slsa.dev/spec/v1.2)
-9. **Firma de artifacts — Sigstore/cosign:** firmar imágenes y artifacts; verificar firma antes del deploy. Fuente: [Sigstore Docs](https://docs.sigstore.dev/), [slsa-github-generator](https://github.com/slsa-framework/slsa-github-generator)
-10. **Hardening del runner (GitHub Actions):** restringir permisos de tokens (read-only por defecto), usar OIDC en vez de secretos de larga duración, pin de acciones a SHA, revisar acciones de terceros, entornos separados. Fuente: [Security hardening for GitHub Actions](https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions), [Using OpenID Connect with GitHub Actions](https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions)
-11. **SARIF reporting:** subir resultados de escaneos en formato SARIF a GitHub code scanning para visualización centralizada. Fuente: [SARIF support for code scanning](https://docs.github.com/en/actions/security-guides/sarif-support-for-code-scanning)
-12. **Dependency review en PR:** GitHub dependency review muestra qué dependencias nuevas se añaden en un PR y si tienen vulnerabilidades conocidas.
-13. **OWASP Top 10 como checklist:** verificar cada release contra los riesgos Top 10 (A01 broken access control, A03 injection, A07 auth failures, etc.). Fuente: [OWASP Top 10](https://owasp.org/Top10/)
-14. **DevSecOps Guideline (OWASP):** integrar seguridad en todo el ciclo con responsabilidades compartidas. Fuente: [OWASP DevSecOps Guideline](https://owasp.org/www-project-devsecops-guideline/)
-15. **Política de severidad:** definir gates: 0 vulnerabilidades críticas/altas sin excepción documentada; automatizar bloqueo con Snyk/Semgrep rules.
-16. **Fuzz Testing:** técnica de testing de seguridad que genera inputs aleatorios o mutados para encontrar crashes, memory leaks y vulnerabilidades no descubiertas por SAST/DAST. Se ejecuta contra APIs (REST/GraphQL), parsers de archivos, binarios y protocolos. Herramientas: OSS-Fuzz (Google, fuzzing continuo open-source), AFL++ (fuzzer compile-time instrumentation), GitLab CI/CD Fuzzing (integración nativa), libFuzzer (fuzzing lib). Configurar en CI como job post-build con tiempo límite (ej. 30 min fuzzing por suite). Idealmente ejecutar en nightly builds por el costo computacional. Fuente: [OSS-Fuzz](https://google.github.io/oss-fuzz/)
-17. **API Security Testing — BOLA/IDOR:** prueba específica de Broken Object Level Authorization (BOLA, antes IDOR) y Broken Function Level Authorization (BFLA), las vulnerabilidades #1 y #5 del OWASP API Security Top 10. Herramientas: 42Crunch (API security testing), OWASP ZAP API scan (Active Scan contra endpoints), Schemathesis (fuzzing basado en OpenAPI spec). Verificar que un usuario autenticado no pueda acceder a recursos de otro usuario manipulando IDs en la URL/body. Ejecutar contra staging después del deploy. Fuente: [OWASP API Security Top 10](https://owasp.org/API-Security/)
-18. **CNAPP Runtime Posture (Cloud-Native Application Protection Platform):** monitoreo continuo de la postura de seguridad en runtime en entornos cloud. Combina CSPM (Cloud Security Posture Management) + CWPP (Cloud Workload Protection) + CIEM (Cloud Infrastructure Entitlement Management). Herramientas: Prisma Cloud (Palo Alto), Wiz, Falco (runtime threat detection para Kubernetes), Aqua Security. Detecta: contenedores con permisos excesivos, imágenes vulnerables desplegadas, drift de configuración, acceso no autorizado a servicios. Se integra como check post-deploy o como monitoreo continuo en STAGE 11.
-19. **Misconfiguration scan (post-deploy):** escaneo de la infraestructura desplegada para detectar configuraciones inseguras que IaC scanning no captura (porque se detectan después del apply). Herramientas: ScoutSuite (multi-cloud security auditing), Prowler (AWS/Azure/GCP security assessments), AWS Config Rules (reglas de compliance continuo). Ejemplo: un S3 bucket abierto después de un Terraform apply manual, un Security Group con reglas 0.0.0.0/0, un RDS sin encryption. Ejecutar periódicamente (cron diario/semanal) y como post-deploy validation. Diferente de IaC scanning (pre-deploy) — esta es validación del estado real en la nube.
+1. **SAST (Static Application Security Testing):** analiza el código fuente sin ejecutarlo en busca de patrones
+   inseguros (SQLi, XSS, inyección, deserialización insegura). Ejemplos: Semgrep, CodeQL, SonarQube (security rules),
+   ESLint security plugins. Fuente: [CodeQL — GitHub](https://codeql.github.com/), [Semgrep](https://semgrep.dev/)
+2. **DAST (Dynamic Application Security Testing):** ejecuta la aplicación y la ataca con peticiones maliciosas contra el
+   entorno staging/preview. Ejemplos: OWASP ZAP, Burp Suite, GitLab DAST. Se ejecuta típicamente tras el deploy a
+   staging.
+3. **SCA (Software Composition Analysis):** analiza las dependencias de terceros contra bases de datos de
+   vulnerabilidades (CVE) y licencias. Ejemplos: Dependabot, Snyk, Trivy, `npm audit`. Fuente: [About dependency review
+   — GitHub
+   Docs](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review)
+4. **IAST (Interactive Application Security Testing):** instrumenta la aplicación y detecta vulnerabilidades durante la
+   ejecución de pruebas funcionales (Contrast Security, Checkmarx IAST). Complementa SAST/DAST con contexto real.
+5. **Secret scanning:** Gitleaks (pre-commit + CI), GitHub secret scanning (repositorio y PRs), detect-secrets,
+   trufflehog. Bloquea el merge si se detecta un secreto.
+6. **Container scanning:** escanear imágenes Docker por vulnerabilidades del sistema base y dependencias (Trivy, Grype,
+   Snyk, Anchore, Scan de Docker Hub). Idealmente dentro del stage de artifact (post-build, después de Build).
+7. **IaC scanning:** analizar Terraform/CloudFormation/Kubernetes manifests en busca de configuraciones inseguras
+   (Checkov, tfsec, Terrascan, KICS). Fuente: [Checkov](https://www.checkov.io/), [tfsec (archivado, reemplazado por
+   Trivy IaC)](https://github.com/aquasecurity/tfsec)
+8. **Supply chain hardening — SLSA:** aplicar el framework Supply-chain Levels for Software Artifacts (niveles 1-4) para
+   garantizar integridad y procedencia. Fuente: [slsa.dev](https://slsa.dev/) y [SLSA Spec
+   v1.2](https://slsa.dev/spec/v1.2)
+9. **Firma de artifacts — Sigstore/cosign:** firmar imágenes y artifacts; verificar firma antes del deploy. Fuente:
+   [Sigstore Docs](https://docs.sigstore.dev/),
+   [slsa-github-generator](https://github.com/slsa-framework/slsa-github-generator)
+10. **Hardening del runner (GitHub Actions):** restringir permisos de tokens (read-only por defecto), usar OIDC en vez
+    de secretos de larga duración, pin de acciones a SHA, revisar acciones de terceros, entornos separados. Fuente:
+    [Security hardening for GitHub
+    Actions](https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions), [Using OpenID
+    Connect with GitHub
+    Actions](https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions)
+11. **SARIF reporting:** subir resultados de escaneos en formato SARIF a GitHub code scanning para visualización
+    centralizada. Fuente: [SARIF support for code
+    scanning](https://docs.github.com/en/actions/security-guides/sarif-support-for-code-scanning)
+12. **Dependency review en PR:** GitHub dependency review muestra qué dependencias nuevas se añaden en un PR y si tienen
+    vulnerabilidades conocidas.
+13. **OWASP Top 10 como checklist:** verificar cada release contra los riesgos Top 10 (A01 broken access control, A03
+    injection, A07 auth failures, etc.). Fuente: [OWASP Top 10](https://owasp.org/Top10/)
+14. **DevSecOps Guideline (OWASP):** integrar seguridad en todo el ciclo con responsabilidades compartidas. Fuente:
+    [OWASP DevSecOps Guideline](https://owasp.org/www-project-devsecops-guideline/)
+15. **Política de severidad:** definir gates: 0 vulnerabilidades críticas/altas sin excepción documentada; automatizar
+    bloqueo con Snyk/Semgrep rules.
+16. **Fuzz Testing:** técnica de testing de seguridad que genera inputs aleatorios o mutados para encontrar crashes,
+    memory leaks y vulnerabilidades no descubiertas por SAST/DAST. Se ejecuta contra APIs (REST/GraphQL), parsers de
+    archivos, binarios y protocolos. Herramientas: OSS-Fuzz (Google, fuzzing continuo open-source), AFL++ (fuzzer
+    compile-time instrumentation), GitLab CI/CD Fuzzing (integración nativa), libFuzzer (fuzzing lib). Configurar en CI
+    como job post-build con tiempo límite (ej. 30 min fuzzing por suite). Idealmente ejecutar en nightly builds por el
+    costo computacional. Fuente: [OSS-Fuzz](https://google.github.io/oss-fuzz/)
+17. **API Security Testing — BOLA/IDOR:** prueba específica de Broken Object Level Authorization (BOLA, antes IDOR) y
+    Broken Function Level Authorization (BFLA), las vulnerabilidades #1 y #5 del OWASP API Security Top 10.
+    Herramientas: 42Crunch (API security testing), OWASP ZAP API scan (Active Scan contra endpoints), Schemathesis
+    (fuzzing basado en OpenAPI spec). Verificar que un usuario autenticado no pueda acceder a recursos de otro usuario
+    manipulando IDs en la URL/body. Ejecutar contra staging después del deploy. Fuente: [OWASP API Security Top
+    10](https://owasp.org/API-Security/)
+18. **CNAPP Runtime Posture (Cloud-Native Application Protection Platform):** monitoreo continuo de la postura de
+    seguridad en runtime en entornos cloud. Combina CSPM (Cloud Security Posture Management) + CWPP (Cloud Workload
+    Protection) + CIEM (Cloud Infrastructure Entitlement Management). Herramientas: Prisma Cloud (Palo Alto), Wiz, Falco
+    (runtime threat detection para Kubernetes), Aqua Security. Detecta: contenedores con permisos excesivos, imágenes
+    vulnerables desplegadas, drift de configuración, acceso no autorizado a servicios. Se integra como check post-deploy
+    o como monitoreo continuo en STAGE 11.
+19. **Misconfiguration scan (post-deploy):** escaneo de la infraestructura desplegada para detectar configuraciones
+    inseguras que IaC scanning no captura (porque se detectan después del apply). Herramientas: ScoutSuite (multi-cloud
+    security auditing), Prowler (AWS/Azure/GCP security assessments), AWS Config Rules (reglas de compliance continuo).
+    Ejemplo: un S3 bucket abierto después de un Terraform apply manual, un Security Group con reglas 0.0.0.0/0, un RDS
+    sin encryption. Ejecutar periódicamente (cron diario/semanal) y como post-deploy validation. Diferente de IaC
+    scanning (pre-deploy) — esta es validación del estado real en la nube.
 
 ### 6.4 Herramientas comunes
 
@@ -727,17 +884,17 @@ El stage de seguridad aplica **escaneo automático** sobre el código y las depe
 
 ### 6.8 Fuentes
 
-- https://owasp.org/www-project-devsecops-guideline/
-- https://owasp.org/Top10/
-- https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions
-- https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions
-- https://docs.github.com/en/actions/security-guides/sarif-support-for-code-scanning
-- https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review
-- https://slsa.dev/ y https://slsa.dev/spec/v1.2
-- https://docs.sigstore.dev/
-- https://github.com/slsa-framework/slsa-github-generator
-- https://semgrep.dev/ | https://codeql.github.com/ | https://gitleaks.io/
-- https://www.checkov.io/ | https://github.com/aquasecurity/tfsec
+- <https://owasp.org/www-project-devsecops-guideline/>
+- <https://owasp.org/Top10/>
+- <https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions>
+- <https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions>
+- <https://docs.github.com/en/actions/security-guides/sarif-support-for-code-scanning>
+- <https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review>
+- <https://slsa.dev/> y <https://slsa.dev/spec/v1.2>
+- <https://docs.sigstore.dev/>
+- <https://github.com/slsa-framework/slsa-github-generator>
+- <https://semgrep.dev/> | <https://codeql.github.com/> | <https://gitleaks.io/>
+- <https://www.checkov.io/> | <https://github.com/aquasecurity/tfsec>
 
 ### 6.9 Ejemplo práctico — GitHub Actions
 
@@ -826,7 +983,11 @@ jobs:
 
 ### 7.1 Descripción
 
-El stage de testing es el **corazón del CI**: ejecuta las suites de pruebas que verifican que el código hace lo que debe. En un pipeline empresarial se aplica la **pirámide de testing** (test pyramid): muchas pruebas baratas y rápidas en la base, pocas costosas y lentas en la cima. Fuente: [The Test Pyramid — Martin Fowler](https://martinfowler.com/bliki/TestPyramid.html) y [Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html).
+El stage de testing es el **corazón del CI**: ejecuta las suites de pruebas que verifican que el código hace lo que
+debe. En un pipeline empresarial se aplica la **pirámide de testing** (test pyramid): muchas pruebas baratas y rápidas
+en la base, pocas costosas y lentas en la cima. Fuente: [The Test Pyramid — Martin
+Fowler](https://martinfowler.com/bliki/TestPyramid.html) y [Practical Test
+Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html).
 
 ### 7.2 Objetivo de negocio
 
@@ -836,28 +997,71 @@ El stage de testing es el **corazón del CI**: ejecuta las suites de pruebas que
 
 ### 7.3 Tipos de pruebas (exhaustivo)
 
-1. **Unit tests (pruebas unitarias):** prueban la unidad más pequeña (función/método) de forma aislada, con mocks de dependencias. Rápidas (ms), miles en segundos. Ejemplos: Vitest/Jest, Mocha, Playwright Test (unit), xUnit. Herramienta del proyecto: **Vitest** (ver skill `vitest`).
-2. **Contract tests (pruebas de contrato):** verifican que un consumidor y un proveedor de API coinciden en el contrato (pactos), sin desplegar todos los servicios. Ejemplos: Pact, Spring Cloud Contract. Fuente: [ContractTest — Fowler](https://martinfowler.com/bliki/ContractTest.html), [Consumer-Driven Contracts](https://martinfowler.com/articles/consumerDrivenContracts.html), [Pact](https://pact.io/)
-3. **Integration tests (pruebas de integración):** prueban la interacción real entre componentes (BD, colas, APIs externas) con dependencias reales o cercanas a reales (Testcontainers). Más lentas que unitarias. Fuente: [Testcontainers](https://www.testcontainers.com/)
-4. **Component tests:** prueban un componente del sistema de forma aislada (ej. el servidor Express completo contra una BD de test) — nivel entre unit e integration.
-5. **E2E tests (end-to-end):** prueban el flujo completo del usuario a través del sistema real (UI + API + BD), en un entorno lo más parecido a producción. Ejemplos: Playwright, Cypress. Herramienta del proyecto: **Playwright** (ver skill `playwright-best-practices`).
-6. **Smoke tests:** subconjunto mínimo de pruebas que verifican que el sistema arranca y los flujos críticos funcionan tras un deploy. Se ejecutan en producción tras el deploy (ver Stage 13 Post-Deployment / Monitoring).
-7. **Regression tests:** suite que garantiza que funcionalidades existentes no se rompen con cambios nuevos (normalmente la suite E2E + integration).
-8. **Performance / load tests:** verifican rendimiento bajo carga (ver Stage 10 Performance & Reliability). Ejemplos: k6, Artillery, JMeter, Locust.
+1. **Unit tests (pruebas unitarias):** prueban la unidad más pequeña (función/método) de forma aislada, con mocks de
+   dependencias. Rápidas (ms), miles en segundos. Ejemplos: Vitest/Jest, Mocha, Playwright Test (unit), xUnit.
+   Herramienta del proyecto: **Vitest** (ver skill `vitest`).
+2. **Contract tests (pruebas de contrato):** verifican que un consumidor y un proveedor de API coinciden en el contrato
+   (pactos), sin desplegar todos los servicios. Ejemplos: Pact, Spring Cloud Contract. Fuente: [ContractTest —
+   Fowler](https://martinfowler.com/bliki/ContractTest.html), [Consumer-Driven
+   Contracts](https://martinfowler.com/articles/consumerDrivenContracts.html), [Pact](https://pact.io/)
+3. **Integration tests (pruebas de integración):** prueban la interacción real entre componentes (BD, colas, APIs
+   externas) con dependencias reales o cercanas a reales (Testcontainers). Más lentas que unitarias. Fuente:
+   [Testcontainers](https://www.testcontainers.com/)
+4. **Component tests:** prueban un componente del sistema de forma aislada (ej. el servidor Express completo contra una
+   BD de test) — nivel entre unit e integration.
+5. **E2E tests (end-to-end):** prueban el flujo completo del usuario a través del sistema real (UI + API + BD), en un
+   entorno lo más parecido a producción. Ejemplos: Playwright, Cypress. Herramienta del proyecto: **Playwright** (ver
+   skill `playwright-best-practices`).
+6. **Smoke tests:** subconjunto mínimo de pruebas que verifican que el sistema arranca y los flujos críticos funcionan
+   tras un deploy. Se ejecutan en producción tras el deploy (ver Stage 13 Post-Deployment / Monitoring).
+7. **Regression tests:** suite que garantiza que funcionalidades existentes no se rompen con cambios nuevos (normalmente
+   la suite E2E + integration).
+8. **Performance / load tests:** verifican rendimiento bajo carga (ver Stage 10 Performance & Reliability). Ejemplos:
+   k6, Artillery, JMeter, Locust.
 9. **Security tests:** SAST/DAST/SCA (Stage 4) + pruebas de penetración manual/automatizada.
-10. **Mutation testing:** muta el código (cambia operadores, borra condiciones) y verifica que las pruebas existentes detectan las mutaciones; mide la **calidad real** de los tests (mutation score). **Ubicación: pipeline SEPARADO (nightly/on-demand)**, NO en el pipeline de PRs — el full sweep es 10-40x más costoso que unit tests y añadiría horas de lead time por PR. Ver §36.3 item 5 para análisis completo y §23.3 para el diagrama del pipeline separado. Ejemplos: StrykerJS. Fuente: [Stryker Mutator](https://stryker-mutator.io/), [Mutation testing — Microsoft Learn](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-mutation-testing)
-11. **Property-based testing:** genera entradas aleatorias y verifica propiedades invariantes del código (fast-check para JS/TS, Hypothesis para Python). Excelente para parsers, validaciones, lógica financiera. **Ubicación: STAGE 2 PRE-Build** — lightweight (<1-2 min), opera sobre source code, complementa unit tests. Ver §36.3 item 14 para explicación completa.
-12. **Chaos engineering tests:** inyectan fallos deliberados (latencia, caídas de servicio) para verificar resiliencia. Se ejecutan contra staging, no en CI normal. Fuente: [Principles of Chaos Engineering](https://principlesofchaos.org/)
-13. **Accessibility tests:** verifican accesibilidad (axe-core con Playwright/Jest). Fuente: skill `react-testing-library`, axe-core.
-14. **Visual regression tests:** comparan capturas de pantalla de la UI contra un baseline (Playwright visual comparisons, Percy, Chromatic).
+10. **Mutation testing:** muta el código (cambia operadores, borra condiciones) y verifica que las pruebas existentes
+    detectan las mutaciones; mide la **calidad real** de los tests (mutation score). **Ubicación: pipeline SEPARADO
+    (nightly/on-demand)**, NO en el pipeline de PRs — el full sweep es 10-40x más costoso que unit tests y añadiría
+    horas de lead time por PR. Ver §36.3 item 5 para análisis completo y §23.3 para el diagrama del pipeline separado.
+    Ejemplos: StrykerJS. Fuente: [Stryker Mutator](https://stryker-mutator.io/), [Mutation testing — Microsoft
+    Learn](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-mutation-testing)
+11. **Property-based testing:** genera entradas aleatorias y verifica propiedades invariantes del código (fast-check
+    para JS/TS, Hypothesis para Python). Excelente para parsers, validaciones, lógica financiera. **Ubicación: STAGE 2
+    PRE-Build** — lightweight (<1-2 min), opera sobre source code, complementa unit tests. Ver §36.3 item 14 para
+    explicación completa.
+12. **Chaos engineering tests:** inyectan fallos deliberados (latencia, caídas de servicio) para verificar resiliencia.
+    Se ejecutan contra staging, no en CI normal. Fuente: [Principles of Chaos
+    Engineering](https://principlesofchaos.org/)
+13. **Accessibility tests:** verifican accesibilidad (axe-core con Playwright/Jest). Fuente: skill
+    `react-testing-library`, axe-core.
+14. **Visual regression tests:** comparan capturas de pantalla de la UI contra un baseline (Playwright visual
+    comparisons, Percy, Chromatic).
 15. **Exploratory testing:** pruebas manuales/semimanuales de exploración en staging/UAT (complementan lo automatizado).
-16. **Coverage gates:** umbrales mínimos de cobertura que bloquean el merge si no se cumplen (unit: 80%+, integration: 70%+). Nota: el gate AUTORITATIVO es SonarQube new-code coverage (≥80%) en STAGE 4. El pre-build es un tripwire de piso para atrapar abandono catastrófico.
-17. **Test doubles:** mocks, stubs, spies, fakes — con cuidado de no mockear lo que se quiere probar (anti-patrón: mockear todo y probar nada).
+16. **Coverage gates:** umbrales mínimos de cobertura que bloquean el merge si no se cumplen (unit: 80%+, integration:
+    70%+). Nota: el gate AUTORITATIVO es SonarQube new-code coverage (≥80%) en STAGE 4. El pre-build es un tripwire de
+    piso para atrapar abandono catastrófico.
+17. **Test doubles:** mocks, stubs, spies, fakes — con cuidado de no mockear lo que se quiere probar (anti-patrón:
+    mockear todo y probar nada).
 18. **Paralelización y sharding:** dividir suites entre runners (vitest --shard, Playwright shards) para CI más rápido.
-19. **Test data management:** datos de prueba aislados por test (BD transaccional o Testcontainers), sin dependencia del estado global.
-20. **Flaky test policy:** los tests flaky (intermitentes) se diagnostican y corrigen con prioridad; el pipeline no debe "reintentar hasta que pase" de forma silenciosa.
-21. **Smart test ordering:** ordenar la ejecución de tests para ejecutar primero los más probables de fallar (fail-first / fail-fast). Herramientas: Launchable (usa ML para predecir qué tests fallarán basándose en historial de cambios y fallos), Nx affected (ejecuta solo tests afectados por el cambio), Vitest `--changed` (tests que modificaron archivos del commit). Ventaja: feedback más rápido — si hay una regresión, se detecta en minutos en vez de esperar al final del suite completo. Implementar como stage de pre-build (STAGE 2) antes del build pesado. **Estado: implementado** — sequencer fail-first (`vitest.sequencer.js` + `sequence.sequencer` en `vitest.shared.js`) sobre el historial N=3, degradación flaky/cuarentena, métrica TTFF/first-fail advisory en el step summary y auditoría semanal de order-dependence con seed fijo (change `smart-test-ordering`; ver [`docs/learning/smart-test-ordering.md`](../learning/smart-test-ordering.md)).
-22. **Early-abort gate:** punto de verificación intermedio dentro de un stage que aborta el pipeline completo si falla, evitando consumir recursos en stages posteriores. Ejemplo: en STAGE 2, después de unit tests pero antes de build — si unit tests fallan, abortar sin ejecutar linter, type-check, ni build. En Vite/GitHub Actions: usar `if: success()` entre steps, o jobs separados con `needs:` condicional. También aplicable a `pytest --maxfail=1` (abortar después del primer fallo en vez de ejecutar todo el suite). El early-abort es un patrón de fail-fast que reduce tiempos de feedback y costes de compute.
+19. **Test data management:** datos de prueba aislados por test (BD transaccional o Testcontainers), sin dependencia del
+    estado global.
+20. **Flaky test policy:** los tests flaky (intermitentes) se diagnostican y corrigen con prioridad; el pipeline no debe
+    "reintentar hasta que pase" de forma silenciosa.
+21. **Smart test ordering:** ordenar la ejecución de tests para ejecutar primero los más probables de fallar (fail-first
+    / fail-fast). Herramientas: Launchable (usa ML para predecir qué tests fallarán basándose en historial de cambios y
+    fallos), Nx affected (ejecuta solo tests afectados por el cambio), Vitest `--changed` (tests que modificaron
+    archivos del commit). Ventaja: feedback más rápido — si hay una regresión, se detecta en minutos en vez de esperar
+    al final del suite completo. Implementar como stage de pre-build (STAGE 2) antes del build pesado. **Estado:
+    implementado** — sequencer fail-first (`vitest.sequencer.js` + `sequence.sequencer` en `vitest.shared.js`) sobre el
+    historial N=3, degradación flaky/cuarentena, métrica TTFF/first-fail advisory en el step summary y auditoría semanal
+    de order-dependence con seed fijo (change `smart-test-ordering`; ver
+    [`docs/learning/smart-test-ordering.md`](../learning/smart-test-ordering.md)).
+22. **Early-abort gate:** punto de verificación intermedio dentro de un stage que aborta el pipeline completo si falla,
+    evitando consumir recursos en stages posteriores. Ejemplo: en STAGE 2, después de unit tests pero antes de build —
+    si unit tests fallan, abortar sin ejecutar linter, type-check, ni build. En Vite/GitHub Actions: usar
+    `if: success()` entre steps, o jobs separados con `needs:` condicional. También aplicable a `pytest --maxfail=1`
+    (abortar después del primer fallo en vez de ejecutar todo el suite). El early-abort es un patrón de fail-fast que
+    reduce tiempos de feedback y costes de compute.
 
 ### 7.4 Herramientas comunes
 
@@ -901,16 +1105,16 @@ El stage de testing es el **corazón del CI**: ejecuta las suites de pruebas que
 
 ### 7.8 Fuentes
 
-- https://martinfowler.com/bliki/TestPyramid.html
-- https://martinfowler.com/articles/practical-test-pyramid.html
-- https://martinfowler.com/bliki/ContractTest.html
-- https://martinfowler.com/articles/consumerDrivenContracts.html
-- https://pact.io/
-- https://www.testcontainers.com/
-- https://stryker-mutator.io/
-- https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-mutation-testing
-- https://principlesofchaos.org/
-- https://k6.io/
+- <https://martinfowler.com/bliki/TestPyramid.html>
+- <https://martinfowler.com/articles/practical-test-pyramid.html>
+- <https://martinfowler.com/bliki/ContractTest.html>
+- <https://martinfowler.com/articles/consumerDrivenContracts.html>
+- <https://pact.io/>
+- <https://www.testcontainers.com/>
+- <https://stryker-mutator.io/>
+- <https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-mutation-testing>
+- <https://principlesofchaos.org/>
+- <https://k6.io/>
 
 ### 7.9 Ejemplo práctico — GitHub Actions
 
@@ -1010,7 +1214,9 @@ jobs:
 
 ### 8.1 Descripción
 
-El stage de artifact toma los outputs del build (bundle, imagen, binario) y los **empaqueta, versiona, firma y publica** en un registry central. Es el punto donde el código se convierte en un **artifact inmutable y verificable** que se promoverá por los entornos. Los artifacts incluyen SBOM (lista de componentes) y attestations de procedencia.
+El stage de artifact toma los outputs del build (bundle, imagen, binario) y los **empaqueta, versiona, firma y publica**
+en un registry central. Es el punto donde el código se convierte en un **artifact inmutable y verificable** que se
+promoverá por los entornos. Los artifacts incluyen SBOM (lista de componentes) y attestations de procedencia.
 
 ### 8.2 Objetivo de negocio
 
@@ -1020,19 +1226,35 @@ El stage de artifact toma los outputs del build (bundle, imagen, binario) y los 
 
 ### 8.3 Prácticas recomendadas (exhaustivo)
 
-1. **Versionado semántico automático:** derivar la versión de los Conventional Commits (semantic-release calcula MAJOR/MINOR/PATCH y genera changelog). Fuente: [semantic-release](https://semantic-release.gitbook.io/)
+1. **Versionado semántico automático:** derivar la versión de los Conventional Commits (semantic-release calcula
+   MAJOR/MINOR/PATCH y genera changelog). Fuente: [semantic-release](https://semantic-release.gitbook.io/)
 2. **Tagging por SHA y SemVer:** tag de la imagen con `sha-<hash>` + `v1.2.3` + `latest` (pero nunca desplegar por `latest`).
 3. **Inmutabilidad:** un artifact publicado no se sobrescribe jamás; cada versión es única e inmutable.
 4. **Firma con cosign (Sigstore):** firmar imágenes/artifacts; el deploy verifica la firma antes de continuar. Fuente: [Sigstore](https://docs.sigstore.dev/)
-5. **SBOM (CycloneDX/SPDX):** generar y adjuntar el inventario de dependencias al artifact; publicarlo junto al release. Herramientas: Syft, CycloneDX CLI, Trivy.
-6. **Attestations (in-toto/SLSA provenance):** registrar quién construyó qué, con qué workflow, a partir de qué commit. GitHub Actions: `actions/attest-build-provenance`. Fuente: [SLSA GitHub Generator](https://github.com/slsa-framework/slsa-github-generator)
-7. **Publicación a registry:** npm registry (GitHub Packages, npmjs), ECR/Docker Hub para imágenes, Artifactory/Nexus como proxy central. Fuente: [Publishing Node.js packages — GitHub Docs](https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages)
-8. **Gates de publicación:** solo publicar si los stages previos (build, calidad, seguridad, tests) pasaron; publicar desde `main` tras merge, no desde PRs (excepto previews).
-9. **Retención de artifacts:** política de retención (ej. 90 días para previews, 1 año+ para releases) para control de costes y compliance.
-10. **Promotion model:** el artifact se promueve entre entornos (staging → prod) sin reconstruirse; la reconstrucción rompe la trazabilidad.
+5. **SBOM (CycloneDX/SPDX):** generar y adjuntar el inventario de dependencias al artifact; publicarlo junto al release.
+   Herramientas: Syft, CycloneDX CLI, Trivy.
+6. **Attestations (in-toto/SLSA provenance):** registrar quién construyó qué, con qué workflow, a partir de qué commit.
+   GitHub Actions: `actions/attest-build-provenance`. Fuente: [SLSA GitHub
+   Generator](https://github.com/slsa-framework/slsa-github-generator)
+7. **Publicación a registry:** npm registry (GitHub Packages, npmjs), ECR/Docker Hub para imágenes, Artifactory/Nexus
+   como proxy central. Fuente: [Publishing Node.js packages — GitHub
+   Docs](https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages)
+8. **Gates de publicación:** solo publicar si los stages previos (build, calidad, seguridad, tests) pasaron; publicar
+   desde `main` tras merge, no desde PRs (excepto previews).
+9. **Retención de artifacts:** política de retención (ej. 90 días para previews, 1 año+ para releases) para control de
+   costes y compliance.
+10. **Promotion model:** el artifact se promueve entre entornos (staging → prod) sin reconstruirse; la reconstrucción
+    rompe la trazabilidad.
 11. **Scan de contenedor final:** escanear la imagen ya construida (Trivy/Grype) y bloquear publicación si hay críticas.
-12. **Reproducibilidad verificable:** registrar los inputs (lockfile hash, node version) en el artifact; opcional: verificar build reproducible con buildx.
-13. **Notarización (Apple/Windows):** proceso de certificación de software distribuido que verifica la identidad del desarrollador y la ausencia de malware. Apple: `notarytool` envía el DMG/pkg a Apple para escaneo, y si pasa, recibe un "ticket" de notarización que se "pegar" (`staple`) al artefacto. Windows: Authenticode signing con certificado EV (Extended Validation) firmado por una CA reconocida. Para software open-source: Sigstore (gratuito) reemplaza certificados tradicionales con identidad de OIDC (GitHub/GitLab). Herramientas: `notarytool` (macOS), `signtool.exe` (Windows), `cosign` (Linux/cross-platform). La notarización es OBLIGATORIA para distribuir software en macOS (Gatekeeper) y recomendada en Windows para evitar SmartScreen warnings.
+12. **Reproducibilidad verificable:** registrar los inputs (lockfile hash, node version) en el artifact; opcional:
+    verificar build reproducible con buildx.
+13. **Notarización (Apple/Windows):** proceso de certificación de software distribuido que verifica la identidad del
+    desarrollador y la ausencia de malware. Apple: `notarytool` envía el DMG/pkg a Apple para escaneo, y si pasa, recibe
+    un "ticket" de notarización que se "pegar" (`staple`) al artefacto. Windows: Authenticode signing con certificado EV
+    (Extended Validation) firmado por una CA reconocida. Para software open-source: Sigstore (gratuito) reemplaza
+    certificados tradicionales con identidad de OIDC (GitHub/GitLab). Herramientas: `notarytool` (macOS), `signtool.exe`
+    (Windows), `cosign` (Linux/cross-platform). La notarización es OBLIGATORIA para distribuir software en macOS
+    (Gatekeeper) y recomendada en Windows para evitar SmartScreen warnings.
 
 ### 8.4 Herramientas comunes
 
@@ -1069,13 +1291,13 @@ El stage de artifact toma los outputs del build (bundle, imagen, binario) y los 
 
 ### 8.8 Fuentes
 
-- https://semantic-release.gitbook.io/
-- https://docs.sigstore.dev/
-- https://slsa.dev/
-- https://github.com/slsa-framework/slsa-github-generator
-- https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages
-- https://cyclonedx.org/
-- https://github.com/anchore/syft
+- <https://semantic-release.gitbook.io/>
+- <https://docs.sigstore.dev/>
+- <https://slsa.dev/>
+- <https://github.com/slsa-framework/slsa-github-generator>
+- <https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages>
+- <https://cyclonedx.org/>
+- <https://github.com/anchore/syft>
 
 ### 8.9 Ejemplo práctico — GitHub Actions
 
@@ -1153,7 +1375,9 @@ jobs:
 
 ### 9.1 Descripción
 
-El stage de integración verifica que los **componentes del sistema funcionan juntos**: backend con frontend, servicios entre sí, colas, BD, APIs externas. Va más allá de los tests unitarios aislados: ejecuta pruebas de integración y contract tests contra un entorno integrado (o con dobles de alta fidelidad).
+El stage de integración verifica que los **componentes del sistema funcionan juntos**: backend con frontend, servicios
+entre sí, colas, BD, APIs externas. Va más allá de los tests unitarios aislados: ejecuta pruebas de integración y
+contract tests contra un entorno integrado (o con dobles de alta fidelidad).
 
 ### 9.2 Objetivo de negocio
 
@@ -1163,16 +1387,26 @@ El stage de integración verifica que los **componentes del sistema funcionan ju
 
 ### 9.3 Prácticas recomendadas (exhaustivo)
 
-1. **Contract tests (Pact):** el consumidor (client) define el contrato; el proveedor (server) verifica que lo cumple en CI. Fuente: [Pact](https://docs.pact.io/)
-2. **Integration tests con dependencias reales:** BD real efímera (Testcontainers), servicios externos simulados (WireMock/MSW) o reales en entorno compartido.
-3. **End-to-end de integración en CI:** en monorepos, levantar server + client + BD y ejecutar E2E (Playwright) contra ese entorno integrado.
-4. **Pruebas de esquema de datos:** verificar migraciones de Prisma/BD en CI contra una BD de test (migraciones aplicables y rollback).
-5. **Compatibilidad de versiones:** probar las combinaciones de versiones de servicios que coexistirán en producción (ej. client vX con server vY durante despliegues graduales).
-6. **Consumer-driven contracts en CI:** el broker de contratos (Pact Broker) valida compatibilidad entre consumidores y proveedores antes del merge.
+1. **Contract tests (Pact):** el consumidor (client) define el contrato; el proveedor (server) verifica que lo cumple en
+   CI. Fuente: [Pact](https://docs.pact.io/)
+2. **Integration tests con dependencias reales:** BD real efímera (Testcontainers), servicios externos simulados
+   (WireMock/MSW) o reales en entorno compartido.
+3. **End-to-end de integración en CI:** en monorepos, levantar server + client + BD y ejecutar E2E (Playwright) contra
+   ese entorno integrado.
+4. **Pruebas de esquema de datos:** verificar migraciones de Prisma/BD en CI contra una BD de test (migraciones
+   aplicables y rollback).
+5. **Compatibilidad de versiones:** probar las combinaciones de versiones de servicios que coexistirán en producción
+   (ej. client vX con server vY durante despliegues graduales).
+6. **Consumer-driven contracts en CI:** el broker de contratos (Pact Broker) valida compatibilidad entre consumidores y
+   proveedores antes del merge.
 7. **Pruebas de serialización/deserialización:** JSON/Protobuf schemas entre servicios.
-8. **Backward compatibility checks:** verificar que el backend mantiene endpoints/formatos esperados por versiones antiguas del client (Parallel Change/expand-contract). Fuente: [ParallelChange — Fowler](https://martinfowler.com/bliki/ParallelChange.html)
-9. **Test environment management:** entornos de integración compartidos con despliegue automático de ramas principales; preview environments por PR para E2E completos.
-10. **Fixtures de datos realistas:** datos de prueba que reflejan la producción (anonymized copies), para que las pruebas de integración sean relevantes.
+8. **Backward compatibility checks:** verificar que el backend mantiene endpoints/formatos esperados por versiones
+   antiguas del client (Parallel Change/expand-contract). Fuente: [ParallelChange —
+   Fowler](https://martinfowler.com/bliki/ParallelChange.html)
+9. **Test environment management:** entornos de integración compartidos con despliegue automático de ramas principales;
+   preview environments por PR para E2E completos.
+10. **Fixtures de datos realistas:** datos de prueba que reflejan la producción (anonymized copies), para que las
+    pruebas de integración sean relevantes.
 
 ### 9.4 Herramientas comunes
 
@@ -1208,13 +1442,13 @@ El stage de integración verifica que los **componentes del sistema funcionan ju
 
 ### 9.8 Fuentes
 
-- https://docs.pact.io/
-- https://pact.io/
-- https://www.testcontainers.com/
-- https://martinfowler.com/bliki/ContractTest.html
-- https://martinfowler.com/articles/consumerDrivenContracts.html
-- https://martinfowler.com/bliki/ParallelChange.html
-- https://www.prisma.io/docs/orm/prisma-migrate
+- <https://docs.pact.io/>
+- <https://pact.io/>
+- <https://www.testcontainers.com/>
+- <https://martinfowler.com/bliki/ContractTest.html>
+- <https://martinfowler.com/articles/consumerDrivenContracts.html>
+- <https://martinfowler.com/bliki/ParallelChange.html>
+- <https://www.prisma.io/docs/orm/prisma-migrate>
 
 ### 9.9 Ejemplo práctico — GitHub Actions
 
@@ -1282,7 +1516,9 @@ jobs:
 
 ### 10.1 Descripción
 
-El stage de staging despliega el artifact verificado a un entorno de **staging/preview** que replica producción (configuración, infraestructura, datos sanitizados). Tras el deploy, se ejecutan smoke tests y pruebas de integración/E2E contra ese entorno. Es la última verificación antes de la aprobación final.
+El stage de staging despliega el artifact verificado a un entorno de **staging/preview** que replica producción
+(configuración, infraestructura, datos sanitizados). Tras el deploy, se ejecutan smoke tests y pruebas de
+integración/E2E contra ese entorno. Es la última verificación antes de la aprobación final.
 
 ### 10.2 Objetivo de negocio
 
@@ -1292,17 +1528,31 @@ El stage de staging despliega el artifact verificado a un entorno de **staging/p
 
 ### 10.3 Prácticas recomendadas (exhaustivo)
 
-1. **Paridad con producción:** staging debe replicar versiones de dependencias, configuración y datos (sanitizados) de producción. La deriva de staging es la causa nº1 de falsos verdes.
-2. **Preview environments por PR (efímeros):** desplegar cada PR a un entorno aislado para validación humana/E2E; se destruyen al cerrar el PR. Fuente: [Vercel Previews](https://vercel.com/), [Qovery Ephemeral Environments](https://www.qovery.com/)
-3. **Deploy automatizado idéntico a prod:** el mismo script/acción que despliega staging despliega prod (solo cambia el entorno y los gates).
-4. **Smoke tests post-deploy:** verificar health checks, endpoints críticos, versiones desplegadas, conexión a BD, migraciones aplicadas.
-5. **Migraciones de BD en staging:** aplicar migraciones (Prisma Migrate/Flyway) y verificar idempotencia antes de prod. Fuente: [Flyway](https://www.flywaydb.org/), [Liquibase](https://www.liquibase.org/)
+1. **Paridad con producción:** staging debe replicar versiones de dependencias, configuración y datos (sanitizados) de
+   producción. La deriva de staging es la causa nº1 de falsos verdes.
+2. **Preview environments por PR (efímeros):** desplegar cada PR a un entorno aislado para validación humana/E2E; se
+   destruyen al cerrar el PR. Fuente: [Vercel Previews](https://vercel.com/), [Qovery Ephemeral
+   Environments](https://www.qovery.com/)
+3. **Deploy automatizado idéntico a prod:** el mismo script/acción que despliega staging despliega prod (solo cambia el
+   entorno y los gates).
+4. **Smoke tests post-deploy:** verificar health checks, endpoints críticos, versiones desplegadas, conexión a BD,
+   migraciones aplicadas.
+5. **Migraciones de BD en staging:** aplicar migraciones (Prisma Migrate/Flyway) y verificar idempotencia antes de prod.
+   Fuente: [Flyway](https://www.flywaydb.org/), [Liquibase](https://www.liquibase.org/)
 6. **Datos de prueba realistas:** cargar datos sanitizados/anonymizados para pruebas relevantes.
-7. **Verificación de configuración:** validar variables de entorno, feature flags, y config por entorno (secretos inyectados, no embebidos).
+7. **Verificación de configuración:** validar variables de entorno, feature flags, y config por entorno (secretos
+   inyectados, no embebidos).
 8. **Checks de integración E2E completos:** ejecutar la suite E2E completa contra staging (no solo en CI aislado).
-9. **Gate manual para UAT (si aplica):** el entorno queda disponible para QA/PO/usuarios de negocio (ver Stage 9 Acceptance / UAT).
+9. **Gate manual para UAT (si aplica):** el entorno queda disponible para QA/PO/usuarios de negocio (ver Stage 9
+   Acceptance / UAT).
 10. **Evaluación de la salud tras deploy:** monitorear logs/errores del entorno staging durante un periodo de observación.
-11. **Cluster posture checks (kube-bench/kube-hunter):** verificación de la postura de seguridad del clúster Kubernetes después del deploy de staging. Herramientas: kube-bench (ejecuta los checks del CIS Kubernetes Benchmark — permisos de etcd, RBAC, network policies, secrets encryption), kube-hunter (hunting de vulnerabilidades activas en el clúster). Ejecutar como post-deploy check en STAGE 6 (Deploy Staging): si el clúster no pasa los checks de seguridad críticos,阻塞 el pipeline antes de continuar con testing. Ejemplos de findings: RBAC con permisos cluster-admin excesivos, etcd sin cifrado en reposo, absence of Pod Security Standards, puertos expuestos innecesariamente. Integrar con Trivy para escaneo de configuración de clúster (`trivy k8s cluster`).
+11. **Cluster posture checks (kube-bench/kube-hunter):** verificación de la postura de seguridad del clúster Kubernetes
+    después del deploy de staging. Herramientas: kube-bench (ejecuta los checks del CIS Kubernetes Benchmark — permisos
+    de etcd, RBAC, network policies, secrets encryption), kube-hunter (hunting de vulnerabilidades activas en el
+    clúster). Ejecutar como post-deploy check en STAGE 6 (Deploy Staging): si el clúster no pasa los checks de seguridad
+    críticos,阻塞 el pipeline antes de continuar con testing. Ejemplos de findings: RBAC con permisos cluster-admin
+    excesivos, etcd sin cifrado en reposo, absence of Pod Security Standards, puertos expuestos innecesariamente.
+    Integrar con Trivy para escaneo de configuración de clúster (`trivy k8s cluster`).
 
 ### 10.4 Herramientas comunes
 
@@ -1337,11 +1587,11 @@ El stage de staging despliega el artifact verificado a un entorno de **staging/p
 
 ### 10.8 Fuentes
 
-- https://vercel.com/
-- https://www.qovery.com/
-- https://www.flywaydb.org/
-- https://www.liquibase.org/
-- https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history
+- <https://vercel.com/>
+- <https://www.qovery.com/>
+- <https://www.flywaydb.org/>
+- <https://www.liquibase.org/>
+- <https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history>
 
 ### 10.9 Ejemplo práctico — GitHub Actions
 
@@ -1405,7 +1655,9 @@ jobs:
 
 ### 11.1 Descripción
 
-El stage de aceptación valida que el sistema **cumple los criterios de aceptación del negocio**: pruebas funcionales, UAT (User Acceptance Testing) con stakeholders, verificación de requisitos y, cuando aplica, aprobación explícita de negocio/producto. Combina automatización (tests de aceptación BDD) con validación humana.
+El stage de aceptación valida que el sistema **cumple los criterios de aceptación del negocio**: pruebas funcionales,
+UAT (User Acceptance Testing) con stakeholders, verificación de requisitos y, cuando aplica, aprobación explícita de
+negocio/producto. Combina automatización (tests de aceptación BDD) con validación humana.
 
 ### 11.2 Objetivo de negocio
 
@@ -1415,13 +1667,17 @@ El stage de aceptación valida que el sistema **cumple los criterios de aceptaci
 
 ### 11.3 Prácticas recomendadas (exhaustivo)
 
-1. **Tests de aceptación automatizados (BDD):** Given/When/Then (Cucumber, Gherkin) o pruebas funcionales E2E sobre los criterios de aceptación de cada historia. Fuente: [BDD — Cucumber](https://cucumber.io/)
+1. **Tests de aceptación automatizados (BDD):** Given/When/Then (Cucumber, Gherkin) o pruebas funcionales E2E sobre los
+   criterios de aceptación de cada historia. Fuente: [BDD — Cucumber](https://cucumber.io/)
 2. **UAT manual con entorno estable:** stakeholders prueban el preview/staging; checklist de aceptación por release.
-3. **Criterios de aceptación explícitos:** cada user story define criterios verificables (definición de hecho/DoD) que los tests automatizan.
+3. **Criterios de aceptación explícitos:** cada user story define criterios verificables (definición de hecho/DoD) que
+   los tests automatizan.
 4. **Sign-off digital:** aprobación registrada (comentario en PR, issue de release, workflow de aprobación) para trazabilidad.
-5. **Validación de requerimientos no funcionales:** accesibilidad, usabilidad, localización, cumplimiento (ver Stage 10 Performance & Reliability para rendimiento).
+5. **Validación de requerimientos no funcionales:** accesibilidad, usabilidad, localización, cumplimiento (ver Stage 10
+   Performance & Reliability para rendimiento).
 6. **Release candidate management:** cada release candidate se etiqueta (RC1, RC2) y se documenta qué verificaciones pasó.
-7. **Paralelismo con el negocio:** los equipos de negocio participan en la revisión de previews desde el inicio (no solo al final).
+7. **Paralelismo con el negocio:** los equipos de negocio participan en la revisión de previews desde el inicio (no solo
+   al final).
 8. **Checklist regulatorio:** para entornos regulados (SOX, HIPAA, PCI), checklist de evidencia por release.
 
 ### 11.4 Herramientas comunes
@@ -1435,7 +1691,8 @@ El stage de aceptación valida que el sistema **cumple los criterios de aceptaci
 
 ### 11.5 Mejores prácticas
 
-- Automatizar la mayor parte de la aceptación (criterios → tests); reservar UAT humano para lo que la automatización no cubre (usabilidad, negocio).
+- Automatizar la mayor parte de la aceptación (criterios → tests); reservar UAT humano para lo que la automatización no
+  cubre (usabilidad, negocio).
 - Entorno de UAT estable y aislado (los stakeholders no deben ver código a medio hacer).
 - Registrar la evidencia de aprobación para auditoría.
 - Feedback rápido: los stakeholders ven los cambios en previews, no solo en releases.
@@ -1456,9 +1713,9 @@ El stage de aceptación valida que el sistema **cumple los criterios de aceptaci
 
 ### 11.8 Fuentes
 
-- https://cucumber.io/
-- https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history
-- https://www.martinfowler.com/bliki/DefinitionOfDone.html
+- <https://cucumber.io/>
+- <https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history>
+- <https://www.martinfowler.com/bliki/DefinitionOfDone.html>
 
 ### 11.9 Ejemplo práctico — GitHub Actions
 
@@ -1511,7 +1768,10 @@ jobs:
 
 ### 12.1 Descripción
 
-El stage de rendimiento verifica que el sistema cumple **SLOs de rendimiento y fiabilidad** bajo carga: tiempos de respuesta, throughput, uso de recursos, escalabilidad y resiliencia. Incluye load testing, stress testing, soak testing, spike testing y pruebas de resiliencia (chaos). Se ejecuta contra entornos dedicados (no contra staging compartido) antes de producción.
+El stage de rendimiento verifica que el sistema cumple **SLOs de rendimiento y fiabilidad** bajo carga: tiempos de
+respuesta, throughput, uso de recursos, escalabilidad y resiliencia. Incluye load testing, stress testing, soak testing,
+spike testing y pruebas de resiliencia (chaos). Se ejecuta contra entornos dedicados (no contra staging compartido)
+antes de producción.
 
 ### 12.2 Objetivo de negocio
 
@@ -1523,15 +1783,27 @@ El stage de rendimiento verifica que el sistema cumple **SLOs de rendimiento y f
 
 1. **Load testing:** carga esperada sostenida; verifica rendimiento bajo tráfico normal/pico previsto.
 2. **Stress testing:** carga creciente hasta el punto de fallo; identifica el límite del sistema.
-3. **Soak testing (endurance):** carga sostenida durante horas/días; detecta fugas de memoria, agotamiento de conexiones, degradación gradual.
+3. **Soak testing (endurance):** carga sostenida durante horas/días; detecta fugas de memoria, agotamiento de
+   conexiones, degradación gradual.
 4. **Spike testing:** picos abruptos de carga; verifica que el sistema se recupera (auto-scaling, colas).
 5. **Escalabilidad:** verificación horizontal (más instancias) y vertical; test de auto-scaling.
-6. **Resiliencia / Chaos:** inyección de fallos (latencia, errores de red, caída de dependencias) y verificación de degradación controlada. Fuente: [Principles of Chaos Engineering](https://principlesofchaos.org/)
+6. **Resiliencia / Chaos:** inyección de fallos (latencia, errores de red, caída de dependencias) y verificación de
+   degradación controlada. Fuente: [Principles of Chaos Engineering](https://principlesofchaos.org/)
 7. **Probar puntos críticos:** endpoints más usados, consultas BD, autenticación, uploads, paginación.
 8. **Comparación de regresiones:** benchmarks automáticos en CI (perf budgets) que fallan si un cambio degrada >X% el rendimiento.
 9. **Perf budgets en el frontend:** tamaño de bundle, LCP, CLS (Core Web Vitals) con umbrales en CI (ver skill `vercel-react-best-practices`).
-10. **Memory leak detection:** detección de fugas de memoria en la aplicación durante cargas sostenidas. Se ejecuta preferiblemente en soak testing (STAGE 8) o en monitoreo post-deploy (STAGE 11). Herramientas: `clinic.js` (Node.js) genera flame graphs y heap snapshots, `--inspect` con Chrome DevTools para analizar heap, `heapdump`/`v8.writeHeapSnapshot()` para snapshots comparativos (tomar snapshot antes y después de 1000 requests y comparar con `--diff-instances`). Señales: uso de memoria que crece linealmente sin estabilizarse, objetos que no se recolectan con GC. En staging: ejecutar 30-60 min de carga sostenida y monitorear RSS/heapUsed.
-11. **DDoS resilience / rate-limit validation:** verificación de que la aplicación resiste ataques de denegación de servicio y que los rate limits funcionan correctamente. Pruebas: (a) traffic spike test con k6 que simula 10-100x la carga normal; (b) validación de rate limits en endpoints públicos (login, API) — verificar que el 429 se devuelve después del umbral; (c) test de slowloris (connections agotándose); (d) validación de WAF rules (AWS WAF, Cloudflare) que bloquean patrones maliciosos. Implementar como parte de performance testing o como job separado de resiliencia.
+10. **Memory leak detection:** detección de fugas de memoria en la aplicación durante cargas sostenidas. Se ejecuta
+    preferiblemente en soak testing (STAGE 8) o en monitoreo post-deploy (STAGE 11). Herramientas: `clinic.js` (Node.js)
+    genera flame graphs y heap snapshots, `--inspect` con Chrome DevTools para analizar heap,
+    `heapdump`/`v8.writeHeapSnapshot()` para snapshots comparativos (tomar snapshot antes y después de 1000 requests y
+    comparar con `--diff-instances`). Señales: uso de memoria que crece linealmente sin estabilizarse, objetos que no se
+    recolectan con GC. En staging: ejecutar 30-60 min de carga sostenida y monitorear RSS/heapUsed.
+11. **DDoS resilience / rate-limit validation:** verificación de que la aplicación resiste ataques de denegación de
+    servicio y que los rate limits funcionan correctamente. Pruebas: (a) traffic spike test con k6 que simula 10-100x la
+    carga normal; (b) validación de rate limits en endpoints públicos (login, API) — verificar que el 429 se devuelve
+    después del umbral; (c) test de slowloris (connections agotándose); (d) validación de WAF rules (AWS WAF,
+    Cloudflare) que bloquean patrones maliciosos. Implementar como parte de performance testing o como job separado de
+    resiliencia.
 
 ### 12.4 Herramientas comunes
 
@@ -1569,11 +1841,11 @@ El stage de rendimiento verifica que el sistema cumple **SLOs de rendimiento y f
 
 ### 12.8 Fuentes
 
-- https://k6.io/
-- https://grafana.com/docs/grafana-cloud/synthetic-monitoring/
-- https://principlesofchaos.org/
-- https://sre.google/sre-book/service-level-objectives/
-- https://github.com/grafana/lighthouse-ci — https://github.com/GoogleChrome/lighthouse-ci
+- <https://k6.io/>
+- <https://grafana.com/docs/grafana-cloud/synthetic-monitoring/>
+- <https://principlesofchaos.org/>
+- <https://sre.google/sre-book/service-level-objectives/>
+- <https://github.com/grafana/lighthouse-ci> — <https://github.com/GoogleChrome/lighthouse-ci>
 
 ### 12.9 Ejemplo práctico — GitHub Actions
 
@@ -1637,7 +1909,9 @@ jobs:
 
 ### 13.1 Descripción
 
-El stage de aprobación/gobernanza aplica los **gates de decisión** que separan "listo para desplegar" de "desplegar": aprobaciones humanas (producto, negocio, compliance), validación de políticas (OPA/Conftest), checks de compliance y trazabilidad. Es el punto donde la automatización entrega el control a la gobernanza organizacional.
+El stage de aprobación/gobernanza aplica los **gates de decisión** que separan "listo para desplegar" de "desplegar":
+aprobaciones humanas (producto, negocio, compliance), validación de políticas (OPA/Conftest), checks de compliance y
+trazabilidad. Es el punto donde la automatización entrega el control a la gobernanza organizacional.
 
 ### 13.2 Objetivo de negocio
 
@@ -1647,18 +1921,36 @@ El stage de aprobación/gobernanza aplica los **gates de decisión** que separan
 
 ### 13.3 Prácticas recomendadas (exhaustivo)
 
-1. **Aprobaciones por entorno (GitHub Environments):** required reviewers + protección de environment para producción; `environment: production` con reviewers obligatorios. Fuente: [Viewing deployment history — GitHub Docs](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history)
-2. **Policy as Code (OPA/Conftest):** validar manifests, configs y pipelines contra políticas declarativas (ej. "prohibido puerto 22 abierto", "imagen debe venir de registry interno"). Fuente: [OPA — CI/CD policy](https://www.openpolicyagent.org/docs/latest/cicd/), [Conftest](https://www.conftest.dev/)
+1. **Aprobaciones por entorno (GitHub Environments):** required reviewers + protección de environment para producción;
+   `environment: production` con reviewers obligatorios. Fuente: [Viewing deployment history — GitHub
+   Docs](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history)
+2. **Policy as Code (OPA/Conftest):** validar manifests, configs y pipelines contra políticas declarativas (ej.
+   "prohibido puerto 22 abierto", "imagen debe venir de registry interno"). Fuente: [OPA — CI/CD
+   policy](https://www.openpolicyagent.org/docs/latest/cicd/), [Conftest](https://www.conftest.dev/)
 3. **Compliance checks automatizados:** evidencia de escaneos, SBOM, firmas, audit logs adjunta al release.
 4. **Separación de deberes (SoD):** quien escribe el código no aprueba su propio deploy a producción.
-5. **Change advisory board (CAB) para cambios de alto riesgo:** aprobación humana para cambios que tocan infraestructura crítica o datos sensibles; cambios de bajo riesgo con aprobación automática.
+5. **Change advisory board (CAB) para cambios de alto riesgo:** aprobación humana para cambios que tocan infraestructura
+   crítica o datos sensibles; cambios de bajo riesgo con aprobación automática.
 6. **Audit trail:** cada deploy registra: commit, artifact, aprobador, entorno, hora, resultados de gates.
 7. **Release notes generadas automáticamente:** a partir de Conventional Commits; visibles para stakeholders.
-8. **Ventana de deploy (deployment window):** restringir deploys a horas de bajo tráfico si el sistema no soporta deploys continuos sin impacto.
+8. **Ventana de deploy (deployment window):** restringir deploys a horas de bajo tráfico si el sistema no soporta
+   deploys continuos sin impacto.
 9. **Rollback plan obligatorio:** el plan de rollback (y su drill) se valida antes del deploy de alto riesgo.
-10. **Código de conducta de deploys:** política de "quién puede desplegar y cuándo", documentada y automatizada (RBAC en el pipeline).
-11. **Security Review Board (SRB):** comité de seguridad que revisa y aprueba cambios de alto riesgo antes de su despliegue a producción. A diferencia del CAB (Change Advisory Board, enfocado en impacto operacional), el SRB se enfoca en riesgo de seguridad: nuevos endpoints públicos, cambios en autenticación/autorización, actualizaciones de dependencias críticas, modificaciones a infraestructura de seguridad. Composición: security engineer, DevSecOps lead, arquitecto de seguridad. Aplicar como approval environment en GitHub Actions para cambios etiquetados como `security-sensitive` en el PR. No confundir con CAB (§13.3 item 5) — SRB es especializado en seguridad, CAB es generalista de cambios.
-12. **Code Freeze Check:** verificación automática de que no hay "code freeze" activo antes de ejecutar un deploy. Un code freeze es un período donde se prohiben cambios al código fuente (típicamente antes de releases importantes,Black Friday, eventos de alto tráfico). Implementar como gate en el pipeline: consultar la API de GitHub para verificar si hay branch protection temporal activa, o leer un archivo de configuración (`config/code-freeze.json` con fechas), o verificar una label especial en el último commit. Si hay freeze activo →阻塞 el deploy y notificar al equipo. Evita deploys accidentales durante períodos de estabilidad crítica.
+10. **Código de conducta de deploys:** política de "quién puede desplegar y cuándo", documentada y automatizada (RBAC en
+    el pipeline).
+11. **Security Review Board (SRB):** comité de seguridad que revisa y aprueba cambios de alto riesgo antes de su
+    despliegue a producción. A diferencia del CAB (Change Advisory Board, enfocado en impacto operacional), el SRB se
+    enfoca en riesgo de seguridad: nuevos endpoints públicos, cambios en autenticación/autorización, actualizaciones de
+    dependencias críticas, modificaciones a infraestructura de seguridad. Composición: security engineer, DevSecOps
+    lead, arquitecto de seguridad. Aplicar como approval environment en GitHub Actions para cambios etiquetados como
+    `security-sensitive` en el PR. No confundir con CAB (§13.3 item 5) — SRB es especializado en seguridad, CAB es
+    generalista de cambios.
+12. **Code Freeze Check:** verificación automática de que no hay "code freeze" activo antes de ejecutar un deploy. Un
+    code freeze es un período donde se prohiben cambios al código fuente (típicamente antes de releases
+    importantes,Black Friday, eventos de alto tráfico). Implementar como gate en el pipeline: consultar la API de GitHub
+    para verificar si hay branch protection temporal activa, o leer un archivo de configuración
+    (`config/code-freeze.json` con fechas), o verificar una label especial en el último commit. Si hay freeze activo →阻塞
+    el deploy y notificar al equipo. Evita deploys accidentales durante períodos de estabilidad crítica.
 
 ### 13.4 Herramientas comunes
 
@@ -1694,10 +1986,10 @@ El stage de aprobación/gobernanza aplica los **gates de decisión** que separan
 
 ### 13.8 Fuentes
 
-- https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history
-- https://www.openpolicyagent.org/docs/latest/cicd/
-- https://www.conftest.dev/
-- https://sre.google/sre-book/service-level-objectives/
+- <https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history>
+- <https://www.openpolicyagent.org/docs/latest/cicd/>
+- <https://www.conftest.dev/>
+- <https://sre.google/sre-book/service-level-objectives/>
 
 ### 13.9 Ejemplo práctico — GitHub Actions
 
@@ -1751,30 +2043,54 @@ jobs:
 
 ### 13.10 Governance a lo largo de todo el ciclo de vida (CI a CD, post-deploy y audit)
 
-> **Principio rector:** Governance NO es el "Stage 11" aislado — es una capa continua que recorre `commit → PR → merge → build/artifact → deploy → post-deploy → audit/recovery`. El Stage 11 (§13) concentra las **decisiones de aprobación humana y cumplimiento**, pero la gobernanza se ejerce en cada momento del pipeline mediante controles automatizados y manuales combinados. Ver la matriz completa en [§23.3.2](#2332-matriz-completa-de-governance-por-momento-del-pipeline) y el ciclo de vida en [§23.3.1.1](#23311-ciclo-completo-de-governance-7-momentos-commit-a-audit).
+> **Principio rector:** Governance NO es el "Stage 11" aislado — es una capa continua que recorre
+> `commit → PR → merge → build/artifact → deploy → post-deploy → audit/recovery`. El Stage 11 (§13) concentra las
+> **decisiones de aprobación humana y cumplimiento**, pero la gobernanza se ejerce en cada momento del pipeline mediante
+> controles automatizados y manuales combinados. Ver la matriz completa en
+> [§23.3.2](#2332-matriz-completa-de-governance-por-momento-del-pipeline-governance-en-su-totalidad) y el ciclo de vida
+> en [§23.3.1.1](#23311-ciclo-completo-de-governance-7-momentos-commit-a-audit).
 
 #### 13.10.1 Aprobación automatizada vs manual
 
-- **Automatizada (gate de código):** GitHub Rulesets (required status checks, required reviews, required signatures, CODEOWNERS, merge queue) y policy-as-code (OPA/Conftest/Kyverno) bloquean el merge o el deploy sin intervención humana cuando fallan controles objetivos. Fuente: [GitHub Docs — About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
-- **Manual (gate de persona):** GitHub Environments `required reviewers` + `wait timer` + `custom protection rules` (CAB/Change Advisory Board, SRB/Security Review Board) para cambios de alto riesgo. La aprobación humana se reserva para decisiones de riesgo real, no para rituales. Fuente: [GitHub Docs — Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
-- **Por riesgo (tiered):** cambios de bajo riesgo → aprobación automática; medio → 1 reviewer; alto → CAB + SRB + rollback plan validado. El change `ci-governance-pre-merge-gates` implementa los gates pre-PR/merge; los gates de deploy/post-merge se documentan aquí (OUT OF SCOPE de implementación en ese change).
+- **Automatizada (gate de código):** GitHub Rulesets (required status checks, required reviews, required signatures,
+  CODEOWNERS, merge queue) y policy-as-code (OPA/Conftest/Kyverno) bloquean el merge o el deploy sin intervención humana
+  cuando fallan controles objetivos. Fuente: [GitHub Docs — About
+  rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+- **Manual (gate de persona):** GitHub Environments `required reviewers` + `wait timer` + `custom protection rules`
+  (CAB/Change Advisory Board, SRB/Security Review Board) para cambios de alto riesgo. La aprobación humana se reserva
+  para decisiones de riesgo real, no para rituales. Fuente: [GitHub Docs — Deployments and
+  environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
+- **Por riesgo (tiered):** cambios de bajo riesgo → aprobación automática; medio → 1 reviewer; alto → CAB + SRB +
+  rollback plan validado. El change `ci-governance-pre-merge-gates` implementa los gates pre-PR/merge; los gates de
+  deploy/post-merge se documentan aquí (OUT OF SCOPE de implementación en ese change).
 
 #### 13.10.2 Change management (ITIL CAB / SOC 2 CC8.1 / ISO 27001 A.8.32)
 
-El despliegue es un cambio controlado. Cada cambio a infraestructura, datos, software o procedimientos debe: **autorizarse, diseñarse, probarse, aprobarse y documentarse** antes de producción, con **segregación de deberes (SoD)** — quien propone no aprueba ni despliega unilateralmente.
+El despliegue es un cambio controlado. Cada cambio a infraestructura, datos, software o procedimientos debe:
+**autorizarse, diseñarse, probarse, aprobarse y documentarse** antes de producción, con **segregación de deberes (SoD)**
+— quien propone no aprueba ni despliega unilateralmente.
 
-- **Ticket linkage:** el commit/PR enlaza el cambio al ticket (ServiceNow/Jira) — trazabilidad commit → deploy. Fuente: [SOC 2 CC8.1 — Change Management](https://truvocyber.com/blog/soc-2-cc8-1-change-management)
-- **Risk assessment:** clasificar el cambio (alto/medio/bajo) y definir rollback plan antes del deploy. Fuente: [ISO 27001:2022 A.8.32 (mapping AICPA)](https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-iso-27001)
+- **Ticket linkage:** el commit/PR enlaza el cambio al ticket (ServiceNow/Jira) — trazabilidad commit → deploy. Fuente:
+  [SOC 2 CC8.1 — Change Management](https://truvocyber.com/blog/soc-2-cc8-1-change-management)
+- **Risk assessment:** clasificar el cambio (alto/medio/bajo) y definir rollback plan antes del deploy. Fuente: [ISO
+  27001:2022 A.8.32 (mapping
+  AICPA)](https://www.aicpa-cima.com/resources/download/mapping-2017-trust-services-criteria-to-iso-27001)
 - **Post-implementation review:** cambios fallidos/emergencia → retrospectiva (blameless postmortem).
 - **Emergency changes:** se documentan y revisan después; el pipeline aún genera la evidencia (deploy log, approval record).
 
 #### 13.10.3 Sign-off y evidencia de auditoría
 
-- Cada gate produce **evidencia inmutable**: deployment event record (commit SHA, artifact SHA, aprobador, entorno, hora), SBOM + provenance attestations, resultados de SAST/SCA adjuntos al PR.
-- El audit trail (WORM) alimenta **continuous compliance** (SOC 2 CC8.1, ISO 27001 A.8.32, NIST SSDF PS.3 — archive and protect each release + provenance).
-- Las DORA metrics (deploy frequency, lead time, change failure rate, MTTR) cierran el loop dev→ops y evidencian la madurez de la gobernanza.
+- Cada gate produce **evidencia inmutable**: deployment event record (commit SHA, artifact SHA, aprobador, entorno,
+  hora), SBOM + provenance attestations, resultados de SAST/SCA adjuntos al PR.
+- El audit trail (WORM) alimenta **continuous compliance** (SOC 2 CC8.1, ISO 27001 A.8.32, NIST SSDF PS.3 — archive and
+  protect each release + provenance).
+- Las DORA metrics (deploy frequency, lead time, change failure rate, MTTR) cierran el loop dev→ops y evidencian la
+  madurez de la gobernanza.
 
-> **Alcance del change `ci-governance-pre-merge-gates`:** pre-PR/merge (commit signing, commit lint, PR metadata, dependency review, branch protection/rulesets, CODEOWNERS, merge queue) es **implementable**; build/artifact, deploy, post-deploy y audit son **documentados** (post-merge OUT OF SCOPE de implementación en este change, pero requeridos para cumplir SOC2/ISO/SSDF).
+> **Alcance del change `ci-governance-pre-merge-gates`:** pre-PR/merge (commit signing, commit lint, PR metadata,
+> dependency review, branch protection/rulesets, CODEOWNERS, merge queue) es **implementable**; build/artifact, deploy,
+> post-deploy y audit son **documentados** (post-merge OUT OF SCOPE de implementación en este change, pero requeridos
+> para cumplir SOC2/ISO/SSDF).
 
 ---
 
@@ -1782,7 +2098,9 @@ El despliegue es un cambio controlado. Cada cambio a infraestructura, datos, sof
 
 ### 14.1 Descripción
 
-El stage de despliegue a producción aplica el artifact verificado con una **estrategia de release de bajo riesgo**: blue/green, canary, rolling, o feature flags. El objetivo es desplegar con **cero o mínimo downtime**, con capacidad de rollback inmediato y con observabilidad activa durante el proceso.
+El stage de despliegue a producción aplica el artifact verificado con una **estrategia de release de bajo riesgo**:
+blue/green, canary, rolling, o feature flags. El objetivo es desplegar con **cero o mínimo downtime**, con capacidad de
+rollback inmediato y con observabilidad activa durante el proceso.
 
 ### 14.2 Objetivo de negocio
 
@@ -1792,18 +2110,37 @@ El stage de despliegue a producción aplica el artifact verificado con una **est
 
 ### 14.3 Estrategias de despliegue (exhaustivo)
 
-1. **Rolling update:** reemplaza instancias gradualmente (pods/instancias de a poco); el sistema queda disponible, pero hay mezcla de versiones durante el deploy. Ejemplo: ECS rolling update, Kubernetes rolling update. Fuente: [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
-2. **Blue/green:** dos entornos (azul = versión actual, verde = nueva); se despliega a verde, se verifica, y se cambia el tráfico. Rollback = volver el tráfico a azul. Fuente: [Blue/Green Deployments — AWS Whitepaper](https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/welcome.html), [ECS blue/green](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html)
-3. **Canary release:** se expone la nueva versión a un pequeño % de tráfico (1-5%), se mide (métricas, errores, SLOs), y se incrementa gradualmente hasta 100%. Ejemplos: Argo Rollouts, Flagger, AWS AppConfig, Spinnaker. Fuente: [Argo Rollouts](https://argoproj.github.io/argo-rollouts/), [Flagger](https://flagger.app/), [CanaryRelease — Fowler](https://martinfowler.com/bliki/CanaryRelease.html)
-4. **Feature flags (launches):** desplegar el código "apagado" y activar la feature para segmentos (usuarios, % de tráfico) sin redeploy. Complementa las otras estrategias. Fuente: [Feature Toggles — Fowler](https://martinfowler.com/articles/feature-toggles.html), [OpenFeature](https://openfeature.dev/), [LaunchDarkly](https://launchdarkly.com/)
+1. **Rolling update:** reemplaza instancias gradualmente (pods/instancias de a poco); el sistema queda disponible, pero
+   hay mezcla de versiones durante el deploy. Ejemplo: ECS rolling update, Kubernetes rolling update. Fuente:
+   [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
+2. **Blue/green:** dos entornos (azul = versión actual, verde = nueva); se despliega a verde, se verifica, y se cambia
+   el tráfico. Rollback = volver el tráfico a azul. Fuente: [Blue/Green Deployments — AWS
+   Whitepaper](https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/welcome.html), [ECS
+   blue/green](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html)
+3. **Canary release:** se expone la nueva versión a un pequeño % de tráfico (1-5%), se mide (métricas, errores, SLOs), y
+   se incrementa gradualmente hasta 100%. Ejemplos: Argo Rollouts, Flagger, AWS AppConfig, Spinnaker. Fuente: [Argo
+   Rollouts](https://argoproj.github.io/argo-rollouts/), [Flagger](https://flagger.app/), [CanaryRelease —
+   Fowler](https://martinfowler.com/bliki/CanaryRelease.html)
+4. **Feature flags (launches):** desplegar el código "apagado" y activar la feature para segmentos (usuarios, % de
+   tráfico) sin redeploy. Complementa las otras estrategias. Fuente: [Feature Toggles —
+   Fowler](https://martinfowler.com/articles/feature-toggles.html), [OpenFeature](https://openfeature.dev/),
+   [LaunchDarkly](https://launchdarkly.com/)
 5. **A/B testing:** variantes de producto a segmentos para medir negocio (no es estrategia de deploy, pero se apoya en flags).
 6. **Smoke tests post-deploy en prod:** health checks y flujos críticos verificados inmediatamente tras el cambio de tráfico.
-7. **Rollback automatizado:** si las métricas/SLOs empeoran durante el canary, se revierte automáticamente (Argo Rollouts/Flogger analysis). Fuente: [Netflix canary analysis (Kayenta)](https://netflixtechblog.com/implementing-canary-releases-of-netflix-deployment-api-with-aws-asm-3100a3b9df1)
-8. **Deploy de BD antes del código (expand/contract):** migraciones compatibles hacia atrás: expandir esquema primero, desplegar código, luego contract. Fuente: [ParallelChange](https://martinfowler.com/bliki/ParallelChange.html), [Evolutionary Database Design](https://martinfowler.com/articles/evodb.html), [Zero-downtime migrations](https://bytebase.com/blog/)
-9. **Deployments as code (GitOps):** el estado deseado en git (Argo CD/Flux) y el cluster converge; ideal para infraestructura. Fuente: [Argo CD](https://argo-cd.readthedocs.io/), [Flux](https://fluxcd.io/)
+7. **Rollback automatizado:** si las métricas/SLOs empeoran durante el canary, se revierte automáticamente (Argo
+   Rollouts/Flogger analysis). Fuente: [Netflix canary analysis
+   (Kayenta)](https://netflixtechblog.com/implementing-canary-releases-of-netflix-deployment-api-with-aws-asm-3100a3b9df1)
+8. **Deploy de BD antes del código (expand/contract):** migraciones compatibles hacia atrás: expandir esquema primero,
+   desplegar código, luego contract. Fuente: [ParallelChange](https://martinfowler.com/bliki/ParallelChange.html),
+   [Evolutionary Database Design](https://martinfowler.com/articles/evodb.html), [Zero-downtime
+   migrations](https://bytebase.com/blog/)
+9. **Deployments as code (GitOps):** el estado deseado en git (Argo CD/Flux) y el cluster converge; ideal para
+   infraestructura. Fuente: [Argo CD](https://argo-cd.readthedocs.io/), [Flux](https://fluxcd.io/)
 10. **Registro del deploy:** GitHub deployment events, tags, y metadata (versión, commit, persona, entorno) para trazabilidad.
-11. **Pre-deploy readiness:** verificaciones finales: backups, feature flags configurados, variables de entorno, permisos, quotas.
-12. **Post-deploy verification runbook:** qué verificar tras el deploy (health, métricas, logs, errores) documentado y automatizado donde sea posible.
+11. **Pre-deploy readiness:** verificaciones finales: backups, feature flags configurados, variables de entorno,
+    permisos, quotas.
+12. **Post-deploy verification runbook:** qué verificar tras el deploy (health, métricas, logs, errores) documentado y
+    automatizado donde sea posible.
 
 ### 14.4 Herramientas comunes
 
@@ -1851,22 +2188,22 @@ Baselines medidos (`npm run test:coverage`) — alimenta thresholds `ci-test-int
 
 ### 14.8 Fuentes
 
-- https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/welcome.html
-- https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html
-- https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
-- https://argoproj.github.io/argo-rollouts/
-- https://flagger.app/
-- https://martinfowler.com/bliki/CanaryRelease.html
-- https://martinfowler.com/articles/feature-toggles.html
-- https://openfeature.dev/
-- https://launchdarkly.com/
-- https://netflixtechblog.com/implementing-canary-releases-of-netflix-deployment-api-with-aws-asm-3100a3b9df1
-- https://argo-cd.readthedocs.io/
-- https://fluxcd.io/
-- https://martinfowler.com/bliki/ParallelChange.html
-- https://martinfowler.com/articles/evodb.html
-- https://bytebase.com/blog/
-- https://www.prisma.io/docs/orm/prisma-migrate
+- <https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/welcome.html>
+- <https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html>
+- <https://kubernetes.io/docs/concepts/workloads/controllers/deployment/>
+- <https://argoproj.github.io/argo-rollouts/>
+- <https://flagger.app/>
+- <https://martinfowler.com/bliki/CanaryRelease.html>
+- <https://martinfowler.com/articles/feature-toggles.html>
+- <https://openfeature.dev/>
+- <https://launchdarkly.com/>
+- <https://netflixtechblog.com/implementing-canary-releases-of-netflix-deployment-api-with-aws-asm-3100a3b9df1>
+- <https://argo-cd.readthedocs.io/>
+- <https://fluxcd.io/>
+- <https://martinfowler.com/bliki/ParallelChange.html>
+- <https://martinfowler.com/articles/evodb.html>
+- <https://bytebase.com/blog/>
+- <https://www.prisma.io/docs/orm/prisma-migrate>
 
 ### 14.9 Ejemplo práctico — GitHub Actions
 
@@ -1942,7 +2279,9 @@ jobs:
 
 ### 15.1 Descripción
 
-El stage post-deploy garantiza que el sistema **sigue sano después del despliegue**: monitoreo de salud, métricas, logs, trazas, alertas y respuesta a incidentes. Es donde se cierra el círculo del ciclo de vida: el deploy no termina cuando el tráfico cambia, sino cuando el sistema demuestra salud sostenida (o se activa el rollback).
+El stage post-deploy garantiza que el sistema **sigue sano después del despliegue**: monitoreo de salud, métricas, logs,
+trazas, alertas y respuesta a incidentes. Es donde se cierra el círculo del ciclo de vida: el deploy no termina cuando
+el tráfico cambia, sino cuando el sistema demuestra salud sostenida (o se activa el rollback).
 
 ### 15.2 Objetivo de negocio
 
@@ -1952,21 +2291,45 @@ El stage post-deploy garantiza que el sistema **sigue sano después del desplieg
 
 ### 15.3 Prácticas recomendadas (exhaustivo)
 
-1. **Los tres pilares de la observabilidad:** logs (eventos), métricas (números temporales) y trazas (flujos de peticiones). OpenTelemetry como estándar para instrumentación. Fuente: [OpenTelemetry](https://opentelemetry.io/), [SRE book — Monitoring](https://sre.google/sre-book/monitoring-distributed-systems/)
-2. **Health checks:** liveness/readiness/startup probes en k8s; health endpoints en Express (`/health`, `/ready`). Fuente: [Kubernetes probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
-3. **SLOs y presupuestos de error (error budgets):** definir SLOs (objetivo de servicio, ej. 99.9% disponibilidad), medir SLIs y gestionar error budgets. Fuente: [SRE — Service Level Objectives](https://sre.google/sre-book/service-level-objectives/)
-4. **Synthetic monitoring:** checks proactivos desde fuera (uptime, transacciones críticas) — Grafana Synthetic Monitoring, UptimeRobot, Pingdom, Checkly.
-5. **RUM (Real User Monitoring):** métricas de experiencia real del usuario (Core Web Vitals: LCP, INP, CLS) — Datadog RUM, Sentry, Grafana Faro.
-6. **Alerting basado en SLOs:** alertas cuando se consume el error budget, no solo cuando "algo se rompe"; evitar alertas ruidosas (paging on symptoms, no on causes).
+1. **Los tres pilares de la observabilidad:** logs (eventos), métricas (números temporales) y trazas (flujos de
+   peticiones). OpenTelemetry como estándar para instrumentación. Fuente: [OpenTelemetry](https://opentelemetry.io/),
+   [SRE book — Monitoring](https://sre.google/sre-book/monitoring-distributed-systems/)
+2. **Health checks:** liveness/readiness/startup probes en k8s; health endpoints en Express (`/health`, `/ready`).
+   Fuente: [Kubernetes
+   probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
+3. **SLOs y presupuestos de error (error budgets):** definir SLOs (objetivo de servicio, ej. 99.9% disponibilidad),
+   medir SLIs y gestionar error budgets. Fuente: [SRE — Service Level
+   Objectives](https://sre.google/sre-book/service-level-objectives/)
+4. **Synthetic monitoring:** checks proactivos desde fuera (uptime, transacciones críticas) — Grafana Synthetic
+   Monitoring, UptimeRobot, Pingdom, Checkly.
+5. **RUM (Real User Monitoring):** métricas de experiencia real del usuario (Core Web Vitals: LCP, INP, CLS) — Datadog
+   RUM, Sentry, Grafana Faro.
+6. **Alerting basado en SLOs:** alertas cuando se consume el error budget, no solo cuando "algo se rompe"; evitar
+   alertas ruidosas (paging on symptoms, no on causes).
 7. **Incident response:** runbooks, on-call, escalado, canales de incidente, clasificación de severidad.
-8. **Postmortems sin culpa (blameless):** análisis de causa raíz, acciones correctivas y seguimiento. Fuente: [SRE — Postmortem Culture](https://sre.google/sre-book/postmortem-culture/)
+8. **Postmortems sin culpa (blameless):** análisis de causa raíz, acciones correctivas y seguimiento. Fuente: [SRE —
+   Postmortem Culture](https://sre.google/sre-book/postmortem-culture/)
 9. **Log aggregation:** centralizar logs (ELK/Loki/CloudWatch/Datadog) con correlación entre servicios y request IDs.
 10. **Dashboards por servicio y por release:** comparar métricas de la nueva versión contra la anterior (canary dashboards).
-11. **Automatización del rollback:** si las alertas/SLOs se violan en la ventana post-deploy, activar rollback (manual o automático según política).
-12. **Release markers en observabilidad:** marcar en dashboards/logs cuándo se desplegó cada versión (deploy markers) para correlacionar cambios con métricas.
-13. **Monitoreo del pipeline en sí:** medir la salud del CI/CD (tiempos, tasas de fallo) para detectar degradación de la infraestructura de entrega.
-14. **Business KPI monitoring:** monitoreo de métricas de negocio impactadas por el deploy, distincto de métricas técnicas de infraestructura. Métricas: tasa de conversión, revenue por sesión, carrito de compra abandonment rate, registro de usuarios, engagement de usuarios. Herramientas: Google Analytics 4, Mixpanel, Amplitude, Datadog RUM (Real User Monitoring). Implementar: dashboards de negocio en Grafana/Datadog que se superponen con deploy markers; alertas automáticas si la conversión cae >5% en 15 min post-deploy. Diferente de SLOs técnicos (latencia, error rate) — business KPIs miden impacto en el negocio, no en la infraestructura.
-15. **Threat Intelligence Feed Integration:** integración de feeds de inteligencia de amenazas para enriquecer la detección de seguridad en runtime. Fuentes: Sigma rules (reglas de detección de formato estándar), MITRE ATT&CK (framework de tácticas/techniques), AlienVault OTX, MISP (Malware Information Sharing Platform), CVE feeds (NVD). Implementar: (a) Sigma rules en SIEM (Splunk/Datadog/ELK) para detectar patrones de ataque conocidos; (b) CVE feeds para escaneo continuo de dependencias contra vulnerabilidades recién descubiertas; (c) IP/domain blocklists actualizadas en WAF/API Gateway. La integración es continua — no es un paso de CI/CD sino un componente de monitoreo en STAGE 11.
+11. **Automatización del rollback:** si las alertas/SLOs se violan en la ventana post-deploy, activar rollback (manual o
+    automático según política).
+12. **Release markers en observabilidad:** marcar en dashboards/logs cuándo se desplegó cada versión (deploy markers)
+    para correlacionar cambios con métricas.
+13. **Monitoreo del pipeline en sí:** medir la salud del CI/CD (tiempos, tasas de fallo) para detectar degradación de la
+    infraestructura de entrega.
+14. **Business KPI monitoring:** monitoreo de métricas de negocio impactadas por el deploy, distincto de métricas
+    técnicas de infraestructura. Métricas: tasa de conversión, revenue por sesión, carrito de compra abandonment rate,
+    registro de usuarios, engagement de usuarios. Herramientas: Google Analytics 4, Mixpanel, Amplitude, Datadog RUM
+    (Real User Monitoring). Implementar: dashboards de negocio en Grafana/Datadog que se superponen con deploy markers;
+    alertas automáticas si la conversión cae >5% en 15 min post-deploy. Diferente de SLOs técnicos (latencia, error
+    rate) — business KPIs miden impacto en el negocio, no en la infraestructura.
+15. **Threat Intelligence Feed Integration:** integración de feeds de inteligencia de amenazas para enriquecer la
+    detección de seguridad en runtime. Fuentes: Sigma rules (reglas de detección de formato estándar), MITRE ATT&CK
+    (framework de tácticas/techniques), AlienVault OTX, MISP (Malware Information Sharing Platform), CVE feeds (NVD).
+    Implementar: (a) Sigma rules en SIEM (Splunk/Datadog/ELK) para detectar patrones de ataque conocidos; (b) CVE feeds
+    para escaneo continuo de dependencias contra vulnerabilidades recién descubiertas; (c) IP/domain blocklists
+    actualizadas en WAF/API Gateway. La integración es continua — no es un paso de CI/CD sino un componente de monitoreo
+    en STAGE 11.
 
 ### 15.4 Herramientas comunes
 
@@ -2008,13 +2371,13 @@ El stage post-deploy garantiza que el sistema **sigue sano después del desplieg
 
 ### 15.8 Fuentes
 
-- https://sre.google/sre-book/service-level-objectives/
-- https://sre.google/sre-book/monitoring-distributed-systems/
-- https://sre.google/sre-book/postmortem-culture/
-- https://opentelemetry.io/
-- https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-- https://grafana.com/docs/grafana-cloud/synthetic-monitoring/
-- https://oneuptime.com/
+- <https://sre.google/sre-book/service-level-objectives/>
+- <https://sre.google/sre-book/monitoring-distributed-systems/>
+- <https://sre.google/sre-book/postmortem-culture/>
+- <https://opentelemetry.io/>
+- <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/>
+- <https://grafana.com/docs/grafana-cloud/synthetic-monitoring/>
+- <https://oneuptime.com/>
 
 ### 15.9 Ejemplo práctico — GitHub Actions
 
@@ -2088,7 +2451,9 @@ jobs:
 
 ### 16.1 Descripción
 
-El stage de limpieza gestiona el **ciclo de vida de los recursos temporales**: destruir preview environments al cerrar PRs, eliminar artifacts obsoletos, limpiar cachés, controlar costos (FinOps) y cumplir políticas de retención. Un pipeline maduro automatiza la limpieza tanto como el deploy.
+El stage de limpieza gestiona el **ciclo de vida de los recursos temporales**: destruir preview environments al cerrar
+PRs, eliminar artifacts obsoletos, limpiar cachés, controlar costos (FinOps) y cumplir políticas de retención. Un
+pipeline maduro automatiza la limpieza tanto como el deploy.
 
 ### 16.2 Objetivo de negocio
 
@@ -2098,11 +2463,13 @@ El stage de limpieza gestiona el **ciclo de vida de los recursos temporales**: d
 
 ### 16.3 Prácticas recomendadas (exhaustivo)
 
-1. **Destroy on merge/close:** al cerrar un PR, destruir automáticamente su preview environment (workflow `on: pull_request: closed` en GitHub Actions).
+1. **Destroy on merge/close:** al cerrar un PR, destruir automáticamente su preview environment (workflow
+   `on: pull_request: closed` en GitHub Actions).
 2. **TTL en entornos efímeros:** entornos sin actividad N días se destruyen automáticamente (política de caducidad).
 3. **Retención de artifacts:** política por tipo (previews: días; releases: meses/años); purga automática.
 4. **Limpieza de cachés de CI:** purgar cachés corruptos/obsoletos para evitar falsos verdes.
-5. **Limpieza de recursos de cloud:** instancias, volúmenes, load balancers, DNS de previews huérfanos (tagging + scripts de barrido, AWS Nuke para lab).
+5. **Limpieza de recursos de cloud:** instancias, volúmenes, load balancers, DNS de previews huérfanos (tagging +
+   scripts de barrido, AWS Nuke para lab).
 6. **FinOps:** etiquetado de costos por entorno/equipo, reportes de coste, alertas de presupuesto.
 7. **Rotación de credenciales:** credenciales de entornos efímeros se rotan/revocan al destruirlos.
 8. **Limpieza de datos de prueba:** entornos de prueba con datos sensibles se borran de forma segura (anonimización/purga).
@@ -2144,10 +2511,10 @@ El stage de limpieza gestiona el **ciclo de vida de los recursos temporales**: d
 
 ### 16.8 Fuentes
 
-- https://vercel.com/docs/deployments/preview-deployments — https://vercel.com/
-- https://www.qovery.com/
-- https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html
-- https://www.infracost.io/
+- <https://vercel.com/docs/deployments/preview-deployments> — <https://vercel.com/>
+- <https://www.qovery.com/>
+- <https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html>
+- <https://www.infracost.io/>
 
 ### 16.9 Ejemplo práctico — GitHub Actions
 
@@ -2234,9 +2601,13 @@ jobs:
 | **Change Failure Rate (CFR)**      | % de deploys que causan degradación en producción            | 0-15%                 | 45%+             |
 | **Time to Restore Service (MTTR)** | Tiempo desde el incidente hasta la restauración del servicio | < 1 hora              | Días             |
 
-Fuente: [DORA — Accelerate State of DevOps 2019 (Google Cloud Blog)](https://cloud.google.com/blog/products/devops-sre/dora-2019-accelerate-state-of-devops-report) y [dora.dev](https://dora.dev/)
+Fuente: [DORA — Accelerate State of DevOps 2019 (Google Cloud
+Blog)](https://cloud.google.com/blog/products/devops-sre/dora-2019-accelerate-state-of-devops-report) y
+[dora.dev](https://dora.dev/)
 
-**Cómo se miden:** mediante integraciones del pipeline con el VCS y el sistema de deploys (ej. GitHub API para fechas de merge/deploy, Jira/PagerDuty para MTTR). Herramientas: DORA Metrics (Google), Jellyfish, harness DORA dashboards, o scripts propios con las GitHub APIs.
+**Cómo se miden:** mediante integraciones del pipeline con el VCS y el sistema de deploys (ej. GitHub API para fechas de
+merge/deploy, Jira/PagerDuty para MTTR). Herramientas: DORA Metrics (Google), Jellyfish, harness DORA dashboards, o
+scripts propios con las GitHub APIs.
 
 ### 17.2 Métricas adicionales del pipeline (por stage)
 
@@ -2251,11 +2622,13 @@ Fuente: [DORA — Accelerate State of DevOps 2019 (Google Cloud Blog)](https://c
 
 ### 17.3 Cómo usar las métricas
 
-- **Objetivos, no metas imposibles:** las métricas DORA se comparan contra la propia línea base y la industria (percentiles), no contra números absolutos.
+- **Objetivos, no metas imposibles:** las métricas DORA se comparan contra la propia línea base y la industria
+  (percentiles), no contra números absolutos.
 - **North star:** reducir lead time y CFR; aumentar deployment frequency con seguridad.
 - **Evitar métricas de vanidad:** no medir solo el número de builds, sino el valor que entregan (deploys seguros).
 - **Feedback loop:** revisar las métricas en retrospectivas y ajustar el pipeline (mejora continua).
-- **Capability model de DORA:** DORA publica 24 capabilities (trunk-based development, continuous delivery, monitoring, etc.) correlacionadas con la performance. La adopción incremental produce mejoras medibles.
+- **Capability model de DORA:** DORA publica 24 capabilities (trunk-based development, continuous delivery, monitoring,
+  etc.) correlacionadas con la performance. La adopción incremental produce mejoras medibles.
 
 ---
 
@@ -2263,7 +2636,10 @@ Fuente: [DORA — Accelerate State of DevOps 2019 (Google Cloud Blog)](https://c
 
 ### 18.1 Concepto
 
-**Pipeline as Code** (también CI/CD as Code) consiste en definir el pipeline completo como archivos versionados en el repositorio: `workflow.yml` (GitHub Actions), `.gitlab-ci.yml`, `Jenkinsfile` declarativo, `.circleci/config.yml`, Tekton `Pipeline`/`Task`, Azure `azure-pipelines.yml`. El pipeline es código de primera clase: se revisa en PRs, se versiona, se prueba y se audita como cualquier otro código.
+**Pipeline as Code** (también CI/CD as Code) consiste en definir el pipeline completo como archivos versionados en el
+repositorio: `workflow.yml` (GitHub Actions), `.gitlab-ci.yml`, `Jenkinsfile` declarativo, `.circleci/config.yml`,
+Tekton `Pipeline`/`Task`, Azure `azure-pipelines.yml`. El pipeline es código de primera clase: se revisa en PRs, se
+versiona, se prueba y se audita como cualquier otro código.
 
 ### 18.2 Beneficios
 
@@ -2275,21 +2651,29 @@ Fuente: [DORA — Accelerate State of DevOps 2019 (Google Cloud Blog)](https://c
 
 ### 18.3 Patrones por plataforma
 
-1. **GitHub Actions:** workflows en `.github/workflows/*.yml`; eventos (`push`, `pull_request`, `workflow_dispatch`, `schedule`); jobs con steps; **reusable workflows** (llamadas entre workflows) y **composite actions** para lógica compartida; **environments** para gates; **concurrency** para cancelar runs obsoletos; **OIDC** para credenciales cloud efímeras. Fuente: [GitHub Actions docs](https://docs.github.com/en/actions)
-2. **GitLab CI:** `.gitlab-ci.yml` con stages, jobs, rules; `include` para plantillas; runners compartidos/específicos; environments con approvals.
-3. **Jenkins:** `Jenkinsfile` declarativo (pipeline DSL) con stages/agent/steps; shared libraries para lógica reutilizable; Jenkinsfile permite estructura condicional y paralelismo explícito.
+1. **GitHub Actions:** workflows en `.github/workflows/*.yml`; eventos (`push`, `pull_request`, `workflow_dispatch`,
+   `schedule`); jobs con steps; **reusable workflows** (llamadas entre workflows) y **composite actions** para lógica
+   compartida; **environments** para gates; **concurrency** para cancelar runs obsoletos; **OIDC** para credenciales
+   cloud efímeras. Fuente: [GitHub Actions docs](https://docs.github.com/en/actions)
+2. **GitLab CI:** `.gitlab-ci.yml` con stages, jobs, rules; `include` para plantillas; runners compartidos/específicos;
+   environments con approvals.
+3. **Jenkins:** `Jenkinsfile` declarativo (pipeline DSL) con stages/agent/steps; shared libraries para lógica
+   reutilizable; Jenkinsfile permite estructura condicional y paralelismo explícito.
 4. **CircleCI:** `.circleci/config.yml` con workflows, jobs, orbs (paquetes reutilizables).
-5. **Tekton (Kubernetes nativo):** CRDs `Pipeline`, `Task`, `PipelineRun`; ejecución en clusters k8s; ideal para plataformas internas. Fuente: [Tekton](https://tekton.dev/)
+5. **Tekton (Kubernetes nativo):** CRDs `Pipeline`, `Task`, `PipelineRun`; ejecución en clusters k8s; ideal para
+   plataformas internas. Fuente: [Tekton](https://tekton.dev/)
 6. **Azure Pipelines:** `azure-pipelines.yml` con stages/jobs/steps y templates.
 7. **Sistemas híbridos:** GitHub Actions + Argo CD (CI en Actions, CD GitOps en cluster) — patrón común y recomendable.
 
 ### 18.4 Mejores prácticas de pipeline as code
 
 - **Un solo lugar de verdad:** la definición del pipeline vive en el repo, no en la UI de la plataforma.
-- **Reusable workflows/templates:** extraer lógica común (build, test, security) a plantillas reutilizables para consistencia entre apps.
+- **Reusable workflows/templates:** extraer lógica común (build, test, security) a plantillas reutilizables para
+  consistencia entre apps.
 - **Secrets por environment:** nunca hardcodear secretos; usar secret stores (GitHub Secrets por environment, Vault, OIDC).
 - **DRY en pipelines:** evitar duplicación masiva entre apps del monorepo; parametrizar por workspace.
-- **Validar el pipeline:** lint de YAML (actionlint para GitHub Actions), validación local (act para ejecutar workflows localmente), tests de la lógica del pipeline cuando sea posible.
+- **Validar el pipeline:** lint de YAML (actionlint para GitHub Actions), validación local (act para ejecutar workflows
+  localmente), tests de la lógica del pipeline cuando sea posible.
 - **Pin de acciones a SHA:** seguridad de supply chain (evitar mutaciones en tags).
 - **Documentación:** comentar workflows y mantener un README del pipeline (objetivo, triggers, cómo correr localmente).
 - **Observabilidad del pipeline:** métricas de tiempos, tasas de fallo, costos por workflow; alertas si el pipeline se degrada.
@@ -2299,21 +2683,22 @@ Fuente: [DORA — Accelerate State of DevOps 2019 (Google Cloud Blog)](https://c
 - Pipeline definido en la UI (no versionado) → se rompe sin saber quién lo cambió.
 - Workflows gigantes con todo inline (imposibles de revisar/mantener).
 - Secrets en los archivos del pipeline o en logs.
-- Trigger con `pull_request` mal configurado (ej. se ejecuta en forks maliciosos con secretos expuestos — usar `pull_request_target` con cuidado extremo).
+- Trigger con `pull_request` mal configurado (ej. se ejecuta en forks maliciosos con secretos expuestos — usar
+  `pull_request_target` con cuidado extremo).
 - Caché mal gestionada que produce resultados no reproducibles.
 - Copiar-pegar pipelines entre repos sin mantenerlas (deriva).
 
 ### 18.6 Fuentes
 
-- https://docs.github.com/en/actions
-- https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions
-- https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions
-- https://www.jenkins.io/doc/book/pipeline/
-- https://docs.gitlab.com/ee/ci/
-- https://circleci.com/docs/
-- https://tekton.dev/
-- https://learn.microsoft.com/en-us/azure/devops/pipelines/?view=azure-devops
-- https://github.com/rhysd/actionlint
+- <https://docs.github.com/en/actions>
+- <https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions>
+- <https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions>
+- <https://www.jenkins.io/doc/book/pipeline/>
+- <https://docs.gitlab.com/ee/ci/>
+- <https://circleci.com/docs/>
+- <https://tekton.dev/>
+- <https://learn.microsoft.com/en-us/azure/devops/pipelines/?view=azure-devops>
+- <https://github.com/rhysd/actionlint>
 
 ---
 
@@ -2330,19 +2715,28 @@ Fuente: [DORA — Accelerate State of DevOps 2019 (Google Cloud Blog)](https://c
 | Ideal para        | Entrega continua, CD         | Releases planificadas/versionadas (enterprise tradicional) | Entrega frecuente con PRs |
 | Riesgo de merge   | Bajo (integración frecuente) | Alto (merges grandes tardíos)                              | Bajo                      |
 
-Recomendación: **trunk-based + PRs cortos** es la base de CI/CD de alta performance (correlacionado con DORA). GitFlow tiene sentido cuando el negocio exige releases versionadas planificadas y mantenimiento de múltiples versiones simultáneas. Fuentes: [Trunk Based Development](https://trunkbaseddevelopment.com/), [GitFlow — Atlassian](https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow), [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow)
+Recomendación: **trunk-based + PRs cortos** es la base de CI/CD de alta performance (correlacionado con DORA). GitFlow
+tiene sentido cuando el negocio exige releases versionadas planificadas y mantenimiento de múltiples versiones
+simultáneas. Fuentes: [Trunk Based Development](https://trunkbaseddevelopment.com/), [GitFlow —
+Atlassian](https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow), [GitHub
+Flow](https://docs.github.com/en/get-started/using-github/github-flow)
 
 ### 19.2 Feature flags (toggles)
 
-- **Tipos:** release toggles (activar/desactivar features), experiment toggles (A/B), ops toggles (kill-switch), permission toggles (premium).
-- **Ciclo de vida:** el flag nace con la feature, se activa progresivamente (por % o segmentos) y se **elimina** cuando la feature está estable (deuda de flags).
-- **Best practices:** defaults seguros, flags de corta vida, eliminar flags antiguos, monitorear flags (proporción de tráfico), usar SDKs estándar (OpenFeature) para no acoplarse al proveedor.
-- **Herramientas:** LaunchDarkly, Flagsmith, Unleash, OpenFeature (estándar CNCF), o flags en config de la app para casos simples.
+- **Tipos:** release toggles (activar/desactivar features), experiment toggles (A/B), ops toggles (kill-switch),
+  permission toggles (premium).
+- **Ciclo de vida:** el flag nace con la feature, se activa progresivamente (por % o segmentos) y se **elimina** cuando
+  la feature está estable (deuda de flags).
+- **Best practices:** defaults seguros, flags de corta vida, eliminar flags antiguos, monitorear flags (proporción de
+  tráfico), usar SDKs estándar (OpenFeature) para no acoplarse al proveedor.
+- **Herramientas:** LaunchDarkly, Flagsmith, Unleash, OpenFeature (estándar CNCF), o flags en config de la app para
+  casos simples.
 - Fuente: [Feature Toggles — Fowler](https://martinfowler.com/articles/feature-toggles.html), [OpenFeature](https://openfeature.dev/)
 
 ### 19.3 Progressive Delivery (entrega progresiva)
 
-Combinación de **canary releases + feature flags + análisis automatizado** para exponer nuevas versiones gradualmente y decidir con métricas:
+Combinación de **canary releases + feature flags + análisis automatizado** para exponer nuevas versiones gradualmente y
+decidir con métricas:
 
 1. Desplegar canary (1-5% de tráfico).
 2. Analizar métricas/SLOs del canary vs baseline (análisis automatizado: Argo Rollouts + Prometheus, Flagger, Kayenta).
@@ -2353,8 +2747,10 @@ Fuentes: [Argo Rollouts](https://argoproj.github.io/argo-rollouts/), [Flagger](h
 
 ### 19.4 GitOps
 
-- **Principio:** el repositorio git es la única fuente de verdad del estado deseado; un operador (Argo CD/Flux) converge el cluster al estado declarado en git.
-- **Ventajas:** reversión instantánea (git revert), auditoría completa, consistencia multi-cluster, reconciliación automática de deriva.
+- **Principio:** el repositorio git es la única fuente de verdad del estado deseado; un operador (Argo CD/Flux) converge
+  el cluster al estado declarado en git.
+- **Ventajas:** reversión instantánea (git revert), auditoría completa, consistencia multi-cluster, reconciliación
+  automática de deriva.
 - **Aplicación:** infraestructura (Terraform via Atlantis), Kubernetes (Argo CD/Flux), y aplicaciones.
 - **Fuentes:** [Argo CD](https://argo-cd.readthedocs.io/), [Flux](https://fluxcd.io/), [GitOps — Weaveworks](https://www.weave.works/technologies/gitops/)
 
@@ -2370,7 +2766,8 @@ Fuentes: [Argo Rollouts](https://argoproj.github.io/argo-rollouts/), [Flagger](h
 2. **Deploy del código** que usa lo nuevo.
 3. **Contract:** eliminar lo antiguo en un release posterior (backfill de datos incluido).
 
-Fuente: [ParallelChange](https://martinfowler.com/bliki/ParallelChange.html), [Evolutionary Database Design](https://martinfowler.com/articles/evodb.html), [Zero-downtime schema migrations](https://bytebase.com/blog/)
+Fuente: [ParallelChange](https://martinfowler.com/bliki/ParallelChange.html), [Evolutionary Database
+Design](https://martinfowler.com/articles/evodb.html), [Zero-downtime schema migrations](https://bytebase.com/blog/)
 
 ---
 
@@ -2378,7 +2775,10 @@ Fuente: [ParallelChange](https://martinfowler.com/bliki/ParallelChange.html), [E
 
 ### 20.1 Qué es
 
-DevSecOps integra la seguridad en todo el ciclo de vida (plan → code → build → test → release → deploy → operate → monitor), compartiendo la responsabilidad de seguridad entre desarrollo, operaciones y seguridad. No es un stage más: es una **capa transversal** a todos los stages. Fuente: [OWASP DevSecOps Guideline](https://owasp.org/www-project-devsecops-guideline/)
+DevSecOps integra la seguridad en todo el ciclo de vida (plan → code → build → test → release → deploy → operate →
+monitor), compartiendo la responsabilidad de seguridad entre desarrollo, operaciones y seguridad. No es un stage más: es
+una **capa transversal** a todos los stages. Fuente: [OWASP DevSecOps
+Guideline](https://owasp.org/www-project-devsecops-guideline/)
 
 ### 20.2 Mapa de controles por stage
 
@@ -2400,7 +2800,8 @@ DevSecOps integra la seguridad en todo el ciclo de vida (plan → code → build
 1. **Nivel 1 — Reactivo:** escaneos manuales, seguridad solo en auditorías.
 2. **Nivel 2 — Automatizado:** SAST/SCA en CI, gates básicos, secretos protegidos.
 3. **Nivel 3 — Integrado:** DAST, IaC scanning, container scanning, firmas y SBOM, políticas (policy as code).
-4. **Nivel 4 — Proactivo/continuo:** escaneos en cada commit, threat modeling en el diseño, chaos + seguridad (red teaming), monitoreo de seguridad en runtime (RASP, IAST).
+4. **Nivel 4 — Proactivo/continuo:** escaneos en cada commit, threat modeling en el diseño, chaos + seguridad (red
+   teaming), monitoreo de seguridad en runtime (RASP, IAST).
 
 ### 20.4 Métricas DevSecOps
 
@@ -2412,12 +2813,12 @@ DevSecOps integra la seguridad en todo el ciclo de vida (plan → code → build
 
 ### 20.5 Fuentes
 
-- https://owasp.org/www-project-devsecops-guideline/
-- https://owasp.org/Top10/
-- https://slsa.dev/
-- https://docs.sigstore.dev/
-- https://www.openpolicyagent.org/docs/latest/cicd/
-- https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions
+- <https://owasp.org/www-project-devsecops-guideline/>
+- <https://owasp.org/Top10/>
+- <https://slsa.dev/>
+- <https://docs.sigstore.dev/>
+- <https://www.openpolicyagent.org/docs/latest/cicd/>
+- <https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions>
 
 ---
 
@@ -2461,120 +2862,144 @@ DevSecOps integra la seguridad en todo el ciclo de vida (plan → code → build
 
 ### Oficiales y de referencia (autoridad alta)
 
-1. https://cloud.google.com/blog/products/devops-sre/dora-2019-accelerate-state-of-devops-report — DORA 2019, métricas de alto desempeño
-2. https://dora.dev/ — Portal oficial DORA (research, capabilities, métricas)
-3. https://www.conventionalcommits.org/ — Especificación Conventional Commits
-4. https://semver.org/ — Versionado semántico
-5. https://martinfowler.com/bliki/TestPyramid.html — Pirámide de testing
-6. https://martinfowler.com/articles/practical-test-pyramid.html — Pirámide de testing práctica
-7. https://martinfowler.com/bliki/ContractTest.html — Pruebas de contrato
-8. https://martinfowler.com/articles/consumerDrivenContracts.html — Contratos consumer-driven
-9. https://martinfowler.com/articles/feature-toggles.html — Feature toggles
-10. https://martinfowler.com/bliki/CanaryRelease.html — Canary release
-11. https://martinfowler.com/bliki/ParallelChange.html — Expand/contract
-12. https://martinfowler.com/articles/evodb.html — Evolución de BD
-13. https://trunkbaseddevelopment.com/ — Trunk-based development
-14. https://owasp.org/www-project-devsecops-guideline/ — OWASP DevSecOps Guideline
-15. https://owasp.org/Top10/ — OWASP Top 10
-16. https://slsa.dev/ — SLSA framework
-17. https://slsa.dev/spec/v1.2 — SLSA spec v1.2
-18. https://docs.sigstore.dev/ — Sigstore (firma de artifacts)
-19. https://github.com/slsa-framework/slsa-github-generator — SLSA GitHub generator
-20. https://www.openpolicyagent.org/docs/latest/cicd/ — OPA en CI/CD
-21. https://www.conftest.dev/ — Conftest (policy testing)
-22. https://docs.github.com/en/actions — GitHub Actions docs
-23. https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions — Hardening de GitHub Actions
-24. https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions — OIDC en Actions
-25. https://docs.github.com/en/actions/security-guides/sarif-support-for-code-scanning — SARIF
-26. https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review — Dependency review
-27. https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows — Caché de dependencias
-28. https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages — Publicación de paquetes Node
-29. https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches — Protected branches
-30. https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-merge-queue/about-merge-queues — Merge queues
-31. https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification — Firma de commits
-32. https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history — Deployment history
-33. https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/welcome.html — Blue/green (AWS whitepaper)
-34. https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html — ECS blue/green
-35. https://kubernetes.io/docs/concepts/workloads/controllers/deployment/ — K8s Deployments
-36. https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ — K8s probes
-37. https://argoproj.github.io/argo-rollouts/ — Argo Rollouts (canary/blue-green)
-38. https://flagger.app/ — Flagger (progressive delivery)
-39. https://argo-cd.readthedocs.io/ — Argo CD (GitOps)
-40. https://fluxcd.io/ — Flux (GitOps)
-41. https://sre.google/sre-book/service-level-objectives/ — SLOs (Google SRE)
-42. https://sre.google/sre-book/monitoring-distributed-systems/ — Monitoreo (Google SRE)
-43. https://sre.google/sre-book/postmortem-culture/ — Postmortems (Google SRE)
-44. https://opentelemetry.io/ — OpenTelemetry
-45. https://pact.io/ — Pact (contract testing)
-46. https://docs.pact.io/ — Pact docs
-47. https://www.testcontainers.com/ — Testcontainers
-48. https://stryker-mutator.io/ — Stryker (mutation testing)
-49. https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-mutation-testing — Mutation testing (Microsoft)
-50. https://principlesofchaos.org/ — Chaos engineering principles
+1. <https://cloud.google.com/blog/products/devops-sre/dora-2019-accelerate-state-of-devops-report> — DORA 2019, métricas
+   de alto desempeño
+2. <https://dora.dev/> — Portal oficial DORA (research, capabilities, métricas)
+3. <https://www.conventionalcommits.org/> — Especificación Conventional Commits
+4. <https://semver.org/> — Versionado semántico
+5. <https://martinfowler.com/bliki/TestPyramid.html> — Pirámide de testing
+6. <https://martinfowler.com/articles/practical-test-pyramid.html> — Pirámide de testing práctica
+7. <https://martinfowler.com/bliki/ContractTest.html> — Pruebas de contrato
+8. <https://martinfowler.com/articles/consumerDrivenContracts.html> — Contratos consumer-driven
+9. <https://martinfowler.com/articles/feature-toggles.html> — Feature toggles
+10. <https://martinfowler.com/bliki/CanaryRelease.html> — Canary release
+11. <https://martinfowler.com/bliki/ParallelChange.html> — Expand/contract
+12. <https://martinfowler.com/articles/evodb.html> — Evolución de BD
+13. <https://trunkbaseddevelopment.com/> — Trunk-based development
+14. <https://owasp.org/www-project-devsecops-guideline/> — OWASP DevSecOps Guideline
+15. <https://owasp.org/Top10/> — OWASP Top 10
+16. <https://slsa.dev/> — SLSA framework
+17. <https://slsa.dev/spec/v1.2> — SLSA spec v1.2
+18. <https://docs.sigstore.dev/> — Sigstore (firma de artifacts)
+19. <https://github.com/slsa-framework/slsa-github-generator> — SLSA GitHub generator
+20. <https://www.openpolicyagent.org/docs/latest/cicd/> — OPA en CI/CD
+21. <https://www.conftest.dev/> — Conftest (policy testing)
+22. <https://docs.github.com/en/actions> — GitHub Actions docs
+23. <https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions> — Hardening de GitHub Actions
+24. <https://docs.github.com/en/actions/security-guides/using-openid-connect-with-github-actions> — OIDC en Actions
+25. <https://docs.github.com/en/actions/security-guides/sarif-support-for-code-scanning> — SARIF
+26. <https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review>
+    — Dependency review
+27. <https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows> — Caché de dependencias
+28. <https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages> — Publicación de paquetes Node
+29. <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches>
+    — Protected branches
+30. <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-merge-queue/about-merge-queues>
+    — Merge queues
+31. <https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification>
+    — Firma de commits
+32. <https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/viewing-deployment-history>
+    — Deployment history
+33. <https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/welcome.html> — Blue/green (AWS whitepaper)
+34. <https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-bluegreen.html> — ECS blue/green
+35. <https://kubernetes.io/docs/concepts/workloads/controllers/deployment/> — K8s Deployments
+36. <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/> — K8s probes
+37. <https://argoproj.github.io/argo-rollouts/> — Argo Rollouts (canary/blue-green)
+38. <https://flagger.app/> — Flagger (progressive delivery)
+39. <https://argo-cd.readthedocs.io/> — Argo CD (GitOps)
+40. <https://fluxcd.io/> — Flux (GitOps)
+41. <https://sre.google/sre-book/service-level-objectives/> — SLOs (Google SRE)
+42. <https://sre.google/sre-book/monitoring-distributed-systems/> — Monitoreo (Google SRE)
+43. <https://sre.google/sre-book/postmortem-culture/> — Postmortems (Google SRE)
+44. <https://opentelemetry.io/> — OpenTelemetry
+45. <https://pact.io/> — Pact (contract testing)
+46. <https://docs.pact.io/> — Pact docs
+47. <https://www.testcontainers.com/> — Testcontainers
+48. <https://stryker-mutator.io/> — Stryker (mutation testing)
+49. <https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-mutation-testing> — Mutation testing (Microsoft)
+50. <https://principlesofchaos.org/> — Chaos engineering principles
 
 ### Herramientas y blogs técnicos
 
-51. https://semgrep.dev/ — Semgrep (SAST)
-52. https://codeql.github.com/ — CodeQL (SAST)
-53. https://gitleaks.io/ — Gitleaks (secret scanning)
-54. https://www.checkov.io/ — Checkov (IaC scanning)
-55. https://github.com/aquasecurity/tfsec — tfsec (IaC scanning, archivado → Trivy)
-56. https://semantic-release.gitbook.io/ — semantic-release
-57. https://k6.io/ — k6 (load testing)
-58. https://grafana.com/docs/grafana-cloud/synthetic-monitoring/ — Grafana Synthetic Monitoring
-59. https://vercel.com/ — Vercel (previews/deploy)
-60. https://www.qovery.com/ — Qovery (ephemeral environments)
-61. https://www.flywaydb.org/ — Flyway (migraciones)
-62. https://www.liquibase.org/ — Liquibase (migraciones)
-63. https://bytebase.com/blog/ — Migraciones zero-downtime (Bytebase blog)
-64. https://openfeature.dev/ — OpenFeature (estándar feature flags)
-65. https://launchdarkly.com/ — LaunchDarkly (feature flags)
-66. https://netflixtechblog.com/implementing-canary-releases-of-netflix-deployment-api-with-aws-asm-3100a3b9df1 — Canary en Netflix (Kayenta)
-67. https://oneuptime.com/ — OneUptime (SLO/monitoring)
-68. https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow — GitFlow (Atlassian)
-69. https://docs.github.com/en/get-started/using-github/github-flow — GitHub Flow
-70. https://www.weave.works/technologies/gitops/ — GitOps (Weaveworks)
-71. https://tekton.dev/ — Tekton (CI/CD nativo k8s)
-72. https://www.jenkins.io/doc/book/pipeline/ — Jenkins Pipeline
-73. https://circleci.com/docs/ — CircleCI
-74. https://learn.microsoft.com/en-us/azure/devops/pipelines/ — Azure Pipelines
-75. https://github.com/rhysd/actionlint — actionlint (lint de workflows)
-76. https://eslint.org/ — ESLint
-77. https://prettier.io/ — Prettier
-78. https://www.sonarsource.com/products/sonarqube/ — SonarQube
-79. https://www.typescriptlang.org/tsconfig — TypeScript tsconfig
-80. https://vitest.dev/guide/coverage — Vitest coverage
-81. https://knip.dev/ — Knip (dead code)
-82. https://cucumber.io/ — Cucumber (BDD)
-83. https://github.com/anchore/syft — Syft (SBOM)
-84. https://cyclonedx.org/ — CycloneDX (SBOM)
-85. https://www.infracost.io/ — Infracost (costos IaC)
-86. https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html — ECR lifecycle policies
-87. https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html — AWS Prescriptive Guidance: CI/CD litmus (unit tests antes de build)
-88. https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/ — AWS Well-Architected DevOps Guidance (QA post-deploy)
-89. https://docs.gitlab.com/ee/user/application_security/sast/ — GitLab SAST (análisis sobre source code)
-90. https://docs.gitlab.com/ee/user/application_security/dast/ — GitLab DAST (necesita app corriendo)
-91. https://docs.gitlab.com/ee/ci/pipelines/ — GitLab CI/CD Pipelines (orden de stages)
-92. https://dora.dev/capabilities/continuous-integration/ — DORA: Continuous Integration (tests + build en paralelo)
-93. https://dora.dev/capabilities/continuous-delivery/ — DORA: Continuous Delivery (continuous testing)
-94. https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates — SonarQube Quality Gates (bloqueo de merge)
-95. https://docs.snyk.io/implementation-guides/team-implementation-guide/phase-5-rolling-out-the-prevention-stage/add-and-configure-snyk-to-your-ci-cd-pipeline — Snyk CI/CD (gatekeeper)
+1. <https://semgrep.dev/> — Semgrep (SAST)
+2. <https://codeql.github.com/> — CodeQL (SAST)
+3. <https://gitleaks.io/> — Gitleaks (secret scanning)
+4. <https://www.checkov.io/> — Checkov (IaC scanning)
+5. <https://github.com/aquasecurity/tfsec> — tfsec (IaC scanning, archivado → Trivy)
+6. <https://semantic-release.gitbook.io/> — semantic-release
+7. <https://k6.io/> — k6 (load testing)
+8. <https://grafana.com/docs/grafana-cloud/synthetic-monitoring/> — Grafana Synthetic Monitoring
+9. <https://vercel.com/> — Vercel (previews/deploy)
+10. <https://www.qovery.com/> — Qovery (ephemeral environments)
+11. <https://www.flywaydb.org/> — Flyway (migraciones)
+12. <https://www.liquibase.org/> — Liquibase (migraciones)
+13. <https://bytebase.com/blog/> — Migraciones zero-downtime (Bytebase blog)
+14. <https://openfeature.dev/> — OpenFeature (estándar feature flags)
+15. <https://launchdarkly.com/> — LaunchDarkly (feature flags)
+16. <https://netflixtechblog.com/implementing-canary-releases-of-netflix-deployment-api-with-aws-asm-3100a3b9df1> —
+    Canary en Netflix (Kayenta)
+17. <https://oneuptime.com/> — OneUptime (SLO/monitoring)
+18. <https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow> — GitFlow (Atlassian)
+19. <https://docs.github.com/en/get-started/using-github/github-flow> — GitHub Flow
+20. <https://www.weave.works/technologies/gitops/> — GitOps (Weaveworks)
+21. <https://tekton.dev/> — Tekton (CI/CD nativo k8s)
+22. <https://www.jenkins.io/doc/book/pipeline/> — Jenkins Pipeline
+23. <https://circleci.com/docs/> — CircleCI
+24. <https://learn.microsoft.com/en-us/azure/devops/pipelines/> — Azure Pipelines
+25. <https://github.com/rhysd/actionlint> — actionlint (lint de workflows)
+26. <https://eslint.org/> — ESLint
+27. <https://prettier.io/> — Prettier
+28. <https://www.sonarsource.com/products/sonarqube/> — SonarQube
+29. <https://www.typescriptlang.org/tsconfig> — TypeScript tsconfig
+30. <https://vitest.dev/guide/coverage> — Vitest coverage
+31. <https://knip.dev/> — Knip (dead code)
+32. <https://cucumber.io/> — Cucumber (BDD)
+33. <https://github.com/anchore/syft> — Syft (SBOM)
+34. <https://cyclonedx.org/> — CycloneDX (SBOM)
+35. <https://www.infracost.io/> — Infracost (costos IaC)
+36. <https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html> — ECR lifecycle policies
+37. <https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html> — AWS
+    Prescriptive Guidance: CI/CD litmus (unit tests antes de build)
+38. <https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/> — AWS Well-Architected DevOps Guidance (QA post-deploy)
+39. <https://docs.gitlab.com/ee/user/application_security/sast/> — GitLab SAST (análisis sobre source code)
+40. <https://docs.gitlab.com/ee/user/application_security/dast/> — GitLab DAST (necesita app corriendo)
+41. <https://docs.gitlab.com/ee/ci/pipelines/> — GitLab CI/CD Pipelines (orden de stages)
+42. <https://dora.dev/capabilities/continuous-integration/> — DORA: Continuous Integration (tests + build en paralelo)
+43. <https://dora.dev/capabilities/continuous-delivery/> — DORA: Continuous Delivery (continuous testing)
+44. <https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates> — SonarQube
+    Quality Gates (bloqueo de merge)
+45. <https://docs.snyk.io/implementation-guides/team-implementation-guide/phase-5-rolling-out-the-prevention-stage/add-and-configure-snyk-to-your-ci-cd-pipeline>
+    — Snyk CI/CD (gatekeeper)
 
-> **Nota final sobre contexto project-one:** las herramientas actuales del monorepo (Vitest, Testing Library, Playwright, Prisma, Husky, Conventional Commits, GitHub Actions) cubren los stages 1, 2, 3, 5, 7 y parte del 8. Las brechas más relevantes para avanzar hacia un pipeline "empresarial" completo son: SAST/DAST y SCA automatizados en el gate de PR (Stage 4), firma + SBOM de artifacts (Stage 6), canary/blue-green con análisis automático (Stage 12), SLOs + alertas por error budget (Stage 13) y policy as code (Stage 11). **Ver sección 23 para el orden correcto de stages respaldado por 16 fuentes autoritativas.**
+> **Nota final sobre contexto project-one:** las herramientas actuales del monorepo (Vitest, Testing Library,
+> Playwright, Prisma, Husky, Conventional Commits, GitHub Actions) cubren los stages 1, 2, 3, 5, 7 y parte del 8. Las
+> brechas más relevantes para avanzar hacia un pipeline "empresarial" completo son: SAST/DAST y SCA automatizados en el
+> gate de PR (Stage 4), firma + SBOM de artifacts (Stage 6), canary/blue-green con análisis automático (Stage 12), SLOs
+>
+> - alertas por error budget (Stage 13) y policy as code (Stage 11). **Ver sección 23 para el orden correcto de stages
+>   respaldado por 16 fuentes autoritativas.**
 
 ---
 
 ## 23. Orden correcto de stages — Evidencia de fuentes autoritativas (apéndice)
 
-> **Nota:** Esta sección complementa los 14 stages descritos en las secciones 3-16 con hallazgos de investigación que establecen el orden **óptimo** de ejecución. Las 14 secciones anteriores describen cada stage en profundidad; esta sección define el **orden secuencial correcto** y por qué ciertos stages deben ejecutarse ANTES o EN PARALELO de otros.
+> **Nota:** Esta sección complementa los 14 stages descritos en las secciones 3-16 con hallazgos de investigación que
+> establecen el orden **óptimo** de ejecución. Las 14 secciones anteriores describen cada stage en profundidad; esta
+> sección define el **orden secuencial correcto** y por qué ciertos stages deben ejecutarse ANTES o EN PARALELO de
+> otros.
 
 ### 23.1 El problema: Build antes de Validate
 
-El documento principal (secciones 3-16) presenta los stages en un orden que coloca **Build (Stage 2) antes de Code Quality (Stage 3), Security (Stage 4) y Testing (Stage 5)**. Si bien cada stage está correctamente descrito individualmente, el **orden de ejecución** propuesto tiene un problema técnico fundamental:
+El documento principal (secciones 3-16) presenta los stages en un orden que coloca **Build (Stage 2) antes de Code
+Quality (Stage 3), Security (Stage 4) y Testing (Stage 5)**. Si bien cada stage está correctamente descrito
+individualmente, el **orden de ejecución** propuesto tiene un problema técnico fundamental:
 
-> **Unit tests, SAST, SCA, linting y secret scanning NO requieren un artifact compilado como input.** Operan directamente sobre código fuente, lockfiles y manifiestos de dependencias. Ejecutarlos DESPUÉS del build es innecesario y añade latencia al pipeline.
+> **Unit tests, SAST, SCA, linting y secret scanning NO requieren un artifact compilado como input.** Operan
+> directamente sobre código fuente, lockfiles y manifiestos de dependencias. Ejecutarlos DESPUÉS del build es
+> innecesario y añade latencia al pipeline.
 
-Las fuentes autoritativas de la industria respaldan consistentemente que las validaciones sobre código fuente deben ejecutarse **antes o en paralelo** del build, no después.
+Las fuentes autoritativas de la industria respaldan consistentemente que las validaciones sobre código fuente deben
+ejecutarse **antes o en paralelo** del build, no después.
 
 ### 23.2 Evidencia de fuentes Tier 1 (obligatorias)
 
@@ -2586,23 +3011,29 @@ AWS documenta el pipeline de CD con un orden **explícito** donde los unit tests
 
 Fuente: [AWS Prescriptive Guidance — Understanding CI/CD Litmus Tests](https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html)
 
-**Implicación para project-one:** Vitest (unit tests) debe ejecutarse ANTES de `npm run build`. Los integration tests van después del build porque necesitan el artifact compilado.
+**Implicación para project-one:** Vitest (unit tests) debe ejecutarse ANTES de `npm run build`. Los integration tests
+van después del build porque necesitan el artifact compilado.
 
 #### GitLab — SAST corre sobre código fuente, no sobre artifacts
 
 GitLab ejecuta SAST en el stage `test`, **sobre código fuente directamente**, sin requerir un artifact compilado:
 
-> _"Static application security testing (SAST) discovers vulnerabilities in your **source code** before they reach production. Integrated directly into your CI/CD pipeline, SAST identifies security issues during development when they're easiest and most cost-effective to fix."_
+> _"Static application security testing (SAST) discovers vulnerabilities in your **source code** before they reach
+> production. Integrated directly into your CI/CD pipeline, SAST identifies security issues during development when
+> they're easiest and most cost-effective to fix."_
 
-Los jobs de SAST aparecen explícitamente _"under the `test` stage"_ en el `.gitlab-ci.yml` de ejemplo, junto con los unit tests.
+Los jobs de SAST aparecen explícitamente _"under the `test` stage"_ en el `.gitlab-ci.yml` de ejemplo, junto con los
+unit tests.
 
 Fuente: [GitLab SAST Documentation](https://docs.gitlab.com/ee/user/application_security/sast/)
 
 #### GitLab CI/CD — Lint y compile como stages separados
 
-GitLab documenta que un pipeline puede tener stages donde _"an early stage could have jobs that lint and compile code"_ — linting es un job temprano, separado del build:
+GitLab documenta que un pipeline puede tener stages donde _"an early stage could have jobs that lint and compile code"_
+— linting es un job temprano, separado del build:
 
-> _"A small pipeline could consist of three stages: A `build` stage, with a job called `compile`... A `test` stage... A `deploy` stage"_
+> _"A small pipeline could consist of three stages: A `build` stage, with a job called `compile`... A `test` stage... A
+> `deploy` stage"_
 
 Fuente: [GitLab CI/CD Pipelines](https://docs.gitlab.com/ee/ci/pipelines/)
 
@@ -2610,7 +3041,9 @@ Fuente: [GitLab CI/CD Pipelines](https://docs.gitlab.com/ee/ci/pipelines/)
 
 DAST (Dynamic Application Security Testing) **sí** requiere la aplicación desplegada y en ejecución:
 
-> _"Dynamic application security testing (DAST) runs automated penetration tests to find vulnerabilities in your web applications and APIs **as they are running**... DAST is completely language-neutral and **examines your application from the outside in**"_
+> _"Dynamic application security testing (DAST) runs automated penetration tests to find vulnerabilities in your web
+> applications and APIs **as they are running**... DAST is completely language-neutral and **examines your application
+> from the outside in**"_
 
 Fuente: [GitLab DAST Documentation](https://docs.gitlab.com/ee/user/application_security/dast/)
 
@@ -2618,33 +3051,41 @@ Fuente: [GitLab DAST Documentation](https://docs.gitlab.com/ee/user/application_
 
 #### DORA — Tests y build en paralelo desde cada commit
 
-DORA (DevOps Research and Assessment) establece que cada commit debe disparar **tanto el build como los tests** como actividades paralelas:
+DORA (DevOps Research and Assessment) establece que cada commit debe disparar **tanto el build como los tests** como
+actividades paralelas:
 
-> _"Each commit should trigger a **build** of the software. Each commit should trigger a series of **automated tests** that provide feedback in a few minutes."_
-
-> _"Continuous testing: **Testing throughout the software delivery lifecycle** rather than as a separate phase after dev complete."_
-
+> _"Each commit should trigger a **build** of the software. Each commit should trigger a series of **automated tests**
+> that provide feedback in a few minutes."_
+>
+> _"Continuous testing: **Testing throughout the software delivery lifecycle** rather than as a separate phase after dev
+> complete."_
+>
 > _"testing security features **as a part of the automated test suite**"_
 
 Fuente: [DORA — Continuous Integration](https://dora.dev/capabilities/continuous-integration/) y [DORA — Continuous Delivery](https://dora.dev/capabilities/continuous-delivery/)
 
-**Implicación:** Tests y security scanning son actividades del mismo nivel que el build — no dependen de él. Se ejecutan en paralelo o antes.
+**Implicación:** Tests y security scanning son actividades del mismo nivel que el build — no dependen de él. Se ejecutan
+en paralelo o antes.
 
 #### SLSA — Unit tests como builds de nivel cero
 
-El framework SLSA (Supply-chain Levels for Software Artifacts) clasifica los unit tests como builds de nivel más bajo, **previos a cualquier pipeline de release**:
+El framework SLSA (Supply-chain Levels for Software Artifacts) clasifica los unit tests como builds de nivel más bajo,
+**previos a cualquier pipeline de release**:
 
-> _"No requirements — L0 represents the lack of SLSA. Intended for **Development or test builds** of software that are built and run on the same machine, such as **unit tests**."_
+> _"No requirements — L0 represents the lack of SLSA. Intended for **Development or test builds** of software that are
+> built and run on the same machine, such as **unit tests**."_
 
 Fuente: [SLSA Specification v1.2 — Levels](https://slsa.dev/spec/v1.2/levels)
 
 #### OWASP — Detección temprana como objetivo
 
-OWASP DevSecOps Guideline establece el orden de detección de seguridad como parte del pipeline, con el objetivo explícito de shift-left:
+OWASP DevSecOps Guideline establece el orden de detección de seguridad como parte del pipeline, con el objetivo
+explícito de shift-left:
 
 > _"The Ideal goal is '**detect security issues** (by design or application vulnerability) **as fast as possible**'"_
 
-El orden de herramientas que proponen es: _"Scan git repositories (credential leakage) → SAST → SCA → IAST → DAST → IaC Scanning → Infrastructure scanning → Compliance check"_
+El orden de herramientas que proponen es: _"Scan git repositories (credential leakage) → SAST → SCA → IAST → DAST → IaC
+Scanning → Infrastructure scanning → Compliance check"_
 
 Fuente: [OWASP DevSecOps Guideline](https://owasp.org/www-project-devsecops-guideline/)
 
@@ -2654,8 +3095,9 @@ Fuente: [OWASP DevSecOps Guideline](https://owasp.org/www-project-devsecops-guid
 
 SonarQube permite que los quality gates **bloqueen el merge del PR** sin necesidad de un artifact compilado:
 
-> _"The quality gate status can be reported to your CI pipeline. It can be used to **fail your CI pipeline** if the quality gate fails"_
-
+> _"The quality gate status can be reported to your CI pipeline. It can be used to **fail your CI pipeline** if the
+> quality gate fails"_
+>
 > _"It can be used to **block the merge of the pull request**"_
 
 Fuente: [SonarQube — Managing Quality Gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates)
@@ -2664,7 +3106,8 @@ Fuente: [SonarQube — Managing Quality Gates](https://docs.sonarsource.com/sona
 
 Snyk actúa como gatekeeper **en el pipeline de build**, fallando si detecta vulnerabilidades:
 
-> _"Using Snyk as a **gatekeeper in your build pipeline** prevents the introduction of new vulnerabilities, based on the 'fail' criteria you set"_
+> _"Using Snyk as a **gatekeeper in your build pipeline** prevents the introduction of new vulnerabilities, based on the
+> 'fail' criteria you set"_
 
 Fuente: [Snyk — CI/CD Pipeline Integration](https://docs.snyk.io/implementation-guides/team-implementation-guide/phase-5-rolling-out-the-prevention-stage/add-and-configure-snyk-to-your-ci-cd-pipeline)
 
@@ -2672,9 +3115,12 @@ Fuente: [Snyk — CI/CD Pipeline Integration](https://docs.snyk.io/implementatio
 
 AWS establece que los tests de QA (incluyendo seguridad) deben ejecutarse **después de cada deployment** a entornos no productivos:
 
-> _"Incorporate QA stages into your delivery pipeline to automatically conduct required **functional, non-functional, security, and data tests after deployments occur**. Deployments to environments is the ideal enforcement point for quality assurance"_
-
-> _"Each non-production deployment serves as a gate, only allowing changes to progress to the next stage after they pass all validations"_
+> _"Incorporate QA stages into your delivery pipeline to automatically conduct required **functional, non-functional,
+> security, and data tests after deployments occur**. Deployments to environments is the ideal enforcement point for
+> quality assurance"_
+>
+> _"Each non-production deployment serves as a gate, only allowing changes to progress to the next stage after they pass
+> all validations"_
 
 Fuente: [AWS Well-Architected — DevOps Guidance](https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/)
 
@@ -2682,19 +3128,21 @@ Fuente: [AWS Well-Architected — DevOps Guidance](https://docs.aws.amazon.com/w
 
 #### Martin Fowler — Pirámide de testing y timing
 
-Martin Fowler establece que los tests de alto nivel (E2E) son la **segunda línea de defensa**, no la primera, y deben ejecutarse al final del pipeline:
+Martin Fowler establece que los tests de alto nivel (E2E) son la **segunda línea de defensa**, no la primera, y deben
+ejecutarse al final del pipeline:
 
 > _"High-level tests are there as **a second line of test defense**"_
-
+>
 > _"End-to-end tests by their very nature are **slower, more brittle, and more expensive to write**"_
-
+>
 > _"Teams should split out **longer-running tests** into a separate build using the **deployment pipeline pattern**"_
 
 Fuente: [Martin Fowler — Test Pyramid](https://martinfowler.com/bliki/TestPyramid.html) y [Martin Fowler — Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html)
 
 #### Plataformas CI — Patrón universal
 
-Las plataformas de CI/CD documentan consistentemente el patrón Build → Test → Deploy como mínimo, con tests que van después del build solo cuando lo requieren:
+Las plataformas de CI/CD documentan consistentemente el patrón Build → Test → Deploy como mínimo, con tests que van
+después del build solo cuando lo requieren:
 
 | Plataforma       | Patrón documentado                                                                                             | Fuente                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -2703,18 +3151,36 @@ Las plataformas de CI/CD documentan consistentemente el patrón Build → Test �
 | **CircleCI**     | `build → test → hold (approval) → deploy → cleanup`                                                            | [CircleCI Workflows](https://circleci.com/docs/guides/orchestrate/workflows/)                  |
 | **GitLab**       | `build → test → canary → production`                                                                           | [GitLab Pipelines](https://docs.gitlab.com/ee/ci/pipelines/)                                   |
 
-**Nota:** Estas plataformas colocan "Test" después de "Build" por convención de UI/nomenclatura, pero los **unit tests y SAST/SCA pueden ejecutarse como jobs paralelos ANTES del build** cuando se configuran explícitamente como jobs independientes (no dependientes del job de build).
+**Nota:** Estas plataformas colocan "Test" después de "Build" por convención de UI/nomenclatura, pero los **unit tests y
+SAST/SCA pueden ejecutarse como jobs paralelos ANTES del build** cuando se configuran explícitamente como jobs
+independientes (no dependientes del job de build).
 
 ### 23.3 Pipeline reorganizado — Orden óptimo con evidencia y discriminación por categoría
 
-Basado en la investigación anterior, el orden óptimo de stages es. **Cada fase discrimina entre categorías: Testing, Security y Quality.** El diagrama incorpora las estrategias **Shift-left**, **Fail-fast**, **Fail-first**, **Progressive validation** y **Defense in depth**.
+Basado en la investigación anterior, el orden óptimo de stages es. **Cada fase discrimina entre categorías: Testing,
+Security y Quality.** El diagrama incorpora las estrategias **Shift-left**, **Fail-fast**, **Fail-first**, **Progressive
+validation** y **Defense in depth**.
 
-Además de los gates puntuales de GOVERNANCE que aparecen dentro de cada stage (Stage 1/2, 5, 7, 9, 10 y 11), el diagrama representa una **capa transversal continua de GOVERNANCE TRANSVERSAL** (Momento=CONTINUOUS) que recorre todo el pipeline desde el commit hasta el audit y no se limita a un momento concreto. Sus 10 dimensiones se detallan en la matriz §23.3.2 (filas `CONTINUOUS`) y se muestran como banda continua al cierre del diagrama. Ver también §13.10 (governance a lo largo de todo el ciclo de vida).
+Además de los gates puntuales de GOVERNANCE que aparecen dentro de cada stage (Stage 1/2, 5, 7, 9, 10 y 11), el diagrama
+representa una **capa transversal continua de GOVERNANCE TRANSVERSAL** (Momento=CONTINUOUS) que recorre todo el pipeline
+desde el commit hasta el audit y no se limita a un momento concreto. Sus 10 dimensiones se detallan en la matriz §23.3.2
+(filas `CONTINUOUS`) y se muestran como banda continua al cierre del diagrama. Ver también §13.10 (governance a lo largo
+de todo el ciclo de vida).
 
-**CODE REVIEW (Paso 3 del Governance Lifecycle — PR-time):** el diagrama sitúa el _code review_ como un paso explícito e independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (paso 2, checks automáticos de CI) y la `BRANCH PROTECTION` (paso 5, el ruleset que lee los resultados). Tiene **dos funciones con gates distintos**:
+**CODE REVIEW (Paso 3 del Governance Lifecycle — PR-time):** el diagrama sitúa el _code review_ como un paso explícito e
+independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (paso 2, checks automáticos de CI) y la
+`BRANCH PROTECTION` (paso 5, el ruleset que lee los resultados). Tiene **dos funciones con gates distintos**:
 
-- **Función revisor humano (gate BLOQUEANTE):** revisión de calidad y diseño del diff por personas. El resultado es la **aprobación** (`approving review`) que el ruleset exige (`required_approving_review_count`, `require_code_owner_review`). Es un **gate de merge obligatorio, no-bypassable** (`current_user_can_bypass: never`): si no hay approval humano de un reviewer autorizado (no el autor), el botón "Merge" permanece bloqueado. Ver §23.3.1 pasos 3 y 5, y `docs/quality/code-review-checklist.md` (project-one).
-- **Función revisor automático (gate INFORMATIVO, no bloqueante):** asistentes de IA / PR review automation (opencode, CodeRabbit, SonarQube PR checks) que comentan sugerencias directamente en el PR. **NO aprueban** (solo comentan), no cuentan hacia el `required_approving_review_count`, y **no bloquean ni sustituyen** la aprobación humana. Es una capa de feedback temprano (shifting-left), no un gate de merge. Implementación de referencia en el change `ci-opencode-code-review` (project-one).
+- **Función revisor humano (gate BLOQUEANTE):** revisión de calidad y diseño del diff por personas. El resultado es la
+  **aprobación** (`approving review`) que el ruleset exige (`required_approving_review_count`,
+  `require_code_owner_review`). Es un **gate de merge obligatorio, no-bypassable** (`current_user_can_bypass: never`):
+  si no hay approval humano de un reviewer autorizado (no el autor), el botón "Merge" permanece bloqueado. Ver §23.3.1
+  pasos 3 y 5, y `docs/quality/code-review-checklist.md` (project-one).
+- **Función revisor automático (gate INFORMATIVO, no bloqueante):** asistentes de IA / PR review automation (opencode,
+  CodeRabbit, SonarQube PR checks) que comentan sugerencias directamente en el PR. **NO aprueban** (solo comentan), no
+  cuentan hacia el `required_approving_review_count`, y **no bloquean ni sustituyen** la aprobación humana. Es una capa
+  de feedback temprano (shifting-left), no un gate de merge. Implementación de referencia en el change
+  `ci-opencode-code-review` (project-one).
 
 **Discriminación CI vs CD (según Octopus Deploy, Atlassian, DeployHQ):**
 
@@ -2725,11 +3191,17 @@ Además de los gates puntuales de GOVERNANCE que aparecen dentro de cada stage (
 | **CD (Entrega Continua)**     | 5–10     | CD        | Mueve artefacto validado hacia ambientes reales; Stage 9 es el gate que hace Delivery (no Deployment puro)                                             |
 | **Post-CD**                   | 11       | Operación | Observability + cleanup — retroalimenta al ciclo vía DORA metrics                                                                                      |
 
-> **Nota sobre Continuous Delivery vs Continuous Deployment:** Este pipeline es **Continuous Delivery** (no Continuous Deployment). Stage 9 tiene gate manual explícito (Environment Protection Rules, Security Review Board approval). El código siempre está en estado desplegable, pero un humano decide cuándo apretar el botón hacia Stage 10. Esto es correcto para un ERP financiero: el gate humano en Stage 9 es compliance (SoD), no una limitación.
+> **Nota sobre Continuous Delivery vs Continuous Deployment:** Este pipeline es **Continuous Delivery** (no Continuous
+> Deployment). Stage 9 tiene gate manual explícito (Environment Protection Rules, Security Review Board approval). El
+> código siempre está en estado desplegable, pero un humano decide cuándo apretar el botón hacia Stage 10. Esto es
+> correcto para un ERP financiero: el gate humano en Stage 9 es compliance (SoD), no una limitación.
+>
+> **Zona gris — Stage 4:** Integration Tests y Contract Tests corren contra el artefacto pero sin infraestructura
+> externa desplegada → todavía CI. E2E ephemeral deploy dentro de ese stage técnicamente ya despliega algo (aunque sea
+> efímero) → empieza a mezclarse con CD según definición estricta. En la práctica, la mayoría de equipos lo tratan como
+> "CI extendido" mientras no toque staging/producción real.
 
-> **Zona gris — Stage 4:** Integration Tests y Contract Tests corren contra el artefacto pero sin infraestructura externa desplegada → todavía CI. E2E ephemeral deploy dentro de ese stage técnicamente ya despliega algo (aunque sea efímero) → empieza a mezclarse con CD según definición estricta. En la práctica, la mayoría de equipos lo tratan como "CI extendido" mientras no toque staging/producción real.
-
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────────────────────────┐
 │           PIPELINE CI/CD ENTERPRISE — TODAS LAS ACTIVIDADES POR STAGE                   │
 │           Testing / Security / Quality / Build / Deploy / Governance / Monitoring       │
@@ -2873,7 +3345,9 @@ Además de los gates puntuales de GOVERNANCE que aparecen dentro de cada stage (
 │  │  ├─ Import Boundaries (dependency-cruiser)                                     │  │
 │  │  ├─ Root Manifest Guard — manifest ⊆ directos ∪ allowlist (CI) [DD]            │  │
 │  │  ├─ PR Review Automation (DeepSource/CodeRabbit/SonarQube PR checks)           │  │
-│  │  └─ Docs/CHANGELOG Validation (markdownlint/vale) [SL]                         │  │
+│  │  ├─ Docs/CHANGELOG Validation (markdownlint/vale) [SL]                         │  │
+│  │  ├─ Spectral (OpenAPI lint) — [Stage 2, implementado]                          │  │
+│  │  └─ oasdiff (API breaking changes) — [Stage 2, implementado]                   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                      │
 │  Todos PARALELOS. Matrix params: fail-fast:false, max-parallel: 4,                   │
@@ -2889,35 +3363,60 @@ Además de los gates puntuales de GOVERNANCE que aparecen dentro de cada stage (
 │  │  BUILD                                                                         │  │
 │  │  ├─ Reproducible install (npm ci --ignore-scripts) — lockfile gate + no scripts │  │
 │  │  ├─ Fuente de dependencias: .npmrc + check URLs lockfile apuntan al registro   │  │
-│  │  ├─ Codegen artifacts (OpenAPI/GraphQL) versionados + gate de drift pre-build   │  │
-│  │  ├─ Compilation: backend tsc -b noEmitOnError; frontend vite build              │  │
+│  │  ├─ Codegen artifacts (OpenAPI) versionados + gate de drift pre-build              │  │
+│  │  ├─ Compilation: backend tsc -p tsconfig.build.json; frontend vite build            │  │
 │  │  ├─ Bundling + minification (solo frontend, dentro de vite build)              │  │
 │  │  ├─ Compression (gzip/brotli) fuera del build — nginx/CloudFront al servir     │  │
 │  │  ├─ Docker image build (buildx + BuildKit, multi-stage, base por digest)        │  │
 │  │  ├─ Multi-arch: solo linux/amd64 hasta existir destino ARM                     │  │
 │  │  ├─ Hermetic build pragmático (lockfile + base digest + versiones fijas)       │  │
 │  │  ├─ Build caching (BuildKit, cache-to solo desde main; no escribir desde forks) │  │
-│  │  └─ Metadatos de build: version.json (commit + fecha commit) + etiquetas OCI    │  │
+│  │  └─ Metadatos de build: version.json + etiquetas OCI (ver QUALITY build-time)  │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY (build-time)                                                         │  │
-│  │  ├─ Container Image Scan (Trivy CRITICAL+HIGH blocking, advisory full)         │  │
-│  │  ├─ SBOM Generation CycloneDX/SPDX (Syft/Trivy sbom) — EO 14028                │  │
+│  │  ├─ Container Image Scan (Trivy CRITICAL+HIGH corregibles blocking,            │  │
+│  │  │    advisory full) · revisar aparte will_not_fix / EOL (Trivy               │  │
+│  │  │    --ignore-unfixed = --ignore-status affected,will_not_fix,fix_deferred,   │  │
+│  │  │    end_of_life) · informe SARIF/JSON · evidencia en formato atestable      │  │
+│  │  │    · falla si la BD de vulnerabilidades no se descarga · excepciones en     │  │
+│  │  │    archivo versionado con fecha de expiración                               │  │
+│  │  ├─ SBOM Generation CycloneDX/SPDX (Syft/Trivy sbom) — EO 14028               │  │
+│  │  │    · validación contra los elementos mínimos (hashes, licencias,           │  │
+│  │  │    herramienta generadora, contexto de generación)                           │  │
 │  │  ├─ Base-image hardening (digest pin, distroless/alpine, no root UID 1001)     │  │
+│  │  │    · base de lista aprobada: pendiente (hoy solo trustedRegistries en      │  │
+│  │  │    hadolint + hash baseline de config-drift)                                │  │
 │  │  ├─ Secretos durante build: NO entran en el artifact (regla del stage)         │  │
-│  │  └─ Integridad de herramientas (PW.6.1): versiones exactas + hash              │  │
+│  │  │    · secret scan de las capas propias (Trivy omite las de la base)          │  │
+│  │  ├─ Integridad de herramientas (PW.6.1): versiones exactas + hash              │  │
+│  │  ├─ Registro del digest escaneado (se entrega al Stage 5) [implementado]       │  │
+│  │  └─ build-security-complete (agregador estricto, Stage 3) [📋 Pendiente/Futuro]│  │
+│  │     · (pendiente) evidencia en formato atestable · malware embebido · lista    │  │
+│  │     aprobada de bases/registros                                                 │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (build-time)                                                          │  │
-│  │  ├─ Bundle Size Analysis (size-limit) + Tree-shaking Verification             │  │
-│  │  ├─ Schema Contract Validation (Spectral / OpenAPI drift)                      │  │
-│  │  └─ Verificación de configuración aprobada (PW.6.2): tsconfig/Dockerfile drift │  │
+│  │  ├─ Bundle Size Budget (size-limit) — BLOQUEANTE · solo frontend               │  │
+│  │  ├─ Bundle Analysis (informe del analizador, importación parcial)              │  │
+│  │  │    — INFORMATIVO · solo frontend                                            │  │
+│  │  ├─ Source maps: generados y ocultos (sin sourceMappingURL); fuera             │  │
+│  │  │    de lo publicado. Subida a error tracker PENDIENTE (ZAP Low) —            │  │
+│  │  │    INFORMATIVO (higiene)                                                    │  │
+│  │  ├─ Artifact Content Validation (container-structure-test: archivos            │  │
+│  │  │    esperados y ausentes, metadatos; driver tar) — BLOQUEANTE                │  │
+│  │  ├─ Etiquetas OCI y version.json coherentes con el commit (revision, created,  │  │
+│  │  │    source, version) — aserción de diseño propio — BLOQUEANTE (PR:           │  │
+│  │  │    version.json; push/merge queue: + labels de la imagen publicada)         │  │
+│  │  └─ Image layer efficiency (dive, tar sin daemon) — BLOQUEANTE                 │  │
+│  │                                                                                │  │
+│  │  Stage 2: Spectral, Hadolint, tsconfig. oasdiff: implementado (breaking)       │  │
+│  │  No añadido por solape: Dockle (ya lo cubren Trivy y Hadolint)                 │  │
+│  │  Artifact Content Validation = job independiente (precedente build-security)   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SUPPLY CHAIN / GOVERNANCE (build-time)                                        │  │
 │  │  ├─ Entorno de build controlado: runners efímeros alojados por GitHub         │  │
-│  │  ├─ Objetivo SLSA declarado: L2 (hosted + firma procedencia), L3 fuera de     │  │
-│  │  │   alcance hasta reusable workflow + firma aislada                           │  │
 │  │  ├─ Entrega al Stage 4: mismo artefacto construido, sin reconstruir (pull por  │  │
 │  │  │   digest) — prohibir rebuild en deploy                                     │  │
 │  │  ├─ Actualización base/actions: Dependabot semanal (docker + github-actions)  │  │
@@ -3204,17 +3703,60 @@ Además de los gates puntuales de GOVERNANCE que aparecen dentro de cada stage (
  └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Root Manifest Guard — higiene del `package.json` raíz (QUALITY, blocking en PR):** la caja QUALITY (Grupo A — source code) del Stage 2 incluye el job `root-manifest-guard` de `ci.yml` (substage 2B quality, `name: "Quality: Root Manifest Guard"`; change `root-manifest-cleanup`, spec `openspec/specs/root-manifest-hygiene`). Razón de ser: el manifest raíz del monorepo quedó "aplanado" (~825 entradas en `dependencies`, 92% transitivas promovidas), causa de falsos positivos de typosquatting (`Package/Version X not on NPM` en GuardDog), riesgo de dependency confusion (workspaces privados declarados como dependencias públicas) y ruido en knip/dependency-review. El guard impide la re-aplanación: cuando el PR toca `package.json`/`package-lock.json` raíz, ejecuta `node scripts/check-root-manifest.mjs` (Node puro, sin red, segundos) y valida que `dependencies` del raíz ⊆ requisitos directos (unión de los manifests de los workspaces + `devDependencies` del raíz) ∪ allowlist versionada del script, con `reason` obligatoria por entrada (una allowlist sin `reason` hace fallar el guard).
+> **Límites y pruebas pendientes de la caja QUALITY (build-time):**
+>
+> - **container-structure-test (CST):** ✅ exit codes verificados empíricamente — exit 0 (pass) / exit 1 (fail). CST está
+>   en modo mantenimiento ("not an officially supported Google project"). `commandTests` NO soportan driver `tar` (solo
+>   file/metadata). El YAML de tests debe generarse en el pipeline con `${{ github.sha }}` (un YAML estático no puede
+>   llevar el commit). Driver `tar` funciona sin daemon Docker (verificado).
+> - **dive:** ✅ exit codes verificados empíricamente con dive **0.13.1** (2026-12-03) sobre tars en formato
+>   `docker save` sintéticos: exit 0 con la imagen sana (3/3 reglas PASS) y exit 1 con una imagen que escribe y borra
+>   3 MiB (reglas FAIL); un tar ilegible también sale 1 (fail-closed). `--source docker-archive` funciona **sin daemon
+>   Docker**. Dos trampas confirmadas: (1) sin el wrapper `rules:` en `.dive-ci` dive ignora los umbrales (falso verde);
+>   (2) `--ci` **+** `--json` escribe el informe y sale 0 **sin evaluar reglas** — por eso el job ejecuta dive dos veces
+>   (gate con `--ci`, informe con `--json`). dive se autodescribe como "beta quality" y el README no documenta el exit
+>   code. Gate BLOQUEANTE desde el día 1 vía `Build Quality Complete`, cuyo binding al ruleset sigue PENDIENTE.
+> - **Source maps:** ZAP clasifica como Risk: Low (CWE-200) → es higiene, no hallazgo crítico. El gate debe reflejar esa
+>   proporción (INFORMATIVO, no bloqueante). Sentry recomienda borrarlos tras subir (`sourcemaps.delete: true`).
+> - **Etiquetas OCI + version.json:** la OCI spec define las claves `created` (RFC 3339), `revision`, `source`,
+>   `version`, pero ninguna fuente prescribe la comprobación de coherencia — es aserción de diseño propio. Google SRE book
+>   respalda embeber revisión y fecha de build.
+> - **Dockle:** NO se añade (solape con Trivy §3 + Hadolint). Matiz: Trivy non-root requiere
+>   `--image-config-scanners misconfig` o `--compliance docker-cis-1.6.0` (deshabilitado por defecto). Hadolint DL3057
+>   (HEALTHCHECK missing) tiene severidad default `Ignore`. Hueco residual (HEALTHCHECK, `.git`/`.cache`) cubierto por CST
+> - opción `--compliance docker-cis-1.6.0`.
+> - **NIST SSDF:** no tiene tarea que pida inspeccionar la salida del build. PS.2.1 (poner a disposición información de
+>   verificación de integridad) y PS.3.1 (archivar cada release con su procedencia) son lo más cercano. El respaldo real
+>   es CIS Docker Benchmark §4 + NIST 800-190 + docs de las herramientas.
 
-Clasificación QUALITY por mecanismo, no por motivación: compara manifests contra manifests, sin consultar bases de amenazas ni el registro — misma lógica que mantiene `actionlint` bloqueante en 2B quality (desviación D4 del change `ci-security-substage-alignment`) y que movió `docs-validation` a 2B (D8). Es **blocking**: wireado a `prebuild-quality-complete.needs` (16 jobs); un PR que re-aplana el manifest queda bloqueado. Espejo local (convención del diagrama: cada check local DEBE tener espejo en CI): `npm run check:manifest` + advisory pre-commit en `.husky/pre-commit`. Los controles SECURITY contra las amenazas subyacentes (dependency confusion, typosquatting) son jobs distintos del bloque 2C: `dependency-review`, `lockfile-audit` y `typosquat-guarddog`.
+**Root Manifest Guard — higiene del `package.json` raíz (QUALITY, blocking en PR):** la caja QUALITY (Grupo A — source
+code) del Stage 2 incluye el job `root-manifest-guard` de `ci.yml` (substage 2B quality,
+`name: "Quality: Root Manifest Guard"`; change `root-manifest-cleanup`, spec `openspec/specs/root-manifest-hygiene`).
+Razón de ser: el manifest raíz del monorepo quedó "aplanado" (~825 entradas en `dependencies`, 92% transitivas
+promovidas), causa de falsos positivos de typosquatting (`Package/Version X not on NPM` en GuardDog), riesgo de
+dependency confusion (workspaces privados declarados como dependencias públicas) y ruido en knip/dependency-review. El
+guard impide la re-aplanación: cuando el PR toca `package.json`/`package-lock.json` raíz, ejecuta
+`node scripts/check-root-manifest.mjs` (Node puro, sin red, segundos) y valida que `dependencies` del raíz ⊆ requisitos
+directos (unión de los manifests de los workspaces + `devDependencies` del raíz) ∪ allowlist versionada del script, con
+`reason` obligatoria por entrada (una allowlist sin `reason` hace fallar el guard).
+
+Clasificación QUALITY por mecanismo, no por motivación: compara manifests contra manifests, sin consultar bases de
+amenazas ni el registro — misma lógica que mantiene `actionlint` bloqueante en 2B quality (desviación D4 del change
+`ci-security-substage-alignment`) y que movió `docs-validation` a 2B (D8). Es **blocking**: wireado a
+`prebuild-quality-complete.needs` (16 jobs); un PR que re-aplana el manifest queda bloqueado. Espejo local (convención
+del diagrama: cada check local DEBE tener espejo en CI): `npm run check:manifest` + advisory pre-commit en
+`.husky/pre-commit`. Los controles SECURITY contra las amenazas subyacentes (dependency confusion, typosquatting) son
+jobs distintos del bloque 2C: `dependency-review`, `lockfile-audit` y `typosquat-guarddog`.
 
 **GOVERNANCE TRANSVERSAL (CONTINUOUS) — capa continua que recorre todo el pipeline (commit → audit)**
 
-No es una caja aislada en un stage: es una capa transversal continua que se aplica en paralelo a Testing / Security / Quality durante los 7 momentos del ciclo de governance (commit → PR → merge → build/artifact → deploy → post-deploy → audit). Se distingue de los gates puntuales de GOVERNANCE mostrados dentro de Stage 1/2, 5, 7, 9, 10 y 11.
+No es una caja aislada en un stage: es una capa transversal continua que se aplica en paralelo a Testing / Security /
+Quality durante los 7 momentos del ciclo de governance (commit → PR → merge → build/artifact → deploy → post-deploy →
+audit). Se distingue de los gates puntuales de GOVERNANCE mostrados dentro de Stage 1/2, 5, 7, 9, 10 y 11.
 
 Representación de la capa continua:
 
-```
+```text
 ══════════════════════════════════════════════════════════════════════════════════════════════
  GOVERNANCE TRANSVERSAL (CONTINUOUS)
  commit ─▶ PR ─▶ merge ─▶ build/artifact ─▶ deploy ─▶ post-deploy ─▶ audit     (Momento = CONTINUOUS)
@@ -3234,13 +3776,19 @@ Representación de la capa continua:
 9. Meta-governance (governance-as-code, versionado, auditoría de policy)
 10. Docs & knowledge governance (ADRs, docs-as-code, runbook review)
 
-Coherencia: ver §13.10 (governance a lo largo de todo el ciclo de vida CI→CD→post-deploy→audit) y el ciclo de 7 momentos en §23.3.1.1. Las 10 dimensiones son **post-merge → documentadas (OUT OF SCOPE de implementación en el change `ci-governance-pre-merge-gates`)**, alineadas con la nota de alcance de §23.3.2.
+Coherencia: ver §13.10 (governance a lo largo de todo el ciclo de vida CI→CD→post-deploy→audit) y el ciclo de 7 momentos
+en §23.3.1.1. Las 10 dimensiones son **post-merge → documentadas (OUT OF SCOPE de implementación en el change
+`ci-governance-pre-merge-gates`)**, alineadas con la nota de alcance de §23.3.2.
 
 ### 23.3.1 Governance Lifecycle — Los 7 pasos del commit al merge
 
-GOVERNANCE **no es un stage paralelo** — es un ciclo de vida de extremo a extremo que atraviesa `commit → PR → merge → build/artifact → deploy → post-deploy → audit/recovery`. Los 7 pasos (commit → merge) son el **núcleo CI** — el paso 3 es el _code review_ (PR-time), con su subsiguiente ramp-up de gate humano/automático; a continuación se documenta la extensión CD y post-deploy/audit (momentos 4–7) sin romper el modelo. Cada momento depende del anterior y alimenta al siguiente:
+GOVERNANCE **no es un stage paralelo** — es un ciclo de vida de extremo a extremo que atraviesa
+`commit → PR → merge → build/artifact → deploy → post-deploy → audit/recovery`. Los 7 pasos (commit → merge) son el
+**núcleo CI** — el paso 3 es el _code review_ (PR-time), con su subsiguiente ramp-up de gate humano/automático; a
+continuación se documenta la extensión CD y post-deploy/audit (momentos 4–7) sin romper el modelo. Cada momento depende
+del anterior y alimenta al siguiente:
 
-```
+```text
   DEV COMMIT                    GOVERNANCE                     CODE PIPELINE
   ──────────                    ──────────                     ─────────────
   1. git commit -m "feat:..."   2. 1 solo workflow CI         4. Testing + Security
@@ -3270,11 +3818,20 @@ GOVERNANCE **no es un stage paralelo** — es un ciclo de vida de extremo a extr
                               └─────────────────┘
 ```
 
-**Clave:** Branch Protection (paso 5) NO es un job de CI — es una configuración de GitHub Rulesets que **lee pasivamente** los resultados de todos los required checks. Si falta algún check, approval (humano, del paso 3) o firma, el botón "Merge" se bloquea y muestra qué falta. El dev no hace click en "Merge" hasta que todo esté verde.
+**Clave:** Branch Protection (paso 5) NO es un job de CI — es una configuración de GitHub Rulesets que **lee
+pasivamente** los resultados de todos los required checks. Si falta algún check, approval (humano, del paso 3) o firma,
+el botón "Merge" se bloquea y muestra qué falta. El dev no hace click en "Merge" hasta que todo esté verde.
 
-**Extensión CD/post-deploy:** el mismo principio de "capa pasiva que lee resultados" se aplica en deploy (GitHub Environments lee required reviewers/wait timer) y en post-deploy/audit (smoke tests, DORA, audit trail). La gobernanza no termina en el merge: continúa como gates automatizados + manuales hasta el audit. Ver [§23.3.1.1](#23311-ciclo-completo-de-governance-7-momentos-commit-a-audit) y [§23.3.2](#2332-matriz-completa-de-governance-por-momento-del-pipeline).
+**Extensión CD/post-deploy:** el mismo principio de "capa pasiva que lee resultados" se aplica en deploy (GitHub
+Environments lee required reviewers/wait timer) y en post-deploy/audit (smoke tests, DORA, audit trail). La gobernanza
+no termina en el merge: continúa como gates automatizados + manuales hasta el audit. Ver
+[§23.3.1.1](#23311-ciclo-completo-de-governance-7-momentos-commit-a-audit) y
+[§23.3.2](#2332-matriz-completa-de-governance-por-momento-del-pipeline-governance-en-su-totalidad).
 
-**⚠️ Nota sobre GOVERNANCE en Stage 2:** Los 4 items de GOVERNANCE que aparecen en el diagrama de Stage 2 (commitlint, commit signing verify, PR metadata, early-abort) son el **mismo workflow** que el paso 2 del ciclo de Governance Lifecycle arriba — NO se re-ejecutan. El diagrama de Stage 2 muestra dónde se ejecutan físicamente en el pipeline; el Lifecycle muestra la secuencia lógica del ciclo completo.
+**⚠️ Nota sobre GOVERNANCE en Stage 2:** Los 4 items de GOVERNANCE que aparecen en el diagrama de Stage 2 (commitlint,
+commit signing verify, PR metadata, early-abort) son el **mismo workflow** que el paso 2 del ciclo de Governance
+Lifecycle arriba — NO se re-ejecutan. El diagrama de Stage 2 muestra dónde se ejecutan físicamente en el pipeline; el
+Lifecycle muestra la secuencia lógica del ciclo completo.
 
 | Paso                            | ¿Quién ejecuta?  | ¿Cuándo?            | Ejemplo                                                                                                                                             | CI/CD           |
 | ------------------------------- | ---------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
@@ -3290,9 +3847,14 @@ GOVERNANCE **no es un stage paralelo** — es un ciclo de vida de extremo a extr
 
 #### 23.3.1.1 Ciclo completo de Governance (7 momentos: commit a audit)
 
-El núcleo CI pre-merge (pasos 1–5 del diagrama anterior: commit, PR gate, code review, code pipeline, branch protection) se extiende con las fases CD y post-deploy sin romper el modelo. La gobernanza recorre los 7 momentos: además de estos 7 momentos puntuales, la capa **GOVERNANCE TRANSVERSAL (CONTINUOUS)** de la matriz §23.3.2 (10 dimensiones: acceso humano/RBAC, vulnerabilidades, terceros/tooling, datos/PII-PHI, release, incidentes/postmortem, SLO/error-budget, config/drift, meta-governance, docs/ADRs) se aplica de forma continua a lo largo de todos ellos — véase la banda continua al cierre del diagrama §23.3.
+El núcleo CI pre-merge (pasos 1–5 del diagrama anterior: commit, PR gate, code review, code pipeline, branch protection)
+se extiende con las fases CD y post-deploy sin romper el modelo. La gobernanza recorre los 7 momentos: además de estos 7
+momentos puntuales, la capa **GOVERNANCE TRANSVERSAL (CONTINUOUS)** de la matriz §23.3.2 (10 dimensiones: acceso
+humano/RBAC, vulnerabilidades, terceros/tooling, datos/PII-PHI, release, incidentes/postmortem, SLO/error-budget,
+config/drift, meta-governance, docs/ADRs) se aplica de forma continua a lo largo de todos ellos — véase la banda
+continua al cierre del diagrama §23.3.
 
-```
+```text
  [1 COMMIT] -> [2 PR GATE] -> [3 MERGE] -> [4 BUILD/ARTIFACT] -> [5 DEPLOY] -> [6 POST-DEPLOY] -> [7 AUDIT/RECOVERY]
     |             |             |              |                   |                |                  |
  firma GPG/    commitlint    branch          SLSA provenance    GitHub Envs +    smoke/health +    audit trail (WORM)
@@ -3304,19 +3866,44 @@ El núcleo CI pre-merge (pasos 1–5 del diagrama anterior: commit, PR gate, cod
                              habilitado        inmutables        por riesgo)       (change mgmt)     compliance
 ```
 
-- **Momento 1 — Commit-time:** firma (GPG/SSH/Sigstore gitsign), commit lint (Conventional Commits), pre-commit hooks (secret scan local). Ejecuta el dev en local; primera línea de defensa.
-- **Momento 2 — PR-time:** 1 solo workflow CI agrupa commitlint, PR metadata (DCO/templates), early-abort SAST en diff, dependency review (SCA en diff), y commit signing verify (job CI + badge GH nativo). Aquí ocurre el **code review** (paso 3 del lifecycle): la revisión **humana** (required approvals + CODEOWNERS) es un gate BLOQUEANTE del ruleset, mientras que la revisión **automatizada** (opencode / PR Review Automation) es informativa — comenta el diff pero NO aprueba ni bloquea el merge. Fuente: [GitHub Docs — Dependency review](https://docs.github.com/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review)
-- **Momento 3 — Merge-time (branch protection / rulesets):** GitHub Rulesets leen pasivamente required checks + required reviews (la aprobación humana del code review del paso 3) + CODEOWNERS + required signatures + linear history + no force-push + merge queue. El botón Merge se bloquea hasta cumplir todo. Fuente: [GitHub Docs — About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
-- **Momento 4 — Build/Artifact-time:** SLSA provenance (L1→L3), SBOM (CycloneDX/SPDX), artifact signing (cosign/sigstore con OIDC keyless + Rekor), policy-as-code (OPA/Conftest/Kyverno), artifacts inmutables. Fuente: [SLSA levels](https://slsa.dev/spec/v1.0-rc2/levels), [Sigstore](https://www.sigstore.dev/)
-- **Momento 5 — Deploy-time:** GitHub Environments `required reviewers` + `wait timer` + `custom protection rules` (CAB/SRB/ServiceNow), code freeze check, change record/ticket linkage, rollback plan validado. Fuente: [GitHub Docs — Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
-- **Momento 6 — Post-deploy:** smoke tests, health checks, canary/baseline comparison con auto-rollback, release readiness sign-off (acceptance record). Fuente: [OWASP DevSecOps Guideline](https://owasp.org/www-project-devsecops-guideline/)
-- **Momento 7 — Audit/Recovery:** audit trail inmutable (WORM), DORA metrics, compliance evidence archive (SOC2/ISO/SSDF), rollback/fix-forward + blameless postmortem. Cierra el loop dev→ops. Fuente: [DORA Accelerate](https://cloud.google.com/blog/products/devops-sre/dora-2019-accelerate-state-of-devops-report)
+- **Momento 1 — Commit-time:** firma (GPG/SSH/Sigstore gitsign), commit lint (Conventional Commits), pre-commit hooks
+  (secret scan local). Ejecuta el dev en local; primera línea de defensa.
+- **Momento 2 — PR-time:** 1 solo workflow CI agrupa commitlint, PR metadata (DCO/templates), early-abort SAST en diff,
+  dependency review (SCA en diff), y commit signing verify (job CI + badge GH nativo). Aquí ocurre el **code review**
+  (paso 3 del lifecycle): la revisión **humana** (required approvals + CODEOWNERS) es un gate BLOQUEANTE del ruleset,
+  mientras que la revisión **automatizada** (opencode / PR Review Automation) es informativa — comenta el diff pero NO
+  aprueba ni bloquea el merge. Fuente: [GitHub Docs — Dependency
+  review](https://docs.github.com/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review)
+- **Momento 3 — Merge-time (branch protection / rulesets):** GitHub Rulesets leen pasivamente required checks + required
+  reviews (la aprobación humana del code review del paso 3) + CODEOWNERS + required signatures + linear history + no
+  force-push + merge queue. El botón Merge se bloquea hasta cumplir todo. Fuente: [GitHub Docs — About
+  rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+- **Momento 4 — Build/Artifact-time:** SLSA provenance (L1→L3), SBOM (CycloneDX/SPDX), artifact signing (cosign/sigstore
+  con OIDC keyless + Rekor), policy-as-code (OPA/Conftest/Kyverno), artifacts inmutables. Fuente: [SLSA
+  levels](https://slsa.dev/spec/v1.0-rc2/levels), [Sigstore](https://www.sigstore.dev/)
+- **Momento 5 — Deploy-time:** GitHub Environments `required reviewers` + `wait timer` + `custom protection rules`
+  (CAB/SRB/ServiceNow), code freeze check, change record/ticket linkage, rollback plan validado. Fuente: [GitHub Docs —
+  Deployments and
+  environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
+- **Momento 6 — Post-deploy:** smoke tests, health checks, canary/baseline comparison con auto-rollback, release
+  readiness sign-off (acceptance record). Fuente: [OWASP DevSecOps
+  Guideline](https://owasp.org/www-project-devsecops-guideline/)
+- **Momento 7 — Audit/Recovery:** audit trail inmutable (WORM), DORA metrics, compliance evidence archive
+  (SOC2/ISO/SSDF), rollback/fix-forward + blameless postmortem. Cierra el loop dev→ops. Fuente: [DORA
+  Accelerate](https://cloud.google.com/blog/products/devops-sre/dora-2019-accelerate-state-of-devops-report)
 
-> **Nota de coherencia:** los momentos 1–3 (commit/PR/merge + dependency review + rulesets) pertenecen al change `ci-governance-pre-merge-gates` (pre-PR/merge, implementable). Los momentos 4–7 (build/artifact, deploy, post-deploy, audit) son **post-merge OUT OF SCOPE** de implementación en ese change, pero se documentan aquí para cubrir governance en su totalidad y alinear con SOC2 CC8.1 / ISO 27001 A.8.32 / NIST SSDF.
+> **Nota de coherencia:** los momentos 1–3 (commit/PR/merge + dependency review + rulesets) pertenecen al change
+> `ci-governance-pre-merge-gates` (pre-PR/merge, implementable). Los momentos 4–7 (build/artifact, deploy, post-deploy,
+> audit) son **post-merge OUT OF SCOPE** de implementación en ese change, pero se documentan aquí para cubrir governance
+> en su totalidad y alinear con SOC2 CC8.1 / ISO 27001 A.8.32 / NIST SSDF.
 
 ### 23.3.2 Matriz completa de Governance por momento del pipeline (governance en su totalidad)
 
-Tabla exhaustiva de TODAS las capacidades de governance mapeadas al momento del pipeline donde intervienen. Cubre los 10 dominios: commit-time, PR-time, merge-time, build/artifact-time, deploy-time, post-deploy, audit/recovery, supply-chain, operational y **GOVERNANCE TRANSVERSAL** (dimensiones continuas de cobertura total que no se limitan a un momento del pipeline: acceso humano, gestión de vulnerabilidades, terceros/tooling, datos, release, incidentes, SLO/error-budget, config/drift y meta-governance). Total: 34 → 44 filas.
+Tabla exhaustiva de TODAS las capacidades de governance mapeadas al momento del pipeline donde intervienen. Cubre los 10
+dominios: commit-time, PR-time, merge-time, build/artifact-time, deploy-time, post-deploy, audit/recovery, supply-chain,
+operational y **GOVERNANCE TRANSVERSAL** (dimensiones continuas de cobertura total que no se limitan a un momento del
+pipeline: acceso humano, gestión de vulnerabilidades, terceros/tooling, datos, release, incidentes, SLO/error-budget,
+config/drift y meta-governance). Total: 34 → 44 filas.
 
 | Momento        | Dominio                | Capacidad                                                                                | ¿Quién ejecuta?                  | ¿Cuándo?                | Ejemplo / herramienta                                                                                                                                                    | CI/CD      | Fuente                                                                                                                                                                                                                                                     |
 | -------------- | ---------------------- | ---------------------------------------------------------------------------------------- | -------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3365,30 +3952,71 @@ Tabla exhaustiva de TODAS las capacidades de governance mapeadas al momento del 
 | CONTINUOUS     | GOVERNANCE TRANSVERSAL | Meta-governance (governance-as-code, versionado, auditoría de policy)                    | Plataforma / Governance          | continuous              | Policy-as-code versionada en Git (Rego/CUE/CEL), multiparty review de la policy, audit de la policy, periodic gate review                                                | CI/CD      | [CNCF Policy-as-Code](https://www.cncf.io/blog/2024/02/14/policy-as-code-in-the-software-supply-chain/)                                                                                                                                                    |
 | CONTINUOUS     | GOVERNANCE TRANSVERSAL | Docs & knowledge governance (ADRs, docs-as-code, runbook review)                         | Equipo / Tech leads              | continuous              | ADR governance (ciclo Proposed→Accepted→Superseded, review trimestral), docs-as-code, runbook review cadence — ver §45 y docs/adr/                                       | Repo       | [ADR (Nygard)](https://adr.github.io/) + §45 docs-as-code (este doc)                                                                                                                                                                                       |
 
-> **Alcance del change `ci-governance-pre-merge-gates`:** los momentos **COMMIT, PR y MERGE** (firma, lint, PR metadata, dependency review, branch protection/rulesets, CODEOWNERS, merge queue) son **pre-PR/merge → implementables** en este change. Los momentos **BUILD/ARTIFACT, DEPLOY, POST-DEPLOY y AUDIT** son **post-merge → documentados** (OUT OF SCOPE de implementación en este change), pero se incluyen para cubrir governance en su totalidad y cumplir SOC 2 CC8.1, ISO 27001 A.8.32 y NIST SSDF PS.3. Ver también [§13.10](#1310-governance-a-lo-largo-de-todo-el-ciclo-de-vida-ci-a-cd-post-deploy-y-audit) y el diagrama §23.3 (Stage 9 y Stage 10 ya muestran GOVERNANCE en deploy/post-deploy). Las 10 filas del dominio **GOVERNANCE TRANSVERSAL** son **post-merge → documentadas** (continuas, OUT OF SCOPE de implementación en este change) y extienden la cobertura hacia la responsabilidad total de governance en CI/CD.
-
-> **Dominio de `dependency-review`:** es un control **SECURITY** preexistente en `security.yml` (creado por `ci-security-enhance`), NO una capability nueva de governance. `ci-governance-pre-merge-gates` solo lo eleva a **REQUIRED** (vía `ci.yml:ci-complete` fan-in + ruleset 21227644). Único home: `security.yml` — no se crea `dependency-review.yml` ni se duplica el job.
+> **Alcance del change `ci-governance-pre-merge-gates`:** los momentos **COMMIT, PR y MERGE** (firma, lint, PR metadata,
+> dependency review, branch protection/rulesets, CODEOWNERS, merge queue) son **pre-PR/merge → implementables** en este
+> change. Los momentos **BUILD/ARTIFACT, DEPLOY, POST-DEPLOY y AUDIT** son **post-merge → documentados** (OUT OF SCOPE
+> de implementación en este change), pero se incluyen para cubrir governance en su totalidad y cumplir SOC 2 CC8.1, ISO
+> 27001 A.8.32 y NIST SSDF PS.3. Ver también
+> [§13.10](#1310-governance-a-lo-largo-de-todo-el-ciclo-de-vida-ci-a-cd-post-deploy-y-audit) y el diagrama §23.3 (Stage
+> 9 y Stage 10 ya muestran GOVERNANCE en deploy/post-deploy). Las 10 filas del dominio **GOVERNANCE TRANSVERSAL** son
+> **post-merge → documentadas** (continuas, OUT OF SCOPE de implementación en este change) y extienden la cobertura
+> hacia la responsabilidad total de governance en CI/CD.
+>
+> **Dominio de `dependency-review`:** es un control **SECURITY** preexistente en `security.yml` (creado por
+> `ci-security-enhance`), NO una capability nueva de governance. `ci-governance-pre-merge-gates` solo lo eleva a
+> **REQUIRED** (vía `ci.yml:ci-complete` fan-in + ruleset 21227644). Único home: `security.yml` — no se crea
+> `dependency-review.yml` ni se duplica el job.
 
 #### 23.3.2.1 Governance transversal continuo (dimensiones de cobertura total)
 
-Las 10 filas del dominio `GOVERNANCE TRANSVERSAL` agrupan las capacidades de governance que **no se limitan a un momento único** del pipeline (commit→audit) sino que son continuas o transversales a varios momentos. Su adición responde a un análisis de brechas frente a la matriz original (34 filas, 9 dominios), que cubría correctamente los gates puntuales pero omitía dimensiones organizativas y de ciclo de vida completo exigidas por SOC 2 (CC6 acceso, CC7 monitoreo, CC8 cambio), ISO 27001:2022 (A.5.15/A.5.16 acceso, A.5.27 aprendizaje de incidentes, A.8.9 configuración, A.5.34/A.8.11 privacidad/datos), NIST SSDF (RV gestión de vulnerabilidades, PO requisitos a terceros) y NIST 800-53 (AC, CM, IR).
+Las 10 filas del dominio `GOVERNANCE TRANSVERSAL` agrupan las capacidades de governance que **no se limitan a un momento
+único** del pipeline (commit→audit) sino que son continuas o transversales a varios momentos. Su adición responde a un
+análisis de brechas frente a la matriz original (34 filas, 9 dominios), que cubría correctamente los gates puntuales
+pero omitía dimensiones organizativas y de ciclo de vida completo exigidas por SOC 2 (CC6 acceso, CC7 monitoreo, CC8
+cambio), ISO 27001:2022 (A.5.15/A.5.16 acceso, A.5.27 aprendizaje de incidentes, A.8.9 configuración, A.5.34/A.8.11
+privacidad/datos), NIST SSDF (RV gestión de vulnerabilidades, PO requisitos a terceros) y NIST 800-53 (AC, CM, IR).
 
-- **Acceso humano (RBAC):** complementa la fila `Identity & access (least privilege)` del dominio OPERATIONAL, que gobierna el _token/workload_ de CI (permissions mínimo, OIDC). La nueva fila gobierna el _acceso humano al repositorio_ (roles Read/Triage/Write/Maintain/Admin, custom roles, base permissions de org, enterprise policies y 4-eyes para bypass/admin) — una capa distinta no cubierta antes.
-- **Gestión de vulnerabilidades:** la matriz original solo tenía _detección_ (dependency review — control SECURITY preexistente en `security.yml`, elevado a REQUIRED por el change; early-abort SAST). Falta la _respuesta_: SLA de remediación por severidad, waiver documentado y programa de divulgación (PSIRT/ISO 29147) — requerido por SSDF RV.
-- **Terceros/tooling:** extiende el `pin actions by SHA` (hasta aquí solo mencionado en secrets governance) hacia _allowlist/blocklist de actions a nivel org_, _evaluación de riesgo de Marketplace/OAuth apps_ y _license compliance_ (SSDF PO.1.3).
-- **Datos en pipelines:** nueva dimensión — PII/PHI en artifacts y logs, data masking, test data governance (A.8.33 Test Information) y GDPR data minimization, ausente en la matriz original.
-- **Release governance:** va más allá del `Release readiness sign-off` (post-deploy) hacia release trains, feature-flag lifecycle, changelog y cadencia SemVer.
-- **Incidentes/postmortem:** la matriz original tenía `Rollback / fix-forward + postmortem` (blameless). Se añaden clasificación de severidad, SLA de respuesta, war-room/Incident Commander y _action items trackeados con SLO_ (A.5.27).
-- **SLO / error-budget:** nuevo gate de release basado en error budget policy (freeze automático si se agota) y alerting burn-rate — cierra el feedback de observabilidad al proceso de change.
-- **Config / env drift:** baselines CIS, drift detection y _environment parity_ (staging≈prod), gobernanza de configuración ausente antes (A.8.9 / CM).
-- **Meta-governance:** el governance del propio governance — policy-as-code versionada en Git, multiparty review de la policy, auditoría de la policy y revisión periódica de gates (CNCF Policy-as-Code). La matriz original trataba los rulesets como lectores pasivos, sin gobernar la evolución de las propias reglas.
-- **Docs & knowledge:** ya cubierto en el cuerpo del doc (§45 docs-as-code, `docs/adr/`, runbooks en §13.10 / §37) — se integra como fila de referencia para no duplicar y mantener la matriz completa.
+- **Acceso humano (RBAC):** complementa la fila `Identity & access (least privilege)` del dominio OPERATIONAL, que
+  gobierna el _token/workload_ de CI (permissions mínimo, OIDC). La nueva fila gobierna el _acceso humano al
+  repositorio_ (roles Read/Triage/Write/Maintain/Admin, custom roles, base permissions de org, enterprise policies y
+  4-eyes para bypass/admin) — una capa distinta no cubierta antes.
+- **Gestión de vulnerabilidades:** la matriz original solo tenía _detección_ (dependency review — control SECURITY
+  preexistente en `security.yml`, elevado a REQUIRED por el change; early-abort SAST). Falta la _respuesta_: SLA de
+  remediación por severidad, waiver documentado y programa de divulgación (PSIRT/ISO 29147) — requerido por SSDF RV.
+- **Terceros/tooling:** extiende el `pin actions by SHA` (hasta aquí solo mencionado en secrets governance) hacia
+  _allowlist/blocklist de actions a nivel org_, _evaluación de riesgo de Marketplace/OAuth apps_ y _license compliance_
+  (SSDF PO.1.3).
+- **Datos en pipelines:** nueva dimensión — PII/PHI en artifacts y logs, data masking, test data governance (A.8.33 Test
+  Information) y GDPR data minimization, ausente en la matriz original.
+- **Release governance:** va más allá del `Release readiness sign-off` (post-deploy) hacia release trains, feature-flag
+  lifecycle, changelog y cadencia SemVer.
+- **Incidentes/postmortem:** la matriz original tenía `Rollback / fix-forward + postmortem` (blameless). Se añaden
+  clasificación de severidad, SLA de respuesta, war-room/Incident Commander y _action items trackeados con SLO_
+  (A.5.27).
+- **SLO / error-budget:** nuevo gate de release basado en error budget policy (freeze automático si se agota) y alerting
+  burn-rate — cierra el feedback de observabilidad al proceso de change.
+- **Config / env drift:** baselines CIS, drift detection y _environment parity_ (staging≈prod), gobernanza de
+  configuración ausente antes (A.8.9 / CM).
+- **Meta-governance:** el governance del propio governance — policy-as-code versionada en Git, multiparty review de la
+  policy, auditoría de la policy y revisión periódica de gates (CNCF Policy-as-Code). La matriz original trataba los
+  rulesets como lectores pasivos, sin gobernar la evolución de las propias reglas.
+- **Docs & knowledge:** ya cubierto en el cuerpo del doc (§45 docs-as-code, `docs/adr/`, runbooks en §13.10 / §37) — se
+  integra como fila de referencia para no duplicar y mantener la matriz completa.
 
-> **Coherencia:** estas filas son continuas y transversales a los 7 momentos de [§23.3.1.1](#23311-ciclo-completo-de-governance-7-momentos-commit-a-audit); no reemplazan los gates puntuales sino que los enmarcan en la responsabilidad total de governance. Todas son **documentadas** (post-merge) dentro del alcance del change `ci-governance-pre-merge-gates`.
-
-> **Decisión (2026-09-06, research):** el **early-abort gate SAST** corre como **PR gate diff-scoped en `ci.yml`**, NO en un stage "security prebuild". Razones: (1) el early-abort apunta a feedback <2 min → pertenece al nivel de PR check, no a un build stage; (2) `security.yml` está `disabled_manually` → invisible para la gobernanza (un control que no corre no es un gate); (3) "prebuild" se asocia a scans profundos/comprehensiveness, no a velocidad; (4) para que el gate tenga efecto debe ser un status check ligado al ruleset, lo que exige ≥1 run exitoso previo y nombre EXACTO del job (reglas 7 y 8 de CONTEXT-CICD).
+> **Coherencia:** estas filas son continuas y transversales a los 7 momentos de
+> [§23.3.1.1](#23311-ciclo-completo-de-governance-7-momentos-commit-a-audit); no reemplazan los gates puntuales sino que
+> los enmarcan en la responsabilidad total de governance. Todas son **documentadas** (post-merge) dentro del alcance del
+> change `ci-governance-pre-merge-gates`.
 >
-> **Naturaleza vs runtime:** SAST es **SECURITY por naturaleza** (regla 4), pero su **runtime vive en el workflow de governance** (`ci.yml`) — regla 6, mismo precedente que `dependency-review` inline en `ci.yml`.
+> **Decisión (2026-09-06, research):** el **early-abort gate SAST** corre como **PR gate diff-scoped en `ci.yml`**, NO
+> en un stage "security prebuild". Razones: (1) el early-abort apunta a feedback <2 min → pertenece al nivel de PR
+> check, no a un build stage; (2) `security.yml` está `disabled_manually` → invisible para la gobernanza (un control que
+> no corre no es un gate); (3) "prebuild" se asocia a scans profundos/comprehensiveness, no a velocidad; (4) para que el
+> gate tenga efecto debe ser un status check ligado al ruleset, lo que exige ≥1 run exitoso previo y nombre EXACTO del
+> job (reglas 7 y 8 de CONTEXT-CICD).
+>
+> **Naturaleza vs runtime:** SAST es **SECURITY por naturaleza** (regla 4), pero su **runtime vive en el workflow de
+> governance** (`ci.yml`) — regla 6, mismo precedente que `dependency-review` inline en `ci.yml`.
 >
 > **Diff-scoped vs full scan (complementarios, no duplicados):**
 >
@@ -3401,13 +4029,22 @@ Las 10 filas del dominio `GOVERNANCE TRANSVERSAL` agrupan las capacidades de gov
 > | Falsos negativos | Medios                                                                         | Bajos                         |
 > | Cuándo           | Pre-commit / PR gate / merge-blocking                                          | Nightly / release / audit     |
 >
-> Principio: **"block on new risk, not the backlog"** — el PR gate bloquea riesgo nuevo; el full scan (deuda backlog) corre scheduled/nightly.
+> Principio: **"block on new risk, not the backlog"** — el PR gate bloquea riesgo nuevo; el full scan (deuda backlog)
+> corre scheduled/nightly.
 >
-> **3 capas complementarias:** L1 Semgrep staged local (pre-commit, sub-segundo) → L3 CI diff-scoped en PR (<30 s) → full scan scheduled (nightly). Complementarias, no duplicadas.
+> **3 capas complementarias:** L1 Semgrep staged local (pre-commit, sub-segundo) → L3 CI diff-scoped en PR (<30 s) →
+> full scan scheduled (nightly). Complementarias, no duplicadas.
 >
-> **Activación rolling:** `continue-on-error: true` (non-blocking) → ≥1 run exitoso → nombre EXACTO del job añadido al ruleset → blocking tras 2–4 semanas de tuning.
+> **Activación rolling:** `continue-on-error: true` (non-blocking) → ≥1 run exitoso → nombre EXACTO del job añadido al
+> ruleset → blocking tras 2–4 semanas de tuning.
 >
-> Fuentes: [security gates en CI/CD (safeguard.sh, 2026-07-02)](https://safeguard.sh/resources/blog/security-gates-in-ci-cd), [Semgrep SAST CI pipeline gate (stackharbor.com, 2026-08-04)](https://stackharbor.com), [Semgrep CI overview](https://semgrep.dev/docs/semgrep-ci/overview), [diff-aware scans (Semgrep docs)](https://docs.semgrep.dev), [SAST complete guide (zeropath.com, 2026-06-02)](https://zeropath.com), [DevSecOps shift-left (mdsanwarhossain.me, 2026-08-12)](https://mdsanwarhossain.me), [GitHub rulesets — available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+> Fuentes: [security gates en CI/CD (safeguard.sh,
+> 2026-07-02)](https://safeguard.sh/resources/blog/security-gates-in-ci-cd), [Semgrep SAST CI pipeline gate
+> (stackharbor.com, 2026-08-04)](https://stackharbor.com), [Semgrep CI
+> overview](https://semgrep.dev/docs/semgrep-ci/overview), [diff-aware scans (Semgrep docs)](https://docs.semgrep.dev),
+> [SAST complete guide (zeropath.com, 2026-06-02)](https://zeropath.com), [DevSecOps shift-left (mdsanwarhossain.me,
+> 2026-08-12)](https://mdsanwarhossain.me), [GitHub rulesets — available
+> rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
 
 ### 23.4 Tabla resumen: ¿Qué va antes y después del Build? (con categorías)
 
@@ -3423,7 +4060,14 @@ Las 10 filas del dominio `GOVERNANCE TRANSVERSAL` agrupan las capacidades de gov
 | **QUALITY**         | Lint (ESLint)                                             | **NO** — opera sobre source code                                                                                                                                                                                                                                                                                                                                                                            | **ANTES del build**      | [GitLab CI/CD](https://docs.gitlab.com/ee/ci/pipelines/)                                                                                                                                                                                                                                                                        |
 | **QUALITY**         | Format (Prettier)                                         | **NO** — opera sobre source code                                                                                                                                                                                                                                                                                                                                                                            | **ANTES del build**      | [GitLab CI/CD](https://docs.gitlab.com/ee/ci/pipelines/)                                                                                                                                                                                                                                                                        |
 | **QUALITY**         | Type Check (tsc --noEmit)                                 | **NO** — opera sobre source TS                                                                                                                                                                                                                                                                                                                                                                              | **ANTES del build**      | [TypeScript tsconfig](https://www.typescriptlang.org/tsconfig)                                                                                                                                                                                                                                                                  |
+| **QUALITY**         | API Breaking Changes (oasdiff)                            | **NO** — compara dos versiones del contrato (`openapi.yaml`), no el build                                                                                                                                                                                                                                                                                                                                   | **ANTES del build**      | Job `api-breaking-changes` (`fail-on: ERR`, política en `.oasdiff.yaml`): Spectral valida el spec nuevo, oasdiff el delta base↔PR (change `ci-oasdiff-breaking-gate`, §49.9)                                                                                                                                                    |
 | —                   | **BUILD** (compile, bundle)                               | —                                                                                                                                                                                                                                                                                                                                                                                                           | **BUILD**                | [AWS: "2. Code build"](https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html)                                                                                                                                                                                                   |
+| **QUALITY**         | Bundle Size Budget (size-limit)                           | **SÍ** — necesita bundle compilado                                                                                                                                                                                                                                                                                                                                                                          | **BUILD** (quality)      | size-limit — BLOQUEANTE · solo frontend                                                                                                                                                                                                                                                                                         |
+| **QUALITY**         | Bundle Analysis (informe del analizador)                  | **SÍ** — necesita bundle compilado                                                                                                                                                                                                                                                                                                                                                                          | **BUILD** (quality)      | INFORMATIVO · solo frontend — job `bundle-analysis` (artifact 14 d)                                                                                                                                                                                                                                                             |
+| **QUALITY**         | Source maps (generados + ocultos; subida pendiente)       | **SÍ** — necesita build output                                                                                                                                                                                                                                                                                                                                                                              | **BUILD** (quality)      | Higiene; ZAP Risk: Low — job `frontend-sourcemaps-hygiene` (advisory): `.map` ≥ 1 y 0 `sourceMappingURL`; subida a error tracker PENDIENTE                                                                                                                                                                                      |
+| **QUALITY**         | Artifact Content Validation (container-structure-test)    | **SÍ** — necesita el tar de la imagen                                                                                                                                                                                                                                                                                                                                                                       | **BUILD** (quality)      | Archivos esperados/ausentes + metadatos (`user`, env); driver tar sin daemon — job `artifact-content-validation` (BLOQUEANTE) + agregador `Build Quality Complete`, binding PENDIENTE                                                                                                                                           |
+| **QUALITY**         | Etiquetas OCI + version.json coherentes con commit        | **SÍ** — necesita la imagen publicada (o su `version.json`)                                                                                                                                                                                                                                                                                                                                                 | **BUILD** (quality)      | Asersión de diseño propio sobre claves OCI — job `oci-labels-version-coherence` (BLOQUEANTE): `version.json` en todos los eventos, labels por digest en push/merge queue                                                                                                                                                        |
+| **QUALITY**         | Image layer efficiency (dive)                             | **SÍ** — necesita el tar de la imagen (formato `docker save`)                                                                                                                                                                                                                                                                                                                                               | **BUILD** (quality)      | Reglas en `.dive-ci` (0.9 / 50MiB / 0.2) — job `image-layer-efficiency` (BLOQUEANTE, `--source docker-archive` sin daemon) + agregador `Build Quality Complete`, binding PENDIENTE; artifact 7 d                                                                                                                                |
 | **TESTING**         | Integration Tests                                         | **SÍ** — necesita artifact compilado                                                                                                                                                                                                                                                                                                                                                                        | **POST-BUILD**           | [AWS: "4. Integration tests"](https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html)                                                                                                                                                                                            |
 | **TESTING**         | Contract Tests (Pact)                                     | **SÍ** — necesita artifact compilado                                                                                                                                                                                                                                                                                                                                                                        | **POST-BUILD**           | [AWS: "4. Integration tests"](https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html)                                                                                                                                                                                            |
 | **SECURITY**        | Container Scan (Trivy image)                              | **SÍ** — necesita Docker image                                                                                                                                                                                                                                                                                                                                                                              | **POST-BUILD**           | [SLSA](https://slsa.dev/spec/v1.2/levels)                                                                                                                                                                                                                                                                                       |
@@ -3464,7 +4108,14 @@ Las 10 filas del dominio `GOVERNANCE TRANSVERSAL` agrupan las capacidades de gov
 | **QUALITY**         | SonarQube Full Analysis                                   | **SÍ** — necesita build + coverage data                                                                                                                                                                                                                                                                                                                                                                     | **POST-BUILD**           | [SonarQube Quality Gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates) — bugs, code smells, complexity, duplicación, MI, Halstead                                                                                                                                     |
 | **QUALITY**         | Dependency Analysis (depcheck)                            | **NO** — source-level, post-build preciso                                                                                                                                                                                                                                                                                                                                                                   | **POST-BUILD**           | depcheck — unused deps, missing deps, unused devDeps. Más preciso post-build (imagen completa del proyecto). Falta: missing = gate fail, unused = warning.                                                                                                                                                                      |
 
-> **Nota D3 — ACTUALIZADA (change `secret-scanning`, 2026-09-25):** la divergencia descrita antes quedó resuelta: el diagrama agrupa Secrets Detection (Gitleaks) en el bloque SECURITY pre-build por categoría lógica y ahora la implementación coincide — Gitleaks corre INLINE en `ci.yml` (job `secrets`, `name: Secret Detection`, substage 2C, Docker `v8.30.1`, scan diff-scoped `base..head`), **wireado al agregador `prebuild-security-complete.needs`** junto a `dependency-review`, de modo que el Pre-Build falla si gitleaks detecta un secreto. El job mantiene su `name:` exacto porque el check `Secret Detection` se prevé añadir a `required_status_checks` del ruleset `main` (task 6.2, **pendiente/declinada por el owner, 2026-11-08**; renombrar rompe el binding cuando se aplique). `security.yml` conserva los jobs SCA/SAST/SBOM; el scheduled full-history (`scheduled-security.yml`) es advisory/audit.
+> **Nota D3 — ACTUALIZADA (change `secret-scanning`, 2026-09-25):** la divergencia descrita antes quedó resuelta: el
+> diagrama agrupa Secrets Detection (Gitleaks) en el bloque SECURITY pre-build por categoría lógica y ahora la
+> implementación coincide — Gitleaks corre INLINE en `ci.yml` (job `secrets`, `name: Secret Detection`, substage 2C,
+> Docker `v8.30.1`, scan diff-scoped `base..head`), **wireado al agregador `prebuild-security-complete.needs`** junto a
+> `dependency-review`, de modo que el Pre-Build falla si gitleaks detecta un secreto. El job mantiene su `name:` exacto
+> porque el check `Secret Detection` se prevé añadir a `required_status_checks` del ruleset `main` (task 6.2,
+> **pendiente/declinada por el owner, 2026-11-08**; renombrar rompe el binding cuando se aplique). `security.yml`
+> conserva los jobs SCA/SAST/SBOM; el scheduled full-history (`scheduled-security.yml`) es advisory/audit.
 
 ### 23.5 Implicación para project-one
 
@@ -3478,6 +4129,12 @@ Las herramientas actuales del monorepo, su posición en el orden correcto **y su
 | **TESTING**         | Vitest (`npm run test`)          | Pre-Build          | CI           | **ANTES del build**, no después                                                                                                                                                                                                                                                          |
 | **SECURITY**        | Semgrep (`sast:semgrep`)         | Pre-Build          | CI           | Job paralelo a unit tests                                                                                                                                                                                                                                                                |
 | —                   | `npm run build`                  | Build              | CI           | Solo después de Pre-Build verde                                                                                                                                                                                                                                                          |
+| **QUALITY**         | Bundle Size Budget (size-limit)  | Build (quality)    | CI (PR)      | Job `frontend-budgets` + Lighthouse CI: 3 budgets gzip (240 kB entry, 200 kB `Notes`, 700 kB JS total) y LCP ≤ 2500 ms / TBT ≤ 200 ms / `total-byte-weight` ≤ 230 400 B. BLOQUEANTE vía `Prebuild Quality Complete` → `CI Complete` ✅                                                   |
+| **QUALITY**         | Bundle Analysis (visualizer)     | Build (quality)    | CI (PR)      | Job `bundle-analysis` (advisory): treemap HTML + JSON `raw-data` con tamaños por módulo/chunk, artifact 14 d; fuera del agregador — el gate de tamaño es `frontend-budgets` ✅                                                                                                           |
+| **QUALITY**         | Source maps hygiene              | Build (quality)    | CI (PR)      | Job `frontend-sourcemaps-hygiene` (advisory): ≥ 1 `.map` en `dist/` y 0 `sourceMappingURL` en el JS, artifact 14 d; nginx ya devuelve 404 para `*.map`; subida a error tracker pendiente ✅                                                                                              |
+| **QUALITY**         | Artifact Content Validation      | Build (quality)    | CI (PR/push) | Jobs `artifact-content-validation` (CST 1.22.1, driver tar) + `build-quality-complete` (veredicto estricto, `scripts/ci/stage-aggregator-verdict.mjs` modo `build-quality`), artifact 7 d; **binding al ruleset PENDIENTE** ⚠                                                            |
+| **QUALITY**         | OCI labels + version.json        | Build (quality)    | CI (PR/push) | Job `oci-labels-version-coherence` (BLOQUEANTE, en `Build Quality Complete`): `verify-image-metadata.mjs` coteja `version.json` con el commit siempre y, con imagen publicada, las 4 labels OCI contra commit/version.json/tag ✅                                                        |
+| **QUALITY**         | Image layer efficiency (dive)    | Build (quality)    | CI (PR/push) | Job `image-layer-efficiency` (BLOQUEANTE, en `Build Quality Complete`): dive 0.13.1 pineado (`mise.toml`/`mise.lock`), reglas en `.dive-ci`, `--source docker-archive` sobre el tar propio (sin daemon); artifact 7 d; umbrales sin calibrar ⚠                                           |
 | **TESTING**         | Integration tests (supertest)    | Post-Build         | CI           | Necesita artifact compilado                                                                                                                                                                                                                                                              |
 | **SECURITY**        | Container scan (Trivy)           | Post-Build         | CI           | Necesita Docker image                                                                                                                                                                                                                                                                    |
 | **GOVERNANCE**      | ci-complete aggregator           | Post-Build         | CI           | `if: always()`, needs ALL jobs                                                                                                                                                                                                                                                           |
@@ -3488,15 +4145,99 @@ Las herramientas actuales del monorepo, su posición en el orden correcto **y su
 | **SECURITY**        | DAST (OWASP ZAP)                 | Post-Deploy        | CD           | Necesita app corriendo                                                                                                                                                                                                                                                                   |
 | **QUALITY**         | Performance (k6)                 | Post-Deploy        | CD           | Necesita app bajo carga                                                                                                                                                                                                                                                                  |
 
-> **Recomendación para GitHub Actions:** definir los jobs de Pre-Build como **3 grupos paralelos** (Testing, Security, Quality), cada grupo con sus jobs internos paralelos, y el job de Build con `needs: [pre-build-testing, pre-build-security, pre-build-quality]`. Esto produce feedback de validación en ~1-2 minutos vs ~5-10 minutos si todo es secuencial.
+**Bundle Size Budget — estado verificado (change `ci-bundle-size-budget`, 2026-12-03):** el job `frontend-budgets` de
+`ci.yml` ejecuta `npm run size` (size-limit) y `npm run lighthouse` (Lighthouse CI) sobre el build real servido por
+`vite preview`. Es SHA-pinned (`actions/checkout`, `actions/upload-artifact`), `timeout-minutes: 15`,
+`permissions: { contents: read }` y path-scoped (`client == 'true' && pull_request`), y está en
+`prebuild-quality-complete.needs`, cuyo veredicto estricto (`scripts/ci/quality-aggregator-verdict.mjs`) solo autoriza
+su `skipped` cuando `repo-discovery` confirma que `apps/client` no cambió — si el área cambió y el job no corre, el
+agregador falla. Su enforcement de merge **no requiere binding propio**: `Prebuild Quality Complete` cuelga de
+`CI Complete`, el único required check del ruleset 21227644 (ver `docs/CONTEXT-CICD.md` §3.2). Evidencia local de la
+misma fecha: size-limit 218.84 kB / 240 kB (entry), 166.65 kB / 200 kB (`Notes`), 648.15 kB / 700 kB (total JS) y
+Lighthouse en verde; con un budget temporal de 1 kB el comando sale **1**.
 
-> **⚠️ Control de costos por paralelización:** Cada bloque matrix (sharding de tests, TIA por workspace) necesita `max-parallel` explícito (ej. `max-parallel: 4`). Sin esto, la factura de GitHub Actions escala linealmente con el tamaño de la matriz. Agregar `concurrency groups` a nivel workflow para cancelar runs obsoletos cuando llega un push nuevo al mismo PR — sin esto, cada push acumula runners corriendo en paralelo sin cancelarse.
+**Bundle Analysis — estado implementado (change `ci-bundle-analysis`, 2026-12-03):** job `bundle-analysis` (Stage 2B,
+path-scoped a `client` y PR-only) que compila con `ANALYZE=true` y publica `reports/bundle/stats.html` (treemap) y
+`reports/bundle/stats.json` (`raw-data`) como artifact de 14 días. `rollup-plugin-visualizer` (v7.3.0, requiere Node
+≥ 22 — el repo corre 22.23.1 por `.nvmrc`) solo se activa con esa variable, así que el build normal y el de
+`frontend-budgets` no pagan el coste. Es **informativo**: `continue-on-error: true` y fuera de
+`prebuild-quality-complete.needs`, mismo patrón que `eslint-v10-advisory`. El informe se escribe fuera de `dist/`
+para no publicarlo con el artifact desplegable.
 
-> **⚠️ Continuous Delivery, no Continuous Deployment:** Este pipeline es **Continuous Delivery** (no Continuous Deployment puro). Stage 9 tiene gate manual explícito (Environment Protection Rules, Security Review Board approval). El código siempre está en estado desplegable, pero un humano decide cuándo apretar el botón hacia Stage 10. Esto es correcto para un ERP financiero: el gate humano en Stage 9 es compliance (SoD — Segregation of Duties), no una limitación técnica.
+**Source Maps Hygiene — estado implementado (change `ci-source-maps-hygiene`, 2026-12-03):** job
+`frontend-sourcemaps-hygiene` (Stage 2B, path-scoped a `client` y PR-only) que compila el cliente y verifica dos
+condiciones sobre `apps/client/dist`: al menos un `.map` generado (el build usa `sourcemap: 'hidden'`, así que deben
+emitirse) y **cero** archivos `.js` con `sourceMappingURL`. Escribe `apps/client/reports/sourcemaps-hygiene.txt`
+(artifact de 14 días) y el veredicto en el Step Summary. Es **informativo** (`continue-on-error: true`, fuera de
+`prebuild-quality-complete.needs`), pero el step sale 1 cuando una condición falla: el check se ve en rojo sin
+bloquear el merge. La exposición pública ya la cubre `frontend-headers-smoke` (nginx responde 404 a `*.map`); la
+subida de los mapas a un sistema de errores sigue **pendiente** de proveedor (no hay uno en el repo).
+
+**Artifact Content Validation — estado implementado (change `ci-artifact-content-validation`, 2026-12-03):** job
+`artifact-content-validation` (Stage 2, `needs: image`, `timeout-minutes: 20`, `contents: read`) que exporta la imagen
+con buildx a un tar en formato `docker save` (`outputs: type=docker`, `cache-from` del scope `server-image`) y ejecuta
+`container-structure-test` **1.22.1** (pineado en `mise.toml` + `mise.lock`) con `--driver tar`: sin daemon Docker y
+sin `commandTests` (el driver tar solo soporta _file existence_ + _metadata_). Config versionada en
+`apps/server/cst-config.yaml`: `.map`/artefactos esperados (`dist/version.json`, `dist/bin/index.js`,
+`prisma/schema.prisma`), ausencias (`.git`, `.env`, `tests/`), `user: app` y `NODE_ENV=production`, más
+`unboundEnvVars` para secretos. Los patrones glob (`.env.*`, `*.test.*`, `*.spec.*`) los recorre un step aparte sobre
+las capas del mismo tar, porque CST solo acepta rutas literales. Reporte `reports/cst-report.txt` (artifact 7 d). Es
+**bloqueante**: sin `continue-on-error` y agregado por `Build Quality Complete`, que todavía **no está bindeado** al
+ruleset 21227644 (procedimiento en `docs/CONTEXT-CICD.md` §29.7): se reporta pero aún no bloquea el merge.
+
+**OCI Labels & Version Coherence — estado implementado (change `ci-oci-labels-coherence`, 2026-12-03):** job
+`oci-labels-version-coherence` (`Build: OCI Labels & Version Coherence`, `needs: [image, artifact-content-validation]`,
+10 min, `contents: read` + `packages: read`) que ejecuta `scripts/ci/verify-image-metadata.mjs`. En **todos** los
+eventos coteja `dist/version.json` (extraído del tar del job anterior y compartido como artifact `image-version-json`
+de 1 día) con el commit y la fecha del commit; con la imagen **publicada** (push y merge queue) hace `docker pull` por
+**digest** y valida las cuatro labels OCI contra el commit, `version.json` y —en releases— contra el TAG. En PRs la
+imagen no se publica: el step de labels se salta, pero el job corre igual (sin skip de job, así que el agregador sigue
+estricto). Es bloqueante y cuelga de `Build Quality Complete`, que todavía no está bindeado al ruleset.
+
+**Image Layer Efficiency — estado implementado (change `ci-image-layer-efficiency`, 2026-12-03):** job
+`image-layer-efficiency` (`Build: Image Layer Efficiency (dive)`, `needs: image`, 25 min, `contents: read`)
+que exporta la imagen con buildx a un tar en formato `docker save` (`outputs: type=docker`, `cache-from`
+del scope `server-image`) y la analiza con **dive 0.13.1** pineado en `mise.toml` + `mise.lock`
+(`mise install --locked "aqua:wagoodman/dive"`), usando `--source docker-archive`: **sin daemon Docker**,
+así que el análisis es idéntico en PRs y en push. Reglas versionadas en `.dive-ci` (raíz):
+`lowestEfficiency: 0.9`, `highestWastedBytes: 50MiB`, `highestUserWastedPercent: 0.2`, conservadoras a
+propósito porque la métrica de eficiencia de dive es experimental. Dos detalles que el plan original daba
+por hechos y no lo son: (1) `--ci` **con** `--json` escribe el informe y sale **0 sin evaluar reglas**, así
+que el job corre dive dos veces —el gate con `--ci` y un step de diagnóstico con `--json`
+(`continue-on-error: true`)—; (2) el wrapper `rules:` del YAML es obligatorio, sin él dive ignora los
+umbrales y el gate sería un falso verde. Artefactos `reports/dive-ci.txt` y `reports/dive-report.json`
+(7 d). Es **bloqueante**: sin `continue-on-error` y agregado por `Build Quality Complete` (binding al
+ruleset 21227644 PENDIENTE, `docs/CONTEXT-CICD.md` §29.7). Rollback si dive resulta flaky:
+`continue-on-error: true` en el job + quitarlo de `needs` del agregador (2 líneas).
+
+**Limitaciones declaradas de este job:** los umbrales **no están calibrados** contra la imagen real
+(en el entorno de desarrollo no hay daemon Docker, así que la verificación empírica usó tars
+sintéticos: imagen sana → exit 0 con 3/3 reglas PASS; imagen que escribe y borra 3 MiB → exit 1;
+tar ilegible → exit 1). Es un **tercer** build de la imagen en el mismo workflow (`image`,
+`artifact-content-validation`, `image-layer-efficiency`), amortiguado por la caché GHA pero no
+gratis: el coste real se mide en el primer run. dive es "beta quality" según su propio README.
+
+> **Recomendación para GitHub Actions:** definir los jobs de Pre-Build como **3 grupos paralelos** (Testing, Security,
+> Quality), cada grupo con sus jobs internos paralelos, y el job de Build con
+> `needs: [pre-build-testing, pre-build-security, pre-build-quality]`. Esto produce feedback de validación en ~1-2
+> minutos vs ~5-10 minutos si todo es secuencial.
+>
+> **⚠️ Control de costos por paralelización:** Cada bloque matrix (sharding de tests, TIA por workspace) necesita
+> `max-parallel` explícito (ej. `max-parallel: 4`). Sin esto, la factura de GitHub Actions escala linealmente con el
+> tamaño de la matriz. Agregar `concurrency groups` a nivel workflow para cancelar runs obsoletos cuando llega un push
+> nuevo al mismo PR — sin esto, cada push acumula runners corriendo en paralelo sin cancelarse.
+>
+> **⚠️ Continuous Delivery, no Continuous Deployment:** Este pipeline es **Continuous Delivery** (no Continuous
+> Deployment puro). Stage 9 tiene gate manual explícito (Environment Protection Rules, Security Review Board approval).
+> El código siempre está en estado desplegable, pero un humano decide cuándo apretar el botón hacia Stage 10. Esto es
+> correcto para un ERP financiero: el gate humano en Stage 9 es compliance (SoD — Segregation of Duties), no una
+> limitación técnica.
 
 ### 23.6 Coverage Merge Gate (requerido con sharding)
 
-Cuando se usa test sharding (Vitest `--shard=1/3`, `--shard=2/3`, `--shard=3/3`), cada shard reporta cobertura parcial. Sin un job explícito de merge, el coverage tripwire ratchet falla falsamente porque compara cobertura parcial contra thresholds absolutos.
+Cuando se usa test sharding (Vitest `--shard=1/3`, `--shard=2/3`, `--shard=3/3`), cada shard reporta cobertura parcial.
+Sin un job explícito de merge, el coverage tripwire ratchet falla falsamente porque compara cobertura parcial contra
+thresholds absolutos.
 
 **Solución:** Agregar job `coverage-merge-gate` después de test sharding:
 
@@ -3519,11 +4260,13 @@ Este job:
 3. Ejecuta check-coverage contra los thresholds absolutos
 4. **Bloquea el pipeline si la cobertura合并后 no cumple**
 
-> **Nota:** Este job es REQUERIDO cuando se usa sharding. Sin él, el ratchet miente — puede fallar falsamente (shard con poca cobertura) o pasar falsamente (shard con cobertura artificialmente alta).
+> **Nota:** Este job es REQUERIDO cuando se usa sharding. Sin él, el ratchet miente — puede fallar falsamente (shard con
+> poca cobertura) o pasar falsamente (shard con cobertura artificialmente alta).
 
 ### 23.7 Rollback Automation Gate (requerido para ERP)
 
-ERP deployments mutan PostgreSQL vía Prisma migrations — rollback es riesgo de datos, no solo código. Un checkbox manual "Rollback Plan documented" no verifica que el script funcione.
+ERP deployments mutan PostgreSQL vía Prisma migrations — rollback es riesgo de datos, no solo código. Un checkbox manual
+"Rollback Plan documented" no verifica que el script funcione.
 
 **Solución:** Agregar job `rollback-gate` que verifique automáticamente que el rollback es ejecutable:
 
@@ -3552,7 +4295,8 @@ Este job:
 3. Verifica que el sistema recupera salud después del rollback
 4. **Bloquea el deploy a producción si el rollback no funciona**
 
-> **⚠️ Mayor ROI para ERP:** Rollback no probado en producción puede corromper datos de negocio. Este gate es el más importante para ERP con DB stateful. Ver §23.3.1 paso 5 (Post-deploy Governance) para el ciclo completo.
+> **⚠️ Mayor ROI para ERP:** Rollback no probado en producción puede corromper datos de negocio. Este gate es el más
+> importante para ERP con DB stateful. Ver §23.3.1 paso 5 (Post-deploy Governance) para el ciclo completo.
 
 ### 23.8 CI vs CD Boundary — Discriminación por Stage
 
@@ -3585,30 +4329,34 @@ Según Octopus Deploy, Atlassian y DeployHQ, la distinción fundamental es:
 
 **Zona gris — Stage 4 (Integration Tests):**
 
-Stage 4 contiene E2E ephemeral deploy que técnicamente ya despliega algo (aunque sea efímero). Según definición estricta, esto ya empieza a mezclar CI con CD. En la práctica, la mayoría de equipos lo tratan como "CI extendido" mientras no toque staging/producción real. El artefacto efímero se destruye al terminar el job — no persiste ni se promueve.
+Stage 4 contiene E2E ephemeral deploy que técnicamente ya despliega algo (aunque sea efímero). Según definición
+estricta, esto ya empieza a mezclar CI con CD. En la práctica, la mayoría de equipos lo tratan como "CI extendido"
+mientras no toque staging/producción real. El artefacto efímero se destruye al terminar el job — no persiste ni se
+promueve.
 
-> **Decisión para project-one:** Este pipeline es **Continuous Delivery**. El gate humano en Stage 9 (Environment Protection Rules) es compliance, no limitación. Stage 11 retroalimenta al ciclo vía DORA metrics y audit trail export.
+> **Decisión para project-one:** Este pipeline es **Continuous Delivery**. El gate humano en Stage 9 (Environment
+> Protection Rules) es compliance, no limitación. Stage 11 retroalimenta al ciclo vía DORA metrics y audit trail export.
 
 ### 23.6 Fuentes de esta sección
 
-| #   | Fuente                        | URL                                                                                                                                                         | Hallazgo clave                          |
-| --- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| 1   | AWS Prescriptive Guidance     | https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html                                                       | Unit tests ANTES de Code build          |
-| 2   | AWS Well-Architected DevOps   | https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/                                                                                         | QA después de cada deployment           |
-| 3   | GitLab SAST                   | https://docs.gitlab.com/ee/user/application_security/sast/                                                                                                  | SAST sobre source code en stage `test`  |
-| 4   | GitLab DAST                   | https://docs.gitlab.com/ee/user/application_security/dast/                                                                                                  | DAST necesita app corriendo             |
-| 5   | GitLab CI/CD Pipelines        | https://docs.gitlab.com/ee/ci/pipelines/                                                                                                                    | Lint como job temprano                  |
-| 6   | DORA — Continuous Integration | https://dora.dev/capabilities/continuous-integration/                                                                                                       | Tests + build en paralelo               |
-| 7   | DORA — Continuous Delivery    | https://dora.dev/capabilities/continuous-delivery/                                                                                                          | Continuous testing throughout lifecycle |
-| 8   | SLSA v1.2 Levels              | https://slsa.dev/spec/v1.2/levels                                                                                                                           | Unit tests como builds L0               |
-| 9   | OWASP DevSecOps Guideline     | https://owasp.org/www-project-devsecops-guideline/                                                                                                          | Detección temprana como objetivo        |
-| 10  | SonarQube Quality Gates       | https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates                                                       | Quality gate bloquea merge              |
-| 11  | Snyk CI/CD Integration        | https://docs.snyk.io/implementation-guides/team-implementation-guide/phase-5-rolling-out-the-prevention-stage/add-and-configure-snyk-to-your-ci-cd-pipeline | Snyk como gatekeeper                    |
-| 12  | Martin Fowler — Test Pyramid  | https://martinfowler.com/bliki/TestPyramid.html                                                                                                             | E2E como segunda línea de defensa       |
-| 13  | Martin Fowler — CI            | https://martinfowler.com/articles/continuousIntegration.html                                                                                                | Build incluye test suite + linters      |
-| 14  | Jenkins Pipeline              | https://www.jenkins.io/doc/book/pipeline/                                                                                                                   | Build → Test → Deploy                   |
-| 15  | Azure DevOps Stages           | https://learn.microsoft.com/en-us/azure/devops/pipelines/process/stages                                                                                     | Stages como divisiones del pipeline     |
-| 16  | CircleCI Workflows            | https://circleci.com/docs/guides/orchestrate/workflows/                                                                                                     | build → test → approval → deploy        |
+| #   | Fuente                        | URL                                                                                                                                                           | Hallazgo clave                          |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1   | AWS Prescriptive Guidance     | <https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-cicd-litmus/understanding-cicd.html>                                                       | Unit tests ANTES de Code build          |
+| 2   | AWS Well-Architected DevOps   | <https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/>                                                                                         | QA después de cada deployment           |
+| 3   | GitLab SAST                   | <https://docs.gitlab.com/ee/user/application_security/sast/>                                                                                                  | SAST sobre source code en stage `test`  |
+| 4   | GitLab DAST                   | <https://docs.gitlab.com/ee/user/application_security/dast/>                                                                                                  | DAST necesita app corriendo             |
+| 5   | GitLab CI/CD Pipelines        | <https://docs.gitlab.com/ee/ci/pipelines/>                                                                                                                    | Lint como job temprano                  |
+| 6   | DORA — Continuous Integration | <https://dora.dev/capabilities/continuous-integration/>                                                                                                       | Tests + build en paralelo               |
+| 7   | DORA — Continuous Delivery    | <https://dora.dev/capabilities/continuous-delivery/>                                                                                                          | Continuous testing throughout lifecycle |
+| 8   | SLSA v1.2 Levels              | <https://slsa.dev/spec/v1.2/levels>                                                                                                                           | Unit tests como builds L0               |
+| 9   | OWASP DevSecOps Guideline     | <https://owasp.org/www-project-devsecops-guideline/>                                                                                                          | Detección temprana como objetivo        |
+| 10  | SonarQube Quality Gates       | <https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates>                                                       | Quality gate bloquea merge              |
+| 11  | Snyk CI/CD Integration        | <https://docs.snyk.io/implementation-guides/team-implementation-guide/phase-5-rolling-out-the-prevention-stage/add-and-configure-snyk-to-your-ci-cd-pipeline> | Snyk como gatekeeper                    |
+| 12  | Martin Fowler — Test Pyramid  | <https://martinfowler.com/bliki/TestPyramid.html>                                                                                                             | E2E como segunda línea de defensa       |
+| 13  | Martin Fowler — CI            | <https://martinfowler.com/articles/continuousIntegration.html>                                                                                                | Build incluye test suite + linters      |
+| 14  | Jenkins Pipeline              | <https://www.jenkins.io/doc/book/pipeline/>                                                                                                                   | Build → Test → Deploy                   |
+| 15  | Azure DevOps Stages           | <https://learn.microsoft.com/en-us/azure/devops/pipelines/process/stages>                                                                                     | Stages como divisiones del pipeline     |
+| 16  | CircleCI Workflows            | <https://circleci.com/docs/guides/orchestrate/workflows/>                                                                                                     | build → test → approval → deploy        |
 
 ---
 
@@ -3616,16 +4364,21 @@ Stage 4 contiene E2E ephemeral deploy que técnicamente ya despliega algo (aunqu
 
 ### 24.1 Descripción
 
-Esta sección documenta los patrones de implementación **producción-ready** para GitHub Actions en entornos empresariales. No es un tutorial — es un catálogo de patrones verificados contra la documentación oficial y changelogs de 2025-2026, con ejemplos YAML reutilizables. Aplica directamente a project-one (monorepo Node.js/Express + React).
+Esta sección documenta los patrones de implementación **producción-ready** para GitHub Actions en entornos
+empresariales. No es un tutorial — es un catálogo de patrones verificados contra la documentación oficial y changelogs
+de 2025-2026, con ejemplos YAML reutilizables. Aplica directamente a project-one (monorepo Node.js/Express + React).
 
 ### 24.2 Reusable Workflows (workflow_call)
 
 #### Por qué importa en enterprise
 
-- Centraliza la política CI/CD: checks de seguridad, deploys y compliance se escriben una vez, se revisan una vez (via CODEOWNERS), y se consumen en todos los repos.
+- Centraliza la política CI/CD: checks de seguridad, deploys y compliance se escriben una vez, se revisan una vez (via
+  CODEOWNERS), y se consumen en todos los repos.
 - Versionados por git tag: los consumers fijan a un tag testeado; breaking changes se rolloutan via nuevos tags.
-- Separación de responsabilidades: reusable workflows orquestan **jobs** (plantillas de pipeline); composite actions encapsulan **step groups** (plantillas de tareas compartidas). Mezclar ambos es el anti-patrón organizacional nº1.
-- **Restricción crítica:** un workflow con `workflow_call` no puede llamar otro con `workflow_call` (solo 1 nivel de nesting). Composite actions no tienen este límite.
+- Separación de responsabilidades: reusable workflows orquestan **jobs** (plantillas de pipeline); composite actions
+  encapsulan **step groups** (plantillas de tareas compartidas). Mezclar ambos es el anti-patrón organizacional nº1.
+- **Restricción crítica:** un workflow con `workflow_call` no puede llamar otro con `workflow_call` (solo 1 nivel de
+  nesting). Composite actions no tienen este límite.
 
 #### Patrón A — Reusable workflow (plantilla de pipeline)
 
@@ -3697,18 +4450,24 @@ runs:
 
 - Repo dedicado `my-org/shared-workflows` con CODEOWNERS, CI propia, y org allowlist.
 - Consumers fijan a **TAGS** (no `@main`) — debugging de cambios combined en `@main` es dolor conocido.
-- Cada action/workflow compartido necesita: ownership claro, PR review obligatoria (CODEOWNERS), inputs/outputs/secrets documentados.
+- Cada action/workflow compartido necesita: ownership claro, PR review obligatoria (CODEOWNERS), inputs/outputs/secrets
+  documentados.
 - Acoplamiento bajo: pasar todo configurable via inputs; nunca hardcodear env names o regiones.
 - Enforce con org-level policies: allowed actions allowlist + SHA enforcement.
 
-> **Fuente:** [GitHub Docs: Reusing workflows](https://docs.github.com/en/actions/concepts/workflows-and-actions/reusing-workflow-configurations), [GitHub Community #171037](https://github.com/orgs/community/discussions/171037), [Incredibuild: Reusable Workflows Best Practices](https://www.incredibuild.com/blog/best-practices-to-create-reusable-workflows-on-github-actions)
+> **Fuente:** [GitHub Docs: Reusing
+> workflows](https://docs.github.com/en/actions/concepts/workflows-and-actions/reusing-workflow-configurations), [GitHub
+> Community #171037](https://github.com/orgs/community/discussions/171037), [Incredibuild: Reusable Workflows Best
+> Practices](https://www.incredibuild.com/blog/best-practices-to-create-reusable-workflows-on-github-actions)
 
 ### 24.3 Concurrency Controls
 
 #### Por qué importa en enterprise
 
-- PR runs obsoletas queman runner minutes; deploys superpuestos corrompen estado (DB locks, prod half-deployed); releases sin coordinación se compiten entre sí.
-- **Queue support** (nuevo May 2026 GA): permite serializar deploys SIN cancellation — anteriormente un segundo run reemplazaba el pendiente. Soporta hasta 100 runs encolados por grupo.
+- PR runs obsoletas queman runner minutes; deploys superpuestos corrompen estado (DB locks, prod half-deployed);
+  releases sin coordinación se compiten entre sí.
+- **Queue support** (nuevo May 2026 GA): permite serializar deploys SIN cancellation — anteriormente un segundo run
+  reemplazaba el pendiente. Soporta hasta 100 runs encolados por grupo.
 
 #### Patrón A — PR cancellation scopeado a eventos
 
@@ -3720,7 +4479,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 ```
 
-> **NUNCA** setear `cancel-in-progress: true` literal en workflows que también corren en push-to-main o release tags — un deploy podría ser cancelado mid-run.
+> **NUNCA** setear `cancel-in-progress: true` literal en workflows que también corren en push-to-main o release tags —
+> un deploy podría ser cancelado mid-run.
 
 #### Patrón B — Serialized deployments con queueing
 
@@ -3756,7 +4516,9 @@ jobs:
 - Agregar `timeout-minutes` a jobs para prevenir colas infinitas de stuck predecessors.
 - Monorepo caution: NO usar un group global `deploy` para todos los servicios; keyear por service o environment.
 
-> **Fuente:** [GitHub: Concurrency](https://docs.github.com/en/actions/concepts/workflows-and-actions/concurrency), [GitHub Changelog May 2026](https://github.blog/changelog/2026-05-07-github-actions-concurrency-groups-now-allow-larger-queues/)
+> **Fuente:** [GitHub: Concurrency](https://docs.github.com/en/actions/concepts/workflows-and-actions/concurrency),
+> [GitHub Changelog May
+> 2026](https://github.blog/changelog/2026-05-07-github-actions-concurrency-groups-now-allow-larger-queues/)
 
 ### 24.4 Caching Strategies
 
@@ -3807,7 +4569,8 @@ jobs:
     cache-to: type=gha,mode=max # cachea capas intermedias multi-stage
 ```
 
-- `mode=max` cachea todas las capas intermedias. Requiere Buildx >= v0.21.0 / BuildKit >= v0.20.0 tras la migración Apr 2025 a Cache service API v2.
+- `mode=max` cachea todas las capas intermedias. Requiere Buildx >= v0.21.0 / BuildKit >= v0.20.0 tras la migración Apr
+  2025 a Cache service API v2.
 - Para >10GB o cross-repo sharing: `type=registry,ref=ghcr.io/myorg/myapp:buildcache,mode=max`.
 
 #### Patrón D — Turborepo remote caching (monorepo)
@@ -3827,9 +4590,13 @@ steps:
   - run: pnpm turbo build test
 ```
 
-- Nuevo: `turbo.json` → `remoteCache.signature: true` + `TURBO_REMOTE_CACHE_SIGNATURE_KEY` firma cache artifacts (integrity protection contra cache poisoning).
+- Nuevo: `turbo.json` → `remoteCache.signature: true` + `TURBO_REMOTE_CACHE_SIGNATURE_KEY` firma cache artifacts
+  (integrity protection contra cache poisoning).
 
-> **Fuente:** [GitHub: Dependency Caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching), [Turborepo CI Vendors](https://turborepo.dev/docs/guides/ci-vendors/github-actions), [Tenki: CI Caching](https://tenki.cloud/blog/github-actions-caching-npm-docker-turborepo)
+> **Fuente:** [GitHub: Dependency
+> Caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching), [Turborepo CI
+> Vendors](https://turborepo.dev/docs/guides/ci-vendors/github-actions), [Tenki: CI
+> Caching](https://tenki.cloud/blog/github-actions-caching-npm-docker-turborepo)
 
 ### 24.5 Matrix Builds
 
@@ -3853,7 +4620,8 @@ strategy:
         experimental: true
 ```
 
-- `fail-fast` default es `true` — bueno para velocidad, malo para signal. Enterprise PR gates usualmente quieren `fail-fast: false`.
+- `fail-fast` default es `true` — bueno para velocidad, malo para signal. Enterprise PR gates usualmente quieren
+  `fail-fast: false`.
 - Experimental combos: `continue-on-error: ${{ matrix.experimental }}` para que bleeding-edge combos nunca blockeen merges.
 
 #### Patrón B — Dynamic matrix desde detection job (monorepo / affected-only)
@@ -3891,8 +4659,10 @@ jobs:
 
 #### Por qué importa en enterprise
 
-- Environments = change-management gate antes de prod: aprobación humana, cooling-off window, branch restriction, blast-radius-limited secrets — todo auditable.
-- **Tier caveat:** required reviewers y wait timers en private repos requieren Enterprise; Free/Pro/Team los obtienen solo en public repos.
+- Environments = change-management gate antes de prod: aprobación humana, cooling-off window, branch restriction,
+  blast-radius-limited secrets — todo auditable.
+- **Tier caveat:** required reviewers y wait timers en private repos requieren Enterprise; Free/Pro/Team los obtienen
+  solo en public repos.
 
 #### Patrón — job targeting a protected environment
 
@@ -3921,18 +4691,24 @@ jobs:
 
 #### Composición empresarial
 
-- **Un build por tag, promover el MISMO artifact:** staging auto-deploys, production requiere approval — **nunca rebuild en prod**.
+- **Un build por tag, promover el MISMO artifact:** staging auto-deploys, production requiere approval — **nunca rebuild
+  en prod**.
 - Pair environment rules con repository Rulesets + required checks.
 - Environment-scoped secrets reducen blast radius; preferir OIDC sobre stored cloud keys.
 - Concurrency: dar a cada environment su propio group (`deploy-${{ inputs.environment }}`, `queue: max`).
 
-> **Fuente:** [GitHub: Environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/using-environments-for-deployment), [GitHub Mar 2026: deployment false](https://learn.github.com/product-guides/github-actions/succeed-long-term/implement-deployment-controls-and-environment-protection)
+> **Fuente:** [GitHub:
+> Environments](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/using-environments-for-deployment),
+> [GitHub Mar 2026: deployment
+> false](https://learn.github.com/product-guides/github-actions/succeed-long-term/implement-deployment-controls-and-environment-protection)
 
 ### 24.7 OIDC for Cloud Providers
 
 #### Por qué importa en enterprise
 
-- Elimina la clase entera de leaked long-lived cloud secrets: sin AWS keys / GCP SA JSON / Azure creds en GitHub Secrets. Tokens son job-scoped, expiran en minutos, y cada emisión se audita (CloudTrail / GCP logs / Entra audit) con repo+branch+workflow+run ID.
+- Elimina la clase entera de leaked long-lived cloud secrets: sin AWS keys / GCP SA JSON / Azure creds en GitHub
+  Secrets. Tokens son job-scoped, expiran en minutos, y cada emisión se audita (CloudTrail / GCP logs / Entra audit) con
+  repo+branch+workflow+run ID.
 - La rotación se vuelve innecesaria; los audit trails se vuelven estructurales en vez de manuales.
 
 #### Patrón A — AWS (IAM web identity federation)
@@ -4002,8 +4778,10 @@ steps:
 }
 ```
 
-- **Scopear a repo + branch** (`ref:refs/heads/main`) + **environment** (`environment:production`). NUNCA grantear a PR workflows roles de prod — `pull_request` runs pueden ser triggered por forks.
-- Pitfalls: subject conditions overly permissive; missing environment protection rules; reusable-workflow injection; long token TTLs (keep 900s / 15 min floor).
+- **Scopear a repo + branch** (`ref:refs/heads/main`) + **environment** (`environment:production`). NUNCA grantear a PR
+  workflows roles de prod — `pull_request` runs pueden ser triggered por forks.
+- Pitfalls: subject conditions overly permissive; missing environment protection rules; reusable-workflow injection;
+  long token TTLs (keep 900s / 15 min floor).
 
 > **Fuente:** [GitHub: OIDC](https://docs.github.com/en/actions/concepts/security/openid-connect), [Scramble ID: OIDC Federation](https://www.scrambleid.com/learn/github-actions-oidc-federation-across-clouds)
 
@@ -4011,7 +4789,8 @@ steps:
 
 #### Por qué importa en enterprise
 
-- Monorepos ejecutan 10-100x más CI jobs que single-repo teams. Configs naïfs explotan minutes, queue time y costo. **Affected-only execution** es la diferencia entre 90 jobs y 8 por PR.
+- Monorepos ejecutan 10-100x más CI jobs que single-repo teams. Configs naïfs explotan minutes, queue time y costo.
+  **Affected-only execution** es la diferencia entre 90 jobs y 8 por PR.
 
 #### Capa 1 — Workflow-level path triggers (cheap, coarse)
 
@@ -4055,8 +4834,11 @@ jobs:
       - run: npm test --workspace=apps/server
 ```
 
-- Implementación real en project-one: el job `repo-discovery` (name: "Detect Changes") en `ci.yml` replica este patrón con filters `client`/`server`/`e2e`/`shared` (`apps/client/**`, `apps/server/**`, `e2e/**`, `package.json` + lockfile + `.github/workflows/**`). 20+ jobs usan `needs: repo-discovery`; `ci-complete` lo incluye en su agregación.
-- Por qué no solo built-in paths: built-in triggers funcionan al nivel de WORKFLOW; paths-filter habilita condiciones por job/step y entrega JSON a matrix `fromJson`.
+- Implementación real en project-one: el job `repo-discovery` (name: "Detect Changes") en `ci.yml` replica este patrón
+  con filters `client`/`server`/`e2e`/`shared` (`apps/client/**`, `apps/server/**`, `e2e/**`, `package.json` + lockfile
+  - `.github/workflows/**`). 20+ jobs usan `needs: repo-discovery`; `ci-complete` lo incluye en su agregación.
+- Por qué no solo built-in paths: built-in triggers funcionan al nivel de WORKFLOW; paths-filter habilita condiciones
+  por job/step y entrega JSON a matrix `fromJson`.
 
 #### Capa 3 — Turborepo affected-only + remote cache
 
@@ -4071,13 +4853,17 @@ steps:
 - `'...[origin/main]'` = changed packages + sus dependents.
 - Medir: cache hit rate (>80% target), queue time (<30s target).
 
-> **Fuente:** [dorny/paths-filter](https://github.com/dorny/paths-filter), [Turborepo CI](https://turborepo.dev/docs/guides/ci-vendors/github-actions), [WarpBuild: Monorepo Guide](https://www.warpbuild.com/blog/github-actions-monorepo-guide)
+> **Fuente:** [dorny/paths-filter](https://github.com/dorny/paths-filter), [Turborepo
+> CI](https://turborepo.dev/docs/guides/ci-vendors/github-actions), [WarpBuild: Monorepo
+> Guide](https://www.warpbuild.com/blog/github-actions-monorepo-guide)
 
 ### 24.9 Security Hardening
 
 #### Por qué importa en enterprise
 
-El compromise de **tj-actions/changed-files** (Mar 2025, CVE-2025-30066, ~23,000 repos) probó que version tags son attack surface mutable: attackers repointaron tags existentes a malicious code. El blast radius se define por qué pueden hacer las actions, qué código confían, y a qué pueden acceder.
+El compromise de **tj-actions/changed-files** (Mar 2025, CVE-2025-30066, ~23,000 repos) probó que version tags son
+attack surface mutable: attackers repointaron tags existentes a malicious code. El blast radius se define por qué pueden
+hacer las actions, qué código confían, y a qué pueden acceder.
 
 #### Control 1 — SHA-pin cada third-party action (ahora ENFORCEABLE)
 
@@ -4089,7 +4875,8 @@ El compromise de **tj-actions/changed-files** (Mar 2025, CVE-2025-30066, ~23,000
 - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
 ```
 
-- **Aug 2025 GA:** org/enterprise policy puede (a) enforce full-SHA pinning (workflows usando tags FAIL) y (b) blocklist actions específicas con prefix `!`.
+- **Aug 2025 GA:** org/enterprise policy puede (a) enforce full-SHA pinning (workflows usando tags FAIL) y (b) blocklist
+  actions específicas con prefix `!`.
 - Mantener actualizados: Dependabot (version-updates) + Renovate automatizan SHA bumps.
 
 #### Control 2 — Least-privilege permissions
@@ -4110,7 +4897,7 @@ jobs:
 
 #### Control 3 — CODEOWNERS on workflow files
 
-```
+```text
 # .github/CODEOWNERS
 .github/workflows/ @my-org/platform-eng
 .github/actions/     @my-org/platform-eng
@@ -4135,7 +4922,8 @@ steps:
 
 - Binding subject (artifact + digest) a SLSA v1.2 build provenance (in-toto format), signed con short-lived Sigstore cert.
 - Verify: `gh attestation verify <artifact> --repo owner/repo`.
-- Achieves **SLSA v1 Build Level 3** cuando se combina con reusable workflows (permissions: `attestations: write` + `contents: read` + `id-token: write` en BOTH caller y reusable workflow).
+- Achieves **SLSA v1 Build Level 3** cuando se combina con reusable workflows (permissions: `attestations: write` +
+  `contents: read` + `id-token: write` en BOTH caller y reusable workflow).
 
 #### Control 5 — Script injection prevention
 
@@ -4153,7 +4941,10 @@ steps:
 - `step-security/harden-runner` per job: egress allowlists + runtime monitoring.
 - Self-hosted runners: **ephemeral only** (`--ephemeral` / ARC), nunca en public repos.
 
-> **Fuente:** [GitHub Changelog Aug 2025: SHA Pinning Policy](https://github.blog/changelog/2025-08-15-github-actions-policy-now-supports-blocking-and-sha-pinning-actions), [GitHub: Secure Use](https://docs.github.com/en/actions/reference/security/secure-use), [actions/attest-build-provenance](https://github.com/actions/attest-build-provenance)
+> **Fuente:** [GitHub Changelog Aug 2025: SHA Pinning
+> Policy](https://github.blog/changelog/2025-08-15-github-actions-policy-now-supports-blocking-and-sha-pinning-actions),
+> [GitHub: Secure Use](https://docs.github.com/en/actions/reference/security/secure-use),
+> [actions/attest-build-provenance](https://github.com/actions/attest-build-provenance)
 
 ### 24.10 Checklist consolidado — GitHub Actions Enterprise
 
@@ -4198,7 +4989,8 @@ rules:
 
 #### Scoped Secrets
 
-Los secrets ahora se pueden scopear por **workflow file** además de environment. Esto evita que reusable workflows hereden secrets innecesariamente:
+Los secrets ahora se pueden scopear por **workflow file** además de environment. Esto evita que reusable workflows
+hereden secrets innecesariamente:
 
 ```yaml
 jobs:
@@ -4209,11 +5001,13 @@ jobs:
 
 #### Egress Firewall nativo
 
-Control de red a nivel de workflow: permitir solo conexiones a dominios aprobados. Previene data exfiltration desde pipelines compromised. Se define vía repository ruleset.
+Control de red a nivel de workflow: permitir solo conexiones a dominios aprobados. Previene data exfiltration desde
+pipelines compromised. Se define vía repository ruleset.
 
 #### Immutable Releases
 
-Las releases de GitHub ahora soportan **immutability**: una vez publicada, no se puede modificar el artifact. Complementa SLSA provenance y cosign signatures.
+Las releases de GitHub ahora soportan **immutability**: una vez publicada, no se puede modificar el artifact.
+Complementa SLSA provenance y cosign signatures.
 
 #### `dependencies:` Section con SHA-lock
 
@@ -4230,7 +5024,10 @@ dependencies:
 
 **Impacto:** receptor puede auditar dependencias sin leer cada `uses:` en steps.
 
-> **Fuentes:** [GitHub Actions 2026 Security Roadmap](https://github.blog/news-insights/product-news/whats-coming-to-our-github-actions-2026-security-roadmap/), [Workflow Execution Protections](https://github.blog/changelog/2026-06-18-control-who-and-what-triggers-github-actions-workflows/)
+> **Fuentes:** [GitHub Actions 2026 Security
+> Roadmap](https://github.blog/news-insights/product-news/whats-coming-to-our-github-actions-2026-security-roadmap/),
+> [Workflow Execution
+> Protections](https://github.blog/changelog/2026-06-18-control-who-and-what-triggers-github-actions-workflows/)
 
 ---
 
@@ -4238,13 +5035,18 @@ dependencies:
 
 ### 25.1 Descripción
 
-La seguridad de la supply chain de software se convirtió en el **foco regulatorio nº1** de 2024-2026: EO 14028 (US), EU Cyber Resilience Act (2024/1689), OMB M-22-18 (attestation), FedRAMP, y DoD CMMC. Un pipeline CI/CD seguro no es opcional — es requisito de compliance para vender software a gobiernos y empresas reguladas. Esta sección documenta los marcos y herramientas que constituyen una supply chain enterprise-grade.
+La seguridad de la supply chain de software se convirtió en el **foco regulatorio nº1** de 2024-2026: EO 14028 (US), EU
+Cyber Resilience Act (2024/1689), OMB M-22-18 (attestation), FedRAMP, y DoD CMMC. Un pipeline CI/CD seguro no es
+opcional — es requisito de compliance para vender software a gobiernos y empresas reguladas. Esta sección documenta los
+marcos y herramientas que constituyen una supply chain enterprise-grade.
 
 ### 25.2 SLSA Framework (Supply-chain Levels for Software Artifacts)
 
 #### Qué es
 
-SLSA (pronunciado "salsa", slsa.dev) es un framework de seguridad creado por Google y mantenido bajo OpenSSF. SLSA v1.x reestructura el framework en **tracks**: Source (provenance del source code y review policy), Build (provenance del build), y Reproducibility (track futuro).
+SLSA (pronunciado "salsa", slsa.dev) es un framework de seguridad creado por Google y mantenido bajo OpenSSF. SLSA v1.x
+reestructura el framework en **tracks**: Source (provenance del source code y review policy), Build (provenance del
+build), y Reproducibility (track futuro).
 
 #### Niveles de Build (qué requiere cada uno)
 
@@ -4255,7 +5057,9 @@ SLSA (pronunciado "salsa", slsa.dev) es un framework de seguridad creado por Goo
 | **Build L3**     | Hardened, hermetic — ephemeral isolated environments, no shared state, no network access (hermetic), provenance out-of-band, two-party source review | Even con full control del build config, no se puede forge provenance | Reusable workflows + `actions/attest` con trusted-builder pattern |
 | **Reproducible** | Bit-for-bit reproducible builds                                                                                                                      | Aspiracional/future; pocas orgs operan aquí                          | slsa-framework/slsa-github-generator (maintenance mode)           |
 
-> **Nota:** slsa-github-generator está en **maintenance mode** (último release v2.1.0, Feb 2025). GitHub Artifact Attestations es el camino recomendado en GitHub Actions. Verificar con `gh attestation verify` en vez de `slsa-verifier`.
+> **Nota:** slsa-github-generator está en **maintenance mode** (último release v2.1.0, Feb 2025). GitHub Artifact
+> Attestations es el camino recomendado en GitHub Actions. Verificar con `gh attestation verify` en vez de
+> `slsa-verifier`.
 
 #### Implementación — GitHub Artifact Attestations (recomendado 2025+)
 
@@ -4282,7 +5086,8 @@ steps:
 
 #### Qué es
 
-Sigstore es un proyecto OpenSSF que provee un ecosistema gratuito para signing y verification de artifacts. Tres componentes core:
+Sigstore es un proyecto OpenSSF que provee un ecosistema gratuito para signing y verification de artifacts. Tres
+componentes core:
 
 | Componente | Función                                                                                                        |
 | ---------- | -------------------------------------------------------------------------------------------------------------- |
@@ -4318,9 +5123,11 @@ steps:
         dist/app
 ```
 
-> **CRÍTICO:** Siempre pin `--certificate-identity` y `--certificate-oidc-issuer` en verification; de lo contrario solo pruebas "alguien lo firmó".
-
-> **Fuente:** [Sigstore Docs](https://docs.sigstore.dev/cosign/signing/overview/), [Fulcio](https://github.com/sigstore/fulcio), [Rekor](https://github.com/sigstore/rekor)
+> **CRÍTICO:** Siempre pin `--certificate-identity` y `--certificate-oidc-issuer` en verification; de lo contrario solo
+> pruebas "alguien lo firmó".
+>
+> **Fuente:** [Sigstore Docs](https://docs.sigstore.dev/cosign/signing/overview/),
+> [Fulcio](https://github.com/sigstore/fulcio), [Rekor](https://github.com/sigstore/rekor)
 
 ### 25.4 In-toto (CNCF Graduated, Apr 2025)
 
@@ -4328,12 +5135,16 @@ steps:
 
 in-toto es un proyecto CNCF **graduated** (abril 2025) para supply chain integrity. Dos capas:
 
-1. **Classic layout/link model** — defines un _layout_ (qué steps deben correr) y _link metadata_ (evidencia firmada de qué pasó realmente).
-2. **In-toto Attestation Framework (ITE-6)** — formato genérico de signed statement: DSSE envelope → Statement → `subject[]` + `predicateType` + `predicate`. **Este es el layer que el ecosistema estandarizó.**
+1. **Classic layout/link model** — defines un _layout_ (qué steps deben correr) y _link metadata_ (evidencia firmada de
+   qué pasó realmente).
+2. **In-toto Attestation Framework (ITE-6)** — formato genérico de signed statement: DSSE envelope → Statement →
+   `subject[]` + `predicateType` + `predicate`. **Este es el layer que el ecosistema estandarizó.**
 
 #### Por qué importa
 
-SLSA provenance se define como in-toto attestation predicate type; GitHub Artifact Attestations emite signed in-toto statements; cosign attest y Docker BuildKit attestations también producen formato in-toto. Es la **lingua franca** de supply chain metadata — SBOMs, provenance, vuln-scan results, y policy decisions comparten un envelope format.
+SLSA provenance se define como in-toto attestation predicate type; GitHub Artifact Attestations emite signed in-toto
+statements; cosign attest y Docker BuildKit attestations también producen formato in-toto. Es la **lingua franca** de
+supply chain metadata — SBOMs, provenance, vuln-scan results, y policy decisions comparten un envelope format.
 
 Adopters en producción: Datadog (desde 2019), SolarWinds (post-SUNBURST pipeline redesign), Autodesk (FedRAMP ATO).
 
@@ -4343,7 +5154,8 @@ Adopters en producción: Datadog (desde 2019), SolarWinds (post-SUNBURST pipelin
 
 #### Qué son
 
-Un Software Bill of Materials (SBOM) es un inventario machine-readable de componentes en software — **requerido** por US EO 14028 y EU Cyber Resilience Act (BSI TR-03183-2 requiere CycloneDX 1.6+ o SPDX 3.0.1+).
+Un Software Bill of Materials (SBOM) es un inventario machine-readable de componentes en software — **requerido** por US
+EO 14028 y EU Cyber Resilience Act (BSI TR-03183-2 requiere CycloneDX 1.6+ o SPDX 3.0.1+).
 
 | Aspecto     | CycloneDX (OWASP, ECMA-424)                                     | SPDX (Linux Foundation, ISO/IEC 5962:2021)            |
 | ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
@@ -4352,7 +5164,8 @@ Un Software Bill of Materials (SBOM) es un inventario machine-readable de compon
 | Tools       | CycloneDX CLI, cdxgen, plugins                                  | Microsoft SBOM Tool, SPDX tools                       |
 | Cuándo usar | DevSecOps, vulnerability workflows, compliance para EU CRA      | Legal/IP audits, export control, M&A due diligence    |
 
-**Recomendación práctica:** generar **ambos** del mismo build (tools lo hacen trivial) — legal teams obtienen SPDX, security teams obtienen CycloneDX.
+**Recomendación práctica:** generar **ambos** del mismo build (tools lo hacen trivial) — legal teams obtienen SPDX,
+security teams obtienen CycloneDX.
 
 #### Herramientas de generación
 
@@ -4423,13 +5236,18 @@ updates:
       interval: weekly
 ```
 
-> **Fuente:** [Dependabot](https://docs.github.com/en/code-security/dependabot), [Renovate](https://github.com/renovatebot/renovate), [Socket.dev](https://socket.dev/), [dependency-review-action](https://github.com/actions/dependency-review-action)
+> **Fuente:** [Dependabot](https://docs.github.com/en/code-security/dependabot),
+> [Renovate](https://github.com/renovatebot/renovate), [Socket.dev](https://socket.dev/),
+> [dependency-review-action](https://github.com/actions/dependency-review-action)
 
 ### 25.7 OpenSSF Scorecard
 
 #### Qué es
 
-OpenSSF Scorecard es una herramienta automatizada que puntúa (0-10) un repositorio contra ~19 supply-chain risk checks: Pinned-Dependencies, Token-Permissions, Branch-Protection, Signed-Releases, Fuzzing, SAST, Dependency-Update-Tool, Vulnerabilities, Code-Review, Security-Policy, Dangerous-Workflow, CI-Tests, Binary-Artifacts, Packaging, Maintained, License, Contributors, CII-Best-Practices.
+OpenSSF Scorecard es una herramienta automatizada que puntúa (0-10) un repositorio contra ~19 supply-chain risk checks:
+Pinned-Dependencies, Token-Permissions, Branch-Protection, Signed-Releases, Fuzzing, SAST, Dependency-Update-Tool,
+Vulnerabilities, Code-Review, Security-Policy, Dangerous-Workflow, CI-Tests, Binary-Artifacts, Packaging, Maintained,
+License, Contributors, CII-Best-Practices.
 
 #### Implementación
 
@@ -4462,13 +5280,16 @@ jobs:
 
 El action **signa resultados y los sube a Rekor** (tamper-evident), y upload SARIF para CodeQL/code scanning integration.
 
-> **Fuente:** [OpenSSF Scorecard](https://github.com/ossf/scorecard), [Scorecard Action](https://github.com/ossf/scorecard-action), [scorecard.dev](https://scorecard.dev/)
+> **Fuente:** [OpenSSF Scorecard](https://github.com/ossf/scorecard), [Scorecard
+> Action](https://github.com/ossf/scorecard-action), [scorecard.dev](https://scorecard.dev/)
 
 ### 25.8 NIST SSDF (SP 800-218) — Mapeo a CI/CD
 
 #### Qué es
 
-NIST SP 800-218 define el **Secure Software Development Framework** (SSDF) — un core set de prácticas de secure software development integrable en cualquier SDLC. Baseline: **v1.1 (Feb 2022)**. **Rev. 1 / v1.2** initial public draft publicado Dec 2025 (en response a EO 14306).
+NIST SP 800-218 define el **Secure Software Development Framework** (SSDF) — un core set de prácticas de secure software
+development integrable en cualquier SDLC. Baseline: **v1.1 (Feb 2022)**. **Rev. 1 / v1.2** initial public draft
+publicado Dec 2025 (en response a EO 14306).
 
 #### Los 4 practice groups y su mapeo a CI/CD
 
@@ -4497,7 +5318,9 @@ NIST SP 800-218 define el **Secure Software Development Framework** (SSDF) — u
 
 #### Por qué importa para compliance
 
-SSDF es el baseline para **EO 14028** secure software requirements y **OMB M-22-18 Secure Software Attestation Form** requerido de software producers vendiendo al gobierno US federal; ampliamente referenciado por FedRAMP y procurement enterprise.
+SSDF es el baseline para **EO 14028** secure software requirements y **OMB M-22-18 Secure Software Attestation Form**
+requerido de software producers vendiendo al gobierno US federal; ampliamente referenciado por FedRAMP y procurement
+enterprise.
 
 > **Nota:** Para mapeo detallado de cada componente del pipeline a NIST/CISA, ver §25.11.
 
@@ -4513,13 +5336,16 @@ SSDF es el baseline para **EO 14028** secure software requirements y **OMB M-22-
 | **6. Continuous assessment** | OpenSSF Scorecard weekly con SARIF upload                                                             | Ongoing supply chain health                                                |
 | **7. Compliance evidence**   | Documentar SSDF mapping, archivar SBOMs + attestations per release, SECURITY.md con disclosure policy | EO 14028/FedRAMP attestation                                               |
 
-> **Nota para ERP:** El target recomendado es **SLSA Build L2** (hosted build + signed provenance + SBOM). SLSA L3/L4 requiere hermetic builds, two-party verification, y hardened runners — justified para distribución externa, overkill para ERP interno. Ver §23.3 diagrama para la distribución correcta de SLSA claims.
+> **Nota para ERP:** El target recomendado es **SLSA Build L2** (hosted build + signed provenance + SBOM). SLSA L3/L4
+> requiere hermetic builds, two-party verification, y hardened runners — justified para distribución externa, overkill
+> para ERP interno. Ver §23.3 diagrama para la distribución correcta de SLSA claims.
 
 ### 25.10 CISA CI/CD Security Guidance
 
 #### Qué es
 
-CISA (Cybersecurity and Infrastructure Security Agency) es la agencia del DHS enfocada en protección de infraestructura crítica, incluyendo software supply chain. Publica guías operativas para asegurar CI/CD contra amenazas reales.
+CISA (Cybersecurity and Infrastructure Security Agency) es la agencia del DHS enfocada en protección de infraestructura
+crítica, incluyendo software supply chain. Publica guías operativas para asegurar CI/CD contra amenazas reales.
 
 #### Documentos clave
 
@@ -4552,7 +5378,9 @@ CISA (Cybersecurity and Infrastructure Security Agency) es la agencia del DHS en
 | Access controls          | GitHub Environments, required reviewers, least-privilege permissions   |
 | Vulnerability management | Semgrep SAST, early-abort gate (critical/high), KEV-aware patching     |
 
-> **Fuente:** [CISA Securing CI/CD](https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-118a), [CISA Supply Chain](https://www.cisa.gov/topics/cyber-threats-and-advisories/addressing-vulnerabilities/secure-software-development), [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
+> **Fuente:** [CISA Securing CI/CD](https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-118a), [CISA Supply
+> Chain](https://www.cisa.gov/topics/cyber-threats-and-advisories/addressing-vulnerabilities/secure-software-development),
+> [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
 
 ### 25.11 NIST/CISA Mapping a project-one Pipeline
 
@@ -4589,7 +5417,9 @@ La siguiente tabla mapea cada componente del pipeline de project-one a los contr
 | **AU-2**     | Audit Events                                  | Audit trail, logs inmutables, evidence collection           |
 | **AU-3**     | Content of Audit Records                      | Quién hizo qué, cuándo, por qué — trazabilidad completa     |
 
-> **Fuente:** [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final), [NIST SP 800-218 SSDF](https://csrc.nist.gov/projects/ssdf), [NIST IR 8397](https://csrc.nist.gov/pubs/ir/8397/final), [CISA Securing CI/CD](https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-118a)
+> **Fuente:** [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final), [NIST SP 800-218
+> SSDF](https://csrc.nist.gov/projects/ssdf), [NIST IR 8397](https://csrc.nist.gov/pubs/ir/8397/final), [CISA Securing
+> CI/CD](https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-118a)
 
 ---
 
@@ -4654,7 +5484,10 @@ Elite = **127x** faster lead time, **182x** more deployments/yr, **8x** lower CF
 | Growth 100–500                 | 30–100/day                                   |
 | Regulated (fintech/healthcare) | Weekly + CFR <3% puede ser elite en contexto |
 
-> **Fuente:** [DORA Metrics Guide](https://dora.dev/guides/dora-metrics/), [2025 DORA AI Report](https://cloud.google.com/resources/content/2025-dora-ai-assisted-software-development-report), [Accelerate Book](https://itrevolution.com/product/accelerate/), [cd.foundation DORA 5](https://cd.foundation/blog/2025/10/16/dora-5-metrics)
+> **Fuente:** [DORA Metrics Guide](https://dora.dev/guides/dora-metrics/), [2025 DORA AI
+> Report](https://cloud.google.com/resources/content/2025-dora-ai-assisted-software-development-report), [Accelerate
+> Book](https://itrevolution.com/product/accelerate/), [cd.foundation DORA
+> 5](https://cd.foundation/blog/2025/10/16/dora-5-metrics)
 
 ### 26.2 CI/CD Cost Optimization (GitHub Actions focus)
 
@@ -4666,9 +5499,11 @@ Elite = **127x** faster lead time, **182x** more deployments/yr, **8x** lower CF
 | Windows 2-core | $0.016/min | $0.010/min | **-38%** |
 | macOS          | $0.080/min | $0.062/min | **-23%** |
 
-**Free tier:** 2,000 Linux min/mo + 500MB storage. **Team:** $4/user, 3,000 min. **Enterprise:** $21/user, 50,000 min. Storage overage: $0.25/GB/mo. Windows count 2x, macOS 10x contra quotas.
+**Free tier:** 2,000 Linux min/mo + 500MB storage. **Team:** $4/user, 3,000 min. **Enterprise:** $21/user, 50,000 min.
+Storage overage: $0.25/GB/mo. Windows count 2x, macOS 10x contra quotas.
 
-**Self-hosted runner fee:** $0.002/min announced Dec 2025 (Mar 2026 start) — **postponed after backlash; never took effect**. Self-hosted remains free at platform level. May resurface — budget defensively.
+**Self-hosted runner fee:** $0.002/min announced Dec 2025 (Mar 2026 start) — **postponed after backlash; never took
+effect**. Self-hosted remains free at platform level. May resurface — budget defensively.
 
 #### Optimization levers ranked by ROI
 
@@ -4696,7 +5531,10 @@ Elite = **127x** faster lead time, **182x** more deployments/yr, **8x** lower CF
 
 **Reducción total: 88%** ($211→$26/mo).
 
-> **Fuente:** [GitHub Actions Billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions), [GitHub Pricing Changelog Dec 2025](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/), [WarpBuild: Cost Reduction](https://www.warpbuild.com/blog/github-actions-cost-reduction)
+> **Fuente:** [GitHub Actions Billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+> [GitHub Pricing Changelog Dec
+> 2025](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/),
+> [WarpBuild: Cost Reduction](https://www.warpbuild.com/blog/github-actions-cost-reduction)
 
 ### 26.3 Pipeline Performance Targets
 
@@ -4713,29 +5551,40 @@ Elite = **127x** faster lead time, **182x** more deployments/yr, **8x** lower CF
 
 #### Flaky tests — el costo hidden #1
 
-"a third of teams slow CI is actually 5-10 flaky tests." Las herramientas maduras (BuildPulse, Trunk Flaky Tests, Allure TestOps, Datadog Test Optimization) auto-detectan, quarantinan, y miden flake impact en hours/PRs-blocked.
+"a third of teams slow CI is actually 5-10 flaky tests." Las herramientas maduras (BuildPulse, Trunk Flaky Tests, Allure
+TestOps, Datadog Test Optimization) auto-detectan, quarantinan, y miden flake impact en hours/PRs-blocked.
 
-**Quarantine workflow:** state machine — quarantine blockea PR merge pero sigue corriendo; **requiere humano para restaurar** (verificar commit nuevo en archivo del test en 7 días, o aprobación manual); >3 retries usualmente significa remediation, no más retries.
+**Quarantine workflow:** state machine — quarantine blockea PR merge pero sigue corriendo; **requiere humano para
+restaurar** (verificar commit nuevo en archivo del test en 7 días, o aprobación manual); >3 retries usualmente significa
+remediation, no más retries.
 
-> **⚠️ Peligro del auto-restore automático:** Restaurar un test flaky después de 7 días sin verificación humana puede reintroducir un test que detecta un bug real (no flaky) sin que nadie lo haya investigado. Para ERP (finance, inventory), perder un defecto intermitente es costoso. El timer solo sirve como recordatorio, no como gate de reactivación.
+> **⚠️ Peligro del auto-restore automático:** Restaurar un test flaky después de 7 días sin verificación humana puede
+> reintroducir un test que detecta un bug real (no flaky) sin que nadie lo haya investigado. Para ERP (finance,
+> inventory), perder un defecto intermitente es costoso. El timer solo sirve como recordatorio, no como gate de
+> reactivación.
 
 #### Test Parallelization (caso documentado)
 
-Google's own infra: 45-min sequential suite → **<8 min** via intelligent sharding (~88% reduction). Timing-based sharding (distribute by historical durations) reduce variance de ±40% a ±5%.
+Google's own infra: 45-min sequential suite → **<8 min** via intelligent sharding (~88% reduction). Timing-based
+sharding (distribute by historical durations) reduce variance de ±40% a ±5%.
 
 #### OpenTelemetry for CI/CD (Feb 2025 milestone)
 
-OTel CI/CD SIG shipped first-phase semantic conventions. CI/CD span conventions (pipeline.run, pipeline.task.run) now **Release Candidate**. Instrumentation paths: `otel-cli`, `inception-health/otel-export-trace-action` (GitHub Actions), Jenkins OpenTelemetry plugin, `pytest-otel`.
+OTel CI/CD SIG shipped first-phase semantic conventions. CI/CD span conventions (pipeline.run, pipeline.task.run) now
+**Release Candidate**. Instrumentation paths: `otel-cli`, `inception-health/otel-export-trace-action` (GitHub Actions),
+Jenkins OpenTelemetry plugin, `pytest-otel`.
 
 Span naming: `<action>:<target>` e.g., `build:application`, `test:unit`, `deploy:production`.
 
-> **Fuente:** [OpenTelemetry CI/CD SIG](https://opentelemetry.io/blog/2025/otel-cicd-sig/), [OTel CI/CD Spans](https://opentelemetry.io/docs/specs/semconv/cicd/cicd-spans/), [BuildPulse](https://buildpulse.io/products/flaky-tests)
+> **Fuente:** [OpenTelemetry CI/CD SIG](https://opentelemetry.io/blog/2025/otel-cicd-sig/), [OTel CI/CD
+> Spans](https://opentelemetry.io/docs/specs/semconv/cicd/cicd-spans/),
+> [BuildPulse](https://buildpulse.io/products/flaky-tests)
 
 ### 26.4 Developer Cost of Slow Pipelines
 
 #### Fórmula de Developer Downtime Cost
 
-```
+```text
 Downtime Cost = (current - target build duration) × daily pipeline runs × dev cost/min × working days/yr
 ```
 
@@ -4751,9 +5600,12 @@ Downtime Cost = (current - target build duration) × daily pipeline runs × dev 
 #### Compound effect
 
 - **Virtuous cycle:** faster feedback → smaller batches → fewer failures → more confidence → faster deploys.
-- **Reverse compounds negatively:** long loops esconden problemas hasta large batches; large changes fail más; failures erosionan trust.
+- **Reverse compounds negatively:** long loops esconden problemas hasta large batches; large changes fail más; failures
+  erosionan trust.
 
-> **Fuente:** [CircleCI: Business Value](https://circleci.com/blog/business-value-of-software-delivery/), [Harness 2026 Report](https://www.harness.io/state-of-devops-modernization-2026), [Cost of Delay](https://www.pmi.org/disciplined-agile/what-is-the-economic-cost-of-delay-for-software-delivery)
+> **Fuente:** [CircleCI: Business Value](https://circleci.com/blog/business-value-of-software-delivery/), [Harness 2026
+> Report](https://www.harness.io/state-of-devops-modernization-2026), [Cost of
+> Delay](https://www.pmi.org/disciplined-agile/what-is-the-economic-cost-of-delay-for-software-delivery)
 
 ---
 
@@ -4761,7 +5613,9 @@ Downtime Cost = (current - target build duration) × daily pipeline runs × dev 
 
 ### 27.1 Descripción
 
-Progressive delivery **desacopla deploy de release**: el binario se despliega en todas partes; la visibilidad se gatilla con feature flags y traffic routing. 2025 DORA: 71% de Accelerators usan automated pre-deploy risk assessment. Elite teams differentiated review para AI-generated code.
+Progressive delivery **desacopla deploy de release**: el binario se despliega en todas partes; la visibilidad se gatilla
+con feature flags y traffic routing. 2025 DORA: 71% de Accelerators usan automated pre-deploy risk assessment. Elite
+teams differentiated review para AI-generated code.
 
 ### 27.2 Feature Flags (Deploy/Release Decoupling)
 
@@ -4771,21 +5625,24 @@ OpenFeature es el standard vendor-neutral API. Implementations: LaunchDarkly, Fl
 
 #### Canary ramp via flags
 
-```
+```text
 1% → 10% → 50% → 100% con instant 0% rollback (sin redeploy)
 ```
 
-Dark launch a internal users primero. **Flag lifecycle management es mandatory:** creation date, owner, removal deadline. Flag debt tracks like technical debt.
+Dark launch a internal users primero. **Flag lifecycle management es mandatory:** creation date, owner, removal
+deadline. Flag debt tracks like technical debt.
 
 ### 27.3 Canary / Blue-Green Automation (Kubernetes)
 
 #### Argo Rollouts
 
-Replaces Deployment con Rollout CRD; step-based traffic weights; AnalysisTemplate runs (Prometheus/Datadog/Job providers); autoPromotionEnabled; failed analysis → abort → weight back to 0 (Degraded) → automatic rollback.
+Replaces Deployment con Rollout CRD; step-based traffic weights; AnalysisTemplate runs (Prometheus/Datadog/Job
+providers); autoPromotionEnabled; failed analysis → abort → weight back to 0 (Degraded) → automatic rollback.
 
 #### Flagger
 
-Works alongside existing Deployments; service mesh traffic shifting (Istio, Linkerd) o ingress weighting (NGINX, Contour); metrics-driven; `revertOnFailure: true`.
+Works alongside existing Deployments; service mesh traffic shifting (Istio, Linkerd) o ingress weighting (NGINX,
+Contour); metrics-driven; `revertOnFailure: true`.
 
 ```yaml
 # Flagger Canary spec (ejemplo)
@@ -4810,7 +5667,8 @@ spec:
 
 #### ROI Data Point
 
-FinTech canary system con 47 metric checks across 3 consecutive windows redujo production incidents from new deployments por **74% in year one**.
+FinTech canary system con 47 metric checks across 3 consecutive windows redujo production incidents from new deployments
+por **74% in year one**.
 
 ### 27.4 SLI/SLO-Based Promotion
 
@@ -4823,7 +5681,8 @@ FinTech canary system con 47 metric checks across 3 consecutive windows redujo p
 
 #### Core pattern: build once, promote the artifact
 
-- Build ONE immutable image por push; los mismos bytes validados en staging reach prod. **Nunca rebuild por environment** — dos artifacts = dos chances de drift.
+- Build ONE immutable image por push; los mismos bytes validados en staging reach prod. **Nunca rebuild por
+  environment** — dos artifacts = dos chances de drift.
 - Promote el mismo digest through dev → staging → prod con approval gates.
 
 #### Environment Parity (Twelve-Factor)
@@ -4834,15 +5693,18 @@ FinTech canary system con 47 metric checks across 3 consecutive windows redujo p
 | **Personnel** drift | Devs own deploys end-to-end                                                           |
 | **Tools** drift     | Same backing services everywhere (SQLite-in-dev vs Postgres-in-prod = classic killer) |
 
-Pin todo: exact runtime minor (`.nvmrc` + `engines`), committed lockfiles (`npm ci` fails on drift), base image por digest (no `:latest`).
+Pin todo: exact runtime minor (`.nvmrc` + `engines`), committed lockfiles (`npm ci` fails on drift), base image por
+digest (no `:latest`).
 
 ### 27.6 Cost of Delay — Framework
 
-Si solo quantificas una cosa, quantifica el **cost of delay** (Don Reinertsen). Lead time es inventory turnover para software: long lead time retrasa value realization; low DF incrementa batch size y blast radius; high MTTR incrementa downtime cost; high CFR crea rework y trust erosion.
+Si solo quantificas una cosa, quantifica el **cost of delay** (Don Reinertsen). Lead time es inventory turnover para
+software: long lead time retrasa value realization; low DF incrementa batch size y blast radius; high MTTR incrementa
+downtime cost; high CFR crea rework y trust erosion.
 
 #### Developer Downtime Cost Formula
 
-```
+```text
 Cost = (current avg workflow duration − target) × daily pipeline runs × developer cost/min × working days/yr
 ```
 
@@ -4877,13 +5739,19 @@ Cost = (current avg workflow duration − target) × daily pipeline runs × deve
 
 Real case: financial services customer cut workflow time 27% → **$2.3M saved** on one project.
 
-> **Fuente:** [CircleCI Business Value](https://circleci.com/blog/business-value-of-software-delivery/), [Harness 2026](https://www.harness.io/state-of-devops-modernization-2026), [PMI Cost of Delay](https://www.pmi.org/disciplined-agile/what-is-the-economic-cost-of-delay-for-software-delivery), [OpenFeature](https://openfeature.dev/), [Argo Rollouts](https://argo-rollouts.readthedocs.io/en/stable/features/analysis), [Flagger](https://flagger.app/)
+> **Fuente:** [CircleCI Business Value](https://circleci.com/blog/business-value-of-software-delivery/), [Harness
+> 2026](https://www.harness.io/state-of-devops-modernization-2026), [PMI Cost of
+> Delay](https://www.pmi.org/disciplined-agile/what-is-the-economic-cost-of-delay-for-software-delivery),
+> [OpenFeature](https://openfeature.dev/), [Argo
+> Rollouts](https://argo-rollouts.readthedocs.io/en/stable/features/analysis), [Flagger](https://flagger.app/)
 
 ---
 
 ## 28. Plantilla completa: CI/CD para project-one (GitHub Actions)
 
-Esta sección integra **todos los patrones de las secciones 24-27** en workflows completos, listos para copiar a `.github/workflows/`. Adaptados a la estructura de monorepo de project-one (npm workspaces, Express server, React client, Playwright E2E).
+Esta sección integra **todos los patrones de las secciones 24-27** en workflows completos, listos para copiar a
+`.github/workflows/`. Adaptados a la estructura de monorepo de project-one (npm workspaces, Express server, React
+client, Playwright E2E).
 
 ### 28.1 Requisitos previos
 
@@ -5389,7 +6257,7 @@ jobs:
 
 ### 28.5 Diagrama de flujo de ejecución
 
-```
+```text
 PR abierto:
   commit-lint ─┐
   secret-scan ─┤
@@ -5496,7 +6364,10 @@ Merge a main → CI workflow → artifact (SBOM + cosign)
 
 ### 29.1 Descripción
 
-La containerización empaqueta la aplicación con todas sus dependencias en una **imagen inmutable** que se ejecuta de forma idéntica en cualquier entorno. En CI/CD, los contenedores son la unidad de despliegue estándar: el mismo artifact containerizado se promueve por dev → staging → prod sin reconstruirse. Docker es el runtime dominante; Podman emerge como alternativa rootless.
+La containerización empaqueta la aplicación con todas sus dependencias en una **imagen inmutable** que se ejecuta de
+forma idéntica en cualquier entorno. En CI/CD, los contenedores son la unidad de despliegue estándar: el mismo artifact
+containerizado se promueve por dev → staging → prod sin reconstruirse. Docker es el runtime dominante; Podman emerge
+como alternativa rootless.
 
 ### 29.2 Objetivo de negocio
 
@@ -5507,15 +6378,28 @@ La containerización empaqueta la aplicación con todas sus dependencias en una 
 
 ### 29.3 Prácticas recomendadas (exhaustivo)
 
-1. **Multi-stage builds:** separar build de runtime para minimizar tamaño de imagen. Stage de dependencias → stage de build → stage de runtime (solo producción). Fuente: [Docker Multi-stage](https://docs.docker.com/build/building/multi-stage/)
-2. **Base image pinning:** usar tags de digest (`node:22-alpine@sha256:...`) en lugar de tags mutables (`latest`). Reducir superficie de ataque con imágenes minimalistas (Alpine, Distroless, Scratch). Fuente: [Docker Best Practices](https://docs.docker.com/build/building/best-practices/)
-3. **Layer caching estratégico:** ordenar Dockerfile de menos a más volatile (OS deps → apt → npm ci → copy source). Usar `--mount=type=cache` para npm. Fuente: [Docker Cache Mount](https://docs.docker.com/build/guides/using-cache-mount/)
-4. **.dockerignore completo:** excluir node_modules, .git, test files, docs, .env del contexto de build. Reducir contexto de build = builds más rápidos + menos riesgo de exposición.
-5. **Escaneo de vulnerabilidades:** Trivy, Grype o Snyk escanean cada imagen antes de push. Gate: bloquear push si hay vulnerabilidades CRITICAL/HIGH. Fuente: [Trivy](https://trivy.dev/), [Grype](https://github.com/anchore/grype)
-6. **Registry con lifecycle policies:** políticas de retención (últimas 10 imágenes, tags immutables), scan automático al push (ECR scanning, GHCR Dependabot). Fuente: [ECR Lifecycle](https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html)
-7. **Digest pinning en deploys:** referenciar imágenes por digest en manifests de deploy, no por tag mutable. Evitar "tag drift" donde prod ejecuta una versión diferente de staging.
-8. **SBOM por imagen:** generar SBOM (Syft/SPDX/CycloneDX) para cada imagen y firmar con cosign. Chain of trust: build → SBOM → sign → push → verify → deploy.
-9. **Rootless containers:** ejecutar contenedores sin root en producción. Dockerfile con `USER node` o `USER 1001`. Reducir blast radius de un escape de container.
+1. **Multi-stage builds:** separar build de runtime para minimizar tamaño de imagen. Stage de dependencias → stage de
+   build → stage de runtime (solo producción). Fuente: [Docker
+   Multi-stage](https://docs.docker.com/build/building/multi-stage/)
+2. **Base image pinning:** usar tags de digest (`node:22-alpine@sha256:...`) en lugar de tags mutables (`latest`).
+   Reducir superficie de ataque con imágenes minimalistas (Alpine, Distroless, Scratch). Fuente: [Docker Best
+   Practices](https://docs.docker.com/build/building/best-practices/)
+3. **Layer caching estratégico:** ordenar Dockerfile de menos a más volatile (OS deps → apt → npm ci → copy source).
+   Usar `--mount=type=cache` para npm. Fuente: [Docker Cache
+   Mount](https://docs.docker.com/build/guides/using-cache-mount/)
+4. **.dockerignore completo:** excluir node_modules, .git, test files, docs, .env del contexto de build. Reducir
+   contexto de build = builds más rápidos + menos riesgo de exposición.
+5. **Escaneo de vulnerabilidades:** Trivy, Grype o Snyk escanean cada imagen antes de push. Gate: bloquear push si hay
+   vulnerabilidades CRITICAL/HIGH. Fuente: [Trivy](https://trivy.dev/), [Grype](https://github.com/anchore/grype)
+6. **Registry con lifecycle policies:** políticas de retención (últimas 10 imágenes, tags immutables), scan automático
+   al push (ECR scanning, GHCR Dependabot). Fuente: [ECR
+   Lifecycle](https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html)
+7. **Digest pinning en deploys:** referenciar imágenes por digest en manifests de deploy, no por tag mutable. Evitar
+   "tag drift" donde prod ejecuta una versión diferente de staging.
+8. **SBOM por imagen:** generar SBOM (Syft/SPDX/CycloneDX) para cada imagen y firmar con cosign. Chain of trust: build →
+   SBOM → sign → push → verify → deploy.
+9. **Rootless containers:** ejecutar contenedores sin root en producción. Dockerfile con `USER node` o `USER 1001`.
+   Reducir blast radius de un escape de container.
 10. **Health checks en Dockerfile:** incluir `HEALTHCHECK` instruction para que el orchestrator detecte containers no sanos.
 
 ### 29.4 Herramientas comunes
@@ -5557,13 +6441,13 @@ La containerización empaqueta la aplicación con todas sus dependencias en una 
 
 ### 29.8 Fuentes
 
-- https://docs.docker.com/build/building/multi-stage/
-- https://docs.docker.com/build/building/best-practices/
-- https://docs.docker.com/build/guides/using-cache-mount/
-- https://trivy.dev/
-- https://github.com/anchore/grype
-- https://github.com/anchore/syft
-- https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html
+- <https://docs.docker.com/build/building/multi-stage/>
+- <https://docs.docker.com/build/building/best-practices/>
+- <https://docs.docker.com/build/guides/using-cache-mount/>
+- <https://trivy.dev/>
+- <https://github.com/anchore/grype>
+- <https://github.com/anchore/syft>
+- <https://docs.aws.amazon.com/AmazonECR/latest/userguide/lifecycle_policy.html>
 
 ### 29.9 Ejemplo práctico — GitHub Actions
 
@@ -5652,7 +6536,10 @@ jobs:
 
 ### 30.1 Descripción
 
-Kubernetes ofrece primitives nativas para despliegues de bajo riesgo. El **Deployment** (recurso estándar) gestiona ReplicaSets y ofrece rolling updates con configuración de `maxSurge`/`maxUnavailable`. Para estrategias más avanzadas (canary, blue-green), se usan controllers especializados como **Argo Rollouts** o **Flagger** que extienden el Deployment con análisis de métricas y promoción automática.
+Kubernetes ofrece primitives nativas para despliegues de bajo riesgo. El **Deployment** (recurso estándar) gestiona
+ReplicaSets y ofrece rolling updates con configuración de `maxSurge`/`maxUnavailable`. Para estrategias más avanzadas
+(canary, blue-green), se usan controllers especializados como **Argo Rollouts** o **Flagger** que extienden el
+Deployment con análisis de métricas y promoción automática.
 
 ### 30.2 Objetivo de negocio
 
@@ -5663,15 +6550,26 @@ Kubernetes ofrece primitives nativas para despliegues de bajo riesgo. El **Deplo
 
 ### 30.3 Prácticas recomendadas (exhaustivo)
 
-1. **Rolling update (default):** reemplaza pods gradualmente. Configurar `maxSurge: 25%` y `maxUnavailable: 0` para no perder capacidad durante el deploy. Fuente: [K8s Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
-2. **Readiness/Liveness/Startup probes:** readiness para tráfico, liveness para restart, startup para apps lentas. Sin probes → K8s envía tráfico a pods no listos. Fuente: [K8s Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
-3. **Canary con Argo Rollouts:** definir `AnalysisTemplate` con métricas (error rate, latency), promoción automática si pasa, rollback si falla. Fuente: [Argo Rollouts](https://argoproj.github.io/argo-rollouts/)
-4. **Blue-green con services:** dos Deployments (active/preview), cambiar selector del Service para switch instantáneo. Rollback = revertir selector. Fuente: [Blue-Green — K8s](https://kubernetes.io/docs/concepts/services-networking/service/#internal-load-balancer)
-5. **Pod Disruption Budgets (PDB):** garantizar disponibilidad mínima durante rolling updates y node maintenance. `minAvailable: 75%` o `maxUnavailable: 1`.
-6. **Resource requests y limits:** siempre definir CPU/memory requests (para scheduling) y limits (para evitar OOM kills). Default request = limit causa underprovisioning.
-7. **Rollback automatizado:** `kubectl rollout undo` o Argo Rollouts analysis failure → auto-rollback. Probar el rollback en staging antes de producción.
+1. **Rolling update (default):** reemplaza pods gradualmente. Configurar `maxSurge: 25%` y `maxUnavailable: 0` para no
+   perder capacidad durante el deploy. Fuente: [K8s
+   Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
+2. **Readiness/Liveness/Startup probes:** readiness para tráfico, liveness para restart, startup para apps lentas. Sin
+   probes → K8s envía tráfico a pods no listos. Fuente: [K8s
+   Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)
+3. **Canary con Argo Rollouts:** definir `AnalysisTemplate` con métricas (error rate, latency), promoción automática si
+   pasa, rollback si falla. Fuente: [Argo Rollouts](https://argoproj.github.io/argo-rollouts/)
+4. **Blue-green con services:** dos Deployments (active/preview), cambiar selector del Service para switch instantáneo.
+   Rollback = revertir selector. Fuente: [Blue-Green —
+   K8s](https://kubernetes.io/docs/concepts/services-networking/service/#internal-load-balancer)
+5. **Pod Disruption Budgets (PDB):** garantizar disponibilidad mínima durante rolling updates y node maintenance.
+   `minAvailable: 75%` o `maxUnavailable: 1`.
+6. **Resource requests y limits:** siempre definir CPU/memory requests (para scheduling) y limits (para evitar OOM
+   kills). Default request = limit causa underprovisioning.
+7. **Rollback automatizado:** `kubectl rollout undo` o Argo Rollouts analysis failure → auto-rollback. Probar el
+   rollback en staging antes de producción.
 8. **Pre-deploy hooks:** `kubectl wait --for=condition=Ready` antes de seguir. Job de migración de DB como pre-deploy hook.
-9. **Topology spread constraints:** distribuir pods across zones/nodes para resiliencia. `topologySpreadConstraints` > `nodeSelector` para HA.
+9. **Topology spread constraints:** distribuir pods across zones/nodes para resiliencia. `topologySpreadConstraints` >
+   `nodeSelector` para HA.
 10. **ImagePullPolicy:** `Always` para tags mutables, `IfNotPresent` para digests. Nunca `Never` en producción.
 
 ### 30.4 Herramientas comunes
@@ -5711,12 +6609,12 @@ Kubernetes ofrece primitives nativas para despliegues de bajo riesgo. El **Deplo
 
 ### 30.8 Fuentes
 
-- https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
-- https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-- https://argoproj.github.io/argo-rollouts/
-- https://flagger.app/
-- https://helm.sh/docs/
-- https://kustomize.io/
+- <https://kubernetes.io/docs/concepts/workloads/controllers/deployment/>
+- <https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/>
+- <https://argoproj.github.io/argo-rollouts/>
+- <https://flagger.app/>
+- <https://helm.sh/docs/>
+- <https://kustomize.io/>
 
 ### 30.9 Ejemplo práctico — GitHub Actions
 
@@ -5771,7 +6669,11 @@ jobs:
 
 ### 31.1 Descripción
 
-GitOps es un paradigma de operaciones donde **git es la fuente de verdad única** para la infraestructura y la configuración de la aplicación. Un agente de reconciliación (Argo CD, Flux) observa el estado deseado en git y lo sincroniza continuamente con el estado real del cluster. Si alguien modifica manualmente el cluster (drift), el agente lo revierte automáticamente. Es **pull-based** (el cluster "toma" cambios de git) vs. push-based (el pipeline "empuja" al cluster).
+GitOps es un paradigma de operaciones donde **git es la fuente de verdad única** para la infraestructura y la
+configuración de la aplicación. Un agente de reconciliación (Argo CD, Flux) observa el estado deseado en git y lo
+sincroniza continuamente con el estado real del cluster. Si alguien modifica manualmente el cluster (drift), el agente
+lo revierte automáticamente. Es **pull-based** (el cluster "toma" cambios de git) vs. push-based (el pipeline "empuja"
+al cluster).
 
 ### 31.2 Objetivo de negocio
 
@@ -5782,15 +6684,24 @@ GitOps es un paradigma de operaciones donde **git es la fuente de verdad única*
 
 ### 31.3 Prácticas recomendadas (exhaustivo)
 
-1. **Repo de declaraciones:** un repo (o directorio) contiene los manifests de Kubernetes (Helm charts, Kustomize overlays, raw YAML). Cada cambio pasa por PR review. Fuente: [Argo CD](https://argo-cd.readthedocs.io/)
-2. **Application CRD (Argo CD):** definir `Application` que apunta a un repo + path + target revision. Argo CD sincroniza automáticamente. Fuente: [Argo CD Applications](https://argo-cd.readthedocs.io/en/stable/user-guide/application-spec/)
-3. **Kustomize overlays por environment:** base + overlays (dev, staging, prod) con diferencias de replicas, resources, secrets. Fuente: [Kustomize](https://kustomize.io/)
-4. **Sync waves (Argo CD):** definir orden de deploy con annotations `argocd.argoproj.io/sync-wave`. DB primero, luego API, luego frontend. Fuente: [Sync Waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/)
+1. **Repo de declaraciones:** un repo (o directorio) contiene los manifests de Kubernetes (Helm charts, Kustomize
+   overlays, raw YAML). Cada cambio pasa por PR review. Fuente: [Argo CD](https://argo-cd.readthedocs.io/)
+2. **Application CRD (Argo CD):** definir `Application` que apunta a un repo + path + target revision. Argo CD
+   sincroniza automáticamente. Fuente: [Argo CD
+   Applications](https://argo-cd.readthedocs.io/en/stable/user-guide/application-spec/)
+3. **Kustomize overlays por environment:** base + overlays (dev, staging, prod) con diferencias de replicas, resources,
+   secrets. Fuente: [Kustomize](https://kustomize.io/)
+4. **Sync waves (Argo CD):** definir orden de deploy con annotations `argocd.argoproj.io/sync-wave`. DB primero, luego
+   API, luego frontend. Fuente: [Sync Waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/)
 5. **Diff automation:** el agente muestra diff entre git y cluster antes de sync. Auto-sync para dev, manual sync para prod.
-6. **Multi-cluster management:** Argo CD/Flux gestionan múltiples clusters desde un único control plane. AppProjects para aislar namespaces.
-7. **Progressive sync (Flux):** Flux v2 sincroniza componentes en orden de dependencia. Image Automation Controllers actualizan imágenes automáticamente en git.
-8. **Drift detection + remediation:** monitoreo continuo de diferencias. Alertas si hay drift; auto-remediation opcional (dev) o manual (prod).
-9. **Secret management en GitOps:** NUNCA commits secrets en git. Usar SOPS + age, Sealed Secrets, o External Secrets Operator. Fuente: [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets)
+6. **Multi-cluster management:** Argo CD/Flux gestionan múltiples clusters desde un único control plane. AppProjects
+   para aislar namespaces.
+7. **Progressive sync (Flux):** Flux v2 sincroniza componentes en orden de dependencia. Image Automation Controllers
+   actualizan imágenes automáticamente en git.
+8. **Drift detection + remediation:** monitoreo continuo de diferencias. Alertas si hay drift; auto-remediation opcional
+   (dev) o manual (prod).
+9. **Secret management en GitOps:** NUNCA commits secrets en git. Usar SOPS + age, Sealed Secrets, o External Secrets
+   Operator. Fuente: [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets)
 10. **Audit y compliance:** cada sync genera evento con commit SHA, usuario, resultado. Integrar con SIEM para compliance.
 
 ### 31.4 Herramientas comunes
@@ -5831,11 +6742,11 @@ GitOps es un paradigma de operaciones donde **git es la fuente de verdad única*
 
 ### 31.8 Fuentes
 
-- https://argo-cd.readthedocs.io/
-- https://fluxcd.io/
-- https://opengitops.dev/
-- https://www.weave.works/technologies/gitops/
-- https://github.com/bitnami-labs/sealed-secrets
+- <https://argo-cd.readthedocs.io/>
+- <https://fluxcd.io/>
+- <https://opengitops.dev/>
+- <https://www.weave.works/technologies/gitops/>
+- <https://github.com/bitnami-labs/sealed-secrets>
 
 ### 31.9 Ejemplo práctico — GitHub Actions + Argo CD
 
@@ -5885,7 +6796,10 @@ jobs:
 
 ### 32.1 Descripción
 
-Infrastructure as Code (IaC) gestiona la infraestructura de forma declarativa y versionada. En CI/CD, los pipelines de IaC automatizan la provisión, modificación y destrucción de recursos cloud (VPCs, databases, clusters, DNS, IAM). El flujo estándar es **plan → approve → apply**, con gates de aprobación para cambios de alto riesgo. Terraform domina la industria; Pulumi y Crossplane son alternativas modernas.
+Infrastructure as Code (IaC) gestiona la infraestructura de forma declarativa y versionada. En CI/CD, los pipelines de
+IaC automatizan la provisión, modificación y destrucción de recursos cloud (VPCs, databases, clusters, DNS, IAM). El
+flujo estándar es **plan → approve → apply**, con gates de aprobación para cambios de alto riesgo. Terraform domina la
+industria; Pulumi y Crossplane son alternativas modernas.
 
 ### 32.2 Objetivo de negocio
 
@@ -5896,15 +6810,23 @@ Infrastructure as Code (IaC) gestiona la infraestructura de forma declarativa y 
 
 ### 32.3 Prácticas recomendadas (exhaustivo)
 
-1. **Remote state con locking:** state file en S3/GCS/Azure Blob con DynamoDB/Semaphore locking. Sin locking → race conditions entre pipelines. Fuente: [Terraform Backends](https://developer.hashicorp.com/terraform/language/backend)
+1. **Remote state con locking:** state file en S3/GCS/Azure Blob con DynamoDB/Semaphore locking. Sin locking → race
+   conditions entre pipelines. Fuente: [Terraform Backends](https://developer.hashicorp.com/terraform/language/backend)
 2. **Workspaces por environment:** separar state de dev/staging/prod. Workspaces o directorios separados con tfvars específicos.
-3. **Plan → Apply separados:** `terraform plan` genera diff; review humano o automatizado; `terraform apply` ejecuta. Plan como artifact del PR.
-4. **Modules reutilizables:** encapsular infraestructura común (VPC, EKS, RDS) en módulos versionados. Consumir como `module "vpc" { source = "git::https://..." }`.
-5. **IaC testing:** Terratest (Go tests contra infra real), Checkov (static analysis), tfsec (security scanning), OPA/Conftest (policy as code). Fuente: [Checkov](https://www.checkov.io/), [Terratest](https://github.com/gruntwork-io/terratest)
-6. **Policy as Code:** OPA/Conftest para validar planes de Terraform contra políticas ("no open 0.0.0.0/0", "encryption enabled", "tagging required"). Gate: block apply si policy falla. Fuente: [OPA](https://www.openpolicyagent.org/)
+3. **Plan → Apply separados:** `terraform plan` genera diff; review humano o automatizado; `terraform apply` ejecuta.
+   Plan como artifact del PR.
+4. **Modules reutilizables:** encapsular infraestructura común (VPC, EKS, RDS) en módulos versionados. Consumir como
+   `module "vpc" { source = "git::https://..." }`.
+5. **IaC testing:** Terratest (Go tests contra infra real), Checkov (static analysis), tfsec (security scanning),
+   OPA/Conftest (policy as code). Fuente: [Checkov](https://www.checkov.io/),
+   [Terratest](https://github.com/gruntwork-io/terratest)
+6. **Policy as Code:** OPA/Conftest para validar planes de Terraform contra políticas ("no open 0.0.0.0/0", "encryption
+   enabled", "tagging required"). Gate: block apply si policy falla. Fuente: [OPA](https://www.openpolicyagent.org/)
 7. **Drift detection:** Plan periódico (cron) para detectar cambios manuales. Alertas si state ≠ reality.
-8. **Cost estimation:** Infracost en PRs para mostrar costo estimado de cambios de infra. Block si supera threshold. Fuente: [Infracost](https://www.infracost.io/)
-9. **State migration strategies:** `terraform state mv` para renombrar; import para recursos existentes; never edit state manually.
+8. **Cost estimation:** Infracost en PRs para mostrar costo estimado de cambios de infra. Block si supera threshold.
+   Fuente: [Infracost](https://www.infracost.io/)
+9. **State migration strategies:** `terraform state mv` para renombrar; import para recursos existentes; never edit
+   state manually.
 10. **Destroy como pipeline:** `terraform destroy` automatizado para entornos efímeros. Destruir al cerrar PR.
 
 ### 32.4 Herramientas comunes
@@ -5946,12 +6868,12 @@ Infrastructure as Code (IaC) gestiona la infraestructura de forma declarativa y 
 
 ### 32.8 Fuentes
 
-- https://developer.hashicorp.com/terraform/language/backend
-- https://www.openpolicyagent.org/
-- https://www.checkov.io/
-- https://www.infracost.io/
-- https://github.com/gruntwork-io/terratest
-- https://www.pulumi.com/
+- <https://developer.hashicorp.com/terraform/language/backend>
+- <https://www.openpolicyagent.org/>
+- <https://www.checkov.io/>
+- <https://www.infracost.io/>
+- <https://github.com/gruntwork-io/terratest>
+- <https://www.pulumi.com/>
 
 ### 32.9 Ejemplo práctico — GitHub Actions
 
@@ -6029,7 +6951,10 @@ jobs:
 
 ### 33.1 Descripción
 
-Las migraciones de base de datos son el **cambio más peligroso** en CI/CD: una migración incorrecta puede causar downtime, pérdida de datos, o corrupción. El patrón **expand/contract** permite cambios de schema sin downtime: expand (agregar columnas/tablas sin romper código viejo) → deploy código nuevo → contract (eliminar columnas viejas). Las herramientas (Prisma Migrate, Flyway, Liquibase) gestionan el versionado y orden de migraciones.
+Las migraciones de base de datos son el **cambio más peligroso** en CI/CD: una migración incorrecta puede causar
+downtime, pérdida de datos, o corrupción. El patrón **expand/contract** permite cambios de schema sin downtime: expand
+(agregar columnas/tablas sin romper código viejo) → deploy código nuevo → contract (eliminar columnas viejas). Las
+herramientas (Prisma Migrate, Flyway, Liquibase) gestionan el versionado y orden de migraciones.
 
 ### 33.2 Objetivo de negocio
 
@@ -6040,16 +6965,27 @@ Las migraciones de base de datos son el **cambio más peligroso** en CI/CD: una 
 
 ### 33.3 Prácticas recomendadas (exhaustivo)
 
-1. **Expand/Contract pattern (Parallel Change):** Phase 1 (expand): agregar columnas nullable, tablas nuevas. Phase 2 (migrate data): backfill. Phase 3 (contract): eliminar columnas viejas después de deploy de código compatible. Fuente: [ParallelChange — Fowler](https://martinfowler.com/bliki/ParallelChange.html)
-2. **Migration files versionados:** cada cambio de schema es un archivo incremental (no destructivo). Prisma: `prisma migrate dev --name add_user_status`. Flyway: `V3__add_user_status.sql`.
-3. **CI pipeline para migraciones:** ejecutar `prisma migrate deploy` o `flyway migrate` en CI contra test database. Verificar que no hay errores. Fuente: [Prisma Migrate](https://www.prisma.io/docs/orm/prisma-migrate)
-4. **Shadow database:** Prisma usa una shadow DB para generar migraciones limpias sin contaminar la DB de desarrollo. Configurar en CI para validación.
-5. **Schema diff verification:** después de migrar, ejecutar `prisma diff --exit-code` para verificar que el schema resultante coincide con el esperado.
-6. **Rollback-safe migrations:** NUNCA destructivo en migrate up. Drop column → primero dejar de usar en código → deploy → luego drop. Expand/contract siempre.
-7. **Migration testing:** tests de integración que ejecutan migraciones desde cero (clean DB → migrate → seed → test). Detectar migraciones rotas antes de prod.
-8. **Ordered execution:** las migraciones se ejecutan en orden estricto. Merge conflicts en migraciones requieren renumeración cuidadosa.
-9. **Data backfill como migración:** datos derivados (enums, default values) se backfill como paso de migración, no como fix manual.
-10. **Pre-deploy + post-deploy hooks:** migraciones de esquema antes del deploy (pre), migraciones de datos después del deploy (post). Separar timing.
+1. **Expand/Contract pattern (Parallel Change):** Phase 1 (expand): agregar columnas nullable, tablas nuevas. Phase 2
+   (migrate data): backfill. Phase 3 (contract): eliminar columnas viejas después de deploy de código compatible.
+   Fuente: [ParallelChange — Fowler](https://martinfowler.com/bliki/ParallelChange.html)
+2. **Migration files versionados:** cada cambio de schema es un archivo incremental (no destructivo). Prisma:
+   `prisma migrate dev --name add_user_status`. Flyway: `V3__add_user_status.sql`.
+3. **CI pipeline para migraciones:** ejecutar `prisma migrate deploy` o `flyway migrate` en CI contra test database.
+   Verificar que no hay errores. Fuente: [Prisma Migrate](https://www.prisma.io/docs/orm/prisma-migrate)
+4. **Shadow database:** Prisma usa una shadow DB para generar migraciones limpias sin contaminar la DB de desarrollo.
+   Configurar en CI para validación.
+5. **Schema diff verification:** después de migrar, ejecutar `prisma diff --exit-code` para verificar que el schema
+   resultante coincide con el esperado.
+6. **Rollback-safe migrations:** NUNCA destructivo en migrate up. Drop column → primero dejar de usar en código → deploy
+   → luego drop. Expand/contract siempre.
+7. **Migration testing:** tests de integración que ejecutan migraciones desde cero (clean DB → migrate → seed → test).
+   Detectar migraciones rotas antes de prod.
+8. **Ordered execution:** las migraciones se ejecutan en orden estricto. Merge conflicts en migraciones requieren
+   renumeración cuidadosa.
+9. **Data backfill como migración:** datos derivados (enums, default values) se backfill como paso de migración, no como
+   fix manual.
+10. **Pre-deploy + post-deploy hooks:** migraciones de esquema antes del deploy (pre), migraciones de datos después del
+    deploy (post). Separar timing.
 
 ### 33.4 Herramientas comunes
 
@@ -6089,12 +7025,12 @@ Las migraciones de base de datos son el **cambio más peligroso** en CI/CD: una 
 
 ### 33.8 Fuentes
 
-- https://www.prisma.io/docs/orm/prisma-migrate
-- https://martinfowler.com/bliki/ParallelChange.html
-- https://martinfowler.com/articles/evodb.html
-- https://flywaydb.org/
-- https://www.liquibase.org/
-- https://atlasgo.io/
+- <https://www.prisma.io/docs/orm/prisma-migrate>
+- <https://martinfowler.com/bliki/ParallelChange.html>
+- <https://martinfowler.com/articles/evodb.html>
+- <https://flywaydb.org/>
+- <https://www.liquibase.org/>
+- <https://atlasgo.io/>
 
 ### 33.9 Ejemplo práctico — GitHub Actions
 
@@ -6172,7 +7108,10 @@ jobs:
 
 ### 34.1 Descripción
 
-Los secrets (API keys, database credentials, tokens, certificates) son el **punto más vulnerable** del pipeline CI/CD. Un secret comprometido puede significar acceso completo a producción. La gestión de secrets abarca: almacenamiento seguro, rotación automática, inyección just-in-time en pipelines, y prevención de exposición (secret scanning). El error más común es commitear secrets al repositorio.
+Los secrets (API keys, database credentials, tokens, certificates) son el **punto más vulnerable** del pipeline CI/CD.
+Un secret comprometido puede significar acceso completo a producción. La gestión de secrets abarca: almacenamiento
+seguro, rotación automática, inyección just-in-time en pipelines, y prevención de exposición (secret scanning). El error
+más común es commitear secrets al repositorio.
 
 ### 34.2 Objetivo de negocio
 
@@ -6183,14 +7122,25 @@ Los secrets (API keys, database credentials, tokens, certificates) son el **punt
 
 ### 34.3 Prácticas recomendadas (exhaustivo)
 
-1. **GitHub Actions secrets:** usar `secrets.*` para CI secrets. Nunca hardcodear. Secrets no visibles en logs (automáticamente redacted). Pero: secrets se copian al fork en `pull_request_target`. Fuente: [GitHub Encrypted Secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-encrypted-secrets-in-github-actions)
-2. **OIDC federation:** eliminates long-lived secrets. GitHub Actions gets short-lived tokens from cloud providers via OIDC. No more AWS keys in GitHub secrets. Fuente: [OIDC GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-openid-connect-with-github-actions)
-3. **HashiCorp Vault:** secret engine centralizado, dynamic secrets (credenciales de DB generadas on-demand con TTL), audit log, policies granulares. Fuente: [Vault](https://www.vaultproject.io/)
-4. **SOPS + age:** cifrar secrets en git con age encryption. Secrets versionados pero cifrados. Decrypt en pipeline. Ideal para GitOps (Flux tiene soporte nativo). Fuente: [SOPS](https://github.com/getsops/sops), [age](https://github.com/FiloSottile/age)
-5. **External Secrets Operator (K8s):** sincroniza secrets desde AWS SM / Vault / GCP SM → Kubernetes Secrets. El cluster nunca almacena secrets originales. Fuente: [External Secrets](https://external-secrets.io/)
-6. **Secret rotation:** rotar secrets periódicamente (90 días). Vault puede generar dynamic secrets con TTL. Automatizar con scripts o Vault leases.
-7. **Least privilege en CI:** secrets de CI con permisos mínimos. Secret de PR review ≠ secret de deploy a prod. Environment-scoped secrets.
-8. **Pre-commit hooks:** Gitleaks / TruffleHog en pre-commit para detectar secrets antes de commit. CI como segunda línea de defensa. Fuente: [Gitleaks](https://gitleaks.io/)
+1. **GitHub Actions secrets:** usar `secrets.*` para CI secrets. Nunca hardcodear. Secrets no visibles en logs
+   (automáticamente redacted). Pero: secrets se copian al fork en `pull_request_target`. Fuente: [GitHub Encrypted
+   Secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-encrypted-secrets-in-github-actions)
+2. **OIDC federation:** eliminates long-lived secrets. GitHub Actions gets short-lived tokens from cloud providers via
+   OIDC. No more AWS keys in GitHub secrets. Fuente: [OIDC GitHub
+   Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-openid-connect-with-github-actions)
+3. **HashiCorp Vault:** secret engine centralizado, dynamic secrets (credenciales de DB generadas on-demand con TTL),
+   audit log, policies granulares. Fuente: [Vault](https://www.vaultproject.io/)
+4. **SOPS + age:** cifrar secrets en git con age encryption. Secrets versionados pero cifrados. Decrypt en pipeline.
+   Ideal para GitOps (Flux tiene soporte nativo). Fuente: [SOPS](https://github.com/getsops/sops),
+   [age](https://github.com/FiloSottile/age)
+5. **External Secrets Operator (K8s):** sincroniza secrets desde AWS SM / Vault / GCP SM → Kubernetes Secrets. El
+   cluster nunca almacena secrets originales. Fuente: [External Secrets](https://external-secrets.io/)
+6. **Secret rotation:** rotar secrets periódicamente (90 días). Vault puede generar dynamic secrets con TTL. Automatizar
+   con scripts o Vault leases.
+7. **Least privilege en CI:** secrets de CI con permisos mínimos. Secret de PR review ≠ secret de deploy a prod.
+   Environment-scoped secrets.
+8. **Pre-commit hooks:** Gitleaks / TruffleHog en pre-commit para detectar secrets antes de commit. CI como segunda
+   línea de defensa. Fuente: [Gitleaks](https://gitleaks.io/)
 9. **Audit trail:** registrar quién accedió a qué secret y cuándo. Vault audit log, GitHub audit log.
 10. **Secret scanning en PRs:** GitHub secret scanning + push protection habilitado. Dependabot alerts para tokens expuestos.
 
@@ -6232,12 +7182,12 @@ Los secrets (API keys, database credentials, tokens, certificates) son el **punt
 
 ### 34.8 Fuentes
 
-- https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-encrypted-secrets-in-github-actions
-- https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-openid-connect-with-github-actions
-- https://www.vaultproject.io/
-- https://github.com/getsops/sops
-- https://external-secrets.io/
-- https://gitleaks.io/
+- <https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-encrypted-secrets-in-github-actions>
+- <https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-openid-connect-with-github-actions>
+- <https://www.vaultproject.io/>
+- <https://github.com/getsops/sops>
+- <https://external-secrets.io/>
+- <https://gitleaks.io/>
 
 ### 34.9 Ejemplo práctico — GitHub Actions
 
@@ -6287,7 +7237,10 @@ jobs:
 
 ### 35.1 Descripción
 
-La gestión de environments cubre el **ciclo de vida completo** de los entornos de ejecución: creación, configuración, promoción, y destrucción. Incluye entornos efímeros (preview environments por PR), entornos persistentes (dev, staging, production), y la promoción de cambios entre ellos. El objetivo es tener entornos consistentes, aislados, y de corta vida cuando sea posible.
+La gestión de environments cubre el **ciclo de vida completo** de los entornos de ejecución: creación, configuración,
+promoción, y destrucción. Incluye entornos efímeros (preview environments por PR), entornos persistentes (dev, staging,
+production), y la promoción de cambios entre ellos. El objetivo es tener entornos consistentes, aislados, y de corta
+vida cuando sea posible.
 
 ### 35.2 Objetivo de negocio
 
@@ -6298,15 +7251,23 @@ La gestión de environments cubre el **ciclo de vida completo** de los entornos 
 
 ### 35.3 Prácticas recomendadas (exhaustivo)
 
-1. **Preview environments per PR:** cada PR genera un entorno completo (app + DB). Destruir al merge o close. Mejora: QA puede probar features antes de merge. Fuente: [Vercel Preview](https://vercel.com/docs/deployments/preview-deployments)
-2. **Environment naming convention:** `pr-{number}.preview.project-one.com`, `staging.project-one.com`, `project-one.com`. DNS automatizado.
-3. **Environment promotion pipeline:** código pasa por dev → staging → prod con los mismos tests. El promotion es un deploy + approval.
+1. **Preview environments per PR:** cada PR genera un entorno completo (app + DB). Destruir al merge o close. Mejora: QA
+   puede probar features antes de merge. Fuente: [Vercel
+   Preview](https://vercel.com/docs/deployments/preview-deployments)
+2. **Environment naming convention:** `pr-{number}.preview.project-one.com`, `staging.project-one.com`,
+   `project-one.com`. DNS automatizado.
+3. **Environment promotion pipeline:** código pasa por dev → staging → prod con los mismos tests. El promotion es un
+   deploy + approval.
 4. **Environment as Code:** definir environments como código (Terraform, Docker Compose, K8s manifests). No snowflake environments.
-5. **TTL en entornos efímeros:** preview environments se destruyen después de N días sin actividad. Automatizar con cron jobs.
-6. **Environment isolation:** secrets separados, databases separadas, access controls diferentes. Un compromise de staging no debe afectar prod.
-7. **Environment parity:** mismas versiones de runtime, dependencias, y configuración (diferenciado solo por variables de entorno). Reducir "works on my env".
+5. **TTL en entornos efímeros:** preview environments se destruyen después de N días sin actividad. Automatizar con cron
+   jobs.
+6. **Environment isolation:** secrets separados, databases separadas, access controls diferentes. Un compromise de
+   staging no debe afectar prod.
+7. **Environment parity:** mismas versiones de runtime, dependencias, y configuración (diferenciado solo por variables
+   de entorno). Reducir "works on my env".
 8. **Feature branch environments:** deploy cada PR a un entorno dedicado. Reviewers pueden probar la feature interactivamente.
-9. **Seed data por environment:** datos de prueba consistentes. Dev: datos fake. Staging: datos anonimizados de prod. Prod: datos reales.
+9. **Seed data por environment:** datos de prueba consistentes. Dev: datos fake. Staging: datos anonimizados de prod.
+   Prod: datos reales.
 10. **Cost tracking por environment:** medir costo de cada environment. Alertas si un preview acumula costos excesivos.
 
 ### 35.4 Herramientas comunes
@@ -6347,11 +7308,11 @@ La gestión de environments cubre el **ciclo de vida completo** de los entornos 
 
 ### 35.8 Fuentes
 
-- https://vercel.com/docs/deployments/preview-deployments
-- https://www.qovery.com/
-- https://telepresence.io/
-- https://www.skaffold.dev/
-- https://github.com/telepresenceio/telepresence
+- <https://vercel.com/docs/deployments/preview-deployments>
+- <https://www.qovery.com/>
+- <https://telepresence.io/>
+- <https://www.skaffold.dev/>
+- <https://github.com/telepresenceio/telepresence>
 
 ### 35.9 Ejemplo práctico — GitHub Actions
 
@@ -6429,7 +7390,10 @@ jobs:
 
 ### 36.1 Descripción
 
-El testing avanzado va más allá de unit/integration/E2E para cubrir **dimensiones críticas** que los tests tradicionales pierden: contratos entre servicios, regresiones visuales, accesibilidad, resiliencia ante fallos, y mutaciones de código. Estos tests detectan bugs que solo emergen en interacción con otros servicios, cambios sutiles de UI, barreras de accesibilidad, y código muerto que los tests normales no alcanzan.
+El testing avanzado va más allá de unit/integration/E2E para cubrir **dimensiones críticas** que los tests tradicionales
+pierden: contratos entre servicios, regresiones visuales, accesibilidad, resiliencia ante fallos, y mutaciones de
+código. Estos tests detectan bugs que solo emergen en interacción con otros servicios, cambios sutiles de UI, barreras
+de accesibilidad, y código muerto que los tests normales no alcanzan.
 
 ### 36.2 Objetivo de negocio
 
@@ -6441,30 +7405,112 @@ El testing avanzado va más allá de unit/integration/E2E para cubrir **dimensio
 
 ### 36.3 Prácticas recomendadas (exhaustivo)
 
-1. **Contract testing (Pact):** defines contratos entre consumer y provider. Pact genera mocks del provider basados en el contrato. Detecta breaking changes antes de deploy. Fuente: [Pact](https://pact.io/)
-2. **Visual regression testing:** Playwright snapshots, Chromatic (Storybook), Percy (BrowserStack). Comparar screenshots pixel-by-pixel. Configurar threshold para tolerar anti-aliasing diffs. Fuente: [Playwright Visual](https://playwright.dev/docs/test-snapshots)
-3. **Accessibility testing (axe-core):** inyectar axe-core en tests E2E. Playwright + axe. Lighthouse CI a11y score. WCAG 2.1 AA como mínimo. Fuente: [axe-core](https://github.com/dequelabs/axe-core)
-4. **Chaos engineering:** inyectar fallos controlados (latency, exceptions, pod kills) para probar resiliencia. Chaos Monkey (AWS), Litmus (K8s), Toxiproxy (network). Fuente: [Litmus](https://litmuschaos.io/)
-5. **Mutation testing (Stryker) — pipeline SEPARADO, NO en el pipeline de PRs.** Stryker muta el código fuente (cambia operadores, borra condiciones, invierte booleanos) y ejecuta el suite de tests contra cada mutación; si un mutante sobrevive → los tests ejecutan el código pero no asertan el comportamiento (test gap). Métrica: mutation score (target: >80% en módulos críticos, 60-70% general; no perseguir 100% — equivalent mutants y retorno decreciente).
+1. **Contract testing (Pact):** defines contratos entre consumer y provider. Pact genera mocks del provider basados en
+   el contrato. Detecta breaking changes antes de deploy. Fuente: [Pact](https://pact.io/)
+2. **Visual regression testing:** Playwright snapshots, Chromatic (Storybook), Percy (BrowserStack). Comparar
+   screenshots pixel-by-pixel. Configurar threshold para tolerar anti-aliasing diffs. Fuente: [Playwright
+   Visual](https://playwright.dev/docs/test-snapshots)
+3. **Accessibility testing (axe-core):** inyectar axe-core en tests E2E. Playwright + axe. Lighthouse CI a11y score.
+   WCAG 2.1 AA como mínimo. Fuente: [axe-core](https://github.com/dequelabs/axe-core)
+4. **Chaos engineering:** inyectar fallos controlados (latency, exceptions, pod kills) para probar resiliencia. Chaos
+   Monkey (AWS), Litmus (K8s), Toxiproxy (network). Fuente: [Litmus](https://litmuschaos.io/)
+5. **Mutation testing (Stryker) — pipeline SEPARADO, NO en el pipeline de PRs.** Stryker muta el código fuente (cambia
+   operadores, borra condiciones, invierte booleanos) y ejecuta el suite de tests contra cada mutación; si un mutante
+   sobrevive → los tests ejecutan el código pero no asertan el comportamiento (test gap). Métrica: mutation score
+   (target: >80% en módulos críticos, 60-70% general; no perseguir 100% — equivalent mutants y retorno decreciente).
 
-   **¿Por qué NO en el pipeline de PRs? (consenso de industria):** El mutation testing full-sweep ejecuta el suite de tests una vez POR MUTANTE (costo ≈ nº de mutantes × duración del suite). Proyecto medio (10k LOC, 500 tests) → ~8.000 mutantes → 4+ horas de cómputo por run completo (10-40x el costo de unit tests). Mantenerlo en el PR pipeline causaría: (a) **lead time de horas por PR** — degrada DORA lead time for changes, pierde nivel Elite, colapsa merge queue; (b) **agotamiento de GitHub Actions minutes** — Linux 2-core = $0.006/min; full sweep de 60-120 min ≈ $0.36-0.72/run; 20 PRs/día = $7-15/día → $150-450/mes, y consume la cuota de 3.000 min/mes de GitHub Team en 2-5 días; (c) **contención de recursos** — compite por runners con unit/integration/E2E, timeouts falsos por CPU saturada inflan el mutation score (máquina saturada reporta score más alto del que el código merece); (d) **developer experience** — feedback de horas → context-switching, re-triggers, cultura de bypass; (e) **ruido del mutation score** — fluctúa por equivalent mutants, timeouts, cambios de scope — sirve como tendencia, no como gate bloqueante de merge.
+   **¿Por qué NO en el pipeline de PRs? (consenso de industria):** El mutation testing full-sweep ejecuta el suite de
+   tests una vez POR MUTANTE (costo ≈ nº de mutantes × duración del suite). Proyecto medio (10k LOC, 500 tests) → ~8.000
+   mutantes → 4+ horas de cómputo por run completo (10-40x el costo de unit tests). Mantenerlo en el PR pipeline
+   causaría: (a) **lead time de horas por PR** — degrada DORA lead time for changes, pierde nivel Elite, colapsa merge
+   queue; (b) **agotamiento de GitHub Actions minutes** — Linux 2-core = $0.006/min; full sweep de 60-120 min ≈
+   $0.36-0.72/run; 20 PRs/día = $7-15/día → $150-450/mes, y consume la cuota de 3.000 min/mes de GitHub Team en 2-5
+   días; (c) **contención de recursos** — compite por runners con unit/integration/E2E, timeouts falsos por CPU saturada
+   inflan el mutation score (máquina saturada reporta score más alto del que el código merece); (d) **developer
+   experience** — feedback de horas → context-switching, re-triggers, cultura de bypass; (e) **ruido del mutation
+   score** — fluctúa por equivalent mutants, timeouts, cambios de scope — sirve como tendencia, no como gate bloqueante
+   de merge.
 
    **Ubicación recomendada (workflow separado `mutation.yml`):**
-   - **PRIMARIO — Nightly scheduled full sweep** sobre `main` (`schedule: cron`, ej. 02:00 UTC): Stryker con `--incremental`, baseline `stryker-incremental.json` cacheado/restaurado entre runs; **non-blocking** (NO required check, no bloquea merge); thresholds `--break-at` como señal; reporte HTML + scoreboard para lectura de tendencia semanal. Full `--force` semanal para evitar drift del reporte incremental.
-   - **SECUNDARIO — On-demand** (`workflow_dispatch`): full run manual antes de releases importantes o al modificar la config del flujo de mutation testing.
-   - **OPCIONAL AVANZADO — PR runs incrementales diff-scoped** (`--since origin/main`, `fetch-depth: 0`): solo sobre el diff (3-8 min), advisory primero ('indicator first, gate later' — Mercado Libre), umbral acordado por equipo, bypass con label+justificación para hotfixes. Jamás full sweep en PR.
+   - **PRIMARIO — Nightly scheduled full sweep** sobre `main` (`schedule: cron`, ej. 02:00 UTC): Stryker con
+     `--incremental`, baseline `stryker-incremental.json` cacheado/restaurado entre runs; **non-blocking** (NO required
+     check, no bloquea merge); thresholds `--break-at` como señal; reporte HTML + scoreboard para lectura de tendencia
+     semanal. Full `--force` semanal para evitar drift del reporte incremental.
+   - **SECUNDARIO — On-demand** (`workflow_dispatch`): full run manual antes de releases importantes o al modificar la
+     config del flujo de mutation testing.
+   - **OPCIONAL AVANZADO — PR runs incrementales diff-scoped** (`--since origin/main`, `fetch-depth: 0`): solo sobre el
+     diff (3-8 min), advisory primero ('indicator first, gate later' — Mercado Libre), umbral acordado por equipo,
+     bypass con label+justificación para hotfixes. Jamás full sweep en PR.
 
-   Fuente: [StrykerJS incremental mode](https://stryker-mutator.io/blog/announcing-incremental-mode/), [StrykerJS issue #2247 — nicojs](https://github.com/stryker-mutator/stryker-js/issues/2247), [CircleCI — Mutation Testing](https://circleci.com/blog/what-is-mutation-testing/), [Autotomy — How teams use mutation testing in CI](https://autotomy.dev/blog/mutation-testing-takes-4-hours-how-do-teams-actually-use-it-in-ci/), [Pitest — Don't let your code dry](http://blog.pitest.org/dont-let-your-code-dry/), [Mercado Libre — Mutation Testing at Scale](https://medium.com/mercadolibre-tech/mutation-testing-at-mercado-libre-from-pilot-to-everyday-guardrail-2ffe0a273f0e), [Tesis Chalmers — MT in CI pipelines](https://odr.chalmers.se/bitstreams/38f0710c-ad11-409f-a579-aa35102e38e0/download). Ver §23.3 diagrama: bloque "PIPELINE SEPARADO — SIN GATE DE MERGE".
+   Fuente: [StrykerJS incremental mode](https://stryker-mutator.io/blog/announcing-incremental-mode/), [StrykerJS issue
+   #2247 — nicojs](https://github.com/stryker-mutator/stryker-js/issues/2247), [CircleCI — Mutation
+   Testing](https://circleci.com/blog/what-is-mutation-testing/), [Autotomy — How teams use mutation testing in
+   CI](https://autotomy.dev/blog/mutation-testing-takes-4-hours-how-do-teams-actually-use-it-in-ci/), [Pitest — Don't
+   let your code dry](http://blog.pitest.org/dont-let-your-code-dry/), [Mercado Libre — Mutation Testing at
+   Scale](https://medium.com/mercadolibre-tech/mutation-testing-at-mercado-libre-from-pilot-to-everyday-guardrail-2ffe0a273f0e),
+   [Tesis Chalmers — MT in CI
+   pipelines](https://odr.chalmers.se/bitstreams/38f0710c-ad11-409f-a579-aa35102e38e0/download). Ver §23.3 diagrama:
+   bloque "PIPELINE SEPARADO — SIN GATE DE MERGE".
 
-6. **Contract testing en monorepo:** intra-workspace contracts (apps/server ↔ apps/client) con Pact o MSW handlers compartidos. External contracts para APIs de terceros.
-7. **Test data management:** datos de prueba deterministas, seed scripts, testcontainers para DB real, datos anonymizados para staging. Nunca usar datos reales de prod en tests.
-8. **Test parallelization:** Vitest workspace config para correr test suites en paralelo. Sharding en CI para distribuir entre runners. Target: < 5 min para full suite.
-9. **Flaky test detection:** Playwright retry + reporter de flaky tests. Dashboard de test stability. Quarantine flaky tests automáticamente.
-10. **Performance budgets en tests:** Lighthouse CI con performance budgets (FCP < 1.8s, LCP < 2.5s). k6 smoke test en CI para endpoints críticos.
-11. **Duplication Detection (POST-Build):** detección de código duplicado ejecutada en STAGE 4 (post-build) porque la herramienta principal — SonarQube/SonarCloud — requiere el artifact compilado y datos de cobertura para un análisis preciso. **SonarQube** detecta: (a) `duplicated_lines_density` — porcentaje de líneas duplicadas en el proyecto; (b) duplicación cross-file — bloques idénticos en archivos diferentes (crítico en monorepos donde se copian lógicas entre workspaces); (c) `duplicated_blocks` vs `duplicated_files` — permite distinguir entre código copiado entre archivos vs archivos enteros duplicados. **jscpd** (JavaScript Copy/Paste Detector) puede ejecutarse como indicador temprano pre-build (language-agnostic, parsea AST sin necesidad de compilación), pero es menos preciso que SonarQube porque no considera métricas de complejidad ni cobertura. Workflow recomendado: jscpd en STAGE 2 como señal temprana (threshold: <5% duplicación), SonarQube en STAGE 4 como gate definitivo (quality gate: duplicación no puede empeorar). En monorepos, refactorizar duplicados a módulos compartidos reduce deuda técnica y previene bugs por inconsistencia.
-12. **Content/brand review gate:** verificación automática de que el contenido desplegado cumple estándares de marca y contenido antes de la aprobación de UAT. Checks: (a) validación de que los textos legales (términos de uso, privacy policy) están presentes y actualizados; (b) verificación de que los logos/imágenes de marca tienen la resolución correcta (usando Playwright screenshot + OCR o comparación visual); (c) link rot detection — verificar que todos los links internos/externos funcionan (usar `lychee` o `markdown-link-check`); (d) validación de metadata SEO (title, description, OG tags) con Playwright. Ejecutar como step en STAGE 7 (Post-Deploy Acceptance) antes de UAT manual. Es un gate automático que complementa la revisión humana de contenido.
-13. **Dependency Analysis (depcheck):** análisis de dependencias para detectar: (a) **unused dependencies** — paquetes en `package.json` que no se importan en ningún archivo del proyecto (dependencias huérfanas que inflan el bundle y aumentan superficie de ataque); (b) **missing dependencies** — paquetes importados en código que no están declarados en `package.json` (resolución exitosa solo por hoisting de npm, frágil y no reproducible); (c) **unused devDependencies** — herramientas de desarrollo que ya no se usan (tests migrados, linters removidos). Herramienta principal: `depcheck` (npm package) — escanea AST de todos los archivos del proyecto buscando `require()`/`import` y los cruza con `package.json`. Ejecutar como post-build quality check en STAGE 4: después del build se tiene la imagen completa del proyecto (todos los archivos transpilados/bundled), permitiendo un análisis más preciso que pre-build donde algunos archivos pueden no estar parseados. Configurar con `.depcheckrc` para ignorar configuraciones especiales (ej. `@types/*` en devDependencies). En monorepos: ejecutar `depcheck` por workspace para detectar dependencias huérfanas en cada paquete. Resultado: fallo del quality gate si hay >0 missing dependencies (riesgo de runtime error), warning si hay unused dependencies (deuda técnica).
-14. **Property-Based Testing (fast-check) — STAGE 2 PRE-Build.** A diferencia de los unit tests tradicionales (example-based: "para input X espero output Y"), los property-based tests definen **propiedades invariantes** que deben cumplirse para CUALQUIER input generado automáticamente: `fc.assert(fc.property(fc.integer(), fc.integer(), (a, b) => a + b === b + a))`. fast-check genera miles de inputs aleatorios (shrinked para minimal failure case) y verifica que la propiedad se cumpla. **Por qué en PRE-Build (STAGE 2):** opera sobre source code sin necesidad de build artifact, es ejecutable con el mismo runner que unit tests (Vite/Vitest), y añade <1-2 minutos al pipeline (fast-check es lightweight: 1,000 cases por property en ~1-3s en hardware moderno). **Qué detecta que los unit tests no detectan:** edge cases en parsers (JSON, URLs, emails), invariantes matemáticos (asociatividad, conmutatividad, idempotencia), lógica de validación (si `validate(input)` es true, entonces `sanitize(input)` no lanza), correlaciones entre funciones (si `encode(x)` produce `y`, entonces `decode(y)` produce `x`). **Configuración recomendada en Vitest:** importar `fast-check/vitest` para integración nativa; configurar `numRuns: 1_000` para CI (más que en local: 200); usar `--seed` fijo para reproducibilidad en CI; integrar con `@fast-check/vitest` para auto-discovery de properties. **Qué NO reemplaza:** no sustituye unit tests example-based (que validan casos conocidos y regression); es complementario — los property-based tests cubren el espacio de inputs que el developer no imaginó. **Categorías ideales:** parsers, serialización/deserialización, algoritmos de ordenamiento, CRUD operations (create → read → update → delete → verify invariant), transformaciones de datos (sanitization, normalization). Fuente: [fast-check](https://github.com/dubzzz/fast-check), [fast-check docs](https://fast-check.dev/), [Property-Based Testing — Martin Fowler](https://martinfowler.com/articles/ Replace-Industrial-Legacy-Code-With-Property-Based-Testing.html)
+6. **Contract testing en monorepo:** intra-workspace contracts (apps/server ↔ apps/client) con Pact o MSW handlers
+   compartidos. External contracts para APIs de terceros.
+7. **Test data management:** datos de prueba deterministas, seed scripts, testcontainers para DB real, datos
+   anonymizados para staging. Nunca usar datos reales de prod en tests.
+8. **Test parallelization:** Vitest workspace config para correr test suites en paralelo. Sharding en CI para distribuir
+   entre runners. Target: < 5 min para full suite.
+9. **Flaky test detection:** Playwright retry + reporter de flaky tests. Dashboard de test stability. Quarantine flaky
+   tests automáticamente.
+10. **Performance budgets en tests:** Lighthouse CI con performance budgets (FCP < 1.8s, LCP < 2.5s). k6 smoke test en
+    CI para endpoints críticos.
+11. **Duplication Detection (POST-Build):** detección de código duplicado ejecutada en STAGE 4 (post-build) porque la
+    herramienta principal — SonarQube/SonarCloud — requiere el artifact compilado y datos de cobertura para un análisis
+    preciso. **SonarQube** detecta: (a) `duplicated_lines_density` — porcentaje de líneas duplicadas en el proyecto; (b)
+    duplicación cross-file — bloques idénticos en archivos diferentes (crítico en monorepos donde se copian lógicas
+    entre workspaces); (c) `duplicated_blocks` vs `duplicated_files` — permite distinguir entre código copiado entre
+    archivos vs archivos enteros duplicados. **jscpd** (JavaScript Copy/Paste Detector) puede ejecutarse como indicador
+    temprano pre-build (language-agnostic, parsea AST sin necesidad de compilación), pero es menos preciso que SonarQube
+    porque no considera métricas de complejidad ni cobertura. Workflow recomendado: jscpd en STAGE 2 como señal temprana
+    (threshold: <5% duplicación), SonarQube en STAGE 4 como gate definitivo (quality gate: duplicación no puede
+    empeorar). En monorepos, refactorizar duplicados a módulos compartidos reduce deuda técnica y previene bugs por
+    inconsistencia.
+12. **Content/brand review gate:** verificación automática de que el contenido desplegado cumple estándares de marca y
+    contenido antes de la aprobación de UAT. Checks: (a) validación de que los textos legales (términos de uso, privacy
+    policy) están presentes y actualizados; (b) verificación de que los logos/imágenes de marca tienen la resolución
+    correcta (usando Playwright screenshot + OCR o comparación visual); (c) link rot detection — verificar que todos los
+    links internos/externos funcionan (usar `lychee` o `markdown-link-check`); (d) validación de metadata SEO (title,
+    description, OG tags) con Playwright. Ejecutar como step en STAGE 7 (Post-Deploy Acceptance) antes de UAT manual. Es
+    un gate automático que complementa la revisión humana de contenido.
+13. **Dependency Analysis (depcheck):** análisis de dependencias para detectar: (a) **unused dependencies** — paquetes
+    en `package.json` que no se importan en ningún archivo del proyecto (dependencias huérfanas que inflan el bundle y
+    aumentan superficie de ataque); (b) **missing dependencies** — paquetes importados en código que no están declarados
+    en `package.json` (resolución exitosa solo por hoisting de npm, frágil y no reproducible); (c) **unused
+    devDependencies** — herramientas de desarrollo que ya no se usan (tests migrados, linters removidos). Herramienta
+    principal: `depcheck` (npm package) — escanea AST de todos los archivos del proyecto buscando `require()`/`import` y
+    los cruza con `package.json`. Ejecutar como post-build quality check en STAGE 4: después del build se tiene la
+    imagen completa del proyecto (todos los archivos transpilados/bundled), permitiendo un análisis más preciso que
+    pre-build donde algunos archivos pueden no estar parseados. Configurar con `.depcheckrc` para ignorar
+    configuraciones especiales (ej. `@types/*` en devDependencies). En monorepos: ejecutar `depcheck` por workspace para
+    detectar dependencias huérfanas en cada paquete. Resultado: fallo del quality gate si hay >0 missing dependencies
+    (riesgo de runtime error), warning si hay unused dependencies (deuda técnica).
+14. **Property-Based Testing (fast-check) — STAGE 2 PRE-Build.** A diferencia de los unit tests tradicionales
+    (example-based: "para input X espero output Y"), los property-based tests definen **propiedades invariantes** que
+    deben cumplirse para CUALQUIER input generado automáticamente:
+    `fc.assert(fc.property(fc.integer(), fc.integer(), (a, b) => a + b === b + a))`. fast-check genera miles de inputs
+    aleatorios (shrinked para minimal failure case) y verifica que la propiedad se cumpla. **Por qué en PRE-Build (STAGE
+    2):** opera sobre source code sin necesidad de build artifact, es ejecutable con el mismo runner que unit tests
+    (Vite/Vitest), y añade <1-2 minutos al pipeline (fast-check es lightweight: 1,000 cases por property en ~1-3s en
+    hardware moderno). **Qué detecta que los unit tests no detectan:** edge cases en parsers (JSON, URLs, emails),
+    invariantes matemáticos (asociatividad, conmutatividad, idempotencia), lógica de validación (si `validate(input)` es
+    true, entonces `sanitize(input)` no lanza), correlaciones entre funciones (si `encode(x)` produce `y`, entonces
+    `decode(y)` produce `x`). **Configuración recomendada en Vitest:** importar `fast-check/vitest` para integración
+    nativa; configurar `numRuns: 1_000` para CI (más que en local: 200); usar `--seed` fijo para reproducibilidad en CI;
+    integrar con `@fast-check/vitest` para auto-discovery de properties. **Qué NO reemplaza:** no sustituye unit tests
+    example-based (que validan casos conocidos y regression); es complementario — los property-based tests cubren el
+    espacio de inputs que el developer no imaginó. **Categorías ideales:** parsers, serialización/deserialización,
+    algoritmos de ordenamiento, CRUD operations (create → read → update → delete → verify invariant), transformaciones
+    de datos (sanitization, normalization). Fuente: [fast-check](https://github.com/dubzzz/fast-check), [fast-check
+    docs](https://fast-check.dev/), [Property-Based Testing — Martin
+    Fowler](<https://martinfowler.com/articles/> Replace-Industrial-Legacy-Code-With-Property-Based-Testing.html)
 
 ### 36.4 Herramientas comunes
 
@@ -6506,12 +7552,12 @@ El testing avanzado va más allá de unit/integration/E2E para cubrir **dimensio
 
 ### 36.8 Fuentes
 
-- https://pact.io/
-- https://playwright.dev/docs/test-snapshots
-- https://github.com/dequelabs/axe-core
-- https://litmuschaos.io/
-- https://stryker-mutator.io/
-- https://testcontainers.com/
+- <https://pact.io/>
+- <https://playwright.dev/docs/test-snapshots>
+- <https://github.com/dequelabs/axe-core>
+- <https://litmuschaos.io/>
+- <https://stryker-mutator.io/>
+- <https://testcontainers.com/>
 
 ### 36.9 Ejemplo práctico — GitHub Actions
 
@@ -6589,7 +7635,10 @@ jobs:
 
 ### 37.1 Descripción
 
-Compliance en CI/CD significa que cada cambio de código e infraestructura tiene **evidencia auditble** de quién hizo qué, cuándo, y por qué. Frameworks como SOC 2, HIPAA, PCI-DSS, GDPR, y **marcos NIST/CISA** requieren trazabilidad, controles de acceso, y evidencia de que los procesos se siguen. CI/CD automatiza la recolección de evidencia: cada pipeline run genera logs, approvals, test results, y deploy records.
+Compliance en CI/CD significa que cada cambio de código e infraestructura tiene **evidencia auditble** de quién hizo
+qué, cuándo, y por qué. Frameworks como SOC 2, HIPAA, PCI-DSS, GDPR, y **marcos NIST/CISA** requieren trazabilidad,
+controles de acceso, y evidencia de que los procesos se siguen. CI/CD automatiza la recolección de evidencia: cada
+pipeline run genera logs, approvals, test results, y deploy records.
 
 ### 37.2 Objetivo de negocio
 
@@ -6601,18 +7650,32 @@ Compliance en CI/CD significa que cada cambio de código e infraestructura tiene
 
 ### 37.3 Prácticas recomendadas (exhaustivo)
 
-1. **Approval gates para producción:** GitHub Environments con required reviewers. Cada deploy a prod requiere aprobación humana registrada. Audit log: quién aprobó, cuándo. Fuente: [GitHub Environments](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
-2. **Signed commits:** commit signing con GPG/SSH keys o Sigstore. Verificar que commits no son spoofados. Branch protection: require signed commits. **NIST SI-7, CISA Pipeline Integrity.**
-3. **Automated evidence collection:** pipeline genera artifacts de evidencia: test results, security scans, deploy manifests, approval records. Retener por 7+ años para SOC2. Fuente: [SOC 2](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2)
-4. **Change control automation:** cada change tiene ticket (Jira/Linear), PR, review, CI pass, approval, deploy. Cadena completa trazable. PR linking con ticket.
-5. **Access reviews periódicos:** revisar quién tiene acceso a GitHub secrets, cloud accounts, databases. Automatizar con access review tools. Target: quarterly. **NIST AC-2.**
-6. **Compliance-as-Code:** definir reglas de compliance como código verificable (OPA policies, Checkov rules, custom scripts). Ejecutar en CI como gates. Fuente: [OPA](https://www.openpolicyagent.org/)
-7. **Audit log aggregation:** centralizar logs de CI/CD (GitHub audit log, cloud audit logs, Vault audit log). SIEM integration (Splunk, Datadog, ELK). **NIST AU-2, AU-3.**
-8. **Data retention policies:** logs de CI retener X días, artifacts Y meses. Automatizar cleanup. Cumplir con GDPR right-to-erasure para datos de usuarios.
-9. **Incident response automation:** runbooks ejecutables, alertas automatizadas, on-call rotation. Post-mortems blameless documentados. Fuente: [PagerDuty](https://www.pagerduty.com/)
-10. **Vendor assessment:** evaluar riesgo de dependencias de CI/CD (GitHub Actions marketplace, Docker Hub, npm). SLSA compliance para supply chain.
-11. **SBOM generation per release:** generar CycloneDX/SPDX SBOM para cada release. Archivar con attestation. **Requerido por EO 14028 y EU CRA. NIST PO.5.**
-12. **Vulnerability management SLA:** definir SLAs de remediación por severidad (critical: 24h, high: 7d, medium: 30d). **CISA KEV-aware patching.**
+1. **Approval gates para producción:** GitHub Environments con required reviewers. Cada deploy a prod requiere
+   aprobación humana registrada. Audit log: quién aprobó, cuándo. Fuente: [GitHub
+   Environments](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
+2. **Signed commits:** commit signing con GPG/SSH keys o Sigstore. Verificar que commits no son spoofados. Branch
+   protection: require signed commits. **NIST SI-7, CISA Pipeline Integrity.**
+3. **Automated evidence collection:** pipeline genera artifacts de evidencia: test results, security scans, deploy
+   manifests, approval records. Retener por 7+ años para SOC2. Fuente: [SOC
+   2](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2)
+4. **Change control automation:** cada change tiene ticket (Jira/Linear), PR, review, CI pass, approval, deploy. Cadena
+   completa trazable. PR linking con ticket.
+5. **Access reviews periódicos:** revisar quién tiene acceso a GitHub secrets, cloud accounts, databases. Automatizar
+   con access review tools. Target: quarterly. **NIST AC-2.**
+6. **Compliance-as-Code:** definir reglas de compliance como código verificable (OPA policies, Checkov rules, custom
+   scripts). Ejecutar en CI como gates. Fuente: [OPA](https://www.openpolicyagent.org/)
+7. **Audit log aggregation:** centralizar logs de CI/CD (GitHub audit log, cloud audit logs, Vault audit log). SIEM
+   integration (Splunk, Datadog, ELK). **NIST AU-2, AU-3.**
+8. **Data retention policies:** logs de CI retener X días, artifacts Y meses. Automatizar cleanup. Cumplir con GDPR
+   right-to-erasure para datos de usuarios.
+9. **Incident response automation:** runbooks ejecutables, alertas automatizadas, on-call rotation. Post-mortems
+   blameless documentados. Fuente: [PagerDuty](https://www.pagerduty.com/)
+10. **Vendor assessment:** evaluar riesgo de dependencias de CI/CD (GitHub Actions marketplace, Docker Hub, npm). SLSA
+    compliance para supply chain.
+11. **SBOM generation per release:** generar CycloneDX/SPDX SBOM para cada release. Archivar con attestation.
+    **Requerido por EO 14028 y EU CRA. NIST PO.5.**
+12. **Vulnerability management SLA:** definir SLAs de remediación por severidad (critical: 24h, high: 7d, medium: 30d).
+    **CISA KEV-aware patching.**
 
 ### 37.4 Mapeo NIST/CISA a Compliance Practices
 
@@ -6666,17 +7729,17 @@ Compliance en CI/CD significa que cada cambio de código e infraestructura tiene
 
 ### 37.8 Fuentes
 
-- https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2
-- https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment
-- https://www.openpolicyagent.org/
-- https://www.pagerduty.com/
-- https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html
-- **NIST:** https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final (SP 800-53 Rev. 5)
-- **NIST SSDF:** https://csrc.nist.gov/projects/ssdf (SP 800-218)
-- **NIST IR 8397:** https://csrc.nist.gov/pubs/ir/8397/final (CI/CD Controls)
-- **CISA Securing CI/CD:** https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-118a
-- **CISA Supply Chain:** https://www.cisa.gov/topics/cyber-threats-and-advisories/addressing-vulnerabilities/secure-software-development
-- **CISA KEV:** https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+- <https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2>
+- <https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment>
+- <https://www.openpolicyagent.org/>
+- <https://www.pagerduty.com/>
+- <https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html>
+- **NIST:** <https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final> (SP 800-53 Rev. 5)
+- **NIST SSDF:** <https://csrc.nist.gov/projects/ssdf> (SP 800-218)
+- **NIST IR 8397:** <https://csrc.nist.gov/pubs/ir/8397/final> (CI/CD Controls)
+- **CISA Securing CI/CD:** <https://www.cisa.gov/news-events/cybersecurity-advisories/aa22-118a>
+- **CISA Supply Chain:** <https://www.cisa.gov/topics/cyber-threats-and-advisories/addressing-vulnerabilities/secure-software-development>
+- **CISA KEV:** <https://www.cisa.gov/known-exploited-vulnerabilities-catalog>
 
 ### 37.9 Ejemplo práctico — GitHub Actions
 
@@ -6735,7 +7798,10 @@ jobs:
 
 ### 38.1 Descripción
 
-CI/CD en monorepos requiere **inteligencia de dependencias** para ejecutar solo lo afectado por cada cambio. Sin esto, cada PR ejecuta la build completa de todos los workspaces (lento, costoso). Herramientas como Nx y Turborepo analizan el grafo de dependencias y ejecutan solo lo que cambió ("affected commands"). El challenge principal: escalabilidad de pipelines paralelos + caching compartido.
+CI/CD en monorepos requiere **inteligencia de dependencias** para ejecutar solo lo afectado por cada cambio. Sin esto,
+cada PR ejecuta la build completa de todos los workspaces (lento, costoso). Herramientas como Nx y Turborepo analizan el
+grafo de dependencias y ejecutan solo lo que cambió ("affected commands"). El challenge principal: escalabilidad de
+pipelines paralelos + caching compartido.
 
 ### 38.2 Objetivo de negocio
 
@@ -6746,16 +7812,25 @@ CI/CD en monorepos requiere **inteligencia de dependencias** para ejecutar solo 
 
 ### 38.3 Prácticas recomendadas (exhaustivo)
 
-1. **Affected commands:** `turbo run build --filter=...[HEAD^1]` o `nx affected --target=build` para ejecutar solo packages modificados. Fuente: [Turborepo](https://turbo.build/), [Nx](https://nx.dev/)
-2. **Remote caching:** cache compartido entre CI runs (Turborepo remote cache, Nx Cloud). Un dev construye, el siguiente reutiliza. Reducción de 60-80% en build times. Fuente: [Turborepo Remote Cache](https://turbo.build/repo/docs/core-concepts/remote-caching)
-3. **Dependency graph analysis:** visualizar y monitorear el grafo de dependencias. Detectar ciclos, dependencias circulares, package coupling excesivo. Fuente: [Nx Graph](https://nx.dev/features/explore-graph)
-4. **Task ordering topológico:** ejecutar builds en orden de dependencias. A → B → C (no en paralelo si hay dependencias). Turborepo y Nx manejan esto automáticamente.
-5. **Selective CI triggers:** `paths` filter en GitHub Actions para ejecutar solo cuando ciertos paths cambian. Combinar con affected para maximum precision.
+1. **Affected commands:** `turbo run build --filter=...[HEAD^1]` o `nx affected --target=build` para ejecutar solo
+   packages modificados. Fuente: [Turborepo](https://turbo.build/), [Nx](https://nx.dev/)
+2. **Remote caching:** cache compartido entre CI runs (Turborepo remote cache, Nx Cloud). Un dev construye, el siguiente
+   reutiliza. Reducción de 60-80% en build times. Fuente: [Turborepo Remote
+   Cache](https://turbo.build/repo/docs/core-concepts/remote-caching)
+3. **Dependency graph analysis:** visualizar y monitorear el grafo de dependencias. Detectar ciclos, dependencias
+   circulares, package coupling excesivo. Fuente: [Nx Graph](https://nx.dev/features/explore-graph)
+4. **Task ordering topológico:** ejecutar builds en orden de dependencias. A → B → C (no en paralelo si hay
+   dependencias). Turborepo y Nx manejan esto automáticamente.
+5. **Selective CI triggers:** `paths` filter en GitHub Actions para ejecutar solo cuando ciertos paths cambian. Combinar
+   con affected para maximum precision.
 6. **Package-level granularity:** cada package tiene su propio `package.json`, tests, y lint config. No un monolito disfrazado.
 7. **Shared tooling:** ESLint, Prettier, TypeScript config compartida desde root. Consistencia sin duplicación.
-8. **Integration testing after merge:** tests de integración cross-package solo en main (no en PRs). PRs testean packages individuales.
-9. **Constrained dependencies:** definir qué packages pueden depender de cuáles. Nx `constraints` o custom rules para evitar acoplamiento.
-10. **Pipeline splitting inteligente:** PR → lint + affected build + affected test. Main → full integration + deploy. No ejecutar todo en todo PR.
+8. **Integration testing after merge:** tests de integración cross-package solo en main (no en PRs). PRs testean
+   packages individuales.
+9. **Constrained dependencies:** definir qué packages pueden depender de cuáles. Nx `constraints` o custom rules para
+   evitar acoplamiento.
+10. **Pipeline splitting inteligente:** PR → lint + affected build + affected test. Main → full integration + deploy. No
+    ejecutar todo en todo PR.
 
 ### 38.4 Herramientas comunes
 
@@ -6795,12 +7870,12 @@ CI/CD en monorepos requiere **inteligencia de dependencias** para ejecutar solo 
 
 ### 38.8 Fuentes
 
-- https://turbo.build/
-- https://nx.dev/
-- https://turbo.build/repo/docs/core-concepts/remote-caching
-- https://nx.dev/features/explore-graph
-- https://pnpm.io/workspaces
-- https://www.lernajs.org/
+- <https://turbo.build/>
+- <https://nx.dev/>
+- <https://turbo.build/repo/docs/core-concepts/remote-caching>
+- <https://nx.dev/features/explore-graph>
+- <https://pnpm.io/workspaces>
+- <https://www.lernajs.org/>
 
 ### 38.9 Ejemplo práctico — GitHub Actions
 
@@ -6856,7 +7931,10 @@ jobs:
 
 ### 39.1 Descripción
 
-La gestión de artifacts cubre la **creación, versionado, almacenamiento, promoción, y retención** de los productos de build (Docker images, npm packages, binaries, SBOMs). El artifact es la unidad de despliegue: se construye una vez, se prueba, y se promueve por environments sin reconstruirse. La inmutabilidad del artifact es clave: el mismo artifact desplegado en staging es el que llega a producción.
+La gestión de artifacts cubre la **creación, versionado, almacenamiento, promoción, y retención** de los productos de
+build (Docker images, npm packages, binaries, SBOMs). El artifact es la unidad de despliegue: se construye una vez, se
+prueba, y se promueve por environments sin reconstruirse. La inmutabilidad del artifact es clave: el mismo artifact
+desplegado en staging es el que llega a producción.
 
 ### 39.2 Objetivo de negocio
 
@@ -6867,15 +7945,23 @@ La gestión de artifacts cubre la **creación, versionado, almacenamiento, promo
 
 ### 39.3 Prácticas recomendadas (exhaustivo)
 
-1. **Semantic Versioning (semver):** `MAJOR.MINOR.PATCH` para releases. Tags git como fuente de verdad para versiones. Automatizar con `semantic-release` o `changesets`. Fuente: [SemVer](https://semver.org/)
-2. **Artifact immutability:** una vez subido, NUNCA mutar un artifact. Registries con write-once policies. Docker: digest pinning. npm: `--tag` management.
-3. **Promotion pipeline:** dev → staging → prod con el mismo artifact. Promoción = cambiar tag/label, no rebuild. Ejemplo: image `v1.2.3` se promueve de staging a prod.
-4. **Retention policies:** retener últimos N releases, cleanup automático de tags obsoletos. GHCR: cleanup policy. npm: `npm unpublish` con time limit. Docker Hub: last 10 tags.
-5. **Artifact signing y verification:** cosign para Docker images, npm provenance para packages. Cadena de trust: build → sign → push → verify → deploy. Fuente: [cosign](https://github.com/sigstore/cosign)
+1. **Semantic Versioning (semver):** `MAJOR.MINOR.PATCH` para releases. Tags git como fuente de verdad para versiones.
+   Automatizar con `semantic-release` o `changesets`. Fuente: [SemVer](https://semver.org/)
+2. **Artifact immutability:** una vez subido, NUNCA mutar un artifact. Registries con write-once policies. Docker:
+   digest pinning. npm: `--tag` management.
+3. **Promotion pipeline:** dev → staging → prod con el mismo artifact. Promoción = cambiar tag/label, no rebuild.
+   Ejemplo: image `v1.2.3` se promueve de staging a prod.
+4. **Retention policies:** retener últimos N releases, cleanup automático de tags obsoletos. GHCR: cleanup policy. npm:
+   `npm unpublish` con time limit. Docker Hub: last 10 tags.
+5. **Artifact signing y verification:** cosign para Docker images, npm provenance para packages. Cadena de trust: build
+   → sign → push → verify → deploy. Fuente: [cosign](https://github.com/sigstore/cosign)
 6. **SBOM por artifact:** SPDX o CycloneDX SBOM generado en build time. Adjuntado al artifact o almacenado en defecto registry.
-7. **Reproducible builds:** determinismo en builds (same inputs → same outputs). Lock files, pinned dependencies, hermetic builds. Fuente: [reproducible-builds.org](https://reproducible-builds.org/)
-8. **Artifact metadata:** tags descriptivos (no solo SHA), commit message, build number, author. Enriched metadata para auditoría.
-9. **Download attestation:** verificar que el artifact descargado es el que fue construido y aprobado. Provenance attestations (SLSA).
+7. **Reproducible builds:** determinismo en builds (same inputs → same outputs). Lock files, pinned dependencies,
+   hermetic builds. Fuente: [reproducible-builds.org](https://reproducible-builds.org/)
+8. **Artifact metadata:** tags descriptivos (no solo SHA), commit message, build number, author. Enriched metadata para
+   auditoría.
+9. **Download attestation:** verificar que el artifact descargado es el que fue construido y aprobado. Provenance
+   attestations (SLSA).
 10. **Cleanup automation:** workflow automático que limpia artifacts sin retention policy. Cron job semanal.
 
 ### 39.4 Herramientas comunes
@@ -6916,11 +8002,11 @@ La gestión de artifacts cubre la **creación, versionado, almacenamiento, promo
 
 ### 39.8 Fuentes
 
-- https://semver.org/
-- https://github.com/sigstore/cosign
-- https://reproducible-builds.org/
-- https://slsa.dev/
-- https://github.com/semantic-release/semantic-release
+- <https://semver.org/>
+- <https://github.com/sigstore/cosign>
+- <https://reproducible-builds.org/>
+- <https://slsa.dev/>
+- <https://github.com/semantic-release/semantic-release>
 
 ### 39.9 Ejemplo práctico — GitHub Actions
 
@@ -6980,7 +8066,10 @@ jobs:
 
 ### 40.1 Descripción
 
-La observabilidad de pipelines CI/CD mide **salud, rendimiento, y costo** de los flujos de entrega. Sin observabilidad, los equipos no saben por qué los deploys son lentos, por qué fallan, o cuánto cuestan. El OpenTelemetry CI/CD SIG está estandarizando métricas y traces para pipelines. Las métricas clave son: duration, success rate, flaky test rate, MTTR, y cost per pipeline run.
+La observabilidad de pipelines CI/CD mide **salud, rendimiento, y costo** de los flujos de entrega. Sin observabilidad,
+los equipos no saben por qué los deploys son lentos, por qué fallan, o cuánto cuestan. El OpenTelemetry CI/CD SIG está
+estandarizando métricas y traces para pipelines. Las métricas clave son: duration, success rate, flaky test rate, MTTR,
+y cost per pipeline run.
 
 ### 40.2 Objetivo de negocio
 
@@ -6991,15 +8080,26 @@ La observabilidad de pipelines CI/CD mide **salud, rendimiento, y costo** de los
 
 ### 40.3 Prácticas recomendadas (exhaustivo)
 
-1. **Pipeline duration tracking:** medir tiempo total y por job. Alertas si excede threshold (ej: > 30 min). Dashboard de tendencias. Fuente: [OpenTelemetry CI/CD](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/semantic_conventions/)
-2. **Failure rate by stage:** % de pipelines que fallan en cada stage. Identificar el stage más frágil (ej: 40% fallan en E2E tests → investigar).
-3. **Flaky test detection:** tests que pasan/fallen intermitentemente. Dashboard de flakiness. Quarantine automático si > 5% flaky rate. Fuente: [Flaky Tests — GitHub](https://github.blog/2023-02-09-customizing-your-ci-strategy-with-flaky-test-retries/)
-4. **Resource utilization:** CPU/memory usage de CI runners. Identificar over-provisioned runners (wasting money) o under-provisioned (slow builds).
-5. **Cost per pipeline run:** calcular costo de cada run (runner time × cost/min + storage + network). Alertas si un PR acumula > $X en CI.
-6. **DORA metrics automation:** lead time for changes, deployment frequency, change failure rate, MTTR. Automatizar con dashboards. Fuente: [DORA](https://dora.dev/)
-7. **Pipeline analytics dashboard:** dashboard consolidado con métricas de pipeline, test results, deployment history. Herramientas: BuildKite analytics, GitHub Insights, Grafana.
-8. **Alerting en pipeline health:** alertas cuando: success rate < 95%, duration > threshold, flaky rate > 5%, queue time > 10 min.
-9. **Trace pipeline execution:** OpenTelemetry traces para pipeline steps. Identificar exactamente qué paso es lento (no solo "el build fue lento").
+1. **Pipeline duration tracking:** medir tiempo total y por job. Alertas si excede threshold (ej: > 30 min). Dashboard
+   de tendencias. Fuente: [OpenTelemetry
+   CI/CD](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/semantic_conventions/)
+2. **Failure rate by stage:** % de pipelines que fallan en cada stage. Identificar el stage más frágil (ej: 40% fallan
+   en E2E tests → investigar).
+3. **Flaky test detection:** tests que pasan/fallen intermitentemente. Dashboard de flakiness. Quarantine automático si
+   > 5% flaky rate. Fuente: [Flaky Tests —
+   > GitHub](https://github.blog/2023-02-09-customizing-your-ci-strategy-with-flaky-test-retries/)
+4. **Resource utilization:** CPU/memory usage de CI runners. Identificar over-provisioned runners (wasting money) o
+   under-provisioned (slow builds).
+5. **Cost per pipeline run:** calcular costo de cada run (runner time × cost/min + storage + network). Alertas si un PR
+   acumula > $X en CI.
+6. **DORA metrics automation:** lead time for changes, deployment frequency, change failure rate, MTTR. Automatizar con
+   dashboards. Fuente: [DORA](https://dora.dev/)
+7. **Pipeline analytics dashboard:** dashboard consolidado con métricas de pipeline, test results, deployment history.
+   Herramientas: BuildKite analytics, GitHub Insights, Grafana.
+8. **Alerting en pipeline health:** alertas cuando: success rate < 95%, duration > threshold, flaky rate > 5%, queue
+   time > 10 min.
+9. **Trace pipeline execution:** OpenTelemetry traces para pipeline steps. Identificar exactamente qué paso es lento (no
+   solo "el build fue lento").
 10. **Historical trend analysis:** comparar métricas mes a mes. ¿Los deploys son más rápidos? ¿Más frecuentes? ¿Más exitosos?
 
 ### 40.4 Herramientas comunes
@@ -7041,11 +8141,11 @@ La observabilidad de pipelines CI/CD mide **salud, rendimiento, y costo** de los
 
 ### 40.8 Fuentes
 
-- https://github.com/open-telemetry/opentelemetry-specification
-- https://dora.dev/
-- https://github.blog/2023-02-09-customizing-your-ci-strategy-with-flaky-test-retries/
-- https://www.gauge.org/
-- https://buildkite.com/blog
+- <https://github.com/open-telemetry/opentelemetry-specification>
+- <https://dora.dev/>
+- <https://github.blog/2023-02-09-customizing-your-ci-strategy-with-flaky-test-retries/>
+- <https://www.gauge.org/>
+- <https://buildkite.com/blog>
 
 ### 40.9 Ejemplo práctico — GitHub Actions
 
@@ -7105,7 +8205,11 @@ jobs:
 
 ### 41.1 Descripción
 
-Las estrategias de branch definen **cómo los desarrolladores colaboran** en el código fuente y cómo los cambios fluyen hacia producción. El **trunk-based development** (1 branch principal, feature flags) es el estándar moderno. **GitHub Flow** es la variante más simple: feature branches + PR + merge a main. **GitFlow** es más pesado (develop, release, hotfix branches) y adecuado para releases con ciclos largos. Disaster Recovery (DR) cubre rollback strategies, backup procedures, y incident response.
+Las estrategias de branch definen **cómo los desarrolladores colaboran** en el código fuente y cómo los cambios fluyen
+hacia producción. El **trunk-based development** (1 branch principal, feature flags) es el estándar moderno. **GitHub
+Flow** es la variante más simple: feature branches + PR + merge a main. **GitFlow** es más pesado (develop, release,
+hotfix branches) y adecuado para releases con ciclos largos. Disaster Recovery (DR) cubre rollback strategies, backup
+procedures, y incident response.
 
 ### 41.2 Objetivo de negocio
 
@@ -7116,18 +8220,27 @@ Las estrategias de branch definen **cómo los desarrolladores colaboran** en el 
 
 ### 41.3 Prácticas recomendadas (exhaustivo)
 
-1. **Trunk-based development:** una rama principal (main/trunk). Feature branches de vida corta (< 1 día). Feature flags para features incompletas. Deploys frecuentes. Fuente: [Trunk-Based Development](https://trunkbaseddevelopment.com/)
-2. **GitHub Flow:** main siempre deployable. Feature branches cortas. PR con review obligatorio. Merge + auto-deploy. Ideal para SaaS. Fuente: [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow)
-3. **GitFlow (cuando aplica):** develop para integración, release para estabilización, hotfix para emergencias. Más overhead, adecuado para software con release cycles de semanas/meses.
-4. **Branch protection rules:** require PR, require reviews (2+), require status checks, require signed commits, require linear history. No direct push a main. Fuente: [Branch Protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-a-branch-protection-rule)
+1. **Trunk-based development:** una rama principal (main/trunk). Feature branches de vida corta (< 1 día). Feature flags
+   para features incompletas. Deploys frecuentes. Fuente: [Trunk-Based Development](https://trunkbaseddevelopment.com/)
+2. **GitHub Flow:** main siempre deployable. Feature branches cortas. PR con review obligatorio. Merge + auto-deploy.
+   Ideal para SaaS. Fuente: [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow)
+3. **GitFlow (cuando aplica):** develop para integración, release para estabilización, hotfix para emergencias. Más
+   overhead, adecuado para software con release cycles de semanas/meses.
+4. **Branch protection rules:** require PR, require reviews (2+), require status checks, require signed commits, require
+   linear history. No direct push a main. Fuente: [Branch
+   Protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-a-branch-protection-rule)
 5. **Rollback strategies:**
    - **Instant rollback:** revert commit + redeploy (GitOps: `git revert`).
    - **Staged rollback:** canary → rollback partial → full rollback.
    - **Database-safe rollback:** expand/contract reverso. Si migración no es reversible → forward-fix.
 6. **Backup before deploy:** snapshot de DB antes de migración. Backup de artifacts. Backup de configuración.
-7. **RTO/RPO definition:** Recovery Time Objective (cuánto tiempo sin servicio). Recovery Point Objective (cuántos datos se pierden). Definir y documentar para cada sistema crítico. Fuente: [RTO/RPO — AWS](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options.html)
-8. **Incident response automation:** alertas → diagnosis → mitigation → resolution. Runbooks ejecutables. PagerDuty/OpsGenie para on-call.
-9. **Blameless postmortems:** después de cada incidente grave. Documentar: timeline, root cause, impact, action items. Sin culpa — con aprendizaje. Fuente: [Google SRE Book](https://sre.google/sre-book/postmortem-culture/)
+7. **RTO/RPO definition:** Recovery Time Objective (cuánto tiempo sin servicio). Recovery Point Objective (cuántos datos
+   se pierden). Definir y documentar para cada sistema crítico. Fuente: [RTO/RPO —
+   AWS](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options.html)
+8. **Incident response automation:** alertas → diagnosis → mitigation → resolution. Runbooks ejecutables.
+   PagerDuty/OpsGenie para on-call.
+9. **Blameless postmortems:** después de cada incidente grave. Documentar: timeline, root cause, impact, action items.
+   Sin culpa — con aprendizaje. Fuente: [Google SRE Book](https://sre.google/sre-book/postmortem-culture/)
 10. **DR testing:** ejecutar restore desde backup periódicamente. Probar failover. Si no se prueba, no funciona.
 
 ### 41.4 Herramientas comunes
@@ -7169,12 +8282,12 @@ Las estrategias de branch definen **cómo los desarrolladores colaboran** en el 
 
 ### 41.8 Fuentes
 
-- https://trunkbaseddevelopment.com/
-- https://docs.github.com/en/get-started/using-github/github-flow
-- https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-a-branch-protection-rule
-- https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options.html
-- https://sre.google/sre-book/postmortem-culture/
-- https://launchdarkly.com/
+- <https://trunkbaseddevelopment.com/>
+- <https://docs.github.com/en/get-started/using-github/github-flow>
+- <https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-a-branch-protection-rule>
+- <https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options.html>
+- <https://sre.google/sre-book/postmortem-culture/>
+- <https://launchdarkly.com/>
 
 ### 41.9 Ejemplo práctico — GitHub Actions
 
@@ -7237,7 +8350,10 @@ jobs:
 
 ### 42.1 Descripción
 
-La automatización de dependencias gestiona el **ciclo de vida completo** de las librerías de terceros: detección de actualizaciones, creación de PRs de actualización, testing automático, y merge cuando los tests pasan. Sin automatización, las dependencias se vuelven obsoletas, acumulan vulnerabilidades, y generan "dependency drift" donde actualizar una dependencia rompe múltiples cosas simultáneamente.
+La automatización de dependencias gestiona el **ciclo de vida completo** de las librerías de terceros: detección de
+actualizaciones, creación de PRs de actualización, testing automático, y merge cuando los tests pasan. Sin
+automatización, las dependencias se vuelven obsoletas, acumulan vulnerabilidades, y generan "dependency drift" donde
+actualizar una dependencia rompe múltiples cosas simultáneamente.
 
 ### 42.2 Objetivo de negocio
 
@@ -7248,16 +8364,29 @@ La automatización de dependencias gestiona el **ciclo de vida completo** de las
 
 ### 42.3 Prácticas recomendadas (exhaustivo)
 
-1. **Dependabot:** configuración en `dependabot.yml` para npm, Docker, GitHub Actions. Auto-merge para patch updates con CI green. Grouping para reducir PR noise. Fuente: [Dependabot](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates)
-2. **Renovate Bot:** alternativa más configurable. Reglas por package type, automerge policies, scheduling (no PRs en viernes). Fuente: [Renovate](https://docs.renovatebot.com/)
-3. **Automerge con CI gate:** Dependabot/Renovate PR se merge automáticamente si: tests pasan + no es major bump + tiene approvals. Usar `gh pr merge --auto`. Fuente: [Auto-merge GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request)
-4. **Grouped updates:** agrupar actualizaciones relacionadas en un solo PR (todas las `@types/*`, todas las `eslint-*`). Reduce PR fatigue. Fuente: [Dependabot Groups](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#groups)
-5. **Security-only updates:** para dependencias críticas, solo auto-update cuando hay CVE (no feature updates). Frecuencia diaria para security, semanal para features.
-6. **Lockfile maintenance:** mantener lockfiles actualizados. Dependabot puede actualizar `package-lock.json` semanalmente para detectar conflictos temprano.
-7. **Monorepo dependency strategy:** Renovate con `ignorePaths` para packages que comparten dependencias. Group updates por workspace.
-8. **Vulnerability alerting:** GitHub Dependabot Alerts + Security Advisories. Alertas en Slack para CRITICAL CVEs. SLA: patch en 24h, update en 7 días.
-9. **License compliance:** verificar licencias de dependencias nuevas (GPL en proyecto privado = riesgo). Usar `license-checker` o `fossa`.
-10. **Dependency review in PRs:** GitHub `dependency-review-action` en PRs para detectar CVEs en dependencias nuevas antes de merge.
+1. **Dependabot:** configuración en `dependabot.yml` para npm, Docker, GitHub Actions. Auto-merge para patch updates con
+   CI green. Grouping para reducir PR noise. Fuente:
+   [Dependabot](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates)
+2. **Renovate Bot:** alternativa más configurable. Reglas por package type, automerge policies, scheduling (no PRs en
+   viernes). Fuente: [Renovate](https://docs.renovatebot.com/)
+3. **Automerge con CI gate:** Dependabot/Renovate PR se merge automáticamente si: tests pasan + no es major bump + tiene
+   approvals. Usar `gh pr merge --auto`. Fuente: [Auto-merge
+   GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request)
+4. **Grouped updates:** agrupar actualizaciones relacionadas en un solo PR (todas las `@types/*`, todas las `eslint-*`).
+   Reduce PR fatigue. Fuente: [Dependabot
+   Groups](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#groups)
+5. **Security-only updates:** para dependencias críticas, solo auto-update cuando hay CVE (no feature updates).
+   Frecuencia diaria para security, semanal para features.
+6. **Lockfile maintenance:** mantener lockfiles actualizados. Dependabot puede actualizar `package-lock.json`
+   semanalmente para detectar conflictos temprano.
+7. **Monorepo dependency strategy:** Renovate con `ignorePaths` para packages que comparten dependencias. Group updates
+   por workspace.
+8. **Vulnerability alerting:** GitHub Dependabot Alerts + Security Advisories. Alertas en Slack para CRITICAL CVEs. SLA:
+   patch en 24h, update en 7 días.
+9. **License compliance:** verificar licencias de dependencias nuevas (GPL en proyecto privado = riesgo). Usar
+   `license-checker` o `fossa`.
+10. **Dependency review in PRs:** GitHub `dependency-review-action` en PRs para detectar CVEs en dependencias nuevas
+    antes de merge.
 
 ### 42.4 Herramientas comunes
 
@@ -7297,11 +8426,11 @@ La automatización de dependencias gestiona el **ciclo de vida completo** de las
 
 ### 42.8 Fuentes
 
-- https://docs.github.com/en/code-security/dependabot/dependabot-version-updates
-- https://docs.renovatebot.com/
-- https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#groups
-- https://socket.dev/
-- https://docs.github.com/en/code-security/dependabot/dependabot-security-updates
+- <https://docs.github.com/en/code-security/dependabot/dependabot-version-updates>
+- <https://docs.renovatebot.com/>
+- <https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#groups>
+- <https://socket.dev/>
+- <https://docs.github.com/en/code-security/dependabot/dependabot-security-updates>
 
 ### 42.9 Ejemplo práctico — GitHub Actions
 
@@ -7359,7 +8488,9 @@ jobs:
 
 ### 43.1 Descripción
 
-El release management gestiona la **creación, documentación, y distribución** de versiones de software. Cubre: versionado semántico automatizado, generación de changelogs, creación de GitHub Releases, y distribución de artifacts. El objetivo es que cada release sea **trazable, documentado, y reproducible** sin esfuerzo manual.
+El release management gestiona la **creación, documentación, y distribución** de versiones de software. Cubre:
+versionado semántico automatizado, generación de changelogs, creación de GitHub Releases, y distribución de artifacts.
+El objetivo es que cada release sea **trazable, documentado, y reproducible** sin esfuerzo manual.
 
 ### 43.2 Objetivo de negocio
 
@@ -7370,16 +8501,26 @@ El release management gestiona la **creación, documentación, y distribución**
 
 ### 43.3 Prácticas recomendadas (exhaustivo)
 
-1. **Semantic Release:** automatizar versión + changelog + GitHub Release + npm publish basándose en Conventional Commits. `feat:` → minor, `fix:` → patch, `BREAKING CHANGE` → major. Fuente: [semantic-release](https://github.com/semantic-release/semantic-release)
-2. **Changesets:** alternativa más controlada. Dev crea changeset file → CI agrupa y genera changelog en merge. Más suitable para monorepos. Fuente: [Changesets](https://github.com/changesets/changesets)
-3. **Conventional Commits enforcement:** commitlint en CI para validar formato. Sin conventional commits → semantic-release no sabe qué bumpear. Husky pre-commit hook. Fuente: [Conventional Commits](https://www.conventionalcommits.org/)
-4. **Changelog generation:** automático desde conventional commits. `@semantic-release/changelog` o `conventional-changelog`. No manually maintained CHANGELOG.md.
-5. **GitHub Releases:** semantic-release crea release automáticamente con tag, changelog, y artifacts. GitHub genera release notes automáticamente. Fuente: [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
-6. **Release branches:** `main` → releases automáticos. `next` para pre-releases. `maintenance` para patches de versiones anteriores.
+1. **Semantic Release:** automatizar versión + changelog + GitHub Release + npm publish basándose en Conventional
+   Commits. `feat:` → minor, `fix:` → patch, `BREAKING CHANGE` → major. Fuente:
+   [semantic-release](https://github.com/semantic-release/semantic-release)
+2. **Changesets:** alternativa más controlada. Dev crea changeset file → CI agrupa y genera changelog en merge. Más
+   suitable para monorepos. Fuente: [Changesets](https://github.com/changesets/changesets)
+3. **Conventional Commits enforcement:** commitlint en CI para validar formato. Sin conventional commits →
+   semantic-release no sabe qué bumpear. Husky pre-commit hook. Fuente: [Conventional
+   Commits](https://www.conventionalcommits.org/)
+4. **Changelog generation:** automático desde conventional commits. `@semantic-release/changelog` o
+   `conventional-changelog`. No manually maintained CHANGELOG.md.
+5. **GitHub Releases:** semantic-release crea release automáticamente con tag, changelog, y artifacts. GitHub genera
+   release notes automáticamente. Fuente: [GitHub
+   Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+6. **Release branches:** `main` → releases automáticos. `next` para pre-releases. `maintenance` para patches de
+   versiones anteriores.
 7. **Hotfix releases:** branch `hotfix/*` → fix → merge a main + release patch. No esperar al próximo release cycle.
 8. **Release assets:** adjuntar binaries, Docker images, SBOMs a GitHub Releases. Download links estables por versión.
 9. **Pre-release channels:** `alpha`, `beta`, `rc` para testing antes de stable. npm dist-tags: `@next`, `@latest`.
-10. **Release verification:** post-release smoke tests para verificar que el release publicado funciona. Rollback automático si falla.
+10. **Release verification:** post-release smoke tests para verificar que el release publicado funciona. Rollback
+    automático si falla.
 
 ### 43.4 Herramientas comunes
 
@@ -7419,11 +8560,11 @@ El release management gestiona la **creación, documentación, y distribución**
 
 ### 43.8 Fuentes
 
-- https://github.com/semantic-release/semantic-release
-- https://github.com/changesets/changesets
-- https://www.conventionalcommits.org/
-- https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository
-- https://github.com/googleapis/release-please
+- <https://github.com/semantic-release/semantic-release>
+- <https://github.com/changesets/changesets>
+- <https://www.conventionalcommits.org/>
+- <https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository>
+- <https://github.com/googleapis/release-please>
 
 ### 43.9 Ejemplo práctico — GitHub Actions
 
@@ -7484,7 +8625,10 @@ jobs:
 
 ### 44.1 Descripción
 
-ChatOps integra los workflows de CI/CD en **herramientas de comunicación** (Slack, Teams, Discord) para que el equipo vea el estado de deploys, reciba alertas, y ejecute comandos desde el chat. Elimina la necesidad de cambiar de ventana para verificar estado. Las notificaciones de CI/CD son críticas para la visibilidad del equipo: deploy exitoso, fallo de test, aprobación pendiente.
+ChatOps integra los workflows de CI/CD en **herramientas de comunicación** (Slack, Teams, Discord) para que el equipo
+vea el estado de deploys, reciba alertas, y ejecute comandos desde el chat. Elimina la necesidad de cambiar de ventana
+para verificar estado. Las notificaciones de CI/CD son críticas para la visibilidad del equipo: deploy exitoso, fallo de
+test, aprobación pendiente.
 
 ### 44.2 Objetivo de negocio
 
@@ -7495,14 +8639,23 @@ ChatOps integra los workflows de CI/CD en **herramientas de comunicación** (Sla
 
 ### 44.3 Prácticas recomendadas (exhaustivo)
 
-1. **GitHub → Slack integration:** GitHub Slack app para notificaciones de PR, issues, deployments. Configurar channels por topic (#deployments, #security-alerts). Fuente: [GitHub Slack](https://github.com/integrations/slack)
-2. **Workflow notifications:** `slack-github-action` o `actions/github-script` para enviar a Slack/Teams. Notificar: CI success, CI failure, deploy start/end, approval request. Fuente: [Slack GitHub Action](https://github.com/slackapi/slack-github-action)
-3. **Approval via chat:** GitHub Environments con `wait-for-deployment` + Slack interactive message para approve/reject. Reducir friction para deployments. Fuente: [GitHub Environments](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
-4. **Alert routing:** severity-based routing. CRITICAL → PagerDuty + Slack #incidents. WARNING → Slack #alerts. INFO → Slack #ci-cd-feed.
-5. **ChatOps commands:** bot que responde a comandos: `/deploy production`, `/status`, `/rollback v1.2.3`. GitHub Actions como backend. Fuente: [ChatOps — GitHub](https://github.com/features/actions)
+1. **GitHub → Slack integration:** GitHub Slack app para notificaciones de PR, issues, deployments. Configurar channels
+   por topic (#deployments, #security-alerts). Fuente: [GitHub Slack](https://github.com/integrations/slack)
+2. **Workflow notifications:** `slack-github-action` o `actions/github-script` para enviar a Slack/Teams. Notificar: CI
+   success, CI failure, deploy start/end, approval request. Fuente: [Slack GitHub
+   Action](https://github.com/slackapi/slack-github-action)
+3. **Approval via chat:** GitHub Environments con `wait-for-deployment` + Slack interactive message para approve/reject.
+   Reducir friction para deployments. Fuente: [GitHub
+   Environments](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
+4. **Alert routing:** severity-based routing. CRITICAL → PagerDuty + Slack #incidents. WARNING → Slack #alerts. INFO →
+   Slack #ci-cd-feed.
+5. **ChatOps commands:** bot que responde a comandos: `/deploy production`, `/status`, `/rollback v1.2.3`. GitHub
+   Actions como backend. Fuente: [ChatOps — GitHub](https://github.com/features/actions)
 6. **Thread organization:** cada PR o deploy en su propio thread de Slack. No mezclar notificaciones. Facilita tracking.
-7. **Digest notifications:** en lugar de 50 notificaciones/día, un digest diario de resumen: builds exitosos, pendientes, fallidos.
-8. **Escalation automático:** si un alert no es acknowledged en 15 min → escalar a on-call. PagerDuty integration. Fuente: [PagerDuty](https://www.pagerduty.com/)
+7. **Digest notifications:** en lugar de 50 notificaciones/día, un digest diario de resumen: builds exitosos,
+   pendientes, fallidos.
+8. **Escalation automático:** si un alert no es acknowledged en 15 min → escalar a on-call. PagerDuty integration.
+   Fuente: [PagerDuty](https://www.pagerduty.com/)
 9. **Deploy announcements:** auto-post en #releases cuando hay deploy exitoso con changelog summary.
 10. **Mute en off-hours:** suppress notificaciones no-críticas en horario nocturnal. CRITICAL siempre.
 
@@ -7544,11 +8697,11 @@ ChatOps integra los workflows de CI/CD en **herramientas de comunicación** (Sla
 
 ### 44.8 Fuentes
 
-- https://github.com/integrations/slack
-- https://github.com/slackapi/slack-github-action
-- https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment
-- https://www.pagerduty.com/
-- https://github.com/features/actions
+- <https://github.com/integrations/slack>
+- <https://github.com/slackapi/slack-github-action>
+- <https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment>
+- <https://www.pagerduty.com/>
+- <https://github.com/features/actions>
 
 ### 44.9 Ejemplo práctico — GitHub Actions
 
@@ -7636,7 +8789,10 @@ jobs:
 
 ### 45.1 Descripción
 
-Documentation as Code trata la documentación como **código fuente**: versionada, testada, y desplegada automáticamente desde el mismo pipeline de CI/CD. Incluye: auto-generated API docs (OpenAPI/Swagger), changelogs generados, documentation sites (Docusaurus, MkDocs, VitePress), y docs que se publican automáticamente con cada release. El problema que resuelve: docs desactualizadas porque nadie las actualiza manualmente.
+Documentation as Code trata la documentación como **código fuente**: versionada, testada, y desplegada automáticamente
+desde el mismo pipeline de CI/CD. Incluye: auto-generated API docs (OpenAPI/Swagger), changelogs generados,
+documentation sites (Docusaurus, MkDocs, VitePress), y docs que se publican automáticamente con cada release. El
+problema que resuelve: docs desactualizadas porque nadie las actualiza manualmente.
 
 ### 45.2 Objetivo de negocio
 
@@ -7647,13 +8803,20 @@ Documentation as Code trata la documentación como **código fuente**: versionad
 
 ### 45.3 Prácticas recomendadas (exhaustivo)
 
-1. **OpenAPI/Swagger auto-generation:** generar spec desde código (nestia, swagger-jsdoc, express-openapi). El spec es la fuente de verdad para API docs. Fuente: [OpenAPI](https://www.openapis.org/)
-2. **API docs in pipeline:** generar y publicar API docs en cada release. Stoplight, Redoc, Swagger UI. Deploy a GitHub Pages o Vercel. Fuente: [Redoc](https://redocly.com/)
-3. **Documentation sites:** Docusaurus, VitePress, MkDocs Material. Deploy automático a GitHub Pages/Netlify/Vercel. Fuente: [Docusaurus](https://docusaurus.io/), [VitePress](https://vitepress.dev/)
-4. **Doc testing:** link checker (markdown-link-check), spell checker, API spec validation (swagger-cli validate). Ejecutar en CI. Fuente: [markdown-link-check](https://github.com/tcort/markdown-link-check)
-5. **Architecture Decision Records (ADRs):** documentos que registran decisiones de arquitectura. Plantilla: context → decision → consequences. Directories como `docs/adr/`. Fuente: [ADR](https://adr.github.io/)
-6. **Runbook automation:** runbooks ejecutables (no solo docs). Combos de docs + scripts. PagerDuty Runbooks, GitHub wiki con scripts. Fuente: [PagerDuty Runbooks](https://support.pagerduty.com/docs/runbook-automation)
-7. **Code-generated docs:** TypeDoc (TypeScript), JSDoc → HTML, GoDoc. Generar docs desde comments del código. Ejecutar en CI. Fuente: [TypeDoc](https://typedoc.org/)
+1. **OpenAPI/Swagger auto-generation:** generar spec desde código (nestia, swagger-jsdoc, express-openapi). El spec es
+   la fuente de verdad para API docs. Fuente: [OpenAPI](https://www.openapis.org/)
+2. **API docs in pipeline:** generar y publicar API docs en cada release. Stoplight, Redoc, Swagger UI. Deploy a GitHub
+   Pages o Vercel. Fuente: [Redoc](https://redocly.com/)
+3. **Documentation sites:** Docusaurus, VitePress, MkDocs Material. Deploy automático a GitHub Pages/Netlify/Vercel.
+   Fuente: [Docusaurus](https://docusaurus.io/), [VitePress](https://vitepress.dev/)
+4. **Doc testing:** link checker (markdown-link-check), spell checker, API spec validation (swagger-cli validate).
+   Ejecutar en CI. Fuente: [markdown-link-check](https://github.com/tcort/markdown-link-check)
+5. **Architecture Decision Records (ADRs):** documentos que registran decisiones de arquitectura. Plantilla: context →
+   decision → consequences. Directories como `docs/adr/`. Fuente: [ADR](https://adr.github.io/)
+6. **Runbook automation:** runbooks ejecutables (no solo docs). Combos de docs + scripts. PagerDuty Runbooks, GitHub
+   wiki con scripts. Fuente: [PagerDuty Runbooks](https://support.pagerduty.com/docs/runbook-automation)
+7. **Code-generated docs:** TypeDoc (TypeScript), JSDoc → HTML, GoDoc. Generar docs desde comments del código. Ejecutar
+   en CI. Fuente: [TypeDoc](https://typedoc.org/)
 8. **Changelog as Code:** semantic-release genera CHANGELOG.md. No mantener manualmente.
 9. **Doc freshness alerts:** alertas si un doc no se ha actualizado en > 6 meses. Cron job en CI.
 10. **Component Storybook:** stories como documentación interactiva de componentes. Fuente: [Storybook](https://storybook.js.org/)
@@ -7697,12 +8860,12 @@ Documentation as Code trata la documentación como **código fuente**: versionad
 
 ### 45.8 Fuentes
 
-- https://www.openapis.org/
-- https://redocly.com/
-- https://docusaurus.io/
-- https://vitepress.dev/
-- https://typedoc.org/
-- https://adr.github.io/
+- <https://www.openapis.org/>
+- <https://redocly.com/>
+- <https://docusaurus.io/>
+- <https://vitepress.dev/>
+- <https://typedoc.org/>
+- <https://adr.github.io/>
 
 ### 45.9 Ejemplo práctico — GitHub Actions
 
@@ -7757,7 +8920,10 @@ jobs:
 
 ### 46.1 Descripción
 
-Los feature flags van más allá del progressive delivery para convertirse en un **primitivo fundamental de CI/CD**. Separan deploy (código desplegado) de release (feature visible). Esto permite: deploy continuo sin features visibles, testing en producción con tráfico real, y rollback instantáneo sin redeploy. El challenge principal es el **flag lifecycle management**: flags que no se limpian se convierten en dead code que nadie se atreve a quitar.
+Los feature flags van más allá del progressive delivery para convertirse en un **primitivo fundamental de CI/CD**.
+Separan deploy (código desplegado) de release (feature visible). Esto permite: deploy continuo sin features visibles,
+testing en producción con tráfico real, y rollback instantáneo sin redeploy. El challenge principal es el **flag
+lifecycle management**: flags que no se limpian se convierten en dead code que nadie se atreve a quitar.
 
 ### 46.2 Objetivo de negocio
 
@@ -7768,12 +8934,19 @@ Los feature flags van más allá del progressive delivery para convertirse en un
 
 ### 46.3 Prácticas recomendadas (exhaustivo)
 
-1. **Flag lifecycle management:** crear → activar → medir → cleanup. Cada flag tiene fecha de expiración. Dashboard de flags activos. Alertas si flag > 30 días. Fuente: [LaunchDarkly](https://launchdarkly.com/)
-2. **Flag types:** release flags (temporary, 1-2 semanas), experiment flags (A/B testing, 1-4 semanas), ops flags (permanent, infra config), permission flags (user roles). Cada tipo tiene lifecycle diferente. Fuente: [Feature Flags Patterns — Martin Fowler](https://martinfowler.com/articles/feature-toggles.html)
-3. **Cleanup automation:** ci pipeline detecta flags obsoletos. Renovate-style: crear PR para remover flag code. Configurable SLA por flag type.
-4. **Flag as code:** definir flags en código/config, no en UI solamente. Version control para flags. Git-based flag management. Fuente: [OpenFeature](https://openfeature.dev/)
-5. **Flag evaluation in CI:** test con flag ON y OFF. Verificar que ambos code paths funcionan. No solo test con flag en estado default.
-6. **Progressive rollout:** start percentage → increment → full rollout. Cada step con monitoring. Auto-pause si error rate > threshold. Fuente: [Flagger](https://flagger.app/)
+1. **Flag lifecycle management:** crear → activar → medir → cleanup. Cada flag tiene fecha de expiración. Dashboard de
+   flags activos. Alertas si flag > 30 días. Fuente: [LaunchDarkly](https://launchdarkly.com/)
+2. **Flag types:** release flags (temporary, 1-2 semanas), experiment flags (A/B testing, 1-4 semanas), ops flags
+   (permanent, infra config), permission flags (user roles). Cada tipo tiene lifecycle diferente. Fuente: [Feature Flags
+   Patterns — Martin Fowler](https://martinfowler.com/articles/feature-toggles.html)
+3. **Cleanup automation:** ci pipeline detecta flags obsoletos. Renovate-style: crear PR para remover flag code.
+   Configurable SLA por flag type.
+4. **Flag as code:** definir flags en código/config, no en UI solamente. Version control para flags. Git-based flag
+   management. Fuente: [OpenFeature](https://openfeature.dev/)
+5. **Flag evaluation in CI:** test con flag ON y OFF. Verificar que ambos code paths funcionan. No solo test con flag en
+   estado default.
+6. **Progressive rollout:** start percentage → increment → full rollout. Cada step con monitoring. Auto-pause si error
+   rate > threshold. Fuente: [Flagger](https://flagger.app/)
 7. **User targeting:** target por user ID, segment, percentage. No solo percentage global. Targeting rules versionadas.
 8. **Audit trail:** quién creó/modificó/desactivó cada flag. Compliance requirement para flags en producción.
 9. **Flag health monitoring:** track error rate, latency, conversion por flag variant. Dashboard de impacto por flag.
@@ -7817,11 +8990,11 @@ Los feature flags van más allá del progressive delivery para convertirse en un
 
 ### 46.8 Fuentes
 
-- https://martinfowler.com/articles/feature-toggles.html
-- https://launchdarkly.com/
-- https://openfeature.dev/
-- https://flagger.app/
-- https://docs.getunleash.io/
+- <https://martinfowler.com/articles/feature-toggles.html>
+- <https://launchdarkly.com/>
+- <https://openfeature.dev/>
+- <https://flagger.app/>
+- <https://docs.getunleash.io/>
 
 ### 46.9 Ejemplo práctico — GitHub Actions
 
@@ -7881,7 +9054,10 @@ jobs:
 
 ### 47.1 Descripción
 
-Los self-hosted runners son **máquinas propias** ejecutando jobs de CI/CD en lugar de los runners managed de GitHub. Son necesarios cuando: la app necesita hardware especial (GPU, ARM), los builds son demasiado pesados para runners cloud, hay restricciones de compliance (datos no pueden salir de la red), o se necesita reducir costos a escala. El fleet management cubre: autoscaling, security, maintenance, y cost tracking.
+Los self-hosted runners son **máquinas propias** ejecutando jobs de CI/CD en lugar de los runners managed de GitHub. Son
+necesarios cuando: la app necesita hardware especial (GPU, ARM), los builds son demasiado pesados para runners cloud,
+hay restricciones de compliance (datos no pueden salir de la red), o se necesita reducir costos a escala. El fleet
+management cubre: autoscaling, security, maintenance, y cost tracking.
 
 ### 47.2 Objetivo de negocio
 
@@ -7892,10 +9068,16 @@ Los self-hosted runners son **máquinas propias** ejecutando jobs de CI/CD en lu
 
 ### 47.3 Prácticas recomendadas (exhaustivo)
 
-1. **Ephemeral runners:** un runner por job. Nunca reutilizar runners entre jobs (security + isolation). GitHub Actions: `runs-on: self-hosted` con label routing. Fuente: [Self-hosted runners](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners)
-2. **Autoscaling:** escalar runners según demanda. Kubernetes-based: Actions Runner Controller (ARC). Docker-based: `summerwind/actions-runner`. Scale to zero en off-hours. Fuente: [ARC](https://github.com/actions/actions-runner-controller)
-3. **Runner groups & labels:** organizar runners por tipo (linux, windows, gpu, arm). Labels para routing: `runs-on: [self-hosted, gpu]`. Environment isolation via groups.
-4. **Security hardening:** network isolation, no internet access para runners de prod. Ephemeral VMs o containers. Audit logging. No secrets permanently stored.
+1. **Ephemeral runners:** un runner por job. Nunca reutilizar runners entre jobs (security + isolation). GitHub Actions:
+   `runs-on: self-hosted` con label routing. Fuente: [Self-hosted
+   runners](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners)
+2. **Autoscaling:** escalar runners según demanda. Kubernetes-based: Actions Runner Controller (ARC). Docker-based:
+   `summerwind/actions-runner`. Scale to zero en off-hours. Fuente:
+   [ARC](https://github.com/actions/actions-runner-controller)
+3. **Runner groups & labels:** organizar runners por tipo (linux, windows, gpu, arm). Labels para routing:
+   `runs-on: [self-hosted, gpu]`. Environment isolation via groups.
+4. **Security hardening:** network isolation, no internet access para runners de prod. Ephemeral VMs o containers. Audit
+   logging. No secrets permanently stored.
 5. **Maintenance automation:** auto-update runner software, OS patches, Docker images. Rolling updates sin downtime.
 6. **Cost tracking:** medir costo de self-hosted (hardware + electricity + maintenance) vs. cloud runners. Break-even analysis.
 7. **Runner health monitoring:** heartbeat checks, queue depth, job wait time. Alertas si runners no están responding.
@@ -7941,11 +9123,11 @@ Los self-hosted runners son **máquinas propias** ejecutando jobs de CI/CD en lu
 
 ### 47.8 Fuentes
 
-- https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners
-- https://github.com/actions/actions-runner-controller
-- https://github.com/actions/actions-runner-controller/blob/master/docs/README.md
-- https://packer.io/
-- https://docs.github.com/en/actions/hosting-your-own-runners/about-self-hosted-runners
+- <https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners>
+- <https://github.com/actions/actions-runner-controller>
+- <https://github.com/actions/actions-runner-controller/blob/master/docs/README.md>
+- <https://packer.io/>
+- <https://docs.github.com/en/actions/hosting-your-own-runners/about-self-hosted-runners>
 
 ### 47.9 Ejemplo práctico — GitHub Actions
 
@@ -7998,7 +9180,10 @@ jobs:
 
 ### 48.1 Descripción
 
-El deployment multi-region lleva la aplicación a **múltiples geographic locations** para: reducir latencia (usuarios más cerca del servidor), mejorar disponibilidad (si una region falla, otra toma el tráfico), y cumplir regulations (datos deben permanecer en cierta region). Cubre: CDN deployment, edge functions, multi-region databases, y traffic routing. Para apps globales, esto es crítico.
+El deployment multi-region lleva la aplicación a **múltiples geographic locations** para: reducir latencia (usuarios más
+cerca del servidor), mejorar disponibilidad (si una region falla, otra toma el tráfico), y cumplir regulations (datos
+deben permanecer en cierta region). Cubre: CDN deployment, edge functions, multi-region databases, y traffic routing.
+Para apps globales, esto es crítico.
 
 ### 48.2 Objetivo de negocio
 
@@ -8009,16 +9194,23 @@ El deployment multi-region lleva la aplicación a **múltiples geographic locati
 
 ### 48.3 Prácticas recomendadas (exhaustivo)
 
-1. **CDN deployment:** Cloudflare, CloudFront, Fastly para assets estáticos. Deploy automático desde CI/CD. Cache invalidation en cada release. Fuente: [Cloudflare Pages](https://pages.cloudflare.com/)
-2. **Edge functions:** Cloudflare Workers, Vercel Edge Functions, Deno Deploy. Deploy a edge para APIs de baja latencia. CI/CD para edge deployment. Fuente: [Cloudflare Workers](https://workers.cloudflare.com/)
-3. **Multi-region database:** read replicas por region, write to primary. Failover automático. CockroachDB, YugabyteDB para multi-region nativo. Fuente: [CockroachDB](https://www.cockroachlabs.com/)
-4. **Traffic routing:** DNS-based (Route53, Cloudflare DNS) o service mesh (Istio, Linkerd). Weighted routing para canary entre regions. Health checks para failover.
-5. **Region-aware deployment:** desplegar a regions en orden (US → EU → APAC). Canary en una region antes de global. Auto-rollback por region.
-6. **Data residency:** GDPR requiere datos EU en EU. Architecture decisions: colocar datos en la region correcta. Encryption at rest por region.
+1. **CDN deployment:** Cloudflare, CloudFront, Fastly para assets estáticos. Deploy automático desde CI/CD. Cache
+   invalidation en cada release. Fuente: [Cloudflare Pages](https://pages.cloudflare.com/)
+2. **Edge functions:** Cloudflare Workers, Vercel Edge Functions, Deno Deploy. Deploy a edge para APIs de baja latencia.
+   CI/CD para edge deployment. Fuente: [Cloudflare Workers](https://workers.cloudflare.com/)
+3. **Multi-region database:** read replicas por region, write to primary. Failover automático. CockroachDB, YugabyteDB
+   para multi-region nativo. Fuente: [CockroachDB](https://www.cockroachlabs.com/)
+4. **Traffic routing:** DNS-based (Route53, Cloudflare DNS) o service mesh (Istio, Linkerd). Weighted routing para
+   canary entre regions. Health checks para failover.
+5. **Region-aware deployment:** desplegar a regions en orden (US → EU → APAC). Canary en una region antes de global.
+   Auto-rollback por region.
+6. **Data residency:** GDPR requiere datos EU en EU. Architecture decisions: colocar datos en la region correcta.
+   Encryption at rest por region.
 7. **Immutable infrastructure:** cada region ejecuta el mismo artifact. No regional builds. Build once → deploy everywhere.
 8. **Regional health checks:** health endpoints por region. Alertas si una region falla. Auto-failover a healthy regions.
 9. **Cache strategy per region:** cache invalidation cross-region. CDN purge en releases. Edge cache TTL configuration.
-10. **Cost optimization:** different pricing per region. Spot instances en non-critical regions. Reserved capacity para primary.
+10. **Cost optimization:** different pricing per region. Spot instances en non-critical regions. Reserved capacity para
+    primary.
 
 ### 48.4 Herramientas comunes
 
@@ -8059,11 +9251,11 @@ El deployment multi-region lleva la aplicación a **múltiples geographic locati
 
 ### 48.8 Fuentes
 
-- https://pages.cloudflare.com/
-- https://workers.cloudflare.com/
-- https://www.cockroachlabs.com/
-- https://docs.aws.amazon.com/route53/
-- https://www.cloudflare.com/learning/performance/what-is-cdn/
+- <https://pages.cloudflare.com/>
+- <https://workers.cloudflare.com/>
+- <https://www.cockroachlabs.com/>
+- <https://docs.aws.amazon.com/route53/>
+- <https://www.cloudflare.com/learning/performance/what-is-cdn/>
 
 ### 48.9 Ejemplo práctico — GitHub Actions
 
@@ -8129,7 +9321,10 @@ jobs:
 
 ### 49.1 Descripción
 
-El versionado de APIs en CI/CD gestiona **breaking changes** de forma segura. Cuando una API pública cambia, los clientes existentes no deben romperse. Estrategias: URL versioning (`/v1/`, `/v2/`), header versioning (`Accept: application/vnd.api+json;version=2`), y content negotiation. El CI/CD pipeline debe detectar breaking changes automáticamente y rechazar PRs que rompan contratos.
+El versionado de APIs en CI/CD gestiona **breaking changes** de forma segura. Cuando una API pública cambia, los
+clientes existentes no deben romperse. Estrategias: URL versioning (`/v1/`, `/v2/`), header versioning
+(`Accept: application/vnd.api+json;version=2`), y content negotiation. El CI/CD pipeline debe detectar breaking changes
+automáticamente y rechazar PRs que rompan contratos.
 
 ### 49.2 Objetivo de negocio
 
@@ -8140,12 +9335,21 @@ El versionado de APIs en CI/CD gestiona **breaking changes** de forma segura. Cu
 
 ### 49.3 Prácticas recomendadas (exhaustivo)
 
-1. **OpenAPI diff en CI:** comparar spec nueva vs spec anterior. Detectar breaking changes automáticamente. `openapi-diff`, `oasdiff`. Gate: rechazar PR si breaking change sin version bump. Fuente: [oasdiff](https://github.com/Tufin/oasdiff)
+1. **OpenAPI diff en CI:** comparar spec nueva vs spec anterior. Detectar breaking changes automáticamente.
+   `openapi-diff`, `oasdiff`. Gate: rechazar el PR cuando el delta rompe clientes (`fail-on: ERR`) — **implementado** en
+   el job `api-breaking-changes` de `ci.yml` con `oasdiff/oasdiff-action/breaking`, política versionada en
+   `.oasdiff.yaml` (change `ci-oasdiff-breaking-gate`); el gate de `MISSING-VERSION-BUMP` (version bump obligatorio)
+   queda como fase 2. Fuente: [oasdiff](https://github.com/oasdiff/oasdiff) ·
+   [oasdiff-action](https://github.com/oasdiff/oasdiff-action)
 2. **API design review:** review automático de API changes. linting de OpenAPI spec (Spectral). Fuente: [Spectral](https://github.com/stoplightio/spectral)
-3. **Deprecation policy:** endpoints deprecated por N versiones antes de remove. Header `Sunset: <date>`. Link a migration guide. Fuente: [RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)
-4. **Version strategy:** URL versioning para public APIs (simple, explicit). Header versioning para internal APIs (flexible). Content negotiation para REST purists.
-5. **Contract testing with consumers:** Pact o similar para verificar que provider no rompe contratos de consumers. Fuente: [Pact](https://pact.io/)
-6. **Breaking change categories:** addition (safe), deprecation (warning), removal (breaking), modification (maybe breaking). CI debe clasificar automáticamente.
+3. **Deprecation policy:** endpoints deprecated por N versiones antes de remove. Header `Sunset: <date>`. Link a
+   migration guide. Fuente: [RFC 8594](https://datatracker.ietf.org/doc/html/rfc8594)
+4. **Version strategy:** URL versioning para public APIs (simple, explicit). Header versioning para internal APIs
+   (flexible). Content negotiation para REST purists.
+5. **Contract testing with consumers:** Pact o similar para verificar que provider no rompe contratos de consumers.
+   Fuente: [Pact](https://pact.io/)
+6. **Breaking change categories:** addition (safe), deprecation (warning), removal (breaking), modification (maybe
+   breaking). CI debe clasificar automáticamente.
 7. **Migration guides:** auto-generate migration guide cuando hay breaking changes. Changelog con sección "Breaking Changes".
 8. **API changelog:** documento automático de cambios por versión. Generado desde OpenAPI diff.
 9. **Client SDK generation:** auto-generate client SDKs desde OpenAPI spec. Publicar a npm/PyPI con cada release.
@@ -8190,67 +9394,67 @@ El versionado de APIs en CI/CD gestiona **breaking changes** de forma segura. Cu
 
 ### 49.8 Fuentes
 
-- https://github.com/Tufin/oasdiff
-- https://github.com/stoplightio/spectral
-- https://datatracker.ietf.org/doc/html/rfc8594
-- https://pact.io/
-- https://openapi-generator.tech/
+- <https://github.com/oasdiff/oasdiff>
+- <https://github.com/oasdiff/oasdiff-action>
+- <https://github.com/oasdiff/oasdiff/blob/main/docs/CONFIG-FILES.md>
+- <https://github.com/stoplightio/spectral>
+- <https://datatracker.ietf.org/doc/html/rfc8594>
+- <https://pact.io/>
+- <https://openapi-generator.tech/>
 
 ### 49.9 Ejemplo práctico — GitHub Actions
 
 ```yaml
-# .github/workflows/api-versioning.yml
-# Detect breaking changes in API spec
-name: API Version Check
-
-on:
-  pull_request:
-    paths: ['apps/server/src/**', 'docs/api/**']
-
-permissions:
-  contents: read
-  pull-requests: write
-
-jobs:
-  breaking-change-detect:
-    name: Detect API Breaking Changes
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          fetch-depth: 0 # Need base branch
-
-      - name: Generate new spec
-        run: |
-          npx ts-node apps/server/src/swagger.ts > /tmp/new-spec.json
-
-      - name: Get base spec
-        run: |
-          git show origin/main:docs/api/openapi.json > /tmp/base-spec.json || echo '{}' > /tmp/base-spec.json
-
-      - name: Check for breaking changes
-        run: |
-          npx @oasdiff/cli diff /tmp/base-spec.json /tmp/new-spec.json \
-            --fail-on ERR \
-            --format text
-
-      - name: Validate spec
-        run: |
-          npx @redocly/cli lint /tmp/new-spec.json \
-            --extends recommended
-
-      - name: Comment PR
-        if: failure()
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: '⚠️ **Breaking API changes detected!** Please review the diff and bump the API version if necessary.'
-            })
+# Implementado en .github/workflows/ci.yml (job `api-breaking-changes`,
+# substage 2B) — este es el YAML real, recortado al gate.
+api-breaking-changes:
+  if: needs.repo-discovery.outputs.server == 'true' && github.event_name == 'pull_request'
+  name: 'Prebuild Quality: API Breaking Changes'
+  needs: repo-discovery
+  runs-on: ubuntu-latest
+  timeout-minutes: 5
+  permissions:
+    contents: read
+    pull-requests: write # comentario con el enlace al review side-by-side
+  steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      with:
+        persist-credentials: false
+        fetch-depth: 0 # `origin/<base_ref>` debe existir: shallow = gate inerte
+    - name: Resolve base spec availability
+      id: base
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        set -euo pipefail
+        if ! git rev-parse --verify --quiet "origin/${BASE_REF}" > /dev/null; then
+          echo "::error::origin/${BASE_REF} no existe en el clon."
+          exit 1
+        fi
+        if git cat-file -e "origin/${BASE_REF}:apps/server/openapi.yaml" 2> /dev/null; then
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "exists=false" >> "$GITHUB_OUTPUT"
+        fi
+    - name: Check for breaking API changes (oasdiff)
+      if: steps.base.outputs.exists == 'true'
+      uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+      with:
+        base: 'origin/${{ github.base_ref }}:apps/server/openapi.yaml'
+        revision: 'HEAD:apps/server/openapi.yaml'
+        fail-on: ERR
+        output-to-file: oasdiff-report.txt
+    - name: Upload oasdiff report (retention 30d)
+      if: always() && hashFiles('oasdiff-report.txt') != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: oasdiff-breaking-report
+        path: oasdiff-report.txt
+        retention-days: 30
 ```
+
+> **Equivalente local** (misma política, `.oasdiff.yaml` en la raíz):
+> `oasdiff breaking origin/main:apps/server/openapi.yaml HEAD:apps/server/openapi.yaml`
 
 ---
 
@@ -8258,7 +9462,10 @@ jobs:
 
 ### 50.1 Descripción
 
-La integración de inteligencia artificial y machine learning en los pipelines de CI/CD abarca dos dimensiones: (a) **AI-assisted development** — herramientas de IA que aceleran la escritura, revisión y testing de código (GitHub Copilot, Claude, Cursor), y (b) **MLOps** — pipelines especializados para el ciclo de vida de modelos ML: desde datos de entrenamiento hasta serving en producción, con monitoreo de drift y retraining automático.
+La integración de inteligencia artificial y machine learning en los pipelines de CI/CD abarca dos dimensiones: (a)
+**AI-assisted development** — herramientas de IA que aceleran la escritura, revisión y testing de código (GitHub
+Copilot, Claude, Cursor), y (b) **MLOps** — pipelines especializados para el ciclo de vida de modelos ML: desde datos de
+entrenamiento hasta serving en producción, con monitoreo de drift y retraining automático.
 
 ### 50.2 Objetivo de negocio
 
@@ -8272,15 +9479,21 @@ La integración de inteligencia artificial y machine learning en los pipelines d
 
 ### 50.3 Prácticas recomendadas
 
-1. **AI code review como gate, no reemplazo**: Usar Copilot code review / SonarQube AI como primer filtro; human review para lógica de negocio y arquitectura
-2. **AI-generated tests require human validation**: IA genera tests; humano valida que realmente testing business logic, no solo happy path
+1. **AI code review como gate, no reemplazo**: Usar Copilot code review / SonarQube AI como primer filtro; human review
+   para lógica de negocio y arquitectura
+2. **AI-generated tests require human validation**: IA genera tests; humano valida que realmente testing business logic,
+   no solo happy path
 3. **Prompt quality gates**: Si el proyecto usa AI-generated content, validar con linters de prompt y output validators
-4. **MLOps pipeline separado pero orquestado**: Data validation → Feature engineering → Training → Evaluation → Registry → Deployment → Monitoring
-5. **Data validation gates**: Verificar schema, distribución, valores faltantes, data drift ANTES de entrenar (Great Expectations, Pandera)
+4. **MLOps pipeline separado pero orquestado**: Data validation → Feature engineering → Training → Evaluation → Registry
+   → Deployment → Monitoring
+5. **Data validation gates**: Verificar schema, distribución, valores faltantes, data drift ANTES de entrenar (Great
+   Expectations, Pandera)
 6. **Model evaluation gates**: Métricas de accuracy, fairness, latency deben superar umbrales antes de promote a staging/production
 7. **Model registry con promoción por políticas**: MLflow Model Registry con stages (Staging → Production) y approval gates
-8. **Canary/shadow deployment de modelos**: Desplegar nuevo modelo a 5% del tráfico; comparar métricas con modelo actual antes de rollout completo
-9. **Drift monitoring con retraining automático**: Monitorear prediction drift, feature drift, concept drift; trigger retraining cuando se superen umbrales
+8. **Canary/shadow deployment de modelos**: Desplegar nuevo modelo a 5% del tráfico; comparar métricas con modelo actual
+   antes de rollout completo
+9. **Drift monitoring con retraining automático**: Monitorear prediction drift, feature drift, concept drift; trigger
+   retraining cuando se superen umbrales
 10. **AI para operaciones del pipeline**: Usar ML para predecir flaky tests, optimizar orchestration, triage de fallos automatizado
 
 ### 50.4 Herramientas comunes
@@ -8302,7 +9515,8 @@ La integración de inteligencia artificial y machine learning en los pipelines d
 
 ### 50.5 Mejores prácticas
 
-- **Separar código de datos de código de modelo**: Repo de código ≠ repo de datos ≠ modelo artifacts (DVC para datos, MLflow para modelos)
+- **Separar código de datos de código de modelo**: Repo de código ≠ repo de datos ≠ modelo artifacts (DVC para datos,
+  MLflow para modelos)
 - **Reproducibilidad del training**: Lock de versions de dependencias, seed random, containerized training
 - **Fairness y bias checks como gates**: Usar Fairlearn, AI Fairness 360 como steps obligatorios antes de production
 - **Costo de GPU tracking**: Los pipelines de training consumen GPU; trackear costo por experimento/modelo
@@ -8334,18 +9548,18 @@ La integración de inteligencia artificial y machine learning en los pipelines d
 
 ### 50.8 Fuentes
 
-| #   | Fuente                                                                                                                                             |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | GitHub: AI Code Review — https://github.blog/changelog/2025-05-14-copilot-code-review/                                                             |
-| 2   | DORA 2025 State of AI — https://dora.dev/dora-report-2025/                                                                                         |
-| 3   | Microsoft MLOps Maturity Model — https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/mlops-maturity-model                             |
-| 4   | Google MLOps Reference Architecture — https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning |
-| 5   | MLflow Documentation — https://mlflow.org/docs/latest/                                                                                             |
-| 6   | Great Expectations — https://greatexpectations.io/                                                                                                 |
-| 7   | Evidently AI — https://www.evidentlyai.com/                                                                                                        |
-| 8   | CML (Continuous ML) — https://cml.dev/                                                                                                             |
-| 9   | DVC (Data Version Control) — https://dvc.org/                                                                                                      |
-| 10  | Fairlearn — https://fairlearn.org/                                                                                                                 |
+| #   | Fuente                                                                                                                                               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | GitHub: AI Code Review — <https://github.blog/changelog/2025-05-14-copilot-code-review/>                                                             |
+| 2   | DORA 2025 State of AI — <https://dora.dev/dora-report-2025/>                                                                                         |
+| 3   | Microsoft MLOps Maturity Model — <https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/mlops-maturity-model>                             |
+| 4   | Google MLOps Reference Architecture — <https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning> |
+| 5   | MLflow Documentation — <https://mlflow.org/docs/latest/>                                                                                             |
+| 6   | Great Expectations — <https://greatexpectations.io/>                                                                                                 |
+| 7   | Evidently AI — <https://www.evidentlyai.com/>                                                                                                        |
+| 8   | CML (Continuous ML) — <https://cml.dev/>                                                                                                             |
+| 9   | DVC (Data Version Control) — <https://dvc.org/>                                                                                                      |
+| 10  | Fairlearn — <https://fairlearn.org/>                                                                                                                 |
 
 ### 50.9 Ejemplo práctico — GitHub Actions (YAML)
 
@@ -8421,7 +9635,8 @@ jobs:
 
 ### 50.10 DORA AI Capabilities Model (2025)
 
-El reporte DORA 2025 introduce un modelo de capacidades específico para organizaciones que adoptan AI en desarrollo. Las **7 capacidades** que predicen alto desempeño con AI son:
+El reporte DORA 2025 introduce un modelo de capacidades específico para organizaciones que adoptan AI en desarrollo. Las
+**7 capacidades** que predicen alto desempeño con AI son:
 
 | #   | Capacidad                    | Descripción                                                                                  | Evidencia                                                               |
 | --- | ---------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -8433,8 +9648,10 @@ El reporte DORA 2025 introduce un modelo de capacidades específico para organiz
 | 6   | **Platform Engineering**     | IDP, golden paths, self-service — AI tools se integran en platforms existentes               | AI sin platform = shadow IT                                             |
 | 7   | **Small Batches**            | Despliegues frecuentes en incrementos pequeños; AI-generated code se integra y valida rápido | Large batches + AI = large risk                                         |
 
-> **Nota:** Las 2 capacidades originales de DORA (velocity y stability) siguen siendo el frame. Las 7 capacidades AI son **complementarias**, no reemplazantes. Organizations que combinan ambas tienen 3.5x más probabilidad de ser high performers.
-
+> **Nota:** Las 2 capacidades originales de DORA (velocity y stability) siguen siendo el frame. Las 7 capacidades AI son
+> **complementarias**, no reemplazantes. Organizations que combinan ambas tienen 3.5x más probabilidad de ser high
+> performers.
+>
 > **Fuente:** [DORA 2025 AI Report](https://dora.dev/research/publications/)
 
 ---
@@ -8443,9 +9660,14 @@ El reporte DORA 2025 introduce un modelo de capacidades específico para organiz
 
 ### 51.1 Descripción
 
-Zero-trust en CI/CD significa **asumir que cualquier paso del pipeline puede ser comprometido** y verificar explícitamente la integridad en cada punto de transferencia. El framework OWASP CI/CD Top 10 (CICD-SEC-1..10) define los 10 riesgos de seguridad más críticos en pipelines modernos, alineados con el modelo OWASP oficial.
+Zero-trust en CI/CD significa **asumir que cualquier paso del pipeline puede ser comprometido** y verificar
+explícitamente la integridad en cada punto de transferencia. El framework OWASP CI/CD Top 10 (CICD-SEC-1..10) define los
+10 riesgos de seguridad más críticos en pipelines modernos, alineados con el modelo OWASP oficial.
 
-> **Nota sobre numeración**: La siguiente tabla refleja el orden oficial de OWASP CI/CD Top 10 (https://owasp.org/www-project-top-10-ci-cd-security-risks/). El riesgo #1 es **Insufficient Flow Control**, no PPE — PPE es CICD-SEC-4. "Poisoned Actions" NO es una categoría OWASP oficial; es un término de GitHub que se menciona como referencia suplementaria.
+> **Nota sobre numeración**: La siguiente tabla refleja el orden oficial de OWASP CI/CD Top 10
+> (<https://owasp.org/www-project-top-10-ci-cd-security-risks/>). El riesgo #1 es **Insufficient Flow Control**, no PPE
+> — PPE es CICD-SEC-4. "Poisoned Actions" NO es una categoría OWASP oficial; es un término de GitHub que se menciona
+> como referencia suplementaria.
 
 ### 51.2 Objetivo de negocio (mapeo OWASP CI/CD Top 10 oficial)
 
@@ -8527,18 +9749,18 @@ Zero-trust en CI/CD significa **asumir que cualquier paso del pipeline puede ser
 
 ### 51.8 Fuentes
 
-| #   | Fuente                                                                                     |
-| --- | ------------------------------------------------------------------------------------------ |
-| 1   | OWASP CI/CD Top 10 — https://owasp.org/www-project-top-10-ci-cd-security-risks/            |
-| 2   | Microsoft Zero Trust Assessment — https://microsoft.github.io/zerotrustassessment/         |
-| 3   | CDF Security Blueprint — https://cd.foundation/blog/2026/02/06/blueprinting-security/      |
-| 4   | StepSecurity harden-runner — https://app.stepsecurity.io/                                  |
-| 5   | SLSA Framework — https://slsa.dev/                                                         |
-| 6   | Sigstore Documentation — https://www.sigstore.dev/                                         |
-| 7   | GitHub Security Hardening — https://docs.github.com/en/actions/security-for-github-actions |
-| 8   | Socket.dev Supply Chain — https://socket.dev/                                              |
-| 9   | OpenSSF Scorecard — https://securityscorecards.dev/                                        |
-| 10  | NIST SSDF — https://csrc.nist.gov/projects/ssdf                                            |
+| #   | Fuente                                                                                       |
+| --- | -------------------------------------------------------------------------------------------- |
+| 1   | OWASP CI/CD Top 10 — <https://owasp.org/www-project-top-10-ci-cd-security-risks/>            |
+| 2   | Microsoft Zero Trust Assessment — <https://microsoft.github.io/zerotrustassessment/>         |
+| 3   | CDF Security Blueprint — <https://cd.foundation/blog/2026/02/06/blueprinting-security/>      |
+| 4   | StepSecurity harden-runner — <https://app.stepsecurity.io/>                                  |
+| 5   | SLSA Framework — <https://slsa.dev/>                                                         |
+| 6   | Sigstore Documentation — <https://www.sigstore.dev/>                                         |
+| 7   | GitHub Security Hardening — <https://docs.github.com/en/actions/security-for-github-actions> |
+| 8   | Socket.dev Supply Chain — <https://socket.dev/>                                              |
+| 9   | OpenSSF Scorecard — <https://securityscorecards.dev/>                                        |
+| 10  | NIST SSDF — <https://csrc.nist.gov/projects/ssdf>                                            |
 
 ### 51.9 Ejemplo práctico — GitHub Actions (YAML)
 
@@ -8599,7 +9821,10 @@ jobs:
 
 ### 52.1 Descripción
 
-Platform Engineering es la práctica de construir una **Internal Developer Platform (IDP)** que abstrae complejidad de infraestructura y proporciona **self-service** a los desarrolladores. La IDP incluye: developer portal (Backstage), golden paths (templates preconfiguradas), service catalog, y APIs de self-service para provisioning de entornos, pipelines CI/CD, y observabilidad.
+Platform Engineering es la práctica de construir una **Internal Developer Platform (IDP)** que abstrae complejidad de
+infraestructura y proporciona **self-service** a los desarrolladores. La IDP incluye: developer portal (Backstage),
+golden paths (templates preconfiguradas), service catalog, y APIs de self-service para provisioning de entornos,
+pipelines CI/CD, y observabilidad.
 
 ### 52.2 Objetivo de negocio
 
@@ -8615,7 +9840,8 @@ Platform Engineering es la práctica de construir una **Internal Developer Platf
 
 1. **Treat the platform as a product**: Product manager para la IDP; métricas de adopción, NPS de desarrolladores, time-to-value
 2. **Golden paths over golden cages**: Ofrecer path recomendado pero no forzar; escape hatches para casos edge
-3. **Software templates (Backstage scaffolder)**: Template que provisiona repo + CI/CD + entorno preview + monitoring en un click
+3. **Software templates (Backstage scaffolder)**: Template que provisiona repo + CI/CD + entorno preview + monitoring en
+   un click
 4. **Self-service over tickets**: Developers provisionan databases, queues, caches sin ticket de infra
 5. **Service catalog con ownership**: Cada servicio tiene owner documentado; CODEOWNERS derivados del catalog
 6. **IDP como puerta de entrada a CI/CD**: El pipeline es un componente de la plataforma, no un proyecto independiente
@@ -8639,7 +9865,8 @@ Platform Engineering es la práctica de construir una **Internal Developer Platf
 
 ### 52.5 Mejores prácticas
 
-- **Start with the biggest pain point**: No construir toda la IDP de una; empezar con el mayor cuello de botella (e.g., environment provisioning)
+- **Start with the biggest pain point**: No construir toda la IDP de una; empezar con el mayor cuello de botella (e.g.,
+  environment provisioning)
 - **Platform team as enablers**: El equipo de plataforma habilita, no bloquea; mindset de servicio
 - **Measure developer experience**: DX Core 4 — velocidad, estabilidad, satisfacción, adopción
 - **Document everything**: ADRs,rfc, y decisiones de plataforma en el portal (docs-as-code)
@@ -8670,18 +9897,18 @@ Platform Engineering es la práctica de construir una **Internal Developer Platf
 
 ### 52.8 Fuentes
 
-| #   | Fuente                                                                                                                             |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | DORA 2025 Platform Engineering — https://dora.dev/dora-report-2025/                                                                |
-| 2   | Backstage Documentation — https://backstage.io/docs/                                                                               |
-| 3   | Red Hat: Backstage Self-Service — https://developers.redhat.com/articles/2025/06/25/how-implement-developer-self-service-backstage |
-| 4   | PlatformEngineering.com — https://platformengineering.com/                                                                         |
-| 5   | CNCF Platform White Paper — https://tag-app-delivery.cncf.io/whitepapers/platforms/                                                |
-| 6   | Humanitec Platform Orchestrator — https://humanitec.com/                                                                           |
-| 7   | Crossplane Documentation — https://docs.crossplane.io/                                                                             |
-| 8   | DX Core 4 Metrics — https://dxstars.com/                                                                                           |
-| 9   | CDF Security Blueprint — https://cd.foundation/blog/2026/02/06/blueprinting-security/                                              |
-| 10  | Internal Developer Platform (IDP) Landscape — https://platformlandscape.com/                                                       |
+| #   | Fuente                                                                                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | DORA 2025 Platform Engineering — <https://dora.dev/dora-report-2025/>                                                                |
+| 2   | Backstage Documentation — <https://backstage.io/docs/>                                                                               |
+| 3   | Red Hat: Backstage Self-Service — <https://developers.redhat.com/articles/2025/06/25/how-implement-developer-self-service-backstage> |
+| 4   | PlatformEngineering.com — <https://platformengineering.com/>                                                                         |
+| 5   | CNCF Platform White Paper — <https://tag-app-delivery.cncf.io/whitepapers/platforms/>                                                |
+| 6   | Humanitec Platform Orchestrator — <https://humanitec.com/>                                                                           |
+| 7   | Crossplane Documentation — <https://docs.crossplane.io/>                                                                             |
+| 8   | DX Core 4 Metrics — <https://dxstars.com/>                                                                                           |
+| 9   | CDF Security Blueprint — <https://cd.foundation/blog/2026/02/06/blueprinting-security/>                                              |
+| 10  | Internal Developer Platform (IDP) Landscape — <https://platformlandscape.com/>                                                       |
 
 ### 52.9 Ejemplo práctico — Backstage Template (YAML)
 
@@ -8758,7 +9985,10 @@ spec:
 
 ### 53.1 Descripción
 
-Green CI/CD es la práctica de **minimizar la huella de carbono** de los pipelines de integración continua y entrega continua. La especificación SCI (Software Carbon Intensity) de Green Software Foundation incluye explícitamente build y deploy pipelines en su boundary. Incluye carbon-aware scheduling, selección de runners por intensidad de carbono, y optimización de cómputo para reducir emisiones.
+Green CI/CD es la práctica de **minimizar la huella de carbono** de los pipelines de integración continua y entrega
+continua. La especificación SCI (Software Carbon Intensity) de Green Software Foundation incluye explícitamente build y
+deploy pipelines en su boundary. Incluye carbon-aware scheduling, selección de runners por intensidad de carbono, y
+optimización de cómputo para reducir emisiones.
 
 ### 53.2 Objetivo de negocio
 
@@ -8773,7 +10003,8 @@ Green CI/CD es la práctica de **minimizar la huella de carbono** de los pipelin
 ### 53.3 Prácticas recomendadas
 
 1. **Medir primero**: Calcular carbon footprint actual del CI/CD usando SCI methodology
-2. **Carbon-aware scheduling**: Programar builds no-urgentes (nightly, dependency updates) cuando la red eléctrica es más verde (Carbon Aware SDK)
+2. **Carbon-aware scheduling**: Programar builds no-urgentes (nightly, dependency updates) cuando la red eléctrica es
+   más verde (Carbon Aware SDK)
 3. **Caching agresivo**: Todo cache posible — dependencias, build artifacts, Docker layers, test results
 4. **Right-size runners**: No usar 8-core para lint jobs; matching runner size a workloads reales
 5. **Skip unnecessary builds**: paths filters, conditional workflows, skip CI para docs-only changes
@@ -8826,16 +10057,16 @@ Green CI/CD es la práctica de **minimizar la huella de carbono** de los pipelin
 
 ### 53.8 Fuentes
 
-| #   | Fuente                                                                                                          |
-| --- | --------------------------------------------------------------------------------------------------------------- |
-| 1   | Green Software Foundation SCI — https://sci.greensoftware.foundation/                                           |
-| 2   | Carbon Aware SDK — https://github.com/Green-Software-Foundation/carbon-aware-sdk                                |
-| 3   | ISO 14068 — Carbon neutrality standard                                                                          |
-| 4   | EU CSRD — Corporate Sustainability Reporting Directive                                                          |
-| 5   | Green Software Foundation — https://greensoftware.foundation/                                                   |
-| 6   | Joule Measurement — https://github.com/Green-Software-Foundation/joule                                          |
-| 7   | AWS Customer Carbon Footprint — https://sustainability.aboutamazon.com/programs-and-tools/carbon-footprint-tool |
-| 8   | Google Cloud Carbon Footprint — https://cloud.google.com/carbon-footprint                                       |
+| #   | Fuente                                                                                                            |
+| --- | ----------------------------------------------------------------------------------------------------------------- |
+| 1   | Green Software Foundation SCI — <https://sci.greensoftware.foundation/>                                           |
+| 2   | Carbon Aware SDK — <https://github.com/Green-Software-Foundation/carbon-aware-sdk>                                |
+| 3   | ISO 14068 — Carbon neutrality standard                                                                            |
+| 4   | EU CSRD — Corporate Sustainability Reporting Directive                                                            |
+| 5   | Green Software Foundation — <https://greensoftware.foundation/>                                                   |
+| 6   | Joule Measurement — <https://github.com/Green-Software-Foundation/joule>                                          |
+| 7   | AWS Customer Carbon Footprint — <https://sustainability.aboutamazon.com/programs-and-tools/carbon-footprint-tool> |
+| 8   | Google Cloud Carbon Footprint — <https://cloud.google.com/carbon-footprint>                                       |
 
 ### 53.9 Ejemplo práctico — GitHub Actions (YAML)
 
@@ -8879,7 +10110,9 @@ jobs:
 
 ### 54.1 Descripción
 
-El modelo de madurez CI/CD proporciona un **framework de evaluación** para medir el estado actual de las prácticas de integración continua y entrega continua, y definir una hoja de ruta de mejora progresiva. Combina los archetypes de DORA (7 niveles), las capabilities de DORA (24 capacidades), y un modelo operacional de 5 niveles.
+El modelo de madurez CI/CD proporciona un **framework de evaluación** para medir el estado actual de las prácticas de
+integración continua y entrega continua, y definir una hoja de ruta de mejora progresiva. Combina los archetypes de DORA
+(7 niveles), las capabilities de DORA (24 capacidades), y un modelo operacional de 5 niveles.
 
 ### 54.2 Niveles de madurez
 
@@ -8904,7 +10137,10 @@ El modelo de madurez CI/CD proporciona un **framework de evaluación** para medi
 
 ### 54.4 DORA Capabilities → Pipeline Mapping
 
-Las capacidades DORA oficiales provienen de https://dora.dev/capabilities/ y https://dora.dev/research/. La siguiente tabla mapea las capabilities DORA canónicas a las secciones del documento. Nota: algunas capabilities del documento (artifact management, environment management, feature flags, etc.) son prácticas de CI/CD estándar que NO están en la taxonomía DORA pero son complementarias.
+Las capacidades DORA oficiales provienen de <https://dora.dev/capabilities/> y <https://dora.dev/research/>. La
+siguiente tabla mapea las capabilities DORA canónicas a las secciones del documento. Nota: algunas capabilities del
+documento (artifact management, environment management, feature flags, etc.) son prácticas de CI/CD estándar que NO
+están en la taxonomía DORA pero son complementarias.
 
 **DORA Continuous Delivery Core (canónico):**
 
@@ -8990,16 +10226,16 @@ Las capacidades DORA oficiales provienen de https://dora.dev/capabilities/ y htt
 
 ### 54.8 Fuentes
 
-| #   | Fuente                                                                 |
-| --- | ---------------------------------------------------------------------- |
-| 1   | DORA Core Model — https://dora.dev/capabilities/                       |
-| 2   | Accelerate (Forsgren/Humble/Kim)                                       |
-| 3   | DORA State of DevOps 2025 — https://dora.dev/dora-report-2025/         |
-| 4   | DORA 4 Tiers — https://dora.dev/guides/                                |
-| 5   | CD Foundation Maturity Model — https://cd.foundation/                  |
-| 6   | Axis Intelligence CI/CD Maturity — https://axis-intelligence.com/      |
-| 7   | Microsoft DevOps Maturity — https://learn.microsoft.com/en-us/devops/  |
-| 8   | Google Cloud DevOps Assessment — https://cloud.google.com/architecture |
+| #   | Fuente                                                                   |
+| --- | ------------------------------------------------------------------------ |
+| 1   | DORA Core Model — <https://dora.dev/capabilities/>                       |
+| 2   | Accelerate (Forsgren/Humble/Kim)                                         |
+| 3   | DORA State of DevOps 2025 — <https://dora.dev/dora-report-2025/>         |
+| 4   | DORA 4 Tiers — <https://dora.dev/guides/>                                |
+| 5   | CD Foundation Maturity Model — <https://cd.foundation/>                  |
+| 6   | Axis Intelligence CI/CD Maturity — <https://axis-intelligence.com/>      |
+| 7   | Microsoft DevOps Maturity — <https://learn.microsoft.com/en-us/devops/>  |
+| 8   | Google Cloud DevOps Assessment — <https://cloud.google.com/architecture> |
 
 ### 54.9 Ejemplo práctico — Assessment Checklist
 
@@ -9054,7 +10290,9 @@ overall:
 
 ### 55.1 Descripción
 
-Developer Experience (DevEx) mide la **eficiencia, satisfacción y productividad** de los desarrolladores en su interacción con las herramientas de CI/CD. Incluye inner/outer loop, feedback time budgets, paridad local/CI, y métricas de experiencia del desarrollador.
+Developer Experience (DevEx) mide la **eficiencia, satisfacción y productividad** de los desarrolladores en su
+interacción con las herramientas de CI/CD. Incluye inner/outer loop, feedback time budgets, paridad local/CI, y métricas
+de experiencia del desarrollador.
 
 ### 55.2 Inner Loop vs. Outer Loop
 
@@ -9113,15 +10351,15 @@ Developer Experience (DevEx) mide la **eficiencia, satisfacción y productividad
 
 ### 55.7 Fuentes
 
-| #   | Fuente                                                                           |
-| --- | -------------------------------------------------------------------------------- |
-| 1   | DORA Core: Fast Feedback — https://dora.dev/capabilities/                        |
-| 2   | Harness DevEx Report 2026 — https://harness.io/                                  |
-| 3   | DX Core 4 — https://dxstars.com/                                                 |
-| 4   | Testcontainers — https://testcontainers.com/                                     |
-| 5   | act (local CI) — https://github.com/nektos/act                                   |
-| 6   | Turborepo — https://turbo.build/repo                                             |
-| 7   | Martin Fowler: CI — https://martinfowler.com/articles/continuousIntegration.html |
+| #   | Fuente                                                                             |
+| --- | ---------------------------------------------------------------------------------- |
+| 1   | DORA Core: Fast Feedback — <https://dora.dev/capabilities/>                        |
+| 2   | Harness DevEx Report 2026 — <https://harness.io/>                                  |
+| 3   | DX Core 4 — <https://dxstars.com/>                                                 |
+| 4   | Testcontainers — <https://testcontainers.com/>                                     |
+| 5   | act (local CI) — <https://github.com/nektos/act>                                   |
+| 6   | Turborepo — <https://turbo.build/repo>                                             |
+| 7   | Martin Fowler: CI — <https://martinfowler.com/articles/continuousIntegration.html> |
 
 ### 55.8 Ejemplo práctico — Developer Workflow
 
@@ -9175,7 +10413,9 @@ jobs:
 
 ### 56.1 Descripción
 
-InnerSource es la práctica de aplicar **principios de open source dentro de la organización**: código compartido entre equipos, contribuciones cross-team, y gobernanza distribuida. En CI/CD, esto significa pipelines que soportan contribuciones de equipos externos, forks seguros, y CODEOWNERS como mecanismo de gobernanza.
+InnerSource es la práctica de aplicar **principios de open source dentro de la organización**: código compartido entre
+equipos, contribuciones cross-team, y gobernanza distribuida. En CI/CD, esto significa pipelines que soportan
+contribuciones de equipos externos, forks seguros, y CODEOWNERS como mecanismo de gobernanza.
 
 ### 56.2 Objetivo de negocio
 
@@ -9230,12 +10470,12 @@ InnerSource es la práctica de aplicar **principios de open source dentro de la 
 
 ### 56.7 Fuentes
 
-| #   | Fuente                                                                                                                                                     |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | InnerSource Commons — https://innersourcecommons.org/                                                                                                      |
-| 2   | GitHub: CODEOWNERS — https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners |
-| 3   | Backstage — https://backstage.io/                                                                                                                          |
-| 4   | ADRs by Michael Nygard — https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions                                                          |
+| #   | Fuente                                                                                                                                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | InnerSource Commons — <https://innersourcecommons.org/>                                                                                                      |
+| 2   | GitHub: CODEOWNERS — <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners> |
+| 3   | Backstage — <https://backstage.io/>                                                                                                                          |
+| 4   | ADRs by Michael Nygard — <https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions>                                                          |
 
 ### 56.8 Ejemplo práctico — Fork-PR Security
 
@@ -9275,7 +10515,10 @@ jobs:
 
 ### 57.1 Descripción
 
-El deployment serverless se refiere a desplegar funciones (FaaS — Functions as a Service), backends serverless (API Gateway + Lambda/Cloud Functions), y servicios managed sin infraestructura subyacente visible. En CI/CD, esto implica stages específicos para empaquetado de funciones, testing contra emuladores cloud, deployment por versión, y validación de cold starts.
+El deployment serverless se refiere a desplegar funciones (FaaS — Functions as a Service), backends serverless (API
+Gateway + Lambda/Cloud Functions), y servicios managed sin infraestructura subyacente visible. En CI/CD, esto implica
+stages específicos para empaquetado de funciones, testing contra emuladores cloud, deployment por versión, y validación
+de cold starts.
 
 ### 57.2 Objetivo de negocio
 
@@ -9336,15 +10579,15 @@ El deployment serverless se refiere a desplegar funciones (FaaS — Functions as
 
 ### 57.7 Fuentes
 
-| #   | Fuente                                                                                       |
-| --- | -------------------------------------------------------------------------------------------- |
-| 1   | AWS SAM Documentation — https://docs.aws.amazon.com/serverless-application-model/            |
-| 2   | Serverless Framework — https://www.serverless.com/                                           |
-| 3   | AWS Lambda Best Practices — https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html |
-| 4   | Google Cloud Functions — https://cloud.google.com/functions/docs/                            |
-| 5   | Azure Functions — https://learn.microsoft.com/en-us/azure/azure-functions/                   |
-| 6   | Powertools for AWS Lambda — https://docs.powertools.aws.dev/lambda/python/                   |
-| 7   | LocalStack — https://localstack.cloud/                                                       |
+| #   | Fuente                                                                                         |
+| --- | ---------------------------------------------------------------------------------------------- |
+| 1   | AWS SAM Documentation — <https://docs.aws.amazon.com/serverless-application-model/>            |
+| 2   | Serverless Framework — <https://www.serverless.com/>                                           |
+| 3   | AWS Lambda Best Practices — <https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html> |
+| 4   | Google Cloud Functions — <https://cloud.google.com/functions/docs/>                            |
+| 5   | Azure Functions — <https://learn.microsoft.com/en-us/azure/azure-functions/>                   |
+| 6   | Powertools for AWS Lambda — <https://docs.powertools.aws.dev/lambda/python/>                   |
+| 7   | LocalStack — <https://localstack.cloud/>                                                       |
 
 ### 57.8 Ejemplo práctico — SAM CI/CD Pipeline
 
@@ -9429,7 +10672,9 @@ jobs:
 
 ### 58.1 Descripción
 
-Chaos Engineering es la práctica de **inyectar fallos controlados** en sistemas para descubrir vulnerabilidades antes de que causen incidentes en producción. En el contexto CI/CD, esto significa ejecutar chaos experiments como parte del pipeline: desde game days programados hasta chaos automático en staging después de cada deploy.
+Chaos Engineering es la práctica de **inyectar fallos controlados** en sistemas para descubrir vulnerabilidades antes de
+que causen incidentes en producción. En el contexto CI/CD, esto significa ejecutar chaos experiments como parte del
+pipeline: desde game days programados hasta chaos automático en staging después de cada deploy.
 
 ### 58.2 Tipos de Chaos en Pipeline
 
@@ -9503,16 +10748,16 @@ Chaos Engineering es la práctica de **inyectar fallos controlados** en sistemas
 
 ### 58.8 Fuentes
 
-| #   | Fuente                                                                               |
-| --- | ------------------------------------------------------------------------------------ |
-| 1   | Principles of Chaos Engineering — https://principlesofchaos.org/                     |
-| 2   | Chaos Mesh Documentation — https://chaos-mesh.org/                                   |
-| 3   | Litmus Chaos — https://litmuschaos.io/                                               |
-| 4   | Gremlin Documentation — https://www.gremlin.com/                                     |
-| 5   | AWS FIS — https://docs.aws.amazon.com/fis/                                           |
-| 6   | Chaos Toolkit — https://chaostoolkit.org/                                            |
-| 7   | Google SRE: Testing for Resilience — https://sre.google/sre-book/testing-resilience/ |
-| 8   | Netflix Chaos Monkey — https://netflix.github.io/chaosmonkey/                        |
+| #   | Fuente                                                                                 |
+| --- | -------------------------------------------------------------------------------------- |
+| 1   | Principles of Chaos Engineering — <https://principlesofchaos.org/>                     |
+| 2   | Chaos Mesh Documentation — <https://chaos-mesh.org/>                                   |
+| 3   | Litmus Chaos — <https://litmuschaos.io/>                                               |
+| 4   | Gremlin Documentation — <https://www.gremlin.com/>                                     |
+| 5   | AWS FIS — <https://docs.aws.amazon.com/fis/>                                           |
+| 6   | Chaos Toolkit — <https://chaostoolkit.org/>                                            |
+| 7   | Google SRE: Testing for Resilience — <https://sre.google/sre-book/testing-resilience/> |
+| 8   | Netflix Chaos Monkey — <https://netflix.github.io/chaosmonkey/>                        |
 
 ### 58.9 Ejemplo práctico — GitHub Actions (YAML)
 
@@ -9585,7 +10830,9 @@ jobs:
 
 ### 59.1 Descripción
 
-FinOps para CI/CD es la práctica de **gestionar el costo de las pipelines** como un activo financiero: visibilidad de costos por equipo/proyecto, chargeback/showback, forecasting, y optimización continua. Los costos de CI/CD incluyen: minutos de runner, almacenamiento de artifacts, transferencia de datos, y servicios auxiliares (SonarQube, Snyk, etc.).
+FinOps para CI/CD es la práctica de **gestionar el costo de las pipelines** como un activo financiero: visibilidad de
+costos por equipo/proyecto, chargeback/showback, forecasting, y optimización continua. Los costos de CI/CD incluyen:
+minutos de runner, almacenamiento de artifacts, transferencia de datos, y servicios auxiliares (SonarQube, Snyk, etc.).
 
 ### 59.2 Desglose de costos CI/CD
 
@@ -9626,7 +10873,7 @@ FinOps para CI/CD es la práctica de **gestionar el costo de las pipelines** com
 
 ### 59.5 Modelo FinOps CI/CD
 
-```
+```text
 ┌─────────────────────────────────────────────────────┐
 │                    FINOPS CYCLE                      │
 │                                                      │
@@ -9667,14 +10914,14 @@ FinOps para CI/CD es la práctica de **gestionar el costo de las pipelines** com
 
 ### 59.8 Fuentes
 
-| #   | Fuente                                                          |
-| --- | --------------------------------------------------------------- |
-| 1   | FinOps Foundation — https://finops.org/                         |
-| 2   | GitHub Actions Billing — https://docs.github.com/en/billing/    |
-| 3   | Infracost — https://www.infracost.io/                           |
-| 4   | Kubecost — https://www.kubecost.com/                            |
-| 5   | FinOps for Cloud — https://www.finopscloud.org/                 |
-| 6   | O'Reilly: FinOps — https://www.oreilly.com/library/view/finops/ |
+| #   | Fuente                                                            |
+| --- | ----------------------------------------------------------------- |
+| 1   | FinOps Foundation — <https://finops.org/>                         |
+| 2   | GitHub Actions Billing — <https://docs.github.com/en/billing/>    |
+| 3   | Infracost — <https://www.infracost.io/>                           |
+| 4   | Kubecost — <https://www.kubecost.com/>                            |
+| 5   | FinOps for Cloud — <https://www.finopscloud.org/>                 |
+| 6   | O'Reilly: FinOps — <https://www.oreilly.com/library/view/finops/> |
 
 ### 59.9 Ejemplo práctico — Cost Tracking in Pipeline
 
@@ -9720,11 +10967,14 @@ jobs:
 
 ### 60.1 Descripción
 
-El modelo de capabilities de DORA (DevOps Research and Assessment) define **24 capacidades organizacionales** que predicen el rendimiento de software delivery. Estas capabilities están agrupadas en categorías y mapeadas directamente a implementaciones específicas en el pipeline CI/CD.
+El modelo de capabilities de DORA (DevOps Research and Assessment) define **24 capacidades organizacionales** que
+predicen el rendimiento de software delivery. Estas capabilities están agrupadas en categorías y mapeadas directamente a
+implementaciones específicas en el pipeline CI/CD.
 
 ### 60.2 DORA Capabilities Canónicas → Pipeline
 
-Las capabilities DORA oficiales provienen de https://dora.dev/capabilities/. La siguiente tabla mapea las capabilities DORA canónicas a las secciones del documento.
+Las capabilities DORA oficiales provienen de <https://dora.dev/capabilities/>. La siguiente tabla mapea las capabilities
+DORA canónicas a las secciones del documento.
 
 **DORA Continuous Delivery Core:**
 
@@ -9845,14 +11095,14 @@ assessment:
 
 ### 60.5 Fuentes
 
-| #   | Fuente                                                                 |
-| --- | ---------------------------------------------------------------------- |
-| 1   | DORA Core Model — https://dora.dev/capabilities/                       |
-| 2   | Accelerate (Forsgren/Humble/Kim)                                       |
-| 3   | DORA State of DevOps 2025 — https://dora.dev/dora-report-2025/         |
-| 4   | Google Cloud DevOps Assessment — https://cloud.google.com/architecture |
-| 5   | CD Foundation — https://cd.foundation/                                 |
-| 6   | Microsoft DevOps Maturity — https://learn.microsoft.com/en-us/devops/  |
+| #   | Fuente                                                                   |
+| --- | ------------------------------------------------------------------------ |
+| 1   | DORA Core Model — <https://dora.dev/capabilities/>                       |
+| 2   | Accelerate (Forsgren/Humble/Kim)                                         |
+| 3   | DORA State of DevOps 2025 — <https://dora.dev/dora-report-2025/>         |
+| 4   | Google Cloud DevOps Assessment — <https://cloud.google.com/architecture> |
+| 5   | CD Foundation — <https://cd.foundation/>                                 |
+| 6   | Microsoft DevOps Maturity — <https://learn.microsoft.com/en-us/devops/>  |
 
 ---
 
@@ -9860,7 +11110,9 @@ assessment:
 
 ### 61.1 Descripción
 
-Pipeline self-healing es la capacidad de un sistema CI/CD para **detectar y corregir automáticamente problemas** sin intervención humana. Incluye: auto-retry de fallos transitorios, quarantine de flaky tests, rollback automático ante métricas degradadas, y auto-reparación de runners.
+Pipeline self-healing es la capacidad de un sistema CI/CD para **detectar y corregir automáticamente problemas** sin
+intervención humana. Incluye: auto-retry de fallos transitorios, quarantine de flaky tests, rollback automático ante
+métricas degradadas, y auto-reparación de runners.
 
 ### 61.2 Capabilities de Self-healing
 
@@ -9906,13 +11158,13 @@ Pipeline self-healing es la capacidad de un sistema CI/CD para **detectar y corr
 
 ### 61.6 Fuentes
 
-| #   | Fuente                                                                                 |
-| --- | -------------------------------------------------------------------------------------- |
-| 1   | GitHub Actions: Automatic Retries — https://docs.github.com/en/actions                 |
-| 2   | Argo Rollouts Analysis — https://argo-rollouts.readthedocs.io/                         |
-| 3   | ARC (Actions Runner Controller) — https://github.com/actions/actions-runner-controller |
-| 4   | Google SRE: Error Budgets — https://sre.google/sre-book/                               |
-| 5   | Netflix: Auto-healing Infrastructure — https://netflix.github.io/                      |
+| #   | Fuente                                                                                   |
+| --- | ---------------------------------------------------------------------------------------- |
+| 1   | GitHub Actions: Automatic Retries — <https://docs.github.com/en/actions>                 |
+| 2   | Argo Rollouts Analysis — <https://argo-rollouts.readthedocs.io/>                         |
+| 3   | ARC (Actions Runner Controller) — <https://github.com/actions/actions-runner-controller> |
+| 4   | Google SRE: Error Budgets — <https://sre.google/sre-book/>                               |
+| 5   | Netflix: Auto-healing Infrastructure — <https://netflix.github.io/>                      |
 
 ### 61.7 Ejemplo práctico — Self-healing Pipeline
 
@@ -9990,7 +11242,9 @@ jobs:
 
 ### 62.1 Descripción
 
-Mobile CI/CD tiene requerimientos únicos: code signing (certificados + provisioning profiles), submission a stores (TestFlight/Play Store), testing en dispositivos reales, gestión de versiones de build, y costo premium de runners macOS (10x Linux).
+Mobile CI/CD tiene requerimientos únicos: code signing (certificados + provisioning profiles), submission a stores
+(TestFlight/Play Store), testing en dispositivos reales, gestión de versiones de build, y costo premium de runners macOS
+(10x Linux).
 
 ### 62.2 Pipeline Mobile
 
@@ -10047,14 +11301,14 @@ Mobile CI/CD tiene requerimientos únicos: code signing (certificados + provisio
 
 ### 62.7 Fuentes
 
-| #   | Fuente                                                                        |
-| --- | ----------------------------------------------------------------------------- |
-| 1   | Fastlane Documentation — https://docs.fastlane.tools/                         |
-| 2   | Apple TestFlight — https://developer.apple.com/testflight/                    |
-| 3   | Google Play Console — https://developer.android.com/console                   |
-| 4   | AWS Device Farm — https://aws.amazon.com/device-farm/                         |
-| 5   | Firebase App Distribution — https://firebase.google.com/docs/app-distribution |
-| 6   | Codemagic CI/CD — https://codemagic.io/                                       |
+| #   | Fuente                                                                          |
+| --- | ------------------------------------------------------------------------------- |
+| 1   | Fastlane Documentation — <https://docs.fastlane.tools/>                         |
+| 2   | Apple TestFlight — <https://developer.apple.com/testflight/>                    |
+| 3   | Google Play Console — <https://developer.android.com/console>                   |
+| 4   | AWS Device Farm — <https://aws.amazon.com/device-farm/>                         |
+| 5   | Firebase App Distribution — <https://firebase.google.com/docs/app-distribution> |
+| 6   | Codemagic CI/CD — <https://codemagic.io/>                                       |
 
 ### 62.8 Ejemplo práctico — Fastlane CI/CD
 
@@ -10109,7 +11363,9 @@ jobs:
 
 ### 63.1 Descripción
 
-Data Pipeline CI/CD aplica prácticas de integración continua a **pipelines de datos**: ETL/ELT jobs, data transformations (dbt), data quality validation, schema evolution, y data catalog management. Incluye testing de datos, lineage tracking, y data contracts.
+Data Pipeline CI/CD aplica prácticas de integración continua a **pipelines de datos**: ETL/ELT jobs, data
+transformations (dbt), data quality validation, schema evolution, y data catalog management. Incluye testing de datos,
+lineage tracking, y data contracts.
 
 ### 63.2 Pipeline Data
 
@@ -10167,15 +11423,15 @@ Data Pipeline CI/CD aplica prácticas de integración continua a **pipelines de 
 
 ### 63.7 Fuentes
 
-| #   | Fuente                                             |
-| --- | -------------------------------------------------- |
-| 1   | dbt Documentation — https://docs.getdbt.com/       |
-| 2   | Great Expectations — https://greatexpectations.io/ |
-| 3   | OpenLineage — https://openlineage.io/              |
-| 4   | Soda Core — https://docs.soda.io/                  |
-| 5   | DataHub — https://datahubproject.io/               |
-| 6   | Dagster — https://dagster.io/                      |
-| 7   | Data Contracts — https://www.datacontractspec.io/  |
+| #   | Fuente                                               |
+| --- | ---------------------------------------------------- |
+| 1   | dbt Documentation — <https://docs.getdbt.com/>       |
+| 2   | Great Expectations — <https://greatexpectations.io/> |
+| 3   | OpenLineage — <https://openlineage.io/>              |
+| 4   | Soda Core — <https://docs.soda.io/>                  |
+| 5   | DataHub — <https://datahubproject.io/>               |
+| 6   | Dagster — <https://dagster.io/>                      |
+| 7   | Data Contracts — <https://www.datacontractspec.io/>  |
 
 ### 63.8 Ejemplo práctico — dbt CI/CD
 
@@ -10216,7 +11472,9 @@ jobs:
 
 ### 64.1 Descripción
 
-WebAssembly (WASM) permite ejecutar código compilado en el browser, edge functions, y plugins sandboxed. En CI/CD, WASM tiene pipeline específicos: compilation a .wasm, testing en runtime WASM, deployment a edge (Cloudflare Workers, Fastly), y plugin systems basados en WASM.
+WebAssembly (WASM) permite ejecutar código compilado en el browser, edge functions, y plugins sandboxed. En CI/CD, WASM
+tiene pipeline específicos: compilation a .wasm, testing en runtime WASM, deployment a edge (Cloudflare Workers,
+Fastly), y plugin systems basados en WASM.
 
 ### 64.2 Pipeline WASM
 
@@ -10270,14 +11528,14 @@ WebAssembly (WASM) permite ejecutar código compilado en el browser, edge functi
 
 ### 64.7 Fuentes
 
-| #   | Fuente                                               |
-| --- | ---------------------------------------------------- |
-| 1   | WebAssembly.org — https://webassembly.org/           |
-| 2   | wasm-pack — https://rustwasm.github.io/wasm-pack/    |
-| 3   | WASI — https://wasi.dev/                             |
-| 4   | wasmtime — https://wasmtime.dev/                     |
-| 5   | Wasmer — https://wasmer.io/                          |
-| 6   | Cloudflare Workers — https://workers.cloudflare.com/ |
+| #   | Fuente                                                 |
+| --- | ------------------------------------------------------ |
+| 1   | WebAssembly.org — <https://webassembly.org/>           |
+| 2   | wasm-pack — <https://rustwasm.github.io/wasm-pack/>    |
+| 3   | WASI — <https://wasi.dev/>                             |
+| 4   | wasmtime — <https://wasmtime.dev/>                     |
+| 5   | Wasmer — <https://wasmer.io/>                          |
+| 6   | Cloudflare Workers — <https://workers.cloudflare.com/> |
 
 ---
 
@@ -10285,7 +11543,9 @@ WebAssembly (WASM) permite ejecutar código compilado en el browser, edge functi
 
 ### 65.1 Descripción
 
-Multi-cloud CI/CD gestiona pipelines que **despliegan a múltiples proveedores cloud** simultáneamente (AWS + GCP + Azure) o en configuraciones híbridas (on-prem + cloud). Requiere abstracciones de infra, testing cross-cloud, y deployment orchestration.
+Multi-cloud CI/CD gestiona pipelines que **despliegan a múltiples proveedores cloud** simultáneamente (AWS + GCP +
+Azure) o en configuraciones híbridas (on-prem + cloud). Requiere abstracciones de infra, testing cross-cloud, y
+deployment orchestration.
 
 ### 65.2 Pipeline Multi-cloud
 
@@ -10339,14 +11599,14 @@ Multi-cloud CI/CD gestiona pipelines que **despliegan a múltiples proveedores c
 
 ### 65.7 Fuentes
 
-| #   | Fuente                                                                    |
-| --- | ------------------------------------------------------------------------- |
-| 1   | Terraform Multi-Cloud — https://www.terraform.io/docs/language/providers/ |
-| 2   | Pulumi Cross-Cloud — https://www.pulumi.com/                              |
-| 3   | Crossplane — https://www.crossplane.io/                                   |
-| 4   | Spacelift — https://spacelift.io/                                         |
-| 5   | OpenTelemetry — https://opentelemetry.io/                                 |
-| 6   | FinOps Foundation — https://finops.org/                                   |
+| #   | Fuente                                                                      |
+| --- | --------------------------------------------------------------------------- |
+| 1   | Terraform Multi-Cloud — <https://www.terraform.io/docs/language/providers/> |
+| 2   | Pulumi Cross-Cloud — <https://www.pulumi.com/>                              |
+| 3   | Crossplane — <https://www.crossplane.io/>                                   |
+| 4   | Spacelift — <https://spacelift.io/>                                         |
+| 5   | OpenTelemetry — <https://opentelemetry.io/>                                 |
+| 6   | FinOps Foundation — <https://finops.org/>                                   |
 
 ### 65.8 Ejemplo práctico — Multi-cloud Deploy
 
@@ -10498,11 +11758,15 @@ jobs:
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
-Los siguientes temas son válidos en contextos de CI/CD empresarial pero están **fuera de alcance** para este proyecto específico (Node.js/Express backend + React/Vite frontend, desplegado en AWS). Se listan por completitud académica.
+Los siguientes temas son válidos en contextos de CI/CD empresarial pero están **fuera de alcance** para este proyecto
+específico (Node.js/Express backend + React/Vite frontend, desplegado en AWS). Se listan por completitud académica.
 
 ### A.1 Configuration Management (Ansible/Chef/Puppet)
 
-**¿Por qué no está en el documento principal?** Infrastructure as Code (sección 32) cubre Terraform/Pulumi/CloudFormation para infraestructura. Configuration Management es una capa distinta — configura software en servidores existentes. Para este proyecto, Docker/Kubernetes (secciones 29-30) manejan runtime configuration; no hay servidores bare-metal que configurar.
+**¿Por qué no está en el documento principal?** Infrastructure as Code (sección 32) cubre
+Terraform/Pulumi/CloudFormation para infraestructura. Configuration Management es una capa distinta — configura software
+en servidores existentes. Para este proyecto, Docker/Kubernetes (secciones 29-30) manejan runtime configuration; no hay
+servidores bare-metal que configurar.
 
 | Tema                      | Herramienta             | Cuándo aplica                            |
 | ------------------------- | ----------------------- | ---------------------------------------- |
@@ -10512,11 +11776,12 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Idempotent playbooks      | Ansible Playbooks       | Reproducibilidad de entornos             |
 | Dynamic inventory         | Ansible + AWS plugin    | Auto-discovery de instancias             |
 
-**Fuentes**: Ansible (https://ansible.com), Chef (https://chef.io), Puppet (https://puppet.com)
+**Fuentes**: Ansible (<https://ansible.com>), Chef (<https://chef.io>), Puppet (<https://puppet.com>)
 
 ### A.2 Service Mesh CI/CD (Istio/Linkerd)
 
-**¿Por qué no está?**: Service mesh agrega complejidad operacional innecesaria para una app monolítica que escala con containers. Aplica cuando hay múltiples microservicios con comunicación service-to-service significativa.
+**¿Por qué no está?**: Service mesh agrega complejidad operacional innecesaria para una app monolítica que escala con
+containers. Aplica cuando hay múltiples microservicios con comunicación service-to-service significativa.
 
 | Tema                  | Herramienta                                | Cuándo aplica                           |
 | --------------------- | ------------------------------------------ | --------------------------------------- |
@@ -10526,11 +11791,12 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Policy enforcement    | OPA + Istio, Kyverno                       | Validación de requests en runtime       |
 | Multi-cluster mesh    | Istio multi-primary                        | Despliegue cross-cluster                |
 
-**Fuentes**: Istio (https://istio.io), Linkerd (https://linkerd.io), Consul Connect (https://consul.io)
+**Fuentes**: Istio (<https://istio.io>), Linkerd (<https://linkerd.io>), Consul Connect (<https://consul.io>)
 
 ### A.3 GraphQL / gRPC CI/CD
 
-**¿Por qué no está?**: Este proyecto usa REST API. GraphQL y gRPC tienen patrones de CI/CD específicos (schema registry, contract testing, code generation) que no aplican.
+**¿Por qué no está?**: Este proyecto usa REST API. GraphQL y gRPC tienen patrones de CI/CD específicos (schema registry,
+contract testing, code generation) que no aplican.
 
 | Tema                      | Herramienta                        | Cuándo aplica                   |
 | ------------------------- | ---------------------------------- | ------------------------------- |
@@ -10540,11 +11806,12 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Breaking change detection | buf breaking, GraphQL Inspector    | Gate en CI para schemas         |
 | Persisted queries         | Apollo Router, Grafbase            | Optimización de queries en edge |
 
-**Fuentes**: Apollo GraphQL (https://www.apollographql.com), Buf (https://buf.build), gRPC (https://grpc.io)
+**Fuentes**: Apollo GraphQL (<https://www.apollographql.com>), Buf (<https://buf.build>), gRPC (<https://grpc.io>)
 
 ### A.4 Rate Limiting & Throttling en CI/CD
 
-**¿Por qué no está?**: Rate limiting es un tema de API design y runtime, no de CI/CD pipeline. Se cubre implícitamente en la sección de GitHub Actions (throttling de API calls) pero merece mención explícita en contextos de alta escala.
+**¿Por qué no está?**: Rate limiting es un tema de API design y runtime, no de CI/CD pipeline. Se cubre implícitamente
+en la sección de GitHub Actions (throttling de API calls) pero merece mención explícita en contextos de alta escala.
 
 | Tema                   | Herramienta                     | Cuándo aplica                              |
 | ---------------------- | ------------------------------- | ------------------------------------------ |
@@ -10554,11 +11821,15 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Runner scaling limits  | GitHub Actions concurrency      | Control de parallelismo de jobs            |
 | Webhook deduplication  | Custom middleware               | Evitar duplicate processing de events      |
 
-**Fuentes**: Kong (https://konghq.com), express-rate-limit (https://github.com/express-rate-limit/express-rate-limit), GitHub Actions concurrency (https://docs.github.com/en/actions/using-jobs/using-concurrency)
+**Fuentes**: Kong (<https://konghq.com>), express-rate-limit
+(<https://github.com/express-rate-limit/express-rate-limit>), GitHub Actions concurrency
+(<https://docs.github.com/en/actions/using-jobs/using-concurrency>)
 
 ### A.5 Security Champion Model & SPACE Framework
 
-**¿Por qué no está?**: Security champion es un modelo organizacional (dev role assignment), no una práctica técnica de CI/CD. SPACE framework es un framework de métricas de developer productivity que complementa DORA pero no se mapea directamente a pipeline stages.
+**¿Por qué no está?**: Security champion es un modelo organizacional (dev role assignment), no una práctica técnica de
+CI/CD. SPACE framework es un framework de métricas de developer productivity que complementa DORA pero no se mapea
+directamente a pipeline stages.
 
 | Tema                           | Herramienta                                                   | Cuándo aplica                       |
 | ------------------------------ | ------------------------------------------------------------- | ----------------------------------- |
@@ -10568,11 +11839,12 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Developer satisfaction surveys | Officevibe, Culture Amp                                       | Quarterly assessment                |
 | Flow state tracking            | DX Core, Jellyfish                                            | Identificar blockers sistémicos     |
 
-**Fuentes**: SPACE Framework (https://research.microsoft.com/publications/382726), DORA SPACE (https://dora.dev)
+**Fuentes**: SPACE Framework (<https://research.microsoft.com/publications/382726>), DORA SPACE (<https://dora.dev>)
 
 ### A.6 Legacy / Mainframe CI/CD
 
-**¿Por qué no está?**: Este proyecto es greenfield Node.js. Legacy CI/CD aplica cuando se integran mainframes (z/OS, AS/400) o sistemas heredados con pipelines modernos.
+**¿Por qué no está?**: Este proyecto es greenfield Node.js. Legacy CI/CD aplica cuando se integran mainframes (z/OS,
+AS/400) o sistemas heredados con pipelines modernos.
 
 | Tema                  | Herramienta                      | Cuándo aplica          |
 | --------------------- | -------------------------------- | ---------------------- |
@@ -10582,7 +11854,8 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | COBOL testing         | COBOLUnit, JUnit for COBOL       | Legacy code testing    |
 | Hybrid pipelines      | Jenkins + z/OS Connect           | Cross-platform CI/CD   |
 
-**Fuentes**: Zowe (https://zowe.org), IBM z/OS Connect (https://www.ibm.com/products/z-os-connect), Strangler Fig Pattern (https://martinfowler.com/bliki/StranglerFigApplication.html)
+**Fuentes**: Zowe (<https://zowe.org>), IBM z/OS Connect (<https://www.ibm.com/products/z-os-connect>), Strangler Fig
+Pattern (<https://martinfowler.com/bliki/StranglerFigApplication.html>)
 
 ### A.7 IoT / Embedded CI/CD
 
@@ -10596,7 +11869,7 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Binary size gates       | arm-none-eabi-size                | Constrains de memoria            |
 | Device fleet management | AWS IoT Greengrass, Azure IoT Hub | Gestión de miles de dispositivos |
 
-**Fuentes**: PlatformIO (https://platformio.org), Mender (https://mender.io), AWS IoT Greengrass (https://aws.amazon.com/greengrass/)
+**Fuentes**: PlatformIO (<https://platformio.org>), Mender (<https://mender.io>), AWS IoT Greengrass (<https://aws.amazon.com/greengrass/>)
 
 ### A.8 Blockchain / Smart Contract CI/CD
 
@@ -10610,11 +11883,12 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Testnet deployment     | Sepolia, Mumbai      | Staging para smart contracts |
 | Contract auditing      | Slither, Mythril     | Automated security analysis  |
 
-**Fuentes**: Hardhat (https://hardhat.org), Foundry (https://book.getfoundry.sh), Slither (https://github.com/crytic/slither)
+**Fuentes**: Hardhat (<https://hardhat.org>), Foundry (<https://book.getfoundry.sh>), Slither (<https://github.com/crytic/slither>)
 
 ### A.9 Game Dev CI/CD (Unity/Unreal)
 
-**¿Por qué no está?**: Builds de juego requieren assets especiales, platform-specific targets (consoles), y pipelines completamente distintos.
+**¿Por qué no está?**: Builds de juego requieren assets especiales, platform-specific targets (consoles), y pipelines
+completamente distintos.
 
 | Tema                        | Herramienta                     | Cuándo aplica             |
 | --------------------------- | ------------------------------- | ------------------------- |
@@ -10624,11 +11898,13 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Multiplayer testing         | GameDriver, custom bots         | Testing de networking     |
 | Patch management            | Steamworks, Epic Online         | Live game updates         |
 
-**Fuentes**: Unity Cloud Build (https://unity.com/products/cloud-build), Unreal Engine (https://www.unrealengine.com), GameDriver (https://gamedriver.io)
+**Fuentes**: Unity Cloud Build (<https://unity.com/products/cloud-build>), Unreal Engine
+(<https://www.unrealengine.com>), GameDriver (<https://gamedriver.io>)
 
 ### A.10 Multi-tenancy CI/CD
 
-**¿Por qué no está?**: Aplica a SaaS platforms que despliegan por tenant (customer-specific configs, data isolation). Este proyecto tiene un solo tenant.
+**¿Por qué no está?**: Aplica a SaaS platforms que despliegan por tenant (customer-specific configs, data isolation).
+Este proyecto tiene un solo tenant.
 
 | Tema                         | Herramienta                              | Cuándo aplica              |
 | ---------------------------- | ---------------------------------------- | -------------------------- |
@@ -10638,16 +11914,40 @@ Los siguientes temas son válidos en contextos de CI/CD empresarial pero están 
 | Data isolation verification  | Custom tests                             | Compliance multi-tenant    |
 | Tenant onboarding automation | Custom scripts                           | Nuevo tenant en minutes    |
 
-**Fuentes**: LaunchDarkly (https://launchdarkly.com), Flagsmith (https://flagsmith.com), Kubernetes Namespace (https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/)
+**Fuentes**: LaunchDarkly (<https://launchdarkly.com>), Flagsmith (<https://flagsmith.com>), Kubernetes Namespace (<https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/>)
 
 ---
 
-_Documento de referencia técnica CI/CD empresarial para el proyecto. Última actualización: agosto 2026. 65 secciones completas + 1 apéndice (Apéndice A: Temas NICE-TO-HAVE). ~9,976 líneas. Cobertura total: stages del pipeline (1-16), métricas (17, 26), pipeline as code (18), patrones (19), DevSecOps (20), glosario (21), evidencia de orden (23), GitHub Actions enterprise (24), supply chain security (25), progressive delivery (27), plantilla completa (28), containerización (29), Kubernetes (30), GitOps (31), IaC (32), DB migrations (33), secrets management (34), environment management (35), testing avanzado (36), compliance (37), monorepo (38), artifact management (39), pipeline observability (40), branch strategies y DR (41), dependency automation (42), release management (43), chatops (44), docs-as-code (45), feature flags (46), self-hosted runners (47), multi-region (48), API versioning (49), AI/ML MLOps (50), zero-trust OWASP (51), platform engineering (52), green CI (53), maturity model (54), DevEx (55), innerSource (56), serverless deployment (57), chaos engineering (58), FinOps CI/CD (59), DORA capabilities (60), self-healing (61), mobile CI/CD (62), data pipelines (63), WebAssembly (64), multi-cloud (65). Apéndice A: config management, service mesh, GraphQL/gRPC, rate limiting, security champion, legacy, IoT, blockchain, game dev, multi-tenancy._
+_Documento de referencia técnica CI/CD empresarial para el proyecto. Última actualización: agosto 2026. 65 secciones
+completas + 1 apéndice (Apéndice A: Temas NICE-TO-HAVE). ~9,976 líneas. Cobertura total: stages del pipeline (1-16),
+métricas (17, 26), pipeline as code (18), patrones (19), DevSecOps (20), glosario (21), evidencia de orden (23), GitHub
+Actions enterprise (24), supply chain security (25), progressive delivery (27), plantilla completa (28),
+containerización (29), Kubernetes (30), GitOps (31), IaC (32), DB migrations (33), secrets management (34), environment
+management (35), testing avanzado (36), compliance (37), monorepo (38), artifact management (39), pipeline observability
+(40), branch strategies y DR (41), dependency automation (42), release management (43), chatops (44), docs-as-code (45),
+feature flags (46), self-hosted runners (47), multi-region (48), API versioning (49), AI/ML MLOps (50), zero-trust OWASP
+(51), platform engineering (52), green CI (53), maturity model (54), DevEx (55), innerSource (56), serverless deployment
+(57), chaos engineering (58), FinOps CI/CD (59), DORA capabilities (60), self-healing (61), mobile CI/CD (62), data
+pipelines (63), WebAssembly (64), multi-cloud (65). Apéndice A: config management, service mesh, GraphQL/gRPC, rate
+limiting, security champion, legacy, IoT, blockchain, game dev, multi-tenancy._
 
 ## Integridad de herramientas de build
 
-La política de instalación reproducible (`mise install --locked`, `npm ci`) y el inventario de gates de integridad (`toolchain-verify`, zizmor hash-pin, `permissions: {}`) están en [`docs/CONTEXT-CICD.md` §18](../CONTEXT-CICD.md#18-integridad-de-herramientas-de-build-change-ci-build-tool-integrity-pw61).
+La política de instalación reproducible (`mise install --locked`, `npm ci`) y el inventario de gates de integridad
+(`toolchain-verify`, zizmor hash-pin, `permissions: {}`) están en [`docs/CONTEXT-CICD.md`
+§18](../CONTEXT-CICD.md#18-integridad-de-herramientas-de-build-change-ci-build-tool-integrity-pw61).
 
 ## Nivel SLSA declarado
 
-El nivel SLSA aceptado es **L2 para artefactos publicados en `push` a `main`**. Las imágenes de `merge_group` no tienen attestation SLSA. La declaración completa, con alcance, excepciones y motivo de no apuntar a L3, está en [`docs/CONTEXT-CICD.md` §19](../CONTEXT-CICD.md#19-slsa-target-l2-push-a-main--change-ci-build-slsa-declaration). La caja SUPPLY CHAIN / GOVERNANCE del diagrama se mantiene sin cambios.
+El nivel SLSA aceptado es **L2 para artefactos publicados en `push` a `main`**. Las imágenes de `merge_group` no tienen
+attestation SLSA. La declaración completa, con alcance, excepciones y motivo de no apuntar a L3, está en
+[`docs/CONTEXT-CICD.md` §19](../CONTEXT-CICD.md#19-slsa-target-l2-push-a-main--change-ci-build-slsa-declaration). La
+caja SUPPLY CHAIN / GOVERNANCE del diagrama se mantiene sin cambios.
+
+## Escaneo de imagen de contenedor (Trivy) + SBOM
+
+El escaneo de imagen (Trivy CRITICAL+HIGH blocking, advisory full), la generación de SBOM (CycloneDX/SPDX), el hardening
+de la imagen base (digest pin, non-root UID 1001, Alpine) y los ajustes verificados (will_not_fix/EOL, validación de
+SBOM, secret scan de capas propias) están en [`docs/CONTEXT-CICD.md`
+§29](../CONTEXT-CICD.md#29-escaneo-de-imagen-de-contenedor-trivy--sbom-change-ci-build-workflow--ci-slsa-declaration).
+La caja SECURITY (build-time) del diagrama refleja esta sección.

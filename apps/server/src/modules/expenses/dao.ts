@@ -39,6 +39,22 @@ export const getAllExpenses = async (
     // `category` es un enum (expenseCategory): ILIKE no aplica, igualdad en texto plano.
     whereClauses.push(Prisma.sql`e."category"::text = ${filters.category}`);
   }
+  if (filters.paymentMethod) {
+    if (filters.paymentMethod === null) {
+      whereClauses.push(Prisma.sql`e."paymentMethod" IS NULL`);
+    } else {
+      whereClauses.push(
+        Prisma.sql`e."paymentMethod"::text = ${filters.paymentMethod}`
+      );
+    }
+  }
+  if (filters.providerId) {
+    if (filters.providerId === null) {
+      whereClauses.push(Prisma.sql`e."providerId" IS NULL`);
+    } else {
+      whereClauses.push(Prisma.sql`e."providerId" = ${filters.providerId}`);
+    }
+  }
 
   const whereSql = whereClauses.length
     ? Prisma.sql`WHERE ${Prisma.join(whereClauses, ' AND ')}`
@@ -97,7 +113,9 @@ export const createExpense = async (
       total: data.total,
       category: data.category,
       ...(data.paymentMethod != null && { paymentMethod: data.paymentMethod }),
-      ...(data.receiptUrl != null && { receiptUrl: data.receiptUrl }),
+      ...(data.receiptUrl != null &&
+        data.receiptUrl !== '' && { receiptUrl: data.receiptUrl }),
+      ...(data.receiptUrl === '' && { receiptUrl: null }),
       ...(data.providerId != null && {
         expenseProvider: { connect: { id: data.providerId } },
       }),
@@ -155,7 +173,7 @@ export const patchExpenseById = async (
   }
 
   if (data.receiptUrl !== undefined) {
-    updateData.receiptUrl = data.receiptUrl;
+    updateData.receiptUrl = data.receiptUrl === '' ? null : data.receiptUrl;
   }
 
   if (data.providerId !== undefined) {

@@ -1,8 +1,15 @@
 # 00 — Qué es CI/CD: Conceptos, Pipeline y Métricas
 
 > **Guía 1 de 5 del nivel Fundamentos** | Prerequisitos: **Ninguno** | Siguiente: [`01-git-y-yaml.md`](01-git-y-yaml.md)
-
-> ⚠️ **NOTA DE ACTUALIZACIÓN (2026-08-28):** Esta guía menciona `quality.yml` (workflow reutilizable) en varios ejemplos. **Ese workflow YA NO EXISTE** desde la consolidación — sus jobs (lint/format/typecheck) son ahora `if: false` inline dentro de `ci.yml`, y `ci.yml` cambió de 9 jobs a un gate de governance (verify-signatures, commit-lint, dco, dependency-review, zombie-workflow-guard + jobs quality/build/test deshabilitados). **Actualización (2026-10-20, change `pr-metadata-workflow`):** `pr-title-lint` tampoco vive ya en `ci.yml` — emigró a `.github/workflows/pr-metadata.yml` junto al nuevo gate `Governance: PR Body Lint`. **El estado real de los workflows está en [`CONTEXT-CICD.md`](./CONTEXT-CICD.md) §3.3** — esta guía es didáctica: los conceptos (CI/CD, pipelines, DORA) siguen vigentes; los ejemplos de archivos concretos pueden estar desactualizados.
+>
+> ⚠️ **NOTA DE ACTUALIZACIÓN (2026-08-28):** Esta guía menciona `quality.yml` (workflow reutilizable) en varios
+> ejemplos. **Ese workflow YA NO EXISTE** desde la consolidación — sus jobs (lint/format/typecheck) son ahora
+> `if: false` inline dentro de `ci.yml`, y `ci.yml` cambió de 9 jobs a un gate de governance (verify-signatures,
+> commit-lint, dco, dependency-review, zombie-workflow-guard + jobs quality/build/test deshabilitados). **Actualización
+> (2026-10-20, change `pr-metadata-workflow`):** `pr-title-lint` tampoco vive ya en `ci.yml` — emigró a
+> `.github/workflows/pr-metadata.yml` junto al nuevo gate `Governance: PR Body Lint`. **El estado real de los workflows
+> está en [`CONTEXT-CICD.md`](./CONTEXT-CICD.md) §3.3** — esta guía es didáctica: los conceptos (CI/CD, pipelines, DORA)
+> siguen vigentes; los ejemplos de archivos concretos pueden estar desactualizados.
 
 ---
 
@@ -25,7 +32,8 @@ Al terminar esta guía, serás capaz de:
 
 **Ninguno.** Esta es la guía de entrada — empezamos desde cero absoluto.
 
-> Solo necesitas saber lo básico de programación (qué es código, un repositorio, un commit) y haber usado Git alguna vez (`git commit`, `git push`). Todo lo demás se explica aquí.
+> Solo necesitas saber lo básico de programación (qué es código, un repositorio, un commit) y haber usado Git alguna vez
+> (`git commit`, `git push`). Todo lo demás se explica aquí.
 
 ---
 
@@ -50,7 +58,8 @@ Imagina que eres **chef en un restaurante**:
 
 ### 1.2 ¿De dónde viene CI/CD? El problema que resuelve
 
-Para entender CI/CD, primero hay que entender el problema que lo hizo nacer. Antes de que existieran estas prácticas, el desarrollo de software tenía un ciclo doloroso:
+Para entender CI/CD, primero hay que entender el problema que lo hizo nacer. Antes de que existieran estas prácticas, el
+desarrollo de software tenía un ciclo doloroso:
 
 ```mermaid
 flowchart LR
@@ -68,11 +77,15 @@ flowchart LR
     end
 ```
 
-El término **"integration hell"** (infierno de integración) describe lo que pasaba cuando varios desarrolladores trabajaban en paralelo durante semanas y, al juntar todo, nada funcionaba. Los conflictos de código eran masivos y arreglarlos tomaba más tiempo que escribirlo.
+El término **"integration hell"** (infierno de integración) describe lo que pasaba cuando varios desarrolladores
+trabajaban en paralelo durante semanas y, al juntar todo, nada funcionaba. Los conflictos de código eran masivos y
+arreglarlos tomaba más tiempo que escribirlo.
 
-**La solución**: en lugar de integrar raramente, integrar **continuamente**. Cada cambio pequeño se une al tronco principal y se verifica automáticamente al momento. Si rompe algo, lo sabes en minutos, no en semanas.
+**La solución**: en lugar de integrar raramente, integrar **continuamente**. Cada cambio pequeño se une al tronco
+principal y se verifica automáticamente al momento. Si rompe algo, lo sabes en minutos, no en semanas.
 
-> 📖 **Concepto clave**: CI/CD no es una herramienta — es una **práctica** (una forma de trabajar). Las herramientas (GitHub Actions, Jenkins, GitLab CI) solo la hacen posible.
+> 📖 **Concepto clave**: CI/CD no es una herramienta — es una **práctica** (una forma de trabajar). Las herramientas
+> (GitHub Actions, Jenkins, GitLab CI) solo la hacen posible.
 
 ---
 
@@ -115,9 +128,12 @@ flowchart LR
 | **Riesgo si falla**  | Tiempo de desarrollo perdido            | Incidente en producción (usuarios afectados)     |
 | **En este proyecto** | `ci.yml`, `security.yml`, `preview.yml` | `deploy.yml`, `release.yml`                      |
 
-> **Nota**: "Continuous Delivery" = listo para deploy manual. "Continuous Deployment" = deploy automático. Este proyecto hace **Continuous Deployment** a staging y **Delivery** a production (requiere approval manual).
+> **Nota**: "Continuous Delivery" = listo para deploy manual. "Continuous Deployment" = deploy automático. Este proyecto
+> hace **Continuous Deployment** a staging y **Delivery** a production (requiere approval manual).
 
-**¿Por qué es importante la diferencia?** Porque define cuánto control humano hay antes de que el código llegue a usuarios reales. Algunas empresas (bancos, salud) necesitan aprobación humana para producción. Otras (SaaS moderno) despliegan decenas de veces al día de forma automática. Ninguna es "la correcta" — depende del riesgo aceptable.
+**¿Por qué es importante la diferencia?** Porque define cuánto control humano hay antes de que el código llegue a
+usuarios reales. Algunas empresas (bancos, salud) necesitan aprobación humana para producción. Otras (SaaS moderno)
+despliegan decenas de veces al día de forma automática. Ninguna es "la correcta" — depende del riesgo aceptable.
 
 ---
 
@@ -159,7 +175,9 @@ flowchart LR
 | **Deploy Staging**    | ECS Fargate staging                | AWS CLI, task def            | `deploy.yml` → `deploy-staging`                         |
 | **Deploy Prod**       | ECS Fargate prod + circuit breaker | AWS CLI, approval gate       | `deploy.yml` → `deploy-production`                      |
 
-> 🔗 **Referencia técnica completa**: [`../../CONTEXT-CICD.md`](../../CONTEXT-CICD.md#4-mapa-del-pipeline--diagrama-mermaid-del-flujo-completo-del-pr-al-deploy) — diagrama Mermaid del flujo completo PR → deploy.
+> 🔗 **Referencia técnica completa**:
+> [`../../CONTEXT-CICD.md`](../../CONTEXT-CICD.md#4-mapa-del-pipeline--diagrama-mermaid-del-flujo-completo-del-pr-al-deploy)
+> — diagrama Mermaid del flujo completo PR → deploy.
 
 ---
 
@@ -167,13 +185,16 @@ flowchart LR
 
 #### Source — el origen de todo
 
-Todo pipeline empieza con un **evento**: un push a una rama o un Pull Request abierto. Sin este evento, el pipeline no existe. En GitHub Actions, este evento se configura en la clave `on:` del workflow — lo verás en detalle en la guía 02.
+Todo pipeline empieza con un **evento**: un push a una rama o un Pull Request abierto. Sin este evento, el pipeline no
+existe. En GitHub Actions, este evento se configura en la clave `on:` del workflow — lo verás en detalle en la guía 02.
 
-**Pregunta típica**: "¿Por qué el pipeline corre en el PR y no solo en `main`?" — Porque queremos validar el código **antes** de que llegue a la rama principal. Si el pipeline corre solo después del merge, el daño ya está hecho.
+**Pregunta típica**: "¿Por qué el pipeline corre en el PR y no solo en `main`?" — Porque queremos validar el código
+**antes** de que llegue a la rama principal. Si el pipeline corre solo después del merge, el daño ya está hecho.
 
 #### Lint / Format — la etapa más barata
 
-Verifica que el código siga las reglas de estilo del equipo: formato (Prettier), reglas de calidad (ESLint) y tipos (TypeScript). Es la etapa **más rápida y barata** — no necesita base de datos ni servicios.
+Verifica que el código siga las reglas de estilo del equipo: formato (Prettier), reglas de calidad (ESLint) y tipos
+(TypeScript). Es la etapa **más rápida y barata** — no necesita base de datos ni servicios.
 
 ```jsonc
 // En este proyecto: los jobs de calidad (lint + format de client/server) son inline en ci.yml (if: false)
@@ -182,31 +203,40 @@ Verifica que el código siga las reglas de estilo del equipo: formato (Prettier)
 "format:check": "npm run format:check --workspaces --if-present"
 ```
 
-**¿Por qué importa?** Un equipo con formato consistente tiene diffs más legibles, menos conflictos y menos discusiones en code review. El lint automático atrapa errores de principiante (variables sin usar, imports huérfanos) que un humano tardaría minutos en notar.
+**¿Por qué importa?** Un equipo con formato consistente tiene diffs más legibles, menos conflictos y menos discusiones
+en code review. El lint automático atrapa errores de principiante (variables sin usar, imports huérfanos) que un humano
+tardaría minutos en notar.
 
 #### Tests Unitarios — verificar piezas aisladas
 
-Ejecutan funciones o módulos **de forma aislada** (sin red, sin base de datos) para verificar que cada pieza hace lo que debe. En este proyecto usan Vitest y corren para client y server por separado.
+Ejecutan funciones o módulos **de forma aislada** (sin red, sin base de datos) para verificar que cada pieza hace lo que
+debe. En este proyecto usan Vitest y corren para client y server por separado.
 
-**Analogía**: probar cada ingrediente de la receta por separado antes de cocinar. La sal sabe bien, el arroz está en su punto — pero eso no garantiza que el plato final funcione.
+**Analogía**: probar cada ingrediente de la receta por separado antes de cocinar. La sal sabe bien, el arroz está en su
+punto — pero eso no garantiza que el plato final funcione.
 
 #### Tests de Integración — verificar piezas juntas
 
-Ejecutan flujos completos **con servicios reales** (PostgreSQL en un contenedor temporal). Verifican que los módulos hablan bien entre sí y con la base de datos.
+Ejecutan flujos completos **con servicios reales** (PostgreSQL en un contenedor temporal). Verifican que los módulos
+hablan bien entre sí y con la base de datos.
 
-**Analogía**: cocinar el plato completo y probarlo. Ya no basta que cada ingrediente esté bien — ahora verificamos la receta entera.
+**Analogía**: cocinar el plato completo y probarlo. Ya no basta que cada ingrediente esté bien — ahora verificamos la
+receta entera.
 
 #### Build — producir el artefacto
 
-Compila el código fuente a un artefacto listo para producción (bundle de Vite para el client, código transpilado para el server). Un build roto significa que el código "se ve bien" pero no se puede entregar.
+Compila el código fuente a un artefacto listo para producción (bundle de Vite para el client, código transpilado para el
+server). Un build roto significa que el código "se ve bien" pero no se puede entregar.
 
 #### Security Scan — la red de seguridad
 
-Escanea dependencias vulnerables (SCA), código con patrones inseguros (SAST), secretos filtrados y genera un SBOM (inventario de componentes). En este proyecto: Trivy, CodeQL, Gitleaks. Lo verás a fondo en el nivel Avanzado.
+Escanea dependencias vulnerables (SCA), código con patrones inseguros (SAST), secretos filtrados y genera un SBOM
+(inventario de componentes). En este proyecto: Trivy, CodeQL, Gitleaks. Lo verás a fondo en el nivel Avanzado.
 
 #### Build Image / Push Registry / Deploy — la parte CD
 
-Construye la imagen Docker, la sube a un registro (ECR) y despliega a staging/producción. La guía 04 profundiza en Docker; el nivel Avanzado en AWS.
+Construye la imagen Docker, la sube a un registro (ECR) y despliega a staging/producción. La guía 04 profundiza en
+Docker; el nivel Avanzado en AWS.
 
 ---
 
@@ -235,7 +265,8 @@ flowchart LR
 | **Staging / Preview**  | 100x           | `preview.yml`: entorno efímero por PR, smoke tests contra Floci             |
 | **Producción**         | 1000x+         | Incidentes reales, rollback, MTTR, reputación                               |
 
-> 📖 **Profundización**: [`../../CONTEXT-CICD.md`](../../CONTEXT-CICD.md#5-stage-1--source--código-pre-commit-local) — Stage 1 completo con hooks pre-commit.
+> 📖 **Profundización**: [`../../CONTEXT-CICD.md`](../../CONTEXT-CICD.md#5-stage-1--source--código-pre-commit-local) —
+> Stage 1 completo con hooks pre-commit.
 
 ---
 
@@ -255,9 +286,12 @@ flowchart LR
 
 **Un ejemplo concreto** para que lo sientas:
 
-1. **En el editor** (1x): escribes mal el nombre de una variable → el autocompletado/lint lo marca al instante → corriges en 5 segundos.
-2. **En CI** (10x): tu código pasa lint pero falla un test → el pipeline te avisa en 5 minutos → corriges, pusheas de nuevo, esperas otros 5 minutos.
-3. **En producción** (1000x): un bug de seguridad que nadie detectó → datos expuestos → incidente → on-call a las 3 AM → comunicado a clientes → horas de post-mortem.
+1. **En el editor** (1x): escribes mal el nombre de una variable → el autocompletado/lint lo marca al instante →
+   corriges en 5 segundos.
+2. **En CI** (10x): tu código pasa lint pero falla un test → el pipeline te avisa en 5 minutos → corriges, pusheas de
+   nuevo, esperas otros 5 minutos.
+3. **En producción** (1000x): un bug de seguridad que nadie detectó → datos expuestos → incidente → on-call a las 3 AM →
+   comunicado a clientes → horas de post-mortem.
 
 **¿Qué hace el proyecto para "shiftear a la izquierda"?**
 
@@ -267,13 +301,15 @@ flowchart LR
 - **CI en cada PR**: tests, build, security scan — antes de que el código toque `main`
 - **Preview environments**: cada PR levanta un entorno efímero para que pruebes tu feature en un stack completo
 
-> 💡 **Takeaway**: Cada validación que se mueve "a la izquierda" (más temprano) evita pagar el precio multiplicado de detectarla tarde.
+> 💡 **Takeaway**: Cada validación que se mueve "a la izquierda" (más temprano) evita pagar el precio multiplicado de
+> detectarla tarde.
 
 ---
 
 ### 1.9 Métricas DORA: Los 4 indicadores clave de DevOps
 
-Las **DORA metrics** (DevOps Research and Assessment) son el estándar de la industria para medir rendimiento de entrega de software:
+Las **DORA metrics** (DevOps Research and Assessment) son el estándar de la industria para medir rendimiento de entrega
+de software:
 
 | Métrica                          | Qué mide                                    | Buena (Elite) | Mala       | En este proyecto                             |
 | -------------------------------- | ------------------------------------------- | ------------- | ---------- | -------------------------------------------- |
@@ -290,9 +326,12 @@ Las **DORA metrics** (DevOps Research and Assessment) son el estándar de la ind
 
 **Qué mide**: cada cuánto despliegas cambios a producción. Se mide por período (diaria, semanal, mensual).
 
-**Por qué importa**: despliegues frecuentes y pequeños son menos riesgosos que despliegues raros y enormes. Si despliegas 1 vez al mes, cada despliegue es un evento de alto riesgo con cambios acumulados de 30 días. Si despliegas 10 veces al día, cada despliegue trae pocos cambios y es fácil de revertir si algo falla.
+**Por qué importa**: despliegues frecuentes y pequeños son menos riesgosos que despliegues raros y enormes. Si
+despliegas 1 vez al mes, cada despliegue es un evento de alto riesgo con cambios acumulados de 30 días. Si despliegas 10
+veces al día, cada despliegue trae pocos cambios y es fácil de revertir si algo falla.
 
-**El mito**: "desplegar más = más incidentes". La evidencia de DORA dice lo contrario: los equipos que despliegan más tienen **menor** Change Failure Rate, porque sus cambios son más pequeños y sus procesos están más automatizados.
+**El mito**: "desplegar más = más incidentes". La evidencia de DORA dice lo contrario: los equipos que despliegan más
+tienen **menor** Change Failure Rate, porque sus cambios son más pequeños y sus procesos están más automatizados.
 
 **Cómo medirla en la práctica**:
 
@@ -302,7 +341,7 @@ Las **DORA metrics** (DevOps Research and Assessment) son el estándar de la ind
 
 **Ejemplo de evolución**:
 
-```
+```text
 Mes 1: 2 deployments/mes  (baseline)
 Mes 2: 1 deployment/semana  (mejora: automatizar staging)
 Mes 3: 3 deployments/semana (mejora: feature flags + auto-deploy staging)
@@ -313,9 +352,11 @@ Mes 6: 1 deployment/día    (elite: CI/CD maduro + cultura de cambios pequeños)
 
 **Qué mide**: el tiempo desde que un desarrollador hace commit hasta que el cambio está en producción.
 
-**Cómo se reduce**: automatización (CI/CD), despliegues frecuentes, feature flags (desplegar el código apagado y activarlo cuando se quiera).
+**Cómo se reduce**: automatización (CI/CD), despliegues frecuentes, feature flags (desplegar el código apagado y
+activarlo cuando se quiera).
 
-**En este proyecto**: el CI completo tarda < 15 minutos y el CD ~10 minutos, así que un cambio en `main` puede estar en producción en menos de una hora — asumiendo aprobación manual.
+**En este proyecto**: el CI completo tarda < 15 minutos y el CD ~10 minutos, así que un cambio en `main` puede estar en
+producción en menos de una hora — asumiendo aprobación manual.
 
 **Desglose típico del lead time en este proyecto**:
 
@@ -338,9 +379,11 @@ Mes 6: 1 deployment/día    (elite: CI/CD maduro + cultura de cambios pequeños)
 
 **Qué mide**: cuánto tarda el equipo en volver a un estado operativo normal tras un incidente.
 
-**Por qué importa**: los fallos son inevitables. Lo que separa a los equipos elite no es "no fallan nunca" — es que **se recuperan rápido**. Herramientas: rollback automático, despliegues reversibles, monitoring, runbooks.
+**Por qué importa**: los fallos son inevitables. Lo que separa a los equipos elite no es "no fallan nunca" — es que **se
+recuperan rápido**. Herramientas: rollback automático, despliegues reversibles, monitoring, runbooks.
 
-**En este proyecto**: `deploy.yml` usa `deploymentCircuitBreaker={enable=true,rollback=true}` — si el despliegue falla el health check, ECS revierte automáticamente a la revisión anterior.
+**En este proyecto**: `deploy.yml` usa `deploymentCircuitBreaker={enable=true,rollback=true}` — si el despliegue falla
+el health check, ECS revierte automáticamente a la revisión anterior.
 
 **MTTR real en este pipeline**:
 
@@ -362,9 +405,11 @@ Mes 6: 1 deployment/día    (elite: CI/CD maduro + cultura de cambios pequeños)
 
 **Qué mide**: porcentaje de despliegues que causan un incidente en producción (rollback, degradación, fix urgente).
 
-**Por qué importa**: una tasa baja indica que el pipeline de calidad (tests, review, staging) está haciendo su trabajo. DORA considera "elite" una tasa de 0-15%.
+**Por qué importa**: una tasa baja indica que el pipeline de calidad (tests, review, staging) está haciendo su trabajo.
+DORA considera "elite" una tasa de 0-15%.
 
-**En este proyecto**: los quality gates multi-capa (lint → unit → integration → e2e → smoke post-deploy) reducen la probabilidad de que un cambio defectuoso llegue a producción.
+**En este proyecto**: los quality gates multi-capa (lint → unit → integration → e2e → smoke post-deploy) reducen la
+probabilidad de que un cambio defectuoso llegue a producción.
 
 **Quality gates que protegen el CFR en este repo**:
 
@@ -384,7 +429,8 @@ Mes 6: 1 deployment/día    (elite: CI/CD maduro + cultura de cambios pequeños)
 - Si haces 20 deployments/mes y 2 causan rollback → CFR = 10% ✅ Elite
 - Si haces 5 deployments/mes y 2 causan rollback → CFR = 40% ❌ Necesita mejora
 
-> 🎯 **Objetivo del nivel Fundamentos**: Entender qué son. **Profundización en nivel Profesional (guía 22)**: cómo medirlas, dashboards, alertas, y mejora continua.
+> 🎯 **Objetivo del nivel Fundamentos**: Entender qué son. **Profundización en nivel Profesional (guía 22)**: cómo
+> medirlas, dashboards, alertas, y mejora continua.
 
 ---
 
@@ -400,7 +446,8 @@ Mes 6: 1 deployment/día    (elite: CI/CD maduro + cultura de cambios pequeños)
 | **Secrets**        | Vault, AWS Secrets Manager, 1Password, GitHub Secrets | **GitHub Secrets + Environments** + OIDC                      |
 | **Observabilidad** | Datadog, Grafana, Honeycomb, New Relic                | Básico (CloudWatch logs, health checks)                       |
 
-> 💡 **Por qué GitHub Actions**: Integrado en GitHub, gratis para repos públicos, 4000 min/mes privados, marketplace enorme de actions, composite actions + reusable workflows para DRY.
+> 💡 **Por qué GitHub Actions**: Integrado en GitHub, gratis para repos públicos, 4000 min/mes privados, marketplace
+> enorme de actions, composite actions + reusable workflows para DRY.
 
 ---
 
@@ -423,9 +470,11 @@ Para situar dónde está tu equipo/proyecto, usa este modelo simplificado basado
 - ¿Mides lead time y deployment frequency? → Nivel 4+
 - ¿Usas feature flags + progressive delivery? → Nivel 5
 
-**Este proyecto hoy**: **Nivel 3-4** (CI completo, CD staging auto, prod con approval, preview envs, circuit breaker, DORA entendido pero no dashboard automatizado).
+**Este proyecto hoy**: **Nivel 3-4** (CI completo, CD staging auto, prod con approval, preview envs, circuit breaker,
+DORA entendido pero no dashboard automatizado).
 
-> 🎯 **Meta del aprendizaje**: Entender en qué nivel estás y qué necesitas para subir. Cada guía de este nivel Fundamentos te da una pieza del rompecabezas.
+> 🎯 **Meta del aprendizaje**: Entender en qué nivel estás y qué necesitas para subir. Cada guía de este nivel
+> Fundamentos te da una pieza del rompecabezas.
 
 ## 2. Implementación en el proyecto: El pipeline real
 
@@ -443,11 +492,19 @@ Para situar dónde está tu equipo/proyecto, usa este modelo simplificado basado
 | **Release**            | `release.yml`            | Release         | Changesets: version bump + npm publish + tags                                                                                                                                  | `push` a `main`                                                              |
 | ~~**CI Enterprise**~~  | —                        | —               | **Retirado** (2026): `ci-enterprise.yml` ya no existe en el repo ni en el registro de workflows                                                                                | —                                                                            |
 
-> 🗑️ **`ci-enterprise.yml` está retirado.** Existió como "CI Extended" heredado de otro layout (paths `frontend/`/`backend/` que nunca existieron aquí) y se eliminó del repo; tampoco aparece en el registro de GitHub Actions (snapshot verificado en `docs/CONTEXT-CICD.md` §5.9). Lo que sigue en las guías 09 y en el módulo 23 es **anti-ejemplo didáctico** (cache miss garantizado, version drift, path filtering muerto), no un workflow vivo. Para el inventario real usa §3.4/§5.9 de `CONTEXT-CICD.md`.
-
-> ⚠️ **Nota (2026-08-28):** `quality.yml` fue **eliminado** en la consolidación — sus jobs de calidad ahora son `if: false` inline en `ci.yml`. Por eso el inventario pasó de 9 a 8 workflows. Versiones viejas de esta tabla (y del curso) mencionan 9; el estado verificado está en `CONTEXT-CICD.md` §3.3.
-
-> 📋 **Inventario técnico detallado**: [`workflows-mantenimiento-guia.md#4-inventario-de-workflows-y-composite-actions`](workflows-mantenimiento-guia.md#4-inventario-de-workflows-y-composite-actions) — tabla completa con jobs, triggers, permissions, y composite actions.
+> 🗑️ **`ci-enterprise.yml` está retirado.** Existió como "CI Extended" heredado de otro layout (paths
+> `frontend/`/`backend/` que nunca existieron aquí) y se eliminó del repo; tampoco aparece en el registro de GitHub
+> Actions (snapshot verificado en `docs/CONTEXT-CICD.md` §5.9). Lo que sigue en las guías 09 y en el módulo 23 es
+> **anti-ejemplo didáctico** (cache miss garantizado, version drift, path filtering muerto), no un workflow vivo. Para
+> el inventario real usa §3.4/§5.9 de `CONTEXT-CICD.md`.
+>
+> ⚠️ **Nota (2026-08-28):** `quality.yml` fue **eliminado** en la consolidación — sus jobs de calidad ahora son
+> `if: false` inline en `ci.yml`. Por eso el inventario pasó de 9 a 8 workflows. Versiones viejas de esta tabla (y del
+> curso) mencionan 9; el estado verificado está en `CONTEXT-CICD.md` §3.3.
+>
+> 📋 **Inventario técnico detallado**:
+> [`workflows-mantenimiento-guia.md#4-inventario-de-workflows-y-composite-actions`](workflows-mantenimiento-guia.md#4-inventario-de-workflows-y-composite-actions)
+> — tabla completa con jobs, triggers, permissions, y composite actions.
 
 ---
 
@@ -455,11 +512,15 @@ Para situar dónde está tu equipo/proyecto, usa este modelo simplificado basado
 
 Cada fila es un **workflow** — un archivo `.yml` en `.github/workflows/`. Algunas claves para entenderlos:
 
-- **Trigger principal**: el evento que lo dispara. `pull_request` = corre en cada PR; `push` = corre al pushear a una rama; `schedule` = corre por tiempo (cron); `workflow_dispatch` = solo manual; `workflow_call` = lo invoca otro workflow.
+- **Trigger principal**: el evento que lo dispara. `pull_request` = corre en cada PR; `push` = corre al pushear a una
+  rama; `schedule` = corre por tiempo (cron); `workflow_dispatch` = solo manual; `workflow_call` = lo invoca otro
+  workflow.
 - **CI vs CD**: los de tipo CI validan (no cambian el entorno); los de tipo CD despliegan (cambian el entorno real).
-- **Reusable**: el patrón de reusable workflow sigue vigente (ver `security.yml` con trigger `workflow_call`); `quality.yml` fue eliminado en la consolidación 2026-08-28.
+- **Reusable**: el patrón de reusable workflow sigue vigente (ver `security.yml` con trigger `workflow_call`);
+  `quality.yml` fue eliminado en la consolidación 2026-08-28.
 
-> 💡 **No memorices la tabla**: úsala como referencia. Cuando necesites saber qué hace un workflow, la consultas. La guía 02 te enseña a leer cualquier workflow por ti mismo.
+> 💡 **No memorices la tabla**: úsala como referencia. Cuando necesites saber qué hace un workflow, la consultas. La
+> guía 02 te enseña a leer cualquier workflow por ti mismo.
 
 ---
 
@@ -530,7 +591,8 @@ El pipeline actual **implementa** el plan de 8 semanas de [`../../CONTEXT-CICD.m
 
 ### 2.5 Ejercicio guiado: sigue un Pull Request por el pipeline
 
-Vamos a recorrer el pipeline con un caso concreto. Imagina que un desarrollador del equipo hace un cambio en `apps/client/` y abre un PR a `main`. Esto es lo que ocurre:
+Vamos a recorrer el pipeline con un caso concreto. Imagina que un desarrollador del equipo hace un cambio en
+`apps/client/` y abre un PR a `main`. Esto es lo que ocurre:
 
 ```mermaid
 sequenceDiagram
@@ -606,7 +668,8 @@ sequenceDiagram
 
 **Reflexiona**: ¿Cuántos bugs "baratos" de editor equivalen a 1 bug en producción?
 
-**Respuesta**: ~10,000 bugs de editor = 1 bug en producción (1000x factor). Por eso invertir en tooling local (lint, typecheck, pre-commit) tiene ROI masivo.
+**Respuesta**: ~10,000 bugs de editor = 1 bug en producción (1000x factor). Por eso invertir en tooling local (lint,
+typecheck, pre-commit) tiene ROI masivo.
 
 ### Ejercicio 3: Explora los workflows reales
 
@@ -618,7 +681,8 @@ sequenceDiagram
 4. Busca `needs: changes` en los jobs downstream
 5. Anota: ¿qué jobs se saltarían si solo tocas `apps/client/`?
 
-**Respuesta esperada**: `test-unit-server`, `test-integration`, `test-smoke`, `e2e` se saltarían (solo `frontend == 'true'` → `quality` client, `test-unit-client`, `build` corren).
+**Respuesta esperada**: `test-unit-server`, `test-integration`, `test-smoke`, `e2e` se saltarían (solo
+`frontend == 'true'` → `quality` client, `test-unit-client`, `build` corren).
 
 ### Ejercicio 4: DORA self-assessment
 
@@ -639,7 +703,7 @@ Compara con la tabla DORA "Buena (Elite)". ¿Dónde están las brechas?
 
 Dado este diff de PR:
 
-```
+```text
 M apps/client/src/components/Button.tsx
 M apps/client/src/utils/format.ts
 M apps/server/src/modules/users/service.js
@@ -651,7 +715,8 @@ M apps/server/src/modules/users/service.js
 
 ¿Qué jobs corren y cuáles se saltan?
 
-**Respuesta**: Corren: `quality` (client+server), `test-unit-client`, `test-unit-server`, `test-integration`, `test-smoke`, `build`. Se saltan: `e2e`.
+**Respuesta**: Corren: `quality` (client+server), `test-unit-client`, `test-unit-server`, `test-integration`,
+`test-smoke`, `build`. Se saltan: `e2e`.
 
 ### Ejercicio 6: Shifting left en tu proyecto
 
@@ -683,27 +748,33 @@ Para cada una: ¿qué tool/hook la ejecutaría antes? ¿Cuánto tiempo ahorrarí
 
 ### ¿CI/CD es solo para equipos grandes?
 
-**No.** Un desarrollador solo también se beneficia: commits pequeños, tests automáticos, deploy sin pasos manuales. Las herramientas escalan hacia abajo (GitHub Actions gratis para 1 persona).
+**No.** Un desarrollador solo también se beneficia: commits pequeños, tests automáticos, deploy sin pasos manuales. Las
+herramientas escalan hacia abajo (GitHub Actions gratis para 1 persona).
 
 ### ¿Necesito Kubernetes para hacer CD?
 
-**No.** Este proyecto usa **AWS ECS Fargate** (serverless containers). También puedes usar: Vercel, Netlify, Railway, Fly.io, Docker Compose en VPS, GitHub Pages. CD = "entregar automáticamente", no "usar Kubernetes".
+**No.** Este proyecto usa **AWS ECS Fargate** (serverless containers). También puedes usar: Vercel, Netlify, Railway,
+Fly.io, Docker Compose en VPS, GitHub Pages. CD = "entregar automáticamente", no "usar Kubernetes".
 
 ### ¿Qué pasa si mi pipeline falla a menudo?
 
-**Señal de alarma**. Un pipeline que falla >20% de las veces por causas ajenas al código (flaky tests, timeouts, red) entrena al equipo a ignorar las alertas. **Arregla la flakiness primero** — es deuda técnica del pipeline.
+**Señal de alarma**. Un pipeline que falla >20% de las veces por causas ajenas al código (flaky tests, timeouts, red)
+entrena al equipo a ignorar las alertas. **Arregla la flakiness primero** — es deuda técnica del pipeline.
 
 ### ¿Puedo tener CI sin CD?
 
-**Sí.** Muchos equipos empiezan con CI (tests, lint, build automáticos) y añaden CD después. El valor de CI es inmediato; CD requiere infraestructura (entornos, secrets, approvals).
+**Sí.** Muchos equipos empiezan con CI (tests, lint, build automáticos) y añaden CD después. El valor de CI es
+inmediato; CD requiere infraestructura (entornos, secrets, approvals).
 
 ### ¿Shifting left significa "más trabajo para devs"?
 
-**Significa trabajo DIFERENTE**. En lugar de arreglar bugs en producción a las 3 AM (estresante, reactivo), los detectas en tu editor o en CI (controlado, proactivo). El esfuerzo total **baja** drásticamente.
+**Significa trabajo DIFERENTE**. En lugar de arreglar bugs en producción a las 3 AM (estresante, reactivo), los detectas
+en tu editor o en CI (controlado, proactivo). El esfuerzo total **baja** drásticamente.
 
 ### ¿Las métricas DORA son para managers o para devs?
 
-**Para todo el equipo**. Los devs las usan para argumentar mejoras ("nuestro lead time es 3 días, queremos <1 día → necesitamos feature flags"). Los managers las usan para tracking. Ambos ganan visibilidad.
+**Para todo el equipo**. Los devs las usan para argumentar mejoras ("nuestro lead time es 3 días, queremos <1 día →
+necesitamos feature flags"). Los managers las usan para tracking. Ambos ganan visibilidad.
 
 ### ¿Por qué el proyecto usa 8 workflows separados en lugar de 1 monolítico?
 
@@ -718,25 +789,35 @@ Para cada una: ¿qué tool/hook la ejecutaría antes? ¿Cuánto tiempo ahorrarí
 - `security-digest.yml` = reporting — digests automáticos
 - ~~`ci-enterprise.yml` = pipeline extendido — manual/on-demand~~ (**retirado**: el archivo ya no existe)
 
-**Beneficios**: aislamiento de fallos, reutilización (DRY), permisos mínimos por workflow, concurrencia independiente, debugging más fácil.
+**Beneficios**: aislamiento de fallos, reutilización (DRY), permisos mínimos por workflow, concurrencia independiente,
+debugging más fácil.
 
 ### ¿Qué es un "reusable workflow"?
 
-Un **reusable workflow** se invoca via `uses: ./.github/workflows/<name>.yml` desde otro workflow (`workflow_call` trigger). En este proyecto el ejemplo canónico era `quality.yml` (eliminado 2026-08-28); el patrón sigue vigente en `security.yml` (trigger `workflow_call`). Evita duplicar configuración entre múltiples workflows.
+Un **reusable workflow** se invoca via `uses: ./.github/workflows/<name>.yml` desde otro workflow (`workflow_call`
+trigger). En este proyecto el ejemplo canónico era `quality.yml` (eliminado 2026-08-28); el patrón sigue vigente en
+`security.yml` (trigger `workflow_call`). Evita duplicar configuración entre múltiples workflows.
 
 ### ¿Cuál es la diferencia entre `pull_request` y `push` triggers en `ci.yml` vs `deploy.yml`?
 
-- `ci.yml`: **solo `pull_request`** → valida ANTES del merge. No corre en `push` a main para evitar doble ejecución (el merge ya pasó CI en el PR).
-- `deploy.yml`: **`push` a main + `workflow_dispatch`** → CD corre DESPUÉS del merge (o manual). El deploy a producción requiere que el código ya esté en `main`.
+- `ci.yml`: **solo `pull_request`** → valida ANTES del merge. No corre en `push` a main para evitar doble ejecución (el
+  merge ya pasó CI en el PR).
+- `deploy.yml`: **`push` a main + `workflow_dispatch`** → CD corre DESPUÉS del merge (o manual). El deploy a producción
+  requiere que el código ya esté en `main`.
 
 ### ¿Por qué `concurrency` con `cancel-in-progress: true` en PRs pero `false` en CD?
 
-- **PRs (CI)**: un nuevo push al mismo PR invalida el run anterior → ahorra minutos, el feedback relevante es el último commit.
-- **CD (deploy)**: no cancelar deploys en curso. Un deploy a staging/prod en progreso no debe ser interrumpido por un nuevo push — podría dejar el entorno en estado inconsistente. `cancel-in-progress: false` protege la integridad del despliegue.
+- **PRs (CI)**: un nuevo push al mismo PR invalida el run anterior → ahorra minutos, el feedback relevante es el último
+  commit.
+- **CD (deploy)**: no cancelar deploys en curso. Un deploy a staging/prod en progreso no debe ser interrumpido por un
+  nuevo push — podría dejar el entorno en estado inconsistente. `cancel-in-progress: false` protege la integridad del
+  despliegue.
 
 ### ¿Qué pasa si `vars.AWS_ROLE_ARN` no está configurado?
 
-El workflow `deploy.yml` tiene **jobs "skipped" paralelos** (`ecr-push-skipped`, `deploy-staging-skipped`, `deploy-production-skipped`) que corren con `if: ${{ vars.AWS_ROLE_ARN == '' }}` y reportan un notice visible en la UI de Actions explicando qué falta. Esto evita "silent failures" y da feedback accionable.
+El workflow `deploy.yml` tiene **jobs "skipped" paralelos** (`ecr-push-skipped`, `deploy-staging-skipped`,
+`deploy-production-skipped`) que corren con `if: ${{ vars.AWS_ROLE_ARN == '' }}` y reportan un notice visible en la UI
+de Actions explicando qué falta. Esto evita "silent failures" y da feedback accionable.
 
 ---
 
@@ -814,9 +895,13 @@ Si tienes dudas en algún punto, relee la sección correspondiente. La guía 01 
 
 ## 9. Siguiente guía
 
-▶️ **[`01-git-y-yaml.md`](01-git-y-yaml.md)** — Flujo de ramas Git profesional, Pull Requests, **Conventional Commits** (el proyecto usa Husky + commitlint), y **YAML desde cero** (escalares, listas, mapas, multilínea, anclas) — todo conectado a la configuración real del repo.
+▶️ **[`01-git-y-yaml.md`](01-git-y-yaml.md)** — Flujo de ramas Git profesional, Pull Requests, **Conventional Commits**
+(el proyecto usa Husky + commitlint), y **YAML desde cero** (escalares, listas, mapas, multilínea, anclas) — todo
+conectado a la configuración real del repo.
 
-> 💡 **Por qué este orden**: Antes de leer workflows (YAML), necesitas entender Git (ramas, PRs, commits) y YAML (la sintaxis). La guía 00 te dio el "qué" y "por qué" de CI/CD; la 01 te da las herramientas base (Git + YAML) para la guía 02 (Actions).
+> 💡 **Por qué este orden**: Antes de leer workflows (YAML), necesitas entender Git (ramas, PRs, commits) y YAML (la
+> sintaxis). La guía 00 te dio el "qué" y "por qué" de CI/CD; la 01 te da las herramientas base (Git + YAML) para la
+> guía 02 (Actions).
 
 ---
 

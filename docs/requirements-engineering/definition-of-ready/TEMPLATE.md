@@ -4,11 +4,16 @@
 > **Artefacto:** Definition of Ready (DoR)
 > **Nivel de adopción:** Core (Nivel 1 — Mínimo viable)
 >
-> **¿Qué es?** Criterios que debe cumplir una historia (PBI) antes de entrar al Sprint Backlog. Es el gate de entrada al sprint, complementario al DoD (gate de salida). Es un **acuerdo**, no un stage gate rígido: no exige 100% de definición, sino "suficientemente preparado para planificar".
+> **¿Qué es?** Criterios que debe cumplir una historia (PBI) antes de entrar al Sprint Backlog. Es el gate de entrada al
+> sprint, complementario al DoD (gate de salida). Es un **acuerdo**, no un stage gate rígido: no exige 100% de
+> definición, sino "suficientemente preparado para planificar".
 >
-> **No confundir con:** DoD (Definition of Done — calidad del incremento, gate de salida), Acceptance Criteria (criterios de aceptación de la historia, no del equipo), Sprint Planning (ceremonia donde se verifica el DoR).
+> **No confundir con:** DoD (Definition of Done — calidad del incremento, gate de salida), Acceptance Criteria
+> (criterios de aceptación de la historia, no del equipo), Sprint Planning (ceremonia donde se verifica el DoR).
 >
-> **Fuentes:** Scrum.org (Walking Through DoR) [1], Atlassian (DoR) [2], PMI Disciplined Agile (DoR) [3], van Riesen et al. (ceur-ws.org) [4], Scrum.org (What is DoD) [5], Scrum Alliance (DoD) [6], Atlassian (DoD) [7], Mountain Goat Software (DoD) [8], Tech.gov.sg (DoD) [9], Agile Alliance (INVEST) [10], Bill Wake (XP123) [11].
+> **Fuentes:** Scrum.org (Walking Through DoR) [1], Atlassian (DoR) [2], PMI Disciplined Agile (DoR) [3], van Riesen et
+> al. (ceur-ws.org) [4], Scrum.org (What is DoD) [5], Scrum Alliance (DoD) [6], Atlassian (DoD) [7], Mountain Goat
+> Software (DoD) [8], Tech.gov.sg (DoD) [9], Agile Alliance (INVEST) [10], Bill Wake (XP123) [11].
 >
 > ---
 >
@@ -18,7 +23,8 @@
 > 2. Adapta el checklist al nivel de adopción (Nivel 1: solo INVEST + AC en Gherkin + estimación; Nivel 2/3: checklist completo).
 > 3. Acuerda el DoR con el equipo en una retrospectiva o sprint planning.
 > 4. Revisa y adapta en cada retrospectiva — retira criterios que no aportan.
-> 5. Persiste en `/docs/` o en el wiki del equipo. Referéncialo desde el change OpenSpec (`proposal.md` → "Stakeholders / validación").
+> 5. Persiste en `/docs/` o en el wiki del equipo. Referéncialo desde el change OpenSpec (`proposal.md` → "Stakeholders
+>    / validación").
 >
 > ---
 
@@ -37,7 +43,8 @@
 
 ## Propósito
 
-Establecer cuándo un Product Backlog Item (historia) está **suficientemente preparado** para entrar al Sprint Backlog, reduciendo riesgo en Sprint Planning. No es un stage gate rígido: no exige 100% de definición.
+Establecer cuándo un Product Backlog Item (historia) está **suficientemente preparado** para entrar al Sprint Backlog,
+reduciendo riesgo en Sprint Planning. No es un stage gate rígido: no exige 100% de definición.
 
 ---
 
@@ -114,17 +121,17 @@ Para un cambio de bajo riesgo, lo mínimo es:
 
 ## Referencias
 
-- [1] Scrum.org — Walking Through Definition of Ready: https://www.scrum.org/resources/blog/walking-through-definition-ready
-- [2] Atlassian — Definition of Ready: https://www.atlassian.com/agile/project-management/definition-of-ready
-- [3] PMI — Disciplined Agile: Definition of Ready: https://www.pmi.org/disciplined-agile/team-lead/practice-definition-of-ready
-- [4] van Riesen et al. — Definition of Ready (ceur-ws.org): https://ceur-ws.org/Vol-3672/AgileRE-paper1.pdf
-- [5] Scrum.org — What is Definition of Done: https://www.scrum.org/resources/what-definition-done
-- [6] Scrum Alliance — Definition of Done: https://resources.scrumalliance.org/Article/definition-dod
-- [7] Atlassian — Definition of Done: https://www.atlassian.com/agile/project-management/definition-of-done
-- [8] Mountain Goat Software — Definition of Done: https://www.mountaingoatsoftware.com/agile/scrum/artifacts/definition-of-done
-- [9] Tech.gov.sg — Definition of Done: https://docs.developer.tech.gov.sg/docs/software-delivery-playbook/practices/definition-of-done
-- [10] Agile Alliance — INVEST: https://agilealliance.org/glossary/invest
-- [11] Bill Wake (XP123) — INVEST in Good Stories and Smart Tasks: https://xp123.com/invest-in-good-stories-and-smart-tasks
+- [1] Scrum.org — Walking Through Definition of Ready: <https://www.scrum.org/resources/blog/walking-through-definition-ready>
+- [2] Atlassian — Definition of Ready: <https://www.atlassian.com/agile/project-management/definition-of-ready>
+- [3] PMI — Disciplined Agile: Definition of Ready: <https://www.pmi.org/disciplined-agile/team-lead/practice-definition-of-ready>
+- [4] van Riesen et al. — Definition of Ready (ceur-ws.org): <https://ceur-ws.org/Vol-3672/AgileRE-paper1.pdf>
+- [5] Scrum.org — What is Definition of Done: <https://www.scrum.org/resources/what-definition-done>
+- [6] Scrum Alliance — Definition of Done: <https://resources.scrumalliance.org/Article/definition-dod>
+- [7] Atlassian — Definition of Done: <https://www.atlassian.com/agile/project-management/definition-of-done>
+- [8] Mountain Goat Software — Definition of Done: <https://www.mountaingoatsoftware.com/agile/scrum/artifacts/definition-of-done>
+- [9] Tech.gov.sg — Definition of Done: <https://docs.developer.tech.gov.sg/docs/software-delivery-playbook/practices/definition-of-done>
+- [10] Agile Alliance — INVEST: <https://agilealliance.org/glossary/invest>
+- [11] Bill Wake (XP123) — INVEST in Good Stories and Smart Tasks: <https://xp123.com/invest-in-good-stories-and-smart-tasks>
 
 ---
 

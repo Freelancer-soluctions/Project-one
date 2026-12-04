@@ -1,7 +1,8 @@
 # 🧭 Guía 11 — Conceptos de CD y AWS desde cero
 
 > **Nivel Avanzado · Guía 11 de 7**
-> En esta guía damos el salto del CI (integración continua) al CD (despliegue continuo) y aterrizamos los conceptos fundamentales de AWS que necesitarás para las guías 12 a 17.
+> En esta guía damos el salto del CI (integración continua) al CD (despliegue continuo) y aterrizamos los conceptos
+> fundamentales de AWS que necesitarás para las guías 12 a 17.
 
 ## 🎯 Objetivos de aprendizaje
 
@@ -10,7 +11,8 @@ Al terminar esta guía serás capaz de:
 1. **Explicar la diferencia entre CI y CD** con tus propias palabras y con una analogía cotidiana.
 2. **Describir las estrategias de despliegue blue-green y canary**: cómo funcionan, cuándo usarlas y qué riesgos mitigan.
 3. **Definir los conceptos AWS fundamentales**: cuenta, región, ARN, consola, servicios regionales vs globales.
-4. **Enumerar el inventario de servicios AWS del proyecto** y el rol de cada uno (ECS, ECR, RDS, IAM, ALB, VPC, Secrets Manager).
+4. **Enumerar el inventario de servicios AWS del proyecto** y el rol de cada uno (ECS, ECR, RDS, IAM, ALB, VPC, Secrets
+   Manager).
 5. **Leer el diagrama de arquitectura simplificado** del despliegue del proyecto.
 
 ## 📋 Prerequisitos
@@ -23,13 +25,17 @@ Al terminar esta guía serás capaz de:
 
 ### 1.1 Recordatorio: qué es CI
 
-En el nivel Fundamentos aprendiste que la **Integración Continua (CI)** es la práctica de integrar los cambios de todos los desarrolladores en una rama compartida de forma frecuente, verificando cada integración con un pipeline automatizado: build, tests, lint y análisis de calidad.
+En el nivel Fundamentos aprendiste que la **Integración Continua (CI)** es la práctica de integrar los cambios de todos
+los desarrolladores en una rama compartida de forma frecuente, verificando cada integración con un pipeline
+automatizado: build, tests, lint y análisis de calidad.
 
-El workflow `ci.yml` del proyecto es un ejemplo perfecto de CI: cada push a una rama dispara un pipeline que compila, testea y valida el código antes de que llegue a `main`.
+El workflow `ci.yml` del proyecto es un ejemplo perfecto de CI: cada push a una rama dispara un pipeline que compila,
+testea y valida el código antes de que llegue a `main`.
 
 ### 1.2 Qué es CD (Continuous Delivery / Continuous Deployment)
 
-La **Entrega Continua (Continuous Delivery, CD)** extiende la CI: además de verificar que el código es correcto, lo deja **siempre listo para desplegarse en producción** de forma automatizada y reproducible.
+La **Entrega Continua (Continuous Delivery, CD)** extiende la CI: además de verificar que el código es correcto, lo deja
+**siempre listo para desplegarse en producción** de forma automatizada y reproducible.
 
 Existe una distinción importante entre dos términos que suelen confundirse:
 
@@ -38,19 +44,25 @@ Existe una distinción importante entre dos términos que suelen confundirse:
 | **Continuous Delivery**   | El pipeline construye y publica artefactos listos para producción | Un humano aprueba el despliegue final |
 | **Continuous Deployment** | El pipeline despliega automáticamente a producción                | Ninguna (o mínima)                    |
 
-El proyecto usa **Continuous Delivery**: el workflow `deploy.yml` despliega a staging automáticamente, pero el despliegue a producción requiere **aprobación manual** vía GitHub Environments (lo verás en la guía 13).
+El proyecto usa **Continuous Delivery**: el workflow `deploy.yml` despliega a staging automáticamente, pero el
+despliegue a producción requiere **aprobación manual** vía GitHub Environments (lo verás en la guía 13).
 
 ### 1.3 Analogía: el restaurante
 
 Para entender CI vs CD, imagina un restaurante:
 
-- **CI** es el **control de calidad de la cocina**: cada vez que un cocinero prepara un plato nuevo, el chef lo prueba antes de que salga a la sala. Si algo está mal, se corrige al momento. Así, la cocina siempre tiene platos que funcionan.
-- **CD** es el **servicio a la mesa**: una vez que el plato está aprobado, el camarero lo lleva al cliente (producción) de forma rápida y repetible. Si el restaurante tiene "Continuous Deployment", el plato llega solo; si tiene "Continuous Delivery", el maître aprueba antes de servirlo.
+- **CI** es el **control de calidad de la cocina**: cada vez que un cocinero prepara un plato nuevo, el chef lo prueba
+  antes de que salga a la sala. Si algo está mal, se corrige al momento. Así, la cocina siempre tiene platos que
+  funcionan.
+- **CD** es el **servicio a la mesa**: una vez que el plato está aprobado, el camarero lo lleva al cliente (producción)
+  de forma rápida y repetible. Si el restaurante tiene "Continuous Deployment", el plato llega solo; si tiene
+  "Continuous Delivery", el maître aprueba antes de servirlo.
 
 En el mundo del software:
 
 - **CI** = cada push se integra y se verifica (build + tests).
-- **CD** = cada push a `main` deja el artefacto listo para desplegar, y el despliegue se ejecuta de forma automatizada (con o sin aprobación humana).
+- **CD** = cada push a `main` deja el artefacto listo para desplegar, y el despliegue se ejecuta de forma automatizada
+  (con o sin aprobación humana).
 
 ### 1.4 Tabla comparativa CI vs CD
 
@@ -74,11 +86,14 @@ En el mundo del software:
 
 ## 2. Estrategias de despliegue
 
-Desplegar no es solo "subir código nuevo". La pregunta clave es: **¿qué pasa si el código nuevo falla en producción?** Las estrategias de despliegue responden a esa pregunta con distintos niveles de riesgo.
+Desplegar no es solo "subir código nuevo". La pregunta clave es: **¿qué pasa si el código nuevo falla en producción?**
+Las estrategias de despliegue responden a esa pregunta con distintos niveles de riesgo.
 
 ### 2.1 Despliegue directo (naive)
 
-La forma más simple: se detiene la versión vieja y se inicia la nueva. Si la nueva falla, los usuarios se quedan sin servicio hasta que alguien revierta manualmente. Es rápida pero **peligrosa** — en la guía 16 verás por qué el proyecto no hace esto.
+La forma más simple: se detiene la versión vieja y se inicia la nueva. Si la nueva falla, los usuarios se quedan sin
+servicio hasta que alguien revierta manualmente. Es rápida pero **peligrosa** — en la guía 16 verás por qué el proyecto
+no hace esto.
 
 ### 2.2 Blue-Green
 
@@ -87,7 +102,8 @@ La estrategia **blue-green** mantiene **dos entornos idénticos**:
 - **Blue**: la versión actual en producción.
 - **Green**: la versión nueva, desplegada y verificada en paralelo.
 
-Cuando Green está lista y validada, se **cambia el tráfico** (por ejemplo, en el balanceador de carga) de Blue a Green. Si algo sale mal, se revierte el switch en segundos.
+Cuando Green está lista y validada, se **cambia el tráfico** (por ejemplo, en el balanceador de carga) de Blue a Green.
+Si algo sale mal, se revierte el switch en segundos.
 
 **Ventajas**:
 
@@ -101,7 +117,8 @@ Cuando Green está lista y validada, se **cambia el tráfico** (por ejemplo, en 
 
 ### 2.3 Canary
 
-La estrategia **canary** (canario, como el pájaro en la mina) expone la versión nueva a un **porcentaje pequeño de usuarios** y lo aumenta progresivamente:
+La estrategia **canary** (canario, como el pájaro en la mina) expone la versión nueva a un **porcentaje pequeño de
+usuarios** y lo aumenta progresivamente:
 
 1. Se despliega la versión nueva junto a la vieja.
 2. Se envía el 5% del tráfico a la nueva.
@@ -136,7 +153,7 @@ flowchart LR
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 Blue-Green:  [Usuarios] → [LB] → 100% → [Blue: v1]   (Green: v2 espera, 0%)
 Canary:      [Usuarios] → [LB] → 95% → [v1]
                               └→ 5%  → [v2]
@@ -147,19 +164,25 @@ Canary:      [Usuarios] → [LB] → 95% → [v1]
 - En **blue-green**, todo el tráfico va a Blue; Green espera en paralelo hasta el switch.
 - En **canary**, el tráfico se reparte por porcentaje entre v1 y v2.
 
-> 💡 **¿Qué usa el proyecto?** El proyecto usa un modelo cercano a **blue-green con rollback automático**: ECS despliega la nueva task definition y, si el health check falla, el **circuit breaker** revierte automáticamente (guía 16). No usa canary por porcentaje porque el ALB del proyecto no está configurado para routing gradual.
+> 💡 **¿Qué usa el proyecto?** El proyecto usa un modelo cercano a **blue-green con rollback automático**: ECS despliega
+> la nueva task definition y, si el health check falla, el **circuit breaker** revierte automáticamente (guía 16). No
+> usa canary por porcentaje porque el ALB del proyecto no está configurado para routing gradual.
 
 ## 3. AWS desde cero
 
-Hasta aquí todo ha sido teoría de despliegue. Ahora aterrizamos en **AWS**, la nube donde vive la infraestructura del proyecto. Si nunca has usado AWS, esta sección es para ti.
+Hasta aquí todo ha sido teoría de despliegue. Ahora aterrizamos en **AWS**, la nube donde vive la infraestructura del
+proyecto. Si nunca has usado AWS, esta sección es para ti.
 
 ### 3.1 Cuenta de AWS
 
-Una **cuenta de AWS** es el contenedor raíz de todos tus recursos. Todo lo que creas (bases de datos, contenedores, usuarios IAM) pertenece a una cuenta. El proyecto tiene su infraestructura en una cuenta AWS gestionada con Terraform (verás el HCL en la guía 15).
+Una **cuenta de AWS** es el contenedor raíz de todos tus recursos. Todo lo que creas (bases de datos, contenedores,
+usuarios IAM) pertenece a una cuenta. El proyecto tiene su infraestructura en una cuenta AWS gestionada con Terraform
+(verás el HCL en la guía 15).
 
 ### 3.2 Región
 
-AWS tiene **centros de datos en todo el mundo** agrupados en **regiones** (por ejemplo, `us-east-1` en Virginia, `eu-west-1` en Irlanda). Cada región es independiente: un recurso creado en `us-east-1` no existe en `eu-west-1`.
+AWS tiene **centros de datos en todo el mundo** agrupados en **regiones** (por ejemplo, `us-east-1` en Virginia,
+`eu-west-1` en Irlanda). Cada región es independiente: un recurso creado en `us-east-1` no existe en `eu-west-1`.
 
 **Regla práctica**: despliega los recursos **cerca de tus usuarios**. El proyecto usa `us-east-1` como región principal.
 
@@ -167,13 +190,13 @@ AWS tiene **centros de datos en todo el mundo** agrupados en **regiones** (por e
 
 Un **ARN** es el "DNI" de un recurso AWS. Tiene un formato estandarizado:
 
-```
+```text
 arn:partition:service:region:account-id:resource
 ```
 
 Ejemplo ilustrativo del proyecto:
 
-```
+```text
 arn:aws:ecs:us-east-1:123456789012:service/project-one-cluster/project-one-service
 ```
 
@@ -190,13 +213,15 @@ Los ARN aparecen por todas partes en IAM, ECS y en los workflows — saber leerl
 
 ### 3.4 Navegación por la consola
 
-La **consola de AWS** (https://console.aws.amazon.com) es la interfaz web para gestionar recursos. Puntos clave:
+La **consola de AWS** (<https://console.aws.amazon.com>) es la interfaz web para gestionar recursos. Puntos clave:
 
 - **Barra de búsqueda superior**: escribe el nombre del servicio (ECS, IAM, RDS...) para ir directo.
-- **Selector de región** (arriba a la derecha): recuerda que los recursos son regionales — si no ves un recurso, probablemente estás en la región equivocada.
+- **Selector de región** (arriba a la derecha): recuerda que los recursos son regionales — si no ves un recurso,
+  probablemente estás en la región equivocada.
 - **CloudShell**: terminal integrada en la consola con la CLI de AWS ya configurada.
 
-> 💡 En este proyecto, la mayor parte del tiempo **no tocarás la consola**: los workflows despliegan solos. La consola es para **inspeccionar** (ver logs, estados de deployment, health checks).
+> 💡 En este proyecto, la mayor parte del tiempo **no tocarás la consola**: los workflows despliegan solos. La consola
+> es para **inspeccionar** (ver logs, estados de deployment, health checks).
 
 ### 3.5 Servicios regionales vs globales
 
@@ -207,9 +232,10 @@ AWS tiene dos tipos de servicios según su alcance:
 | **Regional** | Existen dentro de una región concreta | ECS, ECR, RDS, ALB, VPC, Secrets Manager |
 | **Global**   | Únicos en toda la cuenta              | IAM, Route 53, CloudFront                |
 
-**Consecuencia práctica**: cuando veas un ARN de ECS o RDS, incluirá la región (`us-east-1`). Cuando veas un ARN de IAM, **no** incluirá región:
+**Consecuencia práctica**: cuando veas un ARN de ECS o RDS, incluirá la región (`us-east-1`). Cuando veas un ARN de IAM,
+**no** incluirá región:
 
-```
+```text
 # Regional (ECS)
 arn:aws:ecs:us-east-1:123456789012:service/cluster/service
 
@@ -222,7 +248,8 @@ arn:aws:iam::123456789012:role/github-actions-role
 **IAM (Identity and Access Management)** es el servicio **global** que gestiona identidades y permisos. Dos piezas clave:
 
 - **Policy**: documento JSON que dice _qué se puede hacer sobre qué_.
-- **Role**: identidad a la que se le asignan policies, y que puede ser "asumida" por otros (por ejemplo, por GitHub Actions vía OIDC — guía 15).
+- **Role**: identidad a la que se le asignan policies, y que puede ser "asumida" por otros (por ejemplo, por GitHub
+  Actions vía OIDC — guía 15).
 
 Ejemplo de policy de mínimo privilegio (ECR push):
 
@@ -257,7 +284,8 @@ El proyecto usa un conjunto concreto de servicios AWS. Esta tabla es tu **mapa d
 
 ### 4.1 ECS Fargate — el corazón del despliegue
 
-**ECS (Elastic Container Service)** ejecuta contenedores Docker en AWS. Con **Fargate**, AWS gestiona los servidores por ti: defines la **task definition** (imagen, CPU, memoria, health check) y ECS se encarga del resto.
+**ECS (Elastic Container Service)** ejecuta contenedores Docker en AWS. Con **Fargate**, AWS gestiona los servidores por
+ti: defines la **task definition** (imagen, CPU, memoria, health check) y ECS se encarga del resto.
 
 Conceptos ECS que verás en la guía 16:
 
@@ -278,28 +306,40 @@ El tag por SHA garantiza **reproducibilidad**: cada commit tiene una imagen úni
 
 ### 4.3 RDS — la base de datos
 
-**RDS (Relational Database Service)** gestiona PostgreSQL. El server se conecta vía **Prisma** usando las variables de entorno de la task definition. En desarrollo y CI, la base de datos se emula con un contenedor Postgres efímero (guías 12-14).
+**RDS (Relational Database Service)** gestiona PostgreSQL. El server se conecta vía **Prisma** usando las variables de
+entorno de la task definition. En desarrollo y CI, la base de datos se emula con un contenedor Postgres efímero (guías
+12-14).
 
 ### 4.4 ALB — el balanceador de carga
 
-El **ALB (Application Load Balancer)** recibe el tráfico de los usuarios y lo reparte entre las instancias del servicio ECS. Dos detalles importantes del proyecto:
+El **ALB (Application Load Balancer)** recibe el tráfico de los usuarios y lo reparte entre las instancias del servicio
+ECS. Dos detalles importantes del proyecto:
 
-- **Sticky sessions**: el ALB está configurado para que un cliente siempre caiga en la **misma instancia**. Esto es **necesario para Socket.IO**: las conexiones WebSocket en tiempo real deben mantenerse en el mismo servidor durante toda la sesión.
-- **Health checks del target group**: el ALB verifica periódicamente el endpoint `/health` de cada instancia y deja de enviarle tráfico si no responde.
+- **Sticky sessions**: el ALB está configurado para que un cliente siempre caiga en la **misma instancia**. Esto es
+  **necesario para Socket.IO**: las conexiones WebSocket en tiempo real deben mantenerse en el mismo servidor durante
+  toda la sesión.
+- **Health checks del target group**: el ALB verifica periódicamente el endpoint `/health` de cada instancia y deja de
+  enviarle tráfico si no responde.
 
 ### 4.5 VPC — la red privada
 
-La **VPC (Virtual Private Cloud)** es la red virtual aislada donde viven ECS, RDS y el ALB. Define subredes públicas (donde está el ALB) y privadas (donde están ECS y RDS). No necesitas gestionarla en este nivel, pero es útil saber que existe: es la frontera de seguridad de la infraestructura.
+La **VPC (Virtual Private Cloud)** es la red virtual aislada donde viven ECS, RDS y el ALB. Define subredes públicas
+(donde está el ALB) y privadas (donde están ECS y RDS). No necesitas gestionarla en este nivel, pero es útil saber que
+existe: es la frontera de seguridad de la infraestructura.
 
 ### 4.6 Secrets Manager — los secretos
 
-**Secrets Manager** guarda secretos cifrados (JWT, credenciales de base de datos). En producción, la task definition de ECS referencia los secretos por nombre y ECS los inyecta como variables de entorno.
+**Secrets Manager** guarda secretos cifrados (JWT, credenciales de base de datos). En producción, la task definition de
+ECS referencia los secretos por nombre y ECS los inyecta como variables de entorno.
 
-**Dato clave para el nivel**: en desarrollo y CI, Secrets Manager se **emula con Floci** (guía 12). El script `preview-smoke.mjs` hace `CreateSecret` + `GetSecretValue` contra el emulador para verificar que el patrón funciona antes de llegar a AWS real.
+**Dato clave para el nivel**: en desarrollo y CI, Secrets Manager se **emula con Floci** (guía 12). El script
+`preview-smoke.mjs` hace `CreateSecret` + `GetSecretValue` contra el emulador para verificar que el patrón funciona
+antes de llegar a AWS real.
 
 ## 5. Diagrama de arquitectura simplificado
 
-El proyecto tiene un diagrama completo en `docs/ci-cd/aws-deploy-architecture.md`. Aquí reproducimos una **versión simplificada** (~20 líneas) con fines didácticos — consulta el original para el detalle completo:
+El proyecto tiene un diagrama completo en `docs/ci-cd/aws-deploy-architecture.md`. Aquí reproducimos una **versión
+simplificada** (~20 líneas) con fines didácticos — consulta el original para el detalle completo:
 
 ```mermaid
 flowchart TB
@@ -318,7 +358,7 @@ flowchart TB
 
 **ASCII fallback** (si mermaid no renderiza):
 
-```
+```text
 [GitHub Actions: deploy.yml] --OIDC assume-role--> [IAM Role]
                                                       |
                                                       v
@@ -342,31 +382,41 @@ flowchart TB
 
 En esta guía has aprendido:
 
-1. **CI vs CD**: CI verifica el código; CD lo deja listo y lo despliega. El proyecto usa Continuous Delivery (aprobación manual en producción).
-2. **Estrategias de despliegue**: blue-green (switch de tráfico entre dos entornos) y canary (porcentaje progresivo). El proyecto usa un modelo cercano a blue-green con rollback automático vía circuit breaker.
-3. **AWS desde cero**: cuenta, región (`us-east-1`), ARN, consola, servicios regionales vs globales, y el modelo IAM (policy + role).
-4. **Inventario de servicios**: ECS Fargate (compute), ECR (registro), RDS (base de datos), IAM (identidad), ALB (balanceo + sticky sessions), VPC (red), Secrets Manager (secretos).
+1. **CI vs CD**: CI verifica el código; CD lo deja listo y lo despliega. El proyecto usa Continuous Delivery (aprobación
+   manual en producción).
+2. **Estrategias de despliegue**: blue-green (switch de tráfico entre dos entornos) y canary (porcentaje progresivo). El
+   proyecto usa un modelo cercano a blue-green con rollback automático vía circuit breaker.
+3. **AWS desde cero**: cuenta, región (`us-east-1`), ARN, consola, servicios regionales vs globales, y el modelo IAM
+   (policy + role).
+4. **Inventario de servicios**: ECS Fargate (compute), ECR (registro), RDS (base de datos), IAM (identidad), ALB
+   (balanceo + sticky sessions), VPC (red), Secrets Manager (secretos).
 5. **Arquitectura**: GitHub Actions → OIDC → ECR → ECS → RDS/Secrets Manager, con el ALB al frente.
 
-**Siguiente paso**: en la [guía 12](./12-floci-emulador-aws.md) aprenderás a usar **Floci**, el emulador de AWS que te permitirá practicar todo esto sin una cuenta real.
+**Siguiente paso**: en la [guía 12](./12-floci-emulador-aws.md) aprenderás a usar **Floci**, el emulador de AWS que te
+permitirá practicar todo esto sin una cuenta real.
 
 ## ❓ FAQ
 
 ### ¿Necesito saber AWS para ser desarrollador backend?
 
-No es obligatorio, pero **sí es muy valioso**: entender el despliegue te hace mejor desarrollador porque sabes cómo tu código llega a producción y qué puede fallar en el camino. Este nivel te da exactamente esa visión.
+No es obligatorio, pero **sí es muy valioso**: entender el despliegue te hace mejor desarrollador porque sabes cómo tu
+código llega a producción y qué puede fallar en el camino. Este nivel te da exactamente esa visión.
 
 ### ¿Qué es más importante, blue-green o canary?
 
-Depende del contexto. **Blue-green** es más simple de operar y da rollback instantáneo; **canary** es mejor para detectar problemas con tráfico real pero requiere más infraestructura. Para un proyecto como este, blue-green con rollback automático es la opción pragmática.
+Depende del contexto. **Blue-green** es más simple de operar y da rollback instantáneo; **canary** es mejor para
+detectar problemas con tráfico real pero requiere más infraestructura. Para un proyecto como este, blue-green con
+rollback automático es la opción pragmática.
 
 ### ¿Por qué `us-east-1`?
 
-Es la región más antigua y con más servicios disponibles de AWS. El proyecto la usa como región principal. En un proyecto real elegirías la región más cercana a tus usuarios.
+Es la región más antigua y con más servicios disponibles de AWS. El proyecto la usa como región principal. En un
+proyecto real elegirías la región más cercana a tus usuarios.
 
 ### ¿Qué es un "target group"?
 
-Es el grupo de instancias (targets) al que el ALB envía tráfico, con su propia configuración de health checks. En ECS, el service registra sus tasks en el target group automáticamente.
+Es el grupo de instancias (targets) al que el ALB envía tráfico, con su propia configuración de health checks. En ECS,
+el service registra sus tasks en el target group automáticamente.
 
 ## 📖 Glosario
 
@@ -383,13 +433,14 @@ Es el grupo de instancias (targets) al que el ALB envía tráfico, con su propia
 
 ## 7. Hands-on: ejercicios prácticos
 
-Esta sección consolida lo aprendido con ejercicios que puedes hacer sin cuenta de AWS (usando la consola de solo lectura si tienes acceso, o simplemente razonando las respuestas).
+Esta sección consolida lo aprendido con ejercicios que puedes hacer sin cuenta de AWS (usando la consola de solo lectura
+si tienes acceso, o simplemente razonando las respuestas).
 
 ### Ejercicio 1: leer ARNs
 
 Identifica cada parte de estos ARNs ilustrativos del proyecto:
 
-```
+```text
 arn:aws:ecr:us-east-1:123456789012:repository/project-one-server
 arn:aws:iam::123456789012:role/github-actions-deploy-role
 arn:aws:secretsmanager:us-east-1:123456789012:secret:prod/JWT_SECRET-abc123
@@ -425,7 +476,8 @@ Para cada escenario, ¿qué estrategia elegirías (blue-green, canary o directo)
 
 ### Ejercicio 4: explicar el diagrama
 
-Sin mirar la sección 5, dibuja de memoria el flujo: GitHub Actions → OIDC → ECR → ECS → RDS/Secrets Manager, con el ALB al frente. Después compáralo con el diagrama de la sección 5.
+Sin mirar la sección 5, dibuja de memoria el flujo: GitHub Actions → OIDC → ECR → ECS → RDS/Secrets Manager, con el ALB
+al frente. Después compáralo con el diagrama de la sección 5.
 
 ## 8. Profundización: IAM y políticas
 
@@ -465,21 +517,26 @@ Toda policy IAM es un JSON con una lista de statements:
 
 ### 8.3 Mínimo privilegio
 
-El **principio de mínimo privilegio** dice: concede **solo** los permisos necesarios para la tarea, nada más. El proyecto lo aplica en dos niveles:
+El **principio de mínimo privilegio** dice: concede **solo** los permisos necesarios para la tarea, nada más. El
+proyecto lo aplica en dos niveles:
 
-- **IAM**: el role de GitHub Actions solo puede hacer ECR push/pull y ECS update/describe **en los clusters del proyecto** (no en toda la cuenta).
-- **GitHub**: los secrets se exponen solo a los workflows que los necesitan, y los environments restringen qué ramas pueden desplegar.
+- **IAM**: el role de GitHub Actions solo puede hacer ECR push/pull y ECS update/describe **en los clusters del
+  proyecto** (no en toda la cuenta).
+- **GitHub**: los secrets se exponen solo a los workflows que los necesitan, y los environments restringen qué ramas
+  pueden desplegar.
 
 ### 8.4 Deny explícito vs ausencia de Allow
 
-En IAM, la ausencia de un `Allow` ya es un **deny implícito**. Un `Deny` explícito es necesario solo para **anular** un Allow (por ejemplo, de una policy gestionada por AWS). Regla mental: _lo que no está permitido, está denegado_.
+En IAM, la ausencia de un `Allow` ya es un **deny implícito**. Un `Deny` explícito es necesario solo para **anular** un
+Allow (por ejemplo, de una policy gestionada por AWS). Regla mental: _lo que no está permitido, está denegado_.
 
 ### 8.5 Policies gestionadas vs inline
 
 - **Managed policy**: JSON reutilizable entre varios roles (ej. `AmazonEC2ReadOnlyAccess`).
 - **Inline policy**: JSON incrustado en un único role/user.
 
-El proyecto usa policies **inline o custom managed** para el role OIDC, porque las gestionadas por AWS son demasiado amplias para el mínimo privilegio.
+El proyecto usa policies **inline o custom managed** para el role OIDC, porque las gestionadas por AWS son demasiado
+amplias para el mínimo privilegio.
 
 ## 9. Profundización: ECS y ECR en detalle
 
@@ -566,23 +623,28 @@ Responde sin mirar las secciones anteriores. Las respuestas están al final.
 
 ### ¿Cuánto cuesta AWS?
 
-Depende del uso. ECS Fargate cobra por CPU/memoria usada; RDS cobra por instancia. El proyecto usa instancias pequeñas para staging y producción. Para aprender, Floci es gratis y local.
+Depende del uso. ECS Fargate cobra por CPU/memoria usada; RDS cobra por instancia. El proyecto usa instancias pequeñas
+para staging y producción. Para aprender, Floci es gratis y local.
 
 ### ¿Puedo usar la consola de AWS sin pagar?
 
-Sí, la consola y la mayoría de las vistas de solo lectura son gratis. Crear recursos cuesta dinero, así que **no crees recursos** en la cuenta del proyecto sin permiso.
+Sí, la consola y la mayoría de las vistas de solo lectura son gratis. Crear recursos cuesta dinero, así que **no crees
+recursos** en la cuenta del proyecto sin permiso.
 
 ### ¿Qué es CloudWatch?
 
-Es el servicio de logs y métricas de AWS. ECS envía los logs de los contenedores a CloudWatch (`logConfiguration: awslogs`). Cuando un deploy falla, los logs están en CloudWatch.
+Es el servicio de logs y métricas de AWS. ECS envía los logs de los contenedores a CloudWatch
+(`logConfiguration: awslogs`). Cuando un deploy falla, los logs están en CloudWatch.
 
 ### ¿Qué diferencia hay entre ECS y Kubernetes?
 
-Ambos orquestan contenedores. ECS es el servicio gestionado de AWS (más simple, integrado con IAM/ALB); Kubernetes es una plataforma agnóstica y más compleja. El proyecto usa ECS por simplicidad.
+Ambos orquestan contenedores. ECS es el servicio gestionado de AWS (más simple, integrado con IAM/ALB); Kubernetes es
+una plataforma agnóstica y más compleja. El proyecto usa ECS por simplicidad.
 
 ### ¿Por qué el proyecto no usa canary?
 
-El ALB del proyecto no está configurado para routing por porcentaje, y el equipo prefiere la simplicidad de blue-green con rollback automático. Canary añade complejidad operativa que no se justifica para este proyecto.
+El ALB del proyecto no está configurado para routing por porcentaje, y el equipo prefiere la simplicidad de blue-green
+con rollback automático. Canary añade complejidad operativa que no se justifica para este proyecto.
 
 ## ✅ Checklist de la guía
 
@@ -607,7 +669,8 @@ El ALB del proyecto no está configurado para routing por porcentaje, y el equip
 
 ## 12. Caso de estudio: un despliegue real del proyecto
 
-Para conectar toda la teoría, sigue mentalmente un despliegue real del proyecto. Este es el flujo completo que verás en detalle en las guías 13-16:
+Para conectar toda la teoría, sigue mentalmente un despliegue real del proyecto. Este es el flujo completo que verás en
+detalle en las guías 13-16:
 
 ### 12.1 El push a main
 
@@ -703,7 +766,8 @@ Las analogías ayudan a fijar conceptos. Guarda estas en tu caja de herramientas
 ### Subestimar el mínimo privilegio
 
 **Error**: "Le doy `AdministratorAccess` al role de CI, es más fácil".
-**Realidad**: si el role se compromete, el atacante controla toda la cuenta. El mínimo privilegio limita el blast radius (guía 15).
+**Realidad**: si el role se compromete, el atacante controla toda la cuenta. El mínimo privilegio limita el blast radius
+(guía 15).
 
 ## 15. Profundización: cuándo usar cada estrategia
 
@@ -723,7 +787,8 @@ Las analogías ayudan a fijar conceptos. Guarda estas en tu caja de herramientas
 
 El proyecto combina elementos de varias estrategias:
 
-- **Blue-green**: ECS mantiene las tasks viejas hasta que las nuevas pasan el health check; el ALB solo envía tráfico a las sanas.
+- **Blue-green**: ECS mantiene las tasks viejas hasta que las nuevas pasan el health check; el ALB solo envía tráfico a
+  las sanas.
 - **Rollback automático**: el circuit breaker revierte si el health check falla (guía 16).
 - **Aprobación humana**: la protección de environment en producción (guía 13).
 
@@ -779,7 +844,8 @@ Has completado la base teórica del nivel Avanzado. Ahora entiendes:
 - Los conceptos AWS fundamentales y el inventario de servicios.
 - La arquitectura de despliegue del proyecto.
 
-En la [guía 12](./12-floci-emulador-aws.md) pondrás esto en práctica: aprenderás a usar **Floci** para emular AWS en local y en CI, sin necesidad de una cuenta real. Es la herramienta que te permitirá experimentar con seguridad.
+En la [guía 12](./12-floci-emulador-aws.md) pondrás esto en práctica: aprenderás a usar **Floci** para emular AWS en
+local y en CI, sin necesidad de una cuenta real. Es la herramienta que te permitirá experimentar con seguridad.
 
 ---
 
@@ -789,7 +855,9 @@ _Guía 11 de 7 del nivel Avanzado. Anterior: [10 — Testing Pipeline](./10-test
 
 ### 19.1 ¿Qué es la AWS CLI?
 
-La **AWS CLI** es la herramienta de línea de comandos para interactuar con AWS. Los workflows del proyecto la usan constantemente (por ejemplo, `aws ecr get-login-password` o `aws ecs update-service`). Conocerla te ayudará a leer los workflows con fluidez.
+La **AWS CLI** es la herramienta de línea de comandos para interactuar con AWS. Los workflows del proyecto la usan
+constantemente (por ejemplo, `aws ecr get-login-password` o `aws ecs update-service`). Conocerla te ayudará a leer los
+workflows con fluidez.
 
 Comandos que verás en las guías siguientes:
 
@@ -807,7 +875,8 @@ aws ecs describe-services --cluster project-one-cluster --services project-one-s
 
 ### 19.2 CloudShell
 
-**CloudShell** es una terminal integrada en la consola de AWS con la CLI ya instalada y autenticada. Es la forma más rápida de probar comandos sin configurar nada en tu máquina.
+**CloudShell** es una terminal integrada en la consola de AWS con la CLI ya instalada y autenticada. Es la forma más
+rápida de probar comandos sin configurar nada en tu máquina.
 
 ### 19.3 Variables de entorno de la CLI
 
@@ -843,6 +912,7 @@ El target group tiene su propia configuración de health check, independiente de
 ### 20.3 Subredes públicas y privadas
 
 - **Subred pública**: tiene acceso a Internet (el ALB vive aquí).
-- **Subred privada**: sin acceso directo a Internet (ECS y RDS viven aquí; ECS sale a Internet vía NAT gateway para descargar imágenes).
+- **Subred privada**: sin acceso directo a Internet (ECS y RDS viven aquí; ECS sale a Internet vía NAT gateway para
+  descargar imágenes).
 
 Este aislamiento es una capa de seguridad: la base de datos nunca está expuesta directamente a Internet.

@@ -1,11 +1,13 @@
----
-
 # Subagent System Architectural Analysis
 
 > **Project:** project-one  
-> **Date:** May 19, 2026 (v1.5 — global defaults + per-agent override refactor, v1.4: permission model documented, v1.3: steps audit, v1.2: Steps Analysis, v1.1: Phase 0, Token Efficiency, skill discrimination)  
-> **Purpose:** Document and analyze the intelligent agent architecture, its design patterns, associated terminology, and technology stack.  
-> **Status (2026-11-02):** `spec-manager` and `git-manager` were retired by `retire-command-wrapper-agents`. The principal now runs `/opsx-*`, `/commit-all` and `gh` directly. Sections 3.2 and 3.3 and the routing tables below are kept as historical record of the pre-retirement topology.
+> **Date:** May 19, 2026 (v1.5 — global defaults + per-agent override refactor, v1.4: permission model documented, v1.3:
+> steps audit, v1.2: Steps Analysis, v1.1: Phase 0, Token Efficiency, skill discrimination)  
+> **Purpose:** Document and analyze the intelligent agent architecture, its design patterns, associated terminology, and
+> technology stack.  
+> **Status (2026-11-02):** `spec-manager` and `git-manager` were retired by `retire-command-wrapper-agents`. The
+> principal now runs `/opsx-*`, `/commit-all` and `gh` directly. Sections 3.2 and 3.3 and the routing tables below are
+> kept as historical record of the pre-retirement topology.
 
 ---
 
@@ -26,23 +28,30 @@
 13. [General Architecture Diagram](#13-general-architecture-diagram)
 14. [Glossary of Terms](#14-glossary-of-terms)
 15. [Prompting Techniques Catalog](#15-prompting-techniques-catalog)
-16. [Conclusions & Recommendations](#16-conclusions--recommendations)
 
 ---
 
 ## 1. Executive Summary
 
-The subagent system of **project-one** implements a **multi-agent orchestration architecture** on the OpenCode platform. It consists of **7 specialized agents** coordinated by a **central orchestrator**, following the principles of **Specification-Driven Development (SDD)**, **Command-Driven Development (CDD)**, and **System Design Document (SDD)** as fundamental methodologies.
+The subagent system of **project-one** implements a **multi-agent orchestration architecture** on the OpenCode platform.
+It consists of **7 specialized agents** coordinated by a **central orchestrator**, following the principles of
+**Specification-Driven Development (SDD)**, **Command-Driven Development (CDD)**, and **System Design Document (SDD)**
+as fundamental methodologies.
 
-This architecture allows strictly separating responsibilities across the software development lifecycle: exploration, specification, planning, implementation, review, source code management, and project management — all automated through specialized AI agents.
+This architecture allows strictly separating responsibilities across the software development lifecycle: exploration,
+specification, planning, implementation, review, source code management, and project management — all automated through
+specialized AI agents.
 
-In its most recent evolution, the architecture has incorporated three key innovations: (1) **Phase 0 (/grill-me)**, an exhaustive user interrogation phase before any specification; (2) **Token Efficiency Protocols**, a set of 3 strategic rules (Context Injection, 20-Word Rule, /caveman) to optimize token consumption; and (3) **Skill Discrimination**, a system that assigns each skill to the precise agent and component where it should execute, avoiding unnecessary loads.
+In its most recent evolution, the architecture has incorporated three key innovations: (1) **Phase 0 (/grill-me)**, an
+exhaustive user interrogation phase before any specification; (2) **Token Efficiency Protocols**, a set of 3 strategic
+rules (Context Injection, 20-Word Rule, /caveman) to optimize token consumption; and (3) **Skill Discrimination**, a
+system that assigns each skill to the precise agent and component where it should execute, avoiding unnecessary loads.
 
 ---
 
 ## 2. Architecture Overview
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                    OPENCODE PLATFORM                        │
 │                                                             │
@@ -253,7 +262,8 @@ In its most recent evolution, the architecture has incorporated three key innova
 
 Column header key:
 
-- r=read, w=write, e=edit, b=bash, g=glob, gr=grep, wf=webfetch, ws=websearch, q=question, t=task, sk=skill, l=lsp, td=todowrite, dl=doom_loop, ed=external_directory
+- r=read, w=write, e=edit, b=bash, g=glob, gr=grep, wf=webfetch, ws=websearch, q=question, t=task, sk=skill, l=lsp,
+  td=todowrite, dl=doom_loop, ed=external_directory
 
 ---
 
@@ -261,7 +271,8 @@ Column header key:
 
 ### 4.1 Multi-Agent Orchestration Pattern
 
-The architecture follows the **Centralized Orchestrator** pattern where a primary agent (orchestrator) receives all requests and delegates to specialized subagents.
+The architecture follows the **Centralized Orchestrator** pattern where a primary agent (orchestrator) receives all
+requests and delegates to specialized subagents.
 
 **Characteristics:**
 
@@ -274,7 +285,7 @@ The architecture follows the **Centralized Orchestrator** pattern where a primar
 
 Central methodology where every implementation must be preceded by formal specifications. The lifecycle has 6 phases:
 
-```
+```text
 Phase 0: Interrogation (/grill-me)
          │
          ▼
@@ -310,7 +321,8 @@ Each agent operates in two modes depending on context:
 
 ### 4.5 Agent Permission Model
 
-OpenCode uses a **default-allow** model. All tools are implicitly `"allow"` unless explicitly set to `"deny"` or `"ask"` in the configuration.
+OpenCode uses a **default-allow** model. All tools are implicitly `"allow"` unless explicitly set to `"deny"` or `"ask"`
+in the configuration.
 
 #### Full Tool Inventory
 
@@ -334,7 +346,9 @@ OpenCode exposes 15 permission keys:
 | 14  | `doom_loop`          |  ⚠️ ask  | Prevent repetitive tool calls    |         ❌         |
 | 15  | `external_directory` |  ⚠️ ask  | Access paths outside working dir | ✅ (path patterns) |
 
-**Note:** This project uses **global defaults + per-agent overrides** — all 15 tools are declared once at root level, and each agent only overrides the tools that differ. This leverages OpenCode's permission inheritance (deep merge) to reduce configuration size while maintaining explicit clarity.
+**Note:** This project uses **global defaults + per-agent overrides** — all 15 tools are declared once at root level,
+and each agent only overrides the tools that differ. This leverages OpenCode's permission inheritance (deep merge) to
+reduce configuration size while maintaining explicit clarity.
 
 #### Permission Level Reference
 
@@ -349,7 +363,8 @@ OpenCode exposes 15 permission keys:
 
 #### Global Defaults + Per-Agent Overrides
 
-OpenCode supports permission inheritance: a global `permission` block at root level sets defaults for all agents, and each agent only declares the tools that differ. Agent-level values are deep-merged with the global defaults.
+OpenCode supports permission inheritance: a global `permission` block at root level sets defaults for all agents, and
+each agent only declares the tools that differ. Agent-level values are deep-merged with the global defaults.
 
 ##### Global Defaults (root level)
 
@@ -433,7 +448,8 @@ For any agent+tool combination, the effective permission is determined by:
 1. If the agent's `permission` block explicitly lists the tool → use that value
 2. Otherwise → inherit from global `permission` block
 
-This reduces the configuration from ~120 lines (15 tools × 8 agents) to ~34 lines (15 global + 19 overrides), saving ~86 lines while maintaining full explicit traceability.
+This reduces the configuration from ~120 lines (15 tools × 8 agents) to ~34 lines (15 global + 19 overrides), saving ~86
+lines while maintaining full explicit traceability.
 
 ##### Inheritance Rules
 
@@ -444,7 +460,7 @@ This reduces the configuration from ~120 lines (15 tools × 8 agents) to ~34 lin
 | **Agent wins**             | When a tool is defined in both, agent value takes precedence |
 | **Missing = inherit**      | Tools not listed in agent block inherit the global default   |
 
-```
+```text
 
 ### 4.6 Document-Driven Artifacts
 
@@ -461,61 +477,63 @@ openspec/changes/<change-name>/
 ├── design.md # How (technical decisions, architecture)
 └── tasks.md # Implementation checklist with checkboxes
 
-````
-
 ### 4.7 Steps Configuration Analysis
 
-The `steps` property in `opencode.jsonc` determines the maximum number of AI interaction turns an agent can execute before being interrupted. Each turn = one think+respond cycle. When steps run out mid-workflow, the agent is cut off without completing its task — no error, no warning.
+The `steps` property in `opencode.jsonc` determines the maximum number of AI interaction turns an agent can execute
+before being interrupted. Each turn = one think+respond cycle. When steps run out mid-workflow, the agent is cut off
+without completing its task — no error, no warning.
 
 #### Current Configuration vs. Actual Demand
 
-| Agent | Steps | Tools | Workflow Demand | Verdict |
-|-------|:-----:|-------|-----------------|:-------:|
-| **Orchestrator** | 45 | question, task | ~25-35 turns for full SDD lifecycle delegation | ✅ Adequate |
-| **Spec-Manager** | 15 | bash | 3-4 sequential commands; `/opsx-new` consumes 4-6 turns alone | ✅ Adequate |
-| **Git-Manager** | 20 | bash | 5-15 turns depending on number of commit groups + hook failures | ✅ Adequate |
-| **Planner** | 15 | write | 4-file review consumes all 5 turns; no margin for re-read or multi-spec files | ✅ Adequate |
-| **Developer** | 25 | write, edit, bash | 3 clean tasks fit; 4th task or test failures or #context7 queries push past 15 | ✅ Adequate |
-| **Reviewer** | 10 | none | Can read 2-3 files; cannot review 5-10 files across 7 checklist sections | ✅ Adequate |
-| **Researcher** | 12 | bash | Single-source research fits; multi-source research exceeds limit | ✅ Adequate |
-| **Project-Manager** | 15 | none | 2-3 Trello operations fit; complex card + multi-move may exceed | ✅ Adequate |
+| Agent               | Steps | Tools             | Workflow Demand                                                                |   Verdict   |
+| ------------------- | :---: | ----------------- | ------------------------------------------------------------------------------ | :---------: |
+| **Orchestrator**    |  45   | question, task    | ~25-35 turns for full SDD lifecycle delegation                                 | ✅ Adequate |
+| **Spec-Manager**    |  15   | bash              | 3-4 sequential commands; `/opsx-new` consumes 4-6 turns alone                  | ✅ Adequate |
+| **Git-Manager**     |  20   | bash              | 5-15 turns depending on number of commit groups + hook failures                | ✅ Adequate |
+| **Planner**         |  15   | write             | 4-file review consumes all 5 turns; no margin for re-read or multi-spec files  | ✅ Adequate |
+| **Developer**       |  25   | write, edit, bash | 3 clean tasks fit; 4th task or test failures or #context7 queries push past 15 | ✅ Adequate |
+| **Reviewer**        |  10   | none              | Can read 2-3 files; cannot review 5-10 files across 7 checklist sections       | ✅ Adequate |
+| **Researcher**      |  12   | bash              | Single-source research fits; multi-source research exceeds limit               | ✅ Adequate |
+| **Project-Manager** |  15   | none              | 2-3 Trello operations fit; complex card + multi-move may exceed                | ✅ Adequate |
 
 #### Turn Trace: `/commit-all` (Git-Manager Case Study)
 
 The `/commit-all` command groups changes into Conventional Commits. Its workflow trace:
 
-| Turn | Action |
-|:----:|--------|
-| 1 | `git status --short` |
-| 2 | `git diff --stat` |
-| 3 | `git diff` |
-| 4 | `git log --oneline -10` |
-| 5 | Analyze, plan groups, present plan |
-| 6 | `git add` + `git commit` (group 1) |
-| 7 | `git add` + `git commit` (group 2) |
-| 8 | `git add` + `git commit` (group 3) |
-| 9 | `git add` + `git commit` (group 4) |
-| 10 | Handle hook failure if any |
-| 11 | `git add` + `git commit` (group 5) |
-| 12 | Summarize result |
+| Turn | Action                             |
+| :--: | ---------------------------------- |
+|  1   | `git status --short`               |
+|  2   | `git diff --stat`                  |
+|  3   | `git diff`                         |
+|  4   | `git log --oneline -10`            |
+|  5   | Analyze, plan groups, present plan |
+|  6   | `git add` + `git commit` (group 1) |
+|  7   | `git add` + `git commit` (group 2) |
+|  8   | `git add` + `git commit` (group 3) |
+|  9   | `git add` + `git commit` (group 4) |
+|  10  | Handle hook failure if any         |
+|  11  | `git add` + `git commit` (group 5) |
+|  12  | Summarize result                   |
 
-With the original `steps: 10`, the agent was cut off after 5 groups with no room for summary or error recovery. After correcting to `steps: 20`, there is sufficient margin.
+With the original `steps: 10`, the agent was cut off after 5 groups with no room for summary or error recovery. After
+correcting to `steps: 20`, there is sufficient margin.
 
 #### Resolution Status
 
 All priority recommendations from v1.2 have been applied. Current status:
 
-| Priority | Agent | Was | Now | Status |
-|:--------:|-------|:---:|:---:|:------:|
-| **1** | Developer | 15 | 25 | ✅ Applied |
-| **2** | Reviewer | 5 | 10 | ✅ Applied |
-| **3** | Spec-Manager | 8 | 15 | ✅ Applied (exceeds 12 recommendation) |
-| **4** | Planner | 5 | 15 | ✅ Applied (exceeds 8 recommendation) |
-| **5** | Researcher | 8 | 12 | ✅ Applied |
-| **6** | Orchestrator | 35 | 45 | ✅ Applied (extra headroom) |
-| **7** | Project-Manager | 10 | 15 | ✅ Applied (extra headroom) |
+| Priority | Agent           | Was | Now |                 Status                 |
+| :------: | --------------- | :-: | :-: | :------------------------------------: |
+|  **1**   | Developer       | 15  | 25  |               ✅ Applied               |
+|  **2**   | Reviewer        |  5  | 10  |               ✅ Applied               |
+|  **3**   | Spec-Manager    |  8  | 15  | ✅ Applied (exceeds 12 recommendation) |
+|  **4**   | Planner         |  5  | 15  | ✅ Applied (exceeds 8 recommendation)  |
+|  **5**   | Researcher      |  8  | 12  |               ✅ Applied               |
+|  **6**   | Orchestrator    | 35  | 45  |      ✅ Applied (extra headroom)       |
+|  **7**   | Project-Manager | 10  | 15  |      ✅ Applied (extra headroom)       |
 
-All agents now have adequate steps for their workflow demands. The steps exhaustion issue that affected `/commit-all` (Git-Manager at original 10) and other agent truncations has been resolved across the entire architecture.
+All agents now have adequate steps for their workflow demands. The steps exhaustion issue that affected `/commit-all`
+(Git-Manager at original 10) and other agent truncations has been resolved across the entire architecture.
 
 ---
 
@@ -525,47 +543,50 @@ All agents now have adequate steps for their workflow demands. The steps exhaust
 
 #### Phase 0: Relentless Interrogation (/grill-me)
 
-| Action | Delegate | Command |
-|--------|----------|---------|
-| Load interrogation skill | @orchestrator | `/skill grill-me` |
-| Interview the user (≥3 questions) | @orchestrator | One question at a time |
-| Confirm shared understanding | @orchestrator | Wait for user confirmation |
+| Action                            | Delegate      | Command                    |
+| --------------------------------- | ------------- | -------------------------- |
+| Load interrogation skill          | @orchestrator | `/skill grill-me`          |
+| Interview the user (≥3 questions) | @orchestrator | One question at a time     |
+| Confirm shared understanding      | @orchestrator | Wait for user confirmation |
 
 **Phase 0 Rules:**
+
 1. Load the skill: `/skill grill-me`
 2. Interview the user following the skill instructions — one question at a time
 3. If a question can be answered by exploring the codebase, do so before asking
 4. DO NOT run `/opsx-new` until the user confirms absolute shared understanding of the plan
 
 **Complementary Skill Loading:**
+
 - After Phase 0, if the orchestrator will delegate internally, load `/skill caveman` for ultra-compressed communication
 
 #### Phase 1: Exploration
 
-| Action | Delegate | Command |
-|--------|----------|---------|
+| Action                   | Delegate           | Command                 |
+| ------------------------ | ------------------ | ----------------------- |
 | Explore existing context | principal (direct) | `/opsx-explore <topic>` |
-| Onboard repository | principal (direct) | `/opsx-onboard` |
-| Technical investigation | @researcher | Direct delegation |
+| Onboard repository       | principal (direct) | `/opsx-onboard`         |
+| Technical investigation  | @researcher        | Direct delegation       |
 
 #### Phase 2: Specification Creation
 
-| Action | Delegate | Command |
-|--------|----------|---------|
-| New change (step by step) | principal (direct) | `/opsx-new <name>` |
-| Propose change (all-in-one) | principal (direct) | `/opsx-propose <name>` |
-| Fast-forward artifacts | principal (direct) | `/opsx-ff <name>` |
-| Continue change | principal (direct) | `/opsx-continue <name>` |
+| Action                      | Delegate           | Command                 |
+| --------------------------- | ------------------ | ----------------------- |
+| New change (step by step)   | principal (direct) | `/opsx-new <name>`      |
+| Propose change (all-in-one) | principal (direct) | `/opsx-propose <name>`  |
+| Fast-forward artifacts      | principal (direct) | `/opsx-ff <name>`       |
+| Continue change             | principal (direct) | `/opsx-continue <name>` |
 
 #### Phase 3: Specification Review
 
-| Action | Delegate |
-|--------|----------|
+| Action          | Delegate |
+| --------------- | -------- |
 | Review proposal | @planner |
 | Validate design | @planner |
-| Verify tasks | @planner |
+| Verify tasks    | @planner |
 
 **Review Checklist:**
+
 1. `proposal.md` - Problem and solution clearly defined?
 2. `specs/` - Requirements in WHEN/THEN format?
 3. `design.md` - Solid architecture? Missing components?
@@ -573,35 +594,37 @@ All agents now have adequate steps for their workflow demands. The steps exhaust
 
 #### Phase 4: Implementation
 
-| Action | Delegate | Command |
-|--------|----------|---------|
-| Implement task | @developer | Direct instruction |
-| Apply changes | principal (direct) | `/opsx-apply <name>` |
+| Action                  | Delegate           | Command                 |
+| ----------------------- | ------------------ | ----------------------- |
+| Implement task          | @developer         | Direct instruction      |
+| Apply changes           | principal (direct) | `/opsx-apply <name>`    |
 | Continue implementation | principal (direct) | `/opsx-continue <name>` |
 
 **Implementation Rules:**
+
 - Tasks execute **sequentially** (1, 2, 3...)
 - Each task is marked complete (`[x]`) before continuing
 - The developer reads `tasks.md` completely before starting
 
 #### Phase 5: Verification
 
-| Action | Delegate | Command |
-|--------|----------|---------|
-| Verify against specs | principal (direct) | `/opsx-verify <name>` |
-| Validate code quality | @reviewer | Direct instruction |
+| Action                | Delegate           | Command               |
+| --------------------- | ------------------ | --------------------- |
+| Verify against specs  | principal (direct) | `/opsx-verify <name>` |
+| Validate code quality | @reviewer          | Direct instruction    |
 
 **Verification Dimensions:**
+
 1. **Completeness**: Tasks complete, requirement coverage
 2. **Correctness**: Requirements implemented, scenarios covered
 3. **Coherence**: Design adherence, pattern consistency
 
 #### Phase 6: Archive
 
-| Action | Delegate | Command |
-|--------|----------|---------|
+| Action         | Delegate           | Command                |
+| -------------- | ------------------ | ---------------------- |
 | Archive change | principal (direct) | `/opsx-archive <name>` |
-| Bulk archive | principal (direct) | `/opsx-bulk-archive` |
+| Bulk archive   | principal (direct) | `/opsx-bulk-archive`   |
 
 ---
 
@@ -615,8 +638,9 @@ Slash commands are defined in Markdown files inside `.opencode/command/` with YA
 ---
 description: <functional description>
 ---
+
 <detailed execution instructions>
-````
+```
 
 ### 6.2 Command Catalog
 
@@ -663,7 +687,7 @@ description: <functional description>
 
 ### 7.1 Two Skill Layers
 
-```
+```text
 .opencode/skills/ (11 skills)     .agents/skills/ (15 skills)
 ├── openspec-apply-change          ├── caveman
 ├── openspec-archive-change        ├── grill-me
@@ -683,7 +707,8 @@ description: <functional description>
 
 ### 7.2 Skills OpenSpec (Workflow Layer)
 
-Skills that handle the change lifecycle. Loaded via `/skill` and correspond 1:1 with slash commands. Run directly by the principal.
+Skills that handle the change lifecycle. Loaded via `/skill` and correspond 1:1 with slash commands. Run directly by the
+principal.
 
 ### 7.3 Domain Skills (Knowledge Layer)
 
@@ -829,7 +854,8 @@ When performing these actions, the corresponding skill MUST be loaded automatica
 ```
 
 **MCP Permission Restriction:**
-Since May 19, 2026, Composio MCP tools are restricted via the `permission` system to prevent context bloat and accidental invocations:
+Since May 19, 2026, Composio MCP tools are restricted via the `permission` system to prevent context bloat and
+accidental invocations:
 
 - All agents except `project-manager` have Composio tools denied globally via `"composio_*": "deny"`
 - Only `project-manager` has `"composio_*": "allow"` for Trello operations
@@ -846,17 +872,22 @@ Since May 19, 2026, Composio MCP tools are restricted via the `permission` syste
 
 #### Problem
 
-The `composio` MCP server was configured with `"enabled": true`, making all its tools available to every agent at all times. This caused three issues:
+The `composio` MCP server was configured with `"enabled": true`, making all its tools available to every agent at all
+times. This caused three issues:
 
-1. **Context bloat**: Tool schemas for `composio_COMPOSIO_SEARCH_TOOLS`, `composio_COMPOSIO_MULTI_EXECUTE_TOOL`, etc. were injected into every session, consuming tokens even when no Trello work was needed.
-2. **Accidental invocations**: Non-Trello agents (orchestrator, developer) could inadvertently call Composio tools during unrelated tasks, interfering with command execution.
-3. **Git-manager interference**: Composio tools being available during git operations caused unexpected tool invocations that disrupted commit workflows.
+1. **Context bloat**: Tool schemas for `composio_COMPOSIO_SEARCH_TOOLS`, `composio_COMPOSIO_MULTI_EXECUTE_TOOL`, etc.
+   were injected into every session, consuming tokens even when no Trello work was needed.
+2. **Accidental invocations**: Non-Trello agents (orchestrator, developer) could inadvertently call Composio tools
+   during unrelated tasks, interfering with command execution.
+3. **Git-manager interference**: Composio tools being available during git operations caused unexpected tool invocations
+   that disrupted commit workflows.
 
 #### Solution
 
 OpenCode's `permission` system supports wildcard pattern matching against MCP tool names:
 
-> \_"Permission keys are matched as wildcard patterns against the underlying tool name... denying all tools from an MCP server with `"mymcp\__": "deny"`"\*
+> \_"Permission keys are matched as wildcard patterns against the underlying tool name... denying all tools from an MCP
+> server with `"mymcp\__": "deny"`"\*
 
 Two approaches were implemented and tested:
 
@@ -909,9 +940,10 @@ Both patterns were tested in a fresh TUI session:
 
 #### Decision
 
-Both patterns work because `"composio_*"` is a prefix of the actual tool name `composio_COMPOSIO_SEARCH_TOOLS`. The project uses **Approach A** (`"composio_*"`) as it follows the OpenCode documentation exactly and is more readable.
+Both patterns work because `"composio_*"` is a prefix of the actual tool name `composio_COMPOSIO_SEARCH_TOOLS`. The
+project uses **Approach A** (`"composio_*"`) as it follows the OpenCode documentation exactly and is more readable.
 
-### 9.3 MCP Permission Control
+### 9.4 Engram Persistent Memory (New Integration)
 
 #### Engram Persistent Memory (New Integration)
 
@@ -963,7 +995,8 @@ Both patterns work because `"composio_*"` is a prefix of the actual tool name `c
 #### Composio (Trello Integration)
 
 - The legacy `"tools"` property (deprecated) was initially used but replaced with `"permission"` as per OpenCode documentation.
-- The Composio MCP remains `"enabled": true` — tools are controlled at the permission layer, not by disabling the server entirely.
+- The Composio MCP remains `"enabled": true` — tools are controlled at the permission layer, not by disabling the server
+  entirely.
 
 ---
 
@@ -971,7 +1004,7 @@ Both patterns work because `"composio_*"` is a prefix of the actual tool name `c
 
 ### 10.1 Integrated Trello Flow
 
-```
+```text
 Backlog ──► Sprint Backlog ──► In Progress ──► Testing
                                         │
                             ┌───────────┴───────────┐
@@ -1005,7 +1038,7 @@ Backlog ──► Sprint Backlog ──► In Progress ──► Testing
 
 ### 11.1 Security Layers
 
-```
+```text
 ┌────────────────────────────────────────────┐
 │          Source Code                       │
 ├────────────────────────────────────────────┤
@@ -1071,7 +1104,7 @@ The `reviewer` agent executes a multidimensional checklist:
 
 ## 13. General Architecture Diagram
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                     OPENCODE PLATFORM LAYER                      │
 │  ┌─────────────────────────────────────────────────────────┐    │
@@ -1198,23 +1231,29 @@ The `reviewer` agent executes a multidimensional checklist:
 
 ## 15. Prompting Techniques Catalog
 
-The `output-contracts-standardization` implementation employed a comprehensive set of prompting techniques to ensure reliable, structured, and efficient agent communication. Below is a catalog of the techniques used, with evidence from the implementation and analysis of their effectiveness.
+The `output-contracts-standardization` implementation employed a comprehensive set of prompting techniques to ensure
+reliable, structured, and efficient agent communication. Below is a catalog of the techniques used, with evidence from
+the implementation and analysis of their effectiveness.
 
 ### 1. Role Prompting
 
-- **Where used**: Every agent's prompt `## YOUR IDENTITY` section; formalized via `<output-contract agent="[AGENT_NAME]" version="1">` envelope.
+- **Where used**: Every agent's prompt `## YOUR IDENTITY` section; formalized via
+  `<output-contract agent="[AGENT_NAME]" version="1">` envelope.
 - **Evidence**:
   - Developer: "You are a senior full-stack developer who implements features according to specifications."
   - Orchestrator: XML envelope includes `agent="developer"` field.
-- **Effectiveness**: Establishes clear behavioral boundaries and expectations; the envelope makes the role explicit in machine-parsable output.
+- **Effectiveness**: Establishes clear behavioral boundaries and expectations; the envelope makes the role explicit in
+  machine-parsable output.
 
 ### 2. Positive Constraint Prompting
 
 - **Where used**: Orchestrator's Critical Rules (lines 319-347) and agent prompt updates.
 - **Evidence**:
   - 26 instances of `✅ ALWAYS` directives (e.g., "✅ ALWAYS delegate code implementation to @developer").
-  - Replacement of `❌ NEVER` statements with affirmative actions (e.g., "NEVER write code yourself" → "ALWAYS delegate code implementation to @developer").
-- **Effectiveness**: Reduces cognitive load by focusing on desired behaviors; mitigates the "pink elephant problem" where negations increase fixation on forbidden actions.
+  - Replacement of `❌ NEVER` statements with affirmative actions (e.g., "NEVER write code yourself" → "ALWAYS delegate
+    code implementation to @developer").
+- **Effectiveness**: Reduces cognitive load by focusing on desired behaviors; mitigates the "pink elephant problem"
+  where negations increase fixation on forbidden actions.
 
 ### 3. Output Contract / Structured Output Prompting
 
@@ -1223,14 +1262,15 @@ The `output-contracts-standardization` implementation employed a comprehensive s
   - Envelope format: `<output-contract agent="developer" version="1"> { ... } </output-contract>`
   - JSON schemas in `docs/opencode/prompts/contracts/*.schema.json` with strict field definitions.
   - Example from developer schema: `{"task_id": "...", "status": "complete", "files_changed": [...], "tests": {...}}`
-- **Effectiveness**: Transforms free-form text into deterministic, machine-parsable responses; enables automated workflow tracking, validation, and gating.
+- **Effectiveness**: Transforms free-form text into deterministic, machine-parsable responses; enables automated
+  workflow tracking, validation, and gating.
 
 ### 4. Formatting Prompting
 
 - **Where used**: Prompt structure, YAML frontmatter in command files, consistent heading hierarchy.
 - **Evidence**:
   - Use of `##` sections (e.g., `## OUTPUT CONTRACT`, `## TASK EXECUTION PROTOCOL`).
-  - Code fenced examples (`json ... `) for clarity.
+  - Code fenced examples (`json ...`) for clarity.
   - Bullet points and tables for scannability.
 - **Effectiveness**: Improves readability while providing structural cues that help the model organize its response.
 
@@ -1239,6 +1279,7 @@ The `output-contracts-standardization` implementation employed a comprehensive s
 - **Where used**: Prompt updates with example JSON payloads; command files with usage examples.
 - **Evidence**:
   - Planner prompt includes example:
+
     ```json
     {
       "verdict": "sound",
@@ -1247,16 +1288,20 @@ The `output-contracts-standardization` implementation employed a comprehensive s
       "task_amendments": []
     }
     ```
+
   - Command files like `opsx-apply.md` contain detailed execution examples.
+
 - **Effectiveness**: Demonstrates expected format more effectively than abstract descriptions; reduces formatting errors.
 
 ### 6. Recency / Positional Bias Prompting
 
 - **Where used**: Task 2.8 in `tasks.md` requiring penultimate placement of Output Contract section.
 - **Evidence**:
-  - Task 2.8: "Position all `## Output Contract` sections as penultimate (immediately before Tools/Execution Rules) in each prompt."
+  - Task 2.8: "Position all `## Output Contract` sections as penultimate (immediately before Tools/Execution Rules) in
+    each prompt."
   - Placement ensures the contract is among the last tokens seen before generation.
-- **Effectiveness**: Leverages recency bias in LLMs; critical formatting instructions are more likely to be followed when near the end of the prompt.
+- **Effectiveness**: Leverages recency bias in LLMs; critical formatting instructions are more likely to be followed
+  when near the end of the prompt.
 
 ### 7. Caveman / Compressed Communication
 
@@ -1265,7 +1310,8 @@ The `output-contracts-standardization` implementation employed a comprehensive s
   - Delegation: `@developer: impl task-3 user-status. ref: design.md#api`
   - Response compression: Ultrashort envelope `<oc a="dev" v="1">{"s":"ok","fc":[{"p":"auth.ts","c":"create"}]}</oc>`.
   - Skill activation: `/skill caveman` persisted across responses.
-- **Effectiveness**: Reduces token usage by ~75% while preserving technical accuracy; compatible with output contracts when using compressed field names.
+- **Effectiveness**: Reduces token usage by ~75% while preserving technical accuracy; compatible with output contracts
+  when using compressed field names.
 
 ### 8. Context Injection
 
@@ -1277,11 +1323,13 @@ The `output-contracts-standardization` implementation employed a comprehensive s
 
 ### 9. System Prompt vs User Prompt Separation
 
-- **Where used**: Clear distinction between `docs/opencode/prompts/*.md` (system prompts) and delegation instructions (`@agent: ...`).
+- **Where used**: Clear distinction between `docs/opencode/prompts/*.md` (system prompts) and delegation instructions
+  (`@agent: ...`).
 - **Evidence**:
   - System prompts contain identity, rules, and output contract sections.
   - User/orchestrator delegations are concise: `@developer: Implement task 1 for <change-name>`.
-- **Effectiveness**: Separates invariant agent behavior (prompt) from variable task specifications (delegation); enables reuse and clarity.
+- **Effectiveness**: Separates invariant agent behavior (prompt) from variable task specifications (delegation); enables
+  reuse and clarity.
 
 ### 10. Phase-Gated Prompting
 
@@ -1312,15 +1360,19 @@ The `output-contracts-standardization` implementation employed a comprehensive s
 
 - **Where used**: Explore mode stances and reviewer structured checklist.
 - **Evidence**:
-  - Reviewer's multidimensional checklist (Correctness → Security → Performance → Code Quality → Testing → React-Specific → Express-Specific).
-  - Explore mode instructions: "Investigate existing context — thinking partner for exploring ideas, investigating problems, and clarifying requirements."
-- **Effectiveness**: Breaks down complex tasks into logical steps; improves accuracy by forcing structured reasoning before conclusion.
+  - Reviewer's multidimensional checklist (Correctness → Security → Performance → Code Quality → Testing →
+    React-Specific → Express-Specific).
+  - Explore mode instructions: "Investigate existing context — thinking partner for exploring ideas, investigating
+    problems, and clarifying requirements."
+- **Effectiveness**: Breaks down complex tasks into logical steps; improves accuracy by forcing structured reasoning
+  before conclusion.
 
 ### 14. Self-Validation / Self-Correction Prompting
 
 - **Where used**: 决赛 logic (max 2 retries) and severity guidelines.
 - **Evidence**:
-  - Orchestrator retry logic: "Implement retry logic — on validation failure, request retry with specific error details (max 2 retries)".
+  - Orchestrator retry logic: "Implement retry logic — on validation failure, request retry with specific error details
+    (max 2 retries)".
   - Reviewer severity guidelines: **CRITICAL** (security vulnerabilities, data loss risks, crashes) → **LOW** (style preferences).
 - **Effectiveness**: Enables error recovery and continuous improvement; provides graded feedback for prioritization.
 
@@ -1329,8 +1381,10 @@ The `output-contracts-standardization` implementation employed a comprehensive s
 - **Where used**: MCP permission system and Context7 `ask` level.
 - **Evidence**:
   - MCP permissions: `"composio_*": "deny"` globally, `"composio_*": "allow"` only for project-manager.
-  - Context7 guidance: "✅ Attempt #context7 when researching specific API details, version differences, or official documentation" (researcher prompt).
-- **Effectiveness**: Controls access to external tools; prevents unsafe or unnecessary tool invocations while enabling powerful capabilities when needed.
+  - Context7 guidance: "✅ Attempt #context7 when researching specific API details, version differences, or official
+    documentation" (researcher prompt).
+- **Effectiveness**: Controls access to external tools; prevents unsafe or unnecessary tool invocations while enabling
+  powerful capabilities when needed.
 
 ## Summary of Techniques
 
@@ -1352,13 +1406,15 @@ The `output-contracts-standardization` implementation employed a comprehensive s
 | Self-Validation/Self-Correction | Error recovery and graded feedback                  | Orchestrator (retries), Reviewer (severity)            |
 | Tool-Use Prompting              | Safe, controlled access to external capabilities    | All (MCP, Context7, etc.)                              |
 
-The combination of these techniques creates a robust prompting ecosystem that balances human readability with machine parseability, optimizes token efficiency, and ensures reliable agent behavior in complex multi-agent workflows.
+The combination of these techniques creates a robust prompting ecosystem that balances human readability with machine
+parseability, optimizes token efficiency, and ensures reliable agent behavior in complex multi-agent workflows.
 
 ---
 
 ### 15.1 Current Architecture Strengths
 
-1. **Extremely strict separation of responsibilities**: Each agent has a clearly bounded domain and cannot step outside it.
+1. **Extremely strict separation of responsibilities**: Each agent has a clearly bounded domain and cannot step outside
+   it.
 2. **Granular permission model**: Detailed control over which tools each agent can use and which subagents it can invoke.
 3. **Deterministic flow**: Slash commands guarantee predictable and repeatable behavior.
 4. **Dual skill layer**: Clean separation between workflow skills (OpenSpec) and technical knowledge skills.
@@ -1366,31 +1422,45 @@ The combination of these techniques creates a robust prompting ecosystem that ba
 6. **Multi-layer security**: Gitleaks + Semgrep + Trivy + commitlint + Husky.
 7. **Persistent artifacts**: Decision history is documented in archived changes.
 8. **Integrated Token Efficiency**: Phase 0, CONTEXT.md, and /caveman drastically reduce token consumption across all interactions.
-9. **Context-discriminated skills**: Each skill loads only where relevant (client, server, e2e), avoiding cognitive noise in agents.
-10. **Output Contract + Caveman dual schema**: Structured responses with automatic field expansion allows token-efficient communication while maintaining validation. Caveman fields (e.g., `da` → `delegatedAgent`) expand to canonical schema before validation.
+9. **Context-discriminated skills**: Each skill loads only where relevant (client, server, e2e), avoiding cognitive
+   noise in agents.
+10. **Output Contract + Caveman dual schema**: Structured responses with automatic field expansion allows
+    token-efficient communication while maintaining validation. Caveman fields (e.g., `da` → `delegatedAgent`) expand to
+    canonical schema before validation.
 11. **Token-efficient contracts**: ~11% overhead vs free prose (caveman mode), enabling structure without excessive cost.
 
 ### 15.2 Potential Improvement Areas
 
 1. **Model diversity**: 4 different models across 8 agents. Possible inconsistency in output quality.
-2. **Steps exhaustion protection**: Although all agents now have adequate steps, there is still no mechanism to detect or recover when a subagent runs out of steps mid-workflow. The agent stops silently — no error propagation, no recovery handoff, no warning to the orchestrator.
-3. **No overload protection when steps exhausted**: When an agent runs out of steps, it stops silently — no error propagation, no recovery mechanism, no warning to the orchestrator.
+2. **Steps exhaustion protection**: Although all agents now have adequate steps, there is still no mechanism to detect
+   or recover when a subagent runs out of steps mid-workflow. The agent stops silently — no error propagation, no
+   recovery handoff, no warning to the orchestrator.
+3. **No overload protection when steps exhausted**: When an agent runs out of steps, it stops silently — no error
+   propagation, no recovery mechanism, no warning to the orchestrator.
 4. **Underutilized local model**: `ollama-local` configured with incomplete `baseURL` and no active models.
 5. **No testing specialist**: No agent dedicated solely to test writing and execution.
-6. **No performance metrics**: No tracking of execution times, step consumption rates, success/failure rates, or per-agent token costs.
-7. **CONTEXT.md requires active maintenance**: The glossary loses effectiveness if not updated with each new compressed term.
+6. **No performance metrics**: No tracking of execution times, step consumption rates, success/failure rates, or
+   per-agent token costs.
+7. **CONTEXT.md requires active maintenance**: The glossary loses effectiveness if not updated with each new compressed
+   term.
 8. **Missing automatic skill verification**: No mechanism validates that the correct skill was loaded in the correct context.
 
 ### 15.3 Recommendations
 
-1. **Steps configuration applied**: All agent steps have been adjusted per the v1.2 analysis (see section 4.7). Current: orchestrator=45, planner=15, developer=25, reviewer=10, researcher=12, project-manager=15. Monitor for 1-2 weeks and validate sufficiency under real workloads.
-2. **Implement steps exhaustion detection**: Add monitoring so the orchestrator is notified when a subagent reaches its step limit, enabling recovery or re-delegation.
+1. **Steps configuration applied**: All agent steps have been adjusted per the v1.2 analysis (see section 4.7). Current:
+   orchestrator=45, planner=15, developer=25, reviewer=10, researcher=12, project-manager=15. Monitor for 1-2 weeks and
+   validate sufficiency under real workloads.
+2. **Implement steps exhaustion detection**: Add monitoring so the orchestrator is notified when a subagent reaches its
+   step limit, enabling recovery or re-delegation.
 3. **Standardize models**: Evaluate moving all subagents to the same model family for consistency.
-4. **Create testing agent**: Implement `test-engineer` specialized in writing and maintaining tests, offloading this responsibility from `developer`.
+4. **Create testing agent**: Implement `test-engineer` specialized in writing and maintaining tests, offloading this
+   responsibility from `developer`.
 5. **Activate local Ollama**: Complete the local provider configuration for offline development capability.
 6. **Add telemetry logging**: Track agent invocations, response times, step consumption, and error rates per agent.
-7. **Automate CONTEXT.md maintenance**: Add a step in Phase 6 (Archive) to review and update the glossary with compressed terms used during the change.
-8. **Implement skill-context validation**: Verify that loaded skills correspond to the active component (client vs server vs e2e) using the `pathPatterns` defined in skill metadata.
+7. **Automate CONTEXT.md maintenance**: Add a step in Phase 6 (Archive) to review and update the glossary with
+   compressed terms used during the change.
+8. **Implement skill-context validation**: Verify that loaded skills correspond to the active component (client vs
+   server vs e2e) using the `pathPatterns` defined in skill metadata.
 
 ---
 
