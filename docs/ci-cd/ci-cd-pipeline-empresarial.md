@@ -799,9 +799,9 @@ corregir, antes de producción. Se integra con el framework OWASP (Top 10 y DevS
 8. **Supply chain hardening — SLSA:** aplicar el framework Supply-chain Levels for Software Artifacts (niveles 1-4) para
    garantizar integridad y procedencia. Fuente: [slsa.dev](https://slsa.dev/) y [SLSA Spec
    v1.2](https://slsa.dev/spec/v1.2)
-9. **Firma de artifacts — Sigstore/cosign:** firmar imágenes y artifacts; verificar firma antes del deploy. Fuente:
-   [Sigstore Docs](https://docs.sigstore.dev/),
-   [slsa-github-generator](https://github.com/slsa-framework/slsa-github-generator)
+9. **Firma de artifacts — Sigstore/cosign:** firmar imágenes y artifacts; verificar firma antes del deploy. Para provenance,
+   usar `actions/attest` (unified, GitHub Artifact Attestations) en job aislado; `slsa-github-generator` está desmantelado.
+   Fuente: [Sigstore Docs](https://docs.sigstore.dev/), [GitHub Artifact Attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
 10. **Hardening del runner (GitHub Actions):** restringir permisos de tokens (read-only por defecto), usar OIDC en vez
     de secretos de larga duración, pin de acciones a SHA, revisar acciones de terceros, entornos separados. Fuente:
     [Security hardening for GitHub
@@ -1234,8 +1234,8 @@ promoverá por los entornos. Los artifacts incluyen SBOM (lista de componentes) 
 5. **SBOM (CycloneDX/SPDX):** generar y adjuntar el inventario de dependencias al artifact; publicarlo junto al release.
    Herramientas: Syft, CycloneDX CLI, Trivy.
 6. **Attestations (in-toto/SLSA provenance):** registrar quién construyó qué, con qué workflow, a partir de qué commit.
-   GitHub Actions: `actions/attest-build-provenance`. Fuente: [SLSA GitHub
-   Generator](https://github.com/slsa-framework/slsa-github-generator)
+   GitHub Actions: `actions/attest-build-provenance` v4 / `actions/attest` (unified). Para L3 defendible, correr en job
+   aislado (`needs: build`) consumiendo el digest del build (evita TOCTOU). **No usar slsa-github-generator** (desmantelado ago 2026). Fuente: [GitHub Artifact Attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
 7. **Publicación a registry:** npm registry (GitHub Packages, npmjs), ECR/Docker Hub para imágenes, Artifactory/Nexus
    como proxy central. Fuente: [Publishing Node.js packages — GitHub
    Docs](https://docs.github.com/en/actions/publishing-packages/publishing-nodejs-packages)
@@ -1258,14 +1258,14 @@ promoverá por los entornos. Los artifacts incluyen SBOM (lista de componentes) 
 
 ### 8.4 Herramientas comunes
 
-| Categoría            | Herramientas                                                    |
-| -------------------- | --------------------------------------------------------------- |
-| Versionado           | semantic-release, standard-version, changesets                  |
-| Registros            | GitHub Packages, npmjs, ECR, Docker Hub, Artifactory, Nexus     |
-| Firma                | cosign, sigstore, GPG                                           |
-| SBOM                 | Syft, CycloneDX, Trivy                                          |
-| Attestations         | actions/attest-build-provenance, in-toto, slsa-github-generator |
-| Escaneo contenedores | Trivy, Grype, Snyk                                              |
+| Categoría            | Herramientas                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Versionado           | semantic-release, standard-version, changesets                                                             |
+| Registros            | GitHub Packages, npmjs, ECR, Docker Hub, Artifactory, Nexus                                                |
+| Firma                | cosign, sigstore, GPG                                                                                      |
+| SBOM                 | Syft, CycloneDX, Trivy                                                                                     |
+| Attestations         | actions/attest-build-provenance v4, actions/attest (unified), in-toto (slsa-github-generator desmantelado) |
+| Escaneo contenedores | Trivy, Grype, Snyk                                                                                         |
 
 ### 8.5 Mejores prácticas
 
@@ -3387,6 +3387,10 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Base-image hardening (digest pin, distroless/alpine, no root UID 1001)     │  │
 │  │  │    · base de lista aprobada: pendiente (hoy solo trustedRegistries en      │  │
 │  │  │    hadolint + hash baseline de config-drift)                                │  │
+│  │  │    · Firma de base: SOLO condicional — DHI y gcr.io/distroless publican    │  │
+│  │  │      cosign verificable; las Official Images (library/*) NO tienen firma    │  │
+│  │  │      verificable en 2026 (Notary v1 se retira 8 dic 2026); alpine: no       │  │
+│  │  │      establecido. Para node:*-slim/alpine: digest pin + SBOM + vuln gate     │  │
 │  │  ├─ Secretos durante build: NO entran en el artifact (regla del stage)         │  │
 │  │  │    · secret scan de las capas propias (Trivy omite las de la base)          │  │
 │  │  ├─ Integridad de herramientas (PW.6.1): versiones exactas + hash              │  │
@@ -3416,12 +3420,26 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SUPPLY CHAIN / GOVERNANCE (build-time)                                        │  │
-│  │  ├─ Entorno de build controlado: runners efímeros alojados por GitHub         │  │
-│  │  ├─ Entrega al Stage 4: mismo artefacto construido, sin reconstruir (pull por  │  │
-│  │  │   digest) — prohibir rebuild en deploy                                     │  │
-│  │  ├─ Actualización base/actions: Dependabot semanal (docker + github-actions)  │  │
-│  │  └─ Decisión pendiente resuelta: multi-arch solo amd64, env vars nunca en      │  │
-│  │     artifact (Stage 6 las inyecta al desplegar)                                │  │
+│  │  ├─ Runner: efímero alojado por GitHub (o self-hosted --ephemeral);           │  │
+│  │  │   permissions mínimos; persist-credentials: false (zizmor artipacked Stage2)│  │
+│  │  ├─ Aislamiento de firma (SLSA L3): job de build SIN id-token/packages:write;  │  │
+│  │  │   firma + provenance en job aislado de Stage 5 (trusted-builder pattern)    │  │
+│  │  ├─ Paquete de traspaso 3→4→5 (artifact inmutable, retención ≥ SLA pipeline): │  │
+│  │  │   imagen (tar, amd64) + digest escaneado + SBOM + informe del scan          │  │
+│  │  │   · Stage 4 prueba ESA imagen (no rebuild)                                  │  │
+│  │  ├─ Gate Stage 5 (BLOQUEANTE, fail-closed): digest publicado == digest escaneado│  │
+│  │  │   · Comparar manifiesto-con-manifiesto (index digest ≠ manifest digest si    │  │
+│  │  │     hay attestations); tar→load→push NO está contractualmente garantizado   │  │
+│  │  │   · Alternativa: registry de candidatos + crane copy @digest (preserva bytes)│  │
+│  │  ├─ Egress del runner (opcional): Harden-Runner en audit → graduar a block      │  │
+│  │  ├─ Actualización: Dependabot semanal (docker + github-actions) con grouping,   │  │
+│  │  │   cooldown y SHA-pin de actions (Dependabot bump de SHAs)                   │  │
+│  │  ├─ SBOM viaja con la imagen hasta Stage 5 (artifact + attestation registry)   │  │
+│  │  │   · CycloneDX/SPDX; validación CISA-2026 tolerante a supplier/producer vacío │  │
+│  │  └─ Decisión resuelta: multi-arch solo amd64; env vars nunca en artifact        │  │
+│  │     (Stage 6 las inyecta al desplegar); manifiesto de entradas eliminado        │  │
+│  │     (redundante: lo cubren version.json/etiquetas OCI + provenance mode=max;     │  │
+│  │     confirmar que mode=max no filtra build-args)                                │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3473,7 +3491,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  │  ├─ Semantic Versioning + git tag (semantic-release/release-please)            │  │
  │  │  ├─ Publish to registry (npm/GHCR/ECR/Artifactory)                             │  │
  │  │  ├─ Artifact Signing (Cosign/Sigstore) — containers + binaries                 │  │
- │  │  ├─ SLSA Provenance Generation (slsa-github-generator)                         │  │
+ │  │  ├─ SLSA Provenance Generation (actions/attest-build-provenance v4 / actions/attest)│  │
+ │  │  │   · slsa-github-generator DESMANTELADO (aviso ago 2026); NO adoptar para obra nueva│  │
+ │  │  │   · L4 no existe en SLSA v1.2 (hermetic/reproducible son buenas prácticas, no gates)│  │
+ │  │  ├─ Digest gate (BLOQUEANTE): digest publicado == digest escaneado en Stage 3      │  │
+ │  │  │   (ver caja SUPPLY CHAIN build-time)                                           │  │
  │  │  ├─ SBOM signed attestation (cosign attest --type spdxjson)                    │  │
  │  │  ├─ Notarization platform (Apple notarization / Windows signtool)              │  │
  │  │  ├─ Immutable Digest Pinning (SHA256, not tag)                                 │  │
@@ -3920,7 +3942,7 @@ config/drift y meta-governance). Total: 34 → 44 filas.
 | MERGE          | Merge-time             | Linear history / no force-push                                                           | GitHub Rulesets                  | continuous              | squash/rebase, bloquear force-push                                                                                                                                       | CI(gate)   | [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)                                                                                             |
 | MERGE          | Merge-time             | Merge queue                                                                              | GitHub Rulesets                  | continuous              | merge_group FIFO, checks en grupo                                                                                                                                        | CI(gate)   | [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)                                                                                           |
 | MERGE          | Merge-time             | Bypass policies (SoD)                                                                    | GitHub Rulesets                  | continuous              | solo roles autorizados by-pass                                                                                                                                           | CI(gate)   | [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)                                                                                                                 |
-| BUILD/ARTIFACT | Build-time             | SLSA provenance (L1→L3)                                                                  | CI (build service)               | post-build              | slsa-github-generator / GitHub OIDC                                                                                                                                      | CD start   | [SLSA](https://slsa.dev/spec/v1.0-rc2/levels)                                                                                                                                                                                                              |
+| BUILD/ARTIFACT | Build-time             | SLSA provenance (L1→L3)                                                                  | CI (build service)               | post-build              | actions/attest / GitHub OIDC (slsa-github-generator desmantelado)                                                                                                        | CD start   | [SLSA](https://slsa.dev/spec/v1.2/levels)                                                                                                                                                                                                                  |
 | BUILD/ARTIFACT | Build-time             | SBOM (CycloneDX/SPDX)                                                                    | CI                               | post-build              | syft / CycloneDX                                                                                                                                                         | CD start   | [OWASP CycloneDX](https://owasp.org/www-project-cyclonedx/)                                                                                                                                                                                                |
 | BUILD/ARTIFACT | Supply chain           | Artifact signing (cosign/sigstore)                                                       | CI (OIDC keyless)                | post-build              | cosign sign + Fulcio + Rekor                                                                                                                                             | CD start   | [Sigstore](https://www.sigstore.dev/)                                                                                                                                                                                                                      |
 | BUILD/ARTIFACT | Supply chain           | Immutable artifacts                                                                      | CI/CD                            | post-build              | artifact promovido, no rebuild                                                                                                                                           | CD         | [SLSA](https://slsa.dev/spec/v1.0-rc2/levels)                                                                                                                                                                                                              |
@@ -5050,16 +5072,18 @@ build), y Reproducibility (track futuro).
 
 #### Niveles de Build (qué requiere cada uno)
 
-| Nivel            | Requisito                                                                                                                                            | Confianza                                                            | Implementación en GitHub Actions                                  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Build L1**     | Provenance existe — build script produce un documento con builder identity, source repo, output digest                                               | Audit trail, habilita tooling                                        | Cualquier pipeline que genere un provenance doc                   |
-| **Build L2**     | Hosted, non-forgeable — build en plataforma managed + provenance generada y firmada por la plataforma, NO por user scripts                           | Compromised build script no puede forge provenance                   | GitHub Actions + GitHub Artifact Attestations (out of box)        |
-| **Build L3**     | Hardened, hermetic — ephemeral isolated environments, no shared state, no network access (hermetic), provenance out-of-band, two-party source review | Even con full control del build config, no se puede forge provenance | Reusable workflows + `actions/attest` con trusted-builder pattern |
-| **Reproducible** | Bit-for-bit reproducible builds                                                                                                                      | Aspiracional/future; pocas orgs operan aquí                          | slsa-framework/slsa-github-generator (maintenance mode)           |
+| Nivel            | Requisito                                                                                                                                            | Confianza                                                            | Implementación en GitHub Actions                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Build L1**     | Provenance existe — build script produce un documento con builder identity, source repo, output digest                                               | Audit trail, habilita tooling                                        | Cualquier pipeline que genere un provenance doc                                                                                   |
+| **Build L2**     | Hosted, non-forgeable — build en plataforma managed + provenance generada y firmada por la plataforma, NO por user scripts                           | Compromised build script no puede forge provenance                   | GitHub Actions + GitHub Artifact Attestations (out of box)                                                                        |
+| **Build L3**     | Hardened, hermetic — ephemeral isolated environments, no shared state, no network access (hermetic), provenance out-of-band, two-party source review | Even con full control del build config, no se puede forge provenance | Reusable workflows + `actions/attest` con trusted-builder pattern                                                                 |
+| **Reproducible** | Bit-for-bit reproducible builds                                                                                                                      | Aspiracional/future; pocas orgs operan aquí                          | slsa-framework/slsa-github-generator (maintenance mode / desmantelado ago 2026) — NO adoptar para obra nueva; usar actions/attest |
 
-> **Nota:** slsa-github-generator está en **maintenance mode** (último release v2.1.0, Feb 2025). GitHub Artifact
-> Attestations es el camino recomendado en GitHub Actions. Verificar con `gh attestation verify` en vez de
-> `slsa-verifier`.
+> **Nota (actualizado 2026-12):** slsa-github-generator está **desmantelado** (aviso ago 2026; última release v2.1.0, Feb
+> 2025). **NO adoptar para obra nueva** — migrar a `actions/attest` / `actions/attest-build-provenance` v4. Verificar con
+> `gh attestation verify` (no `slsa-verifier`). También: SLSA **L4 no existe en v1.2** (hermetic/reproducible son buenas
+> prácticas, no gates de nivel). Para un L3 defendible, el attest debe correr en un job aislado (`needs: build`) que
+> consuma el digest del build (evita TOCTOU), y Stage 5 debe verificar con `gh attestation verify` + `cosign verify`.
 
 #### Implementación — GitHub Artifact Attestations (recomendado 2025+)
 
@@ -5339,6 +5363,18 @@ enterprise.
 > **Nota para ERP:** El target recomendado es **SLSA Build L2** (hosted build + signed provenance + SBOM). SLSA L3/L4
 > requiere hermetic builds, two-party verification, y hardened runners — justified para distribución externa, overkill
 > para ERP interno. Ver §23.3 diagrama para la distribución correcta de SLSA claims.
+>
+> **Nota sobre transporte de imagen entre stages (Stage 3 → 5):** con `load: true`/exportador `docker`, build-push-action
+> NO añade attestations (el store local no soporta imágenes con attestations). El digest publicado con attestations es el
+> **digest del index**, no el del manifiesto de plataforma; comparar "digest Stage 3 == digest Stage 5" naive fallará o
+> comparará objetos distintos. La igualdad tar→load→push **no está contractualmente garantizada** (re-serialización del
+> manifiesto, re-compresión de capas). Debe **verificarse en runtime (fail-closed)**. Alternativa mainstream:
+> registry de candidatos + `crane copy @digest` (preserva bytes; tar es para air-gapped). Harden-Runner es opcional
+> (audit → block); GitHub también ofrece firewall de egress nativo (jun 2026). Base-image signature verification es
+> condicional: solo DHI y gcr.io/distroless publican cosign verificable; las Official Images (`library/*`) no tienen
+> firma verificable en 2026 (Notary v1 se retira 8 dic 2026); alpine no está establecido. Para `node:*-slim`/`alpine`:
+> digest pin + SBOM + vuln gate. SBOM: validar contra CISA 2026 tolerando `supplier`/Component-Producer vacío (gap de
+> Trivy CycloneDX).
 
 ### 25.10 CISA CI/CD Security Guidance
 
