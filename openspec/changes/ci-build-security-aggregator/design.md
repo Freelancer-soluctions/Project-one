@@ -2,7 +2,9 @@
 
 ## Context
 
-El job `build-complete` (ci.yml:4155, name `Build Complete`, ESTRICTO) es el agregador general del Stage 3 (BUILD). Actualmente agrega `repo-discovery`, `client-build`, `server-build`. No existe un agregador para los controles de seguridad de build (Trivy, SBOM validation, base-image, malware, scan-evidence). Sin `build-security-complete`, un fallo en seguridad de build no bloquea el Stage 4.
+El job `build-complete` (build.yml:735, name `Build Complete`, ESTRICTO) es el agregador general del Stage 3 (BUILD) en `build.yml`. Agrega `build-substage-complete`, `build-security-complete`, `build-quality-complete`. El job `build-security-complete` (build.yml:1200) agrega los controles de seguridad de build (`image`, `trivy`). Sin `build-security-complete`, un fallo en seguridad de build no bloquea el Stage 4.
+
+Nota: existe un `build-complete` distinto en `ci.yml:4145` (name `Build Complete`) que agrega compile jobs (`repo-discovery`, `client-build`, `server-build`). Ambos se llaman `Build Complete` (nombre congelado) pero son agregadores de workflows distintos. Ver nota de nombre duplicado en §3.2 de CONTEXT-CICD.md.
 
 Referencia: proposal.md — Why.
 
@@ -11,12 +13,12 @@ Referencia: proposal.md — Why.
 **Goals:**
 
 - Crear job `build-security-complete` como agregador estricto de los controles de seguridad de build.
-- `build-complete` debe contener `build-security-complete` en sus `needs` (para que un fallo en seguridad de build bloquee el Stage 4).
-- Blocking desde día uno.
+- `build-complete` (build.yml) contiene `build-security-complete` en sus `needs` (ya implementado en build.yml:736-739).
+- Blocking desde día uno a nivel de job; merge-level via required check independiente.
 
 **Non-Goals:**
 
-- No modificar `prebuild-security-complete` (agregador pre-build en `ci.yml:3986`, Stage 2).
+- No modificar `prebuild-security-complete` (agregador pre-build en `ci.yml:4169`, Stage 2).
 - No añadir nuevos controles de seguridad (solo el agregador).
 
 ## Decisions
@@ -24,55 +26,41 @@ Referencia: proposal.md — Why.
 **D1: Agregador estricto (fail on failure/cancelled/unauthorized skip)**
 
 - Pattern: `ci-gaps-priority-1-2` (G2+G3) — veredicto ESTRICTO en `scripts/ci/stage-aggregator-verdict.mjs`.
-- `if: always()`, `needs: [trivy, ...]` (todos los controles de seguridad de build).
+- `if: always()`, `needs: [image, trivy]` (todos los controles de seguridad de build).
 - Fail si cualquier need falla o se cancela.
 
-**D2: NO se puede wirear a `build-complete.needs` → required check independiente**
+**D2: `build-complete` (build.yml) contiene `build-security-complete`**
 
-- El design pedía `build-complete.needs += build-security-complete`. Es **imposible**: `needs` solo referencia jobs del MISMO workflow, y `build-complete` está en `ci.yml` mientras los controles de seguridad de build están en `build.yml`.
-- Alternativas evaluadas y descartadas:
-  - `workflow_run`: no permite expresar un `needs`, se dispara después del workflow y no bloquea el merge por sí mismo.
-  - Mover los controles de seguridad de build a `ci.yml`: refactor grande (imagen, trivy, evidencia, malware) fuera de scope; además partiría el build del escaneo del artefacto.
-- Sustituto: `Build Security Complete` se bindea como **required check independiente** del ruleset 21227644 (task 1.4), el mismo mecanismo que ya usa `Governance: PR Body Lint` (workflow distinto, check independiente). Enforcement equivalente (merge bloqueado) sin agregación transitiva.
-- Consecuencia honesta: mientras el binding no esté hecho, el check se **reporta** pero no bloquea. El change no puede cerrar esa parte sin un run real + confirmación del owner (task 1.4/2.1).
+- `build-complete.needs` incluye `build-security-complete` (build.yml:736-739: `build-substage-complete`, `build-security-complete`, `build-quality-complete`).
+- Si `build-security-complete` falla → `build-complete` falla → Stage 4 bloqueado.
+- `build-security-complete` es un sub-agregador del Stage 3, no un peer de `build-complete`.
 
 **D3: Distinto de `prebuild-security-complete`**
 
-- `prebuild-security-complete` (ci.yml:3976) es el agregador del Stage 2 (pre-build security).
+- `prebuild-security-complete` (ci.yml:4169) es el agregador del Stage 2 (pre-build security).
 - `build-security-complete` es el agregador del Stage 3 (build security).
 - No confundirlos. Nombres distintos por design.
 
-**D4: Ubicación**
+**D4: Enforcement a nivel de merge**
 
-- `build-security-complete` vive en `build.yml` (donde corren los controles de seguridad de build: `image` con validación de SBOM, `trivy` con los gates de vulnerabilidades, evidencia y malware). `build-complete` sigue en `ci.yml`.
-- `needs: [image, trivy]`: `image` no tiene skip legítimo; `trivy` sí (ver D5).
-
-**D5: Semántica del skip autorizado: `trivy` solo en `pull_request`**
-
-- `trivy` corre con `if: github.event_name != 'pull_request'` (en PRs no hay imagen publicada). Un agregador estricto sin esa excepción quedaría rojo en **todos** los PRs.
-- El modo `build-security` recibe `EVENT_NAME` (por `env`) y autoriza el skip de `trivy` **solo** si el evento es `pull_request`. Si el evento falta (env vacío) no se autoriza nada: fail-closed.
-- Un `trivy` skipped en `push`/`merge_group` sí es un fallo: ahí la imagen existe y el escaneo debe haber corrido.
-- `image` nunca se autoriza: si el compile falla y `image` se salta, el agregador se pone rojo (duplica señal, coherente con el resto de agregadores estrictos).
-
-**D6: Veredicto en script testeado (no jq inline)**
-
-- Se extiende `scripts/ci/stage-aggregator-verdict.mjs` con el modo `build-security` (+ `EVENT_NAME`) y tests en `stage-aggregator-verdict.test.mjs` (9 casos nuevos: skip autorizado/no autorizado por evento, evento ausente, `image` failure/cancelled/skipped).
-- El job hace `actions/checkout` (necesita el repo para el script) y pasa `NEEDS: toJSON(needs)` + `EVENT_NAME` por `env`, nunca interpolados en `run:` (PRD regla #5).
+- `build-complete` (build.yml) es un agregador interno del workflow. No está vinculado al ruleset 21227644 directamente.
+- `build-security-complete` se vincula como required check independiente al ruleset 21227644 (task 1.4), mismo mecanismo que `Governance: PR Body Lint` (§3.2).
+- Mientras no se bindee, el check se reporta pero **no** bloquea el merge.
+- `build-complete` (ci.yml:4145) es el que está (o estará) vinculado al ruleset como `Build Complete`.
 
 ## Risks / Trade-offs
 
-- [Riesgo → materializado] Workflows distintos no pueden tener `needs` directos. Mitigación aplicada: required check independiente (D2). Queda como deuda de gobernanza hasta el binding (task 1.4).
+- [Riesgo] Nombre duplicado `Build Complete`: dos jobs con el mismo `name` en workflows distintos (`ci.yml:4145` y `build.yml:737`). Al vincular al ruleset, puede haber ambigüedad. Mitigación: renombrar el de `build.yml` a `Build Complete (build.yml)` (ya aplicado).
 - [Riesgo] El agregador puede bloquear el pipeline si un control falla. Es el comportamiento deseado.
-- [Riesgo] Bindear el check antes de que exista un run real deja **todos** los PRs bloqueados. Mitigación: el procedimiento de §29.6 exige confirmar el contexto reportado antes del `PUT`.
-- [Trade-off] Un PR con el compile rojo tendrá dos checks rojos (`Build Complete` y `Build Security Complete`): ruido aceptable frente a tolerar skips.
 
 ## Migration Plan
 
-1. Extender `scripts/ci/stage-aggregator-verdict.mjs` con el modo `build-security` + `EVENT_NAME` (D5/D6) y sus tests.
-2. Crear el job `build-security-complete` en `build.yml` (`if: always()`, `needs: [image, trivy]`, checkout, veredicto por script).
-3. ~~Añadir `build-security-complete` a `build-complete.needs`~~ → imposible (D2); se sustituye por el binding al ruleset (task 1.4).
-4. Ejecutar `actionlint` sobre `build.yml`.
-5. Documentar en `docs/CONTEXT-CICD.md` §29.6 (y §3.2, tabla de jobs y convención de nombres).
+1. Crear job `build-security-complete` en `build.yml` como agregador estricto. ✅ (implementado)
+2. `build-complete` (build.yml) contiene `build-security-complete` en `needs`. ✅ (ya en build.yml:736-739)
+3. Extender `scripts/ci/stage-aggregator-verdict.mjs` con modo `build-security` + tests. ✅ (implementado)
+4. Vincular `Build Security Complete` como required check independiente en ruleset 21227644. ⏳ (pendiente de confirmación del owner)
+5. Ejecutar `actionlint` sobre `build.yml`. ✅
+6. Actualizar `docs/CONTEXT-CICD.md` §29. ✅ (pendiente de actualizar §29.6)
 
 ## Rollback
 

@@ -12,5 +12,5 @@
 
 ## 2. Verificación
 
-- [x] 2.1 Ejecutar el job `image` en un PR de prueba y confirmar que el step de validación SBOM pasa con el SBOM actual (pendiente: requiere commit + push + CI run)
+- [ ] 2.1 Ejecutar el job `image` en un PR de prueba y confirmar que el step de validación SBOM pasa con el SBOM actual (pendiente: requiere commit + push + CI run)
 - [x] 2.2 Ejecutar `openspec validate ci-build-sbom-validation` y confirmar que pasa

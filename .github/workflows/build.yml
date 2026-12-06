@@ -729,10 +729,12 @@ jobs:
   # Consolida los tres substages (build-substage, security, quality) en un
   # único required check: `Build Complete`. Cada sub-agregador se evalúa
   # de forma independiente; si alguno falla, el global falla (fail-closed).
-  # Binding al ruleset 21227644: nombre congelado `Build Complete`.
+  # Nombre interno del workflow build.yml (NO vinculado al ruleset 21227644;
+  # el vinculado es el de ci.yml). Se mantiene `Build Complete` por consistencia
+  # con la familia de agregadores, pero se distingue por workflow.
   # ═══════════════════════════════════════════════════════════════
   build-complete:
-    name: Build Complete
+    name: Build Complete (build.yml)
     needs:
       - build-substage-complete
       - build-security-complete
@@ -790,6 +792,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+
+      # Node + dependencias (validate-trivy-unfixed.mjs necesita el paquete yaml)
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
 
       # La descarga de la BD es el único punto frágil conocido del gate
       # (`FATAL failed to download vulnerability DB`): 3 intentos y fail-closed.
@@ -1184,19 +1195,16 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/stage-aggregator-verdict.mjs build-substage
 
-  # ═══════════════════════════════════════════════════════════════
+  # ============================================================================
   # Agregador de seguridad de STAGE 3 (change `ci-build-security-aggregator`)
   # ESTRICTO: falla ante failure/cancelled/skipped NO autorizado.
-  # Único skip autorizado: `trivy` en `pull_request` (su `if` es
-  # `github.event_name != 'pull_request'`: en PRs no hay imagen publicada que
+  # Unico skip autorizado: `trivy` en `pull_request` (su `if` es
+  # `github.event_name != 'pull_request': en PRs no hay imagen publicada que
   # escanear). Fail-closed si el evento falta.
-  # LIMITACIÓN REAL: este job vive en `build.yml`, así que NO puede entrar en
-  # `build.yml`, así que no puede entrar en `build-complete.needs` (workflows
-  # distintos). Su enforcement es TRANSITIVO vía `build-complete` (agregador
-  # global): si este falla, `build-complete` falla. No se bindea al ruleset
-  # por sí solo — solo `Build Complete` lo está.
-  # `name:` CONGELADO: renombrarlo rompe el binding del agregador global.
-  # ═══════════════════════════════════════════════════════════════
+  # `build-security-complete` esta contenido en `build-complete` (L735-739):
+  # si este falla, `build-complete` falla -> Stage 4 bloqueado.
+  # `name:` CONGELADO: renombrarlo rompe el binding del agregador.
+  # ============================================================================
   build-security-complete:
     name: Build Security Complete
     needs:

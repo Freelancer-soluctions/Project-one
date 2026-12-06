@@ -203,14 +203,15 @@ undefined`, verificado con `--debug`) — usar siempre los scripts raíz `npm ru
 - `CI Complete` depende transitivamente de TODOS los sub-agregadores (`Prebuild Governance Complete`,
   `Prebuild Quality Complete`, `Prebuild Security Complete`, `Prebuild Tests Complete`, `Build Complete`,
   `Postbuild Tests Complete`, `Postbuild Analysis Complete`, `zombie-workflow-guard`, `repo-discovery`).
-  Si cualquiera falla, `CI Complete` falla → merge bloqueado.
+  Si cualquiera falla, `CI Complete` falla (job-level). Merge-level: solo los required checks del ruleset bloquean (hoy 3: `Governance: PR Body Lint`, `Prebuild Governance Complete`, `Prebuild Security Complete`). `CI Complete` y `Build Complete` son advisory a nivel de merge hasta vinculación (G4, change `ci-build-gates`).
 - Los sub-agregadores individuales NO están vinculados al ruleset: su enforcement llega transitivamente a través
   de `CI Complete`.
 - **Excepción estructural** (change `ci-build-security-aggregator`): `Build Security Complete` (job
   `build-security-complete` en `build.yml`) agrega los controles de seguridad de STAGE 3 (`image`, `trivy`) y
-  **no puede** llegar a `CI Complete` — `needs` no cruza workflows. Su enforcement exige un binding
-  **independiente** al ruleset 21227644 (task 1.4 del change, pendiente de un run real + confirmación del owner);
-  hasta entonces se reporta y no bloquea. Ver §29.6.
+  **no puede** llegar a `CI Complete` (en `ci.yml`) — `needs` no cruza workflows. Sin embargo, SÍ está contenido
+  en `build-complete` (L735 en `build.yml`), que agrega los substages de seguridad/calidad/compilación.
+  Su enforcement a nivel de merge exige un binding **independiente** al ruleset 21227644 (task 1.4 del change,
+  pendiente de un run real + confirmación del owner); hasta entonces se reporta y no bloquea. Ver §29.6.
 - `Governance: PR Body Lint` (emitido por `pr-metadata.yml`) se mantiene como required check independiente
   (no está en `ci.yml`, por lo que no puede agregarse a `CI Complete`).
 - Integration ID: `15368` (origen: config del ruleset vía API).
@@ -2121,7 +2122,7 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
 
 ### 29.1 Escaneo de imagen (Trivy)
 
-- **Job `trivy`** en `build.yml:362-615`, corre después de `image`, solo en `push` a `main`/tags y `merge_group`
+- **Job `trivy`** en `build.yml:767-1038`, corre después de `image`, solo en `push` a `main`/tags y `merge_group`
   (`if: github.event_name != 'pull_request'`).
 - **Blocking**: `scan-type: image`, `severity: CRITICAL,HIGH`, `ignore-unfixed: 'true'`, `exit-code: '1'`, formato SARIF
   → `trivy-image-blocking.sarif`. Sube a Security tab.
@@ -2291,11 +2292,7 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
 - **Skip autorizado**: `trivy` **solo** en `pull_request` (su `if` es `github.event_name != 'pull_request'`: en PRs no
   se publica imagen que escanear). El modo recibe `EVENT_NAME` por `env`; si el evento falta, el skip NO se autoriza
   (fail-closed). `image` nunca tiene skip autorizado: si el build falla, este agregador también se pone rojo.
-- **Limitación estructural (por qué NO está en `build-complete.needs`)**: `needs` **no cruza workflows**.
-  `build-complete` vive en `ci.yml` y `build-security-complete` en `build.yml`, así que la agregación transitiva por
-  `needs` (patrón de `ci-complete`) es imposible sin mover los controles de seguridad de build a `ci.yml` (refactor
-  fuera de scope de este change). Se descartó `workflow_run`: no permite expresar un `needs` y no bloquea el merge por
-  sí mismo.
+- **Relacion con `build-complete`**: `build-complete` **SÍ** existe en `build.yml` (L735) y **contiene** `build-security-complete` en sus `needs` (L736-739: `build-substage-complete`, `build-security-complete`, `build-quality-complete`). No hay cross-workflow `needs`: ambos estan en el mismo workflow (`build.yml`). El comentario anterior ("needs no cruza workflows") era incorrecto: `build-complete` en `ci.yml` (L4145) es un agregador distinto (compile jobs: `client-build`, `server-build`). El de `build.yml` es el que agrega los substages de seguridad/calidad. Ambos se llaman `Build Complete` (nombre congelado) — ver nota de nombre duplicado en §3.2.
 - **Enforcement real**: required check **independiente** del ruleset 21227644 (task 1.4 del change), mismo mecanismo que
   `Governance: PR Body Lint` (§3.2). Mientras no se bindee, el check se reporta pero **no** bloquea.
 - **Procedimiento de binding** (exige ≥1 run real del job y confirmación del owner):

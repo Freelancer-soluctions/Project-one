@@ -24,3 +24,6 @@ apps/server/prisma/generated/
 
 .opencode/skills/**
 openspec/**
+
+docs/CONTEXT-CICD.md
+docs/ci-cd/ci-cd-pipeline-empresarial.md

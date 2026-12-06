@@ -60,7 +60,7 @@ Referencia: proposal.md — Why.
 
 **D6: `supplier` no es un campo requerido (deviation documentada)**
 
-- La lista CISA que versionamos (§29.5 de `docs/CONTEXT-CICD.md`) cubre hashes, licencias, herramienta generadora, contexto de generación y firma — no `supplier`. `supplier` venía de la lista CISA 2021.
+- La lista CISA que versionamos (§29.8 de `docs/CONTEXT-CICD.md`) cubre hashes, licencias, herramienta generadora, contexto de generación y firma — no `supplier`. `supplier` venía de la lista CISA 2021.
 - Trivy no emite `supplier` (ni `metadata.supplier`, ni top-level, ni por componente) en su SBOM CycloneDX. Exigirlo dejaría el gate permanentemente en rojo, y estamparlo en el SBOM haría la comprobación tautológica.
 - El autor/supplier del SBOM se cubre por la attestation SLSA L2 (subject = digest, OIDC = repo/commit).
 - Verificado con Trivy 0.77.0 / CycloneDX 1.7 sobre un `package-lock.json` real: 767 componentes, 0 errores tras el ajuste.
