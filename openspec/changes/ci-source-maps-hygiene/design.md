@@ -64,17 +64,21 @@ mapas al público (lo que además rompería la premisa del 404 de nginx).
 
 ### D6: Shell robusto
 
-**Decisión:** el step usa `set -uo pipefail` (**sin** `-e`), guarda `[ ! -d "$DIST" ]` antes de contar y decide el
-veredicto de forma explícita al final.
+**Decisión:** el step usa `set -uo pipefail` (el `-e` lo inyecta `shell: bash` del runner, por lo que está
+activamente presente aunque no se declare en el script). El guard `|| true` neutraliza el abort cuando `grep -rl`
+sale 1 (sin coincidencias, que es el resultado esperado), y el veredicto se decide de forma explícita al final.
 
-**Rationale:** `grep -rl` sin coincidencias sale **1** — que es el resultado esperado — y con `set -e` habría abortado
-el step justo antes de escribir el reporte. El guard cubre el caso de un build que no deja output.
+**Rationale:** `grep -rl` sin coincidencias sale **1** — que es el resultado esperado — y con `-e` (inyectado por el
+runner) habría abortado el step antes de escribir el reporte si no existiera el guard `|| true`. El guard
+`[ ! -d "$DIST" ]` cubre el caso de un build que no deja output. **El guard es load-bearing:** retirarlo por parecer
+redundante (asumiendo que "no hay -e") provocaría abort del step en el caso bueno y runs rojos.
 
 ## Verification evidence (2026-12-03, local)
 
 - Build local (`npm run build --workspace=apps/client`): **71** archivos `.map` en `apps/client/dist/assets/` y
   **0** archivos `.js` con `sourceMappingURL`.
-- Lógica del step ejecutada con el `dist` real → reporte `estado: OK`, exit **0**.
+- Lógica del step ejecutada con el `dist` real → reporte `estado: OK`, exit **0**. Verificado que el reporte tiene
+  exactamente las 7 líneas esperadas (sin `integer expression expected` ni fragmento huérfano).
 - Lógica ejecutada contra un `dist` sintético (sin `.map` y con `sourceMappingURL`) → `estado: FAIL`,
   `::error::source maps hygiene FAIL (.map=0, sourceMappingURL=1)`, exit **1**.
 - `ci.yml` parseado: job con `continue-on-error: true`, `timeout-minutes: 10`, 5 steps, `if` path-scoped, ausente de

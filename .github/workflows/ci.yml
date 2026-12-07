@@ -2676,12 +2676,15 @@ jobs:
   # gzip) + Lighthouse CI (LCP/TBT/tamaño total) sobre el build estático servido
   # por `vite preview`.
   #
-  # Gate BLOCKING: el build entró en el budget (200 375 B de `total-byte-weight`
-  # contra 230 400 B = 225 KB, con LCP 211 ms y TBT 0 ms) al lazy-loadear `Home`
-  # en `App.jsx`. El job está en `prebuild-quality-complete.needs` y ese agregador
-  # cuelga de `CI Complete`, único required check del ruleset 21227644: el gate de
-  # merge es efectivo sin binding adicional (verificado 2026-12-03, change
-  # `ci-bundle-size-budget`).
+  # Gate: el build entró en el budget (218.84 kB de entry contra 240 kB, 166.65 kB
+  # de `Notes` contra 200 kB, 648.15 kB total JS contra 700 kB; Lighthouse LCP/TBT/
+  # total-byte-weight en verde) al lazy-loadear `Home` en `App.jsx`. El job está en
+  # `prebuild-quality-complete.needs` y ese agregador cuelga de `CI Complete`. El
+  # binding de `CI Complete` al ruleset 21227644 está PENDIENTE (acción manual del
+  # owner, out-of-repo): hasta que se bindee, el job corre y reporta pero NO
+  # bloquea el merge (verificado por API 2026-12-06: required checks actuales =
+  # `Governance: PR Body Lint`, `Prebuild Governance Complete`, `Prebuild Security
+  # Complete`; ni `CI Complete` ni `Prebuild Quality Complete` son required).
   frontend-budgets:
     if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
     name: 'Prebuild Quality: Frontend Budgets'
@@ -2775,9 +2778,11 @@ jobs:
         run: npm run build --workspace=apps/client
       - name: Verificar source maps (generados + sin sourceMappingURL)
         shell: bash
-        # Sin `set -e`: `grep -rl` sale 1 cuando no encuentra nada (que es el
-        # resultado esperado) y no debe abortar el step antes de escribir el
-        # reporte. El veredicto se decide explícitamente al final.
+        # Con `shell: bash` el runner inyecta `set -eo pipefail` (el `-e` NO está
+        # declarado aquí pero está activo). El guard `|| true` neutraliza el abort
+        # cuando `grep -rl` sale 1 (sin coincidencias, que es el resultado esperado)
+        # para que el step llegue a escribir el reporte; el veredicto se decide
+        # explícitamente al final.
         run: |
           set -uo pipefail
           DIST=apps/client/dist
@@ -2787,9 +2792,8 @@ jobs:
             echo "::error::no existe $DIST (el build no dejó output)"
             exit 1
           fi
-          maps=$(find "$DIST" -name '*.map' | wc -l | tr -d ' ' || echo 0)
-          refs=$(grep -rl sourceMappingURL "$DIST" --include='*.js' 2>/dev/null | wc -l | tr -d ' ' || echo 0)
-          echo "DEBUG: maps=$maps refs=$refs"
+          maps=$(find "$DIST" -name '*.map' | wc -l | tr -d ' ' || true)
+          refs=$(grep -rl sourceMappingURL "$DIST" --include='*.js' 2>/dev/null | wc -l | tr -d ' ' || true)
           status=OK
           if [ "$maps" -lt 1 ] || [ "$refs" -ne 0 ]; then status=FAIL; fi
           {
@@ -4124,7 +4128,9 @@ jobs:
       # `SERVER_JOBS` de `scripts/ci/quality-aggregator-verdict.mjs`).
       - api-breaking-changes
       # Budgets del cliente (size-limit + Lighthouse LCP/TBT/total). La ruta `/`
-      # entra por debajo del budget (200 375 B medidos vs 204 800 B).
+      # entra por debajo del budget (218.84 kB entry / 240 kB, 166.65 kB `Notes` /
+      # 200 kB, 648.15 kB total JS / 700 kB; Lighthouse total-byte-weight 200 375 B
+      # medidos vs 230 400 B = 225 KB).
       - frontend-budgets
       - root-manifest-guard
       - openspec-validate

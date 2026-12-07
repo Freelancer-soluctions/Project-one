@@ -230,7 +230,7 @@ quedan pendientes validaciones de pr y verificacion final
 
 
 
-1. ci-bundle-size-budget — solo binding en ruleset (ya implementado)
+1. ci-bundle-size-budget — solo binding en ruleset (ya implementado) xx
 2. ci-bundle-analysis — baja complejidad, nueva devDep
 3. ci-source-maps-hygiene — sin deps nuevas
 4. ci-artifact-content-validation — crea el agregador build-quality-complete
@@ -238,11 +238,16 @@ quedan pendientes validaciones de pr y verificacion final
 6. ci-image-layer-efficiency — beta quality, calibrar thresholds
 
 
+ci-build-runner-hardening
+ci-build-transfer-package
+ci-build-harden-runner
+ci-build-dependabot-policy
 
 
 
 
 
+Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos
 
 En que casos es mejor usar npx que npm
 

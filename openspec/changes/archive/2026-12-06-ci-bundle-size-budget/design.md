@@ -23,26 +23,32 @@ artefactos originales y documenta el estado real y las mejoras pendientes.
 
 ## Decisions
 
-### D1: El job ya es gate de merge — no hay binding pendiente en el ruleset
+### D1: El job NO es gate de merge hoy — el binding está pendiente (acción manual del owner)
 
-**Decisión:** `frontend-budgets` **sí** bloquea el merge hoy, sin binding propio. La cadena verificada es
-`frontend-budgets` → `prebuild-quality-complete` → `CI Complete` → ruleset 21227644, y `CI Complete` es el **único**
-required check del ruleset (`docs/CONTEXT-CICD.md` §3.2, API re-verificada 2026-11-17). Los sub-agregadores no se
-bindearon a propósito: su enforcement llega transitivamente.
+**Decisión:** `frontend-budgets` **no** bloquea el merge hoy. La cadena técnica está cableada
+(`frontend-budgets` → `prebuild-quality-complete` → `CI Complete`), pero el punto final de la cadena
+(`CI Complete`) **no está en el ruleset 21227644**. La verificación por API (2026-12-06) muestra que los
+required checks actuales son solo 3: `Governance: PR Body Lint`, `Prebuild Governance Complete` y
+`Prebuild Security Complete`. Ni `CI Complete` ni `Prebuild Quality Complete` son required. Por tanto, un
+rojo en `frontend-budgets` no impide el merge hasta que el owner bindee `CI Complete` al ruleset
+manualmente (acción out-of-repo, fuera de este change).
 
-**Corrección de premisa:** `proposal.md`, el `design.md` original y el comentario del job en `ci.yml` afirmaban que
-"ningún agregador es required check" y que "el último paso pendiente es marcar el job como required status check".
-Ambas afirmaciones son falsas: §3.2 documenta lo contrario desde el change `ci-build-gates`. No existe acción
-out-of-repo pendiente para este gate. Bindear `Prebuild Quality Complete` como check adicional sería redundante e
-introduciría un required check extra que el repo decidió no tener.
+**Corrección de premisa (segunda iteración):** el change nació afirmando "binding pendiente", luego se
+reescribió afirmando "no hace falta binding porque CI Complete ya es required". Ambas premisas son
+falsas respecto a la realidad verificada por API: el binding falta y debe hacerse. La línea 201 de
+`docs/CONTEXT-CICD.md` §3.2 ("CI Complete — único required check") se contradice con sus propias líneas
+206/899/1141, que coinciden con la API real (3 required checks; CI Complete advisory). Se registra
+como deuda documental.
 
-### D2: El skip path-scoped sigue siendo fail-closed
+### D2: El skip path-scoped sigue siendo fail-closed (pero no alcanza sin binding)
 
 **Decisión:** el veredicto de `prebuild-quality-complete` se calcula en
 `scripts/ci/quality-aggregator-verdict.mjs`, que incluye `frontend-budgets` en `CLIENT_JOBS`. Un `skipped` solo se
 autoriza si el evento no es `pull_request` o si `repo-discovery` reporta `client == 'false'`; cualquier otra
 combinación devuelve `frontend-budgets: skipped` y exit 1. No hay agujero por path-scoping: si cambió el cliente y el
-job no reporta verde, `Prebuild Quality Complete` falla y con él `CI Complete`.
+job no reporta verde, `Prebuild Quality Complete` falla. **Pero** esa falla solo bloquea el merge cuando `CI Complete`
+esté bindeado al ruleset; hasta entonces, el agregador rojo es informativo. El binding (manual, owner) cierra ese
+hueco.
 
 ### D3: Mejoras opcionales (fase 2) — no implementadas aquí
 
@@ -51,11 +57,11 @@ válidas pero **no se implementaron**: la primera exige un consumidor de la seri
 triplica el tiempo del job sin datos de flakiness que lo justifiquen (no hay runs rojos por ruido registrados). Se
 documentan como pendientes en `tasks.md` (2.2 y 2.3) en lugar de aplicarlas a ciegas.
 
-## Verification evidence (2026-12-03, local)
+## Verification evidence (2026-12-06, local + API)
 
 - Job (`ci.yml`): `actions/checkout@fbc6…` y `actions/upload-artifact@cf43…` SHA-pinned; `timeout-minutes: 15`;
   `permissions: contents: read`; `if: needs.repo-discovery.outputs.client == 'true' && github.event_name ==
-'pull_request'`; presente en `prebuild-quality-complete.needs`.
+'pull_request'`; presente en `prebuild-quality-complete.needs` (L4128).
 - `.size-limit.json`: 3 entradas gzip (240 kB entry, 200 kB `Notes`, 700 kB total JS); `disablePlugins:
 ["@size-limit/esbuild"]` para medir el build real de Vite.
 - `.lighthouserc.json`: 3 assertions en `error` (LCP ≤ 2500 ms, TBT ≤ 200 ms, `total-byte-weight` ≤ 230 400 B),
@@ -66,22 +72,30 @@ documentan como pendientes en `tasks.md` (2.2 y 2.3) en lugar de aplicarlas a ci
   `apps/client/reports/lighthouse` (gitignored).
 - Test negativo con config temporal de 1 kB (`npx size-limit --config .size-limit.tmp-1kb.json`) → exit **1**
   ("Package size limit has exceeded by 217.84 kB"); el config temporal se eliminó después.
+- **API ruleset 21227644 (2026-12-06):** required checks actuales = `Governance: PR Body Lint`,
+  `Prebuild Governance Complete`, `Prebuild Security Complete`. Ni `CI Complete` ni `Prebuild Quality Complete`
+  son required. Branch protection clásica de `main`: `required_status_checks` vacío. Conclusión: el gate de
+  `frontend-budgets` NO bloquea el merge hoy; requiere binding manual de `CI Complete` por parte del owner.
 
 ## Deviations
 
-- **V1 — premisa del ruleset invertida.** El change nació como "verificación + documentar binding pendiente"; la
-  verificación demostró que el binding no falta. Se documentó el estado real en la tabla §23.5 de
-  `docs/ci-cd/ci-cd-pipeline-empresarial.md` y se reescribió la Decisión D1/D2 en vez de copiar la premisa.
+- **V1 — premisa del ruleset invertida (segunda iteración).** El change nació como "verificación + documentar binding
+  pendiente"; luego se reescribió afirmando "no hace falta binding"; la verificación por API (2026-12-06) demostró
+  que el binding sí falta (ni `CI Complete` ni `Prebuild Quality Complete` son required checks). Se documentó el
+  estado real en la tabla §23.5 y se reescribió D1/D2 en consecuencia. La acción de bindear `CI Complete` queda como
+  pendiente manual del owner (out-of-repo).
 - **V2 — comentario obsoleto corregido en `ci.yml`.** El header del job decía "el último paso pendiente es marcarlo
-  como required status check en branch protection de `main`". Se sustituyó por la cadena real de agregadores. Es un
-  cambio de **comentario**, no de comportamiento: el `if`, los `needs`, los `steps` y los permisos quedan intactos.
+  como required status check en branch protection de `main`". Se sustituyó por la cadena real de agregadores y el
+  estado pendiente del binding. Es un cambio de **comentario**, no de comportamiento: el `if`, los `needs`, los
+  `steps` y los permisos quedan intactos.
 - **V3 — §23.5 en lugar de "Item 1".** Las tasks citaban un "Item 1 en la caja QUALITY" que no existe en el
   documento; la caja ASCII de build-time ya marcaba size-limit como BLOQUEANTE. La tabla §23.5 ("Implicación para
-  project-one") no listaba la herramienta, así que ahí se añadió la fila y la nota de estado verificado.
-- **V4 — `docs/CONTEXT-CICD.md` sin cambios.** La task 3.2 era condicional ("si se añade nueva información"). §3.2
-  ya describe correctamente `CI Complete` como único required check; añadir una sección sobre el job duplicaría
-  información y la tabla de jobs de §3.3 tiene inconsistencias preexistentes (`ci-complete` figura como "no bound")
-  que exceden este change.
+  project-one") no listaba la herramienta, así que ahí se añadió la fila y la nota de estado verificado (marcando el
+  binding como pendiente).
+- **V4 — `docs/CONTEXT-CICD.md` sin cambios de contenido, pero deuda registrada.** La task 3.2 era condicional. §3.2
+  contiene una contradicción interna: L201 afirma "`CI Complete` — único required check" mientras L206/L899/L1141
+  coinciden con la API (3 required checks; `CI Complete` advisory). Se registra como deuda documental a resolver en
+  un change CI/CD posterior; no se tocó el archivo en este change.
 - **V5 — mejoras de fase 2 no aplicadas.** Ver D3: se dejan documentadas como pendientes con su justificación, en
   lugar de añadir JSON sin consumidor o triplicar runs sin datos de flakiness.
 
@@ -94,10 +108,13 @@ documentan como pendientes en `tasks.md` (2.2 y 2.3) en lugar de aplicarlas a ci
 ## Migration Plan
 
 1. Verificar implementación existente (hecho).
-2. Documentar estado real y pendientes (hecho).
-3. Actualizar la fila de estado en `docs/ci-cd/ci-cd-pipeline-empresarial.md` §23.5 (hecho).
+2. Documentar estado real y pendientes (hecho, con corrección de premisa).
+3. Actualizar la fila de estado en `docs/ci-cd/ci-cd-pipeline-empresarial.md` §23.5 (hecho, marcando binding pendiente).
+4. Bindear `CI Complete` al ruleset 21227644 (pendiente, acción manual del owner, out-of-repo).
 
 ## Open Questions
 
 - ¿Merece la pena `--json` de size-limit sin un dashboard que consuma la serie? (Recomendación: no hasta que exista
   consumidor; queda como pendiente 2.2.)
+  path">
+  openspec/changes/ci-bundle-size-budget/design.md
