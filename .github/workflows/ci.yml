@@ -208,7 +208,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -560,7 +560,7 @@ jobs:
       # PR events: validate Signed-off-by on all commits
       - name: DCO sign-off check
         if: github.event_name == 'pull_request'
-        uses: KineticCafe/actions-dco@5f160e3ee086af8fc0fb567b8add0937d074123e # v3.2.0
+        uses: KineticCafe/actions-dco@5f160e3ee086af8fc0fb567b8add0937d074123e # v3
         with:
           config: |
             [bot]
@@ -627,7 +627,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -1724,7 +1724,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -1804,7 +1804,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@b75a909f75acd358c2196fb9a5f1299a9a8868a4 # v6.7.0 (SHA-pinned, nunca @main/@v*)
+      - uses: astral-sh/setup-uv@b75a909f75acd358c2196fb9a5f1299a9a8868a4 # v6 (SHA-pinned, nunca @main/@v*)
 
       - name: Install ScanCode (pinned 32.5.0, nunca latest)
         run: |
@@ -2126,7 +2126,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2197,7 +2197,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2278,7 +2278,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2354,7 +2354,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2435,7 +2435,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -3329,7 +3329,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -3779,6 +3779,172 @@ jobs:
           name: Server Smoke Tests
           path: apps/server/reports/junit.xml
           reporter: java-junit
+
+  # ═══════════════════════════════════════════════════════════════
+  # Stage 4 — consumo REAL del paquete de traspaso (change
+  # `ci-build-transfer-package`). Descarga `transfer-package` del run de
+  # Build del MISMO commit, hace `docker load` (sin rebuild ni re-pull) y
+  # arranca el contenedor contra Postgres/Floci: prueba que el tar que
+  # Stage 5 promueve es ejecutable.
+  # Path-scoped como `test-smoke` (server|shared): el skip se autoriza en
+  # `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`).
+  # Sin migraciones: `/health` 503 (DB sin esquema) se acepta, igual que el
+  # job `validate`; el objetivo es el boot del artefacto, no el esquema.
+  # ═══════════════════════════════════════════════════════════════
+  image-boot-smoke:
+    name: 'Tests: Image Boot Smoke (transfer package)'
+    needs: repo-discovery
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    # 110 min de polling + descarga/arranque/smoke con margen.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      # Descargar el artifact del run de Build del mismo commit.
+      actions: read
+    services:
+      floci:
+        image: floci/floci:1.5.31
+        ports:
+          - 4566:4566
+        env:
+          FLOCI_STORAGE_MODE: memory
+          FLOCI_HOSTNAME: floci
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_floci/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+      postgres:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_one_test
+        options: >-
+          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Wait for the Build run of this commit
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+          # Peor caso de build.yml (push/merge queue) = build 15 + image 30 +
+          # artifact-content-validation 20 + transfer-package 25 +
+          # build-security-complete 5 + build-complete 5
+          # = 105 min; +5 de margen. Fijado por
+          # `scripts/ci/workflow-polling-budget.test.mjs`: si cambian esos
+          # `timeout-minutes`, el test falla y obliga a actualizar este valor.
+          BUILD_POLL_MINUTES: '110'
+        run: |
+          set -euo pipefail
+          ATTEMPTS=$(( BUILD_POLL_MINUTES * 3 )) # 1 intento / 20 s
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            # Todos los runs del commit: un PR puede tener un run cancelado por
+            # concurrency y otro en curso. Un cancelado no debe teñir el gate si
+            # existe un success del mismo SHA.
+            RUNS="$(gh run list --workflow=build.yml --commit "$COMMIT" \
+              --limit 10 --json databaseId,status,conclusion \
+              --jq '.[] | "\(.databaseId) \(.status) \(.conclusion // "-")"' \
+              2>/dev/null || true)"
+            SUCCESS_ID="$(printf '%s\n' "$RUNS" | awk '$2 == "completed" && $3 == "success" { print $1; exit }')"
+            PENDING="$(printf '%s\n' "$RUNS" | awk '$1 != "" && $2 != "completed" { n++ } END { print n + 0 }')"
+            if [ -n "$SUCCESS_ID" ]; then
+              echo "Build run exitoso: ${SUCCESS_ID}"
+              echo "id=${SUCCESS_ID}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$PENDING" -eq 0 ] && [ -n "$RUNS" ]; then
+              echo "::error::Ningún run de Build de este commit terminó en success; Stage 4 no puede consumir el paquete:"
+              printf '%s\n' "$RUNS"
+              exit 1
+            fi
+            echo "Sin run de Build exitoso para ${COMMIT} (intento ${attempt}/${ATTEMPTS}); reintento en 20s"
+            sleep 20
+          done
+          echo "::error::No hay run de Build exitoso para este commit tras ${BUILD_POLL_MINUTES} minutos (fail-closed)."
+          exit 1
+
+      - name: Download transfer package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.build.outputs.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transfer"
+          gh run download "$RUN_ID" --name transfer-package --dir "$RUNNER_TEMP/transfer"
+
+      # `type=docker` no fija tags en el export, así que `docker load` puede
+      # reportar `Loaded image ID: sha256:...`; se cubren ambos formatos.
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+
+      # Mismos env que el job `validate` de build.yml: NODE_ENV=development
+      # habilita la dummy AES_GCM_KEY del stack emulado.
+      - name: Start server container from transferred image
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          docker run -d \
+            --name image-boot-smoke \
+            --network host \
+            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e AWS_ENDPOINT_URL=http://localhost:4566 \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            -e AWS_REGION=us-east-1 \
+            -e PORT=3000 \
+            -e NODE_ENV=development \
+            -e FRONTEND_URL=http://localhost:5173 \
+            -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e ALGORITHM=aes-256-gcm \
+            "project-one-server:${GITHUB_SHA}"
+
+      # 200 = sano; 503 = vivo con DB degradada (misma política que validate).
+      # `|| true`: bajo `bash -e` (shell por defecto de Actions) un curl con
+      # conexión rechazada aborta el step en el primer intento, en vez de
+      # reintentar hasta que el proceso escuche.
+      - name: Wait for server health
+        run: |
+          for i in {1..30}; do
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health || true)
+            if [[ "$http_code" == "200" || "$http_code" == "503" ]]; then
+              echo "✅ Server health check passed (HTTP $http_code)"
+              exit 0
+            fi
+            echo "⏳ Waiting for server... ($i/30) [HTTP $http_code]"
+            sleep 2
+          done
+          echo "❌ Server health check failed after 60s"
+          exit 1
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs image-boot-smoke || true
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f image-boot-smoke || true
 
   # TIA clause (change `tia-hardening`, task 6.2 — design D6): cuando `ci-e2e` levante
   # este `if: false`, el job hereda el patrón implementado en task 6.1 para
@@ -4410,6 +4576,7 @@ jobs:
       - build-complete
       - test-integration
       - test-smoke
+      - image-boot-smoke
       - e2e
     permissions:
       contents: read

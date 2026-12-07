@@ -44,7 +44,7 @@ push/merge queue: + labels)` (88 columnas intactas; no hay "Item 5", la caja no 
       repo y un pull real de GHCR no se pudieron ejecutar
 - [x] 4.3 Fail-closed del agregador verificado por test unitario del modo `build-quality` (skip no autorizado de
       `artifact-content-validation` / del propio job → exit 1); no ejecutado todavía en un run real de Actions
-- [x] 4.4 `npx vitest run --config config/vitest/vitest.scripts.config.js` → **493 tests / 31 archivos** en verde
+- [x] 4.4 `npx vitest run --config config/vitest/vitest.scripts.config.js` → **506 tests / 31 archivos** en verde
       (21 nuevos de `verify-image-metadata`, incluido el caso `Config.Labels = null` → fail-closed)
 
 ## Correcciones post-revisión (2026-12-03)

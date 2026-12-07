@@ -9,9 +9,11 @@
       figura en los 23 `needs` de `prebuild-quality-complete`). Añadido también al comentario índice de SUBSTAGE 2B
 - [x] 1.2 Build (`npm run build --workspace=apps/client`) + verificación: (a) `find dist -name '*.map'` ≥ 1,
       (b) `grep -rl sourceMappingURL dist --include='*.js'` = 0. Checkout SHA-pinned `fbc6…` y upload-artifact
-      `cf43…`. **Corrección:** el step usa `set -uo pipefail` sin `-e`, porque `grep -rl` sin coincidencias sale 1 (el
-      resultado esperado) y con `set -e` el step abortaría antes de escribir el reporte; se añade guard
-      `[ ! -d "$DIST" ]`
+      `cf43…`. El script declara `set -uo pipefail`, pero `shell: bash` inyecta `bash --noprofile --norc -eo pipefail
+{0}` (el `-e` está activo aunque no se declare). El guard `|| true` en las dos command substitutions es
+      **load-bearing**: neutraliza el exit 1 de `grep -rl` en el caso bueno (sin coincidencias, que es el resultado
+      esperado) para que el step no aborte antes de escribir el reporte; se añade también el guard
+      `[ ! -d "$DIST" ]` para el caso de build sin output. El veredicto se decide explícitamente al final.
 - [x] 1.3 Reporte `apps/client/reports/sourcemaps-hygiene.txt` (conteo de `.map`, `.js` con `sourceMappingURL` y estado
       OK/FAIL) + copia en `$GITHUB_STEP_SUMMARY`; artifact `sourcemaps-hygiene-pr`, `if: always()`,
       `if-no-files-found: warn`, `retention-days: 14`

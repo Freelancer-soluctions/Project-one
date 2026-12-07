@@ -52,7 +52,7 @@ The CI pipeline SHALL include an `artifact-content-validation` job that validate
 - **AND** file existence and metadata tests pass (commandTests are NOT supported with tar driver)
 - **AND** the job exits with code 0 (pass) or 1 (fail)
 
-#### Scenario: Static config with dynamic SHA injection
+#### Scenario: Static config (no dynamic SHA injection)
 
 - **GIVEN** the CST configuration is static in `apps/server/cst-config.yaml`
 - **WHEN** the `artifact-content-validation` job runs

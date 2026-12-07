@@ -1,22 +1,22 @@
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:00"
-      timezone: "UTC"
+      interval: 'weekly'
+      day: 'monday'
+      time: '03:00'
+      timezone: 'UTC'
     open-pull-requests-limit: 10
     # cooldown: reduce ruido — espera 7 días tras cada release antes de abrir
     # el PR (change `sca-lockfile-compliance`, capa prevención).
     cooldown:
       default-days: 7
     labels:
-      - "dependencies"
-      - "automated"
+      - 'dependencies'
+      - 'automated'
     commit-message:
-      prefix: "fix"
+      prefix: 'fix'
     # security-patches PRIMERO: Dependabot asigna cada paquete al primer grupo
     # que matchea — así los parches de seguridad (patch) no se mezclan con los
     # version-updates de dev-dependencies (applies-to: security-updates limita
@@ -25,50 +25,73 @@ updates:
       security-patches:
         applies-to: security-updates
         patterns:
-          - "*"
+          - '*'
         update-types:
-          - "patch"
+          - 'patch'
       dev-dependencies:
         patterns:
-          - "eslint*"
-          - "prettier*"
-          - "typescript*"
-          - "vitest*"
-          - "@testing-library*"
-          - "@types*"
+          - 'eslint*'
+          - 'prettier*'
+          - 'typescript*'
+          - 'vitest*'
+          - '@testing-library*'
+          - '@types*'
         update-types:
-          - "minor"
-          - "patch"
+          - 'minor'
+          - 'patch'
     ignore:
-      - dependency-name: "react"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "react-dom"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: 'react'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'react-dom'
+        update-types: ['version-update:semver-major']
 
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:00"
-      timezone: "UTC"
+      interval: 'weekly'
+      day: 'monday'
+      time: '03:00'
+      timezone: 'UTC'
     open-pull-requests-limit: 10
+    # 3 días: las actions no tienen la superficie de ataque de npm (7 días por
+    # `sca-lockfile-compliance`). NO retrasa security updates.
+    cooldown:
+      default-days: 3
     labels:
-      - "dependencies"
-      - "github-actions"
+      - 'dependencies'
+      - 'github-actions'
     commit-message:
-      prefix: "ci"
+      prefix: 'ci'
+    # minor+patch en un PR; majors quedan fuera y se revisan uno a uno.
+    groups:
+      minor-and-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
 
-  - package-ecosystem: "docker"
-    directory: "/apps/server"
+  - package-ecosystem: 'docker'
+    directory: '/apps/server'
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "03:00"
-      timezone: "UTC"
+      interval: 'weekly'
+      day: 'monday'
+      time: '03:00'
+      timezone: 'UTC'
     open-pull-requests-limit: 10
+    # Misma política que github-actions. Los PRs de docker además fallan
+    # `config-drift` hasta aprobar el digest nuevo (§5.8).
+    cooldown:
+      default-days: 3
     labels:
-      - "dependencies"
-      - "docker"
+      - 'dependencies'
+      - 'docker'
     commit-message:
-      prefix: "ci"
+      prefix: 'ci'
+    groups:
+      minor-and-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'

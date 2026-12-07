@@ -90,10 +90,11 @@ agregador se pone rojo (fail-closed).
 
 ## Verification evidence (2026-12-03, local)
 
-- `scripts/ci/verify-image-metadata.test.mjs`: **20 tests** (normalización ms/offset, revision/created fuera de
+- `scripts/ci/verify-image-metadata.test.mjs`: **21 tests** (normalización ms/offset, revision/created fuera de
   commit, `version.json` no-objeto, valores esperados inválidos, label faltante, `source` distinta, tag distinto,
-  incoherencia labels↔`version.json`, CLI con argumentos incompletos, archivo inexistente y flag desconocido).
-- Suite completa de scripts: **492 tests en 31 archivos**, todos en verde.
+  incoherencia labels↔`version.json`, CLI con argumentos incompletos, archivo inexistente y flag desconocido,
+  incluido el caso `Config.Labels = null` → fail-closed).
+- Suite completa de scripts: **506 tests en 31 archivos**, todos en verde.
 - CLI contra ficheros reales de una imagen sintética: caso coherente → **exit 0** con las 8 comprobaciones en ✅;
   con `--version 1.4.2` frente a label `1.0.0` → **exit 1** (`1 fallo(s)`).
 - Extracción de `version.json` desde el tar (imagen sintética en formato `docker save`): encontrado en la imagen sana

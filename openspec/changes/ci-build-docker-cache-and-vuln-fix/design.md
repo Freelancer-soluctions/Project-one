@@ -4,68 +4,83 @@
 
 Durante la validación de los 6 changes SECURITY (build-time), el job `trivy` (Security: Image Scan) falló porque la imagen Docker contiene vulnerabilidades CRITICAL/HIGH con fix disponible. Se aplicaron fixes parciales (npm overrides, apk upgrade) en la rama `ci-improvement-v18`, pero el scan bloqueante sigue fallando.
 
-## Problemas identificados
+## Hallazgos de investigación (researcher, 2026-12-07)
 
-### 1. Docker layer cache no invalida
+### Hallazgo 1: El root cause documentado es incorrecto (CRITICAL)
 
-**Síntoma**: El build de Docker produce la misma imagen digest (`sha256:272675f6...`) antes y después de cambiar `package.json` y `package-lock.json`.
+La hipótesis original ("Docker layer cache reutiliza la capa de npm ci cuando el lockfile cambió") contradice la documentación oficial de Docker/BuildKit:
 
-**Causa probable**: GitHub Actions usa `cache-from: type=gha` y `cache-to: type=gha,mode=max`. El cache de layers reutiliza la capa de `npm ci` aunque el lockfile cambió.
+> "Docker's official cache-invalidation docs state COPY layers are keyed by a checksum of the copied file metadata, so changing package.json/package-lock.json MUST invalidate the COPY layer and every layer after it (including the npm ci RUN)."
 
-**Opciones**:
+BuildKit no puede servir una capa stale de npm ci para un lockfile cambiado. La hipótesis necesita **verificación**, no implementación.
 
-- **A)** Agregar `ARG CACHE_BUST` al Dockerfile que cambie en cada build → fuerza rebuild de todas las capas
-- **B)** Cambiar `cache-to` a `mode=min` → solo cachea capas finales, no intermedias
-- **C)** Agregar `--no-cache` al build → más lento pero siempre fresco
-- **D)** Usar `cache-from: type=registry` con un tag que incluya el commit SHA
+**Adicionalmente**: El workflow pasa `GITHUB_SHA` y `SOURCE_DATE_EPOCH` como build-args que se hornean en `dist/version.json`. Dos commits diferentes DEBEN producir digests diferentes. El método de comparación (digests idénticos) fue incorrecto o los archivos no llegaron al build context.
 
-**Recomendación**: Opción A (cache-bust ARG) — mínimo impacto, controlado, reversible.
+### Hallazgo 2: El problema REAL es `RUN apk upgrade --no-cache` (HIGH)
 
-### 2. Vulnerabilidades OS-level (Alpine)
+Las capas RUN se keyean solo por el string del comando + cadena padre. NUNCA se re-ejecutan automáticamente:
 
-**Síntoma**: `busybox CVE-2026-140044 (HIGH)` en la imagen. El `apk upgrade --no-cache` se agregó al Dockerfile pero puede no resolver si la versión fijada del base image no tiene el fix.
+> "Rebuilding the image one week later will still get you the same packages as before."
 
-**Opciones**:
+Combinado con el FROM pineado por digest (`node:22-alpine@sha256:...`), el base nunca cambia. **Este es el verdadero problema de cache.**
 
-- **A)** Actualizar el digest del base image (`node:22-alpine`) a una versión más reciente
-- **B)** Agregar busybox a `security/exceptions.yml` con justificación y expiración
-- **C)** Usar una imagen base diferente (ej. `node:22-slim` basada en Debian)
+### Hallazgo 3: Las opciones propuestas son incorrectas o insuficientes
 
-**Recomendación**: Investigar primero si `apk upgrade` resuelve el CVE. Si no, opción B (exception) como medida temporal mientras se actualiza el base image.
+| Opción original           | Veredicto           | Razón                                                                                                                                                                                                                      |
+| ------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A: ARG CACHE_BUST global  | ❌ Blunt instrument | Equivalente a `--no-cache` para todo downstream. Destruye todo caching. Si se necesita, usar `--no-cache-filter=base` (targeted).                                                                                          |
+| B: mode=min               | ❌ No resuelve      | mode=min exporta solo capas de la imagen final. Las capas intermedias de deps/build se rebuildarían en cada build (costo CI alto), mientras que la capa de apk-upgrade SÍ es parte de la imagen final y seguiría cacheada. |
+| C: --no-cache             | ⚠️ Parcial          | Fija el staleness pero es la opción más lenta y solo para esa ejecución. El siguiente build cacheado vuelve a estar stale.                                                                                                 |
+| D: Registry cache con SHA | ❌ Siempre fría     | Cada SHA escribe un tag que ningún build futuro lee. El patrón correcto es un tag mutable rolling.                                                                                                                         |
 
-### 3. Vulnerabilidades npm residuales
+### Hallazgo 4: Estrategia enterprise recomendada
 
-**Síntoma**: `cross-spawn CVE-2026-137199 (CRITICAL)` y `brace-expansion CVE-2026-102276 (HIGH)` siguen presentes en la imagen a pesar de los overrides.
+1. **Verificar primero** — Ejecutar `docker buildx build --progress=plain` en dos commits que difieran solo en el lockfile. Capturar si npm ci y apk upgrade reportan CACHED o RUN. Esto separa:
+   - H1: Los archivos no llegaron al build context
+   - H2: Los overrides son inefectivos (copies vendored/bundled)
+   - H3: Cache stale real (menos probable, contradice docs)
 
-**Causa**: El cache Docker reutiliza la capa de `npm ci` con las versiones antiguas.
+2. **Fixear el verdadero stale (OS packages)** — Rebuild semanal programado usando `--no-cache-filter=base` (input `no-cache-filters` de build-push-action). Merge los PRs de Dependabot para digest bumps dentro del SLA HIGH (30 días).
 
-**Opciones**:
+3. **Exception para busybox** — Solo si el digest bump no puede aterrizar dentro del SLA. Expiración ≤30 días, controles compensatorios, ticket vinculado al PR de digest bump. NO exceptuar las findings npm (tienen fix).
 
-- **A)** Resolver #1 (cache-bust) → los overrides tomarán efecto automáticamente
-- **B)** Agregar a `security/exceptions.yml` como medida temporal
+4. **Fix npm, no exceptuar** — Los overrides ya están en v18. Solo necesitan que el cache se invalide (o que se verifique que ya se invalidan).
 
-**Recomendación**: Opción A (resolver #1 primero). Si #1 no resuelve, opción B.
+5. **Mantener mode=max** — Es correcto para multi-stage. mode=min no resuelve y agrega costo.
 
-### 4. Estrategia general
+### Hallazgo 5: Excepciones OWASP
 
-**Pregunta abierta**: ¿Deberíamos:
+El repo ya tiene la infraestructura de excepciones alineada con OWASP:
 
-- Fixear todas las vulnerabilidades (más trabajo, más seguro)
-- Exceptuar las que no tienen fix fácil (más rápido, menos seguro)
-- Una combinación (fixear lo fácil, exceptuar lo difícil)
+- Max 90 días, blocking expiry check, CODEOWNERS review, ticket
+- OWASP DevSecOps Guideline: documented, time-boxed risk acceptance with owner and hard expiry
+- OWASP OVMG: expiry + compensating controls
 
-**Recomendación**: Combinación — fixear las npm (overrides + cache-bust) y exceptuar las OS-level (base image pinned) hasta que se actualice el digest.
+**Recomendación**: Exception para busybox HIGH solo si el digest bump no aterriza en 30 días. Reason debe nombrar controles compensatorios (non-root USER app, dumb-init PID1, minimal runtime, Trivy gate) y el ticket del digest-bump PR.
 
-## Decisiones pendientes
+### Hallazgo 6: Problemas adicionales identificados
 
-- [ ] ¿Cache-bust ARG o cambiar cache-to?
-- [ ] ¿Actualizar digest del base image o exceptuar busybox?
-- [ ] ¿Cuánto tiempo de expiración para las exceptions? (máx 90 días según policy)
-- [ ] ¿Se necesita un change separado para actualizar el base image digest?
+- **GHA cache throttling**: `type=gha` está sujeto a throttling de API durante import/export. Docker docs recomiendan un token.
+- **Cache mount persistence**: `--mount=type=cache` (Dockerfile:54) no se persiste entre runners CI. El cache de npm está frío en cada run CI. Nota de performance, no de correctness.
+- **No hay rebuild semanal**: El repo tiene scans semanales (scheduled-security.yml, scheduled-quality.yml) pero no un rebuild programado de imágenes.
+
+## Decisiones pendientes (actualizadas)
+
+- [ ] Verificar root cause con build local (`--progress=plain`) — H1/H2/H3
+- [ ] Decidir: ¿scheduled rebuild con `no-cache-filters: base` o cache-bust scoped a deps?
+- [ ] Decidir: ¿exception para busybox o esperar digest bump?
+- [ ] ¿Se necesita un change separado para el rebuild semanal?
 
 ## Investigación adicional necesaria
 
-- Verificar si `apk upgrade` resuelve CVE-2026-140044 en la versión actual de Alpine
-- Verificar si el cache-bust invalida efectivamente la capa de npm ci
-- Comparar el tamaño/tiempo de build con y sin cache
-- Revisar si hay una versión más reciente de `node:22-alpine` que resuelva los CVEs OS-level
+- Ejecutar `docker buildx build --progress=plain` en dos commits que difieran solo en el lockfile
+- Verificar `npm ls cross-spawn brace-expansion` dentro del deps stage
+- Comparar digest de imagen antes y después
+- Revisar si hay una versión más reciente de `node:22-alpine` que resuelva CVE-2026-140044
+
+## Fuentes
+
+- Docker official docs: cache invalidation, gha/registry backends, best practices
+- OWASP DevSecOps Guideline, OWASP OVMG
+- UK MoJ hmpps-base-container-images (patrón de scheduled rebuild)
+- Repositorio: Dockerfile, build.yml, dependabot.yml, security/exceptions.yml, security/SLA.md

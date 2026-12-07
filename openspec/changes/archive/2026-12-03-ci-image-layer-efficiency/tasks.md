@@ -39,7 +39,8 @@
 
 ## 5. Verificación
 
-- [x] 5.1 `openspec validate ci-image-layer-efficiency --strict`.
+- [x] 5.1 `openspec validate ci-image-layer-efficiency --strict` (pre-archivado; post-archivado usar
+      `openspec validate --archived --strict`).
 - [x] 5.2 Probar dive y verificar exit codes 0/1 (imagen sana vs imagen con bytes desperdiciados, y tar ilegible → 1).
 - [x] 5.3 Confirmar que el agregador falla cuando el job falla: modo `build-quality` sin skips autorizados y job sin
       `if` ⇒ un `failure` tiñe `Build Quality Complete` de rojo.

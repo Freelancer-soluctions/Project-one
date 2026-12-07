@@ -85,6 +85,28 @@ describe('stage-aggregator-verdict (postbuild-tests)', () => {
     expect(problematic).toEqual(['test-integration: skipped']);
   });
 
+  it('treats image-boot-smoke as path-scoped (Stage 4 transfer-package consumer)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery(),
+          'image-boot-smoke': skipped,
+        },
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ server: 'true' }),
+          'image-boot-smoke': skipped,
+        },
+      })
+    ).toEqual(['image-boot-smoke: skipped']);
+  });
+
   it('rejects a path-scoped skip when shared changed', () => {
     const problematic = evaluateStageAggregator({
       mode: 'postbuild-tests',
@@ -527,7 +549,9 @@ describe('stage-aggregator-verdict (build-quality)', () => {
 describe('stage-aggregator-verdict (build-security)', () => {
   const needs = (overrides = {}) => ({
     image: success,
+    attest: success,
     trivy: success,
+    'transfer-package': success,
     ...overrides,
   });
 
@@ -549,6 +573,49 @@ describe('stage-aggregator-verdict (build-security)', () => {
         event: 'pull_request',
       })
     ).toEqual([]);
+  });
+
+  it('authorizes the attest skip on pull_request and merge_group (runs on push only)', () => {
+    for (const event of ['pull_request', 'merge_group']) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'build-security',
+          needs: needs({ attest: skipped }),
+          event,
+        })
+      ).toEqual([]);
+    }
+  });
+
+  it('does not authorize the attest skip on push', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: needs({ attest: skipped }),
+        event: 'push',
+      })
+    ).toEqual(['attest: skipped']);
+  });
+
+  it('does not authorize the attest skip when the event is missing', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-security',
+        needs: needs({ attest: skipped }),
+      })
+    ).toEqual(['attest: skipped']);
+  });
+
+  it('does not authorize the transfer-package skip on any event', () => {
+    for (const event of ['push', 'pull_request', 'merge_group']) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'build-security',
+          needs: needs({ 'transfer-package': skipped }),
+          event,
+        })
+      ).toEqual(['transfer-package: skipped']);
+    }
   });
 
   it('does not authorize the trivy skip on push or merge_group', () => {

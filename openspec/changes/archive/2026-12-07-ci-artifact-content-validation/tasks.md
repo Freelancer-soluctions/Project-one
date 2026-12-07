@@ -40,7 +40,7 @@
 - [x] 3.2 Modo `build-quality` añadido a `scripts/ci/stage-aggregator-verdict.mjs` (`MODE_LABELS`,
       `DISABLED_JOBS['build-quality'] = new Set()`, sin skips event-scoped, fail-closed)
 - [x] 3.3 Tests en `stage-aggregator-verdict.test.mjs`: 5 casos nuevos (success, skip no autorizado en los 3 eventos,
-      failure/cancelled, `missing`, CLI 0/1). Suite completa: **32 tests pass**
+      failure/cancelled, `missing`, CLI 0/1). Suite completa: **42 tests pass** (verificado en esta revisión)
 
 ## 4. Binding al ruleset (gate real)
 

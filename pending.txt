@@ -226,22 +226,15 @@ quedan pendientes validaciones de pr y verificacion final
 4. Cuarto: ci-build-scan-evidence (añade steps post-attestation)
 5. Quinto (opcional): ci-build-malware-scan (nueva herramienta)
 6. Último: ci-build-security-aggregator (agrega todo)
+ci-build-docker-cache-and-vuln-fix (implementar)
 
 
 
 
-1. ci-bundle-size-budget — solo binding en ruleset (ya implementado) xx
-2. ci-bundle-analysis — baja complejidad, nueva devDep
-3. ci-source-maps-hygiene — sin deps nuevas
-4. ci-artifact-content-validation — crea el agregador build-quality-complete
-5. ci-oci-labels-coherence — depende del agregador
-6. ci-image-layer-efficiency — beta quality, calibrar thresholds
-
-
-ci-build-runner-hardening
-ci-build-transfer-package
-ci-build-harden-runner
-ci-build-dependabot-policy
+ci-build-runner-hardening x
+ci-build-transfer-package x
+ci-build-harden-runner x
+ci-build-dependabot-policy x
 
 
 

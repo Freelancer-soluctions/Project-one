@@ -1,10 +1,20 @@
 # ============================================================
 # Build workflow — change `ci-build-workflow` (PRD stages 2 + 6)
 #
-# Flujo: build (G1, compilación) → image (G2-G5: imagen + SBOM +
-# provenance + atestación) → {trivy (escaneo), validate (boot +
-# health + smoke contra stack emulado)}. Si no compila, no se
-# construye ni escanea la imagen (PRD §Gates: orden de ejecución).
+# Flujo: build (G1, compilación) → image (G2: imagen + SBOM) →
+# attest (G5: provenance + atestación, SOLO push a main) y
+# {trivy (escaneo), validate (boot + health + smoke contra stack
+# emulado)}. Si no compila, no se construye ni escanea la imagen
+# (PRD §Gates: orden de ejecución).
+#
+# Aislamiento de supply chain (change `ci-build-runner-hardening`):
+# el job `image` NO tiene `id-token: write` ni `attestations: write`;
+# esas capacidades viven SOLO en el job `attest`, que consume el
+# digest del build (`needs.image.outputs.digest`) y nunca lo
+# re-deriva (trusted-builder, SLSA L3 eje unforgeable-provenance).
+# Policy de runner: GitHub-hosted (efímero) por defecto; self-hosted
+# solo con `--ephemeral`; `persist-credentials: false` en todo checkout.
+# Ver docs/CONTEXT-CICD.md §29.8.
 #
 # Registro: GHCR (PRD decisión D5). La coexistencia con deploy.yml
 # (ECR/ECS) se resuelve en el change de deploy correspondiente.
@@ -18,7 +28,8 @@
 # `ci-build-stage-aggregator`):
 #   - `build-substage-complete` (Build Substage Complete): build + frontend-determinism
 #     + frontend-headers-smoke + image + validate
-#   - `build-security-complete` (Build Security Complete): image + trivy
+#   - `build-security-complete` (Build Security Complete): image + attest + trivy
+#     + transfer-package
 #   - `build-quality-complete` (Build Quality Complete): image + artifact-content-validation
 #     + oci-labels-version-coherence + image-layer-efficiency
 #   - `build-complete` (Build Complete): agregador GLOBAL — consolida los tres substages
@@ -240,8 +251,13 @@ jobs:
         run: docker rm -f nginx-smoke || true
 
   # ═══════════════════════════════════════════════════════════════
-  # G2-G5 — Imagen: build + publish (solo main/merge queue) + SBOM +
-  # provenance + atestación por digest
+  # G2 — Imagen: build + publish (solo main/merge queue) + SBOM.
+  # Permisos MÍNIMOS (change `ci-build-runner-hardening`): `packages:
+  # write` se conserva porque Stage 3 publica en GHCR y los jobs
+  # downstream consumen por digest (desviación documentada del box
+  # "SIN packages:write", ver tasks 1.1 y §29.8). `id-token` y
+  # `attestations` viven SOLO en el job `attest`: un build comprometido
+  # no puede solicitar attestations arbitrarias (SLSA L3).
   # ═══════════════════════════════════════════════════════════════
   image:
     name: 'Build: Server Image'
@@ -251,12 +267,22 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
     outputs:
       image: ${{ steps.image-name.outputs.name }}
       digest: ${{ steps.push.outputs.digest }}
+      # FUENTE ÚNICA de las labels OCI. `artifact-content-validation` las
+      # consume para exportar el tar con el MISMO `config.Labels`; si no,
+      # el config digest del tar no coincide con el publicado y el gate de
+      # determinismo falla. No duplicar este bloque en otros jobs.
+      labels: ${{ steps.meta.outputs.labels }}
     steps:
+      # Egress en modo audit (change `ci-build-harden-runner`): solo telemetría,
+      # no bloquea. Graduación a `block` + allowlist en docs/CONTEXT-CICD.md §30.
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -282,13 +308,13 @@ jobs:
             echo "version=$(node -p 'require("./package.json").version')"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       # Login solo cuando se publica (main push / merge queue). En PRs
       # (incluidos forks) no hay login ni push.
       - name: Login to GHCR
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -300,7 +326,7 @@ jobs:
       # el DIGEST, no los tags mutables.
       - name: Docker metadata
         id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ steps.image-name.outputs.name }}
           tags: |
@@ -317,7 +343,7 @@ jobs:
 
       - name: Build and push
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: apps/server/Dockerfile
@@ -350,16 +376,61 @@ jobs:
       - name: Verify SBOM integrity (CISA 2026 minimum elements)
         run: node scripts/ci/validate-sbom.mjs sbom.cdx.json
 
-      # Atestación SOLO en push a main: la atestación vincula el commit
-      # que aterrizó en main, no el commit efímero de la merge queue
-      # (que puede ser eyectado). subject-name SIN tag; el digest viene
-      # de la salida del build-push (PRD §Supply chain).
-      - name: Attest build provenance
-        if: github.event_name == 'push'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # Insumo del paquete de traspaso (change `ci-build-transfer-package`).
+      # Se sube aparte, con retención corta: el artifact final `transfer-package`
+      # lo re-empaqueta junto al tar y el informe del scan con retención 90 días.
+      - name: Upload SBOM (intermediate, retention 1d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          subject-name: ${{ steps.image-name.outputs.name }}
-          subject-digest: ${{ steps.push.outputs.digest }}
+          name: image-sbom
+          path: sbom.cdx.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  # ═══════════════════════════════════════════════════════════════
+  # G5 — Atestación de provenance (change `ci-build-runner-hardening`).
+  # Job SEPARADO del build: `id-token: write` + `attestations: write`
+  # confinados aquí (trusted-builder). Consume el digest y el nombre de
+  # imagen del job `image` (`needs.image.outputs.*`, job outputs, no
+  # step context) y NUNCA los re-deriva: así la atestación vincula el
+  # artefacto exacto que se publicó (sin ventana TOCTOU).
+  # SOLO push a main: la atestación vincula el commit que aterrizó en
+  # main, no el commit efímero de la merge queue (que puede ser eyectado).
+  # Por eso su skip en `pull_request`/`merge_group` está autorizado en el
+  # agregador `build-security-complete` (scripts/ci/stage-aggregator-verdict.mjs).
+  # Residual aceptado (inherente al trusted-builder): un job `image`
+  # comprometido puede publicar una imagen maliciosa y entregar su digest
+  # a este job, que la atestará igualmente.
+  # ═══════════════════════════════════════════════════════════════
+  attest:
+    name: 'Build: Attest Provenance'
+    needs: image
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # `push-to-registry: true` publica la atestación en GHCR.
+      packages: write
+      # Keyless (Fulcio/Rekor) vía OIDC del runner y escritura de la
+      # atestación en la API de attestations.
+      id-token: write
+      attestations: write
+    steps:
+      # Egress en modo audit (change `ci-build-harden-runner`): la firma keyless
+      # habla con Fulcio/Rekor y GitHub; ver allowlist en §30.
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      # Sin checkout: el sujeto llega por job outputs, no del workspace.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-name: ${{ needs.image.outputs.image }}
+          subject-digest: ${{ needs.image.outputs.digest }}
           push-to-registry: true
 
   # ═══════════════════════════════════════════════════════════════
@@ -393,28 +464,47 @@ jobs:
         id: version
         run: echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       # `outputs: type=docker` = formato `docker save` en un tar, sin cargar en
       # ningún daemon. `provenance`/`sbom` explícitos a false: no aplican a un
       # export local (y el SBOM ya se valida en el job `image`).
+      #
+      # `labels` sale del OUTPUT del job `image` (fuente única): las labels OCI
+      # viven en `config.Labels`, así que el tar debe llevar exactamente las
+      # mismas que la imagen publicada o el config digest cambia y el gate de
+      # determinismo falla. No duplicar el bloque de labels aquí.
       - name: Export image to tar
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: apps/server/Dockerfile
           build-args: |
             GITHUB_SHA=${{ github.sha }}
             SOURCE_DATE_EPOCH=${{ steps.version.outputs.epoch }}
+          labels: ${{ needs.image.outputs.labels }}
           outputs: type=docker,dest=${{ runner.temp }}/server-image.tar
           provenance: false
           sbom: false
           cache-from: type=gha,scope=server-image
 
+      # Este tar es la base del paquete de traspaso (change
+      # `ci-build-transfer-package`): se sube para que un job posterior lo
+      # transporte a Stage 4/5 sin reconstruir la imagen (eso rompería la
+      # trazabilidad). Retención corta: el artifact final lo re-empaqueta.
+      - name: Upload image tar (intermediate, retention 1d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: server-image-tar
+          path: ${{ runner.temp }}/server-image.tar
+          if-no-files-found: warn
+          retention-days: 1
+
       # Mise = SSOT del toolchain (versión pineada + checksum en mise.lock).
       # `install: false` evita instalar TODO el toolchain (checkov, semgrep...) y
       # luego `mise install` baja solo esta herramienta.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           install: false
           cache: false
@@ -567,7 +657,7 @@ jobs:
 
       - name: Login to GHCR
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -633,13 +723,13 @@ jobs:
         id: version
         run: echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       # `outputs: type=docker` = tar en formato `docker save`, sin daemon. La
       # caché GHA (scope `server-image`) hace que el rebuild reutilice capas de
       # los otros dos jobs.
       - name: Export image to tar
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: apps/server/Dockerfile
@@ -652,7 +742,7 @@ jobs:
           cache-from: type=gha,scope=server-image
 
       # Mise = SSOT del toolchain (versión + checksum en mise.lock).
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           install: false
           cache: false
@@ -900,7 +990,7 @@ jobs:
           node -e 'const p = require("./trivy-vuln.json"); if (!p.scanner || !p.scanner.result) process.exit(1)'
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4
         with:
           cosign-release: v3.1.6
 
@@ -912,7 +1002,7 @@ jobs:
       # tanto para atestar (push) como para `docker pull` del escaneo de malware
       # (push y merge_group).
       - name: Login to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -1031,6 +1121,171 @@ jobs:
           sarif_file: trivy-image-advisory.sarif
           category: trivy-image-advisory
 
+      # Insumo del paquete de traspaso (change `ci-build-transfer-package`):
+      # el informe del scan viaja con la imagen y su SHA-256 queda registrado
+      # en `digest-manifest.json` (detección de tampering del paquete).
+      - name: Upload scan evidence (intermediate, retention 1d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-scan-report
+          path: |
+            trivy-vuln.json
+            trivy-image-blocking.sarif
+          if-no-files-found: warn
+          retention-days: 1
+
+  # ═══════════════════════════════════════════════════════════════
+  # Paquete de traspaso inmutable (change `ci-build-transfer-package`).
+  # Reúne en UN artifact `transfer-package` (retención 90 días) la imagen
+  # del tar que ya exportó `artifact-content-validation` (no se duplica el
+  # export: buildx no puede pushear y exportar un tar en la misma invocación),
+  # el SBOM del job `image`, el informe del scan del job `trivy` y un
+  # `digest-manifest.json` que es el contrato con Stage 5.
+  #
+  # GATE DE DETERMINISMO (fail-closed): compara el CONTENIDO del tar con lo
+  # publicado en GHCR. La comparación es de config digest, no de bytes de
+  # manifiesto: un `docker save` no contiene el manifiesto OCI, así que un
+  # `platformDigest` no existe dentro del tar. El config digest cubre
+  # `rootfs.diff_ids` (cadena de capas) + config, es decir, la imagen
+  # construida. Si difiere, Stage 3 falla antes de entregar el paquete a
+  # Stage 4/5 (localiza el problema en el stage que lo causa).
+  # En PR el manifiesto es parcial (`partial: true`): no hay push, ni scan
+  # report, ni digests de registry que registrar.
+  # Reporta en `build-security-complete` (integridad del artefacto).
+  # ═══════════════════════════════════════════════════════════════
+  transfer-package:
+    name: 'Build: Transfer Package'
+    needs:
+      - image
+      - artifact-content-validation
+      - trivy
+    # El tar solo existe si ACV corrió (necesita `image` OK). En PR `trivy`
+    # se skipea: sin imagen publicada no hay scan report, y el manifiesto es
+    # parcial por diseño.
+    if: ${{ always() && needs.artifact-content-validation.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      # `imagetools inspect` del índice publicado (gate de determinismo).
+      packages: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download image tar
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: server-image-tar
+          path: ${{ runner.temp }}/transfer
+
+      - name: Download SBOM
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: image-sbom
+          path: ${{ runner.temp }}/transfer
+
+      # Solo push/merge queue. `continue-on-error`: si `trivy` falló no hay
+      # informe y el manifiesto se emite sin `scanReport`, sin ocultar el
+      # fallo (el agregador de seguridad sigue rojo por `trivy`).
+      - name: Download scan report (published image only)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: image-scan-report
+          path: ${{ runner.temp }}/transfer
+
+      # El config digest sale del `manifest.json` que `docker save` escribe
+      # dentro del tar (`[0].Config`): no hace falta cargar la imagen en ningún
+      # daemon. El script normaliza las variantes del campo (`blobs/sha256/…`,
+      # `<hex>.json`, `sha256:…`) y falla si no hay un sha256 válido.
+      - name: Read tar config digest
+        id: tar
+        run: |
+          set -euo pipefail
+          TAR="${{ runner.temp }}/transfer/server-image.tar"
+          test -f "$TAR"
+          CONFIG_DIGEST="$(node scripts/ci/tar-config-digest.mjs --tar "$TAR")"
+          echo "config-digest=${CONFIG_DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "tar config digest: ${CONFIG_DIGEST}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Platform-to-platform: el digest del índice (con provenance/SBOM) NO es
+      # el de la plataforma. Se selecciona linux/amd64 del índice publicado y
+      # se pide SU manifiesto para leer `config.digest`.
+      - name: Determinism gate (tar content == published image)
+        if: github.event_name != 'pull_request'
+        id: digest-gate
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+          INDEX_DIGEST: ${{ needs.image.outputs.digest }}
+          TAR_CONFIG_DIGEST: ${{ steps.tar.outputs.config-digest }}
+        run: |
+          set -euo pipefail
+          DIR="${{ runner.temp }}/transfer"
+          docker buildx imagetools inspect "${IMAGE}@${INDEX_DIGEST}" \
+            --format '{{json .Manifest}}' > "$DIR/registry-index.json"
+          PLATFORM_DIGEST="$(node scripts/ci/verify-transfer-digest.mjs \
+            --index-json "$DIR/registry-index.json" --platform linux/amd64)"
+          echo "platform-digest=${PLATFORM_DIGEST}" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools inspect "${IMAGE}@${PLATFORM_DIGEST}" \
+            --format '{{json .Manifest}}' > "$DIR/registry-platform.json"
+          node scripts/ci/verify-transfer-digest.mjs \
+            --index-json "$DIR/registry-index.json" \
+            --platform-json "$DIR/registry-platform.json" \
+            --tar-config-digest "$TAR_CONFIG_DIGEST" \
+            --index-digest "$INDEX_DIGEST" \
+            --platform linux/amd64
+
+      - name: Generate digest-manifest.json
+        id: manifest
+        env:
+          INDEX_DIGEST: ${{ needs.image.outputs.digest }}
+          PLATFORM_DIGEST: ${{ steps.digest-gate.outputs.platform-digest }}
+          TAR_CONFIG_DIGEST: ${{ steps.tar.outputs.config-digest }}
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          DIR="${{ runner.temp }}/transfer"
+          node scripts/ci/transfer-package-manifest.mjs \
+            --event "${{ github.event_name }}" \
+            --commit-sha "${{ github.sha }}" \
+            --image "$IMAGE" \
+            --timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --index-digest "$INDEX_DIGEST" \
+            --platform-digest "$PLATFORM_DIGEST" \
+            --tar-config-digest "$TAR_CONFIG_DIGEST" \
+            --platform linux/amd64 \
+            --syft-version "embedded-in-buildx" \
+            --sbom "$DIR/sbom.cdx.json" \
+            --scan-report "$DIR/trivy-vuln.json" \
+            --out "$DIR/digest-manifest.json"
+
+      - name: Upload transfer package (retention 90d)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: transfer-package
+          path: |
+            ${{ runner.temp }}/transfer/server-image.tar
+            ${{ runner.temp }}/transfer/digest-manifest.json
+            ${{ runner.temp }}/transfer/sbom.cdx.json
+            ${{ runner.temp }}/transfer/trivy-vuln.json
+            ${{ runner.temp }}/transfer/trivy-image-blocking.sarif
+          if-no-files-found: warn
+          retention-days: 90
+
   # ═══════════════════════════════════════════════════════════════
   # Validación de la imagen publicada: boot + health + smoke contra
   # stack emulado (Floci + Postgres). Reemplaza al docker-build de
@@ -1099,7 +1354,7 @@ jobs:
         run: npx prisma generate
 
       - name: Login to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -1142,10 +1397,13 @@ jobs:
 
       # 200 = sano; 503 = vivo con DB degradada (misma política que
       # deploy.yml y preview.yml).
+      # `|| true`: bajo `bash -e` (shell por defecto de Actions) un curl con
+      # conexión rechazada aborta el step en el primer intento, en vez de
+      # reintentar hasta que el proceso escuche.
       - name: Wait for server health
         run: |
           for i in {1..30}; do
-            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health)
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health || true)
             if [[ "$http_code" == "200" || "$http_code" == "503" ]]; then
               echo "✅ Server health check passed (HTTP $http_code)"
               exit 0
@@ -1201,9 +1459,15 @@ jobs:
   # ============================================================================
   # Agregador de seguridad de STAGE 3 (change `ci-build-security-aggregator`)
   # ESTRICTO: falla ante failure/cancelled/skipped NO autorizado.
-  # Unico skip autorizado: `trivy` en `pull_request` (su `if` es
-  # `github.event_name != 'pull_request': en PRs no hay imagen publicada que
-  # escanear). Fail-closed si el evento falta.
+  # Skips autorizados (event-scoped, fail-closed si el evento falta):
+  #   - `trivy` en `pull_request` (su `if` es `github.event_name !=
+  #     'pull_request'`: en PRs no hay imagen publicada que escanear);
+  #   - `attest` en `pull_request` y `merge_group` (su `if` es
+  #     `github.event_name == 'push'`: la atestación vincula el commit que
+  #     aterrizó en main; change `ci-build-runner-hardening`).
+  # `transfer-package` NO tiene skip autorizado: corre en todos los eventos
+  # (en PR emite un manifiesto parcial), así que un skip solo puede venir de
+  # un fallo de `image`/`artifact-content-validation` y debe teñir el agregador.
   # `build-security-complete` esta contenido en `build-complete` (L735-739):
   # si este falla, `build-complete` falla -> Stage 4 bloqueado.
   # `name:` CONGELADO: renombrarlo rompe el binding del agregador.
@@ -1212,7 +1476,12 @@ jobs:
     name: Build Security Complete
     needs:
       - image
+      # Aislamiento de supply chain: el digest del build lo atesta este job
+      # (id-token/attestations confinados aquí, change `ci-build-runner-hardening`).
+      - attest
       - trivy
+      # Integridad del paquete de traspaso (gate de determinismo tar vs push).
+      - transfer-package
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

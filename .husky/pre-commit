@@ -53,7 +53,7 @@ echo "🐳 Hadolint Containerfile..."
 if mise_has hadolint; then mise exec -- hadolint -c .config/.hadolint.yaml --failure-threshold warning apps/server/Dockerfile; else echo "⚠️  hadolint not installed via mise — skipping (fail-open local; CI bloquea)"; fi
 
 echo "🔧 ActionLint workflows..."
-if mise_has actionlint; then mise exec -- actionlint -config-file .github/actionlint.yaml; else echo "⚠️  actionlint not installed via mise — skipping (fail-open local; CI bloquea)"; fi
+if command -v actionlint >/dev/null 2>&1; then actionlint -config-file .github/actionlint.yaml; else echo "⚠️  actionlint not installed — skipping (fail-open local; CI bloquea)"; fi
 
 echo "🛡️ Zizmor workflows..."
 if mise_has zizmor; then mise exec -- zizmor -c .github/zizmor.yml .github/workflows/; else echo "⚠️  zizmor not installed via mise — skipping (fail-open local; CI bloquea)"; fi

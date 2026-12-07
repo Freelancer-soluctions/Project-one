@@ -102,7 +102,7 @@ required check independiente del ruleset 21227644. Nombre congelado: `Build Qual
     `User: root`): **8 pass / 5 fail**, exit **1**, con los errores esperados (`File /app/.env should not exist but
 does`, `env var NODE_ENV value development does not match`, `Image user root does not match config user: app`).
 - Glob sweep: tar sano → 0 coincidencias; tar con `.env`/`.spec.ts` → coincidencias y exit 1.
-- `stage-aggregator-verdict.test.mjs`: **32 tests pass** (5 nuevos del modo `build-quality`, incluye skip no autorizado
+- `stage-aggregator-verdict.test.mjs`: **42 tests pass** (5 nuevos del modo `build-quality`, incluye skip no autorizado
   en los 3 eventos, `failure`/`cancelled` y `missing`).
 - `actionlint build.yml` **0** · `yamllint` (workflow + `apps/server/cst-config.yaml`) **0** · markdownlint **0** ·
   vale **0** · `prettier --check` limpio · diagrama ASCII del doc con las 88 columnas intactas.

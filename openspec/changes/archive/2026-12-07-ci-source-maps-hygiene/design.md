@@ -78,7 +78,8 @@ redundante (asumiendo que "no hay -e") provocaría abort del step en el caso bue
 - Build local (`npm run build --workspace=apps/client`): **71** archivos `.map` en `apps/client/dist/assets/` y
   **0** archivos `.js` con `sourceMappingURL`.
 - Lógica del step ejecutada con el `dist` real → reporte `estado: OK`, exit **0**. Verificado que el reporte tiene
-  exactamente las 7 líneas esperadas (sin `integer expression expected` ni fragmento huérfano).
+  exactamente las 6 líneas esperadas (sin `integer expression expected` ni fragmento huérfano; la variante de 7 líneas
+  con `0 (esperado 0)` huérfano era la firma del bug ya corregido).
 - Lógica ejecutada contra un `dist` sintético (sin `.map` y con `sourceMappingURL`) → `estado: FAIL`,
   `::error::source maps hygiene FAIL (.map=0, sourceMappingURL=1)`, exit **1**.
 - `ci.yml` parseado: job con `continue-on-error: true`, `timeout-minutes: 10`, 5 steps, `if` path-scoped, ausente de

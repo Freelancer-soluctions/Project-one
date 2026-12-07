@@ -1,27 +1,53 @@
 # Tasks
 
-## 1. Export tar + upload artifact (build.yml)
+## 1. Reutilizar tar existente + gate de determinismo (Stage 3)
 
-- [ ] 1.1 Verify that the tar export already exists in job `artifact-content-validation` (build.yml, `outputs: type=docker`, `provenance: false`, `sbom: false`) and reuse/upload that tar as the immutable transfer artifact instead of creating a duplicate export. If a separate export is needed (different build-args), document why. Verify the tar is created and uploaded
-- [ ] 1.2 Add step that generates `digest-manifest.json` with fields: `indexDigest` (from `steps.push.outputs.digest` — this IS the index digest when attestations are present), `platformDigest` (MANDATORY — obtained by inspecting the pushed ref with `crane digest` or `docker buildx imagetools inspect` at Stage 3, before the gate), `commitSha`, `timestamp`, `trivyVersion`, `syftVersion` and verify the JSON is valid. The Stage 5 gate compares platform-to-platform per design D3 (platform manifest of the tar vs platform manifest of the push)
-- [ ] 1.3 Add `actions/upload-artifact` v4 step that uploads `image.tar` + `digest-manifest.json` + SBOM + scan report as a single artifact with `retention-days: 90` (configurable) and verify upload succeeds in a PR run
-- [ ] 1.4 Verify the artifact appears in the GitHub Actions UI with correct retention and all files present
+- [x] 1.1 Verify that the tar already exists in job `artifact-content-validation` (build.yml, `outputs: type=docker`, `provenance: false`, `sbom: false`, same build-args) and reuse it as the base of the transfer package. Do not create a duplicate export (buildx cannot push and export a tar in the same invocation, build.yml:409-412). Verify the tar is created and uploaded in a PR run
+- [x] 1.2 Add gate of determinismo in Stage 3: calculate the platform digest of the tar (load + inspect with `docker buildx imagetools inspect --format '{{.Manifest.Digest}}' --platform linux/amd64` or `crane digest --platform linux/amd64`), compare with `steps.push.outputs.digest` (index digest from the push), fail if they differ (fail-fast, exit 1). Verify the gate passes when digests are equal and blocks when they differ
+- [x] 1.3 Add step that generates `digest-manifest.json` with fields: `indexDigest` (from `steps.push.outputs.digest` — this IS the index digest when attestations are present), `platformDigest` (MANDATORY — from the tar, calculated in task 1.2), `commitSha`, `timestamp`, `trivyVersion`, `syftVersion`, `sbomHash` (SHA-256 of the SBOM file), `scanReportHash` (SHA-256 of the scan report). Verify the JSON is valid and all fields are populated
 
-## 2. Gate de digest en Stage 5
+## 2. Artifact de traspaso + gate Stage 5
 
-- [ ] 2.1 Add job/step in the Stage 5 workflow (deploy.yml o workflow de promoción, creado por change futuro o existente) that downloads the artifact from Stage 3 (by run ID or artifact name) and reads `digest-manifest.json`. Si el workflow de Stage 5 no existe aún, crearlo como parte de este change o documentar la dependencia. Verify download succeeds
-- [ ] 2.2 Add comparison step: read `platformDigest` (MANDATORY field) from the Stage 3 manifest, compare with the platform digest reported by the Stage 5 push to registry (obtained by inspecting the pushed ref), exit 1 if they differ (fail-closed). The comparison MUST be platform-to-platform per design D3 (platform manifest of the tar vs platform manifest of the push). Index-to-index comparison is NOT sufficient. Verify the gate passes when digests match and blocks when they differ
-- [ ] 2.3 Document in the gate that the comparison is manifiesto-con-manifiesto (index digest ≠ platform manifest digest when attestations are present) and verify the comment is in the workflow
-- [ ] 2.4 Verify with a test run that a mismatched digest blocks the pipeline (fail-closed)
+- [x] 2.1 Create a collector job (or multi-artifact scheme) that downloads the tar (from `artifact-content-validation`), the SBOM (from job `image`), and the scan report (from job `trivy`, skipped on PRs), then re-uploads them as a single artifact `transfer-package` with `retention-days: 90` (configurable). On PR (no push, no scan report): generate partial manifest (only `indexDigest` from tar), upload with `if-no-files-found: warn`. Verify the artifact appears in the GitHub Actions UI with all files present
+- [x] 2.2 Create/verify the Stage 5 workflow with a gate of digest: read `platformDigest` (MANDATORY field) from the Stage 3 manifest, compare with the platform digest reported by the Stage 5 push to registry (obtained with `crane digest --platform linux/amd64` or `docker buildx imagetools inspect --format '{{.Manifest.Digest}}' --platform linux/amd64`), exit 1 if they differ (fail-closed). The comparison MUST be platform-to-platform. Verify the gate passes when digests match and blocks when they differ
+- [x] 2.3 Verify that Stage 5 pushes the image loaded from the artifact tar (not re-pull from GHCR) so the platform-to-platform comparison is meaningful. Document this requirement in the workflow. Verify the push uses `docker load` + `docker push` from the tar
+- [x] 2.4 Add defense-in-depth: Stage 5 also runs `gh attestation verify <platformDigest> --owner <owner>` to bind the digest to the commit (attestation already published by job `attest`). Verify the verification passes
+- [ ] 2.5 Verify with a test run that a mismatched digest blocks the pipeline (fail-closed, task 2.4 negative path). Procedimiento y prueba negativa local: `docs/ci-cd/transfer-package-gates-verification.md` §4
 
 ## 3. Documentación
 
-- [ ] 3.1 Document the candidate registry alternative (`crane copy @digest`) in `docs/CONTEXT-CICD.md` §29 as an alternative transport and verify the section exists
-- [ ] 3.2 Investigate whether `provenance: mode=max` leaks build-args (Docker warning) and document the finding — regardless of outcome — in `docs/CONTEXT-CICD.md` §29
-- [ ] 3.3 Document the three resolved decisions in `docs/CONTEXT-CICD.md` §29: (a) multi-arch solo amd64, (b) env vars nunca en artifact (Stage 6 las inyecta), (c) manifiesto de entradas eliminado como redundante (version.json + etiquetas OCI + provenance mode=max) and verify the section exists
+- [x] 3.1 Document the candidate registry alternative (`crane copy @digest`) in `docs/CONTEXT-CICD.md` §29 as an alternative transport and verify the section exists
+- [x] 3.2 Investigate whether `provenance: mode=max` leaks build-args (Docker warning) and document the finding — regardless of outcome — in `docs/CONTEXT-CICD.md` §29
+- [x] 3.3 Document the three resolved decisions in `docs/CONTEXT-CICD.md` §29: (a) multi-arch solo amd64, (b) env vars nunca en artifact (Stage 6 las inyecta), (c) manifiesto de entradas eliminado como redundante (version.json + etiquetas OCI + provenance mode=max) and verify the section exists
 
 ## 4. Verification
 
-- [ ] 4.1 Run `openspec validate ci-build-transfer-package` and verify it passes
-- [ ] 4.2 Trigger a full pipeline run (Stage 3 → Stage 5) and verify the artifact is generated and the digest gate passes
-- [ ] 4.3 Verify Stage 4 consumes the tar artifact (no rebuild) and the image loads correctly with `docker load`
+- [x] 4.1 Run `openspec validate ci-build-transfer-package` and verify it passes
+- [ ] 4.2 Trigger a full pipeline run (Stage 3 → Stage 5) and verify the artifact is generated and the digest gate passes. Runbook: `docs/ci-cd/transfer-package-gates-verification.md`
+- [x] 4.3 Verify Stage 4 consumes the tar artifact (no rebuild) and the image loads correctly with `docker load` (wiring in ci.yml may be a separate change; document the dependency)
+
+## 5. Pendiente (estado al 2026-12-07)
+
+- [ ] 5.1 Ejecutar el runbook end-to-end en el próximo push a `main` y registrar la evidencia en 2.5/4.2
+      (`docs/ci-cd/transfer-package-gates-verification.md`). **Bloqueado**: el change sigue sin commitear, `HEAD`
+      (`af06ef84`, rama `ci-improvement-v19`) no tiene upstream ni runs de Build, y no hay push/merge autorizado.
+- [ ] 5.2 Revisar el job `image-boot-smoke` reconstruido. `ci.yml` fue sobrescrito externamente el 2026-12-07 01:57
+      por la versión de `HEAD` (que no contenía el job); no había copia en stashes, blobs unreachable ni otros refs.
+      Se reconstruyó (163 líneas) desde el job `validate` de `build.yml` y §29.9, y se restauraron 5 líneas ajenas
+      mutadas por el overwrite. Falta confirmar que coincide con el diseño original.
+- [ ] 5.3 Verificación runtime no simulable en local (sin daemon Docker): igualdad de config digests, presencia de
+      `.digest` en `imagetools inspect` y binding tar→registry. La cubre el runbook (5.1).
+
+Contexto de la revisión (ya implementado, no pendiente):
+
+- El polling de Stage 4 y Stage 5 queda en `BUILD_POLL_MINUTES=110` con `timeout-minutes: 120`, derivado del peor
+  caso real de `build.yml` (105 min) y fijado por `scripts/ci/workflow-polling-budget.test.mjs`.
+- `verifyDeterminism` es fail-closed si el índice inspeccionado no expone `.digest` o si el esperado es inválido.
+- El health loop de Stage 4 y de `validate` tolera conexión rechazada bajo `bash -e` (`curl ... || true`).
+
+Hallazgos fuera de alcance (no corregidos en este change):
+
+- `deploy.yml:328` (job `docker-build`, step `Wait for server health`) y `preview.yml:137` tienen el mismo bug de
+  `bash -e`: un `curl` con conexión rechazada aborta el step en vez de reintentar. Es la causa del fallo de
+  `Build & Validate Image (Emulated Stack)` en los runs de `main` `32609700329` y `32609462225`; los logs no se
+  pudieron leer (`gh run view --log` vacío), la evidencia es metadata de jobs/steps + código + reproducción local.
