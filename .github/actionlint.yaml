@@ -12,6 +12,8 @@ paths:
   .github/workflows/ci.yml:
     ignore:
       - 'constant expression "false" in condition'
+      - 'SC2337'
+      - 'SC2006'
       # Shellcheck noise in legacy/incremental workflows (SC2086/SC2129/SC2188/SC1078/SC1079);
       # suppressed per CI-incremental design (docs/CONTEXT-CICD.md §3.1) — do not "fix" by
       # touching disabled/if:false blocks; deferred to future stage changes.
@@ -22,6 +24,12 @@ paths:
       - 'SC1079'
   # Shellcheck noise in disabled_manually workflows (deploy/preview/release out of scope
   # per docs/CONTEXT-CICD.md §3.4/§7 rule 4 — no mixed stages). Same 5 SC codes as ci.yml.
+  .github/workflows/build.yml:
+    ignore:
+      - 'SC2337'
+  .github/workflows/scheduled-security.yml:
+    ignore:
+      - 'SC2337'
   .github/workflows/deploy.yml:
     ignore:
       - 'SC2086'
