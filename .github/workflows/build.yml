@@ -488,9 +488,12 @@ jobs:
           OUT="${{ runner.temp }}/version.json"
           found=0
           while IFS= read -r layer; do
-            if tar -xOf "$TAR" "$layer" | tar -xOf - app/apps/server/dist/version.json > "$OUT" 2>/dev/null && [ -s "$OUT" ]; then
-              found=1
-              break
+            filepath="$(tar -xOf "$TAR" "$layer" | tar -tf - 2>/dev/null | grep -E "dist/version.json$" | head -1 || true)"
+            if [ -n "$filepath" ]; then
+              if tar -xOf "$TAR" "$layer" | tar -xOf - "$filepath" > "$OUT" 2>/dev/null && [ -s "$OUT" ]; then
+                found=1
+                break
+              fi
             fi
           done < <(tar -tf "$TAR" | grep -E '\.tar$')
           if [ "$found" -ne 1 ]; then
