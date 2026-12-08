@@ -4506,7 +4506,8 @@ jobs:
     # el diff. Fail-closed: output ausente/nulo cuenta como en-ámbito.
     # `name:` CONGELADO (`Build Complete`): es el contexto que se bindeará al
     # ruleset 21227644 (task 3.2, tras ≥1 run real); renombrarlo rompe el binding.
-    # Sin cláusula CI_MINIMAL a propósito (P2-3, docs/CONTEXT-CICD.md).
+    # Sin cláusula CI_MINIMAL a propósito originalmente (P2-3); ahora se autoriza
+    # el skip de client-build/server-build cuando CI_MINIMAL=true (Fix 5).
     if: ${{ always() }}
     name: Build Complete
     runs-on: ubuntu-latest
@@ -4530,7 +4531,7 @@ jobs:
             .["repo-discovery"].outputs as $scope
             | def in_scope($v): if $v == null then true else $v == "true" end;
               def skip_authorized($job):
-                if $ci_minimal == "true" then
+                if $ci_minimal == "true" and ($job == "client-build" or $job == "server-build") then
                   true
                 elif $job == "client-build" then
                   ((in_scope($scope.client) or in_scope($scope.shared)) | not)

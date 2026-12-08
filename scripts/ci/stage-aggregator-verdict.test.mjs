@@ -585,8 +585,8 @@ describe('stage-aggregator-verdict (build-security)', () => {
     ).toEqual([]);
   });
 
-  it('authorizes the attest skip on pull_request and merge_group (runs on push only)', () => {
-    for (const event of ['pull_request', 'merge_group']) {
+  it('authorizes the attest skip on pull_request, merge_group, and workflow_dispatch (runs on push only)', () => {
+    for (const event of ['pull_request', 'merge_group', 'workflow_dispatch']) {
       expect(
         evaluateStageAggregator({
           mode: 'build-security',
