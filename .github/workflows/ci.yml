@@ -3792,6 +3792,8 @@ jobs:
     needs: repo-discovery
     if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true' || needs.repo-discovery.outputs.client == 'true'
     uses: ./.github/workflows/build.yml
+    secrets:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     permissions:
       contents: read
       packages: write
