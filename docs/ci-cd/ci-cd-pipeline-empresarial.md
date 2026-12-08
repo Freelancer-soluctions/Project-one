@@ -3304,6 +3304,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  TESTING                                                                       │  │
 │  │  ├─ Unit Tests (Vitest/Jest) — [AWS: "1. Unit tests"] [SL]                     │  │
 │  │  ├─ Snapshot Tests (Testing Library)                                           │  │
+│  │  ├─ Integración estrecha (subconjunto rápido, source-level) — admitido desde   │  │
+│  │  │    Stage 4 [Fowler/AWS]; versión de deps = prod (pin Testcontainers)        │  │
 │  │  ├─ Coverage Tripwire — floor ratchet (c8/Vitest --coverage) [FF]              │  │
 │  │  ├─ Test Impact Analysis (TIA) — solo tests afectados por diff [BL][FB]        │  │
 │  │  ├─ Smart test ordering — rápido / previamente fallido primero [F1]            │  │
@@ -3449,16 +3451,45 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING                                                                       │  │
-│  │  ├─ Integration Tests (Testcontainers/supertest) — [AWS: "4."]                 │  │
-│  │  ├─ Contract Tests consumer-driven (Pact/Pact Broker)                          │  │
-│  │  ├─ API Contract Validation (Newman/REST Assured/Schemathesis)                 │  │
-│  │  ├─ Component Tests (Testing Library / Vitest)                                 │  │
-│  │  ├─ Visual Regression (Percy/Chromatic/Playwright screenshots)                 │  │
-│  │  ├─ Accessibility Scan WCAG 2.1 AA (axe-core/pa11y-ci)                         │  │
-│  │  ├─ E2E ephemeral deploy (Playwright/Cypress)                                  │  │
-│  │  ├─ Flaky Test Detection + quarantine [FF]                                     │  │
-│  │  └─ Quarantine policy: pass-rate < 70% → auto-quarantine, requiere humano      │  │
-│  │     para restaurar (verificar commit nuevo en archivo en 7 días o aprobación)  │  │
+│  │  ├─ Integración estrecha (Testcontainers/supertest; versión de deps = prod)    │  │
+│  │  │    · Stage 4 por defecto; subconjunto rápido source-level admitido en      │  │
+│  │  │      Stage 2 (Fowler/AWS); paridad de versión, no "contra la imagen de prod"│  │
+│  │  ├─ Capa negra sobre la imagen del Stage 3 (digest igual, no rebuild)          │  │
+│  │  │    · API OpenAPI: Schemathesis → exit 1 y 2 = fallo (fail-closed), --seed/  │  │
+│  │  │      --generation-deterministic, --report junit, fail-on warnings           │  │
+│  │  │      (missing_auth/rate_limited/missing_test_data/validation_mismatch)      │  │
+│  │  │    · E2E efímero: SOLO recorridos críticos (Playwright, trace on-first-     │  │
+│  │  │      retry); regresión completa → Stage 7                                    │  │
+│  │  │    · Visual regression (solo frontend): entorno fijo (mismo OS/navegador),  │  │
+│  │  │      baseline commiteada y revisada en el PR; threshold anti-aliasing;      │  │
+│  │  │      target FP < 2%                                                          │  │
+│  │  │    · Accesibilidad (solo frontend): axe via @axe-core/playwright con tags   │  │
+│  │  │      wcag2a/aa + wcag21a/aa; manual + criterios WCAG 2.2 (solo 1 regla     │  │
+│  │  │      automática en axe, deshabilitada por defecto) → Stage 7                │  │
+│  │  │      (nota: si se apunta a EN 301 549 V4.1.1, los criterios 2.2 nuevos     │  │
+│  │  │      quedan 100% manuales)                                                   │  │
+│  │  ├─ Migraciones: DB vacía (migrate deploy + prisma diff --exit-code) + suite   │  │
+│  │  │    post-migrate; upgrade con copia ENMASCARADA → Stage 6                    │  │
+│  │  ├─ Seguridad funcional: pruebas de autorización (A01/BFLA) + regresión por    │  │
+│  │  │    cada vulnerabilidad corregida (NIST SSDF PW.8.2, ejemplo 3; vincular     │  │
+│  │  │    evidencia a issues) · BOLA dinámico → Stage 7 · tenants: N/A (single     │  │
+│  │  │    tenant, guía A.10)                                                       │  │
+│  │  ├─ Contract (solo si hay consumidor separado; monorepo → MSW/Pact             │  │
+│  │  │    intra-workspace §36.3.6): verificación del proveedor en PR · can-i-deploy│  │
+│  │  │    en PR (rama main) y por entorno ANTES de Stage 6/10 · record-deployment  │  │
+│  │  │    POST-deploy (Stage 6/10, fuera de este stage)                            │  │
+│  │  ├─ Flaky: retries Playwright (estado flaky; --fail-on-flaky-tests opcional),  │  │
+│  │  │    cuarentena con DRI + issue obligatorio, caducidad ≤ 3 meses, salida =   │  │
+│  │  │    fix/remove/bajar de nivel (criterios de salida GitLab; "3 fallos seguidos"│  │
+│  │  │    de Google solo para clasificar flaky), restauración con verificación     │  │
+│  │  │    humana (no auto-restore a los 7 días); protected paths (Trunk): auth,   │  │
+│  │  │    pagos, migraciones DB, contract tests y security gates NO se cuarentenan;│  │
+│  │  │    política de umbral: alinear a 95% pass-rate (≈10% failure-rate,         │  │
+│  │  │    BuildPulse) o justificar desviación con datos propios (la guía usa 70%   │  │
+│  │  │    sin fuente externa)                                                     │  │
+│  │  ├─ Evidencia: JUnit + traces/capturas como artifact (insumo de Stage 9)       │  │
+│  │  └─ (AÑADIDO) Component Tests (Testing Library/Vitest) · Sharding/paralelización│  │
+│  │     target < 5 min                                                             │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
@@ -3532,7 +3563,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING                                                                       │  │
-│  │  └─ Deployment Smoke Test (health/readiness endpoints)                         │  │
+│  │  ├─ Deployment Smoke Test (health/readiness endpoints)                         │  │
+│  │  ├─ (MOVIDO desde Stage 4) Upgrade de migraciones con copia ENMASCARADA       │  │
+│  │  │    (datos anonimizados/sanitizados; nunca datos reales de prod)            │  │
+│  │  └─ (MOVIDO desde Stage 4) BOLA/IDOR dinámico + authz contra el entorno       │  │
+│  │       (42Crunch / OWASP ZAP API scan)                                          │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
@@ -3544,7 +3579,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  GOVERNANCE (Pasos 5 y 6 del ciclo — gate pre-deploy + registro)               │  │
 │  │  ├─ Gate pre-deploy (Paso 5): cosign verify + verify-attestation (identidad +  │  │
 │  │  │    issuer fijados) sobre el digest a desplegar · falla → NO despliega       │  │
-│  │  └─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
+│  │  ├─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
+│  │  ├─ (MOVIDO desde Stage 4) record-deployment — acción POST-despliegue          │  │
+│  │  │    (Pact: "after the successful deployment")                                │  │
+│  │  └─ (MOVIDO desde Stage 4) can-i-deploy --to-environment staging (gate         │  │
+│  │       pre-deploy por entorno, Pact)                                            │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3555,9 +3594,12 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING                                                                       │  │
 │  │  ├─ Full E2E Regression (Playwright/Cypress) — [Fowler: "2nd line"]            │  │
+│  │  │    · (MOVIDO desde Stage 4) regresión E2E completa                         │  │
 │  │  ├─ Smoke Suite critical journeys (Playwright/Checkly)                         │  │
 │  │  ├─ Synthetic Monitoring scripts (Checkly/Datadog Synthetics)                  │  │
 │  │  ├─ UAT / Acceptance validation (manual + automated)                           │  │
+│  │  ├─ (MOVIDO desde Stage 4) Accesibilidad manual + criterios WCAG 2.2 nuevos    │  │
+│  │  │    (axe cubre solo 1 regla auto, deshabilitada por defecto)                │  │
 │  │  └─ Memory Leak Detection (clinic.js / heap snapshots)                         │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
@@ -3619,6 +3661,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  │  ├─ Security gate (vulnerability severity threshold)                           │  │
  │  │  ├─ Release Notes + CHANGELOG verification                                     │  │
  │  │  ├─ Compliance evidence archive (SOC2/ISO 27001/artifact trail)                │  │
+ │  │  ├─ (MOVIDO/CONSUMO desde Stage 4) Audit trail consolidation — evidencia      │  │
+ │  │  │    producida en Stage 4 (JUnit + traces/capturas) se archiva aquí          │  │
  │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
  │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
  │  │  ├─ Rollback Plan + Backout procedure documented                               │  │

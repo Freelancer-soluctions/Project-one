@@ -231,10 +231,30 @@ ci-build-docker-cache-and-vuln-fix (implementar)
 
 
 
-ci-build-runner-hardening x
-ci-build-transfer-package x
-ci-build-harden-runner x
-ci-build-dependabot-policy x
+ci-build-runner-hardening xx
+ci-build-transfer-package xx
+ci-build-harden-runner xx
+ci-build-dependabot-policy xx
+
+
+postbuild
+Fase 0 (doc-only, antes de todo):
+  ci-stage4-wiring-conventions  →  publicar convención centralizada en docs/
+  (convención de evidencia ya publicada en docs/quality/test-evidence-convention.md)
+
+Fase 1 (paralelizables, sin dependencias entre sí):
+  ci-a11y-gate
+  ci-visual-regression
+  ci-schemathesis-blackbox
+
+Fase 2 (dependen de infra / Fase 1):
+  ci-e2e-ephemeral-critical   (depende de ci-e2e base + preview/ephemeral infra)
+  ci-security-functional       (depende de fixtures de authz + tracking de vulns)
+  ci-contract-pact             (depende de MSW/Pact handlers; el más grande)
+
+Fase 3 (transversales, después de que existan los jobs):
+  ci-test-evidence             (estandariza artifacts JUnit+traces en todos los jobs)
+  actualización ci-flaky-quarantine/retry  (95% threshold, protected paths)
 
 
 

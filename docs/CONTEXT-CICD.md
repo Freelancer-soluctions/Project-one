@@ -2423,12 +2423,12 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
 - **Residual aceptado**: un job `image` comprometido puede publicar una imagen maliciosa y entregar su digest al job
   `attest`, que la atestará igualmente. Es inherente al trusted-builder pattern; no se cubre hermeticidad de red ni
   two-party review (otros ejes de L3, fuera de este change).
-- **`persist-credentials: false` en todo checkout** de `build.yml` y `ci.yml` (verificado 2026-12-07: 13/13 y 61/61
+- **`persist-credentials: false` en todo checkout** de `build.yml` y `ci.yml` (verificado 2026-12-07: 14/14 y 62/62
   checkouts). zizmor lo enforza vía el audit `artipacked`; una regresión rompe el gate descrito en el punto siguiente.
 - **Gate zizmor existente** (no se añade job nuevo): `zizmor-advisory` de `ci.yml` escanea **todo**
   `.github/workflows/` (`zizmor --format=sarif -c .github/zizmor.yml .github/workflows/`) y bloquea ante cualquier
-  hallazgo (FASE 2, zero findings, todas las reglas). El resultado se publica en el **Step Summary** del run
-  (alcance, política y tabla regla/fichero) además del SARIF en Code Scanning. `build.yml` pasa el gate sin hallazgos
+  hallazgo (FASE 2, zero findings, todas las reglas). El resultado se publica como **SARIF en Code Scanning** y como
+  **artifact** del run (alcance, política y tabla regla/fichero). `build.yml` pasa el gate sin hallazgos
   tras el aislamiento.
 - **Verificación manual tras merge** (los runs no se pueden simular localmente):
   1. En un PR: `attest` aparece como **skipped** y `image` muestra solo `contents: read` + `packages: write` en la UI
