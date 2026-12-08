@@ -72,7 +72,7 @@ on:
   workflow_call:
     secrets:
       GITHUB_TOKEN:
-        required: true
+        required: false
 
 # Mínimo privilegio (PRD §Workflow): nada a nivel global; cada job
 # declara solo lo que necesita. El job que solo compila no escribe
