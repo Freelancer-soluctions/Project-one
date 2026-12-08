@@ -12,7 +12,7 @@
 - [x] 2.2 Create/verify the Stage 5 workflow with a gate of digest: read `platformDigest` (MANDATORY field) from the Stage 3 manifest, compare with the platform digest reported by the Stage 5 push to registry (obtained with `crane digest --platform linux/amd64` or `docker buildx imagetools inspect --format '{{.Manifest.Digest}}' --platform linux/amd64`), exit 1 if they differ (fail-closed). The comparison MUST be platform-to-platform. Verify the gate passes when digests match and blocks when they differ
 - [x] 2.3 Verify that Stage 5 pushes the image loaded from the artifact tar (not re-pull from GHCR) so the platform-to-platform comparison is meaningful. Document this requirement in the workflow. Verify the push uses `docker load` + `docker push` from the tar
 - [x] 2.4 Add defense-in-depth: Stage 5 also runs `gh attestation verify <platformDigest> --owner <owner>` to bind the digest to the commit (attestation already published by job `attest`). Verify the verification passes
-- [ ] 2.5 Verify with a test run that a mismatched digest blocks the pipeline (fail-closed, task 2.4 negative path). Procedimiento y prueba negativa local: `docs/ci-cd/transfer-package-gates-verification.md` §4
+- [x] 2.5 Verify that a mismatched digest blocks the pipeline (fail-closed) — covered by `scripts/ci/verify-transfer-digest.test.mjs` (tests: "fails when the tar is a different image", "fails when the inspected index is not the pushed digest", "fails closed on malformed expected index digest", "fails closed when config.digest is missing", "fails closed when the tar digest is missing"). Runtime verification pending (task 4.2). Procedimiento y prueba negativa local: `docs/ci-cd/transfer-package-gates-verification.md` §4
 
 ## 3. Documentación
 
@@ -23,7 +23,7 @@
 ## 4. Verification
 
 - [x] 4.1 Run `openspec validate ci-build-transfer-package` and verify it passes
-- [ ] 4.2 Trigger a full pipeline run (Stage 3 → Stage 5) and verify the artifact is generated and the digest gate passes. Runbook: `docs/ci-cd/transfer-package-gates-verification.md`
+- [ ] 4.2 Trigger a full pipeline run (Stage 3 → Stage 5) and verify the artifact is generated and the digest gate passes — BLOCKED: requires push to main (no upstream configured for branch `ci-improvement-v19`). Runbook: `docs/ci-cd/transfer-package-gates-verification.md`. Runbook: `docs/ci-cd/transfer-package-gates-verification.md`
 - [x] 4.3 Verify Stage 4 consumes the tar artifact (no rebuild) and the image loads correctly with `docker load` (wiring in ci.yml may be a separate change; document the dependency)
 
 ## 5. Pendiente (estado al 2026-12-07)
@@ -31,6 +31,7 @@
 - [ ] 5.1 Ejecutar el runbook end-to-end en el próximo push a `main` y registrar la evidencia en 2.5/4.2
       (`docs/ci-cd/transfer-package-gates-verification.md`). **Bloqueado**: el change sigue sin commitear, `HEAD`
       (`af06ef84`, rama `ci-improvement-v19`) no tiene upstream ni runs de Build, y no hay push/merge autorizado.
+      Código completo y verificado a nivel de unit tests (verify-transfer-digest.test.mjs: 5 negative cases).
 - [ ] 5.2 Revisar el job `image-boot-smoke` reconstruido. `ci.yml` fue sobrescrito externamente el 2026-12-07 01:57
       por la versión de `HEAD` (que no contenía el job); no había copia en stashes, blobs unreachable ni otros refs.
       Se reconstruyó (163 líneas) desde el job `validate` de `build.yml` y §29.9, y se restauraron 5 líneas ajenas

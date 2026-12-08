@@ -30,6 +30,8 @@ Ver `proposal.md` para la motivación completa.
 - **Rationale:** SLSA L3 (eje de unforgeable provenance) requiere builds aislados. Si el build job tiene `id-token: write`, un build comprometido puede solicitar attestations arbitrarias. Separar el job garantiza que solo el job de firma (con OIDC) pueda generar provenance, y el digest viene del build (evita TOCTOU). Nota: esto cubre el eje de unforgeable provenance (trusted-builder pattern), que es el prerrequisito para reclamar L3 en ese eje. No cubre hermeticidad de red ni two-party review, que son otros ejes de L3 y quedan fuera de este change. Residual aceptado: un build `image` comprometido puede publicar una imagen maliciosa y entregar su digest al job `attest`, que la atestará (inherente al trusted-builder pattern).
 - **Alternativa considerada:** Mantener todo en el job `image` con `id-token: write`. Rechazada: no cumple el eje de unforgeable provenance de SLSA L3 y expone el token OIDC al build completo.
 
+Nota: el job `trivy` retiene `id-token: write` (build.yml:873) para la atestación de vulnerabilidades con cosign (`cosign attest --type vuln`). Esto es intencional y fuera del scope de este change: `trivy` firma sus propios findings, no la provenance de la imagen. Solo `attestations: write` está confinado exclusivamente al job `attest`.
+
 ### D2: zizmor ya existe y bloquea — este change solo verifica
 
 - **Decisión:** No añadir un job nuevo de zizmor. El job `zizmor-advisory` ya existe en `ci.yml` (con gate de zero findings, bloqueante, FASE 2 activa desde 2026-11-10) y policy en `.github/zizmor.yml`. Este change solo verifica que los workflows de build/firma pasen el gate existente (persist-credentials, SHA-pinning, permisos mínimos).

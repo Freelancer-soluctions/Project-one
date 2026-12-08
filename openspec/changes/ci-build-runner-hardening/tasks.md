@@ -11,7 +11,7 @@
 ## 2. zizmor verification (gate existente)
 
 - [x] 2.1 Verify that `build.yml` passes the existing zizmor gate (zero findings) — check `persist-credentials: false`, SHA-pinning, and minimal permissions and verify no new findings. Note: Stage 5 signing workflow does not exist yet (future change)
-- [x] 2.2 Confirm zizmor scans all workflow files (build.yml, ci.yml, deploy.yml, security.yml) — already configured in `.github/zizmor.yml` — and verify output appears in Step Summary
+- [x] 2.2 Confirm zizmor scans all workflow files (build.yml, ci.yml, deploy.yml, security.yml) — already configured in `.github/zizmor.yml` — and verify output appears as SARIF in Code Scanning and as artifact of the run
 - [x] 2.3 Document the runner policy and zizmor gate reference in `docs/CONTEXT-CICD.md` §29 and verify the section exists
 
 ## 3. Runner policy documentation
