@@ -3781,36 +3781,51 @@ jobs:
           reporter: java-junit
 
   # ═══════════════════════════════════════════════════════════════
+  # Build (Docker + transfer-package) — reusable workflow (Opción B).
+  # Llama a build.yml como job inline, eliminando el polling cross-workflow.
+  # Se ejecuta solo si hay cambios en server/shared/client (path-scoping).
+  # El artifact `transfer-package` queda en el mismo run, así que downstream
+  # jobs (image-boot-smoke) pueden usar actions/download-artifact directamente.
+  # Permisos = unión de todos los jobs de build.yml (el caller actúa como
+  # techo; los jobs llamados solo pueden downgradear, no elevar).
+  # ═══════════════════════════════════════════════════════════════
+  build:
+    name: 'Build (Docker + transfer-package)'
+    needs: repo-discovery
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true' || needs.repo-discovery.outputs.client == 'true'
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      security-events: write
+
+  # ═══════════════════════════════════════════════════════════════
   # Stage 4 — consumo REAL del paquete de traspaso (change
-  # `ci-build-transfer-package`). Descarga `transfer-package` del run de
-  # Build del MISMO commit, hace `docker load` (sin rebuild ni re-pull) y
-  # arranca el contenedor contra Postgres/Floci: prueba que el tar que
+  # `ci-build-transfer-package`). Descarga `transfer-package` del MISMO run
+  # (Opción B: reusable workflow), hace `docker load` (sin rebuild ni re-pull)
+  # y arranca el contenedor contra Postgres/Floci: prueba que el tar que
   # Stage 5 promueve es ejecutable.
   # Path-scoped como `test-smoke` (server|shared): el skip se autoriza en
   # `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`).
   # Sin migraciones: `/health` 503 (DB sin esquema) se acepta, igual que el
   # job `validate`; el objetivo es el boot del artefacto, no el esquema.
   #
-  # ACTIVACIÓN: dual gate — change detection (repo-discovery: server/shared) como
-  # filtro de costo + polling fail-closed por Build success como gate de
-  # corrección (330×20s, budget-locked por workflow-polling-budget.test.mjs).
-  # El polling es un anti-patrón reconocido, pero es defensible aquí porque
-  # Build y CI deben dispararse en paralelo sobre el mismo push/merge-queue
-  # event. La Opción B (reusable workflow) NO funciona en ramas de PR porque
-  # GitHub requiere que el reusable workflow exista en la rama default (main).
-  # Ver investigación del @researcher (2026-12-08).
+  # ACTIVACIÓN (Opción B, 2026-12-08): `needs: [repo-discovery, build]` —
+  # se activa solo si repo-discovery dice server/shared Y build (Docker)
+  # completó exitosamente. Sin polling. Sin trigger-divergence.
+  # El artifact `transfer-package` se descarga con `actions/download-artifact`
+  # del mismo run (no cross-workflow, no gh CLI, no polling).
   # ═══════════════════════════════════════════════════════════════
   image-boot-smoke:
     name: 'Tests: Image Boot Smoke (transfer package)'
-    needs: repo-discovery
+    needs: [repo-discovery, build]
     if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
     runs-on: ubuntu-latest
-    # 110 min de polling + descarga/arranque/smoke con margen.
-    timeout-minutes: 120
+    timeout-minutes: 20
     permissions:
       contents: read
-      # Descargar el artifact del run de Build del mismo commit.
-      actions: read
     services:
       floci:
         image: floci/floci:1.5.31
@@ -3842,52 +3857,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Wait for the Build run of this commit
-        id: build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.sha }}
-          # Peor caso de build.yml (push/merge queue) = build 15 + image 30 +
-          # artifact-content-validation 20 + transfer-package 25 +
-          # build-security-complete 5 + build-complete 5
-          # = 105 min; +5 de margen. Fijado por
-          # `scripts/ci/workflow-polling-budget.test.mjs`: si cambian esos
-          # `timeout-minutes`, el test falla y obliga a actualizar este valor.
-          BUILD_POLL_MINUTES: '110'
-        run: |
-          set -euo pipefail
-          ATTEMPTS=$(( BUILD_POLL_MINUTES * 3 )) # 1 intento / 20 s
-          for attempt in $(seq 1 "$ATTEMPTS"); do
-            RUNS="$(gh run list --workflow=build.yml --commit "$COMMIT" \
-              --limit 10 --json databaseId,status,conclusion \
-              --jq '.[] | "\(.databaseId) \(.status) \(.conclusion // "-")"' \
-              2>/dev/null || true)"
-            SUCCESS_ID="$(printf '%s\n' "$RUNS" | awk '$2 == "completed" && $3 == "success" { print $1; exit }')"
-            PENDING="$(printf '%s\n' "$RUNS" | awk '$1 != "" && $2 != "completed" { n++ } END { print n + 0 }')"
-            if [ -n "$SUCCESS_ID" ]; then
-              echo "Build run exitoso: ${SUCCESS_ID}"
-              echo "id=${SUCCESS_ID}" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if [ "$PENDING" -eq 0 ] && [ -n "$RUNS" ]; then
-              echo "::error::Ningún run de Build de este commit terminó en success; Stage 4 no puede consumir el paquete:"
-              printf '%s\n' "$RUNS"
-              exit 1
-            fi
-            echo "Sin run de Build exitoso para ${COMMIT} (intento ${attempt}/${ATTEMPTS}); reintento en 20s"
-            sleep 20
-          done
-          echo "::error::No hay run de Build exitoso para este commit tras ${BUILD_POLL_MINUTES} minutos (fail-closed)."
-          exit 1
-
-      - name: Download transfer package
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ steps.build.outputs.id }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/transfer"
-          gh run download "$RUN_ID" --name transfer-package --dir "$RUNNER_TEMP/transfer"
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
 
       # `type=docker` no fija tags en el export, así que `docker load` puede
       # reportar `Loaded image ID: sha256:...`; se cubren ambos formatos.

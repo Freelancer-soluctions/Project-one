@@ -2524,7 +2524,7 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   budget-locked por workflow-polling-budget.test.mjs). El polling es un anti-patrón reconocido (rob-knight.com), pero es
   defensible aquí porque Build y CI deben dispararse en paralelo sobre el mismo push/merge-queue event.
   **Intento de Opción B (reusable workflow) revertido**: se intentó convertir build.yml en reusable workflow
-  (`workflow_call`) para eliminar el polling, pero GitHub Actions requiere que el reusable workflow exista en la rama
+  (`workflow_call`) para eliminar el polling, pero Opcion B IMPLEMENTADA: el startup_failure fue por permisos insuficientes (attestations: write, security-events: write) y GITHUB_TOKEN como secret reservado, ambos corregidos. GitHub
   default (main) antes de poder llamarlo desde una PR — causó `startup_failure` (0 jobs ejecutados). La solución
   requiere que build.yml con `workflow_call` se mergee a main primero. **Fix de trigger-divergence vigente**: build.yml
   tiene `workflow_dispatch` para paridad con ci.yml, cerrando el edge case de timeout garantizado en ejecuciones manuales.

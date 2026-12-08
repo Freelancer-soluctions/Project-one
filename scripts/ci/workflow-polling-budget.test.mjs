@@ -86,12 +86,10 @@ function runScriptsOf(job) {
 }
 
 const build = loadWorkflow('build.yml');
-const ci = loadWorkflow('ci.yml');
 const deploy = loadWorkflow('deploy.yml');
 const buildWorstCase = criticalPathMinutes(build);
 
 const pollingGates = [
-  ['Stage 4 (image-boot-smoke)', ci.jobs?.['image-boot-smoke']],
   ['Stage 5 (transfer-gate)', deploy.jobs?.['transfer-gate']],
 ];
 
@@ -121,11 +119,8 @@ describe.each(pollingGates)('%s', (_name, job) => {
   });
 });
 
-it('Stage 4 y Stage 5 comparten presupuesto (no hay deriva entre workflows)', () => {
-  expect(pollMinutesOf(ci.jobs['image-boot-smoke'])[0]).toBe(
-    pollMinutesOf(deploy.jobs['transfer-gate'])[0]
-  );
-});
+// Stage 4 (image-boot-smoke) ya no hace polling: consume el artifact del mismo run
+// via reusable workflow (Opcion B). Solo Stage 5 (transfer-gate) conserva polling.
 
 it('todos los jobs de build.yml tienen timeout-minutes (cálculo completo, no parcial)', () => {
   for (const [id, job] of Object.entries(build.jobs ?? {})) {

@@ -3500,14 +3500,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │      `/health` 503 (DB sin esquema) se acepta — el objetivo es el boot del   │  │
 │  │  │      artefacto, no el esquema. Nombre industry: "image/container smoke test" │  │
 │  │  │      o "artifact smoke test" (GitLab: `docker_test` en stage containerization)│  │
-│  │  │      Activación (actual, 2026-12-08): dual gate — change detection           │ │
-│  │  │      (repo-discovery: server/shared) como filtro de costo + polling           │ │
-│  │  │      fail-closed por Build success (330×20s, budget-locked). El polling es   │ │
-│  │  │      un anti-patrón reconocido, pero es defensible aquí porque Build y CI     │ │
-│  │  │      deben dispararse en paralelo. Intento de Opción B (reusable workflow)   │ │
-│  │  │      revertido: GitHub requiere que el reusable workflow exista en main       │ │
-│  │  │      antes de llamarlo desde una PR → startup_failure. Solución futura:      │ │
-│  │  │      merge a main primero, luego re-implementar Opción B. Fix de             │ │
+│  │  │      Activación (Opción B, 2026-12-08): needs: [repo-discovery, build]       │ │
+│  │  │      donde build es reusable workflow (build.yml via workflow_call).          │ │
+│  │  │      Sin polling. Sin trigger-divergence. El artifact se descarga del mismo   │ │
+│  │  │      run con actions/download-artifact. El skip está autorizado si no hay     │ │
+│  │  │      cambios server/shared.                                                  │ │
 │  │  │      trigger-divergence vigente: build.yml tiene workflow_dispatch para       │ │
 │  │  │      paridad con ci.yml.                                                     │ │
 │  │  │      Industry: "Never make a job wait on another job by polling — use         │  │
