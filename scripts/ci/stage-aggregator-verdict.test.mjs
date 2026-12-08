@@ -368,8 +368,18 @@ describe('stage-aggregator-verdict (build-substage)', () => {
     ).toEqual([]);
   });
 
-  it('does not authorize any skip (never event-scoped nor disabled)', () => {
-    for (const event of ['pull_request', 'push', 'merge_group']) {
+  it('authorizes validate skip only on pull_request (event-scoped)', () => {
+    // pull_request: validate is skipped (if: github.event_name != 'pull_request')
+    // → skip autorizado
+    expect(
+      evaluateStageAggregator({
+        mode: 'build-substage',
+        needs: needs({ validate: skipped }),
+        event: 'pull_request',
+      })
+    ).toEqual([]);
+    // push / merge_group: validate debe correr → skip NO autorizado
+    for (const event of ['push', 'merge_group']) {
       expect(
         evaluateStageAggregator({
           mode: 'build-substage',

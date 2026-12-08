@@ -72,6 +72,7 @@ const EVENT_SCOPED_SKIPS = {
     ['trivy', ['pull_request']],
     ['attest', ['pull_request', 'merge_group']],
   ]),
+  'build-substage': new Map([['validate', ['pull_request']]]),
 };
 
 /** Jobs de build con path-scoping server|shared|client (solo build-complete). */
