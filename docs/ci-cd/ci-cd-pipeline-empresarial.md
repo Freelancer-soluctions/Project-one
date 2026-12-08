@@ -190,6 +190,9 @@ despliegues de bajo riesgo.
        │          │ TESTING  │ │ SECURITY │ │ ARTIFACT │
        │          │ Integ.   │ │ Container│ │ SBOM     │
        │          │ Contract │ │ Scan     │ │ Sign     │
+       │          │ Image    │ │          │ │          │
+       │          │ Boot     │ │          │ │          │
+       │          │ Smoke    │ │          │ │          │
        │          └────┬─────┘ └────┬─────┘ └────┬─────┘
        │               └─────────────┼─────────────┘
        │                              ▼
@@ -229,6 +232,7 @@ flowchart LR
     C2 --> D
     C3 --> D
     D --> E[Post-Build Integrate]
+    E --> E0[Image Boot Smoke - artifact smoke test, transfer-package]
     E --> E1[Testing: Integration, Contract]
     E --> E2[Security: Container Scan]
     E1 --> F[Artifact: SBOM, Sign]
@@ -268,6 +272,40 @@ flowchart LR
 | 13    | Deploy Production        | —         | estrategia (blue/green, canary) + rollback       | Production             |
 | 14    | Post-Deploy / Monitoring | —         | métricas de salud, alertas, MTTD/MTTR            | Production             |
 | 15    | Cleanup / Teardown       | —         | recursos efímeros eliminados, costos controlados | Todos                  |
+
+> **⚠️ Nota sobre numeración de stages (2026-12-08):** Este documento contiene **tres sistemas de numeración** de stages
+> que coexisten (históricamente, por evolución del pipeline):
+>
+> | Sistema            | Fuente                                                  | Stage 4 es...                                                                                              |
+> | ------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+> | **A (operativo)**  | `.github/workflows/ci.yml`, `docs/CONTEXT-CICD.md`      | **Post-Build: Integrate** (post-build tests, Schemathesis, E2E, visual, a11y, authz, **Image Boot Smoke**) |
+> | **B (tabla §2.3)** | Tabla "Vista consolidada de los 14 stages" (línea ~254) | **Testing (Unit)**                                                                                         |
+> | **C (header §6)**  | Encabezado de sección "Stage 4 — Security Scanning"     | **Security Scanning (DevSecOps)**                                                                          |
+>
+> El sistema **A** es el que el código implementa y el que debe usarse como referencia. El sistema B y C son legado de
+> versiones anteriores del documento. El diagrama ASCII (§2.1) y el diagrama Mermaid (§2.2) usan el sistema A
+> (Post-Build Integrate = Stage 4). El diagrama detallado de §23.3 ("arquitectura actual") también usa el sistema A.
+>
+> **Jobs que pertenecen a Stage 4 (Post-Build: Integrate) en el sistema A:**
+>
+> - **Image Boot Smoke** (artifact smoke test, `transfer-package`) — PRIMER gate
+> - Schemathesis (API contract fuzzing, OpenAPI)
+> - E2E efímero (Playwright, recorridos críticos)
+> - Visual regression (frontend)
+> - Accesibilidad (axe-core, frontend)
+> - Autorización funcional (A01/BFLA)
+> - Integración estrecha (Testcontainers/supertest)
+> - Migraciones (DB vacía + suite post-migrate)
+> - Contract tests (Pact/MSW, si aplica)
+> - Flaky policy (cuarentena)
+> - SonarQube full analysis (Grupo B — artifact)
+> - Coverage enforcement (integración)
+> - Dependency analysis (depcheck)
+>
+> **Nota:** El diagrama Mermaid (§2.2) y el diagrama ASCII (§2.1) omiten explícitamente "Image Boot Smoke" en la caja
+> de Post-Build Integrate, pero el diagrama detallado de §23.3 sí lo incluye (agregado 2026-12-08). El job está
+> definido en `ci.yml:3784-3900` y su skip path-scoped está autorizado en `stage-aggregator-verdict.mjs` (modo
+> `postbuild-tests`).
 
 ---
 
@@ -2824,37 +2862,37 @@ Guideline](https://owasp.org/www-project-devsecops-guideline/)
 
 ## 21. Glosario
 
-| Término                 | Definición                                                                    |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| **Artifact**            | Output del build (binario, imagen, bundle) versionado e inmutable             |
-| **Blue/Green**          | Dos entornos paralelos; cambio de tráfico atómico entre versiones             |
-| **Canary**              | Exposición gradual de una nueva versión a un % de tráfico                     |
-| **CD**                  | Continuous Delivery/Deployment: entrega o despliegue continuo                 |
-| **CFR**                 | Change Failure Rate: % de cambios que degradan producción (DORA)              |
-| **CI**                  | Continuous Integration: integración y verificación continua del código        |
-| **DAST**                | Dynamic Application Security Testing: análisis de seguridad dinámico          |
-| **DORA**                | DevOps Research and Assessment: investigación de métricas de entrega          |
-| **Error budget**        | Presupuesto de error derivado del SLO (tiempo permitido de fallo)             |
-| **Feature flag**        | Interruptor que activa/desactiva una feature sin redeploy                     |
-| **GitOps**              | Git como fuente de verdad del estado deseado; operador converge el sistema    |
-| **IAST**                | Interactive Application Security Testing: análisis en runtime durante pruebas |
-| **IaC**                 | Infrastructure as Code: infraestructura definida como código                  |
-| **Lead time**           | Tiempo commit → producción (DORA)                                             |
-| **MTTD**                | Mean Time to Detect: tiempo medio de detección de incidentes                  |
-| **MTTR**                | Mean Time to Restore: tiempo medio de restauración del servicio               |
-| **OIDC**                | OpenID Connect: identidad federada para credenciales efímeras en CI           |
-| **Preview environment** | Entorno efímero por PR para validación                                        |
-| **Pipeline as Code**    | Pipeline definido como código versionado en el repo                           |
-| **Rollback**            | Reversión a una versión anterior estable                                      |
-| **SAST**                | Static Application Security Testing: análisis de seguridad estático           |
-| **SBOM**                | Software Bill of Materials: inventario de componentes de software             |
-| **SCA**                 | Software Composition Analysis: análisis de dependencias/vulnerabilidades      |
-| **Shift-left**          | Mover verificaciones lo más temprano posible en el ciclo                      |
-| **SLO/SLI**             | Service Level Objective/Indicator: objetivo/indicador de nivel de servicio    |
-| **SLSA**                | Supply-chain Levels for Software Artifacts: framework de integridad de cadena |
-| **Smoke test**          | Prueba mínima post-deploy que valida salud básica del sistema                 |
-| **Trunk-based**         | Desarrollo sobre rama principal con integración frecuente                     |
-| **UAT**                 | User Acceptance Testing: pruebas de aceptación del usuario/negocio            |
+| Término                 | Definición                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Artifact**            | Output del build (binario, imagen, bundle) versionado e inmutable                                                                                                                                                                                                                                                                                                                                                             |
+| **Blue/Green**          | Dos entornos paralelos; cambio de tráfico atómico entre versiones                                                                                                                                                                                                                                                                                                                                                             |
+| **Canary**              | Exposición gradual de una nueva versión a un % de tráfico                                                                                                                                                                                                                                                                                                                                                                     |
+| **CD**                  | Continuous Delivery/Deployment: entrega o despliegue continuo                                                                                                                                                                                                                                                                                                                                                                 |
+| **CFR**                 | Change Failure Rate: % de cambios que degradan producción (DORA)                                                                                                                                                                                                                                                                                                                                                              |
+| **CI**                  | Continuous Integration: integración y verificación continua del código                                                                                                                                                                                                                                                                                                                                                        |
+| **DAST**                | Dynamic Application Security Testing: análisis de seguridad dinámico                                                                                                                                                                                                                                                                                                                                                          |
+| **DORA**                | DevOps Research and Assessment: investigación de métricas de entrega                                                                                                                                                                                                                                                                                                                                                          |
+| **Error budget**        | Presupuesto de error derivado del SLO (tiempo permitido de fallo)                                                                                                                                                                                                                                                                                                                                                             |
+| **Feature flag**        | Interruptor que activa/desactiva una feature sin redeploy                                                                                                                                                                                                                                                                                                                                                                     |
+| **GitOps**              | Git como fuente de verdad del estado deseado; operador converge el sistema                                                                                                                                                                                                                                                                                                                                                    |
+| **IAST**                | Interactive Application Security Testing: análisis en runtime durante pruebas                                                                                                                                                                                                                                                                                                                                                 |
+| **IaC**                 | Infrastructure as Code: infraestructura definida como código                                                                                                                                                                                                                                                                                                                                                                  |
+| **Lead time**           | Tiempo commit → producción (DORA)                                                                                                                                                                                                                                                                                                                                                                                             |
+| **MTTD**                | Mean Time to Detect: tiempo medio de detección de incidentes                                                                                                                                                                                                                                                                                                                                                                  |
+| **MTTR**                | Mean Time to Restore: tiempo medio de restauración del servicio                                                                                                                                                                                                                                                                                                                                                               |
+| **OIDC**                | OpenID Connect: identidad federada para credenciales efímeras en CI                                                                                                                                                                                                                                                                                                                                                           |
+| **Preview environment** | Entorno efímero por PR para validación                                                                                                                                                                                                                                                                                                                                                                                        |
+| **Pipeline as Code**    | Pipeline definido como código versionado en el repo                                                                                                                                                                                                                                                                                                                                                                           |
+| **Rollback**            | Reversión a una versión anterior estable                                                                                                                                                                                                                                                                                                                                                                                      |
+| **SAST**                | Static Application Security Testing: análisis de seguridad estático                                                                                                                                                                                                                                                                                                                                                           |
+| **SBOM**                | Software Bill of Materials: inventario de componentes de software                                                                                                                                                                                                                                                                                                                                                             |
+| **SCA**                 | Software Composition Analysis: análisis de dependencias/vulnerabilidades                                                                                                                                                                                                                                                                                                                                                      |
+| **Shift-left**          | Mover verificaciones lo más temprano posible en el ciclo                                                                                                                                                                                                                                                                                                                                                                      |
+| **SLO/SLI**             | Service Level Objective/Indicator: objetivo/indicador de nivel de servicio                                                                                                                                                                                                                                                                                                                                                    |
+| **SLSA**                | Supply-chain Levels for Software Artifacts: framework de integridad de cadena                                                                                                                                                                                                                                                                                                                                                 |
+| **Smoke test**          | Prueba mínima que valida salud básica del sistema. Dos variantes: (1) **Artifact smoke test** — pre-promoción, Stage 4 Post-Build: verifica que el tar de la imagen arranca (`docker load` + boot + health probe) antes de que Schemathesis/E2E/visual/a11y lo consuman (job `image-boot-smoke`, `transfer-package`); (2) **Post-deploy smoke test** — Stage 13: health checks y flujos críticos tras el deploy a producción. |
+| **Trunk-based**         | Desarrollo sobre rama principal con integración frecuente                                                                                                                                                                                                                                                                                                                                                                     |
+| **UAT**                 | User Acceptance Testing: pruebas de aceptación del usuario/negocio                                                                                                                                                                                                                                                                                                                                                            |
 
 ---
 
@@ -3455,6 +3493,20 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │    · Stage 4 por defecto; subconjunto rápido source-level admitido en      │  │
 │  │  │      Stage 2 (Fowler/AWS); paridad de versión, no "contra la imagen de prod"│  │
 │  │  ├─ Capa negra sobre la imagen del Stage 3 (digest igual, no rebuild)          │  │
+│  │  │    · **Image Boot Smoke (artifact smoke test)** — PRIMER gate de Stage 4:    │  │
+│  │  │      descarga `transfer-package` del run de Build del mismo commit,           │  │
+│  │  │      `docker load` (sin rebuild ni re-pull) y arranca el contenedor contra   │  │
+│  │  │      Postgres/Floci; verifica que el tar que Stage 5 promueve es ejecutable.  │  │
+│  │  │      `/health` 503 (DB sin esquema) se acepta — el objetivo es el boot del   │  │
+│  │  │      artefacto, no el esquema. Nombre industry: "image/container smoke test" │  │
+│  │  │      o "artifact smoke test" (GitLab: `docker_test` en stage containerization)│  │
+│  │  │      Activación (Opción B, 2026-12-08): `needs: [repo-discovery, build]`     │  │
+│  │  │      donde `build` es reusable workflow (build.yml vía workflow_call).        │  │
+│  │  │      Sin polling. Sin trigger-divergence. El artifact se descarga del mismo   │  │
+│  │  │      run con actions/download-artifact. El skip está autorizado si no hay     │  │
+│  │  │      cambios server/shared.                                                  │  │
+│  │  │      Industry: "Never make a job wait on another job by polling — use         │  │
+│  │  │      workflow_run or needs." (rob-knight.com, GitHub Actions OSS reference)  │  │
 │  │  │    · API OpenAPI: Schemathesis → exit 1 y 2 = fallo (fail-closed), --seed/  │  │
 │  │  │      --generation-deterministic, --report junit, fail-on warnings           │  │
 │  │  │      (missing_auth/rate_limited/missing_test_data/validation_mismatch)      │  │

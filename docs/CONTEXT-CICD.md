@@ -2519,12 +2519,16 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
     etiquetas OCI (`revision`, `created`, `source`, `version`) + provenance `mode=max` (que incluye `invocation` y el
     Dockerfile) ya cubren los inputs. Confirmado que `mode=max` no recibe secretos en este repo (ver arriba).
 - **Stage 4 consume el tar (implementado)**: job `image-boot-smoke` (`Tests: Image Boot Smoke (transfer package)`)
-  en `ci.yml`, path-scoped a `server`/`shared` como `test-smoke`. Espera (mismo polling acotado: `BUILD_POLL_MINUTES=110`,
-  1 intento / 20 s, job `timeout-minutes: 120`) al run de Build del mismo commit, descarga `transfer-package`, hace
-  `docker load` y arranca el contenedor contra Postgres/Floci con los mismos env que el job `validate`; acepta `/health`
-  200 o 503 (el `curl` tolera conexión rechazada para reintentar bajo `bash -e`). Sin run de Build exitoso → fail-closed. Su skip
+  en `ci.yml`, path-scoped a `server`/`shared` como `test-smoke`. **Activación (Opción B, 2026-12-08)**: `needs: [repo-discovery, build]`
+  donde `build` es un reusable workflow (`build.yml` vía `workflow_call`). Se ejecuta solo si repo-discovery dice server/shared
+  Y build completó exitosamente. **Sin polling** — `needs:` nativo garantiza el orden. El artifact `transfer-package` se descarga
+  con `actions/download-artifact` del mismo run (no cross-workflow). Acepta `/health` 200 o 503 (el `curl` tolera conexión
+  rechazada para reintentar bajo `bash -e`). Si build falla → skip autorizado solo si no hay cambios server/shared. Su skip
   path-scoped está autorizado en `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`, con test) y
   reporta en `postbuild-tests-complete`. Los smoke tests in-process (`test-smoke`) no tocan la imagen.
+  **Diseño anterior (deprecado)**: activación por change detection + polling fail-closed (330×20s). El polling era un
+  anti-patrón reconocido (rob-knight.com). Se eliminó al implementar la Opción B (reusable workflow). El fix de
+  `workflow_dispatch` en build.yml (trigger-divergence) sigue vigente como paridad para ejecuciones manuales.
 - **Rollback**: revertir el job `transfer-package`, el `transfer-gate` de `deploy.yml` y los uploads intermedios. El gate
   es BLOQUEANTE (fail-closed): si da falsos positivos, revisar primero el gate de determinismo de Stage 3; degradarlo a
   advisory exige aprobación explícita y auditoría, nunca un cambio silencioso.
