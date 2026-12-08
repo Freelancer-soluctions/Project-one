@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change ci-artifact-content-validation. Update Purpose after archive.
+Validates the content and structure of Docker images before publication: verifies that expected files (version.json) are present and that prohibited files (.git, .env, tests) are absent, using container-structure-test with the tar driver (no Docker daemon required).
 
 ## Requirements
 

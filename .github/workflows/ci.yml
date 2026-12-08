@@ -2983,7 +2983,7 @@ jobs:
       # Activado por change `import-boundaries` (antes `if: false`). Gate desde
       # la RAÍZ con config raíz (regex `^apps/...`) + baseline --ignore-known.
       - name: Check import boundaries (gate)
-        run: npm run depcruise:server -- --output-type err --ignore-known
+        run: npm run depcruise:server -- --output-type err --ignore-known .config/.dependency-cruiser-known-violations.json
       - name: Import boundaries report (no-blocking)
         if: always()
         run: npm run depcruise:report
