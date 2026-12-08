@@ -72,12 +72,21 @@ for (const pathItem of Object.values(spec.paths ?? {})) {
         '$ref' in (response as Record<string, unknown>)
       ) {
         const ref = (response as Record<string, string>)['$ref'];
-        // Solo transformar los responses 401 (Unauthorized) que oasdiff necesita
-        // en formato content/application/json/schema/$ref. Los demás (Error, etc.)
-        // se dejan como $ref directo para coincidir con el commitado.
+        // Transformar los responses 401 (Unauthorized) y 500 (Error) que
+        // oasdiff necesita en formato content/application/json/schema/$ref.
+        // Los demás se dejan como $ref directo para coincidir con el commitado.
         if (ref === '#/components/schemas/Unauthorized') {
           responses[code] = {
             description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: ref },
+              },
+            },
+          };
+        } else if (ref === '#/components/schemas/Error') {
+          responses[code] = {
+            description: 'Server error',
             content: {
               'application/json': {
                 schema: { $ref: ref },
