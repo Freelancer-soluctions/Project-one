@@ -593,19 +593,31 @@ jobs:
           set -o pipefail
           TAR="${{ runner.temp }}/server-image.tar"
           OUT="${{ runner.temp }}/version.json"
-          found=0
-          while IFS= read -r layer; do
-            filepath="$(tar -xOf "$TAR" "$layer" | tar -tf - 2>/dev/null | grep -E "dist/version.json$" | head -1 || true)"
-            if [ -n "$filepath" ]; then
-              if tar -xOf "$TAR" "$layer" | tar -xOf - "$filepath" > "$OUT" 2>/dev/null && [ -s "$OUT" ]; then
-                found=1
-                break
+          # Cargar la imagen en el daemon Docker (más robusto que parsear tar layers)
+          IMAGE_ID="$(docker load -i "$TAR" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          echo "Loaded image: $IMAGE_ID"
+          # Crear un contenedor temporal y copiar el archivo
+          CONTAINER_ID="$(docker create "$IMAGE_ID")"
+          docker cp "$CONTAINER_ID:/app/apps/server/dist/version.json" "$OUT" 2>/dev/null || \
+            docker cp "$CONTAINER_ID:/app/dist/version.json" "$OUT" 2>/dev/null || \
+            docker cp "$CONTAINER_ID:/apps/server/dist/version.json" "$OUT" 2>/dev/null || true
+          docker rm "$CONTAINER_ID" > /dev/null 2>&1 || true
+          if [ ! -s "$OUT" ]; then
+            # Fallback: búsqueda en tar layers (método original)
+            found=0
+            while IFS= read -r layer; do
+              filepath="$(tar -xOf "$TAR" "$layer" | tar -tf - 2>/dev/null | grep -E "version.json$" | head -1 || true)"
+              if [ -n "$filepath" ]; then
+                if tar -xOf "$TAR" "$layer" | tar -xOf - "$filepath" > "$OUT" 2>/dev/null && [ -s "$OUT" ]; then
+                  found=1
+                  break
+                fi
               fi
+            done < <(tar -tf "$TAR" | grep -E '\.tar$')
+            if [ "$found" -ne 1 ]; then
+              echo "::error::dist/version.json no existe en la imagen (¿se perdieron GITHUB_SHA/SOURCE_DATE_EPOCH?)"
+              exit 1
             fi
-          done < <(tar -tf "$TAR" | grep -E '\.tar$')
-          if [ "$found" -ne 1 ]; then
-            echo "::error::dist/version.json no existe en la imagen (¿se perdieron GITHUB_SHA/SOURCE_DATE_EPOCH?)"
-            exit 1
           fi
           cat "$OUT"
 
