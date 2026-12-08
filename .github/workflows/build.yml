@@ -63,17 +63,6 @@ on:
   # nunca encontrará un Build exitoso. Agregado 2026-12-08 (trigger-divergence fix).
   workflow_dispatch: {}
 
-  # Reusable workflow: permite que ci.yml llame a build.yml como job inline,
-  # eliminando el polling cross-workflow. Cuando se invoca como reusable, los
-  # artifacts (transfer-package) se suben al mismo run, así que downstream jobs
-  # (image-boot-smoke) pueden usar actions/download-artifact sin gh run download.
-  # Los triggers standalone (push, pull_request, etc.) se mantienen para que
-  # build.yml siga corriendo independientemente cuando se necesita.
-  workflow_call:
-    secrets:
-      GITHUB_TOKEN:
-        required: false
-
 # Mínimo privilegio (PRD §Workflow): nada a nivel global; cada job
 # declara solo lo que necesita. El job que solo compila no escribe
 # paquetes ni pide OIDC.

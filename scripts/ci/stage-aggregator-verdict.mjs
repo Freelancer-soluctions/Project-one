@@ -75,15 +75,11 @@ const EVENT_SCOPED_SKIPS = {
   'build-substage': new Map([['validate', ['pull_request']]]),
 };
 
-/** Jobs de build con path-scoping server|shared|client (solo build-complete). */
-const SCOPED_BUILD_JOBS = new Set(['build']);
-
 /** Jobs de testing con path-scoping server|shared (solo postbuild-tests). */
 const SCOPED_TESTING_JOBS = new Set([
   'test-integration',
   'test-smoke',
   'image-boot-smoke',
-  'build', // también path-scoped en postbuild-tests (transitivo)
 ]);
 
 const MODE_LABELS = {
@@ -122,13 +118,6 @@ function isSkipAuthorized(mode, job, areas = {}, event = '') {
   if (disabled?.has(job)) return true;
   if (mode === 'postbuild-tests' && SCOPED_TESTING_JOBS.has(job)) {
     return !(inScope(areas.server) || inScope(areas.shared));
-  }
-  if (mode === 'build-complete' && SCOPED_BUILD_JOBS.has(job)) {
-    return !(
-      inScope(areas.server) ||
-      inScope(areas.shared) ||
-      inScope(areas.client)
-    );
   }
   const eventScoped = EVENT_SCOPED_SKIPS[mode];
   if (eventScoped?.has(job))

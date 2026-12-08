@@ -2519,16 +2519,20 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
     etiquetas OCI (`revision`, `created`, `source`, `version`) + provenance `mode=max` (que incluye `invocation` y el
     Dockerfile) ya cubren los inputs. Confirmado que `mode=max` no recibe secretos en este repo (ver arriba).
 - **Stage 4 consume el tar (implementado)**: job `image-boot-smoke` (`Tests: Image Boot Smoke (transfer package)`)
-  en `ci.yml`, path-scoped a `server`/`shared` como `test-smoke`. **Activación (Opción B, 2026-12-08)**: `needs: [repo-discovery, build]`
-  donde `build` es un reusable workflow (`build.yml` vía `workflow_call`). Se ejecuta solo si repo-discovery dice server/shared
-  Y build completó exitosamente. **Sin polling** — `needs:` nativo garantiza el orden. El artifact `transfer-package` se descarga
-  con `actions/download-artifact` del mismo run (no cross-workflow). Acepta `/health` 200 o 503 (el `curl` tolera conexión
-  rechazada para reintentar bajo `bash -e`). Si build falla → skip autorizado solo si no hay cambios server/shared. Su skip
-  path-scoped está autorizado en `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`, con test) y
-  reporta en `postbuild-tests-complete`. Los smoke tests in-process (`test-smoke`) no tocan la imagen.
-  **Diseño anterior (deprecado)**: activación por change detection + polling fail-closed (330×20s). El polling era un
-  anti-patrón reconocido (rob-knight.com). Se eliminó al implementar la Opción B (reusable workflow). El fix de
-  `workflow_dispatch` en build.yml (trigger-divergence) sigue vigente como paridad para ejecuciones manuales.
+  en `ci.yml`, path-scoped a `server`/`shared` como `test-smoke`. **Activación (actual, 2026-12-08)**: dual gate — change
+  detection (repo-discovery: server/shared) como filtro de costo + polling fail-closed por Build success (330×20s,
+  budget-locked por workflow-polling-budget.test.mjs). El polling es un anti-patrón reconocido (rob-knight.com), pero es
+  defensible aquí porque Build y CI deben dispararse en paralelo sobre el mismo push/merge-queue event.
+  **Intento de Opción B (reusable workflow) revertido**: se intentó convertir build.yml en reusable workflow
+  (`workflow_call`) para eliminar el polling, pero GitHub Actions requiere que el reusable workflow exista en la rama
+  default (main) antes de poder llamarlo desde una PR — causó `startup_failure` (0 jobs ejecutados). La solución
+  requiere que build.yml con `workflow_call` se mergee a main primero. **Fix de trigger-divergence vigente**: build.yml
+  tiene `workflow_dispatch` para paridad con ci.yml, cerrando el edge case de timeout garantizado en ejecuciones manuales.
+  Descarga `transfer-package`, hace `docker load` y arranca el contenedor contra Postgres/Floci con los mismos env que el
+  job `validate`; acepta `/health` 200 o 503 (el `curl` tolera conexión rechazada para reintentar bajo `bash -e`). Sin
+  run de Build exitoso → fail-closed. Su skip path-scoped está autorizado en `scripts/ci/stage-aggregator-verdict.mjs`
+  (modo `postbuild-tests`, con test) y reporta en `postbuild-tests-complete`. Los smoke tests in-process (`test-smoke`)
+  no tocan la imagen.
 - **Rollback**: revertir el job `transfer-package`, el `transfer-gate` de `deploy.yml` y los uploads intermedios. El gate
   es BLOQUEANTE (fail-closed): si da falsos positivos, revisar primero el gate de determinismo de Stage 3; degradarlo a
   advisory exige aprobación explícita y auditoría, nunca un cambio silencioso.

@@ -86,11 +86,12 @@ function runScriptsOf(job) {
 }
 
 const build = loadWorkflow('build.yml');
-// loadWorkflow('ci.yml') intentionally not asserted here (Stage 4 wiring covered elsewhere)
+const ci = loadWorkflow('ci.yml');
 const deploy = loadWorkflow('deploy.yml');
 const buildWorstCase = criticalPathMinutes(build);
 
 const pollingGates = [
+  ['Stage 4 (image-boot-smoke)', ci.jobs?.['image-boot-smoke']],
   ['Stage 5 (transfer-gate)', deploy.jobs?.['transfer-gate']],
 ];
 
@@ -120,9 +121,9 @@ describe.each(pollingGates)('%s', (_name, job) => {
   });
 });
 
-it('Stage 5 comparte presupuesto con build.yml (no hay deriva)', () => {
-  expect(pollMinutesOf(deploy.jobs['transfer-gate'])[0]).toBeGreaterThanOrEqual(
-    buildWorstCase
+it('Stage 4 y Stage 5 comparten presupuesto (no hay deriva entre workflows)', () => {
+  expect(pollMinutesOf(ci.jobs['image-boot-smoke'])[0]).toBe(
+    pollMinutesOf(deploy.jobs['transfer-gate'])[0]
   );
 });
 
