@@ -1483,6 +1483,7 @@ jobs:
       - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
         env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
         run: node scripts/ci/stage-aggregator-verdict.mjs build-substage
 
   # ============================================================================
