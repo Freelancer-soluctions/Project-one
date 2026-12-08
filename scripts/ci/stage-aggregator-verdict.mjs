@@ -70,7 +70,7 @@ const DISABLED_JOBS = {
 const EVENT_SCOPED_SKIPS = {
   'build-security': new Map([
     ['trivy', ['pull_request']],
-    ['attest', ['pull_request', 'merge_group']],
+    ['attest', ['pull_request', 'merge_group', 'workflow_dispatch']],
   ]),
   'build-substage': new Map([['validate', ['pull_request']]]),
 };

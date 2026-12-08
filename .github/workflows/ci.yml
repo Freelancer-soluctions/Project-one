@@ -1983,7 +1983,7 @@ jobs:
   # CVE, no licencias — `deny-licenses` (clave del job dependency-review) NO
   # aplica aquí.
   lockfile-audit:
-    if: false
+    if: github.event_name == 'pull_request' && (needs.repo-discovery.outputs.manifests == 'true' || needs.repo-discovery.outputs.lockfile == 'true')
     name: 'Prebuild Security: Lockfile Audit'
     needs: repo-discovery
     runs-on: ubuntu-latest
@@ -4571,6 +4571,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
         env:
           # `needs` por `env`, nunca interpolado en el script (PRD regla #5).
@@ -4600,6 +4603,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -4643,6 +4649,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: 'Check for failures (strict: failure, cancelled, skipped)'
         env:
           NEEDS: ${{ toJSON(needs) }}
