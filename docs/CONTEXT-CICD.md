@@ -203,9 +203,10 @@ undefined`, verificado con `--debug`) — usar siempre los scripts raíz `npm ru
 - `CI Complete` depende transitivamente de TODOS los sub-agregadores (`Prebuild Governance Complete`,
   `Prebuild Quality Complete`, `Prebuild Security Complete`, `Prebuild Tests Complete`, `Build Complete`,
   `Postbuild Tests Complete`, `Postbuild Analysis Complete`, `zombie-workflow-guard`, `repo-discovery`).
-  Si cualquiera falla, `CI Complete` falla (job-level). Merge-level: solo los required checks del ruleset bloquean (hoy 3: `Governance: PR Body Lint`, `Prebuild Governance Complete`, `Prebuild Security Complete`). `CI Complete` y `Build Complete` son advisory a nivel de merge hasta vinculación (G4, change `ci-build-gates`).
-- Los sub-agregadores individuales NO están vinculados al ruleset: su enforcement llega transitivamente a través
-  de `CI Complete`.
+  Si cualquiera falla, `CI Complete` falla (job-level). Merge-level: `CI Complete` está vinculado al ruleset 21227644 desde
+  2026-11-17 (required check); `Build Complete` sigue advisory a nivel de merge hasta vinculación (G4, change
+  `ci-build-gates`). Los sub-agregadores individuales NO están vinculados al ruleset: su enforcement llega transitivamente
+  a través de `CI Complete`.
 - **Excepción estructural** (change `ci-build-security-aggregator`): `Build Security Complete` (job
   `build-security-complete` en `build.yml`) agrega los controles de seguridad de STAGE 3 (`image`, `trivy`) y
   **no puede** llegar a `CI Complete` (en `ci.yml`) — `needs` no cruza workflows. Sin embargo, SÍ está contenido

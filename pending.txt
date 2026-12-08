@@ -238,23 +238,21 @@ ci-build-dependabot-policy xx
 
 
 postbuild
-Fase 0 (doc-only, antes de todo):
-  ci-stage4-wiring-conventions  →  publicar convención centralizada en docs/
-  (convención de evidencia ya publicada en docs/quality/test-evidence-convention.md)
-
-Fase 1 (paralelizables, sin dependencias entre sí):
-  ci-a11y-gate
-  ci-visual-regression
-  ci-schemathesis-blackbox
-
-Fase 2 (dependen de infra / Fase 1):
-  ci-e2e-ephemeral-critical   (depende de ci-e2e base + preview/ephemeral infra)
-  ci-security-functional       (depende de fixtures de authz + tracking de vulns)
-  ci-contract-pact             (depende de MSW/Pact handlers; el más grande)
-
-Fase 3 (transversales, después de que existan los jobs):
-  ci-test-evidence             (estandariza artifacts JUnit+traces en todos los jobs)
-  actualización ci-flaky-quarantine/retry  (95% threshold, protected paths)
+ 1. ci-stage4-wiring-conventions (Fase 0 — doc-only)
+ 2. ci-test-evidence (Fase 0 — doc-only)
+ 3. Actualizar ci-flaky-quarantine / ci-flaky-retry (Fase 0)
+ 4. ci-a11y-gate (Fase 1)
+ 5. ci-visual-regression (Fase 1)
+ 6. ci-schemathesis-blackbox (Fase 1)
+ 7. ci-image-boot-smoke (Fase 2)
+ 8. ci-e2e-ephemeral-critical (Fase 2)
+ 9. ci-security-functional (Fase 2)
+10. ci-contract-pact (Fase 2)
+11. ci-test-evidence (Fase 3 — implementación)
+12. Actualizar db-contract-testing (Fase 3)
+13. Actualizar ci-e2e (Fase 3)
+14. Actualizar client-component-testing (Fase 3)
+En paralelo: ci-stage2-narrow-integration (Stage 2, independiente).
 
 
 
