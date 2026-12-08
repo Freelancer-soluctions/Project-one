@@ -3858,7 +3858,7 @@ jobs:
           persist-credentials: false
 
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
