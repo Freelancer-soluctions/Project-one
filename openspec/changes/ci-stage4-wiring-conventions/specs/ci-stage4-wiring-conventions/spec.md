@@ -66,3 +66,30 @@ tests, security gates).
 
 - **WHEN** un test de security gate o contract test es flaky
 - **THEN** NO se cuarentena (protected path)
+
+### Requirement: Modo de activación (blocking desde día 1 vs ratchet)
+
+Todo gate de Stage 4 SHALL declarar explícitamente su modo de activación: **blocking desde día 1** (default) o
+**ratchet con baseline y expiración** (solo si hay violaciones preexistentes desconocidas o FP no medido). Ningún gate
+SHALL usar `continue-on-error: true` ni advisory ciego (≥1 run sin criterio de graduación).
+
+#### Scenario: Modo blocking
+
+- **WHEN** un gate no tiene violaciones preexistentes ni FP no medido
+- **THEN** es blocking desde el día 1 (sin COE, sin advisory)
+
+#### Scenario: Modo ratchet
+
+- **WHEN** un gate tiene violaciones preexistentes o FP no medido
+- **THEN** arranca con ratchet (baseline commiteado + expiración)
+- **AND** tiene criterio de graduación documentado (ej. 0 violaciones críticas en ≥5 runs)
+
+#### Scenario: Sin advisory ciego
+
+- **WHEN** se define el modo de activación
+- **THEN** no se usa `continue-on-error: true` ni advisory sin criterio de graduación
+
+#### Scenario: Protected paths
+
+- **WHEN** un test de security gate o contract test es flaky
+- **THEN** NO se cuarentena (protected path)

@@ -4,7 +4,9 @@
       en `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`) + tests `npm run test:scripts`.
 - [ ] 0.2 Especificar umbral exacto de falla (impactos axe: critical/serious ≥ 1 o total > umbral) + archivo de
       exclusiones con justificación y expiración.
-- [ ] 0.3 Añadir fase de activación: advisory ≥1 run → blocking (o ratchet sobre baseline de violaciones conocidas).
+- [ ] 0.3 Activación: blocking desde el día 1 con baseline-ratchet (commitear `a11y-baseline.json` con violaciones
+      conocidas; el gate falla si aparecen NUEVAS violaciones). Graduación: 0 violaciones críticas en ≥5 runs → quitar
+      ratchet y cablear sin COE. NO advisory ciego (≥1 run es insuficiente para probar estabilidad).
 - [ ] 0.4 Consumir `client-dist` (ci.yml:3492/4030) para servir el build del frontend; páginas autenticadas con fixtures de auth reutilizando las de ci-security-functional.
 - [ ] 0.5 Corregir ubicación de la dependencia (workspace e2e, no frontend) y wiring al agregador.
 - [ ] 0.6 Adoptar convención de evidencia `evidence-<job>-<run_id>` (ci-test-evidence): JSON de violaciones, `if: always()`.

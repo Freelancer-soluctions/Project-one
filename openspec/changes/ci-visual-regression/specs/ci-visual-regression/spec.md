@@ -54,6 +54,23 @@ En fallo, SHALL subirse un artifact con los diffs visuales.
 - **WHEN** un test de visual regression falla
 - **THEN** se sube un artifact con los diffs para debugging
 
+### Requirement: Activación con ramp de calibración de FP
+
+El gate SHALL iniciar con un ramp corto (medir FP en ≥5 runs o ventana advisory de 1–2 semanas con fecha de caducidad)
+antes del wiring. Criterio de graduación: FP<2% medido → quitar advisory y cablear sin COE. 1 retry automático en CI para
+diffs por anti-aliasing residual.
+
+#### Scenario: Ramp
+
+- **WHEN** el gate se activa
+- **THEN** mide FP en ≥5 runs consecutivos sin cambios de UI
+- **AND** si FP<2% → se quita el advisory y se cablea sin COE
+
+#### Scenario: Retry anti-aliasing
+
+- **WHEN** un diff es por anti-aliasing residual
+- **THEN** se aplica 1 retry automático en CI
+
 ### Requirement: Convención de evidencia
 
 El job SHALL adoptar la convención `evidence-<job>-<run_id>` (naming, retención ≤400 días en GH + export externo 7 años,

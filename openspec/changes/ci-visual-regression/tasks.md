@@ -6,6 +6,9 @@
 - [ ] 0.3 Consumir `client-dist` (ci.yml:3492/4030) para servir el build del frontend; datos deterministas (seed/fixture) para las páginas capturadas.
 - [ ] 0.4 Adoptar convención de evidencia `evidence-<job>-<run_id>` (ci-test-evidence): diffs PNG, `if: always()`.
 - [ ] 0.5 Redefinir medición de FP: N corridas seguidas sin diff de UI; aceptar umbral concreto.
+- [ ] 0.6 Activación: ramp corto con criterio de graduación — medir FP en ≥5 runs (o ventana advisory de 1–2 semanas
+      con fecha de caducidad) antes del wiring; criterio de graduación: FP<2% medido → quitar advisory y cablear sin COE.
+      1 retry automático en CI para diffs por anti-aliasing residual.
 
 ## 1. Setup
 

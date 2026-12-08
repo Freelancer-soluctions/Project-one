@@ -45,6 +45,22 @@ En fallo, SHALL subirse un artifact con las violaciones para triage.
 - **WHEN** el scan falla
 - **THEN** se sube un artifact con las violaciones para debugging/triage
 
+### Requirement: Activación blocking con baseline-ratchet
+
+El gate SHALL ser blocking desde el día 1 usando baseline-ratchet (commitear `a11y-baseline.json` con violaciones
+conocidas; falla si aparecen NUEVAS violaciones). Graduación: 0 violaciones críticas en ≥5 runs → quitar ratchet.
+
+#### Scenario: Baseline-ratchet
+
+- **WHEN** el gate se ejecuta
+- **THEN** compara contra `a11y-baseline.json`
+- **AND** falla solo si hay violaciones nuevas (no las conocidas)
+
+#### Scenario: Graduación
+
+- **WHEN** se alcanzan 0 violaciones críticas en ≥5 runs consecutivos
+- **THEN** se quita el ratchet y el gate queda blocking puro (sin baseline)
+
 ### Requirement: Convención de evidencia
 
 El job SHALL adoptar la convención `evidence-<job>-<run_id>` (naming, retención ≤400 días en GH + export externo 7 años,

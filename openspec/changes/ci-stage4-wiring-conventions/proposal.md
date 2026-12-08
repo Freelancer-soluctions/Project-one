@@ -19,6 +19,11 @@ para que los 7 changes las referencien en lugar de reimplementarlas.
   export externo 7 años, contenido mínimo por tipo de job, `if: always()`), definida en `ci-test-evidence`.
 - **Convención de flaky protected paths**: los security gates y contract tests NO se cuarentenan (§23.3, protected paths:
   auth, pagos, migraciones DB, contract tests, security gates).
+- **Convención de modo de activación**: todo gate SHALL declarar explícitamente su modo: **blocking desde día 1**
+  (default) o **ratchet con baseline y expiración** (solo si hay violaciones preexistentes desconocidas o FP no medido).
+  Ningún gate SHALL usar `continue-on-error: true` ni advisory ciego (≥1 run sin criterio de graduación). Los gates que
+  genuinamente necesitan ramp-up (a11y, visual regression) usan ratchet con baseline commiteado y criterio de
+  graduación documentado.
 - **BREAKING**: No aplica.
 
 ## Capabilities
