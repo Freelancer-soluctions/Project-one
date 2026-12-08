@@ -66,6 +66,8 @@ FROM deps AS build
 #   responde 404 en /version — hornear `revision: unknown` mentiría en soporte.
 ARG GITHUB_SHA
 ARG SOURCE_DATE_EPOCH
+ENV GITHUB_SHA=${GITHUB_SHA}
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 # `tsconfig.base.json` (raíz) es la base compartida (strict, target, module...).
 #   tsconfig.build.json extiende apps/server/tsconfig.json → tsconfig.base.json y SÍ
 #   emite: noEmit:false + rewriteRelativeImportExtensions (TS 5.7+) reescribe los
