@@ -54,17 +54,17 @@ En fallo, SHALL subirse un artifact con los diffs visuales.
 - **WHEN** un test de visual regression falla
 - **THEN** se sube un artifact con los diffs para debugging
 
-### Requirement: Activación con ramp de calibración de FP
+### Requirement: Activación blocking desde día 1
 
-El gate SHALL iniciar con un ramp corto (medir FP en ≥5 runs o ventana advisory de 1–2 semanas con fecha de caducidad)
-antes del wiring. Criterio de graduación: FP<2% medido → quitar advisory y cablear sin COE. 1 retry automático en CI para
-diffs por anti-aliasing residual.
+El gate SHALL ser blocking desde el día 1 (sin advisory ciego): baseline commiteada y revisada en el PR; el gate falla
+ante cualquier diff vs baseline. Target FP<2% medido en ≥5 runs para mantener. 1 retry automático en CI para diffs por
+anti-aliasing residual.
 
-#### Scenario: Ramp
+#### Scenario: Blocking desde día 1
 
 - **WHEN** el gate se activa
-- **THEN** mide FP en ≥5 runs consecutivos sin cambios de UI
-- **AND** si FP<2% → se quita el advisory y se cablea sin COE
+- **THEN** cualquier diff vs baseline falla el job (blocking)
+- **AND** el target FP<2% se mide en ≥5 runs para mantener
 
 #### Scenario: Retry anti-aliasing
 
