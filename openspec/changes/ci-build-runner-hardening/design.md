@@ -11,23 +11,26 @@ Ver `proposal.md` para la motivación completa.
 **Goals:**
 
 - Confinar `id-token: write` y `attestations: write` exclusivamente en un job `attest` separado que consume el digest del build.
-- Añadir job zizmor en `ci.yml` que audite permisos, pinning y `persist-credentials` en todos los workflows.
+- Verificar que los workflows de build/firma pasan el gate zizmor existente (persist-credentials, SHA-pinning, permisos mínimos).
 - Documentar la policy de runner efímero y permisos mínimos en `docs/CONTEXT-CICD.md` §29.
 
 **Non-Goals:**
 
 - No cambiar la herramienta de build (BuildKit se mantiene).
 - No añadir Harden-Runner (change separado).
-- No migrar la herramienta de provenance (change separado).
+- No migrar la herramienta de provenance (futuro change, no creado aún).
 - No modificar escaneo de imagen ni SBOM (changes existentes).
+- No añadir un job nuevo de zizmor (ya existe y bloquea).
 
 ## Decisions
 
 ### D1: Job `attest` separado con `needs: [image]`
 
-- **Decisión:** Crear un job `attest` que dependa de `image` y consuma `steps.push.outputs.digest` para firmar y generar provenance.
-- **Rationale:** SLSA L3 requiere builds aislados (unforgeable provenance). Si el build job tiene `id-token: write`, un build comprometido puede solicitar attestations arbitrarias. Separar el job garantiza que solo el job de firma (con OIDC) pueda generar provenance, y el digest viene del build (evita TOCTOU).
-- **Alternativa considerada:** Mantener todo en el job `image` con `id-token: write`. Rechazada: no cumple SLSA L3 y expone el token OIDC al build completo.
+- **Decisión:** Crear un job `attest` que dependa de `image` y consuma `needs.image.outputs.digest` (job output, no step context) para firmar y generar provenance.
+- **Rationale:** SLSA L3 (eje de unforgeable provenance) requiere builds aislados. Si el build job tiene `id-token: write`, un build comprometido puede solicitar attestations arbitrarias. Separar el job garantiza que solo el job de firma (con OIDC) pueda generar provenance, y el digest viene del build (evita TOCTOU). Nota: esto cubre el eje de unforgeable provenance (trusted-builder pattern), que es el prerrequisito para reclamar L3 en ese eje. No cubre hermeticidad de red ni two-party review, que son otros ejes de L3 y quedan fuera de este change. Residual aceptado: un build `image` comprometido puede publicar una imagen maliciosa y entregar su digest al job `attest`, que la atestará (inherente al trusted-builder pattern).
+- **Alternativa considerada:** Mantener todo en el job `image` con `id-token: write`. Rechazada: no cumple el eje de unforgeable provenance de SLSA L3 y expone el token OIDC al build completo.
+
+Nota: el job `trivy` retiene `id-token: write` (build.yml:873) para la atestación de vulnerabilidades con cosign (`cosign attest --type vuln`). Esto es intencional y fuera del scope de este change: `trivy` firma sus propios findings, no la provenance de la imagen. Solo `attestations: write` está confinado exclusivamente al job `attest`.
 
 ### D2: zizmor ya existe y bloquea — este change solo verifica
 
@@ -43,21 +46,22 @@ Ver `proposal.md` para la motivación completa.
 
 ## Risks / Trade-offs
 
-- [zizmor genera hallazgos iniciales en workflows existentes] → Mitigación: modo advisory 2-4 semanas, luego blocking.
-- [Restructurar permisos puede romper el push a GHCR si falta `packages: write`] → Mitigación: verificar con un run en PR antes de mergear.
+- [Restructurar permisos puede romper el push a GHCR si falta `packages: write`] → Mitigación: verificar con un run en PR antes de mergear (el job `image` ya tiene `packages: write`; el nuevo job `attest` también lo necesita para `push-to-registry: true`).
 - [El job `attest` añade latencia (~30s) al pipeline] → Aceptable: es el costo del aislamiento SLSA L3.
+- [La restructuración puede introducir regresiones en zizmor (nuevos hallazgos por permisos o pinning)] → Mitigación: ejecutar el gate zizmor existente en el PR antes de mergear.
 
 ## Migration Plan
 
-1. Restructurar `build.yml`: job `image` conserva `contents: read` + `packages: write` (push a GHCR requiere packages:write); nuevo job `attest` con `needs: [image]`, `id-token: write` + `attestations: write`, consume `steps.push.outputs.digest`.
-2. Verificar que `build.yml` y el workflow de Stage 5 pasan el gate zizmor existente (zero findings).
-3. Actualizar `docs/CONTEXT-CICD.md` §29 con la policy de permisos y aislamiento.
-4. Documentar que `packages:write` se retiene en el job de build porque Stage 3 publica en GHCR y los jobs downstream consumen por digest (deviation from box item 2 "SIN packages:write", documented for auditability).
+1. Restructurar `build.yml`: job `image` conserva `contents: read` + `packages: write` (push a GHCR requiere packages:write); nuevo job `attest` con `needs: [image]`, `if: github.event_name == 'push'`, `id-token: write` + `attestations: write` + `packages: write`, consume `needs.image.outputs.digest`.
+2. Añadir step en job `attest` con `subject-name: ${{ needs.image.outputs.image }}`, `subject-digest: ${{ needs.image.outputs.digest }}`, `push-to-registry: true`.
+3. Verificar que `build.yml` pasa el gate zizmor existente (zero findings) — no se añade job nuevo.
+4. Wire `attest` into an aggregator `needs` and register its PR skip as authorized in `scripts/ci/stage-aggregator-verdict.mjs`.
+5. Actualizar `docs/CONTEXT-CICD.md` §29 con la policy de permisos y aislamiento.
+6. Documentar que `packages:write` se retiene en el job de build porque Stage 3 publica en GHCR y los jobs downstream consumen por digest (desviación documentada para auditoría).
 
 ## Rollback
 
 - Revertir el commit que añade el job `attest` y restaurar `id-token: write` en el job `image` si el aislamiento rompe el pipeline.
-- zizmor en modo advisory no bloquea, así que su rollback es trivial (eliminar el job).
 
 ## Open Questions
 

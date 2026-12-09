@@ -10,17 +10,19 @@
 // contrato que `build-complete`:
 // cualquier resultado distinto de `success` falla (`failure`, `cancelled` o
 // `skipped`), salvo los skips legítimos de cada stage:
-//   - postbuild-tests: `test-integration`/`test-smoke` son path-scoped a
-//     `server`/`shared` (autorizados solo si el área no cambió, fail-closed si
-//     falta el output de `repo-discovery`) y `e2e` vive en `if: false` por
-//     diseño incremental;
+//   - postbuild-tests: `test-integration`/`test-smoke`/`image-boot-smoke` son
+//     path-scoped a `server`/`shared` (autorizados solo si el área no cambió,
+//     fail-closed si falta el output de `repo-discovery`) y `e2e` vive en
+//     `if: false` por diseño incremental;
 //   - postbuild-analysis: los 4 jobs de análisis viven en `if: false`
 //     (SonarQube sin credenciales, DepCheck incremental);
 //   - ci-complete: TODOS sus `needs` corren cuando él corre, así que ningún
 //     skip es autorizado;
-//   - build-security: `trivy` vive en `if: github.event_name != 'pull_request'`,
-//     así que su skip solo se autoriza en PRs (necesita `EVENT_NAME`;
-//     fail-closed si el evento falta);
+//   - build-security: `trivy` vive en `if: github.event_name != 'pull_request'`
+//     (skip autorizado solo en PRs) y `attest` en `if: github.event_name ==
+//     'push'` (skip autorizado en PRs y merge queue: la atestación vincula el
+//     commit que aterrizó en main, no el efímero de la merge queue). Necesita
+//     `EVENT_NAME`; fail-closed si el evento falta;
 //   - build-quality: ningún skip es autorizado (`artifact-content-validation` e
 //     `image-layer-efficiency` nunca se skipean si `image` tuvo éxito; un skip
 //     significa que `image` falló o se canceló, y eso debe teñir el agregador).
@@ -57,18 +59,28 @@ const DISABLED_JOBS = {
 };
 
 /**
- * Skips que solo están autorizados para un `github.event_name` concreto.
- * `build-security`: el job `trivy` de `build.yml` corre en `push`/`merge_group`
- * (`if: github.event_name != 'pull_request'`); en PRs no hay imagen publicada que
- * escanear y su skip es el comportamiento esperado. En cualquier otro evento, un
- * `trivy` skipped es un fallo.
+ * Skips que solo están autorizados para una lista de `github.event_name`.
+ * `build-security`:
+ *   - `trivy` (`if: github.event_name != 'pull_request'`): en PRs no hay imagen
+ *     publicada que escanear; su skip es el comportamiento esperado.
+ *   - `attest` (`if: github.event_name == 'push'`): la atestación vincula el
+ *     commit que aterrizó en main, así que no corre ni en PRs ni en merge queue.
+ * En cualquier otro evento, un skip de esos jobs es un fallo.
  */
 const EVENT_SCOPED_SKIPS = {
-  'build-security': new Map([['trivy', 'pull_request']]),
+  'build-security': new Map([
+    ['trivy', ['pull_request']],
+    ['attest', ['pull_request', 'merge_group', 'workflow_dispatch']],
+  ]),
+  'build-substage': new Map([['validate', ['pull_request']]]),
 };
 
 /** Jobs de testing con path-scoping server|shared (solo postbuild-tests). */
-const SCOPED_TESTING_JOBS = new Set(['test-integration', 'test-smoke']);
+const SCOPED_TESTING_JOBS = new Set([
+  'test-integration',
+  'test-smoke',
+  'image-boot-smoke',
+]);
 
 const MODE_LABELS = {
   'postbuild-tests': 'POSTBUILD TESTS',
@@ -109,7 +121,7 @@ function isSkipAuthorized(mode, job, areas = {}, event = '') {
   }
   const eventScoped = EVENT_SCOPED_SKIPS[mode];
   if (eventScoped?.has(job))
-    return event !== '' && event === eventScoped.get(job);
+    return event !== '' && eventScoped.get(job).includes(event);
   return false;
 }
 

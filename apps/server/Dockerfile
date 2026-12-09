@@ -21,6 +21,7 @@
 # de Docker Hub (registry-1.docker.io) el 2026-11-12. Dependabot (ecosystem docker,
 # directory /apps/server) propone los bumps de este digest.
 FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS base
+RUN apk upgrade --no-cache
 WORKDIR /app
 
 # --- deps: install + generación Prisma + compilación del binding nativo bcrypt ---
@@ -65,6 +66,8 @@ FROM deps AS build
 #   responde 404 en /version — hornear `revision: unknown` mentiría en soporte.
 ARG GITHUB_SHA
 ARG SOURCE_DATE_EPOCH
+ENV GITHUB_SHA=${GITHUB_SHA}
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 # `tsconfig.base.json` (raíz) es la base compartida (strict, target, module...).
 #   tsconfig.build.json extiende apps/server/tsconfig.json → tsconfig.base.json y SÍ
 #   emite: noEmit:false + rewriteRelativeImportExtensions (TS 5.7+) reescribe los

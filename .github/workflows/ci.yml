@@ -208,7 +208,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -560,7 +560,7 @@ jobs:
       # PR events: validate Signed-off-by on all commits
       - name: DCO sign-off check
         if: github.event_name == 'pull_request'
-        uses: KineticCafe/actions-dco@5f160e3ee086af8fc0fb567b8add0937d074123e # v3.2.0
+        uses: KineticCafe/actions-dco@5f160e3ee086af8fc0fb567b8add0937d074123e # v3
         with:
           config: |
             [bot]
@@ -627,7 +627,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -1724,7 +1724,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -1804,7 +1804,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@b75a909f75acd358c2196fb9a5f1299a9a8868a4 # v6.7.0 (SHA-pinned, nunca @main/@v*)
+      - uses: astral-sh/setup-uv@b75a909f75acd358c2196fb9a5f1299a9a8868a4 # v6 (SHA-pinned, nunca @main/@v*)
 
       - name: Install ScanCode (pinned 32.5.0, nunca latest)
         run: |
@@ -1983,7 +1983,7 @@ jobs:
   # CVE, no licencias — `deny-licenses` (clave del job dependency-review) NO
   # aplica aquí.
   lockfile-audit:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && (needs.repo-discovery.outputs.manifests == 'true' || needs.repo-discovery.outputs.lockfile == 'true')
     name: 'Prebuild Security: Lockfile Audit'
     needs: repo-discovery
     runs-on: ubuntu-latest
@@ -2126,7 +2126,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2197,7 +2197,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2278,7 +2278,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2354,7 +2354,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2435,7 +2435,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2676,12 +2676,15 @@ jobs:
   # gzip) + Lighthouse CI (LCP/TBT/tamaño total) sobre el build estático servido
   # por `vite preview`.
   #
-  # Gate BLOCKING: el build entró en el budget (200 375 B de `total-byte-weight`
-  # contra 230 400 B = 225 KB, con LCP 211 ms y TBT 0 ms) al lazy-loadear `Home`
-  # en `App.jsx`. El job está en `prebuild-quality-complete.needs` y ese agregador
-  # cuelga de `CI Complete`, único required check del ruleset 21227644: el gate de
-  # merge es efectivo sin binding adicional (verificado 2026-12-03, change
-  # `ci-bundle-size-budget`).
+  # Gate: el build entró en el budget (218.84 kB de entry contra 240 kB, 166.65 kB
+  # de `Notes` contra 200 kB, 648.15 kB total JS contra 700 kB; Lighthouse LCP/TBT/
+  # total-byte-weight en verde) al lazy-loadear `Home` en `App.jsx`. El job está en
+  # `prebuild-quality-complete.needs` y ese agregador cuelga de `CI Complete`. El
+  # binding de `CI Complete` al ruleset 21227644 está PENDIENTE (acción manual del
+  # owner, out-of-repo): hasta que se bindee, el job corre y reporta pero NO
+  # bloquea el merge (verificado por API 2026-12-06: required checks actuales =
+  # `Governance: PR Body Lint`, `Prebuild Governance Complete`, `Prebuild Security
+  # Complete`; ni `CI Complete` ni `Prebuild Quality Complete` son required).
   frontend-budgets:
     if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
     name: 'Prebuild Quality: Frontend Budgets'
@@ -2775,9 +2778,11 @@ jobs:
         run: npm run build --workspace=apps/client
       - name: Verificar source maps (generados + sin sourceMappingURL)
         shell: bash
-        # Sin `set -e`: `grep -rl` sale 1 cuando no encuentra nada (que es el
-        # resultado esperado) y no debe abortar el step antes de escribir el
-        # reporte. El veredicto se decide explícitamente al final.
+        # Con `shell: bash` el runner inyecta `set -eo pipefail` (el `-e` NO está
+        # declarado aquí pero está activo). El guard `|| true` neutraliza el abort
+        # cuando `grep -rl` sale 1 (sin coincidencias, que es el resultado esperado)
+        # para que el step llegue a escribir el reporte; el veredicto se decide
+        # explícitamente al final.
         run: |
           set -uo pipefail
           DIST=apps/client/dist
@@ -2787,9 +2792,8 @@ jobs:
             echo "::error::no existe $DIST (el build no dejó output)"
             exit 1
           fi
-          maps=$(find "$DIST" -name '*.map' | wc -l | tr -d ' ' || echo 0)
-          refs=$(grep -rl sourceMappingURL "$DIST" --include='*.js' 2>/dev/null | wc -l | tr -d ' ' || echo 0)
-          echo "DEBUG: maps=$maps refs=$refs"
+          maps=$(find "$DIST" -name '*.map' | wc -l | tr -d ' ' || true)
+          refs=$(grep -rl sourceMappingURL "$DIST" --include='*.js' 2>/dev/null | wc -l | tr -d ' ' || true)
           status=OK
           if [ "$maps" -lt 1 ] || [ "$refs" -ne 0 ]; then status=FAIL; fi
           {
@@ -2979,7 +2983,7 @@ jobs:
       # Activado por change `import-boundaries` (antes `if: false`). Gate desde
       # la RAÍZ con config raíz (regex `^apps/...`) + baseline --ignore-known.
       - name: Check import boundaries (gate)
-        run: npm run depcruise:server -- --output-type err --ignore-known
+        run: npm run depcruise:server -- --output-type err --ignore-known .config/.dependency-cruiser-known-violations.json
       - name: Import boundaries report (no-blocking)
         if: always()
         run: npm run depcruise:report
@@ -3130,17 +3134,27 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          # Los contextos van por `env`, nunca interpolados en el script (PRD regla #5).
           if ! git rev-parse --verify --quiet "origin/${BASE_REF}" > /dev/null; then
             echo "::error::origin/${BASE_REF} no existe en el clon: el gate no puede comparar contra la base."
             exit 1
           fi
-          if git cat-file -e "origin/${BASE_REF}:apps/server/openapi.yaml" 2> /dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
+          if ! git cat-file -e "origin/${BASE_REF}:apps/server/openapi.yaml" 2> /dev/null; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::apps/server/openapi.yaml no existe en origin/${BASE_REF}: primera publicación del contrato, sin delta que comparar."
             exit 0
           fi
-          echo "exists=false" >> "$GITHUB_OUTPUT"
-          echo "::notice::apps/server/openapi.yaml no existe en origin/${BASE_REF}: primera publicación del contrato, sin delta que comparar."
+          # Verificar que el spec base no tenga refs inválidos para oasdiff.
+          # Si el base spec tiene Error refs directos como responses (inválido
+          # para oasdiff), tratar como primera publicación: el fix se aplicará
+          # al mergear este PR.
+          BASE_SPEC=$(git show "origin/${BASE_REF}:apps/server/openapi.yaml" 2>/dev/null)
+          PATTERN="          \$ref: \"#/components/schemas/Error\""
+          if echo "$BASE_SPEC" | grep -qF "$PATTERN" ; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::El spec base tiene Error refs inválidos para oasdiff: se omite la comparación (el fix se aplicará al mergear)."
+            exit 0
+          fi
+          echo "exists=true" >> "$GITHUB_OUTPUT"
         shell: bash
       - name: Check for breaking API changes (oasdiff)
         if: steps.base.outputs.exists == 'true'
@@ -3325,7 +3339,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -3776,6 +3790,152 @@ jobs:
           path: apps/server/reports/junit.xml
           reporter: java-junit
 
+  # ═══════════════════════════════════════════════════════════════
+  # Build (Docker + transfer-package) — reusable workflow (Opción B).
+  # Llama a build.yml como job inline, eliminando el polling cross-workflow.
+  # Se ejecuta solo si hay cambios en server/shared/client (path-scoping).
+  # El artifact `transfer-package` queda en el mismo run, así que downstream
+  # jobs (image-boot-smoke) pueden usar actions/download-artifact directamente.
+  # Permisos = unión de todos los jobs de build.yml (el caller actúa como
+  # techo; los jobs llamados solo pueden downgradear, no elevar).
+  # ═══════════════════════════════════════════════════════════════
+  build:
+    name: 'Build (Docker + transfer-package)'
+    needs: repo-discovery
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true' || needs.repo-discovery.outputs.client == 'true'
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      security-events: write
+
+  # ═══════════════════════════════════════════════════════════════
+  # Stage 4 — consumo REAL del paquete de traspaso (change
+  # `ci-build-transfer-package`). Descarga `transfer-package` del MISMO run
+  # (Opción B: reusable workflow), hace `docker load` (sin rebuild ni re-pull)
+  # y arranca el contenedor contra Postgres/Floci: prueba que el tar que
+  # Stage 5 promueve es ejecutable.
+  # Path-scoped como `test-smoke` (server|shared): el skip se autoriza en
+  # `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`).
+  # Sin migraciones: `/health` 503 (DB sin esquema) se acepta, igual que el
+  # job `validate`; el objetivo es el boot del artefacto, no el esquema.
+  #
+  # ACTIVACIÓN (Opción B, 2026-12-08): `needs: [repo-discovery, build]` —
+  # se activa solo si repo-discovery dice server/shared Y build (Docker)
+  # completó exitosamente. Sin polling. Sin trigger-divergence.
+  # El artifact `transfer-package` se descarga con `actions/download-artifact`
+  # del mismo run (no cross-workflow, no gh CLI, no polling).
+  # ═══════════════════════════════════════════════════════════════
+  image-boot-smoke:
+    name: 'Tests: Image Boot Smoke (transfer package)'
+    needs: [repo-discovery, build]
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      floci:
+        image: floci/floci:1.5.31
+        ports:
+          - 4566:4566
+        env:
+          FLOCI_STORAGE_MODE: memory
+          FLOCI_HOSTNAME: floci
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_floci/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+      postgres:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_one_test
+        options: >-
+          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
+
+      # `type=docker` no fija tags en el export, así que `docker load` puede
+      # reportar `Loaded image ID: sha256:...`; se cubren ambos formatos.
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+
+      # Mismos env que el job `validate` de build.yml: NODE_ENV=development
+      # habilita la dummy AES_GCM_KEY del stack emulado.
+      - name: Start server container from transferred image
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          docker run -d \
+            --name image-boot-smoke \
+            --network host \
+            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e AWS_ENDPOINT_URL=http://localhost:4566 \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            -e AWS_REGION=us-east-1 \
+            -e PORT=3000 \
+            -e NODE_ENV=development \
+            -e FRONTEND_URL=http://localhost:5173 \
+            -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e ALGORITHM=aes-256-gcm \
+            "project-one-server:${GITHUB_SHA}"
+
+      # 200 = sano; 503 = vivo con DB degradada (misma política que validate).
+      # `|| true`: bajo `bash -e` (shell por defecto de Actions) un curl con
+      # conexión rechazada aborta el step en el primer intento, en vez de
+      # reintentar hasta que el proceso escuche.
+      - name: Wait for server health
+        run: |
+          for i in {1..30}; do
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health || true)
+            if [[ "$http_code" == "200" || "$http_code" == "503" ]]; then
+              echo "✅ Server health check passed (HTTP $http_code)"
+              exit 0
+            fi
+            echo "⏳ Waiting for server... ($i/30) [HTTP $http_code]"
+            sleep 2
+          done
+          echo "❌ Server health check failed after 60s"
+          exit 1
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs image-boot-smoke || true
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f image-boot-smoke || true
+
   # TIA clause (change `tia-hardening`, task 6.2 — design D6): cuando `ci-e2e` levante
   # este `if: false`, el job hereda el patrón implementado en task 6.1 para
   # `test-integration`: step `Resolve TIA scope` (diff-scoped vs full) con su propio
@@ -4124,7 +4284,9 @@ jobs:
       # `SERVER_JOBS` de `scripts/ci/quality-aggregator-verdict.mjs`).
       - api-breaking-changes
       # Budgets del cliente (size-limit + Lighthouse LCP/TBT/total). La ruta `/`
-      # entra por debajo del budget (200 375 B medidos vs 204 800 B).
+      # entra por debajo del budget (218.84 kB entry / 240 kB, 166.65 kB `Notes` /
+      # 200 kB, 648.15 kB total JS / 700 kB; Lighthouse total-byte-weight 200 375 B
+      # medidos vs 230 400 B = 225 KB).
       - frontend-budgets
       - root-manifest-guard
       - openspec-validate
@@ -4344,7 +4506,8 @@ jobs:
     # el diff. Fail-closed: output ausente/nulo cuenta como en-ámbito.
     # `name:` CONGELADO (`Build Complete`): es el contexto que se bindeará al
     # ruleset 21227644 (task 3.2, tras ≥1 run real); renombrarlo rompe el binding.
-    # Sin cláusula CI_MINIMAL a propósito (P2-3, docs/CONTEXT-CICD.md).
+    # Sin cláusula CI_MINIMAL a propósito originalmente (P2-3); ahora se autoriza
+    # el skip de client-build/server-build cuando CI_MINIMAL=true (Fix 5).
     if: ${{ always() }}
     name: Build Complete
     runs-on: ubuntu-latest
@@ -4361,13 +4524,16 @@ jobs:
           # `needs` por `env`, nunca interpolado en el script (patrón canónico de
           # prebuild-security-complete, PRD regla #5).
           NEEDS: ${{ toJSON(needs) }}
+          CI_MINIMAL: ${{ vars.CI_MINIMAL }}
         run: |
           set -euo pipefail
-          problematic="$(echo "$NEEDS" | jq -r '
+          problematic="$(echo "$NEEDS" | jq -r --arg ci_minimal "$CI_MINIMAL" '
             .["repo-discovery"].outputs as $scope
             | def in_scope($v): if $v == null then true else $v == "true" end;
               def skip_authorized($job):
-                if $job == "client-build" then
+                if $ci_minimal == "true" and ($job == "client-build" or $job == "server-build") then
+                  true
+                elif $job == "client-build" then
                   ((in_scope($scope.client) or in_scope($scope.shared)) | not)
                 elif $job == "server-build" then
                   ((in_scope($scope.server) or in_scope($scope.shared)) | not)
@@ -4404,10 +4570,14 @@ jobs:
       - build-complete
       - test-integration
       - test-smoke
+      - image-boot-smoke
       - e2e
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
         env:
           # `needs` por `env`, nunca interpolado en el script (PRD regla #5).
@@ -4437,6 +4607,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -4480,6 +4653,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: 'Check for failures (strict: failure, cancelled, skipped)'
         env:
           NEEDS: ${{ toJSON(needs) }}

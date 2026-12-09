@@ -226,23 +226,39 @@ quedan pendientes validaciones de pr y verificacion final
 4. Cuarto: ci-build-scan-evidence (añade steps post-attestation)
 5. Quinto (opcional): ci-build-malware-scan (nueva herramienta)
 6. Último: ci-build-security-aggregator (agrega todo)
+ci-build-docker-cache-and-vuln-fix (implementar)
 
 
 
 
-1. ci-bundle-size-budget — solo binding en ruleset (ya implementado)
-2. ci-bundle-analysis — baja complejidad, nueva devDep
-3. ci-source-maps-hygiene — sin deps nuevas
-4. ci-artifact-content-validation — crea el agregador build-quality-complete
-5. ci-oci-labels-coherence — depende del agregador
-6. ci-image-layer-efficiency — beta quality, calibrar thresholds
+ci-build-runner-hardening xx
+ci-build-transfer-package xx
+ci-build-harden-runner xx
+ci-build-dependabot-policy xx
+
+
+postbuild
+ 1. ci-stage4-wiring-conventions (Fase 0 — doc-only)
+ 2. ci-test-evidence (Fase 0 — doc-only)
+ 3. Actualizar ci-flaky-quarantine / ci-flaky-retry (Fase 0)
+ 4. ci-a11y-gate (Fase 1)
+ 5. ci-visual-regression (Fase 1)
+ 6. ci-schemathesis-blackbox (Fase 1)
+ 7. ci-image-boot-smoke (Fase 2)
+ 8. ci-e2e-ephemeral-critical (Fase 2)
+ 9. ci-security-functional (Fase 2)
+10. ci-contract-pact (Fase 2)
+11. ci-test-evidence (Fase 3 — implementación)
+12. Actualizar db-contract-testing (Fase 3)
+13. Actualizar ci-e2e (Fase 3)
+14. Actualizar client-component-testing (Fase 3)
+En paralelo: ci-stage2-narrow-integration (Stage 2, independiente).
 
 
 
 
 
-
-
+Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos
 
 En que casos es mejor usar npx que npm
 

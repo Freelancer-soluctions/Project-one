@@ -190,6 +190,9 @@ despliegues de bajo riesgo.
        │          │ TESTING  │ │ SECURITY │ │ ARTIFACT │
        │          │ Integ.   │ │ Container│ │ SBOM     │
        │          │ Contract │ │ Scan     │ │ Sign     │
+       │          │ Image    │ │          │ │          │
+       │          │ Boot     │ │          │ │          │
+       │          │ Smoke    │ │          │ │          │
        │          └────┬─────┘ └────┬─────┘ └────┬─────┘
        │               └─────────────┼─────────────┘
        │                              ▼
@@ -229,6 +232,7 @@ flowchart LR
     C2 --> D
     C3 --> D
     D --> E[Post-Build Integrate]
+    E --> E0[Image Boot Smoke - artifact smoke test, transfer-package]
     E --> E1[Testing: Integration, Contract]
     E --> E2[Security: Container Scan]
     E1 --> F[Artifact: SBOM, Sign]
@@ -268,6 +272,40 @@ flowchart LR
 | 13    | Deploy Production        | —         | estrategia (blue/green, canary) + rollback       | Production             |
 | 14    | Post-Deploy / Monitoring | —         | métricas de salud, alertas, MTTD/MTTR            | Production             |
 | 15    | Cleanup / Teardown       | —         | recursos efímeros eliminados, costos controlados | Todos                  |
+
+> **⚠️ Nota sobre numeración de stages (2026-12-08):** Este documento contiene **tres sistemas de numeración** de stages
+> que coexisten (históricamente, por evolución del pipeline):
+>
+> | Sistema            | Fuente                                                  | Stage 4 es...                                                                                              |
+> | ------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+> | **A (operativo)**  | `.github/workflows/ci.yml`, `docs/CONTEXT-CICD.md`      | **Post-Build: Integrate** (post-build tests, Schemathesis, E2E, visual, a11y, authz, **Image Boot Smoke**) |
+> | **B (tabla §2.3)** | Tabla "Vista consolidada de los 14 stages" (línea ~254) | **Testing (Unit)**                                                                                         |
+> | **C (header §6)**  | Encabezado de sección "Stage 4 — Security Scanning"     | **Security Scanning (DevSecOps)**                                                                          |
+>
+> El sistema **A** es el que el código implementa y el que debe usarse como referencia. El sistema B y C son legado de
+> versiones anteriores del documento. El diagrama ASCII (§2.1) y el diagrama Mermaid (§2.2) usan el sistema A
+> (Post-Build Integrate = Stage 4). El diagrama detallado de §23.3 ("arquitectura actual") también usa el sistema A.
+>
+> **Jobs que pertenecen a Stage 4 (Post-Build: Integrate) en el sistema A:**
+>
+> - **Image Boot Smoke** (artifact smoke test, `transfer-package`) — PRIMER gate
+> - Schemathesis (API contract fuzzing, OpenAPI)
+> - E2E efímero (Playwright, recorridos críticos)
+> - Visual regression (frontend)
+> - Accesibilidad (axe-core, frontend)
+> - Autorización funcional (A01/BFLA)
+> - Integración estrecha (Testcontainers/supertest)
+> - Migraciones (DB vacía + suite post-migrate)
+> - Contract tests (Pact/MSW, si aplica)
+> - Flaky policy (cuarentena)
+> - SonarQube full analysis (Grupo B — artifact)
+> - Coverage enforcement (integración)
+> - Dependency analysis (depcheck)
+>
+> **Nota:** El diagrama Mermaid (§2.2) y el diagrama ASCII (§2.1) omiten explícitamente "Image Boot Smoke" en la caja
+> de Post-Build Integrate, pero el diagrama detallado de §23.3 sí lo incluye (agregado 2026-12-08). El job está
+> definido en `ci.yml:3784-3900` y su skip path-scoped está autorizado en `stage-aggregator-verdict.mjs` (modo
+> `postbuild-tests`).
 
 ---
 
@@ -2824,37 +2862,37 @@ Guideline](https://owasp.org/www-project-devsecops-guideline/)
 
 ## 21. Glosario
 
-| Término                 | Definición                                                                    |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| **Artifact**            | Output del build (binario, imagen, bundle) versionado e inmutable             |
-| **Blue/Green**          | Dos entornos paralelos; cambio de tráfico atómico entre versiones             |
-| **Canary**              | Exposición gradual de una nueva versión a un % de tráfico                     |
-| **CD**                  | Continuous Delivery/Deployment: entrega o despliegue continuo                 |
-| **CFR**                 | Change Failure Rate: % de cambios que degradan producción (DORA)              |
-| **CI**                  | Continuous Integration: integración y verificación continua del código        |
-| **DAST**                | Dynamic Application Security Testing: análisis de seguridad dinámico          |
-| **DORA**                | DevOps Research and Assessment: investigación de métricas de entrega          |
-| **Error budget**        | Presupuesto de error derivado del SLO (tiempo permitido de fallo)             |
-| **Feature flag**        | Interruptor que activa/desactiva una feature sin redeploy                     |
-| **GitOps**              | Git como fuente de verdad del estado deseado; operador converge el sistema    |
-| **IAST**                | Interactive Application Security Testing: análisis en runtime durante pruebas |
-| **IaC**                 | Infrastructure as Code: infraestructura definida como código                  |
-| **Lead time**           | Tiempo commit → producción (DORA)                                             |
-| **MTTD**                | Mean Time to Detect: tiempo medio de detección de incidentes                  |
-| **MTTR**                | Mean Time to Restore: tiempo medio de restauración del servicio               |
-| **OIDC**                | OpenID Connect: identidad federada para credenciales efímeras en CI           |
-| **Preview environment** | Entorno efímero por PR para validación                                        |
-| **Pipeline as Code**    | Pipeline definido como código versionado en el repo                           |
-| **Rollback**            | Reversión a una versión anterior estable                                      |
-| **SAST**                | Static Application Security Testing: análisis de seguridad estático           |
-| **SBOM**                | Software Bill of Materials: inventario de componentes de software             |
-| **SCA**                 | Software Composition Analysis: análisis de dependencias/vulnerabilidades      |
-| **Shift-left**          | Mover verificaciones lo más temprano posible en el ciclo                      |
-| **SLO/SLI**             | Service Level Objective/Indicator: objetivo/indicador de nivel de servicio    |
-| **SLSA**                | Supply-chain Levels for Software Artifacts: framework de integridad de cadena |
-| **Smoke test**          | Prueba mínima post-deploy que valida salud básica del sistema                 |
-| **Trunk-based**         | Desarrollo sobre rama principal con integración frecuente                     |
-| **UAT**                 | User Acceptance Testing: pruebas de aceptación del usuario/negocio            |
+| Término                 | Definición                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Artifact**            | Output del build (binario, imagen, bundle) versionado e inmutable                                                                                                                                                                                                                                                                                                                                                             |
+| **Blue/Green**          | Dos entornos paralelos; cambio de tráfico atómico entre versiones                                                                                                                                                                                                                                                                                                                                                             |
+| **Canary**              | Exposición gradual de una nueva versión a un % de tráfico                                                                                                                                                                                                                                                                                                                                                                     |
+| **CD**                  | Continuous Delivery/Deployment: entrega o despliegue continuo                                                                                                                                                                                                                                                                                                                                                                 |
+| **CFR**                 | Change Failure Rate: % de cambios que degradan producción (DORA)                                                                                                                                                                                                                                                                                                                                                              |
+| **CI**                  | Continuous Integration: integración y verificación continua del código                                                                                                                                                                                                                                                                                                                                                        |
+| **DAST**                | Dynamic Application Security Testing: análisis de seguridad dinámico                                                                                                                                                                                                                                                                                                                                                          |
+| **DORA**                | DevOps Research and Assessment: investigación de métricas de entrega                                                                                                                                                                                                                                                                                                                                                          |
+| **Error budget**        | Presupuesto de error derivado del SLO (tiempo permitido de fallo)                                                                                                                                                                                                                                                                                                                                                             |
+| **Feature flag**        | Interruptor que activa/desactiva una feature sin redeploy                                                                                                                                                                                                                                                                                                                                                                     |
+| **GitOps**              | Git como fuente de verdad del estado deseado; operador converge el sistema                                                                                                                                                                                                                                                                                                                                                    |
+| **IAST**                | Interactive Application Security Testing: análisis en runtime durante pruebas                                                                                                                                                                                                                                                                                                                                                 |
+| **IaC**                 | Infrastructure as Code: infraestructura definida como código                                                                                                                                                                                                                                                                                                                                                                  |
+| **Lead time**           | Tiempo commit → producción (DORA)                                                                                                                                                                                                                                                                                                                                                                                             |
+| **MTTD**                | Mean Time to Detect: tiempo medio de detección de incidentes                                                                                                                                                                                                                                                                                                                                                                  |
+| **MTTR**                | Mean Time to Restore: tiempo medio de restauración del servicio                                                                                                                                                                                                                                                                                                                                                               |
+| **OIDC**                | OpenID Connect: identidad federada para credenciales efímeras en CI                                                                                                                                                                                                                                                                                                                                                           |
+| **Preview environment** | Entorno efímero por PR para validación                                                                                                                                                                                                                                                                                                                                                                                        |
+| **Pipeline as Code**    | Pipeline definido como código versionado en el repo                                                                                                                                                                                                                                                                                                                                                                           |
+| **Rollback**            | Reversión a una versión anterior estable                                                                                                                                                                                                                                                                                                                                                                                      |
+| **SAST**                | Static Application Security Testing: análisis de seguridad estático                                                                                                                                                                                                                                                                                                                                                           |
+| **SBOM**                | Software Bill of Materials: inventario de componentes de software                                                                                                                                                                                                                                                                                                                                                             |
+| **SCA**                 | Software Composition Analysis: análisis de dependencias/vulnerabilidades                                                                                                                                                                                                                                                                                                                                                      |
+| **Shift-left**          | Mover verificaciones lo más temprano posible en el ciclo                                                                                                                                                                                                                                                                                                                                                                      |
+| **SLO/SLI**             | Service Level Objective/Indicator: objetivo/indicador de nivel de servicio                                                                                                                                                                                                                                                                                                                                                    |
+| **SLSA**                | Supply-chain Levels for Software Artifacts: framework de integridad de cadena                                                                                                                                                                                                                                                                                                                                                 |
+| **Smoke test**          | Prueba mínima que valida salud básica del sistema. Dos variantes: (1) **Artifact smoke test** — pre-promoción, Stage 4 Post-Build: verifica que el tar de la imagen arranca (`docker load` + boot + health probe) antes de que Schemathesis/E2E/visual/a11y lo consuman (job `image-boot-smoke`, `transfer-package`); (2) **Post-deploy smoke test** — Stage 13: health checks y flujos críticos tras el deploy a producción. |
+| **Trunk-based**         | Desarrollo sobre rama principal con integración frecuente                                                                                                                                                                                                                                                                                                                                                                     |
+| **UAT**                 | User Acceptance Testing: pruebas de aceptación del usuario/negocio                                                                                                                                                                                                                                                                                                                                                            |
 
 ---
 
@@ -3304,6 +3342,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  TESTING                                                                       │  │
 │  │  ├─ Unit Tests (Vitest/Jest) — [AWS: "1. Unit tests"] [SL]                     │  │
 │  │  ├─ Snapshot Tests (Testing Library)                                           │  │
+│  │  ├─ Integración estrecha (subconjunto rápido, source-level) — admitido desde   │  │
+│  │  │    Stage 4 [Fowler/AWS]; versión de deps = prod (pin Testcontainers)        │  │
 │  │  ├─ Coverage Tripwire — floor ratchet (c8/Vitest --coverage) [FF]              │  │
 │  │  ├─ Test Impact Analysis (TIA) — solo tests afectados por diff [BL][FB]        │  │
 │  │  ├─ Smart test ordering — rápido / previamente fallido primero [F1]            │  │
@@ -3449,21 +3489,83 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING                                                                       │  │
-│  │  ├─ Integration Tests (Testcontainers/supertest) — [AWS: "4."]                 │  │
-│  │  ├─ Contract Tests consumer-driven (Pact/Pact Broker)                          │  │
-│  │  ├─ API Contract Validation (Newman/REST Assured/Schemathesis)                 │  │
-│  │  ├─ Component Tests (Testing Library / Vitest)                                 │  │
-│  │  ├─ Visual Regression (Percy/Chromatic/Playwright screenshots)                 │  │
-│  │  ├─ Accessibility Scan WCAG 2.1 AA (axe-core/pa11y-ci)                         │  │
-│  │  ├─ E2E ephemeral deploy (Playwright/Cypress)                                  │  │
-│  │  ├─ Flaky Test Detection + quarantine [FF]                                     │  │
-│  │  └─ Quarantine policy: pass-rate < 70% → auto-quarantine, requiere humano      │  │
-│  │     para restaurar (verificar commit nuevo en archivo en 7 días o aprobación)  │  │
+│  │  ├─ Integración estrecha (Testcontainers/supertest; versión de deps = prod)    │  │
+│  │  │    · Stage 4 por defecto; subconjunto rápido source-level admitido en      │  │
+│  │  │      Stage 2 (Fowler/AWS); paridad de versión, no "contra la imagen de prod"│  │
+│  │  ├─ Capa negra sobre la imagen del Stage 3 (digest igual, no rebuild)          │  │
+│  │  │    · **Image Boot Smoke (artifact smoke test)** — PRIMER gate de Stage 4:    │  │
+│  │  │      descarga `transfer-package` del run de Build del mismo commit,           │  │
+│  │  │      `docker load` (sin rebuild ni re-pull) y arranca el contenedor contra   │  │
+│  │  │      Postgres/Floci; verifica que el tar que Stage 5 promueve es ejecutable.  │  │
+│  │  │      `/health` 503 (DB sin esquema) se acepta — el objetivo es el boot del   │  │
+│  │  │      artefacto, no el esquema. Nombre industry: "image/container smoke test" │  │
+│  │  │      o "artifact smoke test" (GitLab: `docker_test` en stage containerization)│  │
+│  │  │      Activación (Opción B, 2026-12-08): needs: [repo-discovery, build]       │ │
+│  │  │      donde build es reusable workflow (build.yml via workflow_call).          │ │
+│  │  │      Sin polling. Sin trigger-divergence. El artifact se descarga del mismo   │ │
+│  │  │      run con actions/download-artifact. El skip está autorizado si no hay     │ │
+│  │  │      cambios server/shared.                                                  │ │
+│  │  │      trigger-divergence vigente: build.yml tiene workflow_dispatch para       │ │
+│  │  │      paridad con ci.yml.                                                     │ │
+│  │  │      Industry: "Never make a job wait on another job by polling — use         │  │
+│  │  │      workflow_run or needs." (rob-knight.com, GitHub Actions OSS reference)  │ │
+│  │  │    · API OpenAPI: Schemathesis → exit 1 y 2 = fallo (fail-closed), --seed/  │  │
+│  │  │      --generation-deterministic, --report junit, fail-on warnings           │  │
+│  │  │      (missing_auth/rate_limited/missing_test_data/validation_mismatch)      │  │
+│  │  │    · E2E efímero: SOLO recorridos críticos (Playwright, trace on-first-     │  │
+│  │  │      retry); regresión completa → Stage 7                                    │  │
+│  │  │    · Visual regression (solo frontend): entorno fijo (mismo OS/navegador),  │  │
+│  │  │      baseline commiteada y revisada en el PR; threshold anti-aliasing;      │  │
+│  │  │      target FP < 2%                                                          │  │
+│  │  │    · Accesibilidad (solo frontend): axe via @axe-core/playwright con tags   │  │
+│  │  │      wcag2a/aa + wcag21a/aa; manual + criterios WCAG 2.2 (solo 1 regla     │  │
+│  │  │      automática en axe, deshabilitada por defecto) → Stage 7                │  │
+│  │  │      (nota: si se apunta a EN 301 549 V4.1.1, los criterios 2.2 nuevos     │  │
+│  │  │      quedan 100% manuales)                                                   │  │
+│  │  ├─ Migraciones: DB vacía (migrate deploy + prisma diff --exit-code) + suite   │  │
+│  │  │    post-migrate; upgrade con copia ENMASCARADA → Stage 6                    │  │
+│  │  ├─ Seguridad funcional → ver caja SECURITY (mismo stage, un solo dueño)       │  │
+│  │  │    · Matriz de autorización (A01/BFLA), regresión por vuln corregida,       │  │
+│  │  │    · BOLA funcional (2 cuentas A/B) en PR; BOLA dinámico → Stage 7           │  │
+│  │  ├─ Contract (solo si hay consumidor separado; monorepo → MSW/Pact             │  │
+│  │  │    intra-workspace §36.3.6): verificación del proveedor en PR · can-i-deploy│  │
+│  │  │    en PR (rama main) y por entorno ANTES de Stage 6/10 · record-deployment  │  │
+│  │  │    POST-deploy (Stage 6/10, fuera de este stage)                            │  │
+│  │  ├─ Flaky: retries Playwright (estado flaky; --fail-on-flaky-tests opcional),  │  │
+│  │  │    cuarentena con DRI + issue obligatorio, caducidad ≤ 3 meses, salida =   │  │
+│  │  │    fix/remove/bajar de nivel (criterios de salida GitLab; "3 fallos seguidos"│  │
+│  │  │    de Google solo para clasificar flaky), restauración con verificación     │  │
+│  │  │    humana (no auto-restore a los 7 días); protected paths (Trunk): auth,   │  │
+│  │  │    pagos, migraciones DB, contract tests y security gates NO se cuarentenan;│  │
+│  │  │    política de umbral: alinear a 95% pass-rate (≈10% failure-rate,         │  │
+│  │  │    BuildPulse) o justificar desviación con datos propios (la guía usa 70%   │  │
+│  │  │    sin fuente externa)                                                     │  │
+│  │  ├─ Evidencia: JUnit + traces/capturas como artifact (insumo de Stage 9)       │  │
+│  │  └─ (AÑADIDO) Component Tests (Testing Library/Vitest) · Sharding/paralelización│  │
+│  │     target < 5 min                                                             │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY                                                                      │  │
-│  │  ├─ IAST runtime instrumentation (Contrast Security)                           │  │
-│  │  └─ Fuzz Testing APIs/binaries (OSS-Fuzz/AFL++/GitLab Fuzz)                    │  │
+│  │  SECURITY (post-build, sobre la imagen del Stage 3 — digest igual, no rebuild)  │  │
+│  │  ├─ Seguridad funcional (authz A01/BFLA) — BLOQUEANTE desde día 1             │  │
+│  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado)  │  │
+│  │  │   · BOLA con 2 cuentas A/B (API1:2023) en PR; BOLA dinámico → Stage 7      │  │
+│  │  │   · Regresión por cada vuln corregida (NIST SSDF PW.8.2), protected path   │  │
+│  │  │   · Tenants: N/A (single tenant, guía A.10)                               │  │
+│  │  ├─ Fuzz de API: sin job propio; lo ejecuta Schemathesis (caja TESTING,       │  │
+│  │  │   único dueño); su resultado cuenta como evidencia de seguridad (PW.8.2)   │  │
+│  │  ├─ Image secret scan (Trivy secret scanner sobre la imagen final) — GAP       │  │
+│  │  │   · Stage 3 solo escanea capas propias (base omitida) — este cierra el     │  │
+│  │  │     hueco residual                                                         │  │
+│  │  ├─ Container hardening / CIS (Trivy --compliance docker-cis-1.6.0 o Dockle) │  │
+│  │  │   · GAP — complementa Hadolint; Trivy CIS cubre subconjunto (image config) │  │
+│  │  ├─ Malware scan (ClamAV sobre rootfs exportado) — ya en build.yml, blocking   │  │
+│  │  │   · blocking en main/nightly, advisory en PR (freshclam lento/ruidoso)     │  │
+│  │  ├─ (Opcional) Light DAST / ZAP baseline contra el contenedor efímero         │  │
+│  │  │   · Reutiliza el E2E efímero; bajo costo (3–5 min); DAST completo → St.7/8│  │
+│  │  └─ IAST (Contrast) — DIFERIDO, no bloqueante. Prerrequisitos:                │  │
+│  │      · PoC con NestJS + Prisma (no listados en soportados)                    │  │
+│  │      · imagen instrumentada = VARIANTE no publicada (≠ digest promovido)       │  │
+│  │      · credenciales solo en runtime; política gradual report-only → blocking   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (Grupo B — artifact)                                                  │  │
@@ -3471,7 +3573,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │   duplicación cross-file, MI, Halstead) — necesita build + coverage [PV][DD]│  │
 │  │  ├─ Coverage enforcement integration suite (c8/JaCoCo)                         │  │
 │  │  ├─ Dependency Analysis — unused/missing deps (depcheck)                       │  │
-│  │  └─ Contract validation output (OpenAPI spec compliance)                       │  │
+│  │  └─ Spectral (OpenAPI lint) — linting estático del spec, sin solape con       │  │
+│  │      Schemathesis (fuzzing dinámico)                                           │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3532,7 +3635,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING                                                                       │  │
-│  │  └─ Deployment Smoke Test (health/readiness endpoints)                         │  │
+│  │  ├─ Deployment Smoke Test (health/readiness endpoints)                         │  │
+│  │  ├─ (MOVIDO desde Stage 4) Upgrade de migraciones con copia ENMASCARADA       │  │
+│  │  │    (datos anonimizados/sanitizados; nunca datos reales de prod)            │  │
+│  │  └─ (MOVIDO desde Stage 4) BOLA/IDOR dinámico + authz contra el entorno       │  │
+│  │       (42Crunch / OWASP ZAP API scan)                                          │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
@@ -3544,7 +3651,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  GOVERNANCE (Pasos 5 y 6 del ciclo — gate pre-deploy + registro)               │  │
 │  │  ├─ Gate pre-deploy (Paso 5): cosign verify + verify-attestation (identidad +  │  │
 │  │  │    issuer fijados) sobre el digest a desplegar · falla → NO despliega       │  │
-│  │  └─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
+│  │  ├─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
+│  │  ├─ (MOVIDO desde Stage 4) record-deployment — acción POST-despliegue          │  │
+│  │  │    (Pact: "after the successful deployment")                                │  │
+│  │  └─ (MOVIDO desde Stage 4) can-i-deploy --to-environment staging (gate         │  │
+│  │       pre-deploy por entorno, Pact)                                            │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3555,9 +3666,12 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING                                                                       │  │
 │  │  ├─ Full E2E Regression (Playwright/Cypress) — [Fowler: "2nd line"]            │  │
+│  │  │    · (MOVIDO desde Stage 4) regresión E2E completa                         │  │
 │  │  ├─ Smoke Suite critical journeys (Playwright/Checkly)                         │  │
 │  │  ├─ Synthetic Monitoring scripts (Checkly/Datadog Synthetics)                  │  │
 │  │  ├─ UAT / Acceptance validation (manual + automated)                           │  │
+│  │  ├─ (MOVIDO desde Stage 4) Accesibilidad manual + criterios WCAG 2.2 nuevos    │  │
+│  │  │    (axe cubre solo 1 regla auto, deshabilitada por defecto)                │  │
 │  │  └─ Memory Leak Detection (clinic.js / heap snapshots)                         │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
@@ -3619,6 +3733,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  │  ├─ Security gate (vulnerability severity threshold)                           │  │
  │  │  ├─ Release Notes + CHANGELOG verification                                     │  │
  │  │  ├─ Compliance evidence archive (SOC2/ISO 27001/artifact trail)                │  │
+ │  │  ├─ (MOVIDO/CONSUMO desde Stage 4) Audit trail consolidation — evidencia      │  │
+ │  │  │    producida en Stage 4 (JUnit + traces/capturas) se archiva aquí          │  │
  │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
  │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
  │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
@@ -4143,40 +4259,43 @@ privacidad/datos), NIST SSDF (RV gestión de vulnerabilidades, PO requisitos a t
 
 Las herramientas actuales del monorepo, su posición en el orden correcto **y su categoría**:
 
-| Categoría           | Herramienta actual               | Fase correcta      | CI/CD        | Nota                                                                                                                                                                                                                                                                                     |
-| ------------------- | -------------------------------- | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| —                   | Husky + lint-staged + commitlint | Pre-commit (local) | CI (local)   | Ya implementado ✅                                                                                                                                                                                                                                                                       |
-| **SECURITY**        | Gitleaks (`security:secrets`)    | Pre-Build          | CI           | Pre-commit + CI — D3 actualizada: corre INLINE en `ci.yml` (job `secrets` substage 2C), **wireado a `prebuild-security-complete.needs`**, gate vía el check `Security: Secret Detection` (ruleset binding pendiente — task 6.2 declinada por el owner) + scheduled full-history advisory |
-| **QUALITY**         | ESLint + Prettier                | Pre-Build          | CI           | Jobs paralelos                                                                                                                                                                                                                                                                           |
-| **TESTING**         | Vitest (`npm run test`)          | Pre-Build          | CI           | **ANTES del build**, no después                                                                                                                                                                                                                                                          |
-| **SECURITY**        | Semgrep (`sast:semgrep`)         | Pre-Build          | CI           | Job paralelo a unit tests                                                                                                                                                                                                                                                                |
-| —                   | `npm run build`                  | Build              | CI           | Solo después de Pre-Build verde                                                                                                                                                                                                                                                          |
-| **QUALITY**         | Bundle Size Budget (size-limit)  | Build (quality)    | CI (PR)      | Job `frontend-budgets` + Lighthouse CI: 3 budgets gzip (240 kB entry, 200 kB `Notes`, 700 kB JS total) y LCP ≤ 2500 ms / TBT ≤ 200 ms / `total-byte-weight` ≤ 230 400 B. BLOQUEANTE vía `Prebuild Quality Complete` → `CI Complete` ✅                                                   |
-| **QUALITY**         | Bundle Analysis (visualizer)     | Build (quality)    | CI (PR)      | Job `bundle-analysis` (advisory): treemap HTML + JSON `raw-data` con tamaños por módulo/chunk, artifact 14 d; fuera del agregador — el gate de tamaño es `frontend-budgets` ✅                                                                                                           |
-| **QUALITY**         | Source maps hygiene              | Build (quality)    | CI (PR)      | Job `frontend-sourcemaps-hygiene` (advisory): ≥ 1 `.map` en `dist/` y 0 `sourceMappingURL` en el JS, artifact 14 d; nginx ya devuelve 404 para `*.map`; subida a error tracker pendiente ✅                                                                                              |
-| **QUALITY**         | Artifact Content Validation      | Build (quality)    | CI (PR/push) | Jobs `artifact-content-validation` (CST 1.22.1, driver tar) + `build-quality-complete` (veredicto estricto, `scripts/ci/stage-aggregator-verdict.mjs` modo `build-quality`), artifact 7 d; **binding al ruleset PENDIENTE** ⚠                                                            |
-| **QUALITY**         | OCI labels + version.json        | Build (quality)    | CI (PR/push) | Job `oci-labels-version-coherence` (BLOQUEANTE, en `Build Quality Complete`): `verify-image-metadata.mjs` coteja `version.json` con el commit siempre y, con imagen publicada, las 4 labels OCI contra commit/version.json/tag ✅                                                        |
-| **QUALITY**         | Image layer efficiency (dive)    | Build (quality)    | CI (PR/push) | Job `image-layer-efficiency` (BLOQUEANTE, en `Build Quality Complete`): dive 0.13.1 pineado (`mise.toml`/`mise.lock`), reglas en `.dive-ci`, `--source docker-archive` sobre el tar propio (sin daemon); artifact 7 d; umbrales sin calibrar ⚠                                           |
-| **TESTING**         | Integration tests (supertest)    | Post-Build         | CI           | Necesita artifact compilado                                                                                                                                                                                                                                                              |
-| **SECURITY**        | Container scan (Trivy)           | Post-Build         | CI           | Necesita Docker image                                                                                                                                                                                                                                                                    |
-| **GOVERNANCE**      | ci-complete aggregator           | Post-Build         | CI           | `if: always()`, needs ALL jobs                                                                                                                                                                                                                                                           |
-| **INFRAESTRUCTURA** | repo-discovery (Detect Changes)  | Pre-Build          | CI           | Primer job del PR gate — path scoping dorny/paths-filter v4                                                                                                                                                                                                                              |
-| **GOVERNANCE**      | ⚡ Push to registry (frontiera)  | Artifact & Sign    | **CD start** | Cosign, SBOM, publish                                                                                                                                                                                                                                                                    |
-| —                   | Prisma Migrate                   | Deploy Staging     | CD           | En el deploy                                                                                                                                                                                                                                                                             |
-| **TESTING**         | Playwright (`test:e2e`)          | Post-Deploy        | CD           | Después del deploy a staging                                                                                                                                                                                                                                                             |
-| **SECURITY**        | DAST (OWASP ZAP)                 | Post-Deploy        | CD           | Necesita app corriendo                                                                                                                                                                                                                                                                   |
-| **QUALITY**         | Performance (k6)                 | Post-Deploy        | CD           | Necesita app bajo carga                                                                                                                                                                                                                                                                  |
+| Categoría           | Herramienta actual               | Fase correcta      | CI/CD        | Nota                                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | -------------------------------- | ------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —                   | Husky + lint-staged + commitlint | Pre-commit (local) | CI (local)   | Ya implementado ✅                                                                                                                                                                                                                                                                                                                      |
+| **SECURITY**        | Gitleaks (`security:secrets`)    | Pre-Build          | CI           | Pre-commit + CI — D3 actualizada: corre INLINE en `ci.yml` (job `secrets` substage 2C), **wireado a `prebuild-security-complete.needs`**, gate vía el check `Security: Secret Detection` (ruleset binding pendiente — task 6.2 declinada por el owner) + scheduled full-history advisory                                                |
+| **QUALITY**         | ESLint + Prettier                | Pre-Build          | CI           | Jobs paralelos                                                                                                                                                                                                                                                                                                                          |
+| **TESTING**         | Vitest (`npm run test`)          | Pre-Build          | CI           | **ANTES del build**, no después                                                                                                                                                                                                                                                                                                         |
+| **SECURITY**        | Semgrep (`sast:semgrep`)         | Pre-Build          | CI           | Job paralelo a unit tests                                                                                                                                                                                                                                                                                                               |
+| —                   | `npm run build`                  | Build              | CI           | Solo después de Pre-Build verde                                                                                                                                                                                                                                                                                                         |
+| **QUALITY**         | Bundle Size Budget (size-limit)  | Build (quality)    | CI (PR)      | Job `frontend-budgets` + Lighthouse CI: 3 budgets gzip (240 kB entry, 200 kB `Notes`, 700 kB JS total) y LCP ≤ 2500 ms / TBT ≤ 200 ms / `total-byte-weight` ≤ 230 400 B. Job implementado y wired a `Prebuild Quality Complete` → `CI Complete`; **binding de `CI Complete` al ruleset 21227644 PENDIENTE (acción manual del owner)** ⚠ |
+| **QUALITY**         | Bundle Analysis (visualizer)     | Build (quality)    | CI (PR)      | Job `bundle-analysis` (advisory): treemap HTML + JSON `raw-data` con tamaños por módulo/chunk, artifact 14 d; fuera del agregador — el gate de tamaño es `frontend-budgets` ✅                                                                                                                                                          |
+| **QUALITY**         | Source maps hygiene              | Build (quality)    | CI (PR)      | Job `frontend-sourcemaps-hygiene` (advisory): ≥ 1 `.map` en `dist/` y 0 `sourceMappingURL` en el JS, artifact 14 d; nginx ya devuelve 404 para `*.map`; subida a error tracker pendiente ✅                                                                                                                                             |
+| **QUALITY**         | Artifact Content Validation      | Build (quality)    | CI (PR/push) | Jobs `artifact-content-validation` (CST 1.22.1, driver tar) + `build-quality-complete` (veredicto estricto, `scripts/ci/stage-aggregator-verdict.mjs` modo `build-quality`), artifact 7 d; **binding al ruleset PENDIENTE** ⚠                                                                                                           |
+| **QUALITY**         | OCI labels + version.json        | Build (quality)    | CI (PR/push) | Job `oci-labels-version-coherence` (BLOQUEANTE, en `Build Quality Complete`): `verify-image-metadata.mjs` coteja `version.json` con el commit siempre y, con imagen publicada, las 4 labels OCI contra commit/version.json/tag ✅                                                                                                       |
+| **QUALITY**         | Image layer efficiency (dive)    | Build (quality)    | CI (PR/push) | Job `image-layer-efficiency` (BLOQUEANTE, en `Build Quality Complete`): dive 0.13.1 pineado (`mise.toml`/`mise.lock`), reglas en `.dive-ci`, `--source docker-archive` sobre el tar propio (sin daemon); artifact 7 d; umbrales sin calibrar ⚠                                                                                          |
+| **TESTING**         | Integration tests (supertest)    | Post-Build         | CI           | Necesita artifact compilado                                                                                                                                                                                                                                                                                                             |
+| **SECURITY**        | Container scan (Trivy)           | Post-Build         | CI           | Necesita Docker image                                                                                                                                                                                                                                                                                                                   |
+| **GOVERNANCE**      | ci-complete aggregator           | Post-Build         | CI           | `if: always()`, needs ALL jobs                                                                                                                                                                                                                                                                                                          |
+| **INFRAESTRUCTURA** | repo-discovery (Detect Changes)  | Pre-Build          | CI           | Primer job del PR gate — path scoping dorny/paths-filter v4                                                                                                                                                                                                                                                                             |
+| **GOVERNANCE**      | ⚡ Push to registry (frontiera)  | Artifact & Sign    | **CD start** | Cosign, SBOM, publish                                                                                                                                                                                                                                                                                                                   |
+| —                   | Prisma Migrate                   | Deploy Staging     | CD           | En el deploy                                                                                                                                                                                                                                                                                                                            |
+| **TESTING**         | Playwright (`test:e2e`)          | Post-Deploy        | CD           | Después del deploy a staging                                                                                                                                                                                                                                                                                                            |
+| **SECURITY**        | DAST (OWASP ZAP)                 | Post-Deploy        | CD           | Necesita app corriendo                                                                                                                                                                                                                                                                                                                  |
+| **QUALITY**         | Performance (k6)                 | Post-Deploy        | CD           | Necesita app bajo carga                                                                                                                                                                                                                                                                                                                 |
 
-**Bundle Size Budget — estado verificado (change `ci-bundle-size-budget`, 2026-12-03):** el job `frontend-budgets` de
+**Bundle Size Budget — estado verificado (change `ci-bundle-size-budget`, 2026-12-06):** el job `frontend-budgets` de
 `ci.yml` ejecuta `npm run size` (size-limit) y `npm run lighthouse` (Lighthouse CI) sobre el build real servido por
 `vite preview`. Es SHA-pinned (`actions/checkout`, `actions/upload-artifact`), `timeout-minutes: 15`,
 `permissions: { contents: read }` y path-scoped (`client == 'true' && pull_request`), y está en
-`prebuild-quality-complete.needs`, cuyo veredicto estricto (`scripts/ci/quality-aggregator-verdict.mjs`) solo autoriza
+`prebuild-quality-complete.needs`, cuyo veredicto estricto (actualizado 2026-12-08: `lockfile-audit` re-scoped, `api-breaking-changes` skip autorizado cuando base spec inválido, 3 aggregators con checkout agregado — change `ci-aggregator-skip-authorization`) (`scripts/ci/quality-aggregator-verdict.mjs`) solo autoriza
 su `skipped` cuando `repo-discovery` confirma que `apps/client` no cambió — si el área cambió y el job no corre, el
-agregador falla. Su enforcement de merge **no requiere binding propio**: `Prebuild Quality Complete` cuelga de
-`CI Complete`, el único required check del ruleset 21227644 (ver `docs/CONTEXT-CICD.md` §3.2). Evidencia local de la
-misma fecha: size-limit 218.84 kB / 240 kB (entry), 166.65 kB / 200 kB (`Notes`), 648.15 kB / 700 kB (total JS) y
-Lighthouse en verde; con un budget temporal de 1 kB el comando sale **1**.
+agregador falla. **Pero el gate NO es bloqueante hoy:** la verificación por API (2026-12-06) muestra que el ruleset
+21227644 exige solo 3 contexts (`Governance: PR Body Lint`, `Prebuild Governance Complete`,
+`Prebuild Security Complete`); ni `CI Complete` ni `Prebuild Quality Complete` son required. Branch protection clásica
+de `main` tiene `required_status_checks` vacío. Acción pendiente (manual, owner, out-of-repo): bindear `CI Complete` al
+ruleset 21227644 para que el gate sea real. Evidencia local de la misma fecha: size-limit 218.84 kB / 240 kB (entry),
+166.65 kB / 200 kB (`Notes`), 648.15 kB / 700 kB (total JS) y Lighthouse en verde; con un budget temporal de 1 kB el
+comando sale **1**.
 
 **Bundle Analysis — estado implementado (change `ci-bundle-analysis`, 2026-12-03):** job `bundle-analysis` (Stage 2B,
 path-scoped a `client` y PR-only) que compila con `ANALYZE=true` y publica `reports/bundle/stats.html` (treemap) y

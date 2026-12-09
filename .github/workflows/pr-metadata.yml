@@ -122,7 +122,7 @@ jobs:
       # el módulo que lo juzga para volver verde su propio veredicto.
       - name: Fetch policy module from base ref
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (SHA-pinned, nunca @main/@v*)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (SHA-pinned, nunca @main/@v*)
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: scripts/ci
@@ -131,7 +131,7 @@ jobs:
           persist-credentials: false
       - name: Validate PR body against governance policy
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0 (SHA-pinned, nunca @main/@v*)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9 (SHA-pinned, nunca @main/@v*)
         with:
           # El cuerpo sale de `context.payload` (D12): jamás `${{ }}`.
           script: |

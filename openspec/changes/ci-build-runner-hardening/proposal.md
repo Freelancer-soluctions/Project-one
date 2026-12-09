@@ -7,7 +7,7 @@ El job `image` de `build.yml` construye la imagen con `provenance: mode=max` y `
 ## What Changes
 
 - Añadir policy de runner: documentar y enforzar que todos los jobs de build usen runners efímeros (GitHub-hosted por defecto; self-hosted solo con `--ephemeral`), con `permissions:` mínimos por job y `persist-credentials: false` en todo checkout.
-- Añadir job `zizmor` (o step) en `ci.yml` que audite `unpinned-uses`, `excessive-permissions`, `artipacked`, `dangerous-triggers`, `template-injection` sobre los workflows de build/firma.
+- Verificar que los workflows de build/firma (`build.yml`) pasan el gate zizmor existente (`zizmor-advisory`, bloqueante desde 2026-11-10, policy en `.github/zizmor.yml`) — no se añade un job nuevo de zizmor.
 - Restructurar `build.yml`: el job `image` (build + push a GHCR) conserva solo `contents: read` + `packages: write`; se crea un job separado `attest` con `needs: [image]` que consume `steps.push.outputs.digest` y posee `id-token: write` + `attestations: write` para firmar y generar provenance (trusted-builder pattern, evita TOCTOU). Nota: la firma y provenance ocurren en Stage 3 (build.yml), no en Stage 5. El box menciona "Stage 5" refiriéndose al punto de verificación (Stage 5 verifica con `gh attestation verify` + `cosign verify`), no al punto de firma. El job de verificación en Stage 5 se crea en un change futuro o se añade al workflow de deploy.
 - Documentar que el digest de la imagen sale de la salida del build-push (`steps.push.outputs.digest`), nunca se re-deriva en el job de firma.
 - Actualizar `docs/CONTEXT-CICD.md` §29 con la política de permisos y aislamiento.
@@ -24,7 +24,7 @@ El job `image` de `build.yml` construye la imagen con `provenance: mode=max` y `
 
 ## Impact
 
-- Affected code: `.github/workflows/build.yml` (job `image`: permisos; nuevo job `attest`), `.github/workflows/ci.yml` (job zizmor), `docs/CONTEXT-CICD.md` §29.
+- Affected code: `.github/workflows/build.yml` (job `image`: permisos; nuevo job `attest`), `docs/CONTEXT-CICD.md` §29.
 - No API, schema ni código de aplicación. Cambio de CI/CD puramente.
 - Gate: el aislamiento es prerequisito para reclamar SLSA L3; sin él el proyecto se queda en L2.
 
@@ -38,7 +38,7 @@ El job `image` de `build.yml` construye la imagen con `provenance: mode=max` y `
 
 ## Riesgos
 
-- Bajo: añadir zizmor puede generar hallazgos iniciales en workflows existentes. Mitigación: modo advisory las primeras 2-4 semanas, luego blocking.
+- Bajo: la restructuración puede introducir regresiones en zizmor (nuevos hallazgos por permisos o pinning). Mitigación: ejecutar el gate zizmor existente en el PR antes de mergear.
 - Medio: restructurar permisos puede romper el push a GHCR si falta `packages: write`. Mitigación: verificar con un run en PR antes de mergear.
 
 ## Dependencias

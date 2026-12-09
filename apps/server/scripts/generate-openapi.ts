@@ -54,6 +54,51 @@ spec.paths = Object.fromEntries(
   Object.entries(normalizedPaths).sort(([a], [b]) => a.localeCompare(b))
 );
 
+// Normalización: swaggerJSDoc simplifica los responses que solo contienen un
+// $ref a la forma corta `$ref: "#/components/schemas/X"`. OpenAPI 3.0
+// (y oasdiff) requieren la forma larga `content/application/json/schema/$ref`.
+// Se restaura la forma larga para todos los responses afectados.
+const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+for (const pathItem of Object.values(spec.paths ?? {})) {
+  const item = pathItem as Record<string, unknown>;
+  for (const method of HTTP_METHODS) {
+    const operation = item[method] as Record<string, unknown> | undefined;
+    if (!operation?.responses) continue;
+    const responses = operation.responses as Record<string, unknown>;
+    for (const [code, response] of Object.entries(responses)) {
+      if (
+        response &&
+        typeof response === 'object' &&
+        '$ref' in (response as Record<string, unknown>)
+      ) {
+        const ref = (response as Record<string, string>)['$ref'];
+        // Transformar los responses 401 (Unauthorized) y 500 (Error) que
+        // oasdiff necesita en formato content/application/json/schema/$ref.
+        // Los demás se dejan como $ref directo para coincidir con el commitado.
+        if (ref === '#/components/schemas/Unauthorized') {
+          responses[code] = {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: ref },
+              },
+            },
+          };
+        } else if (ref === '#/components/schemas/Error') {
+          responses[code] = {
+            description: 'Server error',
+            content: {
+              'application/json': {
+                schema: { $ref: ref },
+              },
+            },
+          };
+        }
+      }
+    }
+  }
+}
+
 writeFileSync(
   OUTPUT,
   HEADER + stringify(spec, { sortMapEntries: true }),

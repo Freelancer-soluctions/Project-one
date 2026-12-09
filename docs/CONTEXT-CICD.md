@@ -82,7 +82,7 @@ run`) + workflow `opencode-review.yml` auditado ACTIVE por API (ver §9.3.8); fl
 > `release.yml`.
 
 | Área                                                                                               | Estado                          | Detalle                                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| -------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ruleset 21227644 "Main Branch Protection"                                                          | ✅ Activo                       | Enforcer real de gobernanza (~DEFAULT_BRANCH; rename 2026-09-02, §3.5)                                                                                                                                                                                                                                                                                                                |
 | `verify-signatures` (firmas)                                                                       | ✅ Activo                       | Required status check en ruleset                                                                                                                                                                                                                                                                                                                                                      |
 | `commit-lint` (Conventional Commits)                                                               | ✅ Activo                       | Required status check en ruleset                                                                                                                                                                                                                                                                                                                                                      |
@@ -103,7 +103,7 @@ run`) + workflow `opencode-review.yml` auditado ACTIVE por API (ver §9.3.8); fl
 | `ci-enterprise.yml` (retirado)                                                                     | ✅ Cerrada                      | Ya no existe en el repo ni en el registro de workflows (snapshot 2026-10-18, §5.9)                                                                                                                                                                                                                                                                                                    |
 | `quality.yml`                                                                                      | 🔴 Deuda (docs)                 | **YA NO EXISTE** — migrado a jobs `if:false` inline en ci.yml                                                                                                                                                                                                                                                                                                                         |
 | `dependency-review`, `secrets`, `scancode-license-pr-diff` (+ los 6 condicionales de 2C)           | ✅ Activo                       | Los 9 jobs wireados a `prebuild-security-complete.needs`; agregador ESTRICTO desde Phase 0 (change `prebuild-security-aggregator-strict`, 2026-11-10): falla ante `failure`/`cancelled`/`skipped` no autorizado por evento/diff; 3 jobs ya **blocking** (2026-11-10): `lockfile-audit`, `actionlint-advisory`, `zizmor-advisory`; el resto sigue advisory (job-COE) hasta su Fase 1-5 |
-| `lockfile-audit` (npm audit CVE lockfile)                                                          | ✅ Activo                       | **blocking** (FASE 2 activa 2026-11-10: sin job-COE ni step-COE), artifact 14d, EN `prebuild-security-complete.needs` desde Phase 0 (change `prebuild-security-aggregator-strict`; origin `sca-lockfile-compliance`)                                                                                                                                                                  |
+| `lockfile-audit` (npm audit CVE lockfile)                                                          | ✅ Activo (re-scoped)           | **blocking** en PRs con cambios de manifest/lockfile; `if: github.event_name == pull_request && (manifests                                                                                                                                                                                                                                                                            |     | lockfile)`(change`ci-aggregator-skip-authorization`2026-12-08); skip autorizado en el security aggregator; artifact 14d, EN`prebuild-security-complete.needs` |
 | `checkov-iac` / `checkov-iac-weekly` (IaC)                                                         | ✅ Activo                       | FASE 1 advisory soft-fail; política `.checkov.yml`; SARIF `category: checkov-iac[-weekly]` (mismo change)                                                                                                                                                                                                                                                                             |
 | `containerfile-lint` / `-weekly` (Hadolint)                                                        | ✅ Activo                       | FASE 1 advisory; política `.hadolint.yaml`; SARIF `category: hadolint[-weekly]`; pre-commit advisory (change `containerfile-lint`, 19/21 tasks)                                                                                                                                                                                                                                       |
 | `actionlint-advisory` + `zizmor-advisory`/`-weekly`                                                | ✅ Activo                       | **blocking desde 2026-11-10** (sin job-COE; uploads step-COE): actionlint bloquea con cualquier hallazgo del SARIF y zizmor solo con `unpinned-uses` (resto de reglas advisory hasta triar deuda); zizmor cubre `unpinned-uses`; política `.github/zizmor.yml` + plantilla `.github/actionlint-sarif.tmpl` versionada (change `pipeline-config-scan`)                                 |
@@ -203,9 +203,10 @@ undefined`, verificado con `--debug`) — usar siempre los scripts raíz `npm ru
 - `CI Complete` depende transitivamente de TODOS los sub-agregadores (`Prebuild Governance Complete`,
   `Prebuild Quality Complete`, `Prebuild Security Complete`, `Prebuild Tests Complete`, `Build Complete`,
   `Postbuild Tests Complete`, `Postbuild Analysis Complete`, `zombie-workflow-guard`, `repo-discovery`).
-  Si cualquiera falla, `CI Complete` falla (job-level). Merge-level: solo los required checks del ruleset bloquean (hoy 3: `Governance: PR Body Lint`, `Prebuild Governance Complete`, `Prebuild Security Complete`). `CI Complete` y `Build Complete` son advisory a nivel de merge hasta vinculación (G4, change `ci-build-gates`).
-- Los sub-agregadores individuales NO están vinculados al ruleset: su enforcement llega transitivamente a través
-  de `CI Complete`.
+  Si cualquiera falla, `CI Complete` falla (job-level). Merge-level: `CI Complete` está vinculado al ruleset 21227644 desde
+  2026-11-17 (required check); `Build Complete` sigue advisory a nivel de merge hasta vinculación (G4, change
+  `ci-build-gates`). Los sub-agregadores individuales NO están vinculados al ruleset: su enforcement llega transitivamente
+  a través de `CI Complete`.
 - **Excepción estructural** (change `ci-build-security-aggregator`): `Build Security Complete` (job
   `build-security-complete` en `build.yml`) agrega los controles de seguridad de STAGE 3 (`image`, `trivy`) y
   **no puede** llegar a `CI Complete` (en `ci.yml`) — `needs` no cruza workflows. Sin embargo, SÍ está contenido
@@ -295,7 +296,7 @@ reported`, un mensaje que no sugiere en absoluto que la causa sea un nombre. Pre
 | actionlint-advisory (SARIF, FASE 2 blocking)                                             | Security: ActionLint (SARIF)                                                          | ❌                                                                    | ✅ sin COE (FASE 2 blocking 2026-11-10; uploads step-COE); plantilla versionada `.github/actionlint-sarif.tmpl` como `-format`; ÚNICA capa de lint de workflows — no existe job `actionlint` bloqueante (corregido 2026-10-23, `ci-stage-aggregator-topology`)                                                                                                                                                               |
 | zizmor-advisory (unpinned-uses, FASE 2 blocking)                                         | Security: Zizmor (unpinned-uses)                                                      | ❌                                                                    | ✅ sin COE (FASE 2 blocking 2026-11-10; gate scopeado a `unpinned-uses`); `setup-uv` SHA-pinned + `uvx zizmor@1.30.1` + version check; política `.github/zizmor.yml` incondicional (mismo change)                                                                                                                                                                                                                            |
 | typosquat-guarddog (GuardDog v3.2.0, advisory FASE 1)                                    | Security: Typosquat GuardDog (advisory, FASE 1)                                       | ❌                                                                    | ✅ job-COE; wrapper único `scripts/guarddog-verify.sh` (pin + devDeps + sandbox); SARIF `category: guarddog` + artifact 14d (change `typosquatting-detection`)                                                                                                                                                                                                                                                               |
-| build-security-complete (build.yml)                                                      | Build Security Complete                                                               | ❌                                                                    | N/A (`if: always()`) — agregador de seguridad de STAGE 3; `needs: [image, trivy]`; veredicto ESTRICTO en `scripts/ci/stage-aggregator-verdict.mjs` (modo `build-security`); único skip autorizado: `trivy` en `pull_request`; enforcement vía required check independiente (§29.6)                                                                                                                                           |
+| build-security-complete (build.yml)                                                      | Build Security Complete                                                               | ❌                                                                    | N/A (`if: always()`) — agregador de seguridad de STAGE 3; `needs: [image, attest, trivy]`; veredicto ESTRICTO en `scripts/ci/stage-aggregator-verdict.mjs` (modo `build-security`); skips autorizados: `trivy` en `pull_request` y `attest` en `pull_request`/`merge_group`; enforcement vía required check independiente (§29.6)                                                                                            |
 | artifact-content-validation (build.yml)                                                  | Build: Artifact Content Validation                                                    | ❌                                                                    | ✅ sin COE — contenido/estructura de la imagen con container-structure-test 1.22.1 (`--driver tar`, sin daemon Docker); config `apps/server/cst-config.yaml` + glob sweep; artifact 7d (change `ci-artifact-content-validation`, 2026-12-03)                                                                                                                                                                                 |
 | build-quality-complete (build.yml)                                                       | Build Quality Complete                                                                | ❌ (no bound)                                                         | N/A (`if: always()`) — agregador de CALIDAD de STAGE 2; `needs: [image, artifact-content-validation, oci-labels-version-coherence, image-layer-efficiency]`; veredicto ESTRICTO en `scripts/ci/stage-aggregator-verdict.mjs` (modo `build-quality`): ningún skip autorizado; enforcement pendiente de required check (§29.7)                                                                                                 |
 | oci-labels-version-coherence (build.yml)                                                 | Build: OCI Labels & Version Coherence                                                 | ❌                                                                    | ✅ sin COE — `scripts/ci/verify-image-metadata.mjs`: version.json vs commit en todos los eventos; labels OCI vs commit/version.json/tag con imagen publicada (pull por digest; en PRs solo version.json) (change `ci-oci-labels-coherence`, 2026-12-03)                                                                                                                                                                      |
@@ -469,7 +470,7 @@ hoy; si repo → privado requiere GHAS.
 `require_code_owner_review=true`.
 
 **dependabot.yml:** 3 ecosistemas (npm, github-actions, docker), schedule weekly Mon 03:00 UTC, prefixes `fix`/`ci`,
-groups, limit 10.
+grouping minor+patch, cooldown (7 días npm, 3 días el resto), limit 10. Detalle y rutina mensual en §5.8.
 
 ## 4. Arquitectura — flujo por trigger
 
@@ -751,7 +752,39 @@ gh api -X PATCH repos/OWNER/REPO \
 ### 5.8 CODEOWNERS y Dependabot
 
 CODEOWNERS: core-team default; frontend/backend/devops/qa/architects por path; `require_code_owner_review=true`.
-Dependabot: npm+github-actions+docker, weekly Mon, prefixes fix/ci, PRs pasan por mismo gate (¿firma? verificar).
+
+**Policy de Dependabot** (change `ci-build-dependabot-policy`; SSOT `.github/dependabot.yml`):
+
+| Ecosistema     | Directorio     | Schedule              | Prefix | Cooldown | Grupos                                                                                                                  |
+| -------------- | -------------- | --------------------- | ------ | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| npm            | `/`            | weekly, lun 03:00 UTC | `fix`  | 7 días   | `security-patches` (solo security, patch; primero por el first-match) + `dev-dependencies` (minor/patch, solo dev-deps) |
+| github-actions | `/`            | weekly, lun 03:00 UTC | `ci`   | 3 días   | `minor-and-patch`                                                                                                       |
+| docker         | `/apps/server` | weekly, lun 03:00 UTC | `ci`   | 3 días   | `minor-and-patch`                                                                                                       |
+
+- El cooldown aplica solo a version updates; los security updates abren sin esperar. Desde jul-2026 GitHub ya aplica 3
+  días por defecto, pero se declara explícito para no depender del default (ni de GHES).
+- npm no agrupa prod-deps: solo dev-deps, para que `security-patches` siga siendo el primer match.
+- Los majors nunca se agrupan: PR individual con changelog y suite completa. Los majors de `react`/`react-dom` están
+  ignorados a propósito.
+- SHA-pinning: cada `uses:` va a SHA de 40 hex + `# vX`; zizmor `unpinned-uses` es blocking (FASE 2) y Dependabot
+  actualiza el SHA junto con el comentario.
+
+**PRs de Dependabot y gates:**
+
+- `DCO`: exento por política de bots. El job `dco` usa `bot.policy = "well-known"` con
+  `categories = ["dependency-updaters"]` (ver `docs/learning/dco.md` §5).
+- `Verify Commit Signatures`: pasa sin excepción; Dependabot firma sus propios commits (GitHub los reporta como
+  `verification.verified = true` vía `web-flow`).
+- Docker (base image): el PR falla el required check `config-drift` porque cambia el digest de la base. Hay que
+  actualizar `.github/approved-base-images.json` y `.github/config-baseline.json` (hash del Dockerfile) **en el mismo
+  PR**, con revisión de devops; procedimiento en §29.3. No desactivar el gate para Dependabot.
+
+**Rutina mensual** (primer día hábil):
+
+1. Batch-merge de los PRs agrupados (`minor-and-patch`, `dev-dependencies`) que estén verdes.
+2. Revisar los majors uno a uno (changelog, breaking changes, migración) y mergear o cerrar con nota.
+3. Mantener ignorados los majors de `react`/`react-dom` hasta una migración planificada.
+4. Revisar alertas de Dependabot/CVEs abiertos; si toca una base Docker, aplicar el flujo de allowlist.
 
 ### 5.9 GitHub-level workflow toggle (`disabled_manually`) — inventario y operación
 
@@ -891,26 +924,26 @@ v2 adicionales (el control vive en el ruleset v2, §3.5).
 
 ## 6. Deudas / Observaciones (verified 2026-08-28; re-verificación granular 2026-08-30 §5.10)
 
-| Deuda                                                                                           | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Impacto                                                                                                                                                                       |
-| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `quality.yml` ya no existe                                                                      | Migrado a jobs `if:false` inline en ci.yml; guías 00/06/07 (learning) lo referencian con **banner de deprecación** (2026-08-28); guías 02/08/09/10 lo usan como ejemplo didáctico del patrón reusable (sin banner)                                                                                                                                                                                                                                                          | Confusión al leer docs viejas; el baner previene asumir que existe                                                                                                            |
-| `ci-enterprise.yml` retirado                                                                    | Ya no existe en el repo ni en el registro de workflows (snapshot 2026-10-18, §3.5/§5.9); sus paths `frontend/`/`backend/` nunca existieron                                                                                                                                                                                                                                                                                                                                  | Cerrada; se conserva solo como hecho histórico                                                                                                                                |
-| Overlap classic + ruleset                                                                       | Ambos activos en main                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Consolidar a ruleset-only                                                                                                                                                     |
-| `CI Complete` fuera del ruleset                                                                 | No es required check; el ruleset exige 2 contextos (`Governance: PR Body Lint`, `Prebuild Governance Complete`). Corría SKIPPED con CI_MINIMAL=true, CORRE desde 2026-09-17 (CI_MINIMAL=false)                                                                                                                                                                                                                                                                              | Añadible al ruleset tras ≥1 run (decisión de gobernanza separada)                                                                                                             |
-| GHAS absent                                                                                     | OK público; falla si privado                                                                                                                                                                                                                                                                                                                                                                                                                                                | Planear si cambia visibilidad                                                                                                                                                 |
-| 0 environments / vars AWS                                                                       | Phase 2 siempre skipped (AWS_ROLE_ARN vacío)                                                                                                                                                                                                                                                                                                                                                                                                                                | Deploy bloqueado hasta provisión AWS                                                                                                                                          |
-| Org-level secrets/vars                                                                          | Sin `admin:org` → 403                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Solo repo-level auditables                                                                                                                                                    |
-| 4 workflows `disabled_manually` (snapshot 2026-10-18)                                           | `release`/`preview`/`deploy`/`security-digest` existen pero NO corren (toggle GitHub apagado). Activos: 8 (§3.4/§5.9).                                                                                                                                                                                                                                                                                                                                                      | Un push a main solo dispara gobernanza (+ review IA advisory en PRs); nada de deploy/release/preview                                                                          |
-| Divergencia `ruleset-expansion` vs API 2026-10-18                                               | La spec `openspec/specs/ruleset-expansion/spec.md` («Bypass actors preserved as NONE») contradice la API: el ruleset 21227644 tiene un actor `RepositoryRole` (`actor_id 5`) en modo `pull_request` (snapshot 2026-10-18, §5.1)                                                                                                                                                                                                                                             | Su corrección exige una **decisión de gobernanza** (¿se mantiene o se retira el bypass?) fuera del scope del change `local-commit-signature-gate`                             |
-| `ISSUE_TEMPLATE/` inexistente                                                                   | Verificado 2026-08-30: no existe directorio de plantillas de issue (solo `PULL_REQUEST_TEMPLATE.md`)                                                                                                                                                                                                                                                                                                                                                                        | Baja prioridad; el PR template sí existe                                                                                                                                      |
-| Dependabot firma commits                                                                        | ¿Dependabot firma?                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Si no, `verify-signatures` falla sus PRs                                                                                                                                      |
-| `cicd-estado-actual.md` + `cicd-plan-implementacion.md` NO existen                              | Referenciados por ~31 + ~14 docs (enlaces rotos pre-existentes, verificados 2026-08-29 con `git ls-tree -r HEAD`). Su contenido sobrevive SOLO en `docs/cicd-plantilla-completa.md` (Parte I = estado, Parte II = plan)                                                                                                                                                                                                                                                     | Documentar; reparar enlaces en change futuro                                                                                                                                  |
-| Plantilla RETENIDA (decisión 2026-08-29)                                                        | `docs/cicd-plantilla-completa.md` NO se elimina: Parte II (plan: sprints 8 sem/48 SP, AWS+Floci, rollback, DORA, catálogo enterprise, brechas) + Parte III (índice D1-D10) son ÚNICOS — no están en este doc                                                                                                                                                                                                                                                                | ~1.200+ líneas únicas preservadas como doc vivo                                                                                                                               |
-| **P3-1** Semántica de `cancelled` — **CERRADA 2026-11-20** (`ci-gaps-priority-1-2`, G2+G3)      | Los 4 agregadores (`prebuild-*-complete`, `build-complete`, `postbuild-tests-complete`, `postbuild-analysis-complete`) y el raíz `ci-complete` tratan `cancelled` y `skipped` no autorizado como **fallo**. El verde vacío que toleraba `skipped` en postbuild y en `ci-complete` ya no existe                                                                                                                                                                              |                                                                                                                                                                               |
-| **P2-1** Landmine `server-format-check` (RE-RUTEADO, no retirado)                               | `server-build` ya no lista `server-format-check` en `needs`, así que el job permanente `if: false` deja de hacer inalcanzable al build (change `ci-stage-aggregator-topology`). Pero el job sigue en `prebuild-quality-complete.needs`, así que su skip se absorbe en un veredicto verde: la clase P3-4 no se cierra                                                                                                                                                        | Ninguno detectable a nivel de job; el hueco solo se ve como un agregador que toleró un skip                                                                                   |
-| **P2-3** `CI_MINIMAL` en los agregadores — **RESUELTA 2026-11-20** (`ci-gaps-priority-1-2`, G4) | `build-complete`/`postbuild-tests-complete`/`postbuild-analysis-complete` siguen SIN cláusula `CI_MINIMAL` a propósito: si la llevaran, `CI_MINIMAL=true` dejaría a `build-complete` consumiendo 4 veredictos skipped y reportando verde. Lo que sí se corrigió es el required check: `Prebuild Governance Complete` ya NO está gated por `CI_MINIMAL` (antes, minimal mode saltaba el único camino de enforcement de gobernanza y el ruleset lo habría contado como verde) | Si ese agregador dejara de reportar, la gobernanza dejaba de aplicarse en cualquier sitio. `CI_MINIMAL` es `false` desde 2026-09-17 y ya no puede silenciar el check required |
-| FASE 3 del body gate completada (2026-10-22)                                                    | `Governance: PR Body Lint` **añadido** al ruleset 21227644 (`integration_id=15368`) vía GET → modify → PUT (nunca `PATCH`: descartaría el resto de `rules`). API re-verificada 2026-10-23: el ruleset exige **2** contextos, este y `Prebuild Governance Complete`                                                                                                                                                                                                          |                                                                                                                                                                               |
-| `merge_group` trigger = dead code — **RESUELTO 2026-11-06**                                     | Merge queue ACTIVA: regla `merge_queue` añadida al ruleset 21227644 vía GET → PUT, con los 2 required checks intactos. Los steps `if: merge_group` de `ci.yml`/`pr-metadata.yml` ya corren de verdad (los jobs de test dejaron de estar gated por `pull_request` en `tia-enterprise-gaps`)                                                                                                                                                                                  | Rollback: GET → quitar la regla `merge_queue` → PUT (§5.3); ninguna corrida de PR necesita cambios para volver atrás                                                          |
+| Deuda                                                                                           | Descripción                                                                                                                                                                                                                                                                                                                             | Impacto                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality.yml` ya no existe                                                                      | Migrado a jobs `if:false` inline en ci.yml; guías 00/06/07 (learning) lo referencian con **banner de deprecación** (2026-08-28); guías 02/08/09/10 lo usan como ejemplo didáctico del patrón reusable (sin banner)                                                                                                                      | Confusión al leer docs viejas; el baner previene asumir que existe                                                                                                            |
+| `ci-enterprise.yml` retirado                                                                    | Ya no existe en el repo ni en el registro de workflows (snapshot 2026-10-18, §3.5/§5.9); sus paths `frontend/`/`backend/` nunca existieron                                                                                                                                                                                              | Cerrada; se conserva solo como hecho histórico                                                                                                                                |
+| Overlap classic + ruleset                                                                       | Ambos activos en main                                                                                                                                                                                                                                                                                                                   | Consolidar a ruleset-only                                                                                                                                                     |
+| `CI Complete` fuera del ruleset                                                                 | No es required check; el ruleset exige 2 contextos (`Governance: PR Body Lint`, `Prebuild Governance Complete`). Corría SKIPPED con CI_MINIMAL=true, CORRE desde 2026-09-17 (CI_MINIMAL=false)                                                                                                                                          | Añadible al ruleset tras ≥1 run (decisión de gobernanza separada)                                                                                                             |
+| GHAS absent                                                                                     | OK público; falla si privado                                                                                                                                                                                                                                                                                                            | Planear si cambia visibilidad                                                                                                                                                 |
+| 0 environments / vars AWS                                                                       | Phase 2 siempre skipped (AWS_ROLE_ARN vacío)                                                                                                                                                                                                                                                                                            | Deploy bloqueado hasta provisión AWS                                                                                                                                          |
+| Org-level secrets/vars                                                                          | Sin `admin:org` → 403                                                                                                                                                                                                                                                                                                                   | Solo repo-level auditables                                                                                                                                                    |
+| 4 workflows `disabled_manually` (snapshot 2026-10-18)                                           | `release`/`preview`/`deploy`/`security-digest` existen pero NO corren (toggle GitHub apagado). Activos: 8 (§3.4/§5.9).                                                                                                                                                                                                                  | Un push a main solo dispara gobernanza (+ review IA advisory en PRs); nada de deploy/release/preview                                                                          |
+| Divergencia `ruleset-expansion` vs API 2026-10-18                                               | La spec `openspec/specs/ruleset-expansion/spec.md` («Bypass actors preserved as NONE») contradice la API: el ruleset 21227644 tiene un actor `RepositoryRole` (`actor_id 5`) en modo `pull_request` (snapshot 2026-10-18, §5.1)                                                                                                         | Su corrección exige una **decisión de gobernanza** (¿se mantiene o se retira el bypass?) fuera del scope del change `local-commit-signature-gate`                             |
+| `ISSUE_TEMPLATE/` inexistente                                                                   | Verificado 2026-08-30: no existe directorio de plantillas de issue (solo `PULL_REQUEST_TEMPLATE.md`)                                                                                                                                                                                                                                    | Baja prioridad; el PR template sí existe                                                                                                                                      |
+| Dependabot firma commits                                                                        | ¿Dependabot firma?                                                                                                                                                                                                                                                                                                                      | Si no, `verify-signatures` falla sus PRs                                                                                                                                      |
+| `cicd-estado-actual.md` + `cicd-plan-implementacion.md` NO existen                              | Referenciados por ~31 + ~14 docs (enlaces rotos pre-existentes, verificados 2026-08-29 con `git ls-tree -r HEAD`). Su contenido sobrevive SOLO en `docs/cicd-plantilla-completa.md` (Parte I = estado, Parte II = plan)                                                                                                                 | Documentar; reparar enlaces en change futuro                                                                                                                                  |
+| Plantilla RETENIDA (decisión 2026-08-29)                                                        | `docs/cicd-plantilla-completa.md` NO se elimina: Parte II (plan: sprints 8 sem/48 SP, AWS+Floci, rollback, DORA, catálogo enterprise, brechas) + Parte III (índice D1-D10) son ÚNICOS — no están en este doc                                                                                                                            | ~1.200+ líneas únicas preservadas como doc vivo                                                                                                                               |
+| **P3-1** Semántica de `cancelled` — **CERRADA 2026-11-20** (`ci-gaps-priority-1-2`, G2+G3)      | Los 4 agregadores (`prebuild-*-complete`, `build-complete`, `postbuild-tests-complete`, `postbuild-analysis-complete`) y el raíz `ci-complete` tratan `cancelled` y `skipped` no autorizado como **fallo**. El verde vacío que toleraba `skipped` en postbuild y en `ci-complete` ya no existe                                          |                                                                                                                                                                               |
+| **P2-1** Landmine `server-format-check` (RE-RUTEADO, no retirado)                               | `server-build` ya no lista `server-format-check` en `needs`, así que el job permanente `if: false` deja de hacer inalcanzable al build (change `ci-stage-aggregator-topology`). Pero el job sigue en `prebuild-quality-complete.needs`, así que su skip se absorbe en un veredicto verde: la clase P3-4 no se cierra                    | Ninguno detectable a nivel de job; el hueco solo se ve como un agregador que toleró un skip                                                                                   |
+| **P2-3** `CI_MINIMAL` en los agregadores — **RESUELTA 2026-11-20** (`ci-gaps-priority-1-2`, G4) | `build-complete` ahora autoriza el skip de `client-build`/`server-build` cuando `CI_MINIMAL=true` (change `ci-aggregator-skip-authorization` 2026-12-08): el jq inline verifica `ci_minimal` y autoriza el skip de ambos jobs. `postbuild-tests-complete` y `postbuild-analysis-complete` siguen SIN cláusula `CI_MINIMAL` a propósito. | Si ese agregador dejara de reportar, la gobernanza dejaba de aplicarse en cualquier sitio. `CI_MINIMAL` es `false` desde 2026-09-17 y ya no puede silenciar el check required |
+| FASE 3 del body gate completada (2026-10-22)                                                    | `Governance: PR Body Lint` **añadido** al ruleset 21227644 (`integration_id=15368`) vía GET → modify → PUT (nunca `PATCH`: descartaría el resto de `rules`). API re-verificada 2026-10-23: el ruleset exige **2** contextos, este y `Prebuild Governance Complete`                                                                      |                                                                                                                                                                               |
+| `merge_group` trigger = dead code — **RESUELTO 2026-11-06**                                     | Merge queue ACTIVA: regla `merge_queue` añadida al ruleset 21227644 vía GET → PUT, con los 2 required checks intactos. Los steps `if: merge_group` de `ci.yml`/`pr-metadata.yml` ya corren de verdad (los jobs de test dejaron de estar gated por `pull_request` en `tia-enterprise-gaps`)                                              | Rollback: GET → quitar la regla `merge_queue` → PUT (§5.3); ninguna corrida de PR necesita cambios para volver atrás                                                          |
 
 ## 7. Reglas de oro para nuevos changes de CI/CD (LEER ANTES DE CREAR)
 
@@ -2042,7 +2075,7 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   hay breaking changes** (el caso que necesita auditoría); en un pass limpio no existe archivo y el guard `hashFiles`
   evita que el upload falle — el veredicto verde lo deja el propio step.
 - **Cableado**: `api-breaking-changes` está en `prebuild-quality-complete.needs` y en `SERVER_JOBS` de
-  `scripts/ci/quality-aggregator-verdict.mjs` (skip autorizado solo si el área `server` no cambió; un
+  `scripts/ci/quality-aggregator-verdict.mjs` (skip autorizado si el área `server` no cambió O si el base spec tiene refs inválidos para oasdiff — change `ci-aggregator-skip-authorization` 2026-12-08; un
   `failure`/`cancelled` o un skip no autorizado tiran el agregador). Tests en `quality-aggregator-verdict.test.mjs`
   (verbatim, `npm run test:scripts`).
 - **Excepciones**: `.oasdiff.yaml` documenta `err-ignore` (regex por línea; oasdiff no soporta fechas de expiración) y
@@ -2118,7 +2151,7 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   `npm run test:scripts`). En todos los eventos valida `version.json`; con imagen publicada valida además las cuatro
   labels OCI contra el commit, `version.json` y el tag. Detalle y limitaciones en §29.7.
 
-## 29. Escaneo de imagen de contenedor (Trivy) + SBOM (changes `ci-build-workflow` / `ci-slsa-declaration` / `ci-build-sbom-validation` / `ci-build-trivy-hardening` / `ci-build-scan-evidence` / `ci-build-malware-scan` / `ci-build-security-aggregator`) <!-- markdownlint-disable-line MD013 -->
+## 29. Escaneo de imagen de contenedor (Trivy) + SBOM + paquete de traspaso (changes `ci-build-workflow` / `ci-slsa-declaration` / `ci-build-sbom-validation` / `ci-build-trivy-hardening` / `ci-build-scan-evidence` / `ci-build-malware-scan` / `ci-build-security-aggregator` / `ci-build-runner-hardening` / `ci-build-transfer-package`) <!-- markdownlint-disable-line MD013 -->
 
 ### 29.1 Escaneo de imagen (Trivy)
 
@@ -2186,11 +2219,11 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   `version`/`purl` non-empty en componentes de dependencia), `metadata.timestamp`, `metadata.tools` (array legacy o
   `{ components: [] }` de CycloneDX ≥1.5, con al menos una tool con `name` non-empty). Fail-closed: si el SBOM no
   existe, no parsea o falta un campo → exit 1. El step corre en el job `image` de `build.yml` después de
-  `Build and push`, antes de `Attest build provenance` (blocking, sin `continue-on-error`).
+  `Build and push`, antes de que el job `attest` genere la atestación (blocking, sin `continue-on-error`).
 - **Formato real verificado con Trivy 0.77 + CycloneDX 1.7**: `metadata.tools` es un objeto `{ components: [...] }` (no
   array); Trivy añade entradas tipo `application`/`container` para el sujeto del BOM (p.ej. el `package-lock.json`
   escaneado) sin `version`/`purl` → se validan solo por `name`. `supplier` no se exige (ver deviation D6 en el design
-  del change): Trivy no lo emite y la lista CISA 2026 versionada aquí (§29.8) no lo incluye; el autor/supplier se cubre
+  del change): Trivy no lo emite y la lista CISA 2026 versionada aquí (§29.10) no lo incluye; el autor/supplier se cubre
   vía attestation SLSA L2.
 - **Validación previa (legacy)**: `generate-security-digest.mjs` solo verificaba que `sbom.components` existe y contaba
   componentes/licencias. Ahora complementada por `validate-sbom.mjs`.
@@ -2287,11 +2320,19 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
 ### 29.6 Agregador de seguridad de BUILD (`Build Security Complete`)
 
 - **Qué es** (change `ci-build-security-aggregator`): job `build-security-complete` en `build.yml`, `if: always()`,
-  `needs: [image, trivy]`, veredicto ESTRICTO en `scripts/ci/stage-aggregator-verdict.mjs` (modo `build-security`,
-  testeado con `npm run test:scripts`). Falla ante `failure`, `cancelled` o `skipped` no autorizado.
-- **Skip autorizado**: `trivy` **solo** en `pull_request` (su `if` es `github.event_name != 'pull_request'`: en PRs no
-  se publica imagen que escanear). El modo recibe `EVENT_NAME` por `env`; si el evento falta, el skip NO se autoriza
-  (fail-closed). `image` nunca tiene skip autorizado: si el build falla, este agregador también se pone rojo.
+  `needs: [image, attest, trivy, transfer-package]` (`attest` añadido por `ci-build-runner-hardening`;
+  `transfer-package` por `ci-build-transfer-package`), veredicto ESTRICTO en
+  `scripts/ci/stage-aggregator-verdict.mjs` (modo `build-security`, testeado con `npm run test:scripts`). Falla ante
+  `failure`, `cancelled` o `skipped` no autorizado.
+- **Skips autorizados** (event-scoped):
+  - `trivy` **solo** en `pull_request` (su `if` es `github.event_name != 'pull_request'`: en PRs no se publica imagen
+    que escanear).
+  - `attest` en `pull_request` y `merge_group` (su `if` es `github.event_name == 'push'`: la atestación vincula el
+    commit que aterrizó en main, no el efímero de la merge queue).
+    El modo recibe `EVENT_NAME` por `env`; si el evento falta, los skips NO se autorizan (fail-closed). `image` nunca tiene
+    skip autorizado: si el build falla, este agregador también se pone rojo. `transfer-package` tampoco: corre en todos
+    los eventos (en PR emite un manifiesto parcial), así que un skip solo puede venir de un fallo de `image` o de
+    `artifact-content-validation` y debe teñir el agregador (test dedicado en `stage-aggregator-verdict.test.mjs`).
 - **Relacion con `build-complete`**: `build-complete` **SÍ** existe en `build.yml` (L735) y **contiene** `build-security-complete` en sus `needs` (L736-739: `build-substage-complete`, `build-security-complete`, `build-quality-complete`). No hay cross-workflow `needs`: ambos estan en el mismo workflow (`build.yml`). El comentario anterior ("needs no cruza workflows") era incorrecto: `build-complete` en `ci.yml` (L4145) es un agregador distinto (compile jobs: `client-build`, `server-build`). El de `build.yml` es el que agrega los substages de seguridad/calidad. Ambos se llaman `Build Complete` (nombre congelado) — ver nota de nombre duplicado en §3.2.
 - **Enforcement real**: required check **independiente** del ruleset 21227644 (task 1.4 del change), mismo mecanismo que
   `Governance: PR Body Lint` (§3.2). Mientras no se bindee, el check se reporta pero **no** bloquea.
@@ -2359,7 +2400,149 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   v1.22.0 y v1.22.1 entre octubre y diciembre de 2025, así que la premisa de "herramienta en modo mantenimiento /
   congelada" no se sostiene; lo que sí sigue vigente es la limitación del driver `tar` (sin `commandTests`).
 
-### 29.8 Fuentes (investigación 2026-12-01)
+### 29.8 Aislamiento de jobs de build, policy de runner y atestación — change `ci-build-runner-hardening`
+
+- **Policy de runner** (documentada aquí, sin enforcement automatizado en este change — requeriría runner groups de
+  org): todos los jobs de build corren en **GitHub-hosted runners** (efímeros por defecto: un runner limpio por job).
+  Self-hosted solo se admite con `--ephemeral`, y su registro se gestiona fuera del repo (org-level runner group).
+  zizmor no verifica el tipo de runner, por lo que la policy es normativa + revisión de PR, no un check.
+- **Permisos mínimos por job**: `permissions: {}` a nivel de workflow en `build.yml` y cada job declara solo lo que usa.
+  - `image` (`Build: Server Image`): `contents: read` + `packages: write` y **nada más**. Ya **no** tiene
+    `id-token: write` ni `attestations: write`: un build comprometido no puede solicitar attestations arbitrarias
+    (eje _unforgeable provenance_ de SLSA L3).
+  - `attest` (`Build: Attest Provenance`): `needs: [image]`, `if: github.event_name == 'push'`, permisos
+    `id-token: write` + `attestations: write` + `contents: read` + `packages: write` (el último por
+    `push-to-registry: true`, que escribe la atestación en GHCR). Ejecuta `actions/attest-build-provenance` y **consume
+    el digest del build**: `subject-name: ${{ needs.image.outputs.image }}` y
+    `subject-digest: ${{ needs.image.outputs.digest }}` (job outputs). El digest **nunca se re-deriva** en el job de
+    firma: es la salida de `steps.push.outputs.digest` del job `image`, así que se atesta el artefacto exacto que se
+    publicó (sin ventana TOCTOU).
+- **Desviación documentada (auditoría)**: `packages: write` se **retiene** en el job `image` — el box del change pedía
+  eliminarlo, pero Stage 3 publica en GHCR y los jobs downstream (`trivy`, `validate`, `oci-labels-version-coherence`)
+  consumen la imagen por digest. Retirarlo rompería el push. La capacidad sensible (`id-token`/`attestations`) sí está
+  confinada a `attest`.
+- **Residual aceptado**: un job `image` comprometido puede publicar una imagen maliciosa y entregar su digest al job
+  `attest`, que la atestará igualmente. Es inherente al trusted-builder pattern; no se cubre hermeticidad de red ni
+  two-party review (otros ejes de L3, fuera de este change).
+- **`persist-credentials: false` en todo checkout** de `build.yml` y `ci.yml` (verificado 2026-12-07: 14/14 y 62/62
+  checkouts). zizmor lo enforza vía el audit `artipacked`; una regresión rompe el gate descrito en el punto siguiente.
+- **Gate zizmor existente** (no se añade job nuevo): `zizmor-advisory` de `ci.yml` escanea **todo**
+  `.github/workflows/` (`zizmor --format=sarif -c .github/zizmor.yml .github/workflows/`) y bloquea ante cualquier
+  hallazgo (FASE 2, zero findings, todas las reglas). El resultado se publica como **SARIF en Code Scanning** y como
+  **artifact** del run (alcance, política y tabla regla/fichero). `build.yml` pasa el gate sin hallazgos
+  tras el aislamiento.
+- **Verificación manual tras merge** (los runs no se pueden simular localmente):
+  1. En un PR: `attest` aparece como **skipped** y `image` muestra solo `contents: read` + `packages: write` en la UI
+     de Actions.
+  2. En un push a `main`: `attest` corre después del push de la imagen y
+     `gh attestation verify oci://ghcr.io/<owner>/<repo>@<digest> --owner <owner>` devuelve `PASSED`.
+     Rollback: revertir el commit y devolver `id-token: write` + `attestations: write` al job `image`.
+
+### 29.9 Paquete de traspaso inmutable y gate de digest — change `ci-build-transfer-package`
+
+- **Problema**: Stage 3 construye/escanea/publica la imagen, pero no existía un artefacto que **transportara** esa
+  imagen y sus metadatos hasta Stage 4 (tests que necesitan la imagen corriendo) ni hasta Stage 5 (que la promueve). Sin
+  paquete, Stage 4 reconstruiría (rompe trazabilidad) y Stage 5 no tendría el digest escaneado para detectar una
+  sustitución de imagen entre stages (TOCTOU).
+- **Insumos** (artifacts intermedios, retención 1 día): `server-image-tar` (el tar `docker save` que ya exporta
+  `artifact-content-validation`; no se duplica el export porque buildx no puede pushear y exportar un tar en la misma
+  invocación), `image-sbom` (`sbom.cdx.json` del job `image`) e `image-scan-report` (`trivy-vuln.json` +
+  `trivy-image-blocking.sarif` del job `trivy`, solo push/merge queue).
+- **Job `transfer-package`** (`Build: Transfer Package`): `needs: [image, artifact-content-validation, trivy]`,
+  `if: always() && needs.artifact-content-validation.result == 'success'`. Descarga los tres insumos y los re-sube como
+  **un único artifact inmutable `transfer-package`** con `retention-days: 90` (SLA mínimo del pipeline). \[upload-artifact
+  v4+ no permite añadir ficheros a un artifact ya subido: por eso hay collector y doble upload].
+- **`digest-manifest.json`** (contrato Stage 3 → Stage 5, generado por `scripts/ci/transfer-package-manifest.mjs`,
+  testeado en `npm run test:scripts`):
+  - `indexDigest`: `steps.push.outputs.digest`. Con `provenance`/`sbom` activos buildx publica un **índice**, así que
+    este digest **no** es el de plataforma.
+  - `platformDigest`: digest del manifiesto `linux/amd64` **dentro del índice publicado** (seleccionado con
+    `scripts/ci/verify-transfer-digest.mjs`). Obligatorio en push/merge queue; `null` en PR.
+  - `tarConfigDigest`: digest `sha256` del blob de configuración del tar (`manifest.json[0].Config` de `docker save`).
+  - `commitSha`, `timestamp`, `image`, `platform`, `tools.trivy` (detectado del propio SBOM) y
+    `tools.syft` (`embedded-in-buildx`: el SBOM lo genera el syft embebido de buildx, que no expone su versión).
+  - `sbom` y `scanReport`: `{ file, sha256 }` de cada insumo (o `null` si no viaja, p.ej. scan en PR), para detectar
+    tampering del paquete.
+  - `partial: true` en PR (sin push no hay digests de registry ni scan report).
+- **Gate de determinismo (Stage 3, fail-closed)** — `Determinism gate (tar content == published image)`:
+  - Compara el **contenido** del tar con lo publicado: `config.digest` del manifiesto `linux/amd64` del registry vs
+    `tarConfigDigest`. El config digest cubre `rootfs.diff_ids` (cadena de capas) + config, es decir, la imagen
+    construida.
+  - `tarConfigDigest` se lee con `scripts/ci/tar-config-digest.mjs` (mismo script en Stage 3 y Stage 5), que normaliza
+    las variantes de `manifest.json[0].Config` (`blobs/sha256/<hex>` en Docker ≥25, `<hex>.json` y `sha256:<hex>.json`)
+    y falla si no hay un `sha256` de 64 hex.
+  - **Paridad de labels obligatoria**: las labels OCI viven en `config.Labels`, así que el job `artifact-content-validation`
+    consume las labels desde el output `labels` del job `image` (fuente única; no se duplica el bloque `Docker metadata`).
+    Añadir o quitar una label, o no pasarlas al export, cambia el config digest y hace fallar el gate con un falso
+    positivo de "el tar NO es la imagen publicada".
+  - **Desviación documentada** del enunciado de la task 1.2 ("comparar con `steps.push.outputs.digest`"): el digest del
+    push es un **índice** y el del tar no existe como digest de manifiesto (un `docker save` no contiene el manifiesto
+    OCI). Comparar índice contra plataforma fallaría siempre. Se compara plataforma-a-plataforma y contenido-a-contenido;
+    el índice sí se verifica por igualdad con `steps.push.outputs.digest` antes de usarlo, y si el JSON inspeccionado no
+    expone su `.digest` el gate **falla** (no se omite la comprobación en silencio).
+  - Si difiere → exit 1 antes de entregar el paquete. Es el fail-fast que localiza la regresión en Stage 3.
+- **Gate de Stage 5** (job `transfer-gate` de `deploy.yml`, `Transfer Package Digest Gate`): Build y Deploy disparan en
+  paralelo con el mismo SHA, así que el job hace **polling acotado** (`BUILD_POLL_MINUTES=110`, 1 intento / 20 s) del run
+  de Build de **ese commit**. El presupuesto cubre el peor caso de `build.yml` (build 15 + image 30 + ACV 20 +
+  transfer-package 25 + build-security-complete 5 + build-complete 5 = 105 min) con margen; el `timeout-minutes` del
+  job (120) queda por encima. El test `scripts/ci/workflow-polling-budget.test.mjs` recalcula ese peor caso desde
+  `build.yml` y falla si el presupuesto se queda corto. Sin run exitoso → fail-closed. Luego descarga
+  `transfer-package` y:
+  1. `scripts/ci/verify-transfer-digest.mjs --package-manifest ... --index-json ... --platform-json ...` compara
+     `platformDigest` (Stage 3) con el manifiesto `linux/amd64` que GHCR reporta **ahora** para el `indexDigest`
+     registrado. Plataforma-a-plataforma; mismatch → exit 1.
+  2. **Binding tar → digest atestado**: el mismo script compara el config digest del tar que se va a desplegar con el
+     `config.digest` del manifiesto de plataforma. Sin este chequeo el gate atestiguaba el registry pero el deploy carga
+     el tar, así que un manifiesto/tar sustituido podía pasar la atestación con otra imagen; ahora el gate falla con
+     "el tar del paquete NO es la imagen atestada".
+  3. `gh attestation verify oci://<image>@<indexDigest> --owner <owner>` vincula el digest al commit y al workflow
+     (attestation del job `attest`); defense in depth para el manifiesto JSON sin firma.
+  - `docker-build` pasa a `needs: transfer-gate`: Stage 5 solo despliega artefactos que pasaron el gate.
+- **Stage 5 consume el tar (implementado)**: para que la comparación platform-to-platform sea significativa,
+  `docker-build` y `ecr-push` de `deploy.yml` ya **no reconstruyen ni re-pullean**: descargan `transfer-package` del run
+  de Build de ese commit (`needs.transfer-gate.outputs.build-run-id`), hacen `docker load` del tar y etiquetan/pushean
+  esa imagen (a ECR en fase 2). El export `type=docker` no fija tags, así que el step cubre los dos formatos de salida
+  de `docker load` (`Loaded image:` y `Loaded image ID:`) y etiqueta por SHA.
+- **Alternativa de transporte: registry de candidatos** (documentada, NO implementada): publicar en un registry de
+  candidatos y promover con `crane copy @digest` (o `docker buildx imagetools create`). La promoción por digest preserva
+  los bytes, así que elimina la duda tar→push; el coste es mover el push fuera de la frontera actual del pipeline y
+  gestionar credenciales/cuarentena del registry de candidatos (merece su propio change).
+- **`provenance: mode=max` y build-args** (investigación 2026-12-07): **sí** incluye los valores de los build-args (y la
+  identidad de secretos/SSH mounts, no sus valores), a diferencia de `mode=min`. En este repo los build-args son
+  `GITHUB_SHA` y `SOURCE_DATE_EPOCH` (públicos, no secretos), así que no hay fuga; la regla queda documentada: **nunca**
+  pasar credenciales por `--build-arg`; usar `RUN --mount=type=secret`, que el provenance no registra.
+- **Tres decisiones resueltas**:
+  - **Multi-arch: solo `linux/amd64`**. No se construye `arm64` hasta que exista un destino ARM real; el gate y el
+    manifiesto fijan `platform: linux/amd64`.
+  - **Env vars: nunca en el artifact.** El paquete es inmutable y no contiene configuración de entorno; Stage 6
+    (deploy) inyecta secretos/config en runtime desde el secret store del environment (NIST SP 800-190 §4.1.4).
+  - **Manifiesto de entradas del build: eliminado** como artefacto propio. Es redundante: `dist/version.json` +
+    etiquetas OCI (`revision`, `created`, `source`, `version`) + provenance `mode=max` (que incluye `invocation` y el
+    Dockerfile) ya cubren los inputs. Confirmado que `mode=max` no recibe secretos en este repo (ver arriba).
+- **Stage 4 consume el tar (implementado)**: job `image-boot-smoke` (`Tests: Image Boot Smoke (transfer package)`)
+  en `ci.yml`, path-scoped a `server`/`shared` como `test-smoke`. **Activación (actual, 2026-12-08)**: dual gate — change
+  detection (repo-discovery: server/shared) como filtro de costo + polling fail-closed por Build success (330×20s,
+  budget-locked por workflow-polling-budget.test.mjs). El polling es un anti-patrón reconocido (rob-knight.com), pero es
+  defensible aquí porque Build y CI deben dispararse en paralelo sobre el mismo push/merge-queue event.
+  **Intento de Opción B (reusable workflow) revertido**: se intentó convertir build.yml en reusable workflow
+  (`workflow_call`) para eliminar el polling, pero Opcion B IMPLEMENTADA: el startup_failure fue por permisos insuficientes (attestations: write, security-events: write) y GITHUB_TOKEN como secret reservado, ambos corregidos. GitHub
+  default (main) antes de poder llamarlo desde una PR — causó `startup_failure` (0 jobs ejecutados). La solución
+  requiere que build.yml con `workflow_call` se mergee a main primero. **Fix de trigger-divergence vigente**: build.yml
+  tiene `workflow_dispatch` para paridad con ci.yml, cerrando el edge case de timeout garantizado en ejecuciones manuales.
+  Descarga `transfer-package`, hace `docker load` y arranca el contenedor contra Postgres/Floci con los mismos env que el
+  job `validate`; acepta `/health` 200 o 503 (el `curl` tolera conexión rechazada para reintentar bajo `bash -e`). Sin
+  run de Build exitoso → fail-closed. Su skip path-scoped está autorizado en `scripts/ci/stage-aggregator-verdict.mjs`
+  (modo `postbuild-tests`, con test) y reporta en `postbuild-tests-complete`. Los smoke tests in-process (`test-smoke`)
+  no tocan la imagen.
+- **Rollback**: revertir el job `transfer-package`, el `transfer-gate` de `deploy.yml` y los uploads intermedios. El gate
+  es BLOQUEANTE (fail-closed): si da falsos positivos, revisar primero el gate de determinismo de Stage 3; degradarlo a
+  advisory exige aprobación explícita y auditoría, nunca un cambio silencioso.
+- **Verificación runtime pendiente** (no simulable en local): un push a `main` debe publicar `transfer-package` con los
+  cinco ficheros, el gate de determinismo debe pasar, y `deploy.yml` debe mostrar `Transfer Package Digest Gate` en verde
+  con `gh attestation verify` PASSED. Un digest manipulado debe bloquear ambos gates. Runbook con comandos, valores
+  esperados, prueba negativa local y plantilla de evidencia: [`docs/ci-cd/transfer-package-gates-verification.md`](ci-cd/transfer-package-gates-verification.md).
+
+### 29.10 Fuentes (investigación 2026-12-01)
 
 - [NIST SP 800-204D](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204D.pdf) — DEPLOY-REQ-3
   (desplegar solo artefactos del build seguro), DEPLOY-REQ-4 (evidencia de escaneo utilizable en el despliegue),
@@ -2390,3 +2573,70 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   con `--entrypoint clamscan` / `--entrypoint freshclam`
 - [NIST SSDF (PW.6.1)](https://csrc.nist.gov/pubs/sp/800/218/final) — usar solo herramientas y artefactos de fuentes de
   confianza (según resumen de Anchore)
+
+## 30. Egress policy de los jobs de build (change `ci-build-harden-runner`)
+
+### 30.1 Estado actual: `audit`
+
+`step-security/harden-runner` (SHA `1d88384fd173af6ecb012dfd0264a306b711241a`, v2 — el mismo pin que
+`deploy.yml`) corre como **primer step** de:
+
+| Workflow     | Job                                               | Por qué                                                   |
+| ------------ | ------------------------------------------------- | --------------------------------------------------------- |
+| `build.yml`  | `image`                                           | buildx + push a GHCR, base images, npm                    |
+| `build.yml`  | `attest`                                          | firma keyless: Fulcio, Rekor, API de attestations         |
+| `deploy.yml` | `transfer-gate`                                   | `gh attestation verify` + `imagetools inspect` (GHCR)     |
+| `deploy.yml` | `ecr-push`, `deploy-staging`, `deploy-production` | ya existían (archived `2026-11-17-ci-security-hardening`) |
+
+`egress-policy: audit` solo escribe telemetría de egress en el Step Summary: **no bloquea** tráfico, así que un
+falso positivo no rompe el pipeline. Su coste es latencia de unos pocos segundos por job.
+
+### 30.2 Seed allowlist (punto de partida, no lista completa a priori)
+
+| Destino                 | Dominios                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GHCR                    | `ghcr.io`, `*.pkg.github.com`                                                                                                                                     |
+| GitHub API / transport  | `github.com`, `api.github.com`, `objects.githubusercontent.com`, `codeload.github.com`, `release-assets.githubusercontent.com`, `*.actions.githubusercontent.com` |
+| Sigstore                | `rekor.sigstore.dev`, `fulcio.sigstore.dev`, `tuf-repo-cdn.sigstore.dev`, `token.actions.githubusercontent.com`                                                   |
+| Docker Hub (base image) | `registry-1.docker.io`, `auth.docker.io`, `index.docker.io`, `production.cloudflare.docker.com`                                                                   |
+| npm                     | `registry.npmjs.org`                                                                                                                                              |
+| StepSecurity            | `*.stepsecurity.io` (confirmar si Harden-Runner se auto-permite en block mode)                                                                                    |
+
+La allowlist definitiva **no** se escribe a priori: sale del diff entre 2-4 semanas de telemetría y esta tabla.
+
+### 30.3 Graduación `audit` → `block`
+
+1. Acumular 2-4 semanas de telemetría de `image`, `attest` y `transfer-gate` (los runs de push; los PR no
+   publican ni firman).
+2. Diff dominios observados vs §30.2; añadir los que falten y justificar cada uno en el PR de graduación.
+3. Cambiar `egress-policy: audit` por `block` + `allowed-endpoints` con la lista completa.
+4. Rollback: volver a `audit` (trivial, sin cambios de código).
+
+Solo graduar si el diff queda vacío en ≥2 semanas consecutivas. En `block`, una allowlist incompleta hace fallar
+el job (fail-closed del build, no del supply chain).
+
+### 30.4 Firewall de egress nativo de GitHub — spike (2026-12-07)
+
+Resultado: **disponible, pero en Technical Preview** (no GA). Datos verificados en la documentación del programa y
+en el roadmap público:
+
+| Dimensión                | Estado                                                                                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estado                   | Technical Preview (early access); roadmap mar-2026: public preview 3-6 meses, GA 6-9 meses — a dic-2026 sigue en preview                        |
+| Plan / tier              | No exige plan de pago: runners estándar con `runs-on: ubuntu-24.04-firewall`; los larger runners se piden aparte (`Ubuntu 24.04 with Firewall`) |
+| Plataformas              | Solo Linux                                                                                                                                      |
+| Modos                    | `log` (no bloquea) y `enforce` (allowlist); policy file `.github/egress-firewall.yaml`, requiere `contents: read` en el job                     |
+| Defaults permitidos      | `github.com`, `*blob.core.windows.net`, `codeload.github.com`, `*actions.githubusercontent.com`; `no-default-urls: true` los desactiva          |
+| Enforcement              | L7 (DNS + HTTP/HTTPS) fuera de la VM: root dentro del runner no lo evade                                                                        |
+| Paridad vs Harden-Runner | No cubre eventos de proceso/ficheros, detección de C2, ni tampering del agente (comparativa del vendor StepSecurity, oct-2026)                  |
+| Gestión org/enterprise   | Fuera del alcance del preview                                                                                                                   |
+| Coste oculto             | +15-20 % de wall-time del workflow con el firewall activo (dato del programa)                                                                   |
+
+**Conclusión:** no se adopta hoy. Mantiene `audit` con Harden-Runner porque cubre los jobs que ya lo usan y da
+telemetría sin cambiar `runs-on`. Reevaluar el firewall nativo cuando pase a public preview/GA o cuando el diff de
+telemetría (§30.3) esté listo; migrar implicaría cambiar el runner label de cada job y añadir
+`.github/egress-firewall.yaml` + `contents: read`, así que no es un cambio de una línea.
+
+Fuentes: [roadmap de seguridad de GitHub Actions (mar-2026)](https://github.blog/news-insights/product-news/whats-coming-to-our-github-actions-2026-security-roadmap),
+[early access del firewall nativo](https://github.com/github-early-access/actions-native-egress-firewall),
+[comparativa de StepSecurity (oct-2026)](https://www.stepsecurity.io/blog/github-actions-native-egress-firewall-vs-harden-runner-five-differences-that-matter).

@@ -1,0 +1,79 @@
+## Purpose
+
+Capa negra sobre la imagen del Stage 3 que valida el contrato OpenAPI dinámicamente con Schemathasis, de forma
+fail-closed y reproducible, aportando evidencia (JUnit) como insumo de Stage 9.
+
+## ADDED Requirements
+
+### Requirement: Ejecución de Schemathasis contra la imagen del Stage 3
+
+El pipeline SHALL ejecutar Schemathasis contra la imagen construida en el Stage 3 (mismo digest, sin rebuild) en el Stage 4
+(POST-BUILD).
+
+#### Scenario: Imagen del Stage 3
+
+- **WHEN** el Stage 4 se ejecuta
+- **THEN** levanta la imagen del Stage 3 vía transfer-package (tar → `docker load`, no rebuild)
+- **AND** ejecuta `schemathesis run` contra ella
+
+### Requirement: Fail-closed (exit 1 y 2)
+
+El job SHALL fallar si Schemathasis retorna exit 1 (check falló o bug reportado) o exit 2 (no pudo ejecutar nada).
+
+#### Scenario: Exit 1
+
+- **WHEN** Schemathasis retorna exit 1
+- **THEN** el job falla
+
+#### Scenario: Exit 2
+
+- **WHEN** Schemathasis retorna exit 2 (config/schema inválido)
+- **THEN** el job falla (fail-closed)
+
+### Requirement: Reproducibilidad
+
+La ejecución SHALL usar `--seed` o `--generation-deterministic` para runs idénticos entre corridas.
+
+#### Scenario: Seed fijo
+
+- **WHEN** se ejecuta Schemathesis en CI
+- **THEN** se pasa `--seed` (o `--generation-deterministic`) para reproducibilidad
+
+### Requirement: Reporte JUnit y evidencia
+
+La ejecución SHALL generar reporte JUnit (`--report junit`) y subirlo como artifact con `if: always()`.
+
+#### Scenario: Artifact JUnit
+
+- **WHEN** el job finaliza (éxito o fallo)
+- **THEN** el reporte JUnit se sube como artifact
+
+### Requirement: Fail-on warnings
+
+El job SHALL listar en `fail-on` los warnings `missing_auth`, `rate_limited`, `missing_test_data`,
+`validation_mismatch` para evitar falsos verdes con 401/403/429/404.
+
+#### Scenario: Warnings listados
+
+- **WHEN** Schemathasis detecta respuestas mayoritarias 401/403/429/404
+- **THEN** el job falla (no pasa silenciosamente)
+
+### Requirement: Resumen de cobertura en el PR
+
+La Action oficial SHALL publicar el schema coverage summary como comentario de PR (requiere `pull-requests: write`).
+
+#### Scenario: Comentario en PR
+
+- **WHEN** el job corre en un PR
+- **THEN** se publica el resumen de cobertura del schema como comentario en el PR
+
+### Requirement: Convención de evidencia
+
+El job SHALL adoptar la convención `evidence-<job>-<run_id>` (naming, retención ≤400 días en GH + export externo 7 años,
+contenido mínimo JUnit, `if: always()`), definida en `ci-test-evidence`.
+
+#### Scenario: Evidencia
+
+- **WHEN** el job finaliza (éxito o fallo)
+- **THEN** se sube un artifact con naming `evidence-schemathesis-<run_id>`
+- **AND** se aplica la retención definida en ci-test-evidence

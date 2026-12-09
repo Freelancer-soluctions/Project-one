@@ -1,16 +1,46 @@
 {
   "version": 1,
   "criticalRoots": [
-    { "workspace": "server", "path": "src/modules/auth" },
-    { "workspace": "server", "path": "src/modules/permission" },
-    { "workspace": "server", "path": "src/modules/users" },
-    { "workspace": "server", "path": "src/modules/payroll" },
-    { "workspace": "server", "path": "src/modules/sales" },
-    { "workspace": "server", "path": "src/modules/inventoryMovement" },
-    { "workspace": "server", "path": "src/modules/stock" },
-    { "workspace": "server", "path": "src/modules/warehouse" },
-    { "workspace": "server", "path": "src/modules/expenses" },
-    { "workspace": "server", "path": "src/common/crypto" }
+    {
+      "workspace": "server",
+      "path": "src/modules/auth"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/permission"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/users"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/payroll"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/sales"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/inventoryMovement"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/stock"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/warehouse"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/expenses"
+    },
+    {
+      "workspace": "server",
+      "path": "src/common/crypto"
+    }
   ],
   "paths": [
     {
@@ -208,6 +238,30 @@
     {
       "workspace": "server",
       "path": "src/modules/payroll/types.ts",
+      "status": "exempt",
+      "reason": "No direct unit-test coverage exists at the 2026-10-30 baseline; writing module tests is outside this change.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "expiresAt": "2027-01-30"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/payroll/breakdown.ts",
+      "status": "exempt",
+      "reason": "No direct unit-test coverage exists at the 2026-10-30 baseline; writing module tests is outside this change.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "expiresAt": "2027-01-30"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/payroll/compute.ts",
+      "status": "exempt",
+      "reason": "No direct unit-test coverage exists at the 2026-10-30 baseline; writing module tests is outside this change.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "expiresAt": "2027-01-30"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/payroll/leave-deduction.ts",
       "status": "exempt",
       "reason": "No direct unit-test coverage exists at the 2026-10-30 baseline; writing module tests is outside this change.",
       "owner": "@Freelancer-soluctions/backend-team",
