@@ -1,6 +1,6 @@
 # sca-lockfile-compliance Specification (Delta)
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Lockfile Audit Job Scope
 

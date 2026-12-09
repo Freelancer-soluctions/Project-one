@@ -1,6 +1,6 @@
 # api-breaking-changes-gate Specification (Delta)
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Skip autorizado cuando base spec es invalido
 

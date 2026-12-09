@@ -1,6 +1,6 @@
 # quality-gate-aggregator-strict Specification (Delta)
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Agregador tolera skips de jobs con pre-condicion invalida
 

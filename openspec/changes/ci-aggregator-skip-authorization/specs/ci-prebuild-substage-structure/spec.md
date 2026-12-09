@@ -1,6 +1,6 @@
 # ci-prebuild-substage-structure Specification (Delta)
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Agregadores con checkout
 
