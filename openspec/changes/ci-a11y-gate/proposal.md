@@ -57,3 +57,4 @@ nuevos de WCAG 2.2 quedan para revisión manual en Stage 7.
 
 - Depende del build del frontend (Stage 3).
 - Depende de Playwright browsers instalados en CI.
+- Referencia `ci-stage4-wiring-conventions` (wiring/evidencia/protected paths/activation mode).

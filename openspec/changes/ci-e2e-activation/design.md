@@ -1,11 +1,12 @@
 ## Contexto
 
-Actualización del job `e2e` (desactivado por diseño) para Stage 4.
+Documentación del job `e2e` (desactivado por diseño) y su ruta de activación.
 
 ## Decisiones
 
 - El job permanece `if: false` hasta activación explícita.
-- Regresión completa se delega a Stage 7.
+- `ci-e2e-ephemeral-critical` es dueño del subset crítico (job nuevo).
+- Al activar: flip `if: false`, quitar de `DISABLED_JOBS`, aplicar cláusula TIA.
 
 ## Migración / Rollback
 

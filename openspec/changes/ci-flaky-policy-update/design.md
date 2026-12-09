@@ -11,4 +11,4 @@ Actualización de la política de flaky tests para alinearla con §23.3 (BuildPu
 
 ## Migración / Rollback
 
-- Solo specs/docs; sin cambios de código.
+- Specs/docs + actualización de `PASS_RATE_MIN` en `scripts/ci/flaky-metric.mjs`. Rollback = revertir commit.

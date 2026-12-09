@@ -1,12 +1,14 @@
 ## 1. CI
 
-- [ ] 1.1 Añadir job `image-secret-scan` (Trivy secret scanner sobre la imagen final).
-- [ ] 1.2 Añadir job `container-hardening` (Trivy --compliance docker-cis-1.6.0 o Dockle).
+- [ ] 1.1 Añadir job `image-secret-scan` (Trivy secret scanner sobre la imagen final, fail-closed).
+- [ ] 1.2 Añadir job `container-hardening` (Trivy --compliance docker-cis-1.6.0, umbral de severidad).
 
 ## 2. Wiring
 
-- [ ] 2.1 Añadir ambos jobs a `postbuild-tests-complete.needs` + path-scope.
+- [ ] 2.1 Añadir ambos jobs a `postbuild-tests-complete.needs` + path-scope en `stage-aggregator-verdict.mjs` (autorizar skip) + `npm run test:scripts`.
+- [ ] 2.2 Consumir imagen vía `transfer-package` → `docker load` (sin rebuild).
 
 ## 3. Verificación
 
-- [ ] 3.1 `openspec validate ci-stage4-image-security --strict`.
+- [ ] 3.1 Modo de activación: blocking desde día 1 documentado.
+- [ ] 3.2 `openspec validate ci-stage4-image-security --strict`.
