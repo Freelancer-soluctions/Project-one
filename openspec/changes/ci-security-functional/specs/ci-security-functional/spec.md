@@ -1,6 +1,6 @@
 ## Purpose
 
-Pruebas de autorización (A01/BFLA) + regresión por vulnerabilidad corregida (SSDF PW.8.2) en Stage 4 (POST-BUILD), con
+Pruebas de autorización (OWASP A01:2025 Broken Access Control · API5:2023 BFLA · CWE-862/863) + regresión por vulnerabilidad corregida (SSDF PW.8.2) en Stage 4 (POST-BUILD), con
 evidencia vinculada a issues.
 
 ## ADDED Requirements

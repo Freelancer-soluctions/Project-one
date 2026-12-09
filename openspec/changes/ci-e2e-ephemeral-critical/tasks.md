@@ -7,6 +7,8 @@
 - [ ] 0.3 Adoptar convención de evidencia `evidence-<job>-<run_id>` (ci-test-evidence): traces, `if: always()`.
 - [ ] 0.4 Resolver infra: elegir una sola vía (docker-compose/servicios + docker load del transfer-package); eliminar
       alternativas (Vercel/Qovery).
+- [ ] 0.4b Definir el dueño único del paso de seed determinista del entorno efímero (compartido con Schemathasis);
+      documentar en la infra elegida (0.4).
 - [ ] 0.5 Enumerar los recorridos del subset en la spec (tabla de journeys `@critical`).
 - [ ] 0.6 Añadir requisito: "corre contra el artefacto del Stage 3 (transfer-package), sin rebuild".
 

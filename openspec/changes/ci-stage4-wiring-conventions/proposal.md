@@ -48,6 +48,7 @@ para que los 7 changes las referencien en lugar de reimplementarlas.
 - No implementa los jobs (eso es cada change individual).
 - No toca las cajas SECURITY/QUALITY del Stage 4.
 - No modifica el agregador ni los scripts (solo documenta la convención de uso).
+- Los jobs nocturnos (ej. fuzz de parsers/Jazzer, si se añaden) NO entran en `needs` de `postbuild-tests-complete`.
 
 ## Riesgos
 

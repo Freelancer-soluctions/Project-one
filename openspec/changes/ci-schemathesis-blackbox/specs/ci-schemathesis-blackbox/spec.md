@@ -55,8 +55,9 @@ El job SHALL listar en `fail-on` los warnings `missing_auth`, `rate_limited`, `m
 
 #### Scenario: Warnings listados
 
-- **WHEN** Schemathasis detecta respuestas mayoritarias 401/403/429/404
+- **WHEN** Schemathasis detecta respuestas mayoritarias 401/403/429/404 (umbral `missing_test_data` = ≥10% de 404)
 - **THEN** el job falla (no pasa silenciosamente)
+- **AND** el entorno efímero DEBE tener datos de prueba sembrados ANTES del run; sin ellos `missing_test_data` hace fallar el gate
 
 ### Requirement: Resumen de cobertura en el PR
 

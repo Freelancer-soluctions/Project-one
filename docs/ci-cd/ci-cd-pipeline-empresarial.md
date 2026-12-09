@@ -3550,7 +3550,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │     target < 5 min                                                             │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY (post-build, sobre la imagen del Stage 3 — digest igual, no rebuild)  │  │
+│  │  SECURITY (post-build, sobre la imagen del Stage 3 — digest igual, no rebuild;   │  │
+│  │  salvo seguridad funcional: source-level, supertest)                            │  │
 │  │  ├─ Seguridad funcional (authz A01/BFLA) — BLOQUEANTE desde día 1             │  │
 │  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado);  │  │
 │  │  │     OWASP A01:2025 (Broken Access Control) · API5:2023 (BFLA) · CWE-862/863 │  │
