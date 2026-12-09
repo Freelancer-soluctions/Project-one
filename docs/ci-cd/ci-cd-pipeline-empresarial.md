@@ -3524,10 +3524,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │      quedan 100% manuales)                                                   │  │
 │  │  ├─ Migraciones: DB vacía (migrate deploy + prisma diff --exit-code) + suite   │  │
 │  │  │    post-migrate; upgrade con copia ENMASCARADA → Stage 6                    │  │
-│  │  ├─ Seguridad funcional: pruebas de autorización (A01/BFLA) + regresión por    │  │
-│  │  │    cada vulnerabilidad corregida (NIST SSDF PW.8.2, ejemplo 3; vincular     │  │
-│  │  │    evidencia a issues) · BOLA dinámico → Stage 7 · tenants: N/A (single     │  │
-│  │  │    tenant, guía A.10)                                                       │  │
+│  │  ├─ Seguridad funcional → ver caja SECURITY (mismo stage, un solo dueño)       │  │
+│  │  │    · Matriz de autorización (A01/BFLA), regresión por vuln corregida,       │  │
+│  │  │    · BOLA funcional (2 cuentas A/B) en PR; BOLA dinámico → Stage 7           │  │
 │  │  ├─ Contract (solo si hay consumidor separado; monorepo → MSW/Pact             │  │
 │  │  │    intra-workspace §36.3.6): verificación del proveedor en PR · can-i-deploy│  │
 │  │  │    en PR (rama main) y por entorno ANTES de Stage 6/10 · record-deployment  │  │
@@ -3546,9 +3545,27 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │     target < 5 min                                                             │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY                                                                      │  │
-│  │  ├─ IAST runtime instrumentation (Contrast Security)                           │  │
-│  │  └─ Fuzz Testing APIs/binaries (OSS-Fuzz/AFL++/GitLab Fuzz)                    │  │
+│  │  SECURITY (post-build, sobre la imagen del Stage 3 — digest igual, no rebuild)  │  │
+│  │  ├─ Seguridad funcional (authz A01/BFLA) — BLOQUEANTE desde día 1             │  │
+│  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado)  │  │
+│  │  │   · BOLA con 2 cuentas A/B (API1:2023) en PR; BOLA dinámico → Stage 7      │  │
+│  │  │   · Regresión por cada vuln corregida (NIST SSDF PW.8.2), protected path   │  │
+│  │  │   · Tenants: N/A (single tenant, guía A.10)                               │  │
+│  │  ├─ Fuzz de API: sin job propio; lo ejecuta Schemathesis (caja TESTING,       │  │
+│  │  │   único dueño); su resultado cuenta como evidencia de seguridad (PW.8.2)   │  │
+│  │  ├─ Image secret scan (Trivy secret scanner sobre la imagen final) — GAP       │  │
+│  │  │   · Stage 3 solo escanea capas propias (base omitida) — este cierra el     │  │
+│  │  │     hueco residual                                                         │  │
+│  │  ├─ Container hardening / CIS (Trivy --compliance docker-cis-1.6.0 o Dockle) │  │
+│  │  │   · GAP — complementa Hadolint; Trivy CIS cubre subconjunto (image config) │  │
+│  │  ├─ Malware scan (ClamAV sobre rootfs exportado) — ya en build.yml, blocking   │  │
+│  │  │   · blocking en main/nightly, advisory en PR (freshclam lento/ruidoso)     │  │
+│  │  ├─ (Opcional) Light DAST / ZAP baseline contra el contenedor efímero         │  │
+│  │  │   · Reutiliza el E2E efímero; bajo costo (3–5 min); DAST completo → St.7/8│  │
+│  │  └─ IAST (Contrast) — DIFERIDO, no bloqueante. Prerrequisitos:                │  │
+│  │      · PoC con NestJS + Prisma (no listados en soportados)                    │  │
+│  │      · imagen instrumentada = VARIANTE no publicada (≠ digest promovido)       │  │
+│  │      · credenciales solo en runtime; política gradual report-only → blocking   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (Grupo B — artifact)                                                  │  │
@@ -3556,7 +3573,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │   duplicación cross-file, MI, Halstead) — necesita build + coverage [PV][DD]│  │
 │  │  ├─ Coverage enforcement integration suite (c8/JaCoCo)                         │  │
 │  │  ├─ Dependency Analysis — unused/missing deps (depcheck)                       │  │
-│  │  └─ Contract validation output (OpenAPI spec compliance)                       │  │
+│  │  └─ Spectral (OpenAPI lint) — linting estático del spec, sin solape con       │  │
+│  │      Schemathesis (fuzzing dinámico)                                           │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -4269,7 +4287,7 @@ Las herramientas actuales del monorepo, su posición en el orden correcto **y su
 `ci.yml` ejecuta `npm run size` (size-limit) y `npm run lighthouse` (Lighthouse CI) sobre el build real servido por
 `vite preview`. Es SHA-pinned (`actions/checkout`, `actions/upload-artifact`), `timeout-minutes: 15`,
 `permissions: { contents: read }` y path-scoped (`client == 'true' && pull_request`), y está en
-`prebuild-quality-complete.needs`, cuyo veredicto estricto (`scripts/ci/quality-aggregator-verdict.mjs`) solo autoriza
+`prebuild-quality-complete.needs`, cuyo veredicto estricto (actualizado 2026-12-08: `lockfile-audit` re-scoped, `api-breaking-changes` skip autorizado cuando base spec inválido, 3 aggregators con checkout agregado — change `ci-aggregator-skip-authorization`) (`scripts/ci/quality-aggregator-verdict.mjs`) solo autoriza
 su `skipped` cuando `repo-discovery` confirma que `apps/client` no cambió — si el área cambió y el job no corre, el
 agregador falla. **Pero el gate NO es bloqueante hoy:** la verificación por API (2026-12-06) muestra que el ruleset
 21227644 exige solo 3 contexts (`Governance: PR Body Lint`, `Prebuild Governance Complete`,

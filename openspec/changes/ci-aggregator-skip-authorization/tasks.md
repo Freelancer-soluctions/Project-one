@@ -41,11 +41,11 @@
 
 ## Fix 7: Documentación
 
-- [ ] 7.1 Actualizar `docs/CONTEXT-CICD.md` líneas 95/105-106 (estado de lockfile-audit: re-scoped, no `if: false`)
-- [ ] 7.2 Actualizar `docs/CONTEXT-CICD.md` línea 944 (P2-3: build-complete CI_MINIMAL skip-authorization)
-- [ ] 7.3 Actualizar `docs/CONTEXT-CICD.md` líneas 2077-2079 (api-breaking-changes authorization: skip autorizado cuando base spec inválido)
-- [ ] 7.4 Actualizar `docs/CONTEXT-CICD.md` tabla de changelog con checkout fix + wiring test
-- [ ] 7.5 Actualizar `docs/ci-cd/ci-cd-pipeline-empresarial.md` línea 4272 y §23 (descripción de lockfile-audit y skip authorization)
+- [x] 7.1 Actualizar `docs/CONTEXT-CICD.md` líneas 95/105-106 (estado de lockfile-audit: re-scoped, no `if: false`)
+- [x] 7.2 Actualizar `docs/CONTEXT-CICD.md` línea 944 (P2-3: build-complete CI_MINIMAL skip-authorization)
+- [x] 7.3 Actualizar `docs/CONTEXT-CICD.md` líneas 2077-2079 (api-breaking-changes authorization: skip autorizado cuando base spec inválido)
+- [x] 7.4 Actualizar `docs/CONTEXT-CICD.md` tabla de changelog con checkout fix + wiring test
+- [x] 7.5 Actualizar `docs/ci-cd/ci-cd-pipeline-empresarial.md` línea 4272 y §23 (descripción de lockfile-audit y skip authorization)
 
 ## Fix 8: Verificación final
 
