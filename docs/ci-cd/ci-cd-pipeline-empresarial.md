@@ -3565,9 +3565,10 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │     hueco residual                                                         │  │
 │  │  ├─ Container hardening / CIS (Trivy --compliance docker-cis-1.6.0 o Dockle) │  │
 │  │  │   · GAP — complementa Hadolint; Trivy CIS cubre subconjunto (image config) │  │
-│  │  ├─ Malware scan (ClamAV sobre rootfs exportado) — ya en build.yml, blocking   │  │
-│  │  │   · blocking en push a main/merge-queue; skip autorizado en PR (no corre);  │  │
-│  │  │     nightly: pendiente (sin schedule en build.yml)                          │  │
+│  │  ├─ Malware scan (ClamAV sobre rootfs exportado) — implementado en build.yml   │  │
+│  │  │   (Stage 3) por fail-fast (artifact infectado no se promueve); contabilizado│  │
+│  │  │   en Stage 4 SECURITY. Blocking en push a main/merge-queue; skip autorizado │  │
+│  │  │   en PR (no corre); nightly: pendiente (sin schedule en build.yml)          │  │
 │  │  ├─ (Opcional) Light DAST / ZAP baseline contra el contenedor efímero         │  │
 │  │  │   · Reutiliza el E2E efímero; bajo costo (3–5 min); DAST completo → St.7/8│  │
 │  │  └─ IAST (Contrast) — DIFERIDO, no bloqueante. Prerrequisitos:                │  │
