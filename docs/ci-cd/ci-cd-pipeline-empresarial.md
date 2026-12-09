@@ -3511,7 +3511,12 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │      workflow_run or needs." (rob-knight.com, GitHub Actions OSS reference)  │ │
 │  │  │    · API OpenAPI: Schemathesis → exit 1 y 2 = fallo (fail-closed), --seed/  │  │
 │  │  │      --generation-deterministic, --report junit, fail-on warnings           │  │
-│  │  │      (missing_auth/rate_limited/missing_test_data/validation_mismatch)      │  │
+│  │  │      (missing_auth, missing_test_data, validation_mismatch, rate_limited).   │  │
+│  │  │      Probado: el baseline acepta fallos pero NO warnings (con fail-on el     │  │
+│  │  │      run sale con código 1). Se corrige la causa: sembrar datos y pasar     │  │
+│  │  │      identificadores válidos (missing_test_data = ≥10% de 404), auth, rate  │  │
+│  │  │      limit del entorno. Requiere datos de prueba sembrados en el entorno    │  │
+│  │  │      efímero ANTES del run; sin ellos missing_test_data hace fallar el gate │  │
 │  │  │    · E2E efímero: SOLO recorridos críticos (Playwright, trace on-first-     │  │
 │  │  │      retry); regresión completa → Stage 7                                    │  │
 │  │  │    · Visual regression (solo frontend): entorno fijo (mismo OS/navegador),  │  │
@@ -3547,7 +3552,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY (post-build, sobre la imagen del Stage 3 — digest igual, no rebuild)  │  │
 │  │  ├─ Seguridad funcional (authz A01/BFLA) — BLOQUEANTE desde día 1             │  │
-│  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado)  │  │
+│  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado);  │  │
+│  │  │     OWASP A01:2025 (Broken Access Control) · API5:2023 (BFLA) · CWE-862/863 │  │
 │  │  │   · BOLA con 2 cuentas A/B (API1:2023) en PR; BOLA dinámico → Stage 7      │  │
 │  │  │   · Regresión por cada vuln corregida (NIST SSDF PW.8.2), protected path   │  │
 │  │  │   · Tenants: N/A (single tenant, guía A.10)                               │  │
