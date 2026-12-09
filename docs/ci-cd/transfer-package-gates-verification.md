@@ -90,7 +90,7 @@ gh run list --workflow=ci.yml --event merge_group --limit 5 \
   --json databaseId,headSha,status,conclusion,url
 CI_ID=<databaseId del run cuyo headSha es el merge commit>
 gh run view "$CI_ID" --json jobs \
-  --jq '.jobs[] | select(.name=="Tests: Image Boot Smoke (transfer package)") | {name,conclusion}'
+  --jq '.jobs[] | select(.name=="Postbuild Tests: Image Boot Smoke (transfer package)") | {name,conclusion}'
 gh run view "$CI_ID" --log | grep -E "Build run exitoso|Loaded image|health"
 ```
 

@@ -3555,7 +3555,7 @@ jobs:
     # `tia-enterprise-gaps`: la cláusula `pull_request` original permitía integrar
     # sin tests. El path-scoping legítimo de PRs se conserva (mismos outputs).
     if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
-    name: 'Tests: Integration - Server'
+    name: 'Postbuild Tests: Integration - Server'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -3737,7 +3737,7 @@ jobs:
     # `tia-enterprise-gaps`: la cláusula `pull_request` original permitía integrar
     # sin tests. El path-scoping legítimo de PRs se conserva (mismos outputs).
     if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
-    name: 'Tests: Smoke - Server'
+    name: 'Postbuild Tests: Smoke - Server'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -3829,7 +3829,7 @@ jobs:
   # del mismo run (no cross-workflow, no gh CLI, no polling).
   # ═══════════════════════════════════════════════════════════════
   image-boot-smoke:
-    name: 'Tests: Image Boot Smoke (transfer package)'
+    name: 'Postbuild Tests: Image Boot Smoke (transfer package)'
     needs: [repo-discovery, build]
     if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
     runs-on: ubuntu-latest
@@ -3944,7 +3944,7 @@ jobs:
   # nunca un verde vacío). Mientras el `if: false` permanezca, el tier e2e NO se toca.
   e2e:
     if: false # Disabled for incremental CI — change to true to re-enable
-    name: 'Tests: E2E'
+    name: 'Postbuild Tests: E2E'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -2519,7 +2519,7 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   - **Manifiesto de entradas del build: eliminado** como artefacto propio. Es redundante: `dist/version.json` +
     etiquetas OCI (`revision`, `created`, `source`, `version`) + provenance `mode=max` (que incluye `invocation` y el
     Dockerfile) ya cubren los inputs. Confirmado que `mode=max` no recibe secretos en este repo (ver arriba).
-- **Stage 4 consume el tar (implementado)**: job `image-boot-smoke` (`Tests: Image Boot Smoke (transfer package)`)
+- **Stage 4 consume el tar (implementado)**: job `image-boot-smoke` (`Postbuild Tests: Image Boot Smoke (transfer package)`)
   en `ci.yml`, path-scoped a `server`/`shared` como `test-smoke`. **Activación (actual, 2026-12-08)**: dual gate — change
   detection (repo-discovery: server/shared) como filtro de costo + polling fail-closed por Build success (330×20s,
   budget-locked por workflow-polling-budget.test.mjs). El polling es un anti-patrón reconocido (rob-knight.com), pero es

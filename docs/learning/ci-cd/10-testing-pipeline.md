@@ -8,7 +8,8 @@
 > `ci.yml` (el job de path-filter se llamaba `changes` con outputs `frontend`/`backend`; hoy es `repo-discovery` con
 > `client`/`server`). Los **nombres de check** que se muestran en los ejemplos tampoco son los actuales: desde el
 > change `ci-job-naming-normalization` los jobs de test llevan prefijo de bloque (`Tests: Unit - Client`,
-> `Tests: Unit - Server`, `Tests: Integration - Server`, `Tests: Smoke - Server`, `Tests: E2E`). Los conceptos
+> `Tests: Unit - Server`, `Postbuild Tests: Integration - Server`, `Postbuild Tests: Smoke - Server`,
+> `Postbuild Tests: E2E`). Los conceptos
 > (pirámide de tests, path filtering, service containers, JUnit reporting) siguen siendo la lógica real.
 > **Estado real verificado: [`CONTEXT-CICD.md`](../../CONTEXT-CICD.md) §3.3 y §3.3.1.** Los extractos se conservan sin
 > editar porque son material didáctico congelado, no una especificación del `ci.yml`.
