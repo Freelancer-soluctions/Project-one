@@ -2,6 +2,8 @@
 
 - [ ] 0.1 Añadir el job a `needs` de `postbuild-tests-complete` y autorizar su path-scope (`repo-discovery.outputs.client`)
       en `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`) + tests `npm run test:scripts`.
+      **Extensión requerida:** `SCOPED_TESTING_JOBS` es un `Set` con lógica fija `server||shared`; para jobs frontend
+      (visual/a11y) convertir a `Map<job, areas[]>` (ej. `a11y-gate → ['client']`) y añadir caso de test para skip por área cliente.
 - [ ] 0.2 Especificar umbral exacto de falla (impactos axe: critical/serious ≥ 1 o total > umbral) + archivo de
       exclusiones con justificación y expiración.
 - [ ] 0.3 Activación: blocking desde el día 1 con baseline-ratchet (commitear `a11y-baseline.json` con violaciones

@@ -21,6 +21,7 @@
 ## 4. Verificación en CI (Stage 2 — Pre-Build)
 
 - [ ] 4.1 Añadir job/step en el stage Pre-Build de `ci.yml` que corre `test:integration:narrow` en paralelo con los unit tests, con `fail-fast: true` y `max-parallel` acotado.
+- [ ] 4.1b Añadir el job a `prebuild-tests-complete.needs` y verificar que un fallo tiñe `ci-complete` (sin esto el gate es cosmético).
 - [ ] 4.2 Verificar que el job corre en `ubuntu-latest` (Docker disponible) sin service container adicional.
 - [ ] 4.3 Verificar que si el subconjunto estrecho falla, aborta el pipeline antes del build.
 
