@@ -15,7 +15,7 @@ El secret scan de imagen (Trivy secret scanner sobre la imagen final) SHALL cerr
 
 ### Requirement: Container hardening / CIS
 
-El container hardening (Trivy --compliance docker-cis-1.6.0) SHALL complementar Hadolint, con umbral de severidad (Dockle fuera, decisión archivada).
+El container hardening (Trivy --compliance docker-cis-1.6.0) SHALL complementar Hadolint, con umbral de severidad HIGH+CRITICAL (Dockle fuera, decisión archivada).
 
 #### Scenario: CIS
 

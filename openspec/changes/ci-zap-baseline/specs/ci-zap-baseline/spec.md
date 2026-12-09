@@ -15,7 +15,7 @@ El job `zap-baseline` SHALL ejecutar `zaproxy/action-baseline` (passive only) co
 
 ### Requirement: Reutilización del contenedor efímero
 
-El job SHALL reutilizar el contenedor efímero (PG + Floci) del patrón `image-boot-smoke` (transfer-package → docker load).
+El job SHALL levantar su propio contenedor efímero (PG + Floci) siguiendo el patrón `image-boot-smoke` (transfer-package → docker load), sin rebuild.
 
 #### Scenario: Reutilización
 

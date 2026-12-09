@@ -49,7 +49,7 @@ corregida; SAST/SCA cubren código estático, no el comportamiento de autorizaci
 
 - No añade DAST/BOLA dinámico (va en Stage 7).
 - No añade SAST/SCA (ya en Stage 4 SECURITY, caja no tocada).
-- No toca las cajas SECURITY/QUALITY del Stage 4.
+- No toca SAST/SCA ni otros controles de la caja SECURITY (solo seguridad funcional, un solo dueño de la caja).
 
 ## Riesgos
 

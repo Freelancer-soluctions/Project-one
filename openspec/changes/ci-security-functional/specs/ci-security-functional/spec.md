@@ -9,20 +9,34 @@ evidencia vinculada a issues.
 
 El pipeline SHALL ejecutar pruebas de autorización (broken access control, BFLA) contra la API real en Stage 4 (backend).
 
-#### Scenario: Autenticación (401)
+#### Scenario: Autorización básica
 
-- **WHEN** se accede a un endpoint protegido sin token válido
-- **THEN** se retorna 401 (no autenticado)
+- **WHEN** se accede a un endpoint protegido
+- **THEN** se valida autenticación (401) y autorización (403)
 
-#### Scenario: Autorización (403)
+### Requirement: Matriz de autorización rol × endpoint × código (permitido Y denegado)
 
-- **WHEN** se accede a un endpoint protegido con sesión válida pero sin permiso
-- **THEN** se retorna 403 (no autorizado)
+El suite SHALL incluir una matriz explícita con al menos un endpoint por rol (C01/C02/C03), con casos positivos
+(permitido → 200) y negativos (denegado → 403 con sesión válida), además de 401 sin credencial.
 
-#### Scenario: IDOR funcional (Stage 4)
+#### Scenario: Permitido
 
-- **WHEN** un usuario autenticado intenta acceder a un recurso de otro usuario (IDs de fixtures)
-- **THEN** se retorna 403/404 (no acceso)
+- **WHEN** un rol autorizado accede a su endpoint
+- **THEN** recibe 200 (no 403)
+
+#### Scenario: Denegado
+
+- **WHEN** un rol no autorizado accede con sesión válida
+- **THEN** recibe 403 (no 200)
+
+### Requirement: Modo de activación blocking desde día 1
+
+El gate SHALL ser blocking desde el día 1 (sin advisory ciego ni ratchet sin criterio de graduación).
+
+#### Scenario: Blocking desde día 1
+
+- **WHEN** el gate se activa
+- **THEN** falla el job ante cualquier violación (blocking)
 
 #### Scenario: Demarcación con Schemathasis
 
