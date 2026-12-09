@@ -88,6 +88,12 @@ RUN npx tsc -p apps/server/tsconfig.build.json \
 
 # --- runtime: imagen mínima, no root, init de señales, healthcheck ---
 FROM base AS runtime
+# openssl CLI: necesario en runtime para que Prisma detecte la versión de
+# OpenSSL (linux-musl-openssl-3.0.x) y cargue el query engine correcto.
+# Sin él, Prisma defaultea a "linux-musl" (OpenSSL 1.1.x) y no encuentra
+# el engine generado para linux-musl-openssl-3.0.x.
+# hadolint ignore=DL3018
+RUN apk add --no-cache openssl
 # dumb-init: PID 1 que reenvía señales (SIGTERM → graceful shutdown en bin/index.ts).
 # libstdc++: el binding C++ de bcrypt compilado contra musl la requiere en runtime.
 # Usuario no root UID/GID 1001 (task 1.5): menor superficie ante un RCE.
