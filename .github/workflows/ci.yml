@@ -4031,7 +4031,7 @@ jobs:
           pattern: coverage-client-shard-*
           merge-multiple: true
           path: apps/client/
-      - uses: SonarSource/sonarqube-scan-action@689fb39b34b9aa95ebc5f8f119343ddd51542402 # v4
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           projectBaseDir: apps/client
         env:
@@ -4079,7 +4079,7 @@ jobs:
           pattern: coverage-server-shard-*
           merge-multiple: true
           path: apps/server/
-      - uses: SonarSource/sonarqube-scan-action@689fb39b34b9aa95ebc5f8f119343ddd51542402 # v4
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           projectBaseDir: apps/server
           projectKey: project-one-server
