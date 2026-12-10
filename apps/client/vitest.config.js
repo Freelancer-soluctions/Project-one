@@ -38,7 +38,10 @@ export default mergeConfig(
       allowOnly: process?.env?.CI !== 'true',
       reporters: ['default', 'hanging-process'],
       coverage: {
-        reporter: ['text', 'json-summary'],
+        // `lcov` lo consume Sonar (change `ci-stage4-sonar-quality-gate`):
+        // `coverage/lcov.info` se combina con la cobertura de integración del
+        // server antes del scan.
+        reporter: ['text', 'json-summary', 'lcov'],
         exclude: ['node_modules/', 'tests/', '**/*.config.js'],
         thresholds: {
           // PISO GLOBAL — describe el conjunto del workspace. EXCEPCIÓN DOCUMENTADA

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "generatedBy": "npm run a11y:baseline:update",
+  "thresholds": {
+    "blockingImpacts": ["critical", "serious"],
+    "maxNewModerate": 5
+  },
+  "violations": [
+    {
+      "fingerprint": "/signIn::color-contrast::.text-center:nth-child(1) > .text-gray-500.dark\\:text-gray-400",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "url": "/signIn"
+    },
+    {
+      "fingerprint": "/signIn::color-contrast::.text-center.text-gray-500.dark\\:text-gray-400 > p",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "url": "/signIn"
+    },
+    {
+      "fingerprint": "/signUp::color-contrast::.text-center:nth-child(1) > p",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "url": "/signUp"
+    },
+    {
+      "fingerprint": "/signUp::color-contrast::.text-center.text-gray-500.dark\\:text-gray-400 > p",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "url": "/signUp"
+    }
+  ]
+}

@@ -15,7 +15,7 @@ test.describe('Users CRUD', () => {
     await expect(page).toHaveURL(/.*home/);
   });
 
-  test('WHEN admin navigates to users section THEN users list loads', async ({
+  test('WHEN admin navigates to users section THEN users list loads @critical', async ({
     page,
   }) => {
     await dashboardPage.navigateToUsers();

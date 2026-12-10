@@ -45,7 +45,9 @@ export default mergeConfig(
       reporters: ['default', 'hanging-process'],
       outputFile: { blob: './vitest-reports/blob.json' },
       coverage: {
-        reporter: ['text', 'json-summary'],
+        // `lcov` lo consume Sonar (change `db-contract-testing-update`): el
+        // unitario y el de integración comparten formato, distinto directorio.
+        reporter: ['text', 'json-summary', 'lcov'],
         reportsDirectory: './tests/coverage',
         thresholds: {
           // PISO GLOBAL — describe el conjunto del workspace medido hoy: los 25

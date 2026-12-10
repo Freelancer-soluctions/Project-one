@@ -28,6 +28,10 @@
     "test:watch": "vitest --watch",
     "test:unit": "vitest run \".unit.test\"",
     "test:integration": "vitest run \".integration.test\"",
+    "test:integration:narrow": "vitest run --config vitest.narrow.config.ts",
+    "test:security-functional": "vitest run \"tests/integration/security-functional/\"",
+    "test:coverage:integration": "vitest run --coverage --config vitest.integration-coverage.config.ts",
+    "test:pact:provider": "node tests/contract/verify-pact.mjs",
     "test:integration:changed": "node ../../scripts/ci/tia-select.mjs apps/server -- vitest run \".integration.test\" --changed origin/main",
     "test:changed": "vitest run \".unit.test\" --changed origin/main",
     "test:coverage": "vitest run --coverage",
@@ -78,8 +82,10 @@
     "zxcvbn": "^4.4.2"
   },
   "devDependencies": {
+    "@pact-foundation/pact": "17.1.4",
     "@prisma/language-server": "31.0.7766",
     "@stoplight/spectral-cli": "6.17.1",
+    "@testcontainers/postgresql": "12.2.2",
     "@types/bcrypt": "6.0.0",
     "@types/cookie-parser": "1.4.10",
     "@types/express": "^4.17.21",

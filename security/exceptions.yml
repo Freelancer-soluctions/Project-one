@@ -30,9 +30,23 @@
 # falso positivo estructural documentado (y aun así se renueva cada 90 días).
 # Procedimiento: docs/runbooks/security/exception-expiry.md.
 #
-# FASE 1: sin riesgos aceptados. Alta de una excepción = PR que añade la
-# entrada + la supresión + revisión de `/security/` (CODEOWNERS).
-exceptions: []
+# Alta de una excepción = PR que añade la entrada + la supresión + revisión de
+# `/security/` (CODEOWNERS). La primera excepción real es EXC-2026-001 (ZAP 10049).
+exceptions:
+  - id: EXC-2026-001
+    tool: zap
+    finding: '10049'
+    scope: .zap/rules.tsv
+    reason: >-
+      Regla informativa de cacheabilidad de ZAP: marca tanto contenido
+      cacheable como no-store. El 404 explícito responde con
+      `Cache-Control: no-store` a propósito (evita cachear errores); el resto
+      de respuestas API no se cachean aguas arriba. No hay impacto de
+      seguridad accionable.
+    owner: devops-team
+    created: '2026-12-09'
+    expires: '2027-02-07'
+    ticket: https://github.com/Freelancer-soluctions/Project-one/issues/0
 
 # Ejemplo de entrada (mantener comentado hasta que exista un caso real):
 # exceptions:

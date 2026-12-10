@@ -1459,7 +1459,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage-merged-server
-          path: apps/server/coverage/
+          # `reportsDirectory` del server es `tests/coverage/` (no `coverage/`):
+          # el consumidor Sonar necesita el lcov real de esta ruta.
+          path: apps/server/tests/coverage/
           retention-days: 14
           if-no-files-found: warn
       # D18: el guard de thresholds solo evalúa cobertura de suite completa; en
@@ -1533,6 +1535,35 @@ jobs:
           path: '**/reports/vitest-results.json'
           retention-days: 14
           if-no-files-found: warn
+
+  # Integración estrecha (change `ci-stage2-narrow-integration`, design D1):
+  # un único punto de integración (DAO contra PostgreSQL real vía
+  # Testcontainers) sobre `src/`, sin compilar ni usar la imagen del Stage 3.
+  # Corre en Stage 2, en paralelo con los unit tests. Sin service container:
+  # usa el Docker de `ubuntu-latest`. N=1, así que no hay matriz que configurar;
+  # el pipeline ya es fail-fast porque `server-build`/`client-build` exigen
+  # `prebuild-tests-complete` (un rojo aquí aborta antes del build).
+  # Blocking: sin `continue-on-error`, propaga a `prebuild-tests-complete`.
+  test-integration-narrow:
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    name: 'Prebuild Tests: Narrow Integration'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          prisma: 'true'
+      - name: Run narrow integration tests (Testcontainers)
+        run: npm run test:integration:narrow --workspace=apps/server
+        env:
+          CI: true
 
   # Baseline ratchet and canonical-doc validation are independent of test
   # selection. Every PR rejects unaudited floor decreases and documentation
@@ -3692,10 +3723,13 @@ jobs:
             if [ "${RAN:-0}" -eq 0 ]; then
               echo "::warning::TIA matched 0 integration tests for this diff (numTotalTests=${RAN:-0}); running the FULL integration suite instead of reporting a vacuous green."
               echo "scope=full" > apps/server/reports/tia-scope.txt
-              npm run test:integration --workspace=apps/server -- --reporter=default --reporter=junit --reporter=json --outputFile.junit=reports/junit.xml --outputFile.json=reports/vitest-results.json
+              # Cobertura de integración (change `db-contract-testing-update`):
+              # solo en scope=full; la corrida parcial no recolecta.
+              npm run test:coverage:integration --workspace=apps/server -- --reporter=default --reporter=junit --reporter=json --outputFile.junit=reports/junit.xml --outputFile.json=reports/vitest-results.json
             fi
           else
-            npm run test:integration --workspace=apps/server -- --reporter=default --reporter=junit --outputFile=reports/junit.xml
+            # scope=full: recolecta cobertura de integración (lcov) además del JUnit.
+            npm run test:coverage:integration --workspace=apps/server -- --reporter=default --reporter=junit --outputFile=reports/junit.xml
           fi
         env:
           DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
@@ -3724,6 +3758,19 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+      # Contrato de artefacto (change `db-contract-testing-update`, task 2.6):
+      # `coverage-integration-server` = lcov en `apps/server/tests/coverage-integration/`.
+      # Consumidor: `ci-stage4-sonar-quality-gate`. Solo existe en scope=full;
+      # en la corrida parcial el warn es esperado (no es un fallo).
+      - name: Upload integration coverage (lcov)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-integration-server
+          path: apps/server/tests/coverage-integration/
+          retention-days: 30
+          if-no-files-found: warn
+
       - name: Report Integration Tests
         if: success() || failure()
         uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3
@@ -3731,6 +3778,21 @@ jobs:
           name: Server Integration Tests
           path: apps/server/reports/junit.xml
           reporter: java-junit
+
+      # Evidencia de Stage 4 (change `ci-test-evidence`): JUnit + scope TIA con
+      # `if: always()` para que el fallo también deje rastro. Convención:
+      # `docs/quality/test-evidence-convention.md` (`evidence-<job>-<run_id>`,
+      # retención ≤400 días en GH; los 7 años se exportan a almacén inmutable).
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-test-integration-${{ github.run_id }}
+          path: |
+            apps/server/reports/junit.xml
+            apps/server/reports/tia-scope.txt
+          retention-days: 30
+          if-no-files-found: warn
 
   test-smoke:
     # Merge queue y workflow_dispatch también ejecutan — task 4.2 del change
@@ -3789,6 +3851,16 @@ jobs:
           name: Server Smoke Tests
           path: apps/server/reports/junit.xml
           reporter: java-junit
+
+      # Evidencia de Stage 4 (change `ci-test-evidence`) — JUnit incluso en fallo.
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-test-smoke-${{ github.run_id }}
+          path: apps/server/reports/junit.xml
+          retention-days: 30
+          if-no-files-found: warn
 
   # ═══════════════════════════════════════════════════════════════
   # Build (Docker + transfer-package) — reusable workflow (Opción B).
@@ -3932,9 +4004,1012 @@ jobs:
         if: failure()
         run: docker logs image-boot-smoke || true
 
+      # Evidencia de Stage 4 (change `ci-test-evidence`): el boot smoke no produce
+      # JUnit; su contenido mínimo son los logs del contenedor, recolectados antes
+      # del Cleanup y subidos con `if: always()`.
+      - name: Collect evidence (container logs)
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          docker logs image-boot-smoke > "$RUNNER_TEMP/evidence/image-boot-smoke.log" 2>&1 || true
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-image-boot-smoke-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence/image-boot-smoke.log
+          retention-days: 30
+          if-no-files-found: warn
+
       - name: Cleanup
         if: always()
         run: docker rm -f image-boot-smoke || true
+
+  # Secret scan de la imagen final (change `ci-stage4-image-security`, §23.3
+  # SECURITY GAP): Stage 3 solo escanea capas propias y Trivy omite la base;
+  # este job escanea la imagen COMPLETA del artefacto promovido. Fail-closed:
+  # cualquier secreto detectado sale con exit 1 (sin `continue-on-error`).
+  # Consume `transfer-package` → `docker load` (sin rebuild), igual que
+  # `image-boot-smoke`; no necesita BD de vulnerabilidades para `secret`.
+  image-secret-scan:
+    name: 'Postbuild Security: Image Secret Scan'
+    needs: [repo-discovery, build]
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
+
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+
+      - name: Setup Trivy CLI (pinned)
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with:
+          version: v0.70.0
+
+      - name: Scan image secrets (fail-closed)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/evidence"
+          trivy image \
+            --scanners secret \
+            --format sarif \
+            --output "$RUNNER_TEMP/evidence/image-secret-scan.sarif" \
+            --exit-code 1 \
+            --no-progress \
+            "project-one-server:${GITHUB_SHA}"
+
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-image-secret-scan-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence/image-secret-scan.sarif
+          retention-days: 30
+          if-no-files-found: warn
+
+  # Container hardening / CIS (change `ci-stage4-image-security`): Trivy
+  # `--compliance docker-cis-1.6.0` sobre la imagen final, con umbral
+  # HIGH+CRITICAL. Dockle queda fuera (solape con Trivy + Hadolint).
+  # Blocking desde día 1: `--exit-code 1` + `--severity HIGH,CRITICAL`; sin
+  # `continue-on-error`. La BD de Trivy se descarga con retry (fail-closed)
+  # porque es el punto frágil conocido del gate.
+  container-hardening:
+    name: 'Postbuild Security: Container Hardening (CIS)'
+    needs: [repo-discovery, build]
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      TRIVY_CACHE_DIR: ${{ github.workspace }}/.cache/trivy
+    steps:
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
+
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+
+      - name: Setup Trivy CLI (pinned)
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with:
+          version: v0.70.0
+
+      - name: Download Trivy DB with retry (fail-closed)
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Intento ${attempt}/3: trivy image --download-db-only"
+            if trivy image --download-db-only --no-progress; then
+              echo "BD de Trivy disponible."
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::No se pudo descargar la BD de Trivy tras 3 intentos (fail-closed)."
+          exit 1
+
+      - name: CIS Docker 1.6.0 (HIGH+CRITICAL, blocking)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/evidence"
+          trivy image \
+            --compliance docker-cis-1.6.0 \
+            --severity HIGH,CRITICAL \
+            --format json \
+            --output "$RUNNER_TEMP/evidence/container-hardening-cis.json" \
+            --exit-code 1 \
+            --skip-db-update \
+            --no-progress \
+            "project-one-server:${GITHUB_SHA}"
+
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-container-hardening-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence/container-hardening-cis.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ZAP baseline / light DAST (change `ci-zap-baseline`, §23.3 Stage 4): scan
+  # pasivo (spider 1 min + passive scan) contra el contenedor efímero levantado
+  # desde el MISMO artefacto promovido (`transfer-package` → docker load, sin
+  # rebuild), replicando el patrón de `image-boot-smoke`. Blocking desde el día
+  # 1: `fail_action: true` + `.zap/rules.tsv` con todas las reglas en FAIL; las
+  # supresiones solo se admiten vía `security/exceptions.yml` (≤90 días).
+  # No escribe issues: la evidencia queda como artifact del run.
+  zap-baseline:
+    name: 'Postbuild Security: ZAP Baseline (DAST)'
+    needs: [repo-discovery, build]
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      floci:
+        image: floci/floci:1.5.31
+        ports:
+          - 4566:4566
+        env:
+          FLOCI_STORAGE_MODE: memory
+          FLOCI_HOSTNAME: floci
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_floci/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+      postgres:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_one_test
+        options: >-
+          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
+
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+
+      - name: Start server container from transferred image
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          docker run -d \
+            --name zap-baseline-server \
+            --network host \
+            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e AWS_ENDPOINT_URL=http://localhost:4566 \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            -e AWS_REGION=us-east-1 \
+            -e PORT=3000 \
+            -e NODE_ENV=development \
+            -e FRONTEND_URL=http://localhost:5173 \
+            -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e ALGORITHM=aes-256-gcm \
+            "project-one-server:${GITHUB_SHA}"
+
+      # 200 = sano; 503 = vivo con DB degradada (misma política que
+      # `image-boot-smoke`: el objetivo es escanear el HTTP del artefacto).
+      - name: Wait for server health
+        run: |
+          for i in {1..30}; do
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health || true)
+            if [[ "$http_code" == "200" || "$http_code" == "503" ]]; then
+              echo "✅ Server health check passed (HTTP $http_code)"
+              exit 0
+            fi
+            echo "⏳ Waiting for server... ($i/30) [HTTP $http_code]"
+            sleep 2
+          done
+          echo "❌ Server health check failed after 60s"
+          exit 1
+
+      # Passive only: sin `-a` (alpha rules) ni active scan. `-T 3` acota el
+      # arranque + passive scan; el presupuesto del change es < 5 min.
+      - name: ZAP baseline scan (blocking)
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: 'http://localhost:3000'
+          rules_file_name: '.zap/rules.tsv'
+          docker_name: 'ghcr.io/zaproxy/zaproxy:2.17.1'
+          cmd_options: '-m 1 -T 3'
+          fail_action: true
+          allow_issue_writing: false
+          artifact_name: zap-baseline-report
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs zap-baseline-server || true
+
+      # Evidencia de Stage 4 (change `ci-test-evidence`): HTML/Markdown/JSON
+      # del scan, recolectados con `if: always()` para que un rojo también
+      # deje el informe triable.
+      - name: Collect evidence
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          for f in report_html.html report_md.md report_json.json; do
+            if [ -f "$f" ]; then cp "$f" "$RUNNER_TEMP/evidence/zap-baseline-$f"; fi
+          done
+
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-zap-baseline-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f zap-baseline-server || true
+
+  # Pact consumer contracts (change `ci-contract-pact`, §23.3 Stage 4): genera
+  # los pacts del cliente (consumer side) y los sube como artifact. Los pacts
+  # también están versionados en `contracts/pacts/` (fuente de verdad que usa
+  # la verificación del proveedor), así que este job valida su generación y
+  # deja evidencia del contrato consumidor. Sin Pact Broker (D1).
+  contract-pact-consumer:
+    name: 'Postbuild Tests: Pact Consumer Contracts'
+    needs: repo-discovery
+    if: needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: ./.github/actions/setup-monorepo
+      - name: Generate consumer pacts
+        run: npm run test:pact --workspace=apps/client -- --reporter=default --reporter=junit --outputFile.junit=reports/junit-contract-pact-consumer.xml
+        shell: bash
+      - name: Upload consumer pacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pact-contracts-${{ github.run_id }}
+          path: contracts/pacts/
+          retention-days: 30
+          if-no-files-found: warn
+      # Evidencia Stage 4 (change `ci-test-evidence`): el job consumer también es
+      # un job de test; JUnit con `if: always()` para el auditor.
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-contract-pact-consumer-${{ github.run_id }}
+          path: apps/client/reports/junit-contract-pact-consumer.xml
+          retention-days: 30
+          if-no-files-found: warn
+
+  # Pact provider verification (change `ci-contract-pact`, §23.3 Stage 4):
+  # descarga `transfer-package`, `docker load` (sin rebuild), migra+siembra la
+  # BD, arranca la imagen y verifica los pacts versionados contra ella.
+  # Blocking desde el día 1; contract tests son protected path (no cuarentena).
+  # Sin can-i-deploy/record-deployment: change dedicado `ci-contract-pact-broker`.
+  contract-pact:
+    name: 'Postbuild Tests: Pact Provider Verification'
+    needs: [repo-discovery, build]
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      floci:
+        image: floci/floci:1.5.31
+        ports:
+          - 4566:4566
+        env:
+          FLOCI_STORAGE_MODE: memory
+          FLOCI_HOSTNAME: floci
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_floci/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+      postgres:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_one_test
+        options: >-
+          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          prisma: 'true'
+      - name: Prisma Migrate Deploy
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+        shell: bash
+        working-directory: apps/server
+      - name: Seed database
+        run: npx prisma db seed
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          NODE_ENV: test
+          SECRETKEY: ci-contract-pact-secret
+          REFRESHSECRETKEY: ci-contract-pact-refresh-secret
+          AES_GCM_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+          ALGORITHM: aes-256-gcm
+        shell: bash
+        working-directory: apps/server
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+      - name: Start server container from transferred image
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          docker run -d \
+            --name contract-pact-provider \
+            --network host \
+            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e AWS_ENDPOINT_URL=http://localhost:4566 \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            -e AWS_REGION=us-east-1 \
+            -e PORT=3000 \
+            -e NODE_ENV=development \
+            -e FRONTEND_URL=http://localhost:5173 \
+            -e SECRETKEY=ci-contract-pact-secret \
+            -e REFRESHSECRETKEY=ci-contract-pact-refresh-secret \
+            -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e ALGORITHM=aes-256-gcm \
+            "project-one-server:${GITHUB_SHA}"
+      - name: Wait for server health
+        run: |
+          for i in {1..30}; do
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health || true)
+            if [[ "$http_code" == "200" || "$http_code" == "503" ]]; then
+              echo "✅ Server health check passed (HTTP $http_code)"
+              exit 0
+            fi
+            echo "⏳ Waiting for server... ($i/30) [HTTP $http_code]"
+            sleep 2
+          done
+          echo "❌ Server health check failed after 60s"
+          exit 1
+      - name: Verify provider against pacts
+        run: npm run test:pact:provider --workspace=apps/server
+        env:
+          PACT_PROVIDER_URL: http://localhost:3000
+          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          NODE_ENV: test
+          SECRETKEY: ci-contract-pact-secret
+          AES_GCM_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+          ALGORITHM: aes-256-gcm
+        shell: bash
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs contract-pact-provider || true
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-contract-pact-${{ github.run_id }}
+          path: apps/server/reports/junit-contract-pact.xml
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Cleanup
+        if: always()
+        run: docker rm -f contract-pact-provider || true
+
+  # Security functional (change `ci-security-functional`, §23.3 Stage 4): matriz
+  # de autorización rol × endpoint × código (OWASP A01 / API5 BFLA) y regresiones
+  # SSDF PW.8.2 contra la API real con PostgreSQL real. Source-level: NO consume
+  # `transfer-package` ni `client-dist` (precedente `test-integration`), declarado
+  # en el proposal. Blocking desde el día 1: cualquier 401/403/200 inesperado
+  # falla el job; no hay cuarentena (protected path de seguridad).
+  # Demarcación: Schemathesis cubre contrato/shape (401/403 posibles); este job
+  # cubre lógica de permisos (403 con sesión válida sin permiso) y BOLA dinámico
+  # queda para Stage 7 (DAST).
+  security-functional:
+    name: 'Postbuild Security: Security Functional (A01/BFLA)'
+    needs: repo-discovery
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_one_test
+        options: >-
+          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          prisma: 'true'
+      - name: Prisma Migrate Deploy
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+        shell: bash
+        working-directory: apps/server
+      # El globalSetup de Vitest siembra la BD (idempotente) antes del suite.
+      - name: Run security functional suite
+        run: npm run test:security-functional --workspace=apps/server -- --reporter=default --reporter=junit --outputFile.junit=reports/junit-security-functional.xml
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          NODE_ENV: test
+          SECRETKEY: ci-security-functional-secret
+          REFRESHSECRETKEY: ci-security-functional-refresh-secret
+          AES_GCM_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+          ALGORITHM: aes-256-gcm
+        shell: bash
+      # Evidencia de Stage 4 (change `ci-test-evidence`): `evidence-<job>-<run_id>`,
+      # JUnit con `if: always()` para que un rojo también deje evidencia triable.
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-security-functional-${{ github.run_id }}
+          path: apps/server/reports/junit-security-functional.xml
+          retention-days: 30
+          if-no-files-found: warn
+
+  # Schemathesis (change `ci-schemathesis-blackbox`, §23.3 Stage 4): capa negra
+  # OpenAPI contra la MISMA imagen del Stage 3 (`transfer-package`, docker load,
+  # sin rebuild). DB migrada + seed determinista y login real para auth/CSRF.
+  # Fail-closed: cualquier exit ≠ 0 del action (1 = check/bug, 2 = no ejecutó
+  # nada) falla el job; `schemathesis.toml` fija el seed y hace `fail-on` de
+  # missing_auth/rate_limited/missing_test_data/validation_mismatch.
+  schemathesis-blackbox:
+    name: 'Postbuild Tests: Schemathesis (OpenAPI black-box)'
+    needs: [repo-discovery, build]
+    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: write
+    services:
+      floci:
+        image: floci/floci:1.5.31
+        ports:
+          - 4566:4566
+        env:
+          FLOCI_STORAGE_MODE: memory
+          FLOCI_HOSTNAME: floci
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_floci/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+      postgres:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_one_test
+        options: >-
+          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+
+      # Dueño ÚNICO del seed efímero (`scripts/ci/seed-ephemeral-db.mjs`):
+      # migraciones + seed + permisos del admin. Compartido con `e2e-critical`
+      # (task 0.4b). Sin datos, 404/403 de entorno disparan los warnings.
+      - name: Migrate and seed deterministic test data
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          NODE_ENV: test
+        run: node ../../scripts/ci/seed-ephemeral-db.mjs
+        shell: bash
+        working-directory: apps/server
+
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
+
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+
+      - name: Start target container from transferred image
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          docker run -d \
+            --name schemathesis-target \
+            --network host \
+            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e AWS_ENDPOINT_URL=http://localhost:4566 \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            -e AWS_REGION=us-east-1 \
+            -e PORT=3000 \
+            -e NODE_ENV=development \
+            -e FRONTEND_URL=http://localhost:5173 \
+            -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e ALGORITHM=aes-256-gcm \
+            -e SECRETKEY=schemathesis-ci-access-secret \
+            -e REFRESHSECRETKEY=schemathesis-ci-refresh-secret \
+            "project-one-server:${GITHUB_SHA}"
+
+      - name: Wait for server health (200 - DB migrada)
+        run: |
+          for i in {1..45}; do
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health || true)
+            if [[ "$http_code" == "200" ]]; then
+              echo "✅ Server ready (HTTP 200)"
+              exit 0
+            fi
+            echo "⏳ Waiting for server... ($i/45) [HTTP $http_code]"
+            sleep 2
+          done
+          echo "❌ Server health check failed after 90s"
+          docker logs schemathesis-target || true
+          exit 1
+
+      # Token y CSRF reales del entorno efímero. El contrato no expone /auth,
+      # así que Schemathesis no puede descubrirlos: se inyectan por headers
+      # desde `schemathesis.toml` (`${SCHEMATHESIS_TOKEN}`/`${SCHEMATHESIS_CSRF}`).
+      - name: Authenticate against the ephemeral target
+        run: |
+          set -euo pipefail
+          HEADERS="$RUNNER_TEMP/login-headers.txt"
+          BODY="$RUNNER_TEMP/login.json"
+          JAR="$RUNNER_TEMP/cookies.txt"
+          curl -sS -D "$HEADERS" -c "$JAR" -o "$BODY" \
+            -H 'Content-Type: application/json' \
+            -X POST http://localhost:3000/api/v1/auth/signin \
+            -d '{"email":"admin@gmail.com","password":"123456"}'
+
+          TOKEN=$(jq -r '.data.accessToken // empty' "$BODY")
+          CSRF=$(awk '$6 == "csrfToken" { print $7 }' "$JAR" | tail -1)
+          if [ -z "$TOKEN" ] || [ -z "$CSRF" ]; then
+            echo "::error::login sin accessToken o cookie csrfToken; el run sería un falso verde por missing_auth"
+            cat "$BODY"
+            exit 1
+          fi
+          echo "::add-mask::$TOKEN"
+          echo "::add-mask::$CSRF"
+          echo "SCHEMATHESIS_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          echo "SCHEMATHESIS_CSRF=$CSRF" >> "$GITHUB_ENV"
+          echo "✅ Auth/CSRF obtained from seeded admin"
+        shell: bash
+
+      # Action oficial (pinneada por SHA y versión de Schemathesis): ejecuta
+      # `schemathesis run` con el config-file, publica el schema coverage summary
+      # como comentario de PR (pull-requests: write) y propaga exit 1/2.
+      - name: Run Schemathesis (black-box, fail-closed)
+        uses: schemathesis/action@b0cacf86f25caaa79ac110cc2077afd70fdd67ff # v3
+        with:
+          schema: apps/server/openapi.yaml
+          base-url: http://localhost:3000
+          version: '4.35.3'
+          config-file: schemathesis.toml
+          coverage: 'true'
+          coverage-pr-comment: 'true'
+
+      # Evidencia de Stage 4 / PW.8.2 (change `ci-test-evidence`): JUnit + HTML
+      # de cobertura, `if: always()` también en fallo.
+      - name: Upload JUnit and coverage evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-schemathesis-${{ github.run_id }}
+          path: |
+            schemathesis-report/
+            schema-coverage.html
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs schemathesis-target || true
+
+      - name: Cleanup target container
+        if: always()
+        run: docker rm -f schemathesis-target || true
+
+  # Accesibilidad (change `ci-a11y-gate`, §23.3/§36.3.3): gate WCAG 2.1 AA con
+  # axe-core sobre el build del frontend (`client-dist`, sin rebuild). El test
+  # escribe las violaciones por página y `scripts/ci/a11y-baseline.mjs` aplica el
+  # baseline-ratchet (`e2e/a11y-baseline.json`): 0 violaciones critical/serious
+  # nuevas y ≤5 moderate nuevas. Path-scope `client` (autorizado en
+  # `stage-aggregator-verdict.mjs`); WCAG 2.2 queda para el audit manual de Stage 7.
+  a11y-gate:
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true')
+    name: 'Postbuild Tests: Accessibility (WCAG 2.1 AA)'
+    needs: [repo-discovery, build-complete]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+      # Se sirve el artifact del Stage 3 tal cual (convención de wiring §2.2),
+      # sin reconstruir el frontend.
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: client-dist
+          path: apps/client/dist/
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright with System Dependencies
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        shell: bash
+        working-directory: e2e
+      - name: Run accessibility scan (axe-core, WCAG 2.1 AA)
+        run: npx playwright test --config=playwright.a11y.config.js
+        shell: bash
+        working-directory: e2e
+      # El veredicto vive en un script versionado y testeado
+      # (`npm run test:scripts`), no en el test de Playwright: así el baseline
+      # se compara igual aunque el navegador haya fallado a mitad de scan.
+      - name: Enforce baseline ratchet (critical/serious nuevos, moderate ≤5)
+        if: always()
+        run: |
+          node scripts/ci/a11y-baseline.mjs \
+            --reports-dir=e2e/a11y-reports/violations \
+            --baseline=e2e/a11y-baseline.json \
+            --json-out=e2e/a11y-reports/a11y-summary.json
+        shell: bash
+      # Evidencia Stage 4 (change `ci-test-evidence`): JSON de violaciones y
+      # summary del ratchet, con `if: always()` también en fallo.
+      - name: Upload accessibility evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-a11y-gate-${{ github.run_id }}
+          path: e2e/a11y-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # Visual regression (change `ci-visual-regression`, §23.3/§36.3.2): Playwright
+  # `toHaveScreenshot` sobre `client-dist`, sin rebuild. Entorno FIJO: contenedor
+  # pineado `mcr.microsoft.com/playwright:v1.65.1-noble` sobre `ubuntu-24.04` —
+  # coincide con la versión exacta de `@playwright/test` en `e2e/package.json` y
+  # con el entorno donde se generó la baseline. Cualquier diff vs baseline falla
+  # (blocking desde día 1); 1 retry en CI absorbe anti-aliasing residual.
+  visual-regression:
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true')
+    name: 'Postbuild Tests: Visual Regression'
+    needs: [repo-discovery, build-complete]
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # La imagen ya trae Node, Chromium y las fuentes del entorno de baseline;
+      # no se instala navegador ni se usa `setup-monorepo` (su Node versionado
+      # podría desalinear el runtime del contenedor).
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+        shell: bash
+      - name: Verify pinned Playwright matches the baseline environment
+        run: |
+          set -euo pipefail
+          ACTUAL=$(node -p "require('@playwright/test/package.json').version")
+          if [ "$ACTUAL" != "1.65.1" ]; then
+            echo "::error::@playwright/test $ACTUAL no coincide con el contenedor mcr.microsoft.com/playwright:v1.65.1-noble — la baseline no es comparable"
+            exit 1
+          fi
+        shell: bash
+        working-directory: e2e
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: client-dist
+          path: apps/client/dist/
+      - name: Run visual regression
+        run: npx playwright test --config=playwright.visual.config.js
+        shell: bash
+        working-directory: e2e
+        env:
+          CI: 'true'
+      # Evidencia Stage 4 (change `ci-test-evidence`): JUnit + PNGs de
+      # actual/expected/diff que Playwright deja en `visual-reports/test-results`.
+      - name: Upload visual diffs and evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-visual-regression-${{ github.run_id }}
+          path: e2e/visual-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # E2E crítico efímero (change `ci-e2e-ephemeral-critical`, §23.3/Fowler): solo
+  # happy paths `@critical` en el PR, contra el artefacto del Stage 3
+  # (`transfer-package` → docker load, sin rebuild) y `client-dist`. La
+  # regresión completa sigue en Stage 7; el job `e2e` completo sigue `if: false`.
+  # `trace: on-first-retry` + evidencia `evidence-e2e-ephemeral-<run_id>`.
+  e2e-critical:
+    name: 'Postbuild Tests: E2E Critical (ephemeral)'
+    needs: [repo-discovery, build]
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      floci:
+        image: floci/floci:1.5.31
+        ports:
+          - 4566:4566
+        env:
+          FLOCI_STORAGE_MODE: memory
+          FLOCI_HOSTNAME: floci
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_floci/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+      postgres:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_one_test
+        options: >-
+          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+
+      # Mismo dueño de seed que Schemathesis (task 0.4b): migraciones + seed +
+      # permisos del admin, para que los journeys lleguen a la lógica real.
+      - name: Migrate and seed deterministic test data
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          NODE_ENV: test
+        run: node ../../scripts/ci/seed-ephemeral-db.mjs
+        shell: bash
+        working-directory: apps/server
+
+      - name: Download transfer package (same run — no polling)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: transfer-package
+          path: ${{ runner.temp }}/transfer
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: client-dist
+          path: apps/client/dist/
+
+      - name: Load image from transfer package (no rebuild)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
+            exit 1
+          fi
+          docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
+
+      - name: Start backend from transferred image
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          docker run -d \
+            --name e2e-critical-backend \
+            --network host \
+            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e AWS_ENDPOINT_URL=http://localhost:4566 \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            -e AWS_REGION=us-east-1 \
+            -e PORT=3000 \
+            -e NODE_ENV=development \
+            -e FRONTEND_URL=http://localhost:5173 \
+            -e AES_GCM_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e ALGORITHM=aes-256-gcm \
+            -e SECRETKEY=e2e-critical-access-secret \
+            -e REFRESHSECRETKEY=e2e-critical-refresh-secret \
+            "project-one-server:${GITHUB_SHA}"
+
+      - name: Wait for backend health (200 - DB migrada)
+        run: |
+          for i in {1..45}; do
+            http_code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/health || true)
+            if [[ "$http_code" == "200" ]]; then
+              echo "✅ Backend ready (HTTP 200)"
+              exit 0
+            fi
+            echo "⏳ Waiting for backend... ($i/45) [HTTP $http_code]"
+            sleep 2
+          done
+          echo "❌ Backend health check failed after 90s"
+          docker logs e2e-critical-backend || true
+          exit 1
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright with System Dependencies
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        shell: bash
+        working-directory: e2e
+
+      - name: Run critical E2E journeys (@critical)
+        run: npx playwright test --config=playwright.critical.config.js
+        shell: bash
+        working-directory: e2e
+        env:
+          CI: 'true'
+
+      # Evidencia Stage 4 (change `ci-test-evidence`): JUnit + traces del subset
+      # (`trace: on-first-retry`), `if: always()`.
+      - name: Upload E2E critical evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-e2e-ephemeral-${{ github.run_id }}
+          path: |
+            e2e/reports/junit-e2e-critical.xml
+            e2e/reports/test-results-critical
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Dump backend logs on failure
+        if: failure()
+        run: docker logs e2e-critical-backend || true
+
+      - name: Cleanup ephemeral environment
+        if: always()
+        run: docker rm -f e2e-critical-backend || true
 
   # TIA clause (change `tia-hardening`, task 6.2 — design D6): cuando `ci-e2e` levante
   # este `if: false`, el job hereda el patrón implementado en task 6.1 para
@@ -4001,13 +5076,34 @@ jobs:
           path: e2e/reports/junit-e2e.xml
           reporter: java-junit
 
+      # Evidencia de Stage 4 (change `ci-test-evidence`) — JUnit + capturas/traces
+      # de Playwright. El job está deshabilitado; al reactivarse ya emite evidencia.
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-e2e-${{ github.run_id }}
+          path: |
+            e2e/reports/junit-e2e.xml
+            e2e/test-results
+          retention-days: 30
+          if-no-files-found: warn
+
   # --- Client Post-Build ---
+  # Sonar único por PR/commit (change `ci-stage4-sonar-quality-gate`, D1/D3):
+  # consume la cobertura unitaria ya mergeada de Stage 2 (`coverage-merged-client`,
+  # que incluye `lcov.info`), NO los shards crudos. `sonar-project.properties`
+  # fija sources/tests/lcov; `sonar.qualitygate.wait` (timeout 300 s) se activa
+  # con `vars.SONAR_QUALITY_GATE_WAIT` para hacer blocking el gate "Sonar way".
+  # Activación gradual: `vars.SONAR_ENABLED == 'true'` es el flip; sin la variable
+  # (o en fork-PRs, donde no hay secrets) el job se skipea y el agregador lo
+  # autoriza explícitamente. Prerrequisito: SONAR_TOKEN + SONAR_HOST_URL.
   client-sonarqube:
-    if: false # Sin credenciales: no existe SONAR_TOKEN/SONAR_HOST_URL en los secrets del repo (change `quality-gates` D2 — gate documentado como inactivo, nunca rojo)
+    if: ${{ vars.SONAR_ENABLED == 'true' && !github.event.pull_request.head.repo.fork && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') }}
     name: 'Quality: Client SonarQube'
-    needs: [client-build, test-unit-client]
+    needs: [repo-discovery, client-build, test-unit-client, client-coverage]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
@@ -4019,49 +5115,78 @@ jobs:
       - uses: ./.github/actions/setup-monorepo
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: client-dist
-          path: apps/client/dist/
-      # change `coverage-merge-gate` (task 1.5): el artefacto pasa de nombre plano
-      # (`coverage-client`) a `coverage-client-shard-1`, así que este consumidor
-      # (hoy en `if: false`) se actualiza ya a patrón + `merge-multiple` hacia la
-      # LCA `apps/client/` — evita una bomba de reactivación con el rename y deja
-      # el patrón correcto para N>1.
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          pattern: coverage-client-shard-*
-          merge-multiple: true
+          name: coverage-merged-client
           path: apps/client/
-      - uses: SonarSource/sonarqube-scan-action@689fb39b34b9aa95ebc5f8f119343ddd51542402 # v4
+      - name: Require lcov input
+        run: |
+          test -f apps/client/coverage/lcov.info || { echo "::error::coverage-merged-client no contiene coverage/lcov.info"; exit 1; }
+      # PR analysis: sin `sonar.pullrequest.*` el gate de "new code" evalúa la
+      # rama, no el diff del PR. Se añaden solo en pull_request.
+      - name: Compute Sonar args
+        id: sonar-args
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_KEY: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          WAIT: ${{ vars.SONAR_QUALITY_GATE_WAIT || 'false' }}
+        run: |
+          ARGS="-Dsonar.scm.revision=${REVISION} -Dsonar.qualitygate.wait=${WAIT}"
+          if [ "${EVENT}" = "pull_request" ]; then
+            ARGS="${ARGS} -Dsonar.pullrequest.key=${PR_KEY} -Dsonar.pullrequest.branch=${HEAD_REF} -Dsonar.pullrequest.base=${BASE_REF}"
+          fi
+          echo "args=${ARGS}" >> "$GITHUB_OUTPUT"
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           projectBaseDir: apps/client
+          # Activación gradual: el primer ciclo corre informativo
+          # (`SONAR_QUALITY_GATE_WAIT` sin definir); tras el ciclo en verde/amber
+          # se pone la variable a 'true' y el gate pasa a blocking.
+          args: ${{ steps.sonar-args.outputs.args }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-
-  client-depcheck:
-    if: false # Disabled for incremental CI — change to true to re-enable
-    name: 'Quality: Client DepCheck'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # Evidencia para Stage 9 (change `ci-test-evidence`): alert_status del gate.
+      - name: Capture quality gate status
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          curl -sS -u "${SONAR_TOKEN}:" \ # gitleaks:allow
+            "${SONAR_HOST_URL%/}/api/qualitygates/project_status?projectKey=project-one-client" \
+            -o "$RUNNER_TEMP/evidence/client-sonarqube.json" || \
+            echo '{"error":"quality gate status unavailable"}' > "$RUNNER_TEMP/evidence/client-sonarqube.json"
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-monorepo
-      - name: Check unused/missing dependencies
-        run: npx depcheck
-        working-directory: apps/client
+          name: evidence-client-sonarqube-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence/client-sonarqube.json
+          retention-days: 30
+          if-no-files-found: warn
 
   # --- Server Post-Build ---
+  # Sonar único por PR/commit (change `ci-stage4-sonar-quality-gate`): combina la
+  # cobertura unitaria mergeada (`coverage-merged-server`, lcov en
+  # `tests/coverage/`) con la de integración (`coverage-integration-server`) en
+  # un único lcov. `needs: test-integration` garantiza que el artifact de
+  # integración existe. Mismo flip `vars.SONAR_ENABLED` y guard de fork-PR.
   server-sonarqube:
-    if: false # Sin credenciales: no existe SONAR_TOKEN/SONAR_HOST_URL en los secrets del repo (change `quality-gates` D2 — gate documentado como inactivo, nunca rojo)
+    if: ${{ vars.SONAR_ENABLED == 'true' && !github.event.pull_request.head.repo.fork && (needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true') }}
     name: 'Quality: Server SonarQube'
-    needs: [server-build, test-unit-server]
+    needs:
+      [
+        repo-discovery,
+        server-build,
+        test-unit-server,
+        server-coverage,
+        test-integration,
+      ]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
@@ -4071,39 +5196,68 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
-      # change `coverage-merge-gate` (task 1.4): mismo tratamiento que el consumidor
-      # client — patrón + `merge-multiple` hacia `apps/server/` (evita dejar un
-      # consumidor roto por el rename, aunque el job esté en `if: false`).
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: coverage-server-shard-*
-          merge-multiple: true
+          name: coverage-merged-server
           path: apps/server/
-      - uses: SonarSource/sonarqube-scan-action@689fb39b34b9aa95ebc5f8f119343ddd51542402 # v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: coverage-integration-server
+          path: apps/server/tests/coverage-integration/
+      - name: Merge unit + integration lcov
+        run: |
+          INPUTS="apps/server/tests/coverage/lcov.info"
+          test -f "$INPUTS" || { echo "::error::coverage-merged-server no contiene tests/coverage/lcov.info"; exit 1; }
+          if [ -f apps/server/tests/coverage-integration/lcov.info ]; then
+            INPUTS="$INPUTS apps/server/tests/coverage-integration/lcov.info"
+          else
+            # TIA diff-scoped no recolecta cobertura de integración (solo full).
+            echo "::warning::coverage-integration-server ausente (scope diff); el lcov combinado usa solo unitaria."
+          fi
+          node scripts/ci/merge-lcov.mjs \
+            --out apps/server/tests/coverage-sonar/lcov.info \
+            $INPUTS
+      - name: Compute Sonar args
+        id: sonar-args
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_KEY: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          WAIT: ${{ vars.SONAR_QUALITY_GATE_WAIT || 'false' }}
+        run: |
+          ARGS="-Dsonar.scm.revision=${REVISION} -Dsonar.qualitygate.wait=${WAIT}"
+          if [ "${EVENT}" = "pull_request" ]; then
+            ARGS="${ARGS} -Dsonar.pullrequest.key=${PR_KEY} -Dsonar.pullrequest.branch=${HEAD_REF} -Dsonar.pullrequest.base=${BASE_REF}"
+          fi
+          echo "args=${ARGS}" >> "$GITHUB_OUTPUT"
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           projectBaseDir: apps/server
-          projectKey: project-one-server
+          args: ${{ steps.sonar-args.outputs.args }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-
-  server-depcheck:
-    if: false # Disabled for incremental CI — change to true to re-enable
-    name: 'Quality: Server DepCheck'
-    needs: server-build
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Capture quality gate status
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          curl -sS -u "${SONAR_TOKEN}:" \ # gitleaks:allow
+            "${SONAR_HOST_URL%/}/api/qualitygates/project_status?projectKey=project-one-server" \
+            -o "$RUNNER_TEMP/evidence/server-sonarqube.json" || \
+            echo '{"error":"quality gate status unavailable"}' > "$RUNNER_TEMP/evidence/server-sonarqube.json"
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-monorepo
-      - name: Check unused/missing dependencies
-        run: npx depcheck
-        working-directory: apps/server
+          name: evidence-server-sonarqube-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence/server-sonarqube.json
+          retention-days: 30
+          if-no-files-found: warn
 
   # ═══════════════════════════════════════════════════════════════
   # STAGE 5: ARTIFACT & SIGN (empaquetado, firma, publicación)
@@ -4475,6 +5629,9 @@ jobs:
       # members; neither changes the existing TIA/advisory coverage lane.
       - coverage-floor-guard
       - coverage-full-gate
+      # Integración estrecha source-level (Stage 2). Blocking: un rojo del DAO
+      # contra PostgreSQL real aborta el pipeline antes del build.
+      - test-integration-narrow
     permissions:
       contents: read
     steps:
@@ -4571,6 +5728,11 @@ jobs:
       - test-integration
       - test-smoke
       - image-boot-smoke
+      - contract-pact-consumer
+      - contract-pact
+      - a11y-gate
+      - visual-regression
+      - e2e-critical
       - e2e
     permissions:
       contents: read
@@ -4587,9 +5749,41 @@ jobs:
         # prueba fuera de CI en vez de vivir como jq inline no testeable.
         run: node scripts/ci/stage-aggregator-verdict.mjs postbuild-tests
 
-  # ESTRICTO (change `ci-gaps-priority-1-2`, G2+G3): los 4 jobs de análisis
-  # están en `if: false` (SonarQube sin credenciales, DepCheck incremental) y su
-  # skip es autorizado; cualquier otro skipped/failure/cancelled falla el stage.
+  # Veredicto propio de SEGURIDAD post-build (change `postbuild-security-aggregator`).
+  # Agrupa los gates de seguridad de Stage 4 separados del testing: los cinco
+  # son path-scoped a server/shared y su skip se autoriza en el verificador
+  # versionado. Mismo contrato estricto que los demás agregadores.
+  postbuild-security-complete:
+    if: ${{ always() }}
+    name: Postbuild Security Complete
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      # Dependencia DIRECTA para leer outputs de `repo-discovery`.
+      - repo-discovery
+      - build-complete
+      - security-functional
+      - schemathesis-blackbox
+      - zap-baseline
+      - image-secret-scan
+      - container-hardening
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        # Veredicto versionado, cubierto por `npm run test:scripts`.
+        run: node scripts/ci/stage-aggregator-verdict.mjs postbuild-security
+
+  # ESTRICTO (change `ci-gaps-priority-1-2`, G2+G3; ajustado por
+  # `ci-stage4-sonar-quality-gate`): los 2 jobs de análisis son path-scoped a
+  # client/server y su skip se autoriza solo si el área no cambió, si
+  # `SONAR_ENABLED != 'true'` (flip aún apagado) o si el PR viene de un fork
+  # (sin secrets). DepCheck se eliminó: Stage 2 lo cubre con knip.
   postbuild-analysis-complete:
     if: ${{ always() }}
     name: Postbuild Analysis Complete
@@ -4602,8 +5796,6 @@ jobs:
       - build-complete
       - client-sonarqube
       - server-sonarqube
-      - client-depcheck
-      - server-depcheck
     permissions:
       contents: read
     steps:
@@ -4613,6 +5805,8 @@ jobs:
       - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
         env:
           NEEDS: ${{ toJSON(needs) }}
+          SONAR_ENABLED: ${{ vars.SONAR_ENABLED }}
+          FORK_PR: ${{ github.event.pull_request.head.repo.fork }}
         # Veredicto versionado, cubierto por `npm run test:scripts`.
         run: node scripts/ci/stage-aggregator-verdict.mjs postbuild-analysis
 
@@ -4623,8 +5817,9 @@ jobs:
   # `CI Complete` depende transitivamente de TODOS los sub-agregadores
   # (`Prebuild Governance Complete`, `Prebuild Quality Complete`,
   # `Prebuild Security Complete`, `Prebuild Tests Complete`, `Build Complete`,
-  # `Postbuild Tests Complete`, `Postbuild Analysis Complete`,
-  # `zombie-workflow-guard`, `repo-discovery`). Si cualquiera falla,
+  # `Postbuild Tests Complete`, `Postbuild Security Complete`,
+  # `Postbuild Analysis Complete`, `zombie-workflow-guard`, `repo-discovery`).
+  # Si cualquiera falla,
   # `CI Complete` falla → merge bloqueado.
   # `Governance: PR Body Lint` (pr-metadata.yml) se mantiene como required
   # check independiente (no está en ci.yml).
@@ -4647,6 +5842,7 @@ jobs:
       - prebuild-tests-complete
       - build-complete
       - postbuild-tests-complete
+      - postbuild-security-complete
       - postbuild-analysis-complete
       - zombie-workflow-guard
       - repo-discovery

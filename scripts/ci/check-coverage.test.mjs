@@ -296,42 +296,14 @@ describe('coverage policy: objective and per-type thresholds', () => {
     expect(result.stdout).toContain('Test type: unit (policy:unit)');
   });
 
-  it('refuses to evaluate integration without a declared integration set', () => {
-    const { ws, covDir } = makeWs(summaryWith(50), HIGH_FLAT);
-    const policy = makePolicy(ws, {
-      version: 1,
-      objectives: {},
-      thresholds: {
-        [path.basename(ws)]: {
-          unit: { statements: 40, branches: 40, functions: 40, lines: 40 },
-        },
-      },
-    });
-    const result = run(ws, covDir, [
-      '--policy',
-      policy,
-      '--type',
-      'integration',
-    ]);
-
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('no integration threshold set declared');
-  });
-
-  it('evaluates integration against its own floors, never the unit set', () => {
-    const { ws, covDir } = makeWs(summaryWith(50), HIGH_FLAT);
+  it('treats integration coverage as presence-only (never applies unit floors)', () => {
+    const { ws, covDir } = makeWs(summaryWith(10), HIGH_FLAT);
     const policy = makePolicy(ws, {
       version: 1,
       objectives: {},
       thresholds: {
         [path.basename(ws)]: {
           unit: { statements: 90, branches: 90, functions: 90, lines: 90 },
-          integration: {
-            statements: 60,
-            branches: 60,
-            functions: 60,
-            lines: 60,
-          },
         },
       },
     });
@@ -342,10 +314,36 @@ describe('coverage policy: objective and per-type thresholds', () => {
       'integration',
     ]);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain('(integration)');
-    expect(result.stdout).toContain('threshold 60%');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('presence-only');
     expect(result.stdout).not.toContain('threshold 90%');
+  });
+
+  it('fails closed when the integration report is missing', () => {
+    const { ws } = makeWs(summaryWith(50), HIGH_FLAT);
+    const missing = path.join(ws, 'missing-coverage');
+    const result = run(ws, missing, ['--type', 'integration']);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('coverage-summary.json not found');
+  });
+
+  it('fails closed when the integration report is empty (0 files)', () => {
+    const { ws, covDir } = makeWs(
+      {
+        total: Object.fromEntries(
+          ['statements', 'branches', 'functions', 'lines'].map((m) => [
+            m,
+            metric(0, 0),
+          ])
+        ),
+      },
+      HIGH_FLAT
+    );
+    const result = run(ws, covDir, ['--type', 'integration']);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('empty coverage report');
   });
 
   it('fails closed when the objective sits below the enforced floor', () => {

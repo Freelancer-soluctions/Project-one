@@ -198,7 +198,7 @@ function renderMarkdown(entries, source) {
     '| --- | --- | --- | --- | --- |',
     ...rows,
     '',
-    'Restauración: solo un PR humano borra la entrada (métrica semanal ≥70% pass-rate en 14 días).',
+    'Restauración: solo un PR humano borra la entrada (métrica semanal ≥95% pass-rate en 14 días).',
   ].join('\n');
 }
 

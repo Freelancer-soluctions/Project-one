@@ -6,7 +6,7 @@ La caja "Migraciones: DB vacía (migrate deploy + prisma diff --exit-code) + sui
 
 - Documentar la caja completa de migraciones en un change dedicado.
 - Extender `check-coverage.mjs --type integration` al suite `test-integration` (coverage de integración, G9).
-- Añadir el job de migraciones a `postbuild-tests-complete.needs`.
+- La cobertura de integración se recolecta en `test-integration` (ya en `postbuild-tests-complete.needs`); el consumo por Sonar ocurre en `postbuild-analysis-complete` (agregador de QUALITY).
 
 ## Capabilities
 

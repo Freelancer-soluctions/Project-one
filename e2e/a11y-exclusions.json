@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "_doc": "Exclusiones de reglas axe (change ci-a11y-gate). Cada entrada exige id, reason, owner y expires (YYYY-MM-DD). Una exclusión expirada se re-habilita sola y genera un warning; la renovación es un PR humano. Preferir corregir la violación antes que excluir la regla.",
+  "rules": []
+}

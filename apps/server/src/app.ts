@@ -15,6 +15,17 @@ const app = express();
 
 // middleware (helmet PRIMERO: cabeceras de seguridad desde la primera respuesta)
 app.use(helmetConfig);
+
+// Permissions-Policy: helmet v8 no emite esta cabecera (la opción no existe en
+// su API tipada ni en runtime). Se añade aquí para cerrar el hallazgo ZAP 10063
+// (change `ci-zap-baseline`); política cerrada: ninguna feature sensible.
+app.use((_req, res, next) => {
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(), geolocation=(), microphone=()'
+  );
+  next();
+});
 app.use(
   express.urlencoded({ limit: '50mb', extended: true, parameterLimit: 50000 })
 );
@@ -127,6 +138,15 @@ app.use('/api', (req, res, next) => {
 // Aplicar CSRF condicional a todas las rutas
 // Routes
 app.use('/api/v1', csrfConditional, routes);
+
+// 404 explícito: sin este handler, `finalhandler` de Express responde con su
+// CSP por defecto (`default-src 'none'`) y descarta las cabeceras de helmet,
+// lo que dispara los hallazgos ZAP 10049/10055/10063 en rutas inexistentes.
+// `Cache-Control: no-store` evita cachear respuestas de error (10049).
+app.use((req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(404).json({ error: 'Not Found', path: req.originalUrl });
+});
 
 // Error handler
 app.use(errorHandler);

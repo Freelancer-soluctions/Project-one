@@ -1,0 +1,45 @@
+# Schemathesis — capa negra OpenAPI del Stage 4 (change
+# `ci-schemathesis-blackbox`).
+#
+# Reproducibilidad (D4): `seed` fijo + `max-examples` acotado. El action pasa
+# además `--generation-database=:memory:` para no reutilizar ejemplos entre runs.
+seed = 424242
+
+# Presupuesto duro del run (el job tiene timeout 25m).
+max-time = 180
+
+# Auth + CSRF del entorno efímero. Los valores los exporta el job desde el
+# login real contra el contenedor del Stage 3 (nunca se hardcodean aquí).
+headers = { Authorization = "Bearer ${SCHEMATHESIS_TOKEN}", "CSRF-Token" = "${SCHEMATHESIS_CSRF}", Cookie = "csrfToken=${SCHEMATHESIS_CSRF}" }
+
+# Fail-closed sobre warnings (D3): un 401/403/429/404 mayoritario no puede
+# pasar como verde silencioso.
+[warnings]
+fail-on = [
+  "missing_auth",
+  "rate_limited",
+  "missing_test_data",
+  "validation_mismatch",
+]
+
+[reports]
+directory = "schemathesis-report"
+
+[reports.junit]
+path = "schemathesis-report/junit.xml"
+
+[generation]
+max-examples = 5
+
+# IDs reales sembrados (task 1.5): los 33 path params del contrato se llaman
+# `{id}`; el seed determinista crea los recursos con id=1. Evita
+# `missing_test_data` por IDs aleatorios inexistentes.
+[parameters]
+"path.id" = 1
+
+# `/employees/me` devuelve 404 DOCUMENTADO cuando el usuario no tiene empleado
+# vinculado (contrato, línea "404 si el usuario no tiene empleado vinculado").
+# El warning missing_test_data aquí no indica un problema de datos.
+[[operations]]
+include-path = "/api/v1/employees/me"
+warnings = false

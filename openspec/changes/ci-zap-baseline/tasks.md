@@ -7,7 +7,7 @@
 
 ## 2. Wiring
 
-- [ ] 2.1 Añadir el job a `postbuild-tests-complete.needs` + path-scope en `stage-aggregator-verdict.mjs` + `npm run test:scripts`.
+- [ ] 2.1 Añadir el job a `postbuild-security-complete.needs` + path-scope en `stage-aggregator-verdict.mjs` (modo `postbuild-security`, añadir a `SCOPED_SECURITY_JOBS`) + `npm run test:scripts`.
 - [ ] 2.2 Adoptar convención de evidencia `evidence-zap-baseline-<run_id>` (HTML/XML/JSON), `if: always()`.
 
 ## 3. Verificación

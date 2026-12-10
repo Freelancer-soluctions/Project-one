@@ -20,7 +20,7 @@ test.describe('Orders View', () => {
     await expect(page).toHaveURL(/.*home/);
   });
 
-  test('client order page lists orders and opens the details editor', async ({
+  test('client order page lists orders and opens the details editor @critical', async ({
     page,
   }) => {
     await page.goto('/home/clientOrder');

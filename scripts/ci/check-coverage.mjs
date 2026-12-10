@@ -180,6 +180,42 @@ if (!existsSync(summaryPath)) {
   process.exit(advisory ? 0 : 1);
 }
 
+// Integración = PRESENCE-ONLY (change `db-contract-testing-update`, G9):
+// se recolecta para Sonar, no se compara contra floors (Fowler). No se cargan
+// thresholds ni policy: un run de integración nunca debe fallar por el piso
+// unitario. Sí se exige que el reporte exista, tenga `total` y al menos un
+// fichero: un lcov vacío es dato faltante, no cobertura.
+if (type === 'integration') {
+  let summary;
+  try {
+    summary = JSON.parse(readFileSync(summaryPath, 'utf8'));
+  } catch (error) {
+    console.error(
+      `❌ coverage-summary.json is not valid JSON: ${error.message}`
+    );
+    process.exit(advisory ? 0 : 1);
+  }
+  if (!summary?.total) {
+    console.error('❌ coverage-summary.json has no "total" section');
+    process.exit(advisory ? 0 : 1);
+  }
+  const instrumented = Object.keys(summary).filter((k) => k !== 'total');
+  if (!instrumented.length) {
+    console.error(`❌ empty coverage report (0 files) at ${summaryPath}`);
+    if (advisory) {
+      console.log(
+        '::notice::empty integration coverage report ignored (advisory)'
+      );
+      process.exit(0);
+    }
+    process.exit(1);
+  }
+  console.log(
+    `✅ Integration coverage report present (${instrumented.length} file(s)) — presence-only, lcov for Sonar: ${summaryPath}`
+  );
+  process.exit(0);
+}
+
 // Locate a real coverage-summary.json when no explicit directory was given.
 // CI always passes one (server: apps/server/tests/coverage, client:
 // apps/client/coverage). The default matters locally for `npm run

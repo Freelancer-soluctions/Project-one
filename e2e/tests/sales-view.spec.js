@@ -14,7 +14,7 @@ test.describe('Sales View', () => {
     await salesPage.goto();
   });
 
-  test('WHEN user navigates to sales module THEN sales list loads and displays records', async ({
+  test('WHEN user navigates to sales module THEN sales list loads and displays records @critical', async ({
     page,
   }) => {
     await expect(page).toHaveURL(/.*sales/);

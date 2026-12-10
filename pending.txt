@@ -219,46 +219,44 @@ Dev Containers / Nix / Mise / Homebrew: Se define un único archivo de configura
 • Configuración centralizada: Se mantienen archivos .hadolint.yaml y configuraciones de actionlint estandarizadas para toda la organización (por ejemplo, prohibiendo imágenes base no autorizadas o exigiendo permisos mínimos en GITHUB_TOKEN).
 
 
-quedan pendientes validaciones de pr y verificacion final
-1. Primero: ci-build-sbom-validation (ya hecho ✅)
-2. Segundo: ci-build-base-image-allowlist (más simple)
-3. Tercero: ci-build-trivy-hardening (modifica trivy existente)
-4. Cuarto: ci-build-scan-evidence (añade steps post-attestation)
-5. Quinto (opcional): ci-build-malware-scan (nueva herramienta)
-6. Último: ci-build-security-aggregator (agrega todo)
-ci-build-docker-cache-and-vuln-fix (implementar)
 
-
-
-
-ci-build-runner-hardening xx
-ci-build-transfer-package xx
-ci-build-harden-runner xx
-ci-build-dependabot-policy xx
+ci-build-docker-cache-and-vuln-fix 
+ci-build-runtime-verification
+ci-aggregator-skip-authorization
 
 
 postbuild
- 1. ci-stage4-wiring-conventions (Fase 0 — doc-only)
- 2. ci-test-evidence (Fase 0 — doc-only)
- 3. Actualizar ci-flaky-quarantine / ci-flaky-retry (Fase 0)
- 4. ci-a11y-gate (Fase 1)
- 5. ci-visual-regression (Fase 1)
- 6. ci-schemathesis-blackbox (Fase 1)
- 7. ci-image-boot-smoke (Fase 2)
- 8. ci-e2e-ephemeral-critical (Fase 2)
- 9. ci-security-functional (Fase 2)
-10. ci-contract-pact (Fase 2)
-11. ci-test-evidence (Fase 3 — implementación)
-12. Actualizar db-contract-testing (Fase 3)
-13. Actualizar ci-e2e (Fase 3)
-14. Actualizar client-component-testing (Fase 3)
-En paralelo: ci-stage2-narrow-integration (Stage 2, independiente).
+ci-stage2-narrow-integration
+ci-image-boot-smoke
+ci-schemathasis-blackbox
+ci-e2e-ephemeral-critical
+ci-e2e-activation
+ci-visual-regression
+ci-a11y-gate
+db-contract-testing-update
+ci-security-functional
+ci-contract-pact
+ci-flaky-policy-update
+ci-test-evidence
+client-component-testing-update
+
+
+ci-security-functional
+ci-schemathasis-blackbox
+ci-stage4-image-security
+ci-zap-baseline
+
+
+ci-stage4-sonar-quality-gate
+db-contract-testing-update
+
+ci-stage4-wiring-conventions
+postbuild-security-aggregator
+ci-contract-pact-broker
 
 
 
-
-
-Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos
+Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos porque en ci se usa pasth scope y se hace skip
 
 En que casos es mejor usar npx que npm
 
