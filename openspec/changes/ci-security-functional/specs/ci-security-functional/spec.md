@@ -19,6 +19,11 @@ El pipeline SHALL ejecutar pruebas de autorización (broken access control, BFLA
 El suite SHALL incluir una matriz explícita con al menos un endpoint por rol (C01/C02/C03), con casos positivos
 (permitido → 200) y negativos (denegado → 403 con sesión válida), además de 401 sin credencial.
 
+#### Scenario: Sin credencial (401)
+
+- **WHEN** se accede a un endpoint protegido sin JWT
+- **THEN** recibe 401 (no 403)
+
 #### Scenario: Permitido
 
 - **WHEN** un rol autorizado accede a su endpoint

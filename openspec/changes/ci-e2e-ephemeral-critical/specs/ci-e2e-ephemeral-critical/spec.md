@@ -23,6 +23,13 @@ sobre un entorno efímero, contra el artefacto del Stage 3 (transfer-package, si
 - **THEN** incluye solo happy paths críticos (ej. login, CRUD core de módulos principales)
 - **AND** NO duplica los recorridos de la regresión completa del Stage 7
 
+| Journey `@critical`                    | Spec                        |
+| -------------------------------------- | --------------------------- |
+| Login válido + sesión persistida       | `tests/login.spec.js`       |
+| Listado de usuarios                    | `tests/users-crud.spec.js`  |
+| Listado de ventas                      | `tests/sales-view.spec.js`  |
+| Pedidos de cliente + editor de detalle | `tests/orders-view.spec.js` |
+
 ### Requirement: Consumo del transfer-package
 
 El subset SHALL correr contra el artefacto del Stage 3 (transfer-package, tar → docker load), sin rebuild.

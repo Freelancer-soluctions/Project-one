@@ -32,6 +32,18 @@ Vitest integration tests SHALL retry flaky tests up to 2 times, only when runnin
 - **THEN** no retry is applied (`retries: process.env.CI ? 2 : 0` and the CI-conditioned `retry: 2`)
 - **AND** the metric/visibility contract of these retries is owned by `ci-flaky-quarantine`
 
+### Requirement: Retries reflect the flaky state and failing on flaky tests is optional
+
+Playwright retries SHALL reflect the recorded flaky state, and failing a run on flaky tests (`--fail-on-flaky-tests`)
+SHALL be optional, never the default: a test that passes after a retry keeps the job green and is recorded as flaky
+for the weekly metric owned by `ci-flaky-quarantine`.
+
+#### Scenario: Flaky pass does not fail the job
+
+- **WHEN** a Playwright test passes only after a retry in CI
+- **THEN** the job succeeds and the test is recorded as flaky in the metric
+- **AND** failing on flaky tests is opt-in (`--fail-on-flaky-tests`), not the default
+
 ### Requirement: Vitest CI runs keep module isolation
 
 The Vitest configuration of both workspaces SHALL NOT set `isolate: false` under CI. Disabling module isolation

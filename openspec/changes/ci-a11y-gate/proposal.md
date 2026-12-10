@@ -29,6 +29,8 @@ nuevos de WCAG 2.2 quedan para revisión manual en Stage 7.
 
 ## Systemic wiring (Stage 4 conventions)
 
+> Convención centralizada: [`docs/ci-cd/stage4-wiring-conventions.md`](../../../docs/ci-cd/stage4-wiring-conventions.md) (change `ci-stage4-wiring-conventions`).
+
 - **Agregador**: el job SHALL entrar en `needs` de `postbuild-tests-complete` y autorizar su path-scope en
   `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`), con tests `npm run test:scripts`.
 - **Path-scoping frontend**: `repo-discovery.outputs.client`.

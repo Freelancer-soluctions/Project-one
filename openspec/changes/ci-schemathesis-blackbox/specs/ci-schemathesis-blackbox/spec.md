@@ -61,7 +61,7 @@ El job SHALL listar en `fail-on` los warnings `missing_auth`, `rate_limited`, `m
 
 ### Requirement: Demarcación recíproca authz/contrato
 
-Schemathasis cubre contrato/shape (401/403 como respuestas posibles); security-functional cubre lógica de permisos (403 con sesión válida sin permiso).
+Schemathasis SHALL cubrir contrato/shape (401/403 como respuestas posibles) y security-functional SHALL cubrir la lógica de permisos (403 con sesión válida sin permiso).
 
 #### Scenario: Demarcación
 

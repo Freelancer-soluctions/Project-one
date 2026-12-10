@@ -11,8 +11,9 @@ para que los 7 changes las referencien en lugar de reimplementarlas.
   `postbuild-tests-complete` y autorizar su path-scope en `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`),
   con tests `npm run test:scripts`.
 - **Convención de consumo del artefacto**: los jobs que consumen la imagen del Stage 3 SHALL usar `transfer-package`
-  (tar → `docker load`), mismo patrón que `image-boot-smoke` (ci.yml:3784–3900), con polling al run de Build y presupuesto
-  testado en `workflow-polling-budget.test.mjs`. No "digest publicado" (eso es Stage 5). Los jobs frontend (visual, a11y)
+  (tar → `docker load`), mismo patrón que `image-boot-smoke` (artifact del job reusable `build` en el mismo run; si se
+  reintroduce una descarga cross-workflow, el presupuesto se testea en `workflow-polling-budget.test.mjs`). No "digest
+  publicado" (eso es Stage 5). Los jobs frontend (visual, a11y)
   consumen `client-dist` (ci.yml:3492/4030). Los jobs source-level (security-functional) declaran explícitamente que NO
   consumen transfer-package.
 - **Convención de evidencia**: todos los jobs adoptan `evidence-<job>-<run_id>` (naming, retención ≤400 días en GH +

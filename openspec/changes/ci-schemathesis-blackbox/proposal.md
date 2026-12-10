@@ -23,7 +23,9 @@ La guía `docs/ci-cd/ci-cd-pipeline-empresarial.md` (§23.3, Stage 4 — POST-BU
 
 ## Systemic wiring (Stage 4 conventions)
 
-- **Agregador**: el job SHALL entrar en `needs` de `postbuild-tests-complete` (ci.yml) y autorizar su path-scope en
+> Convención centralizada: [`docs/ci-cd/stage4-wiring-conventions.md`](../../../docs/ci-cd/stage4-wiring-conventions.md) (change `ci-stage4-wiring-conventions`).
+
+- **Agregador**: el job SHALL entrar en `needs` de `postbuild-security-complete` (ci.yml) y autorizar su path-scope en
   `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`), con tests `npm run test:scripts`.
 - **Consumo del artefacto**: SHALL consumir `transfer-package` (tar → `docker load`), mismo patrón que `image-boot-smoke`
   (ci.yml:3784–3900), con polling al run de Build y presupuesto testado en `workflow-polling-budget.test.mjs`. No "digest

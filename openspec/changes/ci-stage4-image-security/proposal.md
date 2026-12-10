@@ -6,7 +6,19 @@ La caja SECURITY del Stage 4 marca como GAP el secret scan de imagen (Trivy secr
 
 - Añadir secret scan de imagen (Trivy secret scanner sobre la imagen final del Stage 3).
 - Añadir container hardening/CIS (Trivy --compliance docker-cis-1.6.0 o Dockle).
-- Cablear ambos al agregador `postbuild-tests-complete` con path-scope.
+- Cablear ambos al agregador `postbuild-security-complete` con path-scope.
+
+## Systemic wiring (Stage 4 conventions)
+
+> Convención centralizada: [`docs/ci-cd/stage4-wiring-conventions.md`](../../../docs/ci-cd/stage4-wiring-conventions.md) (change `ci-stage4-wiring-conventions`).
+
+- **Agregador**: los jobs SHALL entrar en `needs` de `postbuild-security-complete` y autorizar su path-scope en
+  `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-security`), con tests `npm run test:scripts`.
+- **Consumo del artefacto**: SHALL consumir `transfer-package` (tar → `docker load`), mismo patrón que
+  `image-boot-smoke`, sin rebuild y sin "digest publicado" (eso es Stage 5).
+- **Evidencia**: SHALL adoptar la convención `evidence-<job>-<run_id>` de `ci-test-evidence` (SARIF/JSON,
+  `if: always()`).
+- **Modo de activación**: blocking desde día 1 documentado; sin `continue-on-error`.
 
 ## Capabilities
 
