@@ -305,7 +305,7 @@ jobs:
       # Egress en modo audit (change `ci-build-harden-runner`): solo telemetría,
       # no bloquea. Graduación a `block` + allowlist en docs/CONTEXT-CICD.md §30.
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
 
@@ -450,7 +450,7 @@ jobs:
       # Egress en modo audit (change `ci-build-harden-runner`): la firma keyless
       # habla con Fulcio/Rekor y GitHub; ver allowlist en §30.
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
 
@@ -541,7 +541,7 @@ jobs:
       # Mise = SSOT del toolchain (versión pineada + checksum en mise.lock).
       # `install: false` evita instalar TODO el toolchain (checkov, semgrep...) y
       # luego `mise install` baja solo esta herramienta.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
         with:
           install: false
           cache: false
@@ -791,7 +791,7 @@ jobs:
           cache-from: type=gha,scope=server-image
 
       # Mise = SSOT del toolchain (versión + checksum en mise.lock).
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
         with:
           install: false
           cache: false
@@ -950,7 +950,7 @@ jobs:
       # versiones de Trivy contra la misma BD. setup-trivy es la MISMA action que
       # trivy-action invoca internamente (v0.2.6), aquí pineada explícitamente.
       - name: Setup Trivy CLI (same version as trivy-action default)
-        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.70.0
 
@@ -1158,14 +1158,14 @@ jobs:
 
       - name: Upload blocking SARIF to Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: trivy-image-blocking.sarif
           category: trivy-image-blocking
 
       - name: Upload advisory SARIF to Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: trivy-image-advisory.sarif
           category: trivy-image-advisory
