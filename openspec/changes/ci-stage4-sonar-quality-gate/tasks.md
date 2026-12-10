@@ -32,3 +32,6 @@
 - [ ] 5.1 `openspec validate ci-stage4-sonar-quality-gate --strict`.
 - [ ] 5.2 Actionlint + `npm run test:scripts`.
 - [ ] 5.3 PR de prueba con token antes del flip a bloqueante.
+- [ ] 5.4 Verificar combinación de lcov (unit + integration) con c8 en una muestra antes de confiar en el merge.
+- [ ] 5.5 Provisionar `SONAR_TOKEN`/`SONAR_HOST_URL` como prerrequisito de activación (guard de fork-PR heredado).
+- [ ] 5.6 Resolver ambigüedad "UN solo análisis": conservar IDs `client-sonarqube`/`server-sonarqube` (decisión D1).
