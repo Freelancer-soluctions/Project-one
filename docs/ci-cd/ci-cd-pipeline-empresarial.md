@@ -288,7 +288,8 @@ flowchart LR
 >
 > **Jobs que pertenecen a Stage 4 (Post-Build: Integrate) en el sistema A:**
 >
-> - **Image Boot Smoke** (artifact smoke test, `transfer-package`) — PRIMER gate
+> - **Image Boot Smoke** (artifact smoke test, `transfer-package`) — PRIMER gate. Contrato en
+>   [`docs/ci-cd/image-boot-smoke.md`](./image-boot-smoke.md)
 > - Schemathesis (API contract fuzzing, OpenAPI)
 > - E2E efímero (Playwright, recorridos críticos)
 > - Visual regression (frontend)
@@ -304,8 +305,9 @@ flowchart LR
 >
 > **Nota:** El diagrama Mermaid (§2.2) y el diagrama ASCII (§2.1) omiten explícitamente "Image Boot Smoke" en la caja
 > de Post-Build Integrate, pero el diagrama detallado de §23.3 sí lo incluye (agregado 2026-12-08). El job está
-> definido en `ci.yml:3784-3900` y su skip path-scoped está autorizado en `stage-aggregator-verdict.mjs` (modo
-> `postbuild-tests`).
+> definido en `.github/workflows/ci.yml` (job `image-boot-smoke`) y su skip path-scoped está autorizado en
+> `stage-aggregator-verdict.mjs` (modo `postbuild-tests`). Contrato completo:
+> [`docs/ci-cd/image-boot-smoke.md`](./image-boot-smoke.md).
 
 ---
 

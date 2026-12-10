@@ -144,9 +144,10 @@ Política (§23.3 regla 5, línea de análisis 520):
 - **El nocturno NO aplica las exclusiones**: ejecuta los tests en cuarentena y su resultado es la evidencia de
   restauración que necesita el owner.
 - **Métrica semanal** `.github/workflows/flaky-weekly.yml` → `scripts/ci/flaky-metric.mjs`: agrega los artifacts de
-  las corridas de `ci.yml` de los últimos 14 días (ventana, ≥10 ejecuciones, pass-rate <70% = candidato a
+  las corridas de `ci.yml` de los últimos 14 días (ventana, ≥10 ejecuciones, pass-rate <95% = candidato a
   cuarentena; <10 ejecuciones = "insufficient data", **no** se marcan). Calcula además el **share de cuarentena** sobre
   el total de la suite: objetivo <1%, y al alcanzarlo emite alerta **advisory** (no toca `ci-complete` ni el merge).
+  El umbral de 95% está alineado con BuildPulse (§23.3); la desviación anterior (70%) queda corregida.
 - **Evidencia de retries.** Hallazgo de implementación: en Vitest 4.1.11 el reporter `junit` escribe **un `testcase`
   por test con el estado final** (los reintentos se colapsan) y el `json` tampoco expone `retryCount`/`flaky` — un
   "pasó tras retry" sería indistinguible de un verde limpio. Por eso los scripts `*:ci` encadenan un **reporter
@@ -156,7 +157,7 @@ Política (§23.3 regla 5, línea de análisis 520):
 - **Retries acotados, solo CI y visibles:** `e2e/playwright.config.js` `retries: process.env.CI ? 2 : 0` y
   `apps/server/vitest.config.js` `retry: 2` bajo la condición CI (con `maxWorkers: 1`). Cero retries en
   `.husky/*` (el tier local no enmascara flakiness).
-- **Restauración = PR humano.** La métrica lista los tests en cuarentena con pass-rate ≥70% como _ready for review_;
+- **Restauración = PR humano.** La métrica lista los tests en cuarentena con pass-rate ≥95% como _ready for review_;
   ningún workflow crea, modifica ni borra entradas. Borrar una entrada es siempre un PR humano.
 
 ### 2.4 Sharding
@@ -315,7 +316,7 @@ cuando el contrato importa (`toHaveBeenCalledTimes(1)`). Tabla mental: Dummy/Stu
    de módulos; `isolate: false` en CI lo agravó de forma real aquí (ver §6).
 6. **Fetch manual cuando hay MSW**; mezclar estrategias de mocking sin control (§9.9).
 7. **Flaky silenciado**: `sleep`/reintentos ciegos, `test.skip` de tests intermitentes — política §23.3 regla 20:
-   diagnosticar y corregir con prioridad; **quarantine con restauración humana** (pass-rate <70% → quarantine), nunca
+   diagnosticar y corregir con prioridad; **quarantine con restauración humana** (pass-rate <95% → quarantine), nunca
    "reintentar hasta que pase" en silencio. `retry: 2` solo en CI y como red de red, no como política.
 8. **Lógica en los tests** (ifs/loops) → parameterized tests / `test.each` / tablas de datos.
 9. **Mega-setups de 50 líneas** → builders/fixtures reutilizables (`tests/mocks/fixtures/`).
