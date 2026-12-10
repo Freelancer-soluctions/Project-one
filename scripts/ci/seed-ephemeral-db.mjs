@@ -25,7 +25,7 @@ const repoRoot = path.resolve(serverDir, '../..');
 
 function run(command, cwd = serverDir) {
   console.log(`\n$ ${command}`);
-  execSync(command, { cwd, stdio: 'inherit', env: process.env });
+  execSync(command, { cwd, stdio: 'inherit', env: process.env }); // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
 }
 
 if (!process.env.DATABASE_URL) {
