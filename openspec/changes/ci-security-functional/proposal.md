@@ -28,8 +28,10 @@ corregida; SAST/SCA cubren código estático, no el comportamiento de autorizaci
 
 ## Systemic wiring (Stage 4 conventions)
 
-- **Agregador**: el job SHALL entrar en `needs` de `postbuild-tests-complete` y autorizar su path-scope en
-  `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`), con tests `npm run test:scripts`.
+> Convención centralizada: [`docs/ci-cd/stage4-wiring-conventions.md`](../../../docs/ci-cd/stage4-wiring-conventions.md) (change `ci-stage4-wiring-conventions`).
+
+- **Agregador**: el job SHALL entrar en `needs` de `postbuild-security-complete` y autorizar su path-scope en
+  `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-security`), con tests `npm run test:scripts`.
 - **Path-scoping**: `repo-discovery.outputs.server|shared`.
 - **BD de test**: declarar dependencia explícita a `ci-testcontainers` (o reutilizar el servicio PG de `test-integration`);
   añadir task de migración/seed de fixtures.
@@ -49,7 +51,7 @@ corregida; SAST/SCA cubren código estático, no el comportamiento de autorizaci
 
 - No añade DAST/BOLA dinámico (va en Stage 7).
 - No añade SAST/SCA (ya en Stage 4 SECURITY, caja no tocada).
-- No toca las cajas SECURITY/QUALITY del Stage 4.
+- No toca SAST/SCA ni otros controles de la caja SECURITY (solo seguridad funcional, un solo dueño de la caja).
 
 ## Riesgos
 

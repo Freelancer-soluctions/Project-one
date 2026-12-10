@@ -5,17 +5,22 @@
 // stage/raíz (change `ci-gaps-priority-1-2`, G2+G3; `build-quality-complete`
 // añadido por `ci-artifact-content-validation`)
 // ============================================================================
-// `postbuild-tests-complete`, `postbuild-analysis-complete`, `ci-complete`,
+// `postbuild-tests-complete`, `postbuild-security-complete`, `postbuild-analysis-complete`, `ci-complete`,
 // `build-security-complete` y `build-quality-complete` comparten el mismo
 // contrato que `build-complete`:
 // cualquier resultado distinto de `success` falla (`failure`, `cancelled` o
 // `skipped`), salvo los skips legítimos de cada stage:
-//   - postbuild-tests: `test-integration`/`test-smoke`/`image-boot-smoke` son
-//     path-scoped a `server`/`shared` (autorizados solo si el área no cambió,
-//     fail-closed si falta el output de `repo-discovery`) y `e2e` vive en
-//     `if: false` por diseño incremental;
-//   - postbuild-analysis: los 4 jobs de análisis viven en `if: false`
-//     (SonarQube sin credenciales, DepCheck incremental);
+//   - postbuild-tests: `test-integration`/`test-smoke`/`image-boot-smoke`/
+//     `schemathesis-blackbox`/`security-functional` son path-scoped a
+//     `server`/`shared` y
+//     `a11y-gate`/`visual-regression`/`e2e-critical` a `client`/`shared`
+//     (autorizados solo si el área no cambió, fail-closed si falta el output
+//     de `repo-discovery`); `e2e` vive en `if: false` por diseño incremental;
+//   - postbuild-security: los 5 gates de seguridad son path-scoped a `server`/`shared`
+//     (autorizados solo si el área no cambió);
+//   - postbuild-analysis: `client-sonarqube`/`server-sonarqube` son
+//     path-scoped a `client`/`server` y su skip se autoriza además cuando
+//     `SONAR_ENABLED != 'true'` (flip apagado) o el PR viene de un fork;
 //   - ci-complete: TODOS sus `needs` corren cuando él corre, así que ningún
 //     skip es autorizado;
 //   - build-security: `trivy` vive en `if: github.event_name != 'pull_request'`
@@ -31,7 +36,7 @@
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
 //
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
-//   mode ∈ postbuild-tests | postbuild-analysis | ci-complete | build-security |
+//   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
@@ -45,12 +50,8 @@ import { fileURLToPath } from 'node:url';
 /** Jobs `if: false` con skip permanente autorizado, por modo. */
 const DISABLED_JOBS = {
   'postbuild-tests': new Set(['e2e']),
-  'postbuild-analysis': new Set([
-    'client-sonarqube',
-    'server-sonarqube',
-    'client-depcheck',
-    'server-depcheck',
-  ]),
+  'postbuild-security': new Set(),
+  'postbuild-analysis': new Set(),
   'ci-complete': new Set(),
   'build-security': new Set(),
   'build-quality': new Set(),
@@ -75,15 +76,40 @@ const EVENT_SCOPED_SKIPS = {
   'build-substage': new Map([['validate', ['pull_request']]]),
 };
 
-/** Jobs de testing con path-scoping server|shared (solo postbuild-tests). */
-const SCOPED_TESTING_JOBS = new Set([
-  'test-integration',
-  'test-smoke',
-  'image-boot-smoke',
+/**
+ * Jobs de testing con path-scoping por área (solo postbuild-tests).
+ * `server`: corre si cambió server o shared; `client`: si cambió client o
+ * shared. Un skipped solo se autoriza cuando el área propia NO está en ámbito.
+ */
+const SCOPED_TESTING_JOBS = new Map([
+  ['test-integration', 'server'],
+  ['test-smoke', 'server'],
+  ['image-boot-smoke', 'server'],
+  ['contract-pact', 'server'],
+  ['contract-pact-consumer', 'client'],
+  ['a11y-gate', 'client'],
+  ['visual-regression', 'client'],
+  ['e2e-critical', 'client'],
+]);
+
+/** Gates de seguridad post-build, path-scoped a `server`/`shared`. */
+const SCOPED_SECURITY_JOBS = new Map([
+  ['security-functional', 'server'],
+  ['schemathesis-blackbox', 'server'],
+  ['zap-baseline', 'server'],
+  ['image-secret-scan', 'server'],
+  ['container-hardening', 'server'],
+]);
+
+/** Jobs de análisis path-scoped (solo postbuild-analysis). */
+const SCOPED_ANALYSIS_JOBS = new Map([
+  ['client-sonarqube', 'client'],
+  ['server-sonarqube', 'server'],
 ]);
 
 const MODE_LABELS = {
   'postbuild-tests': 'POSTBUILD TESTS',
+  'postbuild-security': 'POSTBUILD SECURITY',
   'postbuild-analysis': 'POSTBUILD ANALYSIS',
   'ci-complete': 'CI COMPLETE',
   'build-security': 'BUILD SECURITY',
@@ -109,15 +135,34 @@ function inScope(value) {
  *
  * @param {string} mode
  * @param {string} job
- * @param {{server?: string, shared?: string}} [areas]
+ * @param {{client?: string, server?: string, shared?: string}} [areas]
  * @param {string} [event] `github.event_name`
+ * @param {{sonarEnabled?: string, forkPr?: string}} [flags]
  * @returns {boolean}
  */
-function isSkipAuthorized(mode, job, areas = {}, event = '') {
+function isSkipAuthorized(mode, job, areas = {}, event = '', flags = {}) {
   const disabled = DISABLED_JOBS[mode];
   if (disabled?.has(job)) return true;
-  if (mode === 'postbuild-tests' && SCOPED_TESTING_JOBS.has(job)) {
-    return !(inScope(areas.server) || inScope(areas.shared));
+  const testingScope = SCOPED_TESTING_JOBS.get(job);
+  if (mode === 'postbuild-tests' && testingScope) {
+    const areaChanged = testingScope === 'client' ? areas.client : areas.server;
+    return !(inScope(areaChanged) || inScope(areas.shared));
+  }
+  const securityScope = SCOPED_SECURITY_JOBS.get(job);
+  if (mode === 'postbuild-security' && securityScope) {
+    const areaChanged =
+      securityScope === 'client' ? areas.client : areas.server;
+    return !(inScope(areaChanged) || inScope(areas.shared));
+  }
+  const analysisScope = SCOPED_ANALYSIS_JOBS.get(job);
+  if (mode === 'postbuild-analysis' && analysisScope) {
+    // Sin token/host (`SONAR_ENABLED` apagado) o en fork-PR (sin secrets) el
+    // skip es el comportamiento esperado, no un gate evadido.
+    if (flags.forkPr === 'true') return true;
+    if (flags.sonarEnabled !== 'true') return true;
+    const areaChanged =
+      analysisScope === 'client' ? areas.client : areas.server;
+    return !(inScope(areaChanged) || inScope(areas.shared));
   }
   const eventScoped = EVENT_SCOPED_SKIPS[mode];
   if (eventScoped?.has(job))
@@ -129,18 +174,29 @@ function isSkipAuthorized(mode, job, areas = {}, event = '') {
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
+ * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)
+ * @param {string} [input.forkPr] `pull_request.head.repo.fork` (postbuild-analysis)
  * @returns {string[]} entradas problemáticas (`<job>: <result>`)
  */
-export function evaluateStageAggregator({ mode, needs, event = '' }) {
+export function evaluateStageAggregator({
+  mode,
+  needs,
+  event = '',
+  sonarEnabled = '',
+  forkPr = '',
+}) {
   const areas = needs?.['repo-discovery']?.outputs ?? {};
 
   return Object.entries(needs ?? {}).flatMap(([job, value]) => {
     const result = value?.result;
     if (result === 'success') return [];
-    if (result === 'skipped' && isSkipAuthorized(mode, job, areas, event))
+    if (
+      result === 'skipped' &&
+      isSkipAuthorized(mode, job, areas, event, { sonarEnabled, forkPr })
+    )
       return [];
     return [`${job}: ${result ?? 'missing'}`];
   });
@@ -168,6 +224,8 @@ function main() {
     mode,
     needs,
     event: process.env.EVENT_NAME ?? '',
+    sonarEnabled: process.env.SONAR_ENABLED ?? '',
+    forkPr: process.env.FORK_PR ?? '',
   });
 
   if (problematic.length > 0) {
@@ -176,8 +234,8 @@ function main() {
     );
     for (const line of problematic) console.error(`   ${line}`);
     console.error(
-      '   Un skip solo se tolera si el job está desactivado por diseño, si (postbuild-tests) el área no cambió, ' +
-        'o si (build-security) el evento es pull_request.'
+      '   Un skip solo se tolera si el job está desactivado por diseño, si (postbuild-tests/postbuild-security/postbuild-analysis) el área no cambió, ' +
+        'si (postbuild-analysis) el flip Sonar está apagado o el PR viene de un fork, o si (build-security) el evento es pull_request.'
     );
     process.exit(1);
   }

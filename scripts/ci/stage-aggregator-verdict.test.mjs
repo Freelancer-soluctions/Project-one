@@ -8,12 +8,14 @@ const SCRIPT = fileURLToPath(
 );
 
 /** Ejecuta el CLI con un modo, un `needs` y (opcional) un evento dados. */
-function runCli({ mode, needs, rawNeeds, event }) {
+function runCli({ mode, needs, rawNeeds, event, sonarEnabled, forkPr }) {
   return execFileSync(process.execPath, [SCRIPT, mode], {
     env: {
       ...process.env,
       NEEDS: rawNeeds ?? JSON.stringify(needs ?? {}),
       ...(event === undefined ? {} : { EVENT_NAME: event }),
+      ...(sonarEnabled === undefined ? {} : { SONAR_ENABLED: sonarEnabled }),
+      ...(forkPr === undefined ? {} : { FORK_PR: forkPr }),
     },
     stdio: 'pipe',
     encoding: 'utf8',
@@ -35,8 +37,12 @@ function runCliResult(args) {
 const success = { result: 'success' };
 const skipped = { result: 'skipped' };
 
-function discovery({ server = 'false', shared = 'false' } = {}) {
-  return { result: 'success', outputs: { server, shared } };
+function discovery({
+  client = 'false',
+  server = 'false',
+  shared = 'false',
+} = {}) {
+  return { result: 'success', outputs: { client, server, shared } };
 }
 
 describe('stage-aggregator-verdict (postbuild-tests)', () => {
@@ -85,6 +91,50 @@ describe('stage-aggregator-verdict (postbuild-tests)', () => {
     expect(problematic).toEqual(['test-integration: skipped']);
   });
 
+  it('treats contract-pact as server-scoped', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery(),
+          'contract-pact': skipped,
+        },
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ server: 'true' }),
+          'contract-pact': skipped,
+        },
+      })
+    ).toEqual(['contract-pact: skipped']);
+  });
+
+  it('treats contract-pact-consumer as client-scoped', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery(),
+          'contract-pact-consumer': skipped,
+        },
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ client: 'true' }),
+          'contract-pact-consumer': skipped,
+        },
+      })
+    ).toEqual(['contract-pact-consumer: skipped']);
+  });
+
   it('treats image-boot-smoke as path-scoped (Stage 4 transfer-package consumer)', () => {
     expect(
       evaluateStageAggregator({
@@ -105,6 +155,98 @@ describe('stage-aggregator-verdict (postbuild-tests)', () => {
         },
       })
     ).toEqual(['image-boot-smoke: skipped']);
+  });
+
+  it('accepts a client-scoped skip when client and shared did not change', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery(),
+          'a11y-gate': skipped,
+        },
+      })
+    ).toEqual([]);
+  });
+
+  it('authorizes a skipped e2e-critical only when the client did not change', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery(),
+          'e2e-critical': skipped,
+        },
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ client: 'true' }),
+          'e2e-critical': skipped,
+        },
+      })
+    ).toEqual(['e2e-critical: skipped']);
+  });
+
+  it('authorizes a skipped visual-regression only when the client did not change', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery(),
+          'visual-regression': skipped,
+        },
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ client: 'true' }),
+          'visual-regression': skipped,
+        },
+      })
+    ).toEqual(['visual-regression: skipped']);
+  });
+
+  it('rejects a client-scoped skip when client changed', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ client: 'true' }),
+          'a11y-gate': skipped,
+        },
+      })
+    ).toEqual(['a11y-gate: skipped']);
+  });
+
+  it('rejects a client-scoped skip when shared changed', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ shared: 'true' }),
+          'a11y-gate': skipped,
+        },
+      })
+    ).toEqual(['a11y-gate: skipped']);
+  });
+
+  it('keeps client-scoped authorization independent from server changes', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-tests',
+        needs: {
+          'repo-discovery': discovery({ server: 'true' }),
+          'a11y-gate': skipped,
+        },
+      })
+    ).toEqual([]);
   });
 
   it('rejects a path-scoped skip when shared changed', () => {
@@ -187,33 +329,68 @@ describe('stage-aggregator-verdict (postbuild-tests)', () => {
 });
 
 describe('stage-aggregator-verdict (postbuild-analysis)', () => {
-  it('accepts skips of the four disabled analysis jobs', () => {
-    const problematic = evaluateStageAggregator({
-      mode: 'postbuild-analysis',
-      needs: {
-        'repo-discovery': discovery(),
-        'build-complete': success,
-        'client-sonarqube': skipped,
-        'server-sonarqube': skipped,
-        'client-depcheck': skipped,
-        'server-depcheck': skipped,
-      },
-    });
+  const analysisNeeds = (overrides = {}) => ({
+    'repo-discovery': discovery(),
+    'build-complete': success,
+    'client-sonarqube': skipped,
+    'server-sonarqube': skipped,
+    ...overrides,
+  });
 
-    expect(problematic).toEqual([]);
+  it('accepts sonar skips while the SONAR_ENABLED flip is off', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-analysis',
+        needs: analysisNeeds(),
+      })
+    ).toEqual([]);
+  });
+
+  it('accepts sonar skips on fork PRs', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-analysis',
+        needs: analysisNeeds({
+          'repo-discovery': discovery({ client: 'true', server: 'true' }),
+        }),
+        sonarEnabled: 'true',
+        forkPr: 'true',
+      })
+    ).toEqual([]);
+  });
+
+  it('accepts a sonar skip when its area did not change', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-analysis',
+        needs: analysisNeeds({
+          'repo-discovery': discovery({ client: 'true' }),
+          'client-sonarqube': success,
+        }),
+        sonarEnabled: 'true',
+      })
+    ).toEqual([]);
+  });
+
+  it('rejects a sonar skip when enabled and its area changed', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-analysis',
+        needs: analysisNeeds({
+          'repo-discovery': discovery({ server: 'true' }),
+          'server-sonarqube': skipped,
+        }),
+        sonarEnabled: 'true',
+      })
+    ).toEqual(['server-sonarqube: skipped']);
   });
 
   it('rejects a skipped build-complete', () => {
     const problematic = evaluateStageAggregator({
       mode: 'postbuild-analysis',
-      needs: {
-        'repo-discovery': discovery(),
+      needs: analysisNeeds({
         'build-complete': skipped,
-        'client-sonarqube': skipped,
-        'server-sonarqube': skipped,
-        'client-depcheck': skipped,
-        'server-depcheck': skipped,
-      },
+      }),
     });
 
     expect(problematic).toEqual(['build-complete: skipped']);
@@ -349,6 +526,123 @@ describe('stage-aggregator-verdict (CLI)', () => {
 
     expect(status).toBe(1);
     expect(stderr).toContain('NEEDS no es JSON válido');
+  });
+});
+
+describe('stage-aggregator-verdict (postbuild-security)', () => {
+  const securityNeeds = (overrides = {}) => ({
+    'repo-discovery': discovery(),
+    'build-complete': success,
+    'security-functional': success,
+    'schemathesis-blackbox': success,
+    'zap-baseline': success,
+    'image-secret-scan': success,
+    'container-hardening': success,
+    ...overrides,
+  });
+
+  it('passes when every security gate succeeds', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-security',
+        needs: securityNeeds(),
+      })
+    ).toEqual([]);
+  });
+
+  it('authorizes server-scoped skips when server and shared did not change', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-security',
+        needs: securityNeeds({
+          'security-functional': skipped,
+          'schemathesis-blackbox': skipped,
+          'zap-baseline': skipped,
+          'image-secret-scan': skipped,
+          'container-hardening': skipped,
+        }),
+      })
+    ).toEqual([]);
+  });
+
+  it('rejects a security skip when server changed', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-security',
+        needs: securityNeeds({
+          'repo-discovery': discovery({ server: 'true' }),
+          'image-secret-scan': skipped,
+        }),
+      })
+    ).toEqual(['image-secret-scan: skipped']);
+  });
+
+  it('rejects a security skip when shared changed', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-security',
+        needs: securityNeeds({
+          'repo-discovery': discovery({ shared: 'true' }),
+          'container-hardening': skipped,
+        }),
+      })
+    ).toEqual(['container-hardening: skipped']);
+  });
+
+  it('fails on any non-success and reports every problematic entry', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'postbuild-security',
+        needs: securityNeeds({
+          'security-functional': { result: 'failure' },
+          'schemathesis-blackbox': { result: 'cancelled' },
+        }),
+      })
+    ).toEqual([
+      'security-functional: failure',
+      'schemathesis-blackbox: cancelled',
+    ]);
+  });
+
+  it('CLI: propagates SONAR_ENABLED and FORK_PR to the analysis verdict', () => {
+    const needs = {
+      'repo-discovery': discovery({ server: 'true' }),
+      'build-complete': success,
+      'client-sonarqube': success,
+      'server-sonarqube': skipped,
+    };
+    const fork = runCliResult({
+      mode: 'postbuild-analysis',
+      needs,
+      sonarEnabled: 'true',
+      forkPr: 'true',
+    });
+    expect(fork.status).toBe(0);
+
+    const bad = runCliResult({
+      mode: 'postbuild-analysis',
+      needs,
+      sonarEnabled: 'true',
+      forkPr: 'false',
+    });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain('server-sonarqube: skipped');
+  });
+
+  it('CLI: exits 0 on success and 1 on failure', () => {
+    const ok = runCliResult({
+      mode: 'postbuild-security',
+      needs: securityNeeds(),
+    });
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toContain('POSTBUILD SECURITY succeeded');
+
+    const bad = runCliResult({
+      mode: 'postbuild-security',
+      needs: securityNeeds({ 'image-secret-scan': { result: 'failure' } }),
+    });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain('image-secret-scan: failure');
   });
 });
 

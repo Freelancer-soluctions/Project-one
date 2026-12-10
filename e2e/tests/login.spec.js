@@ -10,7 +10,7 @@ test.describe('Login Flow', () => {
     dashboardPage = new DashboardPage(page);
   });
 
-  test('WHEN user navigates to login page and enters valid credentials THEN redirected to dashboard and session persisted', async ({
+  test('WHEN user navigates to login page and enters valid credentials THEN redirected to dashboard and session persisted @critical', async ({
     page,
   }) => {
     test.setTimeout(60000);

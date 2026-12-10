@@ -49,6 +49,8 @@ Unit (Client + Server)
 **Objetivo:**
 Validar comportamiento de componentes y hooks sin depender de implementación interna.
 
+> Colocación en CI y desviación respecto a §23.3: [`docs/ci-cd/client-component-testing.md`](../ci-cd/client-component-testing.md).
+
 ---
 
 #### Server (Express)
@@ -67,6 +69,45 @@ Validar lógica de negocio, servicios y funciones puras.
 
 **Objetivo:**
 Validar endpoints HTTP, controladores y flujo entre capas del backend (Server).
+
+#### 4.2.1 Integración estrecha (Stage 2, source-level)
+
+Change: `ci-stage2-narrow-integration`. Capa acotada que corre **antes del build**, en paralelo con
+los unit tests, porque no necesita el artifact compilado ni levantar la app.
+
+**Regla de decisión (las 3 a la vez).** Un test es “estrecho” solo si:
+
+1. no necesita el artifact compilado del Stage 3;
+2. es rápido (< ~1-2 min por suite);
+3. prueba **un único** punto de integración (p. ej. un DAO/repositorio contra PostgreSQL real).
+
+Si falla cualquiera → Stage 4 (post-build), no Stage 2.
+
+**Implementación**
+
+- Script: `npm run test:integration:narrow --workspace=apps/server`.
+- Config dedicada: `apps/server/vitest.narrow.config.ts` (`mergeConfig` de la compartida; no toca
+  `vitest.config.ts`).
+- `globalSetup`: `apps/server/tests/narrow/globalSetup.ts` levanta PostgreSQL con Testcontainers,
+  aplica `prisma migrate deploy` y expone la URL; el teardown detiene el contenedor.
+- Imagen pineada: `postgres:16-alpine` (misma versión que CI/tests/preview; no `latest`).
+- **Naming:** sufijo `.narrow.integration.test.ts` (p. ej.
+  `src/modules/warehouse/__tests__/warehouse-dao.narrow.integration.test.ts`), distinto de los
+  `*.integration.test.ts` amplios del Stage 4.
+
+**Cuidados**
+
+- **No mockear lo que se prueba:** si la BD está mockeada, el test deja de ser integración. Usa el
+  contenedor real.
+- **Limpieza:** el teardown global para el contenedor; los tests limpian sus filas. No debe quedar
+  estado residual entre corridas.
+- **Sin skip silencioso:** sin Docker la suite **falla** con un mensaje de prerequisito.
+- **No tests lentos:** si un caso supera ~2 min, se reclasifica a Stage 4; no se sube el budget de
+  Stage 2.
+
+**CI:** job `test-integration-narrow` (`.github/workflows/ci.yml`), `ubuntu-latest` con Docker, sin
+service container, blocking y agregado en `prebuild-tests-complete`; un fallo aborta antes del build.
+Ver también §23.3 Stage 2 en `docs/ci-cd/ci-cd-pipeline-empresarial.md`.
 
 #### Estrategia de Seeded Test Data (Database Seeding)
 

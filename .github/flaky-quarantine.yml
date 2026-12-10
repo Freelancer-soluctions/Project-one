@@ -24,7 +24,7 @@
 #
 # RESTAURACIÓN (task 5.5)
 #   La métrica semanal (`flaky-weekly.yml`) lista los tests de esta lista con
-#   pass-rate ≥70% en los últimos 14 días como "ready for review". Quien lo
+#   pass-rate ≥95% en los últimos 14 días como "ready for review". Quien lo
 #  .restore borra la entrada en un PR — nadie más, ninguna automatización.
 #
 # COMPARTIMIENTO SALUDABLE: share de cuarentena <1% del total de la suite. Al

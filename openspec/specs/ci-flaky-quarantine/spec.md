@@ -8,7 +8,7 @@ Detecta y pone en cuarentena tests intermitentes en CI mediante una métrica sem
 
 ### Requirement: Weekly flaky metric with quarantine threshold
 
-A scheduled weekly workflow SHALL compute the per-test pass rate from the JUnit XML reports published by the test jobs during a trailing 14-day observation window, and SHALL flag as quarantine candidate every test executed in at least 10 runs of that window whose pass rate is below 70%.
+A scheduled weekly workflow SHALL compute the per-test pass rate from the JUnit XML reports published by the test jobs during a trailing 14-day observation window, and SHALL flag as quarantine candidate every test executed in at least 10 runs of that window whose pass rate is below 95% (alineado con BuildPulse; la desviación respecto al 70% anterior queda justificada por §23.3 de la guía).
 
 #### Scenario: Intermittent test is flagged
 
@@ -25,6 +25,37 @@ A scheduled weekly workflow SHALL compute the per-test pass rate from the JUnit 
 
 - **WHEN** a test executed in only 4 runs of the observation window and failed once
 - **THEN** it is NOT flagged as a quarantine candidate and the report lists it as "insufficient data"
+
+#### Scenario: Threshold
+
+- **WHEN** la métrica evalúa un test con datos suficientes
+- **THEN** el umbral aplicado es 95% pass-rate (`PASS_RATE_MIN = 0.95`)
+
+### Requirement: Protected paths are never quarantined
+
+Security gates and contract tests SHALL NOT be quarantined (protected paths: auth, pagos, migraciones DB, contract tests, security gates). A failing protected-path test SHALL be fixed or the gate kept red — never added to the quarantine list.
+
+#### Scenario: Protected test is not quarantined
+
+- **WHEN** un test pertenece a un protected path (auth, pagos, migraciones DB, contract tests, security gates)
+- **THEN** no se añade a `.github/flaky-quarantine.yml` y sigue bloqueando el PR
+- **AND** la revisión rechaza una entrada de cuarentena para ese test
+
+### Requirement: Quarantine expiry and exit criteria
+
+Every quarantine entry SHALL expire at most 3 months after its `date` and SHALL have an explicit exit: fix, remove or downgrade the test. There SHALL be no automatic restore (no auto-removal after 7 days); restoring a test to the blocking suite SHALL require human verification.
+
+#### Scenario: Entry reaches its expiry
+
+- **WHEN** una entrada de cuarentena cumple su caducidad (≤3 meses desde `date`)
+- **THEN** el owner debe resolverla con una salida explícita (fix, remove o bajar de nivel)
+- **AND** ningún workflow la restaura automáticamente
+
+#### Scenario: Restoration requires human verification
+
+- **WHEN** un test en cuarentena alcanza ≥95% pass-rate en la ventana
+- **THEN** la métrica lo lista como candidato a restaurar
+- **AND** solo un PR humano con verificación borra la entrada
 
 ### Requirement: Quarantine list with human restoration
 
@@ -43,7 +74,7 @@ Tests SHALL be quarantined only by adding an entry to the committed quarantine l
 
 #### Scenario: Restoration requires a human pull request
 
-- **WHEN** the weekly report shows a quarantined test with a pass rate at or above 70% across the last 14 days
+- **WHEN** the weekly report shows a quarantined test with a pass rate at or above 95% across the last 14 days
 - **THEN** no automation removes the entry; only a human pull request deleting it returns the test to blocking runs
 
 ### Requirement: No silent skipping of flaky tests

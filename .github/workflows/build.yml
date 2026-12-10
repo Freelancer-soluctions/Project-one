@@ -63,6 +63,15 @@ on:
   # nunca encontrará un Build exitoso. Agregado 2026-12-08 (trigger-divergence fix).
   workflow_dispatch: {}
 
+  # Rebuild semanal (change `ci-build-docker-cache-and-vuln-fix`):
+  # `RUN apk upgrade --no-cache` nunca se re-ejecuta solo (su capa solo cambia
+  # si cambia la cadena padre). Un rebuild programado con
+  # `no-cache-filters: base` refresca los paquetes OS sin destruir el cache de
+  # deps/build, y vuelve a pasar por el scan bloqueante + attest + malware.
+  # Lunes 03:30 UTC (después de `scheduled-security` 03:00).
+  schedule:
+    - cron: '30 3 * * 1'
+
   # Reusable workflow: permite que ci.yml llame a build.yml como job inline,
   # eliminando el polling cross-workflow. Cuando se invoca como reusable, los
   # artifacts (transfer-package) se suben al mismo run, así que downstream jobs
@@ -379,6 +388,9 @@ jobs:
           # consuma un run de main.
           cache-from: type=gha,scope=server-image
           cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=server-image' || '' }}
+          # Solo en el rebuild semanal: invalida la etapa `base` (apk upgrade)
+          # sin tirar el cache de deps/build. En push/PR el cache sigue intacto.
+          no-cache-filters: ${{ github.event_name == 'schedule' && 'base' || '' }}
 
       # Validación SBOM (CISA 2026 minimum elements): fail-closed, blocking desde dia uno.
       # Genera el SBOM desde el filesystem y valida que cumpla los elementos minimos.
@@ -443,12 +455,20 @@ jobs:
           egress-policy: audit
 
       # Sin checkout: el sujeto llega por job outputs, no del workspace.
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-name: ${{ needs.image.outputs.image }}
           subject-digest: ${{ needs.image.outputs.digest }}
           push-to-registry: true
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
   # ═══════════════════════════════════════════════════════════════
   # Contenido y estructura de la imagen (change

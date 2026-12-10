@@ -24,6 +24,7 @@ lerna-debug.log*
 coverage/
 /.nyc_output
 e2e/test-results/
+e2e/a11y-reports/
 *.lcov
 **/reports/*
 !**/reports/.gitkeep
@@ -106,3 +107,8 @@ _edit_design.mjs
 # Scored summaries (baseline/) and token logs (tokens/) are committed on purpose.
 docs/opencode/eval/runs/*
 !docs/opencode/eval/runs/.gitkeep
+e2e/visual-reports/
+schemathesis-report/
+schema-coverage.html
+.hypothesis/
+.schemathesis/

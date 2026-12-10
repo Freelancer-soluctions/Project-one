@@ -426,8 +426,6 @@ ci-complete:
     - server-sonarqube
     - client-coverage
     - server-coverage
-    - client-depcheck
-    - server-depcheck
     - test-unit-client
     - test-unit-server
     - test-integration
@@ -510,10 +508,16 @@ client-format-check:
 | Unit Tests     | ⚠️ **YA NO deshabilitados** — ver tabla siguiente                                                | L744 / L843   |
 | Build          | client-build, server-build                                                                       | ⚠️ stale      |
 | Coverage       | ⚠️ **YA NO deshabilitados** — ver tabla siguiente                                                | L1514 / L1603 |
-| DepCheck       | client-depcheck, server-depcheck                                                                 | ⚠️ stale      |
 | Integration    | test-integration (activo, no advisory — **NO pertenece a esta tabla**)                           | L1665         |
 | Smoke          | test-smoke (activo, no advisory — **NO pertenece a esta tabla**)                                 | L1717         |
 | E2E            | e2e                                                                                              | L1769         |
+
+> **Actualización 2026-12 (change `ci-stage4-sonar-quality-gate`):** DepCheck se retiró del
+> pipeline (Stage 2 cubre dependencias con knip) y `client-sonarqube`/`server-sonarqube`
+> ya no son gates muertos: se activan con `vars.SONAR_ENABLED=true` y `wait` bloqueante con
+> `vars.SONAR_QUALITY_GATE_WAIT=true`. La fuente de verdad del estado actual es
+> `docs/CONTEXT-CICD.md` §3.1 y `docs/learning/quality-gates.md`; esta página conserva el
+> snapshot histórico del DAG.
 
 ### Jobs de TESTING re-activados (change `coverage-tripwire-stage-2d`, 2026-10-01)
 
@@ -555,7 +559,8 @@ client-format-check:
 
 > "CI*MINIMAL=true ES INTENCIONAL → CI en modo mínimo/incremental. Muchos jobs if: false (disabled a propósito):
 > \*-build, sonarqube, coverage, depcheck, test-unit-*, test-integration, test-smoke, e2e, format-check, typecheck,
-> complexity, dead-code, import-bounds. NO son bugs; no activarlos 'para que funcione'." + bullet 2026-09-14:
+> complexity, dead-code, import-bounds. NO son bugs; no activarlos 'para que funcione'." _(cita histórica; ver nota de
+> actualización 2026-12 más abajo: depcheck retirado y Sonar activo por flip)_ + bullet 2026-09-14:
 > `client-lint`/`server-lint`/`actionlint` activos path-scoped standalone (change `ci-prebuild-quality-lint`).
 
 ### 2.4 `docs/learning/ci-cd/07-quality-yml-reusable.md` §11
@@ -616,7 +621,6 @@ flowchart TD
         SFMT["server-format/typecheck/\ncomplexity/dead-code/import-bounds"]
         CBUILD["client-build\nserver-build"]
         COV["client-coverage\nserver-coverage"]
-        DPCHECK["client-depcheck\nserver-depcheck"]
         TUNIT["test-unit-client\ntest-unit-server"]
         TINT["test-integration"]
         TSMOKE["test-smoke"]
@@ -647,7 +651,6 @@ flowchart TD
     CLINT --> CBUILD
     SLINT --> CBUILD
     CBUILD --> COV
-    CBUILD --> DPCHECK
 
     VS --> CC
     CL --> CC
@@ -660,7 +663,6 @@ flowchart TD
     ALINT --> CC
     CBUILD --> CC
     COV --> CC
-    DPCHECK --> CC
     TUNIT --> CC
     TINT --> CC
     TSMOKE --> CC
@@ -673,7 +675,7 @@ flowchart TD
 
     class VS,CL,PTL,DCO required
     class DR,ZWG,CLINT,SLINT,ALINT nonblocking
-    class CFMT,SFMT,CBUILD,COV,DPCHECK,TUNIT,TINT,TSMOKE,E2E skipped
+    class CFMT,SFMT,CBUILD,COV,TUNIT,TINT,TSMOKE,E2E skipped
     class RD,CC always
 ```
 

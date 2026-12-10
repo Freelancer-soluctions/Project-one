@@ -1,0 +1,1496 @@
+{
+  "total": {
+    "lines": { "total": 4482, "covered": 1268, "skipped": 0, "pct": 28.29 },
+    "statements": {
+      "total": 4587,
+      "covered": 1273,
+      "skipped": 0,
+      "pct": 27.75
+    },
+    "functions": { "total": 912, "covered": 40, "skipped": 0, "pct": 4.38 },
+    "branches": { "total": 2316, "covered": 125, "skipped": 0, "pct": 5.39 },
+    "branchesTrue": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\app.ts": {
+    "lines": { "total": 43, "covered": 17, "skipped": 0, "pct": 39.53 },
+    "functions": { "total": 7, "covered": 1, "skipped": 0, "pct": 14.28 },
+    "statements": { "total": 44, "covered": 17, "skipped": 0, "pct": 38.63 },
+    "branches": { "total": 18, "covered": 3, "skipped": 0, "pct": 16.66 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\common\\crypto\\hashValue.ts": {
+    "lines": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\common\\crypto\\index.ts": {
+    "lines": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\config\\cors.ts": {
+    "lines": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\config\\db.ts": {
+    "lines": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "branches": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\config\\dotenv.ts": {
+    "lines": { "total": 8, "covered": 7, "skipped": 0, "pct": 87.5 },
+    "functions": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "statements": { "total": 8, "covered": 7, "skipped": 0, "pct": 87.5 },
+    "branches": { "total": 6, "covered": 4, "skipped": 0, "pct": 66.66 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\config\\aws\\secret-manager.client.ts": {
+    "lines": { "total": 5, "covered": 4, "skipped": 0, "pct": 80 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 5, "covered": 4, "skipped": 0, "pct": 80 },
+    "branches": { "total": 4, "covered": 2, "skipped": 0, "pct": 50 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\config\\aws\\secrets.ts": {
+    "lines": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\docs\\schemas-shift-left.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\docs\\schemas.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\docs\\swagger-options.ts": {
+    "lines": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\docs\\swagger.ts": {
+    "lines": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\logger\\dev.ts": {
+    "lines": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "functions": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "statements": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\logger\\index.ts": {
+    "lines": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "branches": { "total": 4, "covered": 3, "skipped": 0, "pct": 75 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\logger\\production.ts": {
+    "lines": { "total": 5, "covered": 3, "skipped": 0, "pct": 60 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 5, "covered": 3, "skipped": 0, "pct": 60 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\logger\\uat.ts": {
+    "lines": { "total": 5, "covered": 3, "skipped": 0, "pct": 60 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 5, "covered": 3, "skipped": 0, "pct": 60 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\csp-report-handle.ts": {
+    "lines": { "total": 12, "covered": 2, "skipped": 0, "pct": 16.66 },
+    "functions": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 },
+    "statements": { "total": 12, "covered": 2, "skipped": 0, "pct": 16.66 },
+    "branches": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\encription-prisma-middleware.ts": {
+    "lines": { "total": 152, "covered": 15, "skipped": 0, "pct": 9.86 },
+    "functions": { "total": 10, "covered": 2, "skipped": 0, "pct": 20 },
+    "statements": { "total": 156, "covered": 15, "skipped": 0, "pct": 9.61 },
+    "branches": { "total": 85, "covered": 5, "skipped": 0, "pct": 5.88 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\errorHandler.ts": {
+    "lines": { "total": 35, "covered": 2, "skipped": 0, "pct": 5.71 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 36, "covered": 2, "skipped": 0, "pct": 5.55 },
+    "branches": { "total": 25, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\index.ts": {
+    "lines": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\rateLimit.ts": {
+    "lines": { "total": 11, "covered": 6, "skipped": 0, "pct": 54.54 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 11, "covered": 6, "skipped": 0, "pct": 54.54 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\requireApprovalPermission.ts": {
+    "lines": { "total": 23, "covered": 4, "skipped": 0, "pct": 17.39 },
+    "functions": { "total": 5, "covered": 1, "skipped": 0, "pct": 20 },
+    "statements": { "total": 25, "covered": 4, "skipped": 0, "pct": 16 },
+    "branches": { "total": 24, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\validateNumericPathParam.ts": {
+    "lines": { "total": 13, "covered": 3, "skipped": 0, "pct": 23.07 },
+    "functions": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 },
+    "statements": { "total": 13, "covered": 3, "skipped": 0, "pct": 23.07 },
+    "branches": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\validatePathParam.ts": {
+    "lines": { "total": 12, "covered": 1, "skipped": 0, "pct": 8.33 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 12, "covered": 1, "skipped": 0, "pct": 8.33 },
+    "branches": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\validateQueryParams.ts": {
+    "lines": { "total": 10, "covered": 7, "skipped": 0, "pct": 70 },
+    "functions": { "total": 3, "covered": 2, "skipped": 0, "pct": 66.66 },
+    "statements": { "total": 11, "covered": 7, "skipped": 0, "pct": 63.63 },
+    "branches": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\validateSchema.ts": {
+    "lines": { "total": 9, "covered": 2, "skipped": 0, "pct": 22.22 },
+    "functions": { "total": 3, "covered": 1, "skipped": 0, "pct": 33.33 },
+    "statements": { "total": 10, "covered": 2, "skipped": 0, "pct": 20 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\verifyCsrf.ts": {
+    "lines": { "total": 28, "covered": 14, "skipped": 0, "pct": 50 },
+    "functions": { "total": 3, "covered": 2, "skipped": 0, "pct": 66.66 },
+    "statements": { "total": 28, "covered": 14, "skipped": 0, "pct": 50 },
+    "branches": { "total": 17, "covered": 6, "skipped": 0, "pct": 35.29 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\verifyRole.ts": {
+    "lines": { "total": 38, "covered": 20, "skipped": 0, "pct": 52.63 },
+    "functions": { "total": 6, "covered": 4, "skipped": 0, "pct": 66.66 },
+    "statements": { "total": 39, "covered": 21, "skipped": 0, "pct": 53.84 },
+    "branches": { "total": 27, "covered": 15, "skipped": 0, "pct": 55.55 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\middleware\\verifyToken.ts": {
+    "lines": { "total": 21, "covered": 13, "skipped": 0, "pct": 61.9 },
+    "functions": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "statements": { "total": 21, "covered": 13, "skipped": 0, "pct": 61.9 },
+    "branches": { "total": 19, "covered": 10, "skipped": 0, "pct": 52.63 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\attendance\\controller.ts": {
+    "lines": { "total": 15, "covered": 4, "skipped": 0, "pct": 26.66 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 15, "covered": 4, "skipped": 0, "pct": 26.66 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\attendance\\dao.ts": {
+    "lines": { "total": 39, "covered": 4, "skipped": 0, "pct": 10.25 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 39, "covered": 4, "skipped": 0, "pct": 10.25 },
+    "branches": { "total": 42, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\attendance\\routes.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\attendance\\service.ts": {
+    "lines": { "total": 16, "covered": 5, "skipped": 0, "pct": 31.25 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 16, "covered": 5, "skipped": 0, "pct": 31.25 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\attendance\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\attendance\\schemas\\attendance.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\auth\\controller.ts": {
+    "lines": { "total": 31, "covered": 7, "skipped": 0, "pct": 22.58 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 31, "covered": 7, "skipped": 0, "pct": 22.58 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\auth\\dao.ts": {
+    "lines": { "total": 26, "covered": 10, "skipped": 0, "pct": 38.46 },
+    "functions": { "total": 9, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 26, "covered": 10, "skipped": 0, "pct": 38.46 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\auth\\routes.ts": {
+    "lines": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\auth\\service.ts": {
+    "lines": { "total": 59, "covered": 5, "skipped": 0, "pct": 8.47 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 59, "covered": 5, "skipped": 0, "pct": 8.47 },
+    "branches": { "total": 34, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\auth\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\auth\\schemas\\auth.joi.ts": {
+    "lines": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clientOrder\\controller.ts": {
+    "lines": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clientOrder\\dao.ts": {
+    "lines": { "total": 54, "covered": 8, "skipped": 0, "pct": 14.81 },
+    "functions": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 54, "covered": 8, "skipped": 0, "pct": 14.81 },
+    "branches": { "total": 34, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clientOrder\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clientOrder\\service.ts": {
+    "lines": { "total": 25, "covered": 7, "skipped": 0, "pct": 28 },
+    "functions": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 27, "covered": 7, "skipped": 0, "pct": 25.92 },
+    "branches": { "total": 21, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clientOrder\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clientOrder\\schemas\\clientOrder.joi.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clients\\controller.ts": {
+    "lines": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clients\\dao.ts": {
+    "lines": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "branches": { "total": 21, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clients\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clients\\service.ts": {
+    "lines": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clients\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\clients\\schemas\\clients.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\departments\\controller.ts": {
+    "lines": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\departments\\dao.ts": {
+    "lines": { "total": 18, "covered": 7, "skipped": 0, "pct": 38.88 },
+    "functions": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 7, "skipped": 0, "pct": 38.88 },
+    "branches": { "total": 15, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\departments\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\departments\\service.ts": {
+    "lines": { "total": 13, "covered": 5, "skipped": 0, "pct": 38.46 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 5, "skipped": 0, "pct": 38.46 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\departments\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\departments\\schemas\\departments.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\employees\\controller.ts": {
+    "lines": { "total": 35, "covered": 10, "skipped": 0, "pct": 28.57 },
+    "functions": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 35, "covered": 10, "skipped": 0, "pct": 28.57 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\employees\\dao.ts": {
+    "lines": { "total": 67, "covered": 19, "skipped": 0, "pct": 28.35 },
+    "functions": { "total": 21, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 68, "covered": 19, "skipped": 0, "pct": 27.94 },
+    "branches": { "total": 53, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\employees\\routes.ts": {
+    "lines": { "total": 12, "covered": 12, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 12, "covered": 12, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\employees\\service.ts": {
+    "lines": { "total": 77, "covered": 11, "skipped": 0, "pct": 14.28 },
+    "functions": { "total": 11, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 84, "covered": 11, "skipped": 0, "pct": 13.09 },
+    "branches": { "total": 52, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\employees\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\employees\\schemas\\employees.joi.ts": {
+    "lines": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\controller.ts": {
+    "lines": { "total": 41, "covered": 14, "skipped": 0, "pct": 34.14 },
+    "functions": { "total": 6, "covered": 1, "skipped": 0, "pct": 16.66 },
+    "statements": { "total": 44, "covered": 14, "skipped": 0, "pct": 31.81 },
+    "branches": { "total": 18, "covered": 7, "skipped": 0, "pct": 38.88 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\dao.ts": {
+    "lines": { "total": 60, "covered": 21, "skipped": 0, "pct": 35 },
+    "functions": { "total": 10, "covered": 2, "skipped": 0, "pct": 20 },
+    "statements": { "total": 62, "covered": 23, "skipped": 0, "pct": 37.09 },
+    "branches": { "total": 39, "covered": 16, "skipped": 0, "pct": 41.02 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\routes.ts": {
+    "lines": { "total": 8, "covered": 8, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 8, "covered": 8, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\service.ts": {
+    "lines": { "total": 81, "covered": 18, "skipped": 0, "pct": 22.22 },
+    "functions": { "total": 10, "covered": 3, "skipped": 0, "pct": 30 },
+    "statements": { "total": 83, "covered": 18, "skipped": 0, "pct": 21.68 },
+    "branches": { "total": 55, "covered": 7, "skipped": 0, "pct": 12.72 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\stateMachine.ts": {
+    "lines": { "total": 9, "covered": 3, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 10, "covered": 3, "skipped": 0, "pct": 30 },
+    "branches": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\attendee\\controller.ts": {
+    "lines": { "total": 21, "covered": 4, "skipped": 0, "pct": 19.04 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 21, "covered": 4, "skipped": 0, "pct": 19.04 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\attendee\\dao.ts": {
+    "lines": { "total": 53, "covered": 12, "skipped": 0, "pct": 22.64 },
+    "functions": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 53, "covered": 12, "skipped": 0, "pct": 22.64 },
+    "branches": { "total": 30, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\attendee\\routes.ts": {
+    "lines": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 5, "covered": 5, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\attendee\\rsvp-fixtures.ts": {
+    "lines": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\attendee\\service.ts": {
+    "lines": { "total": 87, "covered": 7, "skipped": 0, "pct": 8.04 },
+    "functions": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 87, "covered": 7, "skipped": 0, "pct": 8.04 },
+    "branches": { "total": 66, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\attendee\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\schemas\\event-rsvp.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\events\\schemas\\events.joi.ts": {
+    "lines": { "total": 11, "covered": 5, "skipped": 0, "pct": 45.45 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 11, "covered": 5, "skipped": 0, "pct": 45.45 },
+    "branches": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\expenses\\controller.ts": {
+    "lines": { "total": 15, "covered": 4, "skipped": 0, "pct": 26.66 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 15, "covered": 4, "skipped": 0, "pct": 26.66 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\expenses\\dao.ts": {
+    "lines": { "total": 45, "covered": 5, "skipped": 0, "pct": 11.11 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 45, "covered": 5, "skipped": 0, "pct": 11.11 },
+    "branches": { "total": 46, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\expenses\\routes.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\expenses\\service.ts": {
+    "lines": { "total": 16, "covered": 5, "skipped": 0, "pct": 31.25 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 16, "covered": 5, "skipped": 0, "pct": 31.25 },
+    "branches": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\expenses\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\expenses\\schemas\\expenses.joi.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\inventoryMovement\\controller.ts": {
+    "lines": { "total": 16, "covered": 4, "skipped": 0, "pct": 25 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 16, "covered": 4, "skipped": 0, "pct": 25 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\inventoryMovement\\dao.ts": {
+    "lines": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "branches": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\inventoryMovement\\routes.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\inventoryMovement\\service.ts": {
+    "lines": { "total": 14, "covered": 4, "skipped": 0, "pct": 28.57 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 14, "covered": 4, "skipped": 0, "pct": 28.57 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\inventoryMovement\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\inventoryMovement\\schemas\\inventoryMovement.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\news\\controller.ts": {
+    "lines": { "total": 22, "covered": 5, "skipped": 0, "pct": 22.72 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 22, "covered": 5, "skipped": 0, "pct": 22.72 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\news\\dao.ts": {
+    "lines": { "total": 19, "covered": 7, "skipped": 0, "pct": 36.84 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 19, "covered": 7, "skipped": 0, "pct": 36.84 },
+    "branches": { "total": 32, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\news\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\news\\service.ts": {
+    "lines": { "total": 23, "covered": 5, "skipped": 0, "pct": 21.73 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 23, "covered": 5, "skipped": 0, "pct": 21.73 },
+    "branches": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\news\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\news\\schemas\\news.joi.ts": {
+    "lines": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\controller.ts": {
+    "lines": { "total": 60, "covered": 13, "skipped": 0, "pct": 21.66 },
+    "functions": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 60, "covered": 13, "skipped": 0, "pct": 21.66 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\dao.ts": {
+    "lines": { "total": 96, "covered": 24, "skipped": 0, "pct": 25 },
+    "functions": { "total": 32, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 101, "covered": 24, "skipped": 0, "pct": 23.76 },
+    "branches": { "total": 54, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\routes.ts": {
+    "lines": { "total": 16, "covered": 16, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 16, "covered": 16, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\service.ts": {
+    "lines": { "total": 88, "covered": 13, "skipped": 0, "pct": 14.77 },
+    "functions": { "total": 15, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 91, "covered": 13, "skipped": 0, "pct": 14.28 },
+    "branches": { "total": 36, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\schemas\\notes.joi.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\utils\\colorMapper.ts": {
+    "lines": { "total": 3, "covered": 2, "skipped": 0, "pct": 66.66 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 3, "covered": 2, "skipped": 0, "pct": 66.66 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\utils\\index.ts": {
+    "lines": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\notes\\utils\\mentionParser.ts": {
+    "lines": { "total": 19, "covered": 2, "skipped": 0, "pct": 10.52 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 20, "covered": 2, "skipped": 0, "pct": 10 },
+    "branches": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\orders\\money.joi.ts": {
+    "lines": { "total": 3, "covered": 1, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 3, "covered": 1, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\orders\\orderLifecycle.ts": {
+    "lines": { "total": 10, "covered": 5, "skipped": 0, "pct": 50 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 11, "covered": 5, "skipped": 0, "pct": 45.45 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\breakdown.ts": {
+    "lines": { "total": 10, "covered": 3, "skipped": 0, "pct": 30 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 3, "skipped": 0, "pct": 23.07 },
+    "branches": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\compute.ts": {
+    "lines": { "total": 16, "covered": 3, "skipped": 0, "pct": 18.75 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 17, "covered": 3, "skipped": 0, "pct": 17.64 },
+    "branches": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\controller.ts": {
+    "lines": { "total": 21, "covered": 5, "skipped": 0, "pct": 23.8 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 21, "covered": 5, "skipped": 0, "pct": 23.8 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\dao.ts": {
+    "lines": { "total": 26, "covered": 6, "skipped": 0, "pct": 23.07 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 26, "covered": 6, "skipped": 0, "pct": 23.07 },
+    "branches": { "total": 62, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\leave-deduction.ts": {
+    "lines": { "total": 17, "covered": 2, "skipped": 0, "pct": 11.76 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 17, "covered": 2, "skipped": 0, "pct": 11.76 },
+    "branches": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\service.ts": {
+    "lines": { "total": 79, "covered": 12, "skipped": 0, "pct": 15.18 },
+    "functions": { "total": 13, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 82, "covered": 12, "skipped": 0, "pct": 14.63 },
+    "branches": { "total": 65, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\payroll\\schemas\\payroll.joi.ts": {
+    "lines": { "total": 10, "covered": 6, "skipped": 0, "pct": 60 },
+    "functions": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 },
+    "statements": { "total": 11, "covered": 7, "skipped": 0, "pct": 63.63 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\performanceEvaluation\\controller.ts": {
+    "lines": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\performanceEvaluation\\dao.ts": {
+    "lines": { "total": 30, "covered": 4, "skipped": 0, "pct": 13.33 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 33, "covered": 4, "skipped": 0, "pct": 12.12 },
+    "branches": { "total": 34, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\performanceEvaluation\\routes.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\performanceEvaluation\\service.ts": {
+    "lines": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\performanceEvaluation\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\performanceEvaluation\\schemas\\performanceEvaluation.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\permission\\controller.ts": {
+    "lines": { "total": 16, "covered": 4, "skipped": 0, "pct": 25 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 16, "covered": 4, "skipped": 0, "pct": 25 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\permission\\dao.ts": {
+    "lines": { "total": 22, "covered": 4, "skipped": 0, "pct": 18.18 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 22, "covered": 4, "skipped": 0, "pct": 18.18 },
+    "branches": { "total": 66, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\permission\\routes.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\permission\\service.ts": {
+    "lines": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 4, "skipped": 0, "pct": 30.76 },
+    "branches": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\permission\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\permission\\schemas\\permission.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\positions\\controller.ts": {
+    "lines": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\positions\\dao.ts": {
+    "lines": { "total": 18, "covered": 7, "skipped": 0, "pct": 38.88 },
+    "functions": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 7, "skipped": 0, "pct": 38.88 },
+    "branches": { "total": 15, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\positions\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\positions\\service.ts": {
+    "lines": { "total": 13, "covered": 5, "skipped": 0, "pct": 38.46 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 5, "skipped": 0, "pct": 38.46 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\positions\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\positions\\schemas\\positions.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\products\\controller.ts": {
+    "lines": { "total": 57, "covered": 15, "skipped": 0, "pct": 26.31 },
+    "functions": { "total": 15, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 57, "covered": 15, "skipped": 0, "pct": 26.31 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\products\\dao.ts": {
+    "lines": { "total": 60, "covered": 17, "skipped": 0, "pct": 28.33 },
+    "functions": { "total": 18, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 61, "covered": 17, "skipped": 0, "pct": 27.86 },
+    "branches": { "total": 66, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\products\\routes.ts": {
+    "lines": { "total": 16, "covered": 16, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 16, "covered": 16, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\products\\service.ts": {
+    "lines": { "total": 80, "covered": 19, "skipped": 0, "pct": 23.75 },
+    "functions": { "total": 22, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 84, "covered": 19, "skipped": 0, "pct": 22.61 },
+    "branches": { "total": 86, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\products\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\products\\schemas\\products.joi.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providerOrder\\controller.ts": {
+    "lines": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providerOrder\\dao.ts": {
+    "lines": { "total": 54, "covered": 8, "skipped": 0, "pct": 14.81 },
+    "functions": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 54, "covered": 8, "skipped": 0, "pct": 14.81 },
+    "branches": { "total": 34, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providerOrder\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providerOrder\\service.ts": {
+    "lines": { "total": 25, "covered": 7, "skipped": 0, "pct": 28 },
+    "functions": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 27, "covered": 7, "skipped": 0, "pct": 25.92 },
+    "branches": { "total": 21, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providerOrder\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providerOrder\\schemas\\providerOrder.joi.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providers\\controller.ts": {
+    "lines": { "total": 23, "covered": 5, "skipped": 0, "pct": 21.73 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 23, "covered": 5, "skipped": 0, "pct": 21.73 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providers\\dao.ts": {
+    "lines": { "total": 21, "covered": 6, "skipped": 0, "pct": 28.57 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 21, "covered": 6, "skipped": 0, "pct": 28.57 },
+    "branches": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providers\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providers\\service.ts": {
+    "lines": { "total": 17, "covered": 5, "skipped": 0, "pct": 29.41 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 17, "covered": 5, "skipped": 0, "pct": 29.41 },
+    "branches": { "total": 22, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providers\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\providers\\schemas\\providers.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\purchase\\controller.ts": {
+    "lines": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\purchase\\dao.ts": {
+    "lines": { "total": 47, "covered": 8, "skipped": 0, "pct": 17.02 },
+    "functions": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 47, "covered": 8, "skipped": 0, "pct": 17.02 },
+    "branches": { "total": 57, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\purchase\\routes.ts": {
+    "lines": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\purchase\\service.ts": {
+    "lines": { "total": 26, "covered": 6, "skipped": 0, "pct": 23.07 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 27, "covered": 6, "skipped": 0, "pct": 22.22 },
+    "branches": { "total": 30, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\purchase\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\purchase\\schemas\\purchase.joi.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\sales\\controller.ts": {
+    "lines": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\sales\\dao.ts": {
+    "lines": { "total": 55, "covered": 8, "skipped": 0, "pct": 14.54 },
+    "functions": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 55, "covered": 8, "skipped": 0, "pct": 14.54 },
+    "branches": { "total": 58, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\sales\\routes.ts": {
+    "lines": { "total": 8, "covered": 8, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 8, "covered": 8, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\sales\\service.ts": {
+    "lines": { "total": 31, "covered": 6, "skipped": 0, "pct": 19.35 },
+    "functions": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 32, "covered": 6, "skipped": 0, "pct": 18.75 },
+    "branches": { "total": 44, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\sales\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\sales\\schemas\\sales.joi.ts": {
+    "lines": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 6, "covered": 6, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\security\\routes.ts": {
+    "lines": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\security\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\settings\\controller.ts": {
+    "lines": { "total": 43, "covered": 8, "skipped": 0, "pct": 18.6 },
+    "functions": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 43, "covered": 8, "skipped": 0, "pct": 18.6 },
+    "branches": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\settings\\dao.ts": {
+    "lines": { "total": 23, "covered": 8, "skipped": 0, "pct": 34.78 },
+    "functions": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 23, "covered": 8, "skipped": 0, "pct": 34.78 },
+    "branches": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\settings\\routes.ts": {
+    "lines": { "total": 10, "covered": 10, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 10, "covered": 10, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\settings\\service.ts": {
+    "lines": { "total": 33, "covered": 8, "skipped": 0, "pct": 24.24 },
+    "functions": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 33, "covered": 8, "skipped": 0, "pct": 24.24 },
+    "branches": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\settings\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\settings\\schemas\\settings.joi.ts": {
+    "lines": { "total": 10, "covered": 10, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 10, "covered": 10, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\stock\\controller.ts": {
+    "lines": { "total": 24, "covered": 6, "skipped": 0, "pct": 25 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 24, "covered": 6, "skipped": 0, "pct": 25 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\stock\\dao.ts": {
+    "lines": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 40, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\stock\\routes.ts": {
+    "lines": { "total": 8, "covered": 8, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 8, "covered": 8, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\stock\\service.ts": {
+    "lines": { "total": 17, "covered": 6, "skipped": 0, "pct": 35.29 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 17, "covered": 6, "skipped": 0, "pct": 35.29 },
+    "branches": { "total": 16, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\stock\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\stock\\schemas\\stock.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\users\\controller.ts": {
+    "lines": { "total": 31, "covered": 11, "skipped": 0, "pct": 35.48 },
+    "functions": { "total": 8, "covered": 1, "skipped": 0, "pct": 12.5 },
+    "statements": { "total": 31, "covered": 11, "skipped": 0, "pct": 35.48 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\users\\dao.ts": {
+    "lines": { "total": 45, "covered": 25, "skipped": 0, "pct": 55.55 },
+    "functions": { "total": 15, "covered": 2, "skipped": 0, "pct": 13.33 },
+    "statements": { "total": 47, "covered": 25, "skipped": 0, "pct": 53.19 },
+    "branches": { "total": 61, "covered": 8, "skipped": 0, "pct": 13.11 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\users\\routes.ts": {
+    "lines": { "total": 11, "covered": 11, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 11, "covered": 11, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\users\\service.ts": {
+    "lines": { "total": 32, "covered": 14, "skipped": 0, "pct": 43.75 },
+    "functions": { "total": 13, "covered": 2, "skipped": 0, "pct": 15.38 },
+    "statements": { "total": 35, "covered": 14, "skipped": 0, "pct": 40 },
+    "branches": { "total": 6, "covered": 3, "skipped": 0, "pct": 50 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\users\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\users\\constants\\users.ts": {
+    "lines": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\users\\schemas\\users.joi.ts": {
+    "lines": { "total": 12, "covered": 12, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 12, "covered": 12, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\accrual.ts": {
+    "lines": { "total": 41, "covered": 4, "skipped": 0, "pct": 9.75 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 42, "covered": 4, "skipped": 0, "pct": 9.52 },
+    "branches": { "total": 19, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\balance.ts": {
+    "lines": { "total": 20, "covered": 5, "skipped": 0, "pct": 25 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 21, "covered": 5, "skipped": 0, "pct": 23.8 },
+    "branches": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\controller.ts": {
+    "lines": { "total": 26, "covered": 7, "skipped": 0, "pct": 26.92 },
+    "functions": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 26, "covered": 7, "skipped": 0, "pct": 26.92 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\dao.ts": {
+    "lines": { "total": 61, "covered": 10, "skipped": 0, "pct": 16.39 },
+    "functions": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 75, "covered": 10, "skipped": 0, "pct": 13.33 },
+    "branches": { "total": 84, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\routes.ts": {
+    "lines": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\service.ts": {
+    "lines": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 6, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\vacation\\schemas\\vacation.joi.ts": {
+    "lines": { "total": 8, "covered": 5, "skipped": 0, "pct": 62.5 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 8, "covered": 5, "skipped": 0, "pct": 62.5 },
+    "branches": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\warehouse\\controller.ts": {
+    "lines": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 5, "skipped": 0, "pct": 27.77 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\warehouse\\dao.ts": {
+    "lines": { "total": 14, "covered": 5, "skipped": 0, "pct": 35.71 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 14, "covered": 5, "skipped": 0, "pct": 35.71 },
+    "branches": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\warehouse\\routes.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\warehouse\\service.ts": {
+    "lines": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 15, "covered": 5, "skipped": 0, "pct": 33.33 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\warehouse\\types.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\modules\\warehouse\\schemas\\warehouse.joi.ts": {
+    "lines": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 3, "covered": 3, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\routes\\v1\\index.ts": {
+    "lines": { "total": 27, "covered": 27, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 27, "covered": 27, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\adapter.ts": {
+    "lines": { "total": 20, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 20, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\auth.ts": {
+    "lines": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\handler.ts": {
+    "lines": { "total": 18, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 19, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\notificationBus.ts": {
+    "lines": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 5, "covered": 4, "skipped": 0, "pct": 80 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\rateLimiter.ts": {
+    "lines": { "total": 43, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 43, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 24, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\rooms.ts": {
+    "lines": { "total": 20, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 20, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\events\\mentionEvents.ts": {
+    "lines": { "total": 15, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 17, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\events\\schemas.ts": {
+    "lines": { "total": 16, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-01-conceptos.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-02-server.ts": {
+    "lines": { "total": 67, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 67, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 24, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-03-client.ts": {
+    "lines": { "total": 26, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 9, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 26, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-04-auth.ts": {
+    "lines": { "total": 22, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 22, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-05-rooms.ts": {
+    "lines": { "total": 42, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 42, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-06-events.ts": {
+    "lines": { "total": 73, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 17, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 74, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 15, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-07-integration.ts": {
+    "lines": { "total": 27, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 7, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 27, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-08-offline.ts": {
+    "lines": { "total": 52, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 53, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-09-hardening-client.ts": {
+    "lines": { "total": 42, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 9, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 42, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-09-hardening-server.ts": {
+    "lines": { "total": 65, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 15, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 65, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 11, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-10-wss.ts": {
+    "lines": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\levels\\level-11-scale.ts": {
+    "lines": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\monitor\\metrics.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\socket\\monitor\\middleware.ts": {
+    "lines": { "total": 18, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 6, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\approval\\approval-stamps.ts": {
+    "lines": { "total": 7, "covered": 1, "skipped": 0, "pct": 14.28 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 7, "covered": 1, "skipped": 0, "pct": 14.28 },
+    "branches": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\bcrypt\\encrypt.ts": {
+    "lines": { "total": 10, "covered": 3, "skipped": 0, "pct": 30 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 10, "covered": 3, "skipped": 0, "pct": 30 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\cloudinary\\cloudinary.ts": {
+    "lines": { "total": 9, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 9, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\constants\\enums.ts": {
+    "lines": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 9, "covered": 9, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\csrftoken\\csrfToken.ts": {
+    "lines": { "total": 5, "covered": 1, "skipped": 0, "pct": 20 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 5, "covered": 1, "skipped": 0, "pct": 20 },
+    "branches": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\helmet\\helmet.config.ts": {
+    "lines": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "branches": { "total": 8, "covered": 4, "skipped": 0, "pct": 50 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\inventory\\reversal.ts": {
+    "lines": { "total": 11, "covered": 2, "skipped": 0, "pct": 18.18 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 13, "covered": 2, "skipped": 0, "pct": 15.38 },
+    "branches": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\joiSchemas\\joi.ts": {
+    "lines": { "total": 59, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 59, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\jwt\\createToken.ts": {
+    "lines": { "total": 39, "covered": 8, "skipped": 0, "pct": 20.51 },
+    "functions": { "total": 14, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 39, "covered": 8, "skipped": 0, "pct": 20.51 },
+    "branches": { "total": 22, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\lifecycle\\payroll.ts": {
+    "lines": { "total": 6, "covered": 3, "skipped": 0, "pct": 50 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 7, "covered": 3, "skipped": 0, "pct": 42.85 },
+    "branches": { "total": 4, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\lifecycle\\salePurchase.ts": {
+    "lines": { "total": 17, "covered": 8, "skipped": 0, "pct": 47.05 },
+    "functions": { "total": 3, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 21, "covered": 8, "skipped": 0, "pct": 38.09 },
+    "branches": { "total": 12, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\multer\\multer.ts": {
+    "lines": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "functions": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 },
+    "statements": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\pagination\\pagination.ts": {
+    "lines": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "functions": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "statements": { "total": 7, "covered": 7, "skipped": 0, "pct": 100 },
+    "branches": { "total": 8, "covered": 8, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\prisma\\dao.ts": {
+    "lines": { "total": 17, "covered": 8, "skipped": 0, "pct": 47.05 },
+    "functions": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 18, "covered": 8, "skipped": 0, "pct": 44.44 },
+    "branches": { "total": 8, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\prisma\\prisma-model.ts": {
+    "lines": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\prisma\\prisma-query.ts": {
+    "lines": { "total": 31, "covered": 31, "skipped": 0, "pct": 100 },
+    "functions": { "total": 4, "covered": 4, "skipped": 0, "pct": 100 },
+    "statements": { "total": 34, "covered": 32, "skipped": 0, "pct": 94.11 },
+    "branches": { "total": 22, "covered": 20, "skipped": 0, "pct": 90.9 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\prisma\\sanitizePrismaMessage.ts": {
+    "lines": { "total": 9, "covered": 3, "skipped": 0, "pct": 33.33 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 10, "covered": 3, "skipped": 0, "pct": 30 },
+    "branches": { "total": 9, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\prisma-dinamic-service\\service.ts": {
+    "lines": { "total": 35, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 11, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 36, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 26, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\responses&Errors\\errors.ts": {
+    "lines": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\responses&Errors\\globalErrorResponse.ts": {
+    "lines": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 },
+    "branches": { "total": 5, "covered": 0, "skipped": 0, "pct": 0 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\responses&Errors\\globalResponse.ts": {
+    "lines": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "functions": { "total": 1, "covered": 1, "skipped": 0, "pct": 100 },
+    "statements": { "total": 2, "covered": 2, "skipped": 0, "pct": 100 },
+    "branches": { "total": 3, "covered": 2, "skipped": 0, "pct": 66.66 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\responses&Errors\\handleCatchErrorAsync.ts": {
+    "lines": { "total": 4, "covered": 3, "skipped": 0, "pct": 75 },
+    "functions": { "total": 3, "covered": 2, "skipped": 0, "pct": 66.66 },
+    "statements": { "total": 4, "covered": 3, "skipped": 0, "pct": 75 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\sql\\escapeLike.ts": {
+    "lines": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 },
+    "functions": { "total": 1, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 2, "covered": 1, "skipped": 0, "pct": 50 },
+    "branches": { "total": 0, "covered": 0, "skipped": 0, "pct": 100 }
+  },
+  "C:\\Users\\user\\Desktop\\Programacion\\Node-express-nest\\project-one\\apps\\server\\src\\utils\\version\\build-version.ts": {
+    "lines": { "total": 10, "covered": 3, "skipped": 0, "pct": 30 },
+    "functions": { "total": 2, "covered": 0, "skipped": 0, "pct": 0 },
+    "statements": { "total": 11, "covered": 3, "skipped": 0, "pct": 27.27 },
+    "branches": { "total": 10, "covered": 0, "skipped": 0, "pct": 0 }
+  }
+}

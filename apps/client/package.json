@@ -19,6 +19,7 @@
     "lint": "eslint \"**/*.{js,jsx}\" --max-warnings 0 --cache --cache-location .cache/eslint/ --cache-strategy content",
     "lint:fix": "eslint \"**/*.{js,jsx}\" --fix",
     "test": "vitest run",
+    "test:pact": "vitest run --config vitest.pact.config.js",
     "test:watch": "vitest",
     "test:unit": "vitest run",
     "test:integration": "vitest run",
@@ -105,6 +106,7 @@
   "devDependencies": {
     "@chromatic-com/storybook": "^5.6.0",
     "@lhci/cli": "^0.16.1",
+    "@pact-foundation/pact": "17.1.4",
     "@size-limit/esbuild": "14.3.0",
     "@size-limit/file": "14.3.0",
     "@storybook/addon-docs": "^10.6.7",

@@ -36,8 +36,12 @@ import path from 'node:path';
 const WINDOW_DAYS = 14;
 /** Mínimo de ejecuciones para poder emitir veredicto sobre un test. */
 const MIN_RUNS = 10;
-/** Pass-rate por debajo del cual el test es candidato a cuarentena. */
-const PASS_RATE_MIN = 0.7;
+/**
+ * Pass-rate por debajo del cual el test es candidato a cuarentena.
+ * 0.95 = alineación con BuildPulse (§23.3, change `ci-flaky-policy-update`);
+ * antes era 0.7, desviación corregida.
+ */
+const PASS_RATE_MIN = 0.95;
 /** Share de cuarentena sobre el total de la suite que dispara alerta advisory. */
 const QUARANTINE_SHARE_MAX = 0.01;
 

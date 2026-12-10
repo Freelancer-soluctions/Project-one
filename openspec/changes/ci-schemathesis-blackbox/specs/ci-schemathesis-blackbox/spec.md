@@ -55,8 +55,28 @@ El job SHALL listar en `fail-on` los warnings `missing_auth`, `rate_limited`, `m
 
 #### Scenario: Warnings listados
 
-- **WHEN** Schemathasis detecta respuestas mayoritarias 401/403/429/404
+- **WHEN** Schemathasis detecta respuestas mayoritarias 401/403/429/404 (umbral `missing_test_data` = ≥10% de 404)
 - **THEN** el job falla (no pasa silenciosamente)
+- **AND** el entorno efímero DEBE tener datos de prueba sembrados ANTES del run; sin ellos `missing_test_data` hace fallar el gate
+
+### Requirement: Demarcación recíproca authz/contrato
+
+Schemathasis SHALL cubrir contrato/shape (401/403 como respuestas posibles) y security-functional SHALL cubrir la lógica de permisos (403 con sesión válida sin permiso).
+
+#### Scenario: Demarcación
+
+- **WHEN** se evalúa authz
+- **THEN** Schemathasis cubre contrato/shape
+- **AND** security-functional cubre lógica de permisos
+
+### Requirement: Evidencia de seguridad (PW.8.2)
+
+El resultado de Schemathasis SHALL contar como evidencia de seguridad (NIST SSDF PW.8.2) además de evidencia de testing.
+
+#### Scenario: Evidencia PW.8.2
+
+- **WHEN** Schemathasis finaliza
+- **THEN** su JUnit se vincula como evidencia de seguridad PW.8.2
 
 ### Requirement: Resumen de cobertura en el PR
 

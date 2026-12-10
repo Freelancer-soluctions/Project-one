@@ -12,7 +12,10 @@
   },
   "scripts": {
     "test": "playwright test",
-    "lint": "eslint \"tests/**/*.js\" playwright.config.js --max-warnings 0 --cache --cache-location .cache/eslint/ --cache-strategy content",
+    "test:a11y": "playwright test --config=playwright.a11y.config.js",
+    "test:visual": "playwright test --config=playwright.visual.config.js",
+    "test:critical": "playwright test --config=playwright.critical.config.js",
+    "lint": "eslint \"tests/**/*.js\" playwright.config.js playwright.a11y.config.js playwright.visual.config.js playwright.critical.config.js --max-warnings 0 --cache --cache-location .cache/eslint/ --cache-strategy content",
     "format": "prettier --write \"**/*.{js,json,md}\" \"!test-results/**\" \"!playwright-report/**\"",
     "format:check": "prettier --check \"**/*.{js,json,md}\" \"!test-results/**\" \"!playwright-report/**\""
   },
@@ -21,6 +24,7 @@
   "license": "ISC",
   "description": "",
   "devDependencies": {
-    "@playwright/test": "^1.58.2"
+    "@axe-core/playwright": "4.11.0",
+    "@playwright/test": "1.65.1"
   }
 }

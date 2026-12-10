@@ -7,21 +7,24 @@ evidencia y flaky protected paths, para que los 7 changes las referencien en lug
 
 ### Requirement: Wiring al agregador
 
-Todo job nuevo de Stage 4 SHALL entrar en `needs` de `postbuild-tests-complete` y autorizar su path-scope en
-`scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`), con tests `npm run test:scripts`.
+Todo job nuevo de Stage 4 SHALL entrar en `needs` del agregador correspondiente: jobs TESTING → `postbuild-tests-complete`
+(modo `postbuild-tests`); jobs SECURITY → `postbuild-security-complete` (modo `postbuild-security`); jobs de análisis →
+`postbuild-analysis-complete` (modo `postbuild-analysis`); y autorizar su path-scope en
+`scripts/ci/stage-aggregator-verdict.mjs`, con tests `npm run test:scripts`.
 
 #### Scenario: Wiring
 
 - **WHEN** se añade un job nuevo al Stage 4
-- **THEN** entra en `needs` de `postbuild-tests-complete`
+- **THEN** entra en `needs` del agregador correspondiente (postbuild-tests / postbuild-security / postbuild-analysis)
 - **AND** su path-scope se autoriza en `stage-aggregator-verdict.mjs`
 - **AND** los tests `npm run test:scripts` pasan
 
 ### Requirement: Consumo del artefacto (transfer-package)
 
 Los jobs que consumen la imagen del Stage 3 SHALL usar `transfer-package` (tar → `docker load`), mismo patrón que
-`image-boot-smoke` (ci.yml:3784–3900), con polling al run de Build y presupuesto testado. No "digest publicado" (eso es
-Stage 5).
+`image-boot-smoke` (artifact del job reusable `build` en el mismo run, sin polling cross-workflow; si se reintroduce
+una descarga cross-workflow, el presupuesto se testea en `workflow-polling-budget.test.mjs`). No "digest publicado"
+(eso es Stage 5).
 
 #### Scenario: Consumo de imagen
 

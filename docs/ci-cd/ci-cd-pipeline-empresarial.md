@@ -288,7 +288,8 @@ flowchart LR
 >
 > **Jobs que pertenecen a Stage 4 (Post-Build: Integrate) en el sistema A:**
 >
-> - **Image Boot Smoke** (artifact smoke test, `transfer-package`) — PRIMER gate
+> - **Image Boot Smoke** (artifact smoke test, `transfer-package`) — PRIMER gate. Contrato en
+>   [`docs/ci-cd/image-boot-smoke.md`](./image-boot-smoke.md)
 > - Schemathesis (API contract fuzzing, OpenAPI)
 > - E2E efímero (Playwright, recorridos críticos)
 > - Visual regression (frontend)
@@ -300,12 +301,13 @@ flowchart LR
 > - Flaky policy (cuarentena)
 > - SonarQube full analysis (Grupo B — artifact)
 > - Coverage enforcement (integración)
-> - Dependency analysis (depcheck)
+> - Dependency analysis (knip — depcheck archivado)
 >
 > **Nota:** El diagrama Mermaid (§2.2) y el diagrama ASCII (§2.1) omiten explícitamente "Image Boot Smoke" en la caja
 > de Post-Build Integrate, pero el diagrama detallado de §23.3 sí lo incluye (agregado 2026-12-08). El job está
-> definido en `ci.yml:3784-3900` y su skip path-scoped está autorizado en `stage-aggregator-verdict.mjs` (modo
-> `postbuild-tests`).
+> definido en `.github/workflows/ci.yml` (job `image-boot-smoke`) y su skip path-scoped está autorizado en
+> `stage-aggregator-verdict.mjs` (modo `postbuild-tests`). Contrato completo:
+> [`docs/ci-cd/image-boot-smoke.md`](./image-boot-smoke.md).
 
 ---
 
@@ -645,7 +647,7 @@ el sentido de no ejecutar la aplicación. Se ejecuta automáticamente en cada PR
    merge/release, no de build. El artifact es necesario para integration/E2E downstream. Ver §36.3 para detalles.
 6. **Análisis de complejidad:** ciclomática por función/método, profundidad de anidamiento, límite de líneas por
    función. **PRE-Build:** ESLint `complexity`/`max-lines-per-rule` reglas (source-level, sin build). **POST-Build:**
-   SonarQube/SonarCloud análisis completo (cyclomatic, cognitive, MI, Halstead) — requiere build artifact + datos de
+   SonarQube/SonarCloud análisis completo (cyclomatic, cognitive, duplicación, deuda) — requiere cobertura previa (no build en JS/TS):
    cobertura de test para métricas precisas (§23.3 STAGE 4).
 7. **Detector de duplicación (POST-Build):** la detección de código duplicado pertenece al stage post-build (STAGE 4)
    porque SonarQube — la herramienta principal — requiere el artifact compilado y datos de cobertura para análisis
@@ -3511,7 +3513,12 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │      workflow_run or needs." (rob-knight.com, GitHub Actions OSS reference)  │ │
 │  │  │    · API OpenAPI: Schemathesis → exit 1 y 2 = fallo (fail-closed), --seed/  │  │
 │  │  │      --generation-deterministic, --report junit, fail-on warnings           │  │
-│  │  │      (missing_auth/rate_limited/missing_test_data/validation_mismatch)      │  │
+│  │  │      (missing_auth, missing_test_data, validation_mismatch, rate_limited).   │  │
+│  │  │      Probado: el baseline acepta fallos pero NO warnings (con fail-on el     │  │
+│  │  │      run sale con código 1). Se corrige la causa: sembrar datos y pasar     │  │
+│  │  │      identificadores válidos (missing_test_data = ≥10% de 404), auth, rate  │  │
+│  │  │      limit del entorno. Requiere datos de prueba sembrados en el entorno    │  │
+│  │  │      efímero ANTES del run; sin ellos missing_test_data hace fallar el gate │  │
 │  │  │    · E2E efímero: SOLO recorridos críticos (Playwright, trace on-first-     │  │
 │  │  │      retry); regresión completa → Stage 7                                    │  │
 │  │  │    · Visual regression (solo frontend): entorno fijo (mismo OS/navegador),  │  │
@@ -3545,9 +3552,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │     target < 5 min                                                             │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY (post-build, sobre la imagen del Stage 3 — digest igual, no rebuild)  │  │
+│  │  SECURITY (post-build, sobre la imagen del Stage 3 — digest igual, no rebuild;   │  │
+│  │  salvo seguridad funcional: source-level, supertest)                            │  │
 │  │  ├─ Seguridad funcional (authz A01/BFLA) — BLOQUEANTE desde día 1             │  │
-│  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado)  │  │
+│  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado);  │  │
+│  │  │     OWASP A01:2025 (Broken Access Control) · API5:2023 (BFLA) · CWE-862/863 │  │
 │  │  │   · BOLA con 2 cuentas A/B (API1:2023) en PR; BOLA dinámico → Stage 7      │  │
 │  │  │   · Regresión por cada vuln corregida (NIST SSDF PW.8.2), protected path   │  │
 │  │  │   · Tenants: N/A (single tenant, guía A.10)                               │  │
@@ -3558,8 +3567,10 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │     hueco residual                                                         │  │
 │  │  ├─ Container hardening / CIS (Trivy --compliance docker-cis-1.6.0 o Dockle) │  │
 │  │  │   · GAP — complementa Hadolint; Trivy CIS cubre subconjunto (image config) │  │
-│  │  ├─ Malware scan (ClamAV sobre rootfs exportado) — ya en build.yml, blocking   │  │
-│  │  │   · blocking en main/nightly, advisory en PR (freshclam lento/ruidoso)     │  │
+│  │  ├─ Malware scan (ClamAV sobre rootfs exportado) — implementado en build.yml   │  │
+│  │  │   (Stage 3) por fail-fast (artifact infectado no se promueve); contabilizado│  │
+│  │  │   en Stage 4 SECURITY. Blocking en push a main/merge-queue; skip autorizado │  │
+│  │  │   en PR (no corre); nightly: pendiente (sin schedule en build.yml)          │  │
 │  │  ├─ (Opcional) Light DAST / ZAP baseline contra el contenedor efímero         │  │
 │  │  │   · Reutiliza el E2E efímero; bajo costo (3–5 min); DAST completo → St.7/8│  │
 │  │  └─ IAST (Contrast) — DIFERIDO, no bloqueante. Prerrequisitos:                │  │
@@ -3568,13 +3579,29 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │      · credenciales solo en runtime; política gradual report-only → blocking   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  QUALITY (Grupo B — artifact)                                                  │  │
-│  │  ├─ SonarQube/SonarCloud full analysis (bugs, code smells, complexity,         │  │
-│  │  │   duplicación cross-file, MI, Halstead) — necesita build + coverage [PV][DD]│  │
-│  │  ├─ Coverage enforcement integration suite (c8/JaCoCo)                         │  │
-│  │  ├─ Dependency Analysis — unused/missing deps (depcheck)                       │  │
-│  │  └─ Spectral (OpenAPI lint) — linting estático del spec, sin solape con       │  │
-│  │      Schemathesis (fuzzing dinámico)                                           │  │
+│  │  QUALITY (Grupo B — requiere resultados de Stage 4)                            │  │
+│  │  ├─ Cobertura de la suite de integración (c8, EN PROCESO, no sobre la imagen) │  │
+│  │  │    · solo recolecta; sin umbral absoluto propio (Fowler); entrega a Sonar  │  │
+│  │  ├─ SonarQube Cloud / Server — UN solo análisis por PR/commit (Stage 2 ya no  │  │
+│  │  │    lo corre)                                                                 │  │
+│  │  │    · entrada: cobertura unitaria (artifact de Stage 2) + integración (esta │  │
+│  │  │      caja), combinadas en UN lcov antes del scan · sonar.javascript.lcov.  │  │
+│  │  │      reportPaths                                                          │  │
+│  │  │    · fetch-depth: 0 · sonar.scm.revision (necesario para decoración PR)    │  │
+│  │  │    · mide: complejidad ciclomática/cognitiva, duplicación, mantenibilidad  │  │
+│  │  │      (deuda)                                                              │  │
+│  │  │    · gate "Sonar way" sobre CÓDIGO NUEVO: cobertura ≥ 80%, duplicación   │  │
+│  │  │      ≤ 3%, ratings A, hotspots revisados (fudge factor: cobertura y        │  │
+│  │  │      duplicación se ignoran hasta < 20 líneas nuevas)                      │  │
+│  │  │    · política gradual: informativo → bloqueante tras ≥ 1 ciclo [PV][DD]     │  │
+│  │  │    · salida: estado del gate (alert_status) como evidencia → Stage 9        │  │
+│  │  │    · job con sonar.qualitygate.wait=true (timeout 300 s por defecto) →      │  │
+│  │  │      falla el pipeline si el gate falla                                     │  │
+│  │  │    · needs: job de integración de TESTING + artifact de cobertura Stage 2   │  │
+│  │                                                                              │  │
+│  │  Quitado: Spectral → Stage 2 (ya implementado) · depcheck → Stage 2 (knip) ·  │  │
+│  │  JaCoCo (stack Java, no aplica) · "MI/Halstead" (Sonar no los define) ·       │  │
+│  │  cobertura sobre la imagen publicada (rompe mismo digest)                     │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -4243,7 +4270,7 @@ privacidad/datos), NIST SSDF (RV gestión de vulnerabilidades, PO requisitos a t
 | **DEPLOY**          | Roll-forward / Hotfix-forward                             | **SÍ** — necesita artifact firmado                                                                                                                                                                                                                                                                                                                                                                          | **DEPLOY PROD**          | Fail-forward strategy — deploy forward como alternativa al rollback                                                                                                                                                                                                                                                             |
 | **MONITORING**      | Time-to-first-feedback (< 5 min)                          | **NO** — métrica del pipeline                                                                                                                                                                                                                                                                                                                                                                               | **MONITOR**              | Fast feedback loop — commit → primer test resultado                                                                                                                                                                                                                                                                             |
 | **QUALITY**         | Complexity Rules (ESLint)                                 | **NO** — reglas source-level                                                                                                                                                                                                                                                                                                                                                                                | **ANTES del build**      | [ESLint complexity](https://eslint.org/)                                                                                                                                                                                                                                                                                        |
-| **QUALITY**         | SonarQube Full Analysis                                   | **SÍ** — necesita build + coverage data                                                                                                                                                                                                                                                                                                                                                                     | **POST-BUILD**           | [SonarQube Quality Gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates) — bugs, code smells, complexity, duplicación, MI, Halstead                                                                                                                                     |
+| **QUALITY**         | SonarQube Full Analysis                                   | **SÍ** — requiere cobertura previa (no build en JS/TS)                                                                                                                                                                                                                                                                                                                                                      | **POST-BUILD**           | [SonarQube Quality Gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates) — bugs, code smells, complejidad, duplicación, deuda técnica (no MI/Halstead)                                                                                                                  |
 | **QUALITY**         | Dependency Analysis (depcheck)                            | **NO** — source-level, post-build preciso                                                                                                                                                                                                                                                                                                                                                                   | **POST-BUILD**           | depcheck — unused deps, missing deps, unused devDeps. Más preciso post-build (imagen completa del proyecto). Falta: missing = gate fail, unused = warning.                                                                                                                                                                      |
 
 > **Nota D3 — ACTUALIZADA (change `secret-scanning`, 2026-09-25):** la divergencia descrita antes quedó resuelta: el

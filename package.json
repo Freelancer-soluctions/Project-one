@@ -40,6 +40,8 @@
     "test:client": "npm run test --workspace=client-react",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "test:scripts": "vitest run --config config/vitest/vitest.scripts.config.js",
+    "a11y:check": "node scripts/ci/a11y-baseline.mjs --reports-dir=e2e/a11y-reports/violations --baseline=e2e/a11y-baseline.json",
+    "a11y:baseline:update": "node scripts/ci/a11y-baseline.mjs --reports-dir=e2e/a11y-reports/violations --baseline=e2e/a11y-baseline.json --update",
     "test:pbt": "npm run test:pbt --workspaces --if-present",
     "coverage:check": "node scripts/ci/coverage-check.mjs",
     "coverage:ratchet": "node scripts/ci/coverage-ratchet.mjs",

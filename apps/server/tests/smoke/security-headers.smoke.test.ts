@@ -84,4 +84,19 @@ describe('Security headers (helmet restaurado)', () => {
       'strict-origin-when-cross-origin'
     );
   });
+
+  // Hallazgos ZAP del gate `ci-zap-baseline`: el 404 explícito conserva las
+  // cabeceras de helmet, añade Permissions-Policy y no es cacheable.
+  it('el 404 conserva cabeceras de seguridad y no es cacheable', async () => {
+    const res = await request(app).get('/ruta-que-no-existe');
+    expect(res.status).toBe(404);
+    expect(res.headers['permissions-policy']).toContain('camera=()');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['content-security-policy']).toContain(
+      "default-src 'self'"
+    );
+    expect(res.headers['content-security-policy']).not.toBe(
+      "default-src 'none'"
+    );
+  });
 });
