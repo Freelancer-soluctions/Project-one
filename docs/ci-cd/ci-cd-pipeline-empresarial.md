@@ -3593,6 +3593,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │      duplicación se ignoran hasta < 20 líneas nuevas)                      │  │
 │  │  │    · política gradual: informativo → bloqueante tras ≥ 1 ciclo [PV][DD]     │  │
 │  │  │    · salida: estado del gate (alert_status) como evidencia → Stage 9        │  │
+│  │  │    · job con sonar.qualitygate.wait=true (timeout 300 s por defecto) →      │  │
+│  │  │      falla el pipeline si el gate falla                                     │  │
 │  │  │    · needs: job de integración de TESTING + artifact de cobertura Stage 2   │  │
 │  │                                                                              │  │
 │  │  Quitado: Spectral → Stage 2 (ya implementado) · depcheck → Stage 2 (knip) ·  │  │
