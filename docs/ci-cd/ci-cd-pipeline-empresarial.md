@@ -300,7 +300,7 @@ flowchart LR
 > - Flaky policy (cuarentena)
 > - SonarQube full analysis (Grupo B — artifact)
 > - Coverage enforcement (integración)
-> - Dependency analysis (depcheck)
+> - Dependency analysis (knip — depcheck archivado)
 >
 > **Nota:** El diagrama Mermaid (§2.2) y el diagrama ASCII (§2.1) omiten explícitamente "Image Boot Smoke" en la caja
 > de Post-Build Integrate, pero el diagrama detallado de §23.3 sí lo incluye (agregado 2026-12-08). El job está
@@ -645,7 +645,7 @@ el sentido de no ejecutar la aplicación. Se ejecuta automáticamente en cada PR
    merge/release, no de build. El artifact es necesario para integration/E2E downstream. Ver §36.3 para detalles.
 6. **Análisis de complejidad:** ciclomática por función/método, profundidad de anidamiento, límite de líneas por
    función. **PRE-Build:** ESLint `complexity`/`max-lines-per-rule` reglas (source-level, sin build). **POST-Build:**
-   SonarQube/SonarCloud análisis completo (cyclomatic, cognitive, MI, Halstead) — requiere build artifact + datos de
+   SonarQube/SonarCloud análisis completo (cyclomatic, cognitive, duplicación, deuda) — requiere cobertura previa (no build en JS/TS):
    cobertura de test para métricas precisas (§23.3 STAGE 4).
 7. **Detector de duplicación (POST-Build):** la detección de código duplicado pertenece al stage post-build (STAGE 4)
    porque SonarQube — la herramienta principal — requiere el artifact compilado y datos de cobertura para análisis
@@ -3577,13 +3577,27 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │      · credenciales solo en runtime; política gradual report-only → blocking   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  QUALITY (Grupo B — artifact)                                                  │  │
-│  │  ├─ SonarQube/SonarCloud full analysis (bugs, code smells, complexity,         │  │
-│  │  │   duplicación cross-file, MI, Halstead) — necesita build + coverage [PV][DD]│  │
-│  │  ├─ Coverage enforcement integration suite (c8/JaCoCo)                         │  │
-│  │  ├─ Dependency Analysis — unused/missing deps (depcheck)                       │  │
-│  │  └─ Spectral (OpenAPI lint) — linting estático del spec, sin solape con       │  │
-│  │      Schemathesis (fuzzing dinámico)                                           │  │
+│  │  QUALITY (Grupo B — requiere resultados de Stage 4)                            │  │
+│  │  ├─ Cobertura de la suite de integración (c8, EN PROCESO, no sobre la imagen) │  │
+│  │  │    · solo recolecta; sin umbral absoluto propio (Fowler); entrega a Sonar  │  │
+│  │  ├─ SonarQube Cloud / Server — UN solo análisis por PR/commit (Stage 2 ya no  │  │
+│  │  │    lo corre)                                                                 │  │
+│  │  │    · entrada: cobertura unitaria (artifact de Stage 2) + integración (esta │  │
+│  │  │      caja), combinadas en UN lcov antes del scan · sonar.javascript.lcov.  │  │
+│  │  │      reportPaths                                                          │  │
+│  │  │    · fetch-depth: 0 · sonar.scm.revision (necesario para decoración PR)    │  │
+│  │  │    · mide: complejidad ciclomática/cognitiva, duplicación, mantenibilidad  │  │
+│  │  │      (deuda)                                                              │  │
+│  │  │    · gate "Sonar way" sobre CÓDIGO NUEVO: cobertura ≥ 80%, duplicación   │  │
+│  │  │      ≤ 3%, ratings A, hotspots revisados (fudge factor: cobertura y        │  │
+│  │  │      duplicación se ignoran hasta < 20 líneas nuevas)                      │  │
+│  │  │    · política gradual: informativo → bloqueante tras ≥ 1 ciclo [PV][DD]     │  │
+│  │  │    · salida: estado del gate (alert_status) como evidencia → Stage 9        │  │
+│  │  │    · needs: job de integración de TESTING + artifact de cobertura Stage 2   │  │
+│  │                                                                              │  │
+│  │  Quitado: Spectral → Stage 2 (ya implementado) · depcheck → Stage 2 (knip) ·  │  │
+│  │  JaCoCo (stack Java, no aplica) · "MI/Halstead" (Sonar no los define) ·       │  │
+│  │  cobertura sobre la imagen publicada (rompe mismo digest)                     │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -4252,7 +4266,7 @@ privacidad/datos), NIST SSDF (RV gestión de vulnerabilidades, PO requisitos a t
 | **DEPLOY**          | Roll-forward / Hotfix-forward                             | **SÍ** — necesita artifact firmado                                                                                                                                                                                                                                                                                                                                                                          | **DEPLOY PROD**          | Fail-forward strategy — deploy forward como alternativa al rollback                                                                                                                                                                                                                                                             |
 | **MONITORING**      | Time-to-first-feedback (< 5 min)                          | **NO** — métrica del pipeline                                                                                                                                                                                                                                                                                                                                                                               | **MONITOR**              | Fast feedback loop — commit → primer test resultado                                                                                                                                                                                                                                                                             |
 | **QUALITY**         | Complexity Rules (ESLint)                                 | **NO** — reglas source-level                                                                                                                                                                                                                                                                                                                                                                                | **ANTES del build**      | [ESLint complexity](https://eslint.org/)                                                                                                                                                                                                                                                                                        |
-| **QUALITY**         | SonarQube Full Analysis                                   | **SÍ** — necesita build + coverage data                                                                                                                                                                                                                                                                                                                                                                     | **POST-BUILD**           | [SonarQube Quality Gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates) — bugs, code smells, complexity, duplicación, MI, Halstead                                                                                                                                     |
+| **QUALITY**         | SonarQube Full Analysis                                   | **SÍ** — requiere cobertura previa (no build en JS/TS)                                                                                                                                                                                                                                                                                                                                                      | **POST-BUILD**           | [SonarQube Quality Gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates) — bugs, code smells, complejidad, duplicación, deuda técnica (no MI/Halstead)                                                                                                                  |
 | **QUALITY**         | Dependency Analysis (depcheck)                            | **NO** — source-level, post-build preciso                                                                                                                                                                                                                                                                                                                                                                   | **POST-BUILD**           | depcheck — unused deps, missing deps, unused devDeps. Más preciso post-build (imagen completa del proyecto). Falta: missing = gate fail, unused = warning.                                                                                                                                                                      |
 
 > **Nota D3 — ACTUALIZADA (change `secret-scanning`, 2026-09-25):** la divergencia descrita antes quedó resuelta: el
