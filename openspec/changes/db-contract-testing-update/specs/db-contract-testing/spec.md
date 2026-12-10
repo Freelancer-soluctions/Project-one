@@ -13,11 +13,11 @@ La caja de migraciones SHALL documentar DB vacía (migrate deploy + prisma diff 
 - **WHEN** se ejecuta el stage de migraciones
 - **THEN** se valida DB vacía + suite post-migrate
 
-### Requirement: Coverage de integración
+### Requirement: Cobertura de integración (solo recolección)
 
-El suite de integración SHALL tener cobertura medida vía `check-coverage.mjs --type integration`.
+El suite de integración SHALL recolectar cobertura (c8, en proceso, no sobre la imagen) sin umbral absoluto propio (Fowler); la entrega a Sonar es el objetivo.
 
 #### Scenario: Coverage
 
-- **WHEN** se mide cobertura de integración
-- **THEN** se usa `--type integration`
+- **WHEN** se recolecta cobertura de integración
+- **THEN** se genera un lcov en un reportsDirectory separado (sin thresholds)

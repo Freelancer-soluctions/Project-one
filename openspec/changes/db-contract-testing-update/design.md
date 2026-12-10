@@ -5,7 +5,7 @@ Actualización para cubrir la caja de migraciones del Stage 4 y añadir coverage
 ## Decisiones
 
 - El job `db-contract` (prebuild) se mantiene; la caja Stage 4 se documenta/fija aquí.
-- Coverage de integración se aplica vía `check-coverage.mjs --type integration`.
+- Cobertura de integración se recolecta (sin umbral absoluto propio, Fowler) y se entrega como lcov a Sonar.
 
 ## Migración / Rollback
 
