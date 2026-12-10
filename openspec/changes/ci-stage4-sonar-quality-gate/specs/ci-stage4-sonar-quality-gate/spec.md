@@ -4,19 +4,20 @@ Análisis SonarQube único en Stage 4 (Grupo B): combina cobertura unitaria (Sta
 
 ## ADDED Requirements
 
-### Requirement: Un solo análisis por PR/commit
+### Requirement: Un solo análisis por proyecto por PR/commit
 
-El pipeline SHALL ejecutar un solo análisis de SonarQube por PR/commit en Stage 4, combinando la cobertura unitaria (artifact de Stage 2) y la de integración en un único lcov antes del scan.
+El pipeline SHALL ejecutar un solo análisis de SonarQube por proyecto (client/server) por PR/commit en Stage 4, combinando la cobertura unitaria (artifact de Stage 2) y la de integración (solo server) en un único lcov antes del scan, sin duplicar el de Stage 2.
 
-#### Scenario: Un solo análisis
+#### Scenario: Un solo análisis por proyecto
 
 - **WHEN** se ejecuta el job Sonar en Stage 4
 - **THEN** se combinan ambos lcov en uno solo (`sonar.javascript.lcov.reportPaths`)
 - **AND** no se duplica el análisis de Stage 2
+- **AND** se ejecuta 1 scan por proyecto (client, server)
 
 ### Requirement: Entrada de cobertura combinada
 
-El job SHALL consumir el artifact de cobertura unitaria de Stage 2 + el de integración de esta caja y combinarlos en un único lcov.
+El job SHALL consumir el artifact de cobertura unitaria de Stage 2 + el de integración (producido por db-contract-testing-update) y combinarlos en un único lcov.
 
 #### Scenario: Cobertura combinada
 
@@ -43,12 +44,12 @@ El gate SHALL medir complejidad ciclomática/cognitiva, duplicación y mantenibi
 
 ### Requirement: Evidencia del gate
 
-El estado del gate (alert_status) SHALL publicarse como evidencia para Stage 9, con `if: always()` y retención ≤400 días.
+El estado del gate (alert_status) SHALL publicarse como evidencia para Stage 9, con `if: always()` y retención ≤400 días, con naming por job (`evidence-client-sonarqube-<run_id>`, `evidence-server-sonarqube-<run_id>`).
 
 #### Scenario: Evidencia
 
 - **WHEN** el job finaliza
-- **THEN** se sube `evidence-sonarqube-<run_id>` con alert_status
+- **THEN** se sube `evidence-client-sonarqube-<run_id>` / `evidence-server-sonarqube-<run_id>` con alert_status
 
 ### Requirement: Limpieza de depcheck
 

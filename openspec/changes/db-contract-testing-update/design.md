@@ -9,4 +9,4 @@ Actualización para cubrir la caja de migraciones del Stage 4 y añadir coverage
 
 ## Migración / Rollback
 
-- Solo specs/docs.
+- Alcance real: scripts (package.json), config (vitest.config.ts), ci.yml (job test-integration). Rollback = revert de commits. El artefacto `coverage-integration-server` es aditivo y no afecta producción.

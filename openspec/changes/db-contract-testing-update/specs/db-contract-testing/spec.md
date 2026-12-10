@@ -15,7 +15,7 @@ La caja de migraciones SHALL documentar DB vacía (migrate deploy + prisma diff 
 
 ### Requirement: Cobertura de integración (solo recolección)
 
-El suite de integración SHALL recolectar cobertura (c8, en proceso, no sobre la imagen) sin umbral absoluto propio (Fowler); la entrega a Sonar es el objetivo.
+El suite de integración SHALL recolectar cobertura (c8/v8 via vitest --coverage, en proceso, no sobre la imagen) sin umbral absoluto propio (Fowler); la entrega a Sonar es el objetivo.
 
 #### Scenario: Coverage
 

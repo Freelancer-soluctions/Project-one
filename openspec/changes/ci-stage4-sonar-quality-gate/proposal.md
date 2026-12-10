@@ -20,8 +20,9 @@ La caja QUALITY (Grupo B) del Stage 4 exige UN solo análisis de SonarQube por P
 ## Impact
 
 - Nuevos jobs en Stage 4 (QUALITY).
-- Enmienda a `config-correctness` (advisory → wait=true bloqueante).
-- Limpieza de depcheck.
+- Enmienda a `config-correctness` (advisory → wait=true bloqueante, sustituyendo el mecanismo completo).
+- Enmienda a `ci-prebuild-substage-structure` (depcheck fuera de `postbuild-analysis-complete.needs` + escenarios actualizados).
+- Limpieza de depcheck (jobs + agregador + verdict script).
 - No afecta producción.
 
 ## Dependencias
