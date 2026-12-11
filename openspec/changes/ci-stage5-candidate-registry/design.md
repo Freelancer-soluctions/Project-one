@@ -19,7 +19,7 @@ El candidate-registry resuelve ambos: Stage 3 publica a `candidate` (tag `sha-<s
 
 ### D2: Promoción con `crane copy`
 
-- **Decisión:** Stage 5 `publish` ejecuta `crane copy ghcr.io/.../app:sha-<short>@<digest> ghcr.io/.../app:vX.Y.Z` (promoción por digest, cero reconstrucción).
+- **Decisión:** Stage 5 `publish` ejecuta `crane copy ghcr.io/.../app:sha-<short>@<digest> ghcr.io/.../app:sha-<short>` (promoción por digest a tag inmutable, cero reconstrucción). El tag `vX.Y.Z` lo crea UNICAMENTE el job `version` (Cambio 2, semantic-release) DESPUES de que SECURITY pase. `publish` NO crea tags de version.
 - **Rationale:** `crane copy` preserva el digest exacto (no re-serializa). Es la herramienta canónica para promoción entre registries/tags.
 - **Alternativa:** `docker buildx imagetools create -t`. Viable pero menos flexible para multi-registry.
 

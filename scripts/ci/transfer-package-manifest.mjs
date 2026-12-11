@@ -19,6 +19,11 @@
 //                    → `[0].Config`), leído del `docker save`. Es lo único que
 //                    un tar puede aportar de forma reproducible; el digest de
 //                    manifiesto no existe dentro de un `docker save`.
+//   candidateTag     tag del candidate-registry en GHCR
+//                    (`candidate-sha-<short>`) que publica Stage 3. Es la
+//                    fuente de verdad de la imagen; Stage 5 promueve por
+//                    digest desde ese tag (change
+//                    `ci-stage5-candidate-registry`).
 //   sbom / scanReport `{ file, sha256 }` o `null` si el artefacto no viaja
 //                    (p.ej. scan en PR, donde `trivy` no corre).
 //   partial          true si falta indexDigest o platformDigest (solo PR).
@@ -33,9 +38,10 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { candidateTag } from './candidate-promotion.mjs';
 
 export const UNKNOWN_VERSION = 'unknown';
-import { pathToFileURL } from 'node:url';
 
 const DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
 
@@ -134,6 +140,9 @@ export function buildTransferManifest(input) {
     platformDigest,
     platform: input.platform ?? 'linux/amd64',
     tarConfigDigest: input.tarConfigDigest ?? null,
+    candidateTag:
+      input.candidateTag ??
+      (input.commitSha ? candidateTag(input.commitSha) : null),
     tools: {
       trivy:
         input.trivyVersion ||
@@ -170,7 +179,7 @@ function main() {
 
   if (!args.out) {
     console.error(
-      'Usage: node scripts/ci/transfer-package-manifest.mjs --commit-sha <sha> --tar-config-digest <digest> --out <file> [--index-digest ...] [--platform-digest ...] [--sbom ...] [--scan-report ...]'
+      'Usage: node scripts/ci/transfer-package-manifest.mjs --commit-sha <sha> --tar-config-digest <digest> --out <file> [--candidate-tag ...] [--index-digest ...] [--platform-digest ...] [--sbom ...] [--scan-report ...]'
     );
     process.exit(1);
   }
@@ -179,6 +188,7 @@ function main() {
     indexDigest: args['index-digest'],
     platformDigest: args['platform-digest'],
     tarConfigDigest: args['tar-config-digest'],
+    candidateTag: args['candidate-tag'],
     commitSha: args['commit-sha'],
     timestamp: args.timestamp,
     image: args.image,

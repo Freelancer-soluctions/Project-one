@@ -19,7 +19,7 @@ Stage 5 debe seguir el mismo patrón con sus propios agregadores.
 - Publicar por digest (no por tag de versión — eso es Cambio 2).
 - Verificar post-push que el digest publicado == digest escaneado.
 - Habilitar el workflow de Stage 5 (no `disabled_manually`).
-- Añadir `stage5-complete` como required check en ruleset.
+- Añadir `artifact-complete` como required check en ruleset.
 - Seguir la convención de nombres de jobs y agregadores del repo.
 
 **Non-Goals:**
@@ -63,22 +63,42 @@ Stage 5 debe seguir el mismo patrón con sus propios agregadores.
 - **Decisión:** Reutilizar `scripts/ci/stage-aggregator-verdict.mjs` con nuevos modos `stage5-packaging`, `stage5-security`, `stage5` (o `artifact`).
 - **Rationale:** El script ya implementa la lógica de fail-closed (failure, cancelled, unauthorized skip). Reutilizarlo evita duplicar lógica.
 
+## Tareas faltantes de SECURITY (añadir a tasks.md)
+
+Las siguientes tareas de la sub-caja SECURITY no estaban cubiertas y deben añadirse:
+
+- Provenance SLSA via `actions/attest`: implementar el step en el job `attest` (no solo listar permisos)
+- SBOM firmado con `sbom-path` (SPDX o CycloneDX): añadir `sbom-path` al step de `actions/attest`
+- Decisión de nivel SLSA L2 por defecto: documentar que se declara L2, L3 solo tras revisar requisitos (hermeticity, network isolation, two-party review)
+- Retiro de cosign sign: el repo usa `cosign attest` en Stage 3 (`build.yml:920`) — decidir si se elimina o se mantiene como redundante con `actions/attest`
+- Precondición rama B: verificar que el repo es público o tiene plan de pago; si es privado + Free, aplicar rama B (cosign keyless o con clave propia)
+- `publish` debe definir `outputs.digest` para que downstream (version, self-check) lo consuman
+
 ## Estructura de jobs y agregadores
 
 ```
-transfer-gate (ya existe)
-    │
-    ├── publish (PACKAGING) ──→ version (PACKAGING, Cambio 2)
-    │       │
-    │       └── stage5-packaging-complete (needs: publish, version)
-    │
-    ├── digest-gate (SECURITY)
-    ├── attest (SECURITY)
-    ├── self-check (SECURITY)
-    │       │
-    │       └── stage5-security-complete (needs: digest-gate, attest, self-check)
-    │
-    └── artifact-complete (global, needs: stage5-packaging-complete, stage5-security-complete)
+transfer-gate (Stage 3 -> Stage 5, ya existe en deploy.yml)
+    |
+    |-- publish (PACKAGING, needs: transfer-gate)
+    |       |
+    |       |-- digest-gate (SECURITY, needs: publish) -- BLOQUEANTE: publicado == escaneado
+    |       |       |
+    |       |       |-- attest (SECURITY, needs: digest-gate) -- reusable workflow
+    |       |       |       |
+    |       |       |       +-- self-check (SECURITY, needs: attest) -- gh attestation verify
+    |       |       |               |
+    |       |       |               +-- stage5-security-complete (needs: digest-gate, attest, self-check)
+    |       |
+    |       +-- stage5-packaging-complete (needs: publish, version)
+    |
+    |-- version (PACKAGING, needs: stage5-security-complete) -- semantic-release, ULTIMO paso
+    |
+    +-- artifact-complete (global, needs: stage5-packaging-complete, stage5-security-complete)
+        +-- required check en ruleset
+
+NOTA: digest-gate es ANTES de attest (no en paralelo). self-check es DESPUES de attest.
+publish y digest-gate NO son paralelos: digest-gate verifica el digest que publish publico.
+NO usar "publish needs: stage5-security-complete" (dependencia circular).
         └── required check en ruleset
 ```
 
@@ -93,11 +113,15 @@ transfer-gate (ya existe)
 ## Verificación post-push
 
 ```yaml
-- name: Verify published digest
+- name: Verify published digest (por tag, no por digest self-reference)
   run: |
-    published=$(crane digest "ghcr.io/${{ github.repository }}@${{ needs.transfer-gate.outputs.digest }}")
+    published=$(crane digest "ghcr.io/${{ github.repository }}:sha-${GITHUB_SHA::7}")
     [ "$published" = "${{ needs.transfer-gate.outputs.digest }}" ] || { echo "::error::DIGEST MISMATCH"; exit 1; }
 ```
+
+NOTA: La verificación debe ser por TAG (no por digest self-reference, que es tautológica).
+El tag `sha-<short>` es inmutable por convención (Cambio 4), por lo que `crane digest` del tag
+detecta mutación. Si el tag fue sobrescrito, el digest difiere y el job falla (fail-closed).
 
 ## Tests
 

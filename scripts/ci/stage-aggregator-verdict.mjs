@@ -29,14 +29,20 @@
 //     `EVENT_NAME`; fail-closed si el evento falta;
 //   - build-quality: ningún skip es autorizado (`artifact-content-validation` e
 //     `image-layer-efficiency` nunca se skipean si `image` tuvo éxito; un skip
-//     significa que `image` falló o se canceló, y eso debe teñir el agregador).
+//     significa que `image` falló o se canceló, y eso debe teñir el agregador);
+//   - stage5-packaging / stage5-security / artifact: ningún skip es autorizado.
+//     Los jobs de Stage 5 (`publish`, `digest-gate`, `publish-attest`,
+//     `self-check`) y sus agregadores corren siempre que el workflow corre
+//     (change `ci-stage5-publish-gate`); un skip solo puede venir de un fallo
+//     de un `needs` previo, y eso debe teñir el agregador (fail-closed).
 //
 // Vive fuera del YAML para poder testear el veredicto sin ejecutar Actions
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
 //
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
-//          build-quality | build-substage | build-complete
+//          build-quality | build-substage | build-complete |
+//          stage5-packaging | stage5-security | artifact
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
 // Salida: una línea `<job>: <result>` por entrada problemática; exit 1 si hay
@@ -56,6 +62,9 @@ const DISABLED_JOBS = {
   'build-quality': new Set(),
   'build-substage': new Set(),
   'build-complete': new Set(),
+  'stage5-packaging': new Set(),
+  'stage5-security': new Set(),
+  artifact: new Set(),
 };
 
 /**
@@ -115,6 +124,9 @@ const MODE_LABELS = {
   'build-quality': 'BUILD QUALITY',
   'build-substage': 'BUILD SUBSTAGE',
   'build-complete': 'BUILD COMPLETE',
+  'stage5-packaging': 'STAGE 5 PACKAGING',
+  'stage5-security': 'STAGE 5 SECURITY',
+  artifact: 'ARTIFACT & SIGN',
 };
 
 /**
@@ -173,7 +185,7 @@ function isSkipAuthorized(mode, job, areas = {}, event = '', flags = {}) {
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)

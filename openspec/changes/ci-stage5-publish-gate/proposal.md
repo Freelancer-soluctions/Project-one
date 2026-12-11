@@ -12,8 +12,8 @@ El digest-gate (`transfer-gate` en `deploy.yml`) ya está implementado pero el w
 - **Añadir job `publish`** en el workflow de Stage 5 con `needs: [transfer-gate]` (o `stage5-security-complete`), usando `crane push` o `docker load` + push. El job publica el tar del transfer-package por digest en GHCR.
 - **Verificación post-push**: `crane digest` del tag publicado == `indexDigest` del transfer-package. Si difiere → fail-closed.
 - **Re-habilitar `deploy.yml`** o extraer `transfer-gate` a un workflow activo (no `disabled_manually`).
-- **Añadir `stage5-complete` como required check** en el ruleset de main (vía `scripts/ci/ruleset-add-check.mjs`).
-- **Añadir jobs individuales** siguiendo la convención de nombres del repo: `publish`, `digest-gate`, `attest`, `self-check`, con agregadores `stage5-packaging-complete`, `stage5-security-complete`, `stage5-complete`.
+- **Añadir `artifact-complete` como required check** en el ruleset de main (vía `scripts/ci/ruleset-add-check.mjs`).
+- **Añadir jobs individuales** siguiendo la convención de nombres del repo: `publish`, `digest-gate`, `attest`, `self-check`, con agregadores `stage5-packaging-complete`, `stage5-security-complete`, `artifact-complete`.
 - **Tests**: negative case (gate falla → no hay push, no hay tag, no hay alias).
 
 ## Capabilities
@@ -31,7 +31,7 @@ El digest-gate (`transfer-gate` en `deploy.yml`) ya está implementado pero el w
 
 - Affected code: `.github/workflows/build.yml` (job `image`: quitar `packages: write`), `.github/workflows/deploy.yml` (re-habilitar, añadir job `publish`), `scripts/ci/ruleset-add-check.mjs` (añadir `Stage 5 Complete` como required).
 - No API, schema ni código de aplicación. Cambio de CI/CD puramente.
-- Dependencias: ninguna (es el cimiento de Stage 5).
+- Dependencias: Cambio 4 (ci-stage5-candidate-registry) -- el publish usa candidate tag `sha-<short>` como fuente. Stage 3 debe publicar candidate ANTES de que Stage 5 publique por digest. Si no se implementa Cambio 4, Stage 5 publica desde el transfer-package (tar) directamente.
 
 ## Non-goals
 

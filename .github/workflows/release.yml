@@ -1,5 +1,15 @@
 name: Release
 
+# ⛔ SUPERADO por el change `ci-stage5-versioning`: el versionado real vive en
+# `.github/workflows/stage5-packaging.yml` (job `version`, semantic-release,
+# gated por `stage5-security-complete`). Este workflow (changesets) sigue
+# `disabled_manually` y NO debe habilitarse: publicaría una segunda versión en
+# paralelo. Se conserva porque las specs `release-workflow` /
+# `commit-signing-release-migration` lo gobiernan y porque su job
+# `secrets-full-history` es el único escaneo de secretos full-history
+# PRE-release. Su retirada (con `.changeset/` y `@changesets/cli`) queda para un
+# change de limpieza con su propio análisis de firma/DCO.
+
 on:
   push:
     branches: [main]

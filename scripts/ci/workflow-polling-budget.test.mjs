@@ -1,6 +1,7 @@
 // scripts/ci/workflow-polling-budget.test.mjs
 // Fija el acoplamiento entre los timeouts de `build.yml` y el polling de los
-// gates que esperan su run (Stage 4 en `ci.yml`, Stage 5 en `deploy.yml`).
+// gates que esperan su run (Stage 4 en `ci.yml`, Stage 5 en
+// `stage5-packaging.yml`, gate pre-deploy de Stage 6 en `deploy.yml`).
 // Si alguien sube un `timeout-minutes` en la cadena crítica de Build, este
 // test falla y obliga a subir `BUILD_POLL_MINUTES` en vez de dejar que un
 // build lento se convierta en un falso rojo (o en un gate fail-closed por
@@ -87,10 +88,12 @@ function runScriptsOf(job) {
 
 const build = loadWorkflow('build.yml');
 const deploy = loadWorkflow('deploy.yml');
+const stage5 = loadWorkflow('stage5-packaging.yml');
 const buildWorstCase = criticalPathMinutes(build);
 
 const pollingGates = [
-  ['Stage 5 (transfer-gate)', deploy.jobs?.['transfer-gate']],
+  ['Stage 5 (transfer-gate, workflow activo)', stage5.jobs?.['transfer-gate']],
+  ['Stage 6 (transfer-gate, pre-deploy)', deploy.jobs?.['transfer-gate']],
 ];
 
 describe.each(pollingGates)('%s', (_name, job) => {
@@ -126,4 +129,17 @@ it('todos los jobs de build.yml tienen timeout-minutes (cálculo completo, no pa
   for (const [id, job] of Object.entries(build.jobs ?? {})) {
     expect(typeof job['timeout-minutes'], `job ${id}`).toBe('number');
   }
+});
+
+it('todos los jobs de stage5-packaging.yml tienen timeout-minutes', () => {
+  for (const [id, job] of Object.entries(stage5.jobs ?? {})) {
+    expect(typeof job['timeout-minutes'], `job ${id}`).toBe('number');
+  }
+});
+
+it('Stage 5 es un workflow activo: publica en push a main y admite dispatch manual', () => {
+  // El gate tiene que correr de verdad: `deploy.yml` está `disabled_manually`
+  // en GitHub, así que Stage 5 vive en su propio workflow habilitable.
+  expect(stage5.on.push.branches).toContain('main');
+  expect(stage5.on).toHaveProperty('workflow_dispatch');
 });

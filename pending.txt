@@ -225,6 +225,11 @@ ci-schemathasis-blackbox
 ci-e2e-ephemeral-critical
 ci-stage4-sonar-quality-gate
 
+ ci-stage5-publish-gate
+ ci-stage5-versioning
+ ci-stage5-tag-immutability
+ ci-stage5-candidate-registry
+
 
 
 Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos porque en ci se usa pasth scope y se hace skip

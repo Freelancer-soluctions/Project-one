@@ -3482,7 +3482,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  └─ Decisión resuelta: multi-arch solo amd64; env vars nunca en artifact        │  │
 │  │     (Stage 6 las inyecta al desplegar); manifiesto de entradas eliminado        │  │
 │  │     (redundante: lo cubren version.json/etiquetas OCI + la provenance firmada de      │  │
-│  │     Stage 5/SECURITY; "provenance mode=max" de BuildKit no aplica en el flujo por tar)       │  │
+│  │     Stage 5/SECURITY; "provenance mode=max" de BuildKit no viaja como manifest de imagen en export type=tar (se escribe como JSON aparte))       │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3688,18 +3688,17 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │  ┌─────────────────────────────────────────────────────────────────────────────┐  │
   │  │  GOVERNANCE (Paso 4 del ciclo — EXIGE artifacts firmados; no los produce)      │  │
-  │  │  ├─ Supply-chain policy: sin attestation válida de provenance + SBOM → no despliega  │  │
-  │  │  │    (se DEFINE aquí; se APLICA en Stage 6: gate pre-deploy + admisión)        │  │
-  │  │  ├─ Artifact promotion policy (staging → prod: MISMO digest, sin rebuild)      │  │
-  │  │  ├─ Retention/immutability policy (no tag overwrite)                           │  │
-  │  │  │    · Tags git v*: ruleset con Restrict updates + Restrict deletions + Restrict    │  │
-  │  │  │      creations (si solo el workflow crea tags); doc los aplica a branches o tags  │  │
-  │  │  │      y solo pasa quien tenga bypass                                              │  │
-  │  │  │    · Si el workflow crea el tag, su identidad debe estar en la lista de bypass  │  │
-  │  │  │    # Tags del registry (GHCR): no se pueden bloquear; ver Referencia inmutable   │  │
-  │  │  └─ Ruleset de la rama de release: PR obligatorio + checks requeridos (Stage 2/4)  │  │
-  │  │       · Cada job debe publicar un check con nombre estable para poder exigirlo     │  │
-  │  │       # Los nombres exactos de los checks no están revisados contra tus workflows   │  │
+  │  │  └─ Inmutabilidad de tags git v* (ruleset de tags)                           │  │
+  │  │       · Restrict updates + Restrict deletions sobre refs/tags/v*               │  │
+  │  │       · Un tag publicado no se reescribe ni se borra (el release es el tag)     │  │
+  │  │       # Restrict creations: solo si el tag lo crea un GitHub App con su propio    │  │
+  │  │         token, agregado a la lista de bypass (GitHub documenta Apps como actor    │  │
+  │  │         de bypass). Con el GITHUB_TOKEN por defecto NO esta confirmado que pueda  │  │
+  │  │         estar en esa lista, por eso no se activa.                               │  │
+  │  │       # Tags del registry (GHCR): no se pueden bloquear; ver "Referencia inmutable" │  │
+  │  │         en PACKAGING.                                                           │  │
+  │  │       # Repo publico (verificado via gh): rulesets y attestations disponibles   │  │
+  │  │         en plan Free. Restricciones de plan no aplican.                         │  │
   │  └─────────────────────────────────────────────────────────────────────────────┘  │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3905,7 +3904,12 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                       │  │
  │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
  │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
- │  │  ├─ Container registry cleanup (untagged, old digests)                         │  │
+ │  │  ├─ Container registry cleanup (old digests, solo NO referenciados)               │  │
+│  │  │    · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
+│  │  │      el bundle de attestation de imagenes conservadas                          │  │
+│  │  │    · Borrar solo digests completos fuera de retencion, junto con su            │  │
+│  │  │      attestation (GitHub sugiere automatizar ese borrado)                       │  │
+│  │  │    # Probar en un paquete de prueba antes de activar                             │  │
  │  │  ├─ Artifact retention policy (rotate/archive/expire)                          │  │
  │  │  ├─ Build artifact purge (old caches, temp files)                              │  │
  │  │  ├─ Vault secrets rotation audit                                               │  │
@@ -3936,6 +3940,37 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  Ver §36.3 item 5 para análisis completo y fuentes (StrykerJS, CircleCI, Pitest).    │
  └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+**Implementación vigente de STAGE 5 (change `ci-stage5-publish-gate`)** — workflow ACTIVO
+`.github/workflows/stage5-packaging.yml` (el `transfer-gate` de `deploy.yml` queda como verificación pre-deploy de
+Stage 6, no como el gate de publicación):
+
+- `transfer-gate` (`Stage 5 Transfer Gate`): espera el run de Build del mismo commit y verifica platform-to-platform +
+  binding config digest ↔ manifiesto de plataforma + `gh attestation verify` del index (ver `docs/CONTEXT-CICD.md`
+  §29.9/§29.14). Descarga solo el artifact `transfer-manifest` (KB), no el tar.
+- `publish` (`Stage 5 Publish`, `packages:write` sin `id-token`): promoción **por digest** del candidato de Stage 3
+  (`candidate-sha-<short>`) al tag inmutable `sha-<short>` con `docker buildx imagetools create`; verifica antes que el
+  candidato apunte al `indexDigest` escaneado (`scripts/ci/candidate-promotion.mjs`). Fallback solo si el candidato no
+  existe: `docker load` del `transfer-package` + push. Verificación post-push por tag
+  (`scripts/ci/published-digest-verify.mjs`).
+- `digest-gate` (`Stage 5 Digest Gate`): repite la verificación y exige el mismo digest que produjo `publish`.
+- `publish-attest` (`Stage 5 Publish Attest`): provenance SLSA L2 (`actions/attest-build-provenance@v4`) + SBOM
+  CycloneDX (`actions/attest-sbom@v4`), ambos `push-to-registry: true`.
+- `self-check` (`Stage 5 Attestation Self Check`): `gh attestation verify` con `--signer-workflow`,
+  `--predicate-type` y `--deny-self-hosted-runners`.
+- `version` (`Stage 5 Version`): semantic-release 25 como ÚLTIMO paso, `needs: [transfer-gate, publish,
+stage5-security-complete]`; tag de git `vX.Y.Z` (creado por el core, sin commits en `main`) + GitHub Release, y alias
+  `X.Y.Z`/`X.Y` en GHCR por promoción de digest (`docker buildx imagetools create`, verificado). Config en
+  `release.config.mjs`.
+- Agregadores: `stage5-packaging-complete` (needs: `publish`, `version`), `stage5-security-complete` y
+  `artifact-complete` (único check candidato a required en el ruleset de `main`; sin skips autorizados).
+- Inmutabilidad de tags: ruleset `target: tag` para `refs/tags/v*.*.*` con bypass solo para la App release
+  (`scripts/ci/tag-ruleset.mjs`, pendiente de aplicar por API) + detección diaria de drift
+  (`.github/workflows/tag-immutability-drift.yml`): compara cada `vX.Y.Z` con el `sha-<short>` de su commit y los alias
+  `X.Y` con el último patch estable, emitiendo `::warning::` (no bloquea). Ver `docs/CONTEXT-CICD.md` §29.13.
+
+> El binding en el ruleset todavía NO está aplicado: un required check debe poder pasar en el head del PR y hoy Stage 5
+> solo corre en push a `main`. Ver `docs/CONTEXT-CICD.md` §29.11.
 
 > **Límites y pruebas pendientes de la caja QUALITY (build-time):**
 >

@@ -7,7 +7,7 @@ El transfer-package (tar + digest + SBOM + scan report) se transfiere como artif
 ## What Changes
 
 - **Stage 3 publica a candidate** (tag `sha-<short>` en GHCR, sin tag estable). El job `image` mantiene `packages: write` solo para candidate.
-- **Stage 5 `publish` hace `crane copy candidate@digest → ghcr.io/...:vX.Y.Z`** (promoción por digest, cero reconstrucción).
+- **Stage 5 `publish` hace `crane copy candidate@digest → ghcr.io/...:sha-<short>`** (promoción por digest a tag inmutable, cero reconstrucción). El tag `vX.Y.Z` lo crea UNICAMENTE el job `version` (Cambio 2).
 - **Eliminar transfer-package de 90d como única vía** (mantener como backup de auditoría).
 - **Rollback facilitado**: el tag `sha-<short>` nunca cambia → re-deploy de un digest anterior es trivial.
 
