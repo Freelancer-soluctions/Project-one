@@ -2,7 +2,7 @@
 
 ## Context
 
-GHCR no soporta inmutabilidad de tags. El feature request oficial (discussion #181783) está abierto desde 2025-06-01 sin respuesta de GitHub. La "Immutable Releases" (#171210) es solo para git tags vía rulesets, no para tags de contenedor.
+GHCR no soporta inmutabilidad de tags. El feature request oficial (discussion #181783) está abierto desde 2025-06-01 sin respuesta de GitHub. NOTA: GitHub SI tiene "Immutable Releases" (GA 2025-10-28, Free SKU) que bloquea el tag de una release publicada — es una feature SEPARADA con su propia REST API (PUT/GET/DELETE /repos/{o}/{r}/immutable-releases), complementaria al ruleset. Ver change ci-stage5-immutable-releases.
 
 **Defensa en profundidad (3 capas):**
 
