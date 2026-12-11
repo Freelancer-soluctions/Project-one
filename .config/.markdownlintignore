@@ -28,3 +28,4 @@ openspec/**
 docs/CONTEXT-CICD.md
 docs/ci-cd/ci-cd-pipeline-empresarial.md
 docs/learning/quality-gates.md
+docs/ci-cd/schemathesis-blackbox.md

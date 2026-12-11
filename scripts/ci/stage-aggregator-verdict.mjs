@@ -11,9 +11,8 @@
 // cualquier resultado distinto de `success` falla (`failure`, `cancelled` o
 // `skipped`), salvo los skips legítimos de cada stage:
 //   - postbuild-tests: `test-integration`/`test-smoke`/`image-boot-smoke`/
-//     `schemathesis-blackbox`/`security-functional` son path-scoped a
-//     `server`/`shared` y
-//     `a11y-gate`/`visual-regression`/`e2e-critical` a `client`/`shared`
+//     `contract-pact` son path-scoped a `server`/`shared` y
+//     `a11y-gate`/`visual-regression`/`e2e-critical`/`contract-pact-consumer` a `client`/`shared`
 //     (autorizados solo si el área no cambió, fail-closed si falta el output
 //     de `repo-discovery`); `e2e` vive en `if: false` por diseño incremental;
 //   - postbuild-security: los 5 gates de seguridad son path-scoped a `server`/`shared`

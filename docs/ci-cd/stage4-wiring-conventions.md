@@ -94,7 +94,8 @@ Todo gate de Stage 4 SHALL declarar explícitamente su modo:
 
 - Prohibido `continue-on-error: true` y el advisory ciego (≥1 run sin criterio de graduación).
 - Criterio de graduación explícito (ej. "0 violaciones críticas en ≥5 runs") para pasar de ratchet a blocking.
-- Gates que necesitan ramp-up real (a11y, visual regression) arrancan en ratchet con baseline revisado en el PR.
+- Gates que necesitan ramp-up real (a11y) arrancan en ratchet con baseline revisado en el PR.
+- Visual regression es blocking desde día 1 (baseline commiteada y revisada en el PR; falla ante cualquier diff vs baseline).
 
 ## 6. Checklist para un job nuevo de Stage 4
 

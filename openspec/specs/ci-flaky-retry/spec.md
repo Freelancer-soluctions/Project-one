@@ -70,3 +70,12 @@ defined on the mock`)
 - **WHEN** the server unit suite runs with and without `isolate: false`
 - **THEN** the suite reports the same pass/fail result, with isolation adding ~3.2s (~1.2s → ~4.4s)
 - **AND** that delta is a rounding error against the ~2m20s job duration
+
+### Requirement: Retries alineados
+
+Los retries Playwright SHALL reflejar el estado flaky y `--fail-on-flaky-tests` SHALL ser opcional.
+
+#### Scenario: Retries
+
+- **WHEN** se ejecutan los tests Playwright
+- **THEN** los retries reflejan el estado flaky y `--fail-on-flaky-tests` es opcional

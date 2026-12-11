@@ -91,24 +91,20 @@ The `prebuild-quality-complete` aggregator SHALL depend on exactly 15 jobs from 
 
 ### Requirement: prebuild-tests-complete
 
-The `prebuild-tests-complete` aggregator SHALL depend on exactly 5 jobs: `[test-unit-client, test-unit-server,
-client-coverage, server-coverage, property-tests]`. `test-unit-client`, `test-unit-server` and `property-tests` are
-the tier-1 unit-test jobs of the prebuild testing tier; `client-coverage` and `server-coverage` are the
-coverage-tripwire jobs and SHALL remain defined outside the Substage 2D block (their physical location does not
-move).
+The `prebuild-tests-complete` aggregator SHALL depend on the jobs of the pre-build testing sub-stage, including the
+original 5 jobs (`test-unit-client`, `test-unit-server`, `client-coverage`, `server-coverage`, `property-tests`) plus
+`test-integration-narrow` (narrow integration subset, source-level) and the hygiene/coverage gates
+(`snapshot-update-gate`, `client-snapshot-size`, `coverage-floor-guard`, `coverage-full-gate`). `test-unit-client`,
+`test-unit-server` and `property-tests` are the tier-1 unit-test jobs of the prebuild testing tier;
+`client-coverage` and `server-coverage` are the coverage-tripwire jobs and SHALL remain defined outside the Substage 2D
+block (their physical location does not move).
 
 `test-integration` and `test-smoke` SHALL NOT be part of this `needs` array: both are physically defined in STAGE 4
 POST-BUILD, so listing them here gave a prebuild verdict two post-build members. They belong to
 `postbuild-tests-complete` exclusively.
 
-All five members SHALL be **blocking**: none of them SHALL declare `continue-on-error`. A `failure` of any member
+All members SHALL be **blocking**: none of them SHALL declare `continue-on-error`. A `failure` of any member
 SHALL make this aggregator report failure, and the failure SHALL reach `ci-complete`, its only consumer.
-`property-tests` is a full member of the verdict for the same reason as the other four: it is a tier-1 test of the
-prebuild testing tier and its red is a real signal. Job-level `continue-on-error` SHALL NOT be re-added to any member
-except as a recorded, per-job rollback of the promotion (`ci-testing-gate-promotion` design D9), and SHALL never be
-added to the aggregator itself. The scenario `property-tests is recorded but not made blocking` keeps its heading
-because OpenSpec keys scenarios by title; its content is the present contract, which is the contrary of that
-record-only posture.
 
 The jobs `test-e2e` and `coverage` do NOT exist as job names in ci.yml, and `e2e` stays excluded (`if: false`,
 explicitly out of scope).
@@ -116,7 +112,7 @@ explicitly out of scope).
 #### Scenario: Unit-tests aggregator needs resolution
 
 - **WHEN** `prebuild-tests-complete` runs
-- **THEN** its `needs` array contains exactly those 5 jobs — no more, no less
+- **THEN** its `needs` array contains the original 5 jobs plus `test-integration-narrow` and the hygiene/coverage gates — no more, no less
 - **AND** `test-integration` and `test-smoke` are absent from it
 
 #### Scenario: property-tests is blocking

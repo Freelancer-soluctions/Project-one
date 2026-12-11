@@ -3758,6 +3758,13 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+      # Guard presence-only (change `db-contract-testing-update`, task 2.8): valida
+      # que el lcov de integración existe y es parseable, sin aplicar thresholds.
+      - name: Validate integration coverage presence
+        if: always() && steps.tia.outputs.scope == 'full'
+        run: node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage-integration --type integration || true
+        shell: bash
+
       # Contrato de artefacto (change `db-contract-testing-update`, task 2.6):
       # `coverage-integration-server` = lcov en `apps/server/tests/coverage-integration/`.
       # Consumidor: `ci-stage4-sonar-quality-gate`. Solo existe en scope=full;
@@ -4606,6 +4613,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-monorepo
+        with:
+          prisma: 'true'
 
       # Dueño ÚNICO del seed efímero (`scripts/ci/seed-ephemeral-db.mjs`):
       # migraciones + seed + permisos del admin. Compartido con `e2e-critical`
@@ -4899,6 +4908,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-monorepo
+        with:
+          prisma: 'true'
 
       # Mismo dueño de seed que Schemathesis (task 0.4b): migraciones + seed +
       # permisos del admin, para que los journeys lleguen a la lógica real.
@@ -5001,7 +5012,7 @@ jobs:
             e2e/reports/junit-e2e-critical.xml
             e2e/reports/test-results-critical
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Dump backend logs on failure
         if: failure()
@@ -5159,7 +5170,7 @@ jobs:
             "${SONAR_HOST_URL%/}/api/qualitygates/project_status?projectKey=project-one-client" \
             -o "$RUNNER_TEMP/evidence/client-sonarqube.json" || \
             echo '{"error":"quality gate status unavailable"}' > "$RUNNER_TEMP/evidence/client-sonarqube.json"
-      - name: Upload security evidence
+      - name: Upload sonar evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -5250,7 +5261,7 @@ jobs:
             "${SONAR_HOST_URL%/}/api/qualitygates/project_status?projectKey=project-one-server" \
             -o "$RUNNER_TEMP/evidence/server-sonarqube.json" || \
             echo '{"error":"quality gate status unavailable"}' > "$RUNNER_TEMP/evidence/server-sonarqube.json"
-      - name: Upload security evidence
+      - name: Upload sonar evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

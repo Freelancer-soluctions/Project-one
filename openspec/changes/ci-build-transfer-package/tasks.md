@@ -32,17 +32,17 @@
       (`docs/ci-cd/transfer-package-gates-verification.md`). **Bloqueado**: el change sigue sin commitear, `HEAD`
       (`af06ef84`, rama `ci-improvement-v19`) no tiene upstream ni runs de Build, y no hay push/merge autorizado.
       Código completo y verificado a nivel de unit tests (verify-transfer-digest.test.mjs: 5 negative cases).
-- [ ] 5.2 Revisar el job `image-boot-smoke` reconstruido. `ci.yml` fue sobrescrito externamente el 2026-12-07 01:57
-      por la versión de `HEAD` (que no contenía el job); no había copia en stashes, blobs unreachable ni otros refs.
-      Se reconstruyó (163 líneas) desde el job `validate` de `build.yml` y §29.9, y se restauraron 5 líneas ajenas
-      mutadas por el overwrite. Falta confirmar que coincide con el diseño original.
+- [x] 5.2 Revisar el job `image-boot-smoke` reconstruido. Confirmado por `ci-image-boot-smoke` (tasks 1.1/2.1/2.2): el
+      job consume `transfer-package` (tar → `docker load`) del mismo run, sin polling, sin rebuild (Opción B). Coincide con
+      el diseño original.
 - [ ] 5.3 Verificación runtime no simulable en local (sin daemon Docker): igualdad de config digests, presencia de
       `.digest` en `imagetools inspect` y binding tar→registry. La cubre el runbook (5.1).
 
 Contexto de la revisión (ya implementado, no pendiente):
 
-- El polling de Stage 4 y Stage 5 queda en `BUILD_POLL_MINUTES=110` con `timeout-minutes: 120`, derivado del peor
-  caso real de `build.yml` (105 min) y fijado por `scripts/ci/workflow-polling-budget.test.mjs`.
+- El polling de Stage 5 queda en `BUILD_POLL_MINUTES=110` con `timeout-minutes: 120`, derivado del peor caso real de
+  `build.yml` (105 min) y fijado por `scripts/ci/workflow-polling-budget.test.mjs`. Stage 4 (image-boot-smoke) NO hace
+  polling desde Opción B (2026-12-08): descarga `transfer-package` del mismo run con `actions/download-artifact`.
 - `verifyDeterminism` es fail-closed si el índice inspeccionado no expone `.digest` o si el esperado es inválido.
 - El health loop de Stage 4 y de `validate` tolera conexión rechazada bajo `bash -e` (`curl ... || true`).
 

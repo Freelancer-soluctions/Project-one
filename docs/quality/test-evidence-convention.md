@@ -34,19 +34,24 @@
 
 ### 4.1 Jobs cubiertos hoy
 
-| Job (`ci.yml`)           | Evidencia subida                                            | Estado                                      |
-| ------------------------ | ----------------------------------------------------------- | ------------------------------------------- |
-| `test-integration`       | `reports/junit.xml` + `reports/tia-scope.txt`               | Activo                                      |
-| `test-smoke`             | `reports/junit.xml`                                         | Activo                                      |
-| `image-boot-smoke`       | `image-boot-smoke.log` (logs del contenedor, sin JUnit)     | Activo                                      |
-| `a11y-gate`              | `a11y-reports/` (violaciones axe + summary del ratchet)     | Activo (change `ci-a11y-gate`)              |
-| `visual-regression`      | `visual-reports/` (JUnit + PNGs actual/expected/diff)       | Activo (change `ci-visual-regression`)      |
-| `schemathesis-blackbox`  | `schemathesis-report/junit.xml` + `schema-coverage.html`    | Activo (change `ci-schemathesis-blackbox`)  |
-| `security-functional`    | `reports/junit-security-functional.xml`                     | Activo (change `ci-security-functional`)    |
-| `contract-pact`          | `reports/junit-contract-pact.xml`                           | Activo (change `ci-contract-pact`)          |
-| `contract-pact-consumer` | `reports/junit-contract-pact-consumer.xml`                  | Activo (change `ci-contract-pact`)          |
-| `e2e-critical`           | `reports/junit-e2e-critical.xml` + traces del subset        | Activo (change `ci-e2e-ephemeral-critical`) |
-| `e2e`                    | `reports/junit-e2e.xml` + `test-results/` (traces/capturas) | Job `if: false`; emite al reactivarse       |
+| Job (`ci.yml`)           | Evidencia subida                                            | Estado                                         |
+| ------------------------ | ----------------------------------------------------------- | ---------------------------------------------- |
+| `test-integration`       | `reports/junit.xml` + `reports/tia-scope.txt`               | Activo                                         |
+| `test-smoke`             | `reports/junit.xml`                                         | Activo                                         |
+| `image-boot-smoke`       | `image-boot-smoke.log` (logs del contenedor, sin JUnit)     | Activo                                         |
+| `a11y-gate`              | `a11y-reports/` (violaciones axe + summary del ratchet)     | Activo (change `ci-a11y-gate`)                 |
+| `visual-regression`      | `visual-reports/` (JUnit + PNGs actual/expected/diff)       | Activo (change `ci-visual-regression`)         |
+| `schemathesis-blackbox`  | `schemathesis-report/junit.xml` + `schema-coverage.html`    | Activo (change `ci-schemathasis-blackbox`)     |
+| `security-functional`    | `reports/junit-security-functional.xml`                     | Activo (change `ci-security-functional`)       |
+| `image-secret-scan`      | `trivy-image-secret.sarif`                                  | Activo (change `ci-stage4-image-security`)     |
+| `container-hardening`    | `trivy-cis-report.json`                                     | Activo (change `ci-stage4-image-security`)     |
+| `zap-baseline`           | `zap-report.html` + `zap-report.xml` + `zap-report.json`    | Activo (change `ci-zap-baseline`)              |
+| `contract-pact`          | `reports/junit-contract-pact.xml`                           | Activo (change `ci-contract-pact`)             |
+| `contract-pact-consumer` | `reports/junit-contract-pact-consumer.xml`                  | Activo (change `ci-contract-pact`)             |
+| `client-sonarqube`       | `sonar-report/` (alert_status)                              | Activo (change `ci-stage4-sonar-quality-gate`) |
+| `server-sonarqube`       | `sonar-report/` (alert_status)                              | Activo (change `ci-stage4-sonar-quality-gate`) |
+| `e2e-critical`           | `reports/junit-e2e-critical.xml` + traces del subset        | Activo (change `ci-e2e-ephemeral-critical`)    |
+| `e2e`                    | `reports/junit-e2e.xml` + `test-results/` (traces/capturas) | Job `if: false`; emite al reactivarse          |
 
 Los jobs de Stage 4 nuevos adoptan esta convención en su propio change. Quedan fuera de §4.1 los jobs de
 calidad/seguridad (lint, typecheck, SAST/SCA), los unit tests (pre-build) y `ci-stage4-image-security`, que

@@ -13,10 +13,16 @@ y a la regresión completa del Stage 7 (Fowler: E2E como "segunda línea de defe
 
 - `trace: 'on-first-retry'` y upload de traces en fallo para debugging.
 
-### D3 — Entorno efímero (resuelto: docker-compose + docker load del transfer-package)
+### D3 — Entorno efímero (resuelto: servicios + docker load del transfer-package)
 
-- Preview/ephemeral deploy vía docker-compose/servicios + `docker load` del transfer-package (patrón image-boot-smoke,
-  ci.yml:3784–3900); destroy al finalizar. Vercel/Qovery descartados (contexto AWS ECS Fargate).
+- Preview/ephemeral deploy vía servicios (postgres/floci) + `docker load` del transfer-package (patrón image-boot-smoke);
+  destroy al finalizar. Vercel/Qovery descartados (contexto AWS ECS Fargate).
+
+## Threat model (N/A — documentación CI)
+
+- Artifacts del mismo run (transfer-package, client-dist): sin entrada no confiable.
+- PRs de fork: sin secretos del repo; el job falla si faltan credenciales.
+- `if: always()` en evidencia: no expone secretos (permisos `contents: read`).
 
 ### D4 — No activar ci-e2e completo
 

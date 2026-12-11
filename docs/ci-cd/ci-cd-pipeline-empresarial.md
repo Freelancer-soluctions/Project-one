@@ -3292,7 +3292,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
         │  │     (No hecho)                                                          │
         │  │  4. CODE PIPELINE (STAGES 2-8 — testing, security, quality, build)      │
         │  │     ├─ PRODUCE (el pipeline, NO governance): Stage 3 genera SBOM;       │
-        │  │     │    Stage 5 firma (Cosign) y emite provenance, siempre por digest  │
+        │  │     │    Stage 5/SECURITY firma con attestation (reemplaza a Cosign) y emite provenance, siempre por digest  │
         │  │     └─ GOVERNANCE solo EXIGE y archiva (no produce): gate pre-deploy    │
         │  │          en paso 5 + evidencia en pasos 6-7                             │
         │  │                                                                         │
@@ -3436,7 +3436,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Secretos durante build: NO entran en el artifact (regla del stage)         │  │
 │  │  │    · secret scan de las capas propias (Trivy omite las de la base)          │  │
 │  │  ├─ Integridad de herramientas (PW.6.1): versiones exactas + hash              │  │
-│  │  ├─ Registro del digest escaneado (se entrega al Stage 5) [implementado]       │  │
+│  │  ├─ Registro del digest escaneado (se entrega al gate de Stage 5/SECURITY) [implementado]       │  │
 │  │  └─ build-security-complete (agregador estricto, Stage 3) [📋 Pendiente/Futuro]│  │
 │  │     · (pendiente) evidencia en formato atestable · malware embebido · lista    │  │
 │  │     aprobada de bases/registros                                                 │  │
@@ -3464,24 +3464,25 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  SUPPLY CHAIN / GOVERNANCE (build-time)                                        │  │
 │  │  ├─ Runner: efímero alojado por GitHub (o self-hosted --ephemeral);           │  │
 │  │  │   permissions mínimos; persist-credentials: false (zizmor artipacked Stage2)│  │
-│  │  ├─ Aislamiento de firma (SLSA L3): job de build SIN id-token/packages:write;  │  │
-│  │  │   firma + provenance en job aislado de Stage 5 (trusted-builder pattern)    │  │
-│  │  ├─ Paquete de traspaso 3→4→5 (artifact inmutable, retención ≥ SLA pipeline): │  │
+│  │  ├─ Aislamiento de firma (patrón trusted-builder → requisito de SLSA L3; nivel declarado L2 por defecto, ver Stage 5/SECURITY): job de build SIN id-token/packages:write;  │  │
+│  │  │   firma + provenance en job aislado de Stage 5/SECURITY (trusted-builder pattern)    │  │
+│  │  ├─ Paquete de traspaso 3→4→5/PACKAGING (artifact inmutable, retención ≥ SLA pipeline): │  │
 │  │  │   imagen (tar, amd64) + digest escaneado + SBOM + informe del scan          │  │
 │  │  │   · Stage 4 prueba ESA imagen (no rebuild)                                  │  │
-│  │  ├─ Gate Stage 5 (BLOQUEANTE, fail-closed): digest publicado == digest escaneado│  │
+│  │  │   · Contrato 3→5: publicación = Stage 5/PACKAGING (recibe el tar, sube @digest); gate + atestación = Stage 5/SECURITY (recibe el digest publicado, no el tar)  │  │
+│  │  ├─ Gate Stage 5/SECURITY (BLOQUEANTE, fail-closed): digest publicado == digest escaneado│  │
 │  │  │   · Comparar manifiesto-con-manifiesto (index digest ≠ manifest digest si    │  │
 │  │  │     hay attestations); tar→load→push NO está contractualmente garantizado   │  │
 │  │  │   · Alternativa: registry de candidatos + crane copy @digest (preserva bytes)│  │
 │  │  ├─ Egress del runner (opcional): Harden-Runner en audit → graduar a block      │  │
 │  │  ├─ Actualización: Dependabot semanal (docker + github-actions) con grouping,   │  │
 │  │  │   cooldown y SHA-pin de actions (Dependabot bump de SHAs)                   │  │
-│  │  ├─ SBOM viaja con la imagen hasta Stage 5 (artifact + attestation registry)   │  │
+│  │  ├─ SBOM viaja con la imagen hasta Stage 5/SECURITY (artifact + attestation registry)   │  │
 │  │  │   · CycloneDX/SPDX; validación CISA-2026 tolerante a supplier/producer vacío │  │
 │  │  └─ Decisión resuelta: multi-arch solo amd64; env vars nunca en artifact        │  │
 │  │     (Stage 6 las inyecta al desplegar); manifiesto de entradas eliminado        │  │
-│  │     (redundante: lo cubren version.json/etiquetas OCI + provenance mode=max;     │  │
-│  │     confirmar que mode=max no filtra build-args)                                │  │
+│  │     (redundante: lo cubren version.json/etiquetas OCI + la provenance firmada de      │  │
+│  │     Stage 5/SECURITY; "provenance mode=max" de BuildKit no aplica en el flujo por tar)       │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3557,11 +3558,12 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Seguridad funcional (authz A01/BFLA) — BLOQUEANTE desde día 1             │  │
 │  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado);  │  │
 │  │  │     OWASP A01:2025 (Broken Access Control) · API5:2023 (BFLA) · CWE-862/863 │  │
-│  │  │   · BOLA con 2 cuentas A/B (API1:2023) en PR; BOLA dinámico → Stage 7      │  │
+│  │  │   · BOLA funcional (2 cuentas A/B) y BOLA dinámico → Stage 7 (DAST)         │  │
 │  │  │   · Regresión por cada vuln corregida (NIST SSDF PW.8.2), protected path   │  │
 │  │  │   · Tenants: N/A (single tenant, guía A.10)                               │  │
 │  │  ├─ Fuzz de API: sin job propio; lo ejecuta Schemathesis (caja TESTING,       │  │
-│  │  │   único dueño); su resultado cuenta como evidencia de seguridad (PW.8.2)   │  │
+│  │  │   único dueño); cableado en postbuild-security-complete (agregador de      │  │
+│  │  │   SECURITY); su resultado cuenta como evidencia de seguridad (PW.8.2)      │  │
 │  │  ├─ Image secret scan (Trivy secret scanner sobre la imagen final) — GAP       │  │
 │  │  │   · Stage 3 solo escanea capas propias (base omitida) — este cierra el     │  │
 │  │  │     hueco residual                                                         │  │
@@ -3616,28 +3618,89 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  ┌──────────────────────────────────────────────────────────────────────────────────────┐
  │  STAGE 5: ARTIFACT & SIGN (empaquetado, firma, publicación)                          │
  │                                                                                      │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  PACKAGING + SECURITY                                                          │  │
- │  │  ├─ Semantic Versioning + git tag (semantic-release/release-please)            │  │
- │  │  ├─ Publish to registry (npm/GHCR/ECR/Artifactory)                             │  │
- │  │  ├─ Artifact Signing (Cosign/Sigstore) — containers + binaries                 │  │
- │  │  ├─ SLSA Provenance Generation (actions/attest-build-provenance v4 / actions/attest)│  │
- │  │  │   · slsa-github-generator DESMANTELADO (aviso ago 2026); NO adoptar para obra nueva│  │
- │  │  │   · L4 no existe en SLSA v1.2 (hermetic/reproducible son buenas prácticas, no gates)│  │
- │  │  ├─ Digest gate (BLOQUEANTE): digest publicado == digest escaneado en Stage 3      │  │
- │  │  │   (ver caja SUPPLY CHAIN build-time)                                           │  │
- │  │  ├─ SBOM signed attestation (cosign attest --type spdxjson)                    │  │
- │  │  ├─ Notarization platform (Apple notarization / Windows signtool)              │  │
- │  │  ├─ Immutable Digest Pinning (SHA256, not tag)                                 │  │
- │  │  ├─ Registry-side continuous re-scan (ECR/Trivy registry)                      │  │
- │  │  └─ Self-check de firma (cosign verify/slsa-verifier) — gate real: Governance  │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  GOVERNANCE (Paso 4 del ciclo — EXIGE artifacts firmados; no los produce)      │  │
- │  │  ├─ Supply-chain policy: sin firma válida + SBOM + provenance → no despliega   │  │
- │  │  ├─ Artifact promotion policy (staging → prod: MISMO digest, sin rebuild)      │  │
- │  │  └─ Retention/immutability policy (no tag overwrite)                           │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  PACKAGING                                                                     │  │
+  │  │  ├─ Job publish (packages:write, SIN id-token): subir el tar → digest publicado (output)  │  │
+  │  │  │    · Se publica por digest / tag de commit SHA, SIN versión todavía         │  │
+  │  │  │    · Registry: GHCR. Doc GitHub: almacenamiento y ancho de banda de          │  │
+  │  │  │      contenedores "currently free", aviso ≥1 mes antes de cambiar → revisar  │  │
+  │  │  │      doc de facturación periódicamente                                      │  │
+  │  │  │    # QUITADO ECR/Artifactory/npm: costo y fuera de presupuesto; npm solo si  │  │
+  │  │  │      se publican paquetes.                                                  │  │
+  │  │  ├─ Referencia inmutable: todo @sha256; los tags son alias                      │  │
+  │  │  │    # LIMITACIÓN: GHCR no ofrece inmutabilidad de tags (solicitud abierta sin │  │
+  │  │  │      respuesta oficial). Mitigación: desplegar siempre por digest, solo el   │  │
+  │  │  │      workflow publica, y alertar si un tag cambia de digest.                 │  │
+  │  │  └─ Versionado (ÚLTIMO paso, solo si SECURITY quedó verde): semantic-release   │  │
+  │  │       → versión, tag git, notas y alias de versión en el registry              │  │
+  │  │       · UNA herramienta. La imagen lleva commit SHA, NO la versión (build-once)│  │
+  │  │       · Corre DENTRO del mismo workflow: los tags creados con GITHUB_TOKEN no  │  │
+  │  │         disparan otros workflows (doc de GitHub)                               │  │
+  │  │       # QUITADO release-please: crea el tag al mergear el PR de release (README),│  │
+  │  │         antes de que el pipeline valide ese commit; además sus tags tampoco     │  │
+  │  │         disparan workflows con el token por defecto.                           │  │
+  │  │                                                                               │  │
+  │  │  # QUITADO "containers + binaries" del empaquetado: el diagrama no distribuye │  │
+  │  │    binarios.                                                                  │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  SECURITY (Stage 5) — sobre el digest publicado, en job aislado (sin rebuild)  │  │
+  │  │  ├─ Digest gate (BLOQUEANTE, fail-closed): publicado == escaneado, manifiesto  │  │
+  │  │  │    con manifiesto (definido en Stage 3; este stage lo ejecuta ANTES de      │  │
+  │  │  │    atestar)                                                                 │  │
+  │  │  ├─ Job attest (reusable workflow; push-to-registry ACTIVADO; recibe el digest):│  │
+  │  │  │    · Permisos: id-token:write + attestations:write + artifact-metadata:write │  │
+  │  │  │      + packages:write (el workflow que llama y el reutilizable necesitan los │  │
+  │  │  │      mismos)                                                                │  │
+  │  │  │    · Provenance SLSA: actions/attest                                        │  │
+  │  │  │      (actions/attest-build-provenance v4 es solo un wrapper de actions/attest;│  │
+  │  │  │       GitHub recomienda actions/attest para implementaciones nuevas)         │  │
+  │  │  │    · SBOM firmado: actions/attest con sbom-path (SPDX o CycloneDX)          │  │
+  │  │  │    · La attestation firmada reemplaza a "cosign sign": no hay firma Cosign  │  │
+  │  │  │      aparte                                                                  │  │
+  │  │  │    · Nivel SLSA: GitHub documenta que attestations + workflow reutilizable   │  │
+  │  │  │      "ayudan a alcanzar" Build L3; declarar L2 por defecto y L3 solo tras   │  │
+  │  │  │      revisar los requisitos                                                 │  │
+  │  │  │    # CONDICIÓN: requiere repo público o plan de pago. Si es privado y Free → │  │
+  │  │  │      rama B: cosign keyless (el nombre del repo queda en el log público) o   │  │
+  │  │  │      cosign con clave propia; para provenance, candidata slsa-framework/actions│  │
+  │  │  │      (su README la describe como generadora de provenance L3; soporte en     │  │
+  │  │  │      repos privados SIN verificar).                                         │  │
+  │  │  │    # QUITADO slsa-github-generator: ARCHIVADO el 2-dic-2026 (su último commit│  │
+  │  │  │      es "docs: Archive slsa-github-generator"; el README recomienda las      │  │
+  │  │  │      attestations de GitHub).                                                │  │
+  │  │  │    # NOTA: L4 no existe en SLSA v1.2 (la spec define Build L0–L3).          │  │
+  │  │  └─ Self-check inmediato: gh attestation verify oci://<imagen>@<digest> --owner  │  │
+  │  │       <ORG> --signer-workflow <ORG>/<REPO>/.github/workflows/<attest>.yml       │  │
+  │  │       (+ --predicate-type para el SBOM, --deny-self-hosted-runners); el gate que│  │
+  │  │       bloquea el deploy vive en Stage 6                                         │  │
+  │  │       # QUITADO slsa-verifier: deprecado por OpenSSF; su archivado no lo        │  │
+  │  │         verifiqué directamente (sí el de slsa-github-generator). Sucesor:       │  │
+  │  │         slsa-framework/verifier.                                                │  │
+  │  │                                                                                 │  │
+  │  │  # QUITADO Notarization (Apple/Windows signtool): aplica a software de escritorio│  │
+  │  │    distribuido; reponer solo si el ERP entrega instaladores.                    │  │
+  │  │  # MOVIDO a Stage 11: Registry-side re-scan continuo (actividad posterior a la  │  │
+  │  │    publicación).                                                                │  │
+  │  │  # QUITADO "Metadata de build firmada" (de una versión anterior): era el         │  │
+  │  │    sustituto para repo privado Free; con actions/attest la provenance ya cubre  │  │
+  │  │    commit, workflow y run.                                                      │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌─────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  GOVERNANCE (Paso 4 del ciclo — EXIGE artifacts firmados; no los produce)      │  │
+  │  │  ├─ Supply-chain policy: sin attestation válida de provenance + SBOM → no despliega  │  │
+  │  │  │    (se DEFINE aquí; se APLICA en Stage 6: gate pre-deploy + admisión)        │  │
+  │  │  ├─ Artifact promotion policy (staging → prod: MISMO digest, sin rebuild)      │  │
+  │  │  ├─ Retention/immutability policy (no tag overwrite)                           │  │
+  │  │  │    · Tags git v*: ruleset con Restrict updates + Restrict deletions + Restrict    │  │
+  │  │  │      creations (si solo el workflow crea tags); doc los aplica a branches o tags  │  │
+  │  │  │      y solo pasa quien tenga bypass                                              │  │
+  │  │  │    · Si el workflow crea el tag, su identidad debe estar en la lista de bypass  │  │
+  │  │  │    # Tags del registry (GHCR): no se pueden bloquear; ver Referencia inmutable   │  │
+  │  │  └─ Ruleset de la rama de release: PR obligatorio + checks requeridos (Stage 2/4)  │  │
+  │  │       · Cada job debe publicar un check con nombre estable para poder exigirlo     │  │
+  │  │       # Los nombres exactos de los checks no están revisados contra tus workflows   │  │
+  │  └─────────────────────────────────────────────────────────────────────────────┘  │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼
@@ -3672,12 +3735,13 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  SECURITY                                                                      │  │
 │  │  ├─ IaC plan-time scan + drift detection (Checkov/driftctl)                    │  │
 │  │  ├─ Cluster posture checks (kube-bench/kube-hunter)                            │  │
-│  │  └─ Admission policy (signed+scanned images — Kyverno/Gatekeeper)              │  │
+│  │  └─ Admission policy (Policy Controller: push-to-registry, K8s ≥1.27, Helm ≥3)   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  GOVERNANCE (Pasos 5 y 6 del ciclo — gate pre-deploy + registro)               │  │
-│  │  ├─ Gate pre-deploy (Paso 5): cosign verify + verify-attestation (identidad +  │  │
-│  │  │    issuer fijados) sobre el digest a desplegar · falla → NO despliega       │  │
+│  │  ├─ Gate pre-deploy (Paso 5): gh attestation verify oci://<img>@<digest>         │  │
+│  │  │    --owner <ORG> --signer-workflow <ORG>/<REPO>/.github/workflows/<attest>.yml │  │
+│  │  │    (provenance + SBOM con --predicate-type); falla cerrado                    │  │
 │  │  ├─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
 │  │  ├─ (MOVIDO desde Stage 4) record-deployment — acción POST-despliegue          │  │
 │  │  │    (Pact: "after the successful deployment")                                │  │
@@ -3712,7 +3776,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (app desplegada)                                                      │  │
 │  │  ├─ Lighthouse CI (Performance ≥ 90, LCP < 2.5s, CLS < 0.1)                    │  │
-│  │  ├─ Visual Regression (Chromatic/Percy/Playwright)                             │  │
+│  │  ├─ Visual Regression full (Chromatic/Percy/Playwright) — post-deploy, distinto │  │
+│  │  │   del snapshot Playwright de Stage 4 (PR-level)                             │  │
 │  │  ├─ Accessibility Audit axe-core + manual (WCAG 2.1 AA)                        │  │
 │  │  └─ Content/brand review gate (manual)                                         │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
@@ -3834,6 +3899,10 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
+  │  │  ├─ (NUEVO, desde Stage 5) Re-scan programado de los digests desplegados (Trivy,     │  │
+  │  │  │    cron en pipeline separado) — detecta CVEs publicados DESPUÉS del release            │  │
+  │  │  │    · consume minutos de Actions: una pasada diaria por digest vigente                │  │
+  │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                       │  │
  │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
  │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
  │  │  ├─ Container registry cleanup (untagged, old digests)                         │  │
@@ -4479,12 +4548,12 @@ Según Octopus Deploy, Atlassian y DeployHQ, la distinción fundamental es:
 
 **¿Por qué Stage 5 es la frontera y no Stage 3 (Build)?**
 
-| Argumento           | Explicación                                                                                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build ≠ publish     | Compilar (`tsc`, `vite build`) genera artefactos en `dist/` pero NO los publica ni los firma. El artefacto vive dentro del runner.                                                 |
-| Publish = CD start  | Push al registry (npm/GHCR/ECR) + Cosign + SBOM = el artefacto existe fuera del runner. A partir de aquí, el pipeline **maneja** el artefacto publicado, no solo lo **construye**. |
-| SLSA association    | La provenance se genera al publicar, no al compilar. La firma (Cosign) requiere el digest del artefacto publicado.                                                                 |
-| Industry convention | Atlassian, Octopus Deploy y DeployHQ colocan el boundary en el punto de publish/push, no en build.                                                                                 |
+| Argumento           | Explicación                                                                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build ≠ publish     | Compilar (`tsc`, `vite build`) genera artefactos en `dist/` pero NO los publica ni los firma. El artefacto vive dentro del runner.                                                                   |
+| Publish = CD start  | Push al registry (GHCR) + attestation (reemplaza a Cosign) + SBOM = el artefacto existe fuera del runner. A partir de aquí, el pipeline **maneja** el artefacto publicado, no solo lo **construye**. |
+| SLSA association    | La provenance se genera al publicar, no al compilar. La attestation (reemplaza a Cosign) requiere el digest del artefacto publicado.                                                                 |
+| Industry convention | Atlassian, Octopus Deploy y DeployHQ colocan el boundary en el punto de publish/push, no en build.                                                                                                   |
 
 **¿Por qué Stage 9 es manual (Delivery, no Deployment)?**
 
@@ -5229,7 +5298,7 @@ build), y Reproducibility (track futuro).
 > 2025). **NO adoptar para obra nueva** — migrar a `actions/attest` / `actions/attest-build-provenance` v4. Verificar con
 > `gh attestation verify` (no `slsa-verifier`). También: SLSA **L4 no existe en v1.2** (hermetic/reproducible son buenas
 > prácticas, no gates de nivel). Para un L3 defendible, el attest debe correr en un job aislado (`needs: build`) que
-> consuma el digest del build (evita TOCTOU), y Stage 5 debe verificar con `gh attestation verify` + `cosign verify`.
+> consuma el digest del build (evita TOCTOU), y Stage 5/SECURITY debe verificar con `gh attestation verify` (no hay firma Cosign que verificar).
 
 #### Implementación — GitHub Artifact Attestations (recomendado 2025+)
 

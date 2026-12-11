@@ -59,8 +59,9 @@ on:
   # workflow_dispatch: necesario para paridad con ci.yml, que SÍ lo tiene.
   # Sin este trigger, cuando ci.yml se dispara por workflow_dispatch (ej. ejecución
   # manual), build.yml no corre → no hay run de Build para el mismo commit →
-  # image-boot-smoke (Stage 4) hace polling 330×20s hasta timeout (110 min) porque
-  # nunca encontrará un Build exitoso. Agregado 2026-12-08 (trigger-divergence fix).
+  # image-boot-smoke (Stage 4) no encuentra un Build exitoso en el mismo run (Opción B:
+  # descarga transfer-package del mismo run, sin polling). Agregado 2026-12-08
+  # (trigger-divergence fix).
   workflow_dispatch: {}
 
   # Rebuild semanal (change `ci-build-docker-cache-and-vuln-fix`):
@@ -435,7 +436,7 @@ jobs:
   attest:
     name: 'Build: Attest Provenance'
     needs: image
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1057,11 +1058,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Solo en push (no `merge_group`): la atestación vincula el escaneo al
-      # commit que aterrizó en main, igual que `Attest build provenance` en el
-      # job `image`; el commit sintético de la merge queue puede ser eyectado.
+      # Attestación en push y schedule (rebuild semanal): vincula el escaneo al
+      # commit que aterrizó en main (push) o al commit del rebuild semanal.
+      # merge_group sigue excluido (commit sintético puede ser eyectado).
       - name: Attest scan evidence
-        if: github.event_name == 'push' && success()
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && success()
         env:
           IMAGE_REF: ${{ needs.image.outputs.image }}@${{ needs.image.outputs.digest }}
         run: |

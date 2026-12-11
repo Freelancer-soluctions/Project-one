@@ -27,6 +27,11 @@
 #   pass-rate ≥95% en los últimos 14 días como "ready for review". Quien lo
 #  .restore borra la entrada en un PR — nadie más, ninguna automatización.
 #
+# PROTECTED PATHS (no cuarentenable): auth, pagos, migraciones DB, contract tests,
+# security gates — nunca se añaden a esta lista.
+# CADUCIDAD: cada entrada caduca a los 3 meses; restauración con verificación humana
+# (no auto-restore a los 7 días).
+#
 # COMPARTIMIENTO SALUDABLE: share de cuarentena <1% del total de la suite. Al
 # alcanzar 1% la métrica semanal emite alerta advisory de triaje (no bloquea).
 

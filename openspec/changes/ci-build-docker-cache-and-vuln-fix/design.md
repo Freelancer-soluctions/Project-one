@@ -64,12 +64,23 @@ El repo ya tiene la infraestructura de excepciones alineada con OWASP:
 - **Cache mount persistence**: `--mount=type=cache` (Dockerfile:54) no se persiste entre runners CI. El cache de npm está frío en cada run CI. Nota de performance, no de correctness.
 - **No hay rebuild semanal**: El repo tiene scans semanales (scheduled-security.yml, scheduled-quality.yml) pero no un rebuild programado de imágenes.
 
-## Decisiones pendientes (actualizadas)
+## Decisiones (resueltas)
 
-- [ ] Verificar root cause con build local (`--progress=plain`) — H1/H2/H3
-- [ ] Decidir: ¿scheduled rebuild con `no-cache-filters: base` o cache-bust scoped a deps?
-- [ ] Decidir: ¿exception para busybox o esperar digest bump?
-- [ ] ¿Se necesita un change separado para el rebuild semanal?
+- [x] Verificar root cause con build local (`--progress=plain`) — H1/H2/H3
+- [x] Decidido: scheduled rebuild con `no-cache-filters: base` (implementado en build.yml con `schedule: cron`).
+- [x] Decidido: exception para busybox N/A (N/A documentado; digest bump dentro del SLA HIGH 30 días).
+- [x] No se necesita change separado: el rebuild semanal vive en `build.yml` (`schedule` trigger).
+
+## Threat model (N/A — build/infra)
+
+- Secretos: `GITHUB_TOKEN` con permisos mínimos (`contents: read`, `packages: write`, `id-token: write`).
+- PRs de fork: `schedule` solo corre en el repo default branch; forks no ejecutan schedule.
+- Attestation: `attest` ahora corre en push + schedule (no merge_group).
+
+## Migración / Rollback
+
+- Revertir el commit restaura el workflow anterior (sin schedule ni no-cache-filters).
+- Rollback parcial: eliminar el trigger `schedule` sin tocar el resto.
 
 ## Investigación adicional necesaria
 

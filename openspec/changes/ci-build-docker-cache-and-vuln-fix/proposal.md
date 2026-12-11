@@ -23,6 +23,12 @@ Durante la validación de los changes SECURITY (build-time) (#1-#6) en push a ma
 - Implementar la solución elegida
 - Validar que el scan bloqueante pase en CI
 
+## Non-goals
+
+- No crea changes nuevos de Stage 4 (SECURITY/TESTING/QUALITY).
+- No modifica el agregador `build-complete` (solo añade trigger `schedule`).
+- No añade excepción para busybox (digest bump dentro del SLA HIGH 30 días).
+
 ## Impact
 
 - Afecta: `.github/workflows/build.yml` (job trivy), `apps/server/Dockerfile`, `package.json` (overrides), `security/exceptions.yml`

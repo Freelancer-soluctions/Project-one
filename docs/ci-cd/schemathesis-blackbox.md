@@ -8,7 +8,7 @@
 
 1. Descarga `transfer-package` del Stage 3 y hace `docker load` + `docker tag` (**sin rebuild**; el digest es el mismo
    que promueve el Stage 5).
-2. Levanta Postgres + Floci, ejecuta `prisma migrate deploy` y el **seed determinista** (`npm run prisma-seed`).
+2. Levanta Postgres + Floci, ejecuta `prisma migrate deploy` y el **seed determinista** (`scripts/ci/seed-ephemeral-db.mjs`: migrate + seed + grants).
 3. Arranca el contenedor de la imagen transferida y espera `/health` 200.
 4. Hace login real contra `/api/v1/auth/signin` con el admin sembrado y exporta `SCHEMATHESIS_TOKEN` (Bearer) y
    `SCHEMATHESIS_CSRF` (cookie + header, exigido por `csrfConditional`).
