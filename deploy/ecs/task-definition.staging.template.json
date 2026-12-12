@@ -1,0 +1,52 @@
+{
+  "family": "project-one-staging-api",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "${EXECUTION_ROLE_ARN}",
+  "taskRoleArn": "${TASK_ROLE_ARN}",
+  "containerDefinitions": [
+    {
+      "name": "api",
+      "image": "${IMAGE_URI}",
+      "essential": true,
+      "portMappings": [{ "containerPort": 3000, "protocol": "tcp" }],
+      "environment": [
+        { "name": "NODE_ENV", "value": "staging" },
+        { "name": "PORT", "value": "3000" },
+        { "name": "ALGORITHM", "value": "aes-256-gcm" },
+        { "name": "SENTRY_RELEASE", "value": "${GIT_SHA}" }
+      ],
+      "secrets": [
+        { "name": "DATABASE_URL", "valueFrom": "${DATABASE_URL_SECRET_ARN}" },
+        { "name": "SECRETKEY", "valueFrom": "${JWT_SECRET_SECRET_ARN}" },
+        {
+          "name": "REFRESHSECRETKEY",
+          "valueFrom": "${REFRESH_SECRETKEY_SECRET_ARN}"
+        },
+        { "name": "AES_GCM_KEY", "valueFrom": "${AES_GCM_KEY_SECRET_ARN}" },
+        { "name": "AWS_REGION", "valueFrom": "${AWS_REGION_SECRET_ARN}" },
+        { "name": "SENTRY_DSN", "valueFrom": "${SENTRY_DSN_SECRET_ARN}" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/project-one-staging",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "api"
+        }
+      },
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 60
+      }
+    }
+  ]
+}

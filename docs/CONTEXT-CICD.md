@@ -406,7 +406,7 @@ allowed in compact mappings`). Todos los nombres con prefijo llevan comillas sim
 | **deploy.yml**                 | push main                                   | ⛔ `disabled_manually`                                 | Phase 1 `docker-build` siempre (Floci + Postgres, prisma migrate, health 200/503, smoke). Phase 2 `ecr-push` + `deploy-staging` + `deploy-production` gated por `vars.AWS_ROLE_ARN != ''` (si no, 3 jobs "skipped" explícitos `ecr-push-skipped`, `deploy-staging-skipped`, `deploy-production-skipped` que reportan notice visible, exit 0 — no "silent failure"). Targets ECR + ECS Fargate. **0 environments definidos en GitHub**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **release.yml**                | push main                                   | ⛔ `disabled_manually`                                 | `changesets/action@v2.1.2` (pin exacto, 2026-09-22) + `@changesets/cli` v3, modo API (`push-with-git-cli: false`, auto-firma web-flow) + GitHub App token vía input `github-token` (`secrets.APP_ID`, `APP_PRIVATE_KEY`) + re-verifica firma del tip de main. **Historial:** pin `@v2` roto 2026-08-12→2026-09-21 (action v2 exige CLI v3; repo usaba v2 — runs `32609462623`/`32609700337` fallidos) → reparado con pin `@v1.9.0` (`ci-release-action-v2-fix`) → migrado a la pareja soportada v2↔CLI v3 (`ci-changesets-cli-v3-upgrade`: `privatePackages: true` por #2186, `changeset git-tag` por #2128, exit-1 no-op aceptado por #1860). **SUPERADO por `ci-stage5-versioning`**: el versionado real es el job `version` de `stage5-packaging.yml` (§29.12); NO habilitarlo (doble release). Se conserva por las specs que lo gobiernan y por su escaneo full-history pre-release                                                                                                                             |
 | **stage5-packaging.yml**       | push main + `workflow_dispatch`             | ✅ `active` al mergear (nuevo)                         | Stage 5 PACKAGING activo (change `ci-stage5-publish-gate`): `transfer-gate` → `publish` (promoción por digest del candidato `candidate-sha-<short>` al tag inmutable `sha-<short>`; fallback tar) → `digest-gate` → `publish-attest` → `self-check` → `version` (semantic-release + alias en GHCR), con agregadores `stage5-packaging-complete`, `stage5-security-complete` y `artifact-complete`. Detalle: §29.11/§29.12/§29.14                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **tag-immutability-drift.yml** | cron diario 04:00 UTC + `workflow_dispatch` | ✅ `active` al mergear (nuevo)                         | Detección de mutación de tags de release (change `ci-stage5-tag-immutability`): compara cada `vX.Y.Z` con el tag inmutable `sha-<short>` del mismo commit y los alias `X.Y` con el último patch estable. Solo emite `::warning::` (no bloquea). Detalle: §29.13                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| **tag-immutability-drift.yml** | cron diario 04:00 UTC + `workflow_dispatch` | ✅ `active` al mergear (nuevo)                         | Detección de mutación de tags de release (change `ci-stage5-tag-immutability`): compara cada `vX.Y.Z` con el tag inmutable `sha-<short>` del mismo commit y los alias `X.Y` con el último patch estable. Solo emite `::warning::` (no bloquea). Además verifica GitHub Immutable Releases (change `ci-stage5-immutable-releases`, fail-closed en 404; 401/403 = unknown warning) y el job `ruleset-config-drift` (change `ci-ruleset-config-drift-guard`, gated por `vars.RULESET_GUARD_ENABLED`) aserta que el ruleset de tags ≡ `buildTagRuleset()` y abre/cierra un issue `ruleset-drift`. Detalle: §29.13                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 > **Implicación operativa (actualizado 2026-11-10):** mientras `deploy`, `release` y `preview` sigan
 > `disabled_manually`, un push a `main` **solo** dispara `ci.yml` (gobernanza) en push; en PR a `main` disparan
@@ -2691,7 +2691,7 @@ los alias `X.Y.Z`/`X.Y` apuntando al digest publicado. No ejecutado en local (re
 **Problema**: GHCR no ofrece inmutabilidad de tags (feature request abierto, sin respuesta). El digest-gate garantiza que
 lo publicado es lo escaneado, pero nada impide que `v1.2.3` mute a otro digest después.
 
-**Defensa en tres capas:**
+**Defensa en cinco capas:**
 
 1. **Prevención — ruleset de tags** (`scripts/ci/tag-ruleset.mjs`, testeado): genera el payload de un ruleset
    `target: tag` con `ref_name.include = ['refs/tags/v*.*.*']`, reglas `creation` + `update` + `deletion` y
@@ -2720,6 +2720,47 @@ lo publicado es lo escaneado, pero nada impide que `v1.2.3` mute a otro digest d
    - Salida: `::warning::[tag-immutability] ...` por hallazgo y exit 0 (solo detecta). `--fail-on-drift` lo convierte en
      exit 1 para poder promoverlo a required check.
    - Modo offline/post-mortem: `--releases-json` + `--digests-json` (sin git ni registry).
+4. **Bloqueo — GitHub Immutable Releases** (change `ci-stage5-immutable-releases`; API
+   `GET/PUT/DELETE /repos/{owner}/{repo}/immutable-releases`): una vez publicada la release, GitHub bloquea su tag
+   (no se puede mover ni borrar mientras la release exista, **incluidos admins**), auto-genera una attestation
+   Sigstore y evita la reutilización del nombre del tag incluso si la release o el repo se recrean (resurrection
+   protection). **Estado: habilitado vía `PUT` el 2026-12-11** (`{"enabled":true,"enforced_by_owner":false}`).
+   - Script `scripts/ci/immutable-releases.mjs` (testeado): `--check` clasifica 200 = habilitado, 404 =
+     deshabilitado, 401/403 = "unknown" (el token no puede leer administración) y cualquier otro status = error;
+     `--enable` hace el `PUT` idempotente (409 = ya habilitado por la organización); `--fail-on-disabled` lo vuelve
+     fail-closed.
+   - El cron `tag-immutability-drift.yml` ejecuta `--check --fail-on-disabled`: un 404 real pone el job en rojo. Un
+     401/403 solo emite `::warning::` (no confunde un problema de permisos con un opt-out).
+   - **Token**: `GITHUB_TOKEN` **no** puede recibir `administration` (no es una clave válida de `permissions:` en
+     Actions). El step usa el secret `IMMUTABLE_RELEASES_TOKEN` (fine-grained PAT o token de App con Administration:
+     read); sin él, `GITHUB_TOKEN` devuelve 403 y el chequeo queda en "unknown".
+   - En un check PR-blocking se llama sin `--fail-on-disabled`: un 404 emite warning y no bloquea el PR por
+     gobernanza.
+5. **Vigilancia de configuración — guard de config-drift** (change `ci-ruleset-config-drift-guard`; job
+   `ruleset-config-drift` de este mismo workflow, script `scripts/ci/tag-ruleset-verify.mjs`, testeado): aserta que el
+   ruleset live ≡ la salida de `buildTagRuleset()` en `name`, `target`, `enforcement`, `conditions.ref_name`, `rules` y
+   `bypass_actors`, ignorando los campos que añade el servidor (`id`, `node_id`, `_links`, `source`, `created_at`,
+   `current_user_can_bypass`). Dos pasos: LIST `?targets=tag` (existencia) y GET by-id (la LIST omite
+   conditions/rules/bypass_actors).
+   - **Por qué:** en plan Free no hay audit log streaming ni Rule Insights; un admin podría desactivar `enforcement`,
+     ampliar el bypass a `RepositoryRole` o borrar el ruleset sin dejar traza. El guard compensa esa brecha, no la
+     elimina: solo **detecta** (no previene y no es un required check).
+   - **Alerting:** cualquier veredicto distinto de `ok` (`drift`, `absent`, `unknown`, `error`) abre o comenta un único
+     issue con label `ruleset-drift` (dedup: mientras exista se comenta, no se duplica); cuando el verifier pasa, el
+     issue se comenta y se cierra. El cron corre con `--fail-on-absent --fail-on-unknown`: un ruleset borrado o un token
+     sin permiso ponen el job en rojo además del issue (un guard roto no puede quedarse en verde). `drift` sigue siendo
+     solo warning (exit 0); `--fail-on-drift` lo promueve a gate si se quiere máxima seguridad. Un error de
+     infraestructura (HTTP inesperado, red) sale con `::error::`, deja `verdict=error` y también abre issue.
+   - **Actor esperado:** el `actor_id` del bypass es `secrets.APP_ID` (la misma GitHub App que crea el tag `vX.Y.Z` en
+     Stage 5, §29.12), pasado al script como `--app-integration-id`; sin él el verifier no puede comparar el bypass.
+   - **Bypass no verificable:** `bypass_actors` solo se devuelve a un token admin-capable. Si el campo se omite se
+     reporta `unknown` (warning), **no** drift (distinto de una lista vacía). Token `RULESET_ADMIN_TOKEN` (cae a
+     `IMMUTABLE_RELEASES_TOKEN`, que ya tiene Administration: read) porque `administration` no es una clave válida de
+     `permissions:` en Actions.
+   - **Estado: gated** por la variable `RULESET_GUARD_ENABLED`: el ruleset todavía no está aplicado, así que encender el
+     cron antes solo produciría `absent` a diario. Activar con `gh variable set RULESET_GUARD_ENABLED --body true`
+     cuando el ruleset exista. `workflow_dispatch` corre siempre para hacer un dry-run manual; si el ruleset aún no
+     existe, ese run reporta `absent` (rojo + issue) y el issue se cierra con el primer run verde tras aplicarlo.
 
 **Limitaciones conocidas:**
 
@@ -2730,10 +2771,25 @@ lo publicado es lo escaneado, pero nada impide que `v1.2.3` mute a otro digest d
   nativa queda fuera de alcance.
 - La tarea 5 del change (bypass de la App en el ruleset de **rama** `main` para el commit de CHANGELOG) **no aplica**:
   el `version` de §29.12 no crea commits en `main` (sin `@semantic-release/git`).
+- Immutable Releases tiene una ventana TOCTOU entre el push del tag y la creación de la release (normalmente < 5 s):
+  durante ese intervalo solo protege el ruleset. Es un riesgo residual aceptado; el drift diario detecta cualquier
+  mutación.
+- Las releases **existentes** siguen siendo mutables hasta que se republiquen. Borrar la release desbloquea su tag,
+  pero la regla `deletion` del ruleset sigue protegiendo `v*.*.*`.
+- La attestation Sigstore de Immutable Releases es independiente de `actions/attest`: complementa, no sustituye, la
+  atestación de `publish-attest`.
+- El guard de config-drift detecta pero no previene; y un admin puede desactivar o borrar el workflow
+  `tag-immutability-drift.yml` por API (no auditado en Free), dejando el guard silenciosamente apagado. Los cambios al
+  YAML sí son auditables por git/PR firmado, las mutaciones de API no.
+- El guard asume que la API **omite** `bypass_actors` (en vez de devolver `[]`) cuando el token no puede escribir el
+  ruleset; si devolviera `[]`, un token sin permisos se reportaría como drift. A validar en la task 7.3 con el ruleset
+  real y un token admin.
 
 **Verificación runtime pendiente**: crear el ruleset con el integration id real y comprobar (a) que el release crea el
 `tag` correctamente, (b) que un push manual de un tag `v*` no autorizado es rechazado, y (c) que el run manual del
-drift workflow sale verde con los releases actuales. No ejecutado en local.
+drift workflow sale verde con los releases actuales. Para Immutable Releases: publicar una release de prueba y
+comprobar que el tag no se puede mover/borrar ni reutilizar tras borrar la release (tasks 4.1-4.3 del change); el tag
+de prueba queda reservado permanentemente. No ejecutado en local.
 
 ### 29.14 Candidate registry — promoción por digest (change `ci-stage5-candidate-registry`)
 

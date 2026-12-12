@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-11
+# No skip_specs: this change introduces a new capability (data-masking-pipeline)
+# with verifiable security requirements (never unmasked prod data). Delta spec
+# at specs/data-masking-pipeline/spec.md is required.

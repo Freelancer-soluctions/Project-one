@@ -230,6 +230,23 @@ ci-stage4-sonar-quality-gate
  ci-stage5-tag-immutability
  ci-stage5-candidate-registry
 
+ci-stage5-immutable-releases
+ci-ruleset-config-drift-guard
+
+cd-stage6-pipeline-activation
+cd-stage6-deploy-by-digest
+cd-stage6-db-migrations-staging
+cd-stage6-feature-flags-init
+cd-stage6-iac-terraform
+cd-stage6-manifest-render
+cd-stage6-secrets-config
+cd-observability-sentry (ya existía)
+
+
+cd-stage6-deployment-smoke
+cd-stage6-migration-volume-verification
+cd-stage6-masked-data-copy
+
 
 
 Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos porque en ci se usa pasth scope y se hace skip

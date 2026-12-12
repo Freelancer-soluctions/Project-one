@@ -1,0 +1,18 @@
+# Copia a terraform.tfvars (ignorado por git) y rellena los valores del entorno.
+# PROHIBIDO poner credenciales aquí: las de RDS las gestiona Secrets Manager y
+# las de la app viven en el secret de C7.
+
+aws_region   = "us-east-1"
+project_name = "project-one"
+environment  = "staging"
+
+github_owner = "Freelancer-soluctions"
+github_repo  = "Project-one"
+
+# Dominio: null hasta tener hosted zone. Con dominio compartido deja
+# route53_zone_id = null y crea los registros de validación en el stack DNS.
+domain_name     = null
+route53_zone_id = null
+
+# Opcional: ampliar el rol de terraform apply con políticas acotadas.
+terraform_apply_policy_arns = []

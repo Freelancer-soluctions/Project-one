@@ -1,13 +1,18 @@
 ## Context
 
-Ver `proposal.md` → _Why_ para la motivación (Sprint 4 task 4.6 del plan `docs/CONTEXT-CICD.md`, Stage 7 post-deploy snippet, §12/§16 observabilidad).
+Ver `proposal.md` → _Why_ para la motivación. Fuentes reales (las citas previas
+`CONTEXT-CICD.md` §15.3/§15.5 y "Sprint 4 task 4.6" no existen en el repo):
+[`docs/ci-cd/ci-cd-pipeline-empresarial.md`](../../../docs/ci-cd/ci-cd-pipeline-empresarial.md)
+§9 (Stage 7 — Integration) y
+[`docs/ci-cd/stage7-postdeploy-accept-review.md`](../../../docs/ci-cd/stage7-postdeploy-accept-review.md)
+(post-deploy accept review).
 
 Estado que condiciona el diseño:
 
 - **Cero Sentry en el repo**: grep `sentry` solo encuentra el plan; `@sentry/*` NO existe en `apps/server/package.json` ni `apps/client/package.json` — **dependencias nuevas** (flag del proposal).
 - **Parent `cd-aws-deploy-pipeline` (ACTIVE)**: `deploy.yml` con jobs `docker-build` (fase 1, sin AWS) → `ecr-push`/`deploy-staging`/`deploy-production` (fase 2, gated por `vars.AWS_ROLE_ARN != ''`, D6 del parent). **NO contiene** el step `getsentry/action-release@v1` ni ningún deploy marker — la fase 2 del parent cubre ECR/ECS/RDS/OIDC/rollback, NO observabilidad. Este change es **SA dependiente/complementario**.
 - Server: Express + Socket.IO, bootstrap en `apps/server/src/bin/index.js` (crea el HTTP server y adjunta Socket.IO). Client: React/Vite, entry `apps/client/src/main.jsx`.
-- El plan fija Sentry (gratuito hasta 5k eventos/mes) como error tracking + RUM (G5/G6), y el snippet Stage 7 usa `getsentry/action-release@v1` con `SENTRY_AUTH_TOKEN`/`SENTRY_ORG` y `environment: production`.
+- El plan (`docs/ci-cd/ci-cd-pipeline-empresarial.md` §9, Stage 7) fija Sentry (gratuito hasta 5k eventos/mes) como error tracking + RUM (G5/G6) y su snippet post-deploy usa `getsentry/action-release@v1` con `SENTRY_AUTH_TOKEN`/`SENTRY_ORG` y `environment: production`.
 - Siblings: acciones pinneadas por tag, `GITHUB_TOKEN`-only salvo donde sea imprescindible; el release de Sentry requiere `SENTRY_AUTH_TOKEN` (secret) — excepción justificada.
 
 ## Goals / Non-Goals

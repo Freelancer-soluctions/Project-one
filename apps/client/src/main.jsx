@@ -14,6 +14,22 @@ import { BrowserRouter } from 'react-router';
 import { MentionCountProvider } from '@/hooks';
 // Import the Zod error map configuration
 import './config/zod-i18n';
+import { initFeatureFlags } from './config/feature-flags';
+import { sentry } from './config/sentry';
+
+// Feature flags (change `cd-stage6-feature-flags-init`): fail-closed. Sin
+// `VITE_FEATURE_FLAGS` (o con JSON roto) todo queda OFF y el render continúa;
+// `initFeatureFlags` nunca lanza. Comportamiento: docs/ci-cd/stage-6-feature-flags.md.
+initFeatureFlags();
+
+// Error tracking (change `cd-observability-sentry`): no-op sin DSN; nunca
+// bloquea el render. El release lo inyecta el build (`VITE_SENTRY_RELEASE`).
+sentry.init({
+  dsn: import.meta.env.VITE_SENTRY_DSN,
+  environment: import.meta.env.MODE,
+  release: import.meta.env.VITE_SENTRY_RELEASE,
+  tracesSampleRate: import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE,
+});
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

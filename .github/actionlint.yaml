@@ -33,6 +33,12 @@ paths:
       - 'SC2337'
   .github/workflows/deploy.yml:
     ignore:
+      # `queue: max` es sintaxis válida de GitHub Actions (concurrency queue, GA
+      # 2026-05-07) pero el actionlint fijado en mise.toml (commit go 011a6d15)
+      # aún no la conoce: rhysd/actionlint#654 sigue abierto. Falso positivo del
+      # linter, no del YAML. Cambio: cd-stage6-pipeline-activation (task 2.4).
+      # Al actualizar actionlint a una versión con soporte, borrar esta entrada.
+      - 'unexpected key "queue" for "concurrency" section'
       - 'SC2086'
       - 'SC2129'
       - 'SC2188'

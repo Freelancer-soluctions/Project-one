@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-11
+skip_specs: true
+# Rationale: operational/workflow change. Migration volume verification is a
+# measurement gate, not a behavioral spec change. The affected spec cd-staging-deploy
+# is modified by C3; this change adds a measurement/verification step. Contract
+# lives in docs/ci-cd/stage-6-db-migrations.md and stage-6-deploy-staging-adjusted.md.

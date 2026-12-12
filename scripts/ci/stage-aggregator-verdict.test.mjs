@@ -1038,6 +1038,28 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
     ).toEqual(['publish-attest: skipped', 'self-check: skipped']);
   });
 
+  it('stage6-testing: rejects any skip (none is authorized in Stage 6)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage6-testing',
+        needs: {
+          'deployment-smoke': success,
+        },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage6-testing',
+        needs: {
+          'deployment-smoke': skipped,
+        },
+        event: 'push',
+      })
+    ).toEqual(['deployment-smoke: skipped']);
+  });
+
   it('artifact: is red if either sub-aggregator is not success', () => {
     expect(
       evaluateStageAggregator({
@@ -1076,6 +1098,7 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
     ['stage5-packaging', 'STAGE 5 PACKAGING'],
     ['stage5-security', 'STAGE 5 SECURITY'],
     ['artifact', 'ARTIFACT & SIGN'],
+    ['stage6-testing', 'STAGE 6 TESTING'],
   ])('CLI: %s exits 0 with a green needs', (mode, label) => {
     const { status, stdout } = runCliResult({
       mode,

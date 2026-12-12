@@ -186,13 +186,13 @@ steps:
 
   - name: Build server Docker image
     run: |
-      docker build -t project-one-server:${GITHUB_SHA} -t project-one-server:latest -f apps/server/Dockerfile .
+      docker build -t project-one-server:${GITHUB_SHA} -f apps/server/Dockerfile .
     env:
       GITHUB_SHA: ${{ github.sha }}
 ```
 
-- El build usa el comando `docker build` directo (no un action de buildx): construye la imagen con **dos tags**
-  (`${GITHUB_SHA}` y `latest`) desde el `Dockerfile` del server.
+- El build usa el comando `docker build` directo (no un action de buildx): construye la imagen con **un solo tag**
+  (`${GITHUB_SHA}`), sin `latest`, desde el `Dockerfile` del server.
 - `-f apps/server/Dockerfile` — el Dockerfile del server; el contexto es la raíz del monorepo (necesario para acceder a
   `package-lock.json`).
 - Antes del build, el job hace `npm ci` en la raíz (necesario para los pasos de migración y smoke tests).
@@ -294,17 +294,25 @@ ecr-push:
     - name: Login to Amazon ECR
       uses: aws-actions/amazon-ecr-login@v2
 
-    - name: Build and push image to ECR
+    - name: Push image from transfer package to ECR
       run: |
-        docker build -t project-one-server:${GITHUB_SHA} -t project-one-server:latest -f apps/server/Dockerfile .
-        docker tag project-one-server:${GITHUB_SHA} ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:${GITHUB_SHA}
-        docker tag project-one-server:latest ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:latest
-        docker push ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:${GITHUB_SHA}
-        docker push ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:latest
+        docker load -i "$RUNNER_TEMP/transfer/server-image.tar"
+        docker tag "$SRC" "${ECR_REPO}:${GITHUB_SHA}"
+        docker push "${ECR_REPO}:${GITHUB_SHA}"
+        PUSHED_DIGEST="$(aws ecr describe-images --repository-name project-one-server \
+          --image-ids imageTag="${GITHUB_SHA}" --query 'imageDetails[0].imageDigest' --output text)"
+        node scripts/ci/deploy-digest-verify.mjs \
+          --expected-digest "${{ needs.transfer-gate.outputs.platform-digest }}" \
+          --pushed-digest "${PUSHED_DIGEST}"
+        echo "digest=${PUSHED_DIGEST}" >> "$GITHUB_OUTPUT"
       env:
         GITHUB_SHA: ${{ github.sha }}
         AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
 ```
+
+> La imagen no se reconstruye: se carga el tar del `transfer-package` que Stage 3 escaneó y atestó, se pushea con el
+> tag SHA (solo trazabilidad) y se **aserta que el digest de ECR es exactamente el `platformDigest` del gate**
+> (`--pushed-digest`). Ese digest es el output que consumen los deploys.
 
 ### 3.2 `needs: docker-build`
 
@@ -341,24 +349,29 @@ ECR (Elastic Container Registry) es el registro de imágenes de AWS. El action `
 contra el registro y expone el output `registry` (el dominio del registro, p. ej.
 `123456789012.dkr.ecr.us-east-1.amazonaws.com`).
 
-### 3.5 El push taggeado por SHA
+### 3.5 El push y el deploy por DIGEST
 
 ```yaml
-docker tag project-one-server:${GITHUB_SHA} ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:${GITHUB_SHA}
-docker tag project-one-server:latest ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:latest
-docker push ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:${GITHUB_SHA}
-docker push ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server:latest
+docker tag "$SRC" "${ECR_REPO}:${GITHUB_SHA}"
+docker push "${ECR_REPO}:${GITHUB_SHA}"
+PUSHED_DIGEST="$(aws ecr describe-images --repository-name project-one-server \
+--image-ids imageTag="${GITHUB_SHA}" --query 'imageDetails[0].imageDigest' --output text)"
 ```
 
-La imagen se sube con **dos tags**:
+La imagen se sube con **un solo tag** (`:<sha>`) y **sin `:latest`**:
 
-| Tag       | Propósito                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------------- |
-| `:<sha>`  | Tag inmutable que identifica el commit exacto. Permite desplegar una versión concreta y hacer rollback. |
-| `:latest` | Tag móvil que apunta a la última versión. Cómodo para desarrollo, peligroso para producción.            |
+| Referencia         | Propósito                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| `:<sha>`           | Tag de trazabilidad/rollback legible; **no** es lo que se despliega.                            |
+| `@sha256:<digest>` | Referencia del deploy (`containerDefinitions[].image`). Inmutable y atada a la imagen atestada. |
 
-> 💡 **Por qué el SHA importa**: si despliegas `:latest` y algo falla, no sabes qué versión está corriendo. Con `:<sha>`
-> puedes volver a cualquier commit anterior con precisión.
+> 💡 **Por qué el digest importa**: un tag puede re-apuntarse. Si despliegas `:latest` y algo falla, no sabes qué
+> imagen está corriendo. El digest identifica bytes exactos y es lo que el gate de Stage 5 verificó; el deploy sólo
+> acepta el `platformDigest` de `digest-manifest.json` (manifiesto linux/amd64), nunca el `indexDigest`.
+
+Tras `aws ecs wait services-stable`, el job verifica contra AWS que ECR contiene el digest, que la revisión registrada
+lo referencia, que el servicio apunta a esa revisión y que las tasks `RUNNING` corren ese `taskDefinitionArn`
+(`scripts/ci/deploy-digest-verify.mjs`, fail-closed).
 
 ### 3.6 El flujo completo de la Fase 2
 

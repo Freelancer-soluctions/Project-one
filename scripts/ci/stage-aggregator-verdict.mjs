@@ -42,7 +42,7 @@
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
-//          stage5-packaging | stage5-security | artifact
+//          stage5-packaging | stage5-security | artifact | stage6-testing
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
 // Salida: una línea `<job>: <result>` por entrada problemática; exit 1 si hay
@@ -65,6 +65,7 @@ const DISABLED_JOBS = {
   'stage5-packaging': new Set(),
   'stage5-security': new Set(),
   artifact: new Set(),
+  'stage6-testing': new Set(),
 };
 
 /**
@@ -127,6 +128,7 @@ const MODE_LABELS = {
   'stage5-packaging': 'STAGE 5 PACKAGING',
   'stage5-security': 'STAGE 5 SECURITY',
   artifact: 'ARTIFACT & SIGN',
+  'stage6-testing': 'STAGE 6 TESTING',
 };
 
 /**

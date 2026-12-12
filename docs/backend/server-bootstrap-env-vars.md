@@ -136,7 +136,7 @@ emulado). **Necesita las 🔴 + las 🟡 que el smoke route toque** (`/_smoke/se
 Idéntico a `preview.yml` pero con:
 
 - `DATABASE_URL=postgresql://test:test@localhost:5432/project_one_cd` (DB distinta)
-- Tags de imagen `project-one-server:${GITHUB_SHA}` + `:latest`
+- Tag local `project-one-server:${GITHUB_SHA}` (sin `:latest`; el deploy de Fase 2 usa el digest `@sha256`)
 - `AES_GCM_KEY` dummy inline (mismo valor que `preview.yml`)
 - `ALGORITHM=aes-256-gcm` inline
 - `NODE_ENV=development` + `FRONTEND_URL=http://localhost:5173` (mismo porqué que `preview.yml`: ambas requeridas en

@@ -1,0 +1,178 @@
+# Stage 6 — Migraciones de base de datos en staging (fase expand)
+
+> Change: `openspec/changes/cd-stage6-db-migrations-staging/`.
+> Implementación: `.github/workflows/deploy.yml` (job `deploy-staging`) y
+> `scripts/ci/migration-expand-guard.mjs` (job `db-contract`).
+
+## 1. Alcance
+
+Stage 6 ejecuta la fase **expand** (aditiva) de las migraciones Prisma contra la RDS de
+**staging**, antes de que el código nuevo reciba tráfico. La fase **contract** (destructiva)
+y las migraciones de **producción** son Stage 10
+(`cd-stage10-contract-migrations`); Stage 6 no las toca.
+
+## 2. Orden del deploy (por qué importa)
+
+```text
+register-task-definition   →  migrate (one-off task)  →  update-service  →  wait services-stable
+```
+
+1. `register-task-definition` crea una revisión con la imagen nueva **sin cambiar tráfico**
+   (el servicio sigue sirviendo la revisión anterior).
+2. `migrate` corre `prisma migrate deploy` en un **task one-off** de esa misma revisión: misma
+   imagen, mismo `DATABASE_URL` (inyectado por Secrets Manager), misma red que el servicio.
+3. Si la migración termina con `exitCode != 0`, el job falla **antes** de `update-service`: el
+   código viejo sigue corriendo con el esquema viejo.
+4. `update-service` promueve la revisión nueva.
+
+Entre (2) y (4) convive el **código viejo** con el **esquema nuevo**. Ese es el motivo de la
+política expand-only (§3): si la migración elimina o renombra algo que el código viejo usa, la
+ventana de convivencia rompe el servicio aunque el código nuevo sea correcto.
+
+> La tarea original (3.1) pedía migrar _antes_ de `register-task-definition`. No es posible:
+> `prisma migrate deploy` necesita los ficheros de migración, que viajan **dentro de la imagen
+> nueva**. Por eso el orden es registrar (sin tráfico) → migrar → actualizar. El invariante que
+> importa —código viejo nunca ve un esquema incompatible— se mantiene.
+
+## 3. Política expand-only
+
+Una migración del PR es expand-safe si es **estrictamente aditiva**:
+
+| Permitido                                     | Prohibido (rompe el código viejo)                |
+| --------------------------------------------- | ------------------------------------------------ |
+| `CREATE TABLE`                                | `DROP TABLE`                                     |
+| `ALTER TABLE … ADD COLUMN` (nullable/default) | `ALTER TABLE … DROP COLUMN`                      |
+| `CREATE INDEX`                                | `DROP INDEX`                                     |
+| `ADD CONSTRAINT`                              | `DROP CONSTRAINT`                                |
+| Nuevas columnas con backfill idempotente      | `RENAME` (tabla o columna)                       |
+|                                               | `TRUNCATE`                                       |
+|                                               | `DROP SCHEMA`/`SET NOT NULL` sin backfill previo |
+
+**Excepción:** borrar un objeto **creado en el mismo PR** es expand-safe (el código viejo nunca
+lo vio). El guard lo detecta y lo permite (`waived`), dejando registro en el log.
+
+## 4. Guard pre-merge
+
+`scripts/ci/migration-expand-guard.mjs` corre en el job bloqueante `db-contract`
+(`.github/workflows/ci.yml`), solo en `pull_request` con cambios en el workspace server:
+
+```bash
+node scripts/ci/migration-expand-guard.mjs --base origin/<base_ref>
+# exit 0 → sin operaciones destructivas (o waiver)
+# exit 1 → violaciones (imprime fichero:línea, tipo y snippet)
+```
+
+- Enumera los `migration.sql` añadidos/modificados (`git diff --diff-filter=ACMR base...HEAD`).
+- Ignora comentarios SQL (`--`, `/* */`), que no se ejecutan.
+- Construye el conjunto de objetos creados por el PR (tablas, índices, constraints, columnas) y
+  solo entonces evalúa los `DROP`/`RENAME`/`TRUNCATE`.
+- Tests: `scripts/ci/migration-expand-guard.test.mjs` (additive, destructivo, misma-PR, líneas,
+  CLI y wiring del workflow).
+
+**Falsos positivos conocidos:** si un PR elimina una columna que se llama igual que otra añadida
+en otro punto del mismo PR, el guard lo considera seguro (el matching es por nombre, no por
+AST completo). La revisión humana del PR sigue siendo el criterio final.
+
+## 5. Override (mantenedor)
+
+La label `expand-approved` en el PR desactiva el guard:
+
+- La aplica alguien con rol **triage** o **write** en el repo; el autor del PR no puede
+  auto-aplicársela.
+- El step imprime `::warning` con cada operación aprobada, y la label queda como auditoría en el
+  PR (quién, cuándo).
+- El step nunca se salta: `--allow-destructive` solo relaja el veredicto, no oculta las
+  operaciones.
+
+Cuando la operación destructiva se ejecuta (deploy), el rollback de la app **no** recupera datos:
+ver §7.
+
+## 6. Decisión: ECS one-off task vs runner
+
+| Alternativa                                  | Veredicto                                                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| (A) Runner de GitHub → RDS                   | Descartada: las IPs del runner son efímeras; whitelistear el SG de RDS es inmantenible.  |
+| (B) **ECS one-off task (elegida)**           | Misma red/SG que el servicio, misma task definition, `DATABASE_URL` por Secrets Manager. |
+| (C) SSM Session Manager contra el contenedor | Requiere SSM agent + plugin; más piezas para el mismo resultado.                         |
+
+Reutilizamos la **task definition recién registrada** con `containerOverrides.command`, en vez de
+una task definition dedicada: hereda imagen, roles, secretos y red del servicio, y no hay una
+segunda definición que mantener sincronizada.
+
+El task one-off hereda el `healthCheck` del contenedor (`curl /health`), que no aplica a un proceso de
+migración: ECS puede marcarlo `UNHEALTHY` mientras corre, pero el veredicto lo da el `exitCode` del
+contenedor. `aws ecs wait tasks-stopped` no se ve afectado.
+
+El CLI `prisma` está disponible en la imagen de runtime: `@prisma/client` declara `prisma` como
+**peer opcional**, así que `npm prune --omit=dev` lo conserva (verificado con
+`npm prune --omit=dev --dry-run`, que elimina `@prisma/language-server`/`@prisma/config` pero no
+`prisma`). El comando es `npx --no-install prisma migrate deploy`: si el CLI no estuviera,
+fallaría en lugar de descargarlo de la red.
+
+## 7. IAM y red
+
+El rol OIDC del deploy necesita, además de lo actual:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": ["ecs:RunTask", "ecs:DescribeTasks", "ecs:StopTask"],
+  "Resource": "*"
+}
+```
+
+`ecs:RunTask` sobre una task definition con roles exige `iam:PassRole`:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "iam:PassRole",
+  "Resource": ["<STAGING_TASK_EXECUTION_ROLE_ARN>", "<STAGING_TASK_ROLE_ARN>"],
+  "Condition": {
+    "StringEquals": { "iam:PassedToService": "ecs-tasks.amazonaws.com" }
+  }
+}
+```
+
+`iam:PassRole` es una superficie de escalada de privilegios: se limita a **esos dos roles** y a
+`iam:PassedToService=ecs-tasks.amazonaws.com`. Nunca `Resource: "*"`.
+
+Red: el step deriva `subnets`, `securityGroups` y `assignPublicIp` del **servicio** ECS
+(`describe-services`), no de variables nuevas. El SG del servicio es el que RDS ya acepta; las
+IPs del runner no intervienen.
+
+## 8. Verificación
+
+En el deploy (automático):
+
+- `HAS_DB`: la task definition inyecta `DATABASE_URL` desde Secrets Manager (si no, falla).
+- `exitCode == 0` del one-off task (si no, falla antes de `update-service`).
+
+Manual, tras un deploy real:
+
+```bash
+aws ecs list-tasks --cluster project-one-staging --service api --desired-status STOPPED \
+  --query 'taskArns[]' --output text   # tasks one-off de migración
+aws logs tail /ecs/project-one-staging --since 1h --filter-pattern "migrate"
+```
+
+Tareas `6.1`/`6.2` del change (run end-to-end y migración fallida simulada) siguen **bloqueadas**
+por el sustrato AWS de C1 (workflow `disabled_manually`, sin RDS ni secretos `STAGING_*`). El
+guard pre-merge sí está verificado con tests (`6.3`).
+
+## 9. Reversibilidad (cd-rollback)
+
+- **Expand-only** ⇒ el rollback de la aplicación (revision anterior) funciona con el esquema
+  nuevo: no hay que revertir migraciones para volver al código anterior.
+- `migrate down` solo se considera para operaciones **destructivas** aprobadas (§5), y entonces
+  hay que documentar el plan de datos en el PR: una migración down puede perder datos.
+- Cada migración debe ser reversible o declarar explícitamente su plan de datos (decisión D9 de
+  `cd-rollback`); el guard no sustituye esa revisión, la complementa.
+
+## 10. Referencias
+
+- Change: `openspec/changes/cd-stage6-db-migrations-staging/{proposal,tasks}.md`.
+- Stage 4 (contrato schema ↔ migraciones): `docs/ci-cd/db-migrations-stage4.md`.
+- Runbook de activación de Stage 6: `docs/ci-cd/stage-6-deploy-staging-adjusted.md`.
+- Run-task previo (rollback de BD): `docs/ci-cd/aws-deploy-architecture.md` (Database Rollback).
+- Tarea padre: `cd-aws-deploy-pipeline` 7.3.

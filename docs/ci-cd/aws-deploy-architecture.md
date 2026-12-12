@@ -145,6 +145,17 @@ sequenceDiagram
 | **Secrets**            | Phase 1–2a: GitHub env secrets → ECS task `secrets`; Phase 2c: Secrets Manager + task execution role |
 | **Transport**          | ALB terminates TLS; RDS `force_ssl=1`; ECS tasks communicate over private VPC                        |
 | **Image Supply Chain** | SHA-tagged immutable images; ECR scan on push; `latest` movable tag                                  |
+| **Error tracking**     | Sentry fail-closed: `SENTRY_DSN` (ARN-only) + `SENTRY_RELEASE`=SHA; PII recortada en `beforeSend`    |
+
+### Observabilidad (Sentry)
+
+El error tracking se inicializa en el bootstrap del server y en el render del
+cliente, siempre **fail-closed**: sin DSN no hay red ni init. El DSN de staging
+llega como `STAGING_SENTRY_DSN_SECRET_ARN` (producción:
+`PROD_SENTRY_DSN_SECRET_ARN`) y `SENTRY_RELEASE` se inyecta con el SHA
+desplegado. El deploy publica además un commit comment idempotente como marker.
+Contrato completo, política PII, decisión de source maps y trade-off de
+`contents: write`: [`observability-sentry.md`](observability-sentry.md).
 
 ---
 
@@ -153,6 +164,11 @@ sequenceDiagram
 > **Design Decision D9**: Console-guided first for learning, Terraform reference documents reproducibility. This
 > reference covers all components above as a **starting point** for real provisioning. It is not a complete
 > production-ready module — adapt to your standards.
+>
+> **Stage 6 update:** the executable source of truth is now [`infrastructure/`](../../infrastructure/README.md)
+> (módulos + `envs/staging` + backend S3). Los snippets de abajo quedan como referencia pedagógica; para
+> decisiones, import de recursos de consola y gates de plan/scan/apply ver
+> [`docs/ci-cd/stage-6-iac-terraform.md`](stage-6-iac-terraform.md).
 
 ### Backend Configuration
 

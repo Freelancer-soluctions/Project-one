@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-11
+# No skip_specs: this change introduces a new capability (manifest-render-apply)
+# with verifiable requirements (gate-before-apply, rollback-on-failure, B gate-before-commit).
+# Delta spec at specs/manifest-render-apply/spec.md is required.

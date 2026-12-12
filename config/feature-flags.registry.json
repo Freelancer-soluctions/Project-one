@@ -1,0 +1,4 @@
+{
+  "$comment": "SSOT de feature flags (change cd-stage6-feature-flags-init). Un flag SOLO existe si está aquí. `scripts/ci/feature-flag-registry.mjs` valida nombres, tipos, owners y expiración; ver docs/ci-cd/stage-6-feature-flags.md. Todo flag nace OFF: el valor por defecto es `false` para cualquier flag ausente del snapshot del entorno.",
+  "flags": []
+}

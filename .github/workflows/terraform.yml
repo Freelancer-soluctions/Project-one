@@ -1,0 +1,213 @@
+name: 'Terraform'
+
+# IaC de staging (change `cd-stage6-iac-terraform`):
+#   PR  → fmt + validate + Checkov (HCL) + plan + Checkov (plan JSON) → artifact
+#   push a main → apply del plan revisado, con aprobación del environment `staging`
+#
+# Los gates de AWS están apagados hasta que existan el state bucket y el rol
+# OIDC: `vars.TF_PLAN_ENABLED`/`vars.TF_APPLY_ENABLED` deben valer `true`. Sin
+# ellos, el job `static` sigue validando el código en cada PR.
+permissions: {}
+
+on:
+  pull_request:
+    paths:
+      - 'infrastructure/**'
+      - '.github/workflows/terraform.yml'
+      - '.config/.checkov.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'infrastructure/**'
+      - '.github/workflows/terraform.yml'
+  workflow_dispatch:
+
+env:
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: '0'
+  TF_CLI_ARGS: '-no-color'
+  AWS_REGION: us-east-1
+  MISE_LOCKED: '1'
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  static:
+    name: 'Terraform: Static (fmt + validate + Checkov HCL)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup Mise toolchain (locked)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          cache: false
+          install_args: --locked
+
+      - name: Terraform fmt (check)
+        run: mise exec -- terraform fmt -check -recursive infrastructure/
+        shell: bash
+
+      - name: Terraform init + validate (todos los roots)
+        run: |
+          set -euo pipefail
+          for dir in infrastructure/bootstrap infrastructure/modules/* infrastructure/envs/staging; do
+            echo "::group::validate ${dir}"
+            (
+              cd "${dir}"
+              mise exec -- terraform init -backend=false -input=false
+              mise exec -- terraform validate
+            )
+            echo "::endgroup::"
+          done
+        shell: bash
+
+      # Scan ESTÁTICO del HCL (no necesita plan ni credenciales). La política
+      # versionada (.config/.checkov.yml) es la misma del job `checkov-iac`.
+      - name: Checkov HCL scan
+        run: mise exec -- checkov -d infrastructure --config-file .config/.checkov.yml --framework terraform --output cli
+        shell: bash
+
+  plan:
+    name: 'Terraform: Plan + plan-scan (staging)'
+    needs: static
+    if: github.event_name == 'pull_request' && vars.TF_PLAN_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # El OIDC `sub` autorizado por el módulo iam-oidc incluye este environment.
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infrastructure/envs/staging
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup Mise toolchain (locked)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          cache: false
+          install_args: --locked
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init (backend remoto)
+        run: mise exec -- terraform init -input=false
+        shell: bash
+
+      - name: Terraform plan
+        run: |
+          set -euo pipefail
+          mise exec -- terraform plan -input=false -lock=false -out=tfplan
+        shell: bash
+
+      # Plan-time scan: el plan binario se convierte a JSON y Checkov evalúa el
+      # estado FINAL de los recursos (incluye valores derivados e interpolados
+      # que el HCL estático no puede ver). Fail-closed: un plan ilegible o un
+      # hallazgo aborta antes del apply.
+      - name: Export plan JSON
+        run: mise exec -- terraform show -json tfplan > tfplan.json
+        shell: bash
+
+      - name: Checkov plan scan
+        run: mise exec -- checkov -f tfplan.json --framework terraform_plan --config-file .config/.checkov.yml --output cli
+        shell: bash
+
+      - name: Publish plan summary
+        if: always()
+        run: mise exec -- terraform show -no-color tfplan >> "$GITHUB_STEP_SUMMARY" || true
+        shell: bash
+
+      - name: Upload plan artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: terraform-plan-staging
+          path: |
+            infrastructure/envs/staging/tfplan
+            infrastructure/envs/staging/tfplan.json
+          retention-days: 7
+          if-no-files-found: warn
+
+  apply:
+    name: 'Terraform: Apply (staging)'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TF_APPLY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Aprobación manual obligatoria: el environment `staging` debe tener
+    # required reviewers. El plan se recalcula contra el state actual y se
+    # aplica como artefacto revisado (nunca `-target`).
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infrastructure/envs/staging
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup Mise toolchain (locked)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          cache: false
+          install_args: --locked
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init (backend remoto)
+        run: mise exec -- terraform init -input=false
+        shell: bash
+
+      - name: Terraform plan (revisado)
+        run: |
+          set -euo pipefail
+          mise exec -- terraform plan -input=false -lock=false -out=tfplan
+        shell: bash
+
+      - name: Terraform apply
+        run: mise exec -- terraform apply -input=false -auto-approve tfplan
+        shell: bash
+
+      - name: Publish outputs
+        if: always()
+        run: mise exec -- terraform output -no-color >> "$GITHUB_STEP_SUMMARY" || true
+        shell: bash

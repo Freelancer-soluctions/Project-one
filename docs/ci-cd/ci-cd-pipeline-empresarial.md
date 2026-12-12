@@ -3713,28 +3713,151 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  STAGE 6: DEPLOY STAGING (entorno de validación)                                     │
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  DEPLOY                                                                        │  │
-│  │  ├─ Infrastructure provisioning IaC (Terraform/CDK/Pulumi)                     │  │
-│  │  ├─ DB Migrations expand phase (Prisma Migrate/Flyway/Liquibase)               │  │
-│  │  ├─ Config + Secrets injection (Vault/External Secrets Operator)               │  │
-│  │  ├─ Manifest render + apply (Helm/Kustomize/ArgoCD)                            │  │
-│  │  ├─ Deployment strategy (rolling/blue-green/canary)                            │  │
-│  │  ├─ DNS + TLS + WAF + CDN warm-up                                              │  │
-│  │  └─ Feature flag init (LaunchDarkly/Unleash — flags OFF)                       │  │
+│  │  DEPLOY (ajustado rev 20)                                                          │  │
+│  │  ├─ Referencia de despliegue: SIEMPRE por digest (@sha256) recibido de Stage 5;   │  │
+│  │  │    nunca por tag                                                                │  │
+│  │  ├─ Autenticación a la nube: OIDC (id-token: write a NIVEL DE JOB, no de        │  │
+│  │  │    workflow; solo el job que autentica); sin credenciales de larga duración    │  │
+│  │  ├─ Concurrency group por entorno (un despliegue a staging a la vez)              │  │
+│  │  │    · Por defecto un run pendiente se cancela si llega otro                     │  │
+│  │  │    # cancel-in-progress: false evita matar el que ya corre (criterio mío)      │  │
+│  │  │    # queue: max (≤100 en cola) evita perder deploys intermedios;             │  │
+│  │  │      INCOMPATIBLE con cancel-in-progress: true (error de validación)           │  │
+│  │  ├─ Infrastructure provisioning IaC (Terraform/CDK/Pulumi)                        │  │
+│  │  │    · Orden: plan-time scan (SECURITY) → apply                                  │  │
+│  │  │    · Incluye TLS + WAF como recursos de IaC                                    │  │
+│  │  │    # DNS: si el dominio es compartido entre entornos, sacarlo a stack propio   │  │
+│  │  ├─ DB Migrations expand phase (Prisma Migrate/Flyway/Liquibase)                   │  │
+│  │  │    · Solo cambios compatibles con código actual (esquema nuevo junto al viejo);  │  │
+│  │  │      el contract va en un release posterior (ver gaps abajo)                   │  │
+│  │  ├─ Config + Secrets injection (Vault/External Secrets Operator)                   │  │
+│  │  │    # Vault CE gratis self-hosted (BSL); ESO gratis (OSS); HCP Vault free dev  │  │
+│  │  │      tier. ArgoCD OSS self-hosted gratis.                                       │  │
+│  │  ├─ Manifest render + apply — DECISIÓN PENDIENTE (elegir UNA):                    │  │
+│  │  │    · A) Push: helm upgrade --install con --wait y rollback automático          │  │
+│  │  │         (--rollback-on-failure en Helm 4; --atomic alias deprecated en         │  │
+│  │  │         upgrade, REMOVIDO en `helm install` en Helm 4 → usar siempre           │  │
+│  │  │         --rollback-on-failure; --wait toma valores watcher/legacy)              │  │
+│  │  │    · B) Pull (GitOps): CI actualiza digest en repo de config y ArgoCD          │  │
+│  │  │         reconcilia (gate gh attestation verify ANTES del commit)               │  │
+│  │  │    # ArgoCD recomienda un repo de config separado (verificado)                 │  │
+│  │  ├─ Deployment strategy: rolling con readiness (staging)                            │  │
+│  │  │    # Canary / blue-green / traffic shifting → Stage 10, ya definido allí       │  │
+│  │  ├─ Rollback automático si el despliegue falla (Helm --rollback-on-failure)        │  │
+│  │  └─ Feature flag init (Unleash/LaunchDarkly — flags OFF)                           │  │
+│  │     # LaunchDarkly Developer tier: 1 proyecto, 3 envs, 1k MAU (dev/staging/prod)  │  │
+│  │     # Unleash OSS: 1 proyecto, 2 envs, 5k flags (sin prod) — elegir según envs    │  │
+│  │                                                                                   │  │
+│  │  # QUITADO — "DNS + TLS + WAF + CDN warm-up" como línea propia.                   │  │
+│  │  #   DNS, TLS y WAF se fusionaron con la línea de IaC (son recursos de IaC),      │  │
+│  │  #   salvo DNS compartido (ver matiz arriba).                                     │  │
+│  │  # QUITADO — "CDN warm-up": ya está en Stage 10 (CDN cache invalidation + edge    │  │
+│  │  #   warm-up); en staging no aporta.                                              │  │
+│  │  # QUITADO — "Deployment strategy (rolling/blue-green/canary)" completa: canary    │  │
+│  │  #   y blue-green pertenecen a Stage 10.                                         │  │
+│  │                                                                                   │  │
+│  │  # ── GAPS A CERRAR (fuera de esta caja, para el diagrama) ─────────────────────  │  │
+│  │  # 1. Contract phase no aparece en ningún stage: añadir un stage posterior       │  │
+│  │  #    (Stage 10 o uno nuevo "CONTRACT") que ejecute la migración contract tras    │  │
+│  │  #    verificar que no quedan clientes viejos.                                     │  │
+│  │  # 2. Stage 10 debe incluir migraciones (contract) si se sigue expand/contract.   │  │
+│  │  # 3. Rollback Gate de Stage 9 exige migration-down: con expand/contract el        │  │
+│  │  #    rollback normal es de la APP (revertir código), porque el schema es        │  │
+│  │  #    backward-compatible. El gate debería ser "app rollback", no migration-down. │  │
+│  │                                                                                   │  │
+│  │  # ── Sigue sin verificar (solo opinión / no verificable en docs) ───────────────  │  │
+│  │  # · Que rolling en staging baste (criterio de arquitectura; estándar para staging)│  │
+│  │  # · Costos reales de HCP Vault Dedicated / LaunchDarkly paid si se escala         │  │
+│  │  # · Que fusionar DNS/TLS/WAF con IaC sea la mejor división (criterio mío)        │  │
+│  │                                                                                   │  │
+│  │  Orden dentro de Stage 6: SECURITY (IaC plan scan) → GOVERNANCE (gate            │  │
+│  │  `gh attestation verify`, `can-i-deploy`) → DEPLOY → TESTING (smoke) →            │  │
+│  │  GOVERNANCE (`record-deployment`, change record).                                  │  │
+│  │                                                                                   │  │
+│  │  Pendiente de tu decisión: elegir A (push) o B (pull/GitOps) en "Manifest render │  │
+│  │  + apply". Si eliges B, el gate de Stage 6 se escribe antes del commit al repo de │  │
+│  │  config, y el Policy Controller (Kyverno/OPA Gatekeeper) queda como respaldo en  │  │
+│  │  el cluster.                                                                       │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  TESTING                                                                       │  │
-│  │  ├─ Deployment Smoke Test (health/readiness endpoints)                         │  │
-│  │  ├─ (MOVIDO desde Stage 4) Upgrade de migraciones con copia ENMASCARADA       │  │
-│  │  │    (datos anonimizados/sanitizados; nunca datos reales de prod)            │  │
-│  │  └─ (MOVIDO desde Stage 4) BOLA/IDOR dinámico + authz contra el entorno       │  │
-│  │       (42Crunch / OWASP ZAP API scan)                                          │  │
+│  │  TESTING (verifica el despliegue de staging; corre DESPUÉS de DEPLOY)          │  │
+│  │  ├─ Deployment Smoke Test (una sola pasada, externa vía DNS/TLS/WAF)            │  │
+│  │  │    · /health y /ready responden por el camino externo                        │  │
+│  │  │    · el digest desplegado == el digest que verificó el gate de GOVERNANCE   │  │
+│  │  │    · conexión a DB OK y migraciones aplicadas (migrate status)              │  │
+│  │  │    # El rollout ya espera readiness en DEPLOY (--wait); esto es una          │  │
+│  │  │    #   verificación aparte, de una sola vez, después del despliegue          │  │
+│  │  │    # Distinto de la Smoke Suite de Stage 7 (journeys críticos, más amplia)  │  │
+│  │  │    # Opcional: certificado TLS vigente + 1 request representativo → 200 +    │  │
+│  │  │    #   observación de error-rate 2-5 min post-deploy (canary ligero)         │  │
+│  │  └─ Upgrade de migraciones con datos de volumen de producción                   │  │
+│  │       · La migración corre en DEPLOY (expand); aquí se MIDE y se VERIFICA:     │  │
+│  │         duración vs umbral, lock waits, diff de esquema, suite post-migrate     │  │
+│  │       · Datos: copia ENMASCARADA (nunca datos reales de prod) o volumen        │  │
+│  │         sintético (~millones de filas + NULLs heredados)                       │  │
+│  │       # Quién genera y refresca la copia enmascarada no está definido          │  │
+│  │                                                                                   │  │
+│  │  # QUITADO — BOLA/IDOR dinámico + authz (42Crunch / OWASP ZAP API scan)         │  │
+│  │  #   Motivo: duplica Stage 7 SECURITY ("API Security Testing BOLA/rate-limit"); │  │
+│  │  #   Stage 4 ya dice "BOLA dinámico → Stage 7"; mismo entorno de staging; es   │  │
+│  │  #   SECURITY por naturaleza (regla 4). Un solo dueño: Stage 7.                 │  │
+│  │  #   Nota para Stage 7: 42Crunch tiene identity tests para BOLA/BFLA (Scan v2); │  │
+│  │  #   ZAP API scan NO cubre BOLA (active scan no detecta BOLA). Usar ZAP         │  │
+│  │  #   Access Control add-on (alpha, manual) solo como apoyo gratuito.            │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY                                                                      │  │
-│  │  ├─ IaC plan-time scan + drift detection (Checkov/driftctl)                    │  │
-│  │  ├─ Cluster posture checks (kube-bench/kube-hunter)                            │  │
-│  │  └─ Admission policy (Policy Controller: push-to-registry, K8s ≥1.27, Helm ≥3)   │  │
+│  │  SECURITY (controles de infraestructura y cluster de staging)                │  │
+│  │  ├─ IaC plan-time scan (Checkov) — ANTES del apply de DEPLOY                │  │
+│  │  │    · terraform plan -out=plan.bin → show -json → checkov → apply de ESE   │  │
+│  │  │      mismo plan (sin -out no hay garantía de que el apply haga lo         │  │
+│  │  │      escaneado)                                                           │  │
+│  │  │    · Input = plan, distinto del scan de fuente de Stage 3                 │  │
+│  │  │    · El plan puede contener secretos: correr en CI seguro                │  │
+│  │  │    · Checkov omite 4 checks en planes (CKV_AWS_217, CKV_AWS_233,         │  │
+│  │  │      CKV_AWS_237, CKV_GCP_82: lifecycle, no está en el plan) y pierde    │  │
+│  │  │      conexiones de locals                                                 │  │
+│  │  │    · --deep-analysis + --repo-root-for-plan-enrichment recupera locals    │  │
+│  │  │      (más tiempo de escaneo)                                             │  │
+│  │  ├─ Drift: terraform plan -refresh-only -detailed-exitcode (si IaC=Terraform)│  │
+│  │  │    · Exit 0 = sin cambios, 1 = error, 2 = hay diferencias → alertar       │  │
+│  │  │    · Programado en pipeline nocturno separado (cron sobre main), no en    │  │
+│  │  │      cada deploy                                                          │  │
+│  │  │    · Credenciales de solo lectura vía OIDC                               │  │
+│  │  │    # HCP Terraform Standard ofrece drift detection como función de pago;  │  │
+│  │  │    #   alternativa gratuita = cron en Actions (retraso posible bajo carga;│  │
+│  │  │    #   en repos públicos se desactiva tras 60 días sin actividad)        │  │
+│  │  ├─ Cluster posture: kube-bench (CIS) — nocturno, y opcionalmente ante       │  │
+│  │  │    cambios de IaC del cluster/nodos                                       │  │
+│  │  │    · Gestionado: solo cubre nodos worker; registrar el resto como brecha  │  │
+│  │  │    · AKS: perfil legacy aks-1.0 = CIS AKS 1.0.0 (stale). Microsoft AKS   │  │
+│  │  │      baseline usa CIS v1.12.0 (AKS 1.32+). kube-bench ahora ofrece       │  │
+│  │  │      aks-1.7 y aks-1.8; usar el más reciente compatible con el cluster. │  │
+│  │  │    · managed services (control plane) quedan fuera del scan → brecha      │  │
+│  │  │    # Alternativa: Trivy k8s --compliance — EXPERIMENTAL en su doc; no     │  │
+│  │  │    #   usar como gate bloqueante todavía                                 │  │
+│  │  ├─ Pod Security Admission (nativo de K8s, etiqueta por namespace)            │  │
+│  │  │    · Ejemplo de la doc: enforce=baseline, audit y warn=restricted         │  │
+│  │  │    · Admission controller integrado y habilitado por defecto en            │  │
+│  │  │      kube-apiserver desde 1.25 (GA; beta en 1.23). Sin etiquetas de       │  │
+│  │  │      namespace no se aplica ninguna política (de facto privileged).       │  │
+│  │  │    · Confirmar en el cluster que está activo (prueba con pod privilegiado)│  │
+│  │  │    # Niveles: privileged/baseline/restricted; modos: enforce/audit/warn.  │  │
+│  │  │    # Un namespace puede usar niveles distintos por modo.                 │  │
+│  │  └─ Admission policy (Policy Controller) — única definición de admisión      │  │
+│  │       · Prueba negativa: imagen sin attestation → debe rechazarse            │  │
+│  │       · Confirmar que no esté en mode: warn ni en no-match-policy: allow    │  │
+│  │       # Prerrequisitos (no son jobs): push-to-registry de Stage 5, Helm v3,  │  │
+│  │       #   namespace con policy.sigstore.dev/include: "true"; K8s ≥1.27 viene │  │
+│  │       #   del chart de políticas de GitHub, no de la doc de Sigstore         │  │
+│  │                                                                               │  │
+│  │  # QUITADO — driftctl: en modo mantenimiento ("cannot promise to review       │  │
+│  │  #   contributions"), sin reemplazo oficial.                                  │  │
+│  │  # QUITADO — kube-hunter: "not under active development anymore". Su modo    │  │
+│  │  #   --active puede cambiar el estado del cluster.                            │  │
+│  │  # QUITADO — "push-to-registry, K8s ≥1.27, Helm ≥3" en el título del job:   │  │
+│  │  #   son prerrequisitos de instalación, no una validación.                   │  │
+│  │  # CORREGIDO — kube-bench "solo ante cambios de IaC": no vería cambios hechos│  │
+│  │  #   fuera de la IaC; por eso va nocturno.                                    │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  GOVERNANCE (Pasos 5 y 6 del ciclo — gate pre-deploy + registro)               │  │
@@ -3748,8 +3871,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │       pre-deploy por entorno, Pact)                                            │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
-       │
-       ▼
+        │
+        ▼
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
 │  STAGE 7: POST-DEPLOY — ACCEPT (app desplegada corriendo)                            │
 │                                                                                      │
@@ -3758,6 +3881,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Full E2E Regression (Playwright/Cypress) — [Fowler: "2nd line"]            │  │
 │  │  │    · (MOVIDO desde Stage 4) regresión E2E completa                         │  │
 │  │  ├─ Smoke Suite critical journeys (Playwright/Checkly)                         │  │
+│  │  │    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones);│  │
+│  │  │    #   aquí: flujos de usuario críticos                                       │  │
 │  │  ├─ Synthetic Monitoring scripts (Checkly/Datadog Synthetics)                  │  │
 │  │  ├─ UAT / Acceptance validation (manual + automated)                           │  │
 │  │  ├─ (MOVIDO desde Stage 4) Accesibilidad manual + criterios WCAG 2.2 nuevos    │  │
@@ -3767,7 +3892,13 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
 │  │  ├─ DAST Active Scan auth-aware (OWASP ZAP/Burp/Nuclei) — [GitLab DAST]        │  │
-│  │  ├─ API Security Testing BOLA/rate-limit (42Crunch/ZAP API scan)               │  │
+│  │  ├─ API Security Testing: BOLA/BFLA dinámico + rate-limit (42Crunch, identity tests) │  │
+│  │  │    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo quitó)      │  │
+│  │  │    · Requiere 2 credenciales (fuente/destino): las mismas cuentas A/B de Stage 4   │  │
+│  │  │    # QUITADO: "ZAP API scan" como herramienta de BOLA: su doc no documenta       │  │
+│  │  │    #   pruebas de autorización entre usuarios                                     │  │
+│  │  │    # Sin verificar: identity tests en el plan gratuito de 42Crunch;               │  │
+│  │  │    #   cobertura de rate-limit                                                    │  │
 │  │  ├─ Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)                │  │
 │  │  ├─ CNAPP Runtime Posture (Prisma Cloud/Wiz/Falco)                             │  │
 │  │  └─ Misconfiguration scan deployed (ScoutSuite/Prowler)                        │  │
@@ -3829,7 +3960,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
  │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
  │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
- │  │  └─ Rollback Gate: verificar que migration-down existe + funciona en staging   │  │
+ │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
+│  │     schema es backward-compatible; migration-down solo aplica a cambios      │  │
+│  │     destructivos no-expandibles (ver docs/ci-cd/stage-6-deploy-staging-adjusted.md) │  │
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  SECURITY                                                                      │  │
@@ -3852,7 +3985,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  │  ├─ Auto-rollback on metric degradation (latency/error rate) [FF]              │  │
  │  │  ├─ Roll-forward / hotfix-forward strategy [F1]                                │  │
  │  │  ├─ Infrastructure-as-Code apply (Terraform plan → apply)                      │  │
- │  │  └─ CDN cache invalidation + edge warm-up                                      │  │
+ │  │  ├─ DB Migrations contract phase (expand/contract: drop columnas viejas)       │  │
+│  │  │    (solo tras verificar que no quedan clientes viejos)                       │  │
+│  │  └─ CDN cache invalidation + edge warm-up                                      │  │
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  TESTING                                                                       │  │
@@ -3964,10 +4099,14 @@ stage5-security-complete]`; tag de git `vX.Y.Z` (creado por el core, sin commits
   `release.config.mjs`.
 - Agregadores: `stage5-packaging-complete` (needs: `publish`, `version`), `stage5-security-complete` y
   `artifact-complete` (único check candidato a required en el ruleset de `main`; sin skips autorizados).
-- Inmutabilidad de tags: ruleset `target: tag` para `refs/tags/v*.*.*` con bypass solo para la App release
-  (`scripts/ci/tag-ruleset.mjs`, pendiente de aplicar por API) + detección diaria de drift
+- Inmutabilidad de tags (GOVERNANCE): ruleset `target: tag` para `refs/tags/v*.*.*` con bypass solo para la App
+  release (`scripts/ci/tag-ruleset.mjs`, pendiente de aplicar por API) + detección diaria de drift
   (`.github/workflows/tag-immutability-drift.yml`): compara cada `vX.Y.Z` con el `sha-<short>` de su commit y los alias
-  `X.Y` con el último patch estable, emitiendo `::warning::` (no bloquea). Ver `docs/CONTEXT-CICD.md` §29.13.
+  `X.Y` con el último patch estable, emitiendo `::warning::` (no bloquea). El job `ruleset-config-drift` del mismo
+  workflow vigila la **configuración** del ruleset contra `buildTagRuleset()` (enforcement, `ref_name`, rules y
+  `bypass_actors`) y abre/cierra un issue `ruleset-drift`: compensa que en plan Free no haya audit log que detecte a un
+  admin desactivando el ruleset. Está gated por `vars.RULESET_GUARD_ENABLED` hasta que el ruleset se aplique. Ver
+  `docs/CONTEXT-CICD.md` §29.13.
 
 > El binding en el ruleset todavía NO está aplicado: un required check debe poder pasar en el head del PR y hoy Stage 5
 > solo corre en push a `main`. Ver `docs/CONTEXT-CICD.md` §29.11.
@@ -5278,8 +5417,24 @@ pipelines compromised. Se define vía repository ruleset.
 
 #### Immutable Releases
 
-Las releases de GitHub ahora soportan **immutability**: una vez publicada, no se puede modificar el artifact.
-Complementa SLSA provenance y cosign signatures.
+GitHub Immutable Releases (GA 2025-10-28, disponible en plan Free) aplica **tag lock + attestation Sigstore +
+resurrection-attack protection** sobre una release publicada, no solo la inmutabilidad del artifact:
+
+- **Tag lock**: el tag de la release no se puede mover ni borrar mientras la release exista, **incluidos admins**.
+- **Attestation automática**: GitHub genera una attestation Sigstore del release; complementa (no sustituye) la
+  attestation de `actions/attest` y las firmas cosign del pipeline.
+- **Resurrection protection**: el nombre del tag no se reutiliza aunque la release o el repo se borren y recreren.
+
+Es una capa **adicional** al ruleset de tags (`ci-stage5-tag-immutability`), no parte de él: el ruleset restringe
+quién puede tocar `refs/tags/v*.*.*`; Immutable Releases bloquea el tag mientras la release exista. Se habilita vía
+`PUT /repos/{owner}/{repo}/immutable-releases` (409 si la organización ya lo fuerza) y se verifica con
+`GET` (200 = on, 404 = off). El cron `tag-immutability-drift.yml` lo comprueba con
+`scripts/ci/immutable-releases.mjs --check --fail-on-disabled`; el GET requiere un token con Administration: read
+(el `GITHUB_TOKEN` de Actions no puede tener ese scope), por lo que se usa el secret `IMMUTABLE_RELEASES_TOKEN`.
+
+**Límites**: las releases existentes siguen siendo mutables hasta republicarse; queda una ventana TOCTOU entre el
+push del tag y la creación de la release (solo la cubre el ruleset); borrar la release desbloquea el tag, pero la
+regla `deletion` del ruleset sigue protegiendo `v*.*.*`.
 
 #### `dependencies:` Section con SHA-lock
 

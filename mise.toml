@@ -34,6 +34,7 @@ uv = "0.13.10"
 "pipx:guarddog" = { version = "3.2.0", python = "3.13" }
 "aqua:koalaman/shellcheck" = "latest"
 "aqua:nektos/act" = "latest"
+"aqua:hashicorp/terraform" = "1.9.8"
 
 [settings]
 lockfile = true

@@ -24,7 +24,7 @@ El repo ya tiene `tag-immutability-drift.yml` (cron diario) que detecta drift de
 
 ### Modified Capabilities
 
-- `ci-stage5-tag-immutability`: Añadir guard de config-drift como capa de defensa.
+- `stage5-tag-immutability`: Añadir guard de config-drift como capa de defensa.
 
 ## Impact
 

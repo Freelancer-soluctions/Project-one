@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-12-11
+skip_specs: true
+# Rationale: operational/infrastructure change. Secrets configuration is an
+# infrastructure change, not a behavioral spec change. The ECS path documents
+# AWS Secrets Manager as the valid solution (no code change). The K8s path
+# (conditional) would add a delta spec. Contract lives in
+# docs/ci-cd/stage-6-deploy-staging-adjusted.md and ci-cd-pipeline-empresarial.md §34.
