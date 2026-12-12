@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-12
+skip_specs: true
+# Rationale: operational change. PSA is a cluster configuration change, not a
+# behavioral spec change. Conditional on K8s cluster availability. If ECS (no K8s),
+# this change is replaced by equivalent ECS task def hardening.
+# Contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md.

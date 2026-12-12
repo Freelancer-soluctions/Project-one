@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-12-12
+skip_specs: true
+# Rationale: operational change. Admission policy is a cluster configuration change,
+# not a behavioral spec change. Conditional on K8s cluster availability and Stage 5
+# attestation being green. If ECS (no K8s), this change is replaced by equivalent
+# ECS/AWS controls.
+# Contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md.

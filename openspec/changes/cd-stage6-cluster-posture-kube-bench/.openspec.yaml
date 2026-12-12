@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-12
+skip_specs: true
+# Rationale: operational change. kube-bench is a posture verification tool, not a
+# behavioral spec change. Conditional on K8s cluster availability. If ECS (no K8s),
+# this change is replaced by equivalent ECS/AWS controls (AWS Config rules).
+# Contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md.
