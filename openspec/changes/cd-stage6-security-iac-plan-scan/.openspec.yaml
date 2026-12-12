@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-12
+skip_specs: true
+# Rationale: operational change. IaC plan-time scan is already implemented in C5
+# (terraform.yml static + plan). This change only formalizes it as a Stage 6
+# security control and cables it to the stage6-security-complete aggregator.
+# No behavioral spec change. Contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md.
