@@ -90,7 +90,7 @@ jobs:
 
       - name: Upload Trivy SARIF to Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: trivy-results.sarif
           category: trivy
@@ -148,7 +148,7 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: javascript,actions
 
@@ -161,7 +161,7 @@ jobs:
       - name: Analyze
         id: analyze
         continue-on-error: true # L3 audit mode (change sast-weekly-scan, task 2.4)
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           # Subida SARIF integrada del action (task 3.1): NO añadir un paso
           # upload-sarif separado para CodeQL — crearía categoría duplicada.
@@ -201,7 +201,7 @@ jobs:
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
 
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -236,7 +236,7 @@ jobs:
 
       - name: Upload Semgrep SARIF to Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: semgrep.sarif
           category: semgrep
@@ -263,7 +263,7 @@ jobs:
           persist-credentials: false
 
       - name: Generate SBOM
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           format: cyclonedx-json
           output-file: sbom-project-one.json

@@ -208,7 +208,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -627,7 +627,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -982,7 +982,7 @@ jobs:
 
       - name: Report Client Unit Tests
         if: success() || failure()
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
         with:
           name: Client Unit Tests
           path: apps/client/reports/junit.xml
@@ -1277,7 +1277,7 @@ jobs:
           if-no-files-found: warn
       - name: Report Server Unit Tests
         if: success() || failure()
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
         with:
           name: Server Unit Tests
           path: apps/server/reports/junit.xml
@@ -1692,7 +1692,7 @@ jobs:
           persist-credentials: false
 
       - name: Run dependency review
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
         with:
           # Fail on new vulnerabilities with severity >= moderate (governance intent)
           fail-on-severity: moderate
@@ -1755,7 +1755,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2121,7 +2121,7 @@ jobs:
 
       - name: Upload OSV SARIF to Code Scanning
         if: always() && hashFiles('osv-scanner.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: osv-scanner.sarif
           category: osv-scanner
@@ -2166,7 +2166,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2237,7 +2237,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2265,7 +2265,7 @@ jobs:
 
       - name: Upload Hadolint SARIF to Code Scanning
         if: always() && hashFiles('hadolint.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: hadolint.sarif
           category: hadolint
@@ -2318,7 +2318,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2345,7 +2345,7 @@ jobs:
       - name: Upload actionlint SARIF to Code Scanning
         if: always() && hashFiles('actionlint.sarif') != ''
         continue-on-error: true # step-COE: un fallo de permisos no tiñe el gate
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: actionlint.sarif
           category: actionlint
@@ -2394,7 +2394,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2424,7 +2424,7 @@ jobs:
       - name: Upload zizmor SARIF to Code Scanning
         if: always() && hashFiles('zizmor.sarif') != ''
         continue-on-error: true # step-COE: un fallo de permisos no tiñe el gate
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: zizmor.sarif
           category: zizmor
@@ -2475,7 +2475,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -2499,7 +2499,7 @@ jobs:
         shell: bash
       - name: Upload GuardDog SARIF to Code Scanning
         if: always() && hashFiles('guarddog.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: guarddog.sarif
           category: guarddog
@@ -2578,7 +2578,7 @@ jobs:
       - name: Upload ESLint SARIF
         if: always() && hashFiles('apps/client/eslint-results.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: apps/client/eslint-results.sarif
           category: eslint-client
@@ -2895,7 +2895,7 @@ jobs:
       - name: Upload ESLint SARIF
         if: always() && hashFiles('apps/server/eslint-results.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: apps/server/eslint-results.sarif
           category: eslint-server
@@ -3217,7 +3217,7 @@ jobs:
         shell: bash
       - name: Check for breaking API changes (oasdiff)
         if: steps.base.outputs.exists == 'true'
-        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
         with:
           base: 'origin/${{ github.base_ref }}:apps/server/openapi.yaml'
           revision: 'HEAD:apps/server/openapi.yaml'
@@ -3274,7 +3274,7 @@ jobs:
       - name: Upload ESLint SARIF
         if: always() && hashFiles('e2e/eslint-results.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: e2e/eslint-results.sarif
           category: eslint-e2e
@@ -3398,7 +3398,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -3832,7 +3832,7 @@ jobs:
 
       - name: Report Integration Tests
         if: success() || failure()
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
         with:
           name: Server Integration Tests
           path: apps/server/reports/junit.xml
@@ -3905,7 +3905,7 @@ jobs:
         shell: bash
       - name: Report Smoke Tests
         if: success() || failure()
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
         with:
           name: Server Smoke Tests
           path: apps/server/reports/junit.xml
@@ -4121,7 +4121,7 @@ jobs:
           docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
 
       - name: Setup Trivy CLI (pinned)
-        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.70.0
 
@@ -4186,7 +4186,7 @@ jobs:
           docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
 
       - name: Setup Trivy CLI (pinned)
-        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: v0.70.0
 
@@ -4767,7 +4767,7 @@ jobs:
       # `schemathesis run` con el config-file, publica el schema coverage summary
       # como comentario de PR (pull-requests: write) y propaga exit 1/2.
       - name: Run Schemathesis (black-box, fail-closed)
-        uses: schemathesis/action@b0cacf86f25caaa79ac110cc2077afd70fdd67ff # v3
+        uses: schemathesis/action@0ae0aafe768ff69cb62fe19d470761981d651466 # v3
         with:
           schema: apps/server/openapi.yaml
           base-url: http://localhost:3000
@@ -5133,7 +5133,7 @@ jobs:
         working-directory: e2e
       - name: Report E2E Tests
         if: success() || failure()
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
         with:
           name: E2E Tests
           path: e2e/reports/junit-e2e.xml
