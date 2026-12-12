@@ -1323,12 +1323,12 @@ jobs:
       # y `coverage/` con sus rutas relativas intactas. Con N=1 el patrón captura el
       # único artifact ⇒ mismo camino que con matriz (sin rama condicional que pueda
       # divergir y romperse sólo al pasar a matriz).
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-client-shard-*
           merge-multiple: true
           path: apps/client/
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: flaky-evidence-client
           path: apps/client/reports/
@@ -1429,12 +1429,12 @@ jobs:
           prisma: 'true'
       # change `coverage-merge-gate` (D3): descarga por patrón + `merge-multiple`
       # hacia la LCA `apps/server/` (restaura `tests/coverage/` y `.vitest-reports/`).
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-server-shard-*
           merge-multiple: true
           path: apps/server/
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: flaky-evidence-server
           path: apps/server/reports/
@@ -3999,7 +3999,7 @@ jobs:
           persist-credentials: false
 
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
@@ -4101,7 +4101,7 @@ jobs:
       contents: read
     steps:
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
@@ -4166,7 +4166,7 @@ jobs:
       TRIVY_CACHE_DIR: ${{ github.workspace }}/.cache/trivy
     steps:
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
@@ -4277,7 +4277,7 @@ jobs:
           fetch-depth: 1
 
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
@@ -4478,7 +4478,7 @@ jobs:
         shell: bash
         working-directory: apps/server
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
@@ -4680,7 +4680,7 @@ jobs:
         working-directory: apps/server
 
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
@@ -4818,7 +4818,7 @@ jobs:
       - uses: ./.github/actions/setup-monorepo
       # Se sirve el artifact del Stage 3 tal cual (convención de wiring §2.2),
       # sin reconstruir el frontend.
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-dist
           path: apps/client/dist/
@@ -4895,7 +4895,7 @@ jobs:
           fi
         shell: bash
         working-directory: e2e
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-dist
           path: apps/client/dist/
@@ -4974,12 +4974,12 @@ jobs:
         working-directory: apps/server
 
       - name: Download transfer package (same run — no polling)
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: transfer-package
           path: ${{ runner.temp }}/transfer
 
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-dist
           path: apps/client/dist/
@@ -5176,7 +5176,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-merged-client
           path: apps/client/
@@ -5259,11 +5259,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-merged-server
           path: apps/server/
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-integration-server
           path: apps/server/tests/coverage-integration/
