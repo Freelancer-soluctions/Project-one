@@ -386,23 +386,27 @@ allowed in compact mappings`). Todos los nombres con prefijo llevan comillas sim
 > `disabled_manually`** (`release`, `preview`, `deploy`, `security-digest`). **+1 activo desde 2026-10-20:
 > `pr-metadata`** (change `pr-metadata-workflow`) → **9 activos / 13 totales** — el snapshot fechado de arriba no se
 > re-auditó vía API tras ese cambio. **+1 desde 2026-11-07: `pbt-nightly`** (change `pbt-hardening`) → **14 totales**
-> cuando se mergee; todavía no aparece en el registro de GitHub porque el archivo vive sólo en la rama del change. Un
+> cuando se mergee; todavía no aparece en el registro de GitHub porque el archivo vive sólo en la rama del change.
+> **+2 desde 2026-12-10 (changes `ci-stage5-publish-gate` / `ci-stage5-tag-immutability`): `stage5-packaging`**
+> (`push` a main, activo al mergear) y **`tag-immutability-drift`** (cron diario). Un
 > workflow `disabled_manually` es un
 > interruptor a nivel de GitHub (Settings/Actions o API) que deshabilita el workflow **completo**: NO corre en ningún
 > trigger (push/PR/cron/workflow_dispatch), aunque el archivo exista y su YAML tenga `on:` válido. Esto es
 > **independiente** de los gates `if:` internos (§3.1). En la siguiente lista, cada pipeline indica su `on:` de fuente
 > de verdad y su **estado toggle real**:
 
-| Workflow                   | Triggers (`on:`)                         | Estado toggle GitHub                                   | Detalle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| -------------------------- | ---------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **ci.yml**                 | `pull_request` main + `merge_group`      | ✅ **HABILITADO**                                      | Gate de gobernanza vivo. Emite `Prebuild Governance Complete`, que agrega los 3 checks de gobernanza de `ci.yml` (`Verify Commit Signatures`, `Commit Lint`, `DCO`) y es uno de los 2 required; el otro (`Governance: PR Body Lint`) lo emite `pr-metadata.yml`. + dependency-review + zombie-guard. Ver §3.3/§9.3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **opencode-review.yml**    | PR main (`opened/synchronize/reopened`)  | ✅ **HABILITADO** (desde 2026-09-14)                   | Review IA advisory (NO required, `continue-on-error: true`). Steps inline (install binario v1.18.31 + `opencode github run`); composite action eliminada por bug rate-limit. Ver §9.3.8                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| **security.yml**           | `workflow_call` + PR main + push main    | ✅ `active` (API 2026-09-25, change `secret-scanning`) | Dependency Scan SCA (Trivy), SAST (CodeQL), SBOM (Anchore). **Job `sbom`** (change `sbom-dependency-snapshot`, 2026-11-10): `anchore/sbom-action` con `dependency-snapshot: true` + `permissions: contents: write` (job-level) → sube el SBOM CycloneDX al **GitHub Dependency submission API** para que Dependabot vea transitivas (mejora de cobertura SCA sin coste). En PRs de **forks** el token es read-only → la submission degrada a `core.warning` (catch interno del action, el step NO falla; el artifact SBOM sí se genera). **El job `secrets` (Security: Secret Detection) migró a `ci.yml` substage 2C** (wireado a `prebuild-security-complete.needs`) — R1 operativo a nivel check (el check corre en PR y falla en rojo); el binding al ruleset (`required_status_checks`) está **pendiente** (task 6.2 declinada por el owner, 2026-11-08) → hoy el gate corre pero no bloquea merges por ruleset. `dependency-review` también vive en `ci.yml` (inline). Re-habilitado con `gh workflow enable` |
-| **scheduled-security.yml** | cron Mon 03:00 UTC                       | ✅ `active` (API 2026-09-25, change `secret-scanning`) | Gitleaks full-history JSON/SARIF + upload a Security tab (audit mode: hallazgos NO fallan el run, `continue-on-error: true`, pins `v8.30.1`). Job `notify-failure` arreglado: `if: always()` + condición sobre `needs.gitleaks-full-scan.outputs.*-outcome == 'failure'` (el `if: failure()` anterior era dead path porque los steps con `continue-on-error` dejan el job en success) — R2 operativo. **SBOM fuera de scope** de `sbom-dependency-snapshot`: este workflow usa `npm sbom` (sin capability de snapshot). Re-habilitado con `gh workflow enable`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| **security-digest.yml**    | cron Mon 03:00 UTC + `workflow_dispatch` | ✅ `active` (API 2026-11-10; re-habilitado)            | SBOM (Anchore) + OSV Scanner + digest; cross-downloads Gitleaks artifact. **Job `sbom`** (change `sbom-dependency-snapshot`, 2026-11-10): `dependency-snapshot: true` + `permissions: contents: write` (job-level; corre solo en schedule/dispatch → nunca forks, token siempre write-capable) → alimenta el Dependency Graph semanal. El step OSV instala el **binario v2.5.0 con checksum SHA-256** (antes `google/osv-scanner-action@v2.5.0`, un `action.yml` raíz sin `runs:`) y `generate-security-digest.mjs` entiende la severidad de OSV v2; sin esos dos fixes el run programado fallaba en `Set up job`/`Generate Security Digest`. **Requiere merge a `main`** (el cron corre el YAML del default branch). Contiene job `notify-failure` (crea un GitHub Issue si falla).                                                                                                                                                                                                                                |
-| **preview.yml**            | PR main + `workflow_dispatch`            | ⛔ `disabled_manually`                                 | Floci + Postgres emulación backend validation + PR comment (Vercel URL + backend status). NO required status check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **deploy.yml**             | push main                                | ⛔ `disabled_manually`                                 | Phase 1 `docker-build` siempre (Floci + Postgres, prisma migrate, health 200/503, smoke). Phase 2 `ecr-push` + `deploy-staging` + `deploy-production` gated por `vars.AWS_ROLE_ARN != ''` (si no, 3 jobs "skipped" explícitos `ecr-push-skipped`, `deploy-staging-skipped`, `deploy-production-skipped` que reportan notice visible, exit 0 — no "silent failure"). Targets ECR + ECS Fargate. **0 environments definidos en GitHub**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **release.yml**            | push main                                | ⛔ `disabled_manually`                                 | `changesets/action@v2.1.2` (pin exacto, 2026-09-22) + `@changesets/cli` v3, modo API (`push-with-git-cli: false`, auto-firma web-flow) + GitHub App token vía input `github-token` (`secrets.APP_ID`, `APP_PRIVATE_KEY`) + re-verifica firma del tip de main. **Historial:** pin `@v2` roto 2026-08-12→2026-09-21 (action v2 exige CLI v3; repo usaba v2 — runs `32609462623`/`32609700337` fallidos) → reparado con pin `@v1.9.0` (`ci-release-action-v2-fix`) → migrado a la pareja soportada v2↔CLI v3 (`ci-changesets-cli-v3-upgrade`: `privatePackages: true` por #2186, `changeset git-tag` por #2128, exit-1 no-op aceptado por #1860)                                                                                                                                                                                                                                                                                                                                                                       |
+| Workflow                       | Triggers (`on:`)                            | Estado toggle GitHub                                   | Detalle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ci.yml**                     | `pull_request` main + `merge_group`         | ✅ **HABILITADO**                                      | Gate de gobernanza vivo. Emite `Prebuild Governance Complete`, que agrega los 3 checks de gobernanza de `ci.yml` (`Verify Commit Signatures`, `Commit Lint`, `DCO`) y es uno de los 2 required; el otro (`Governance: PR Body Lint`) lo emite `pr-metadata.yml`. + dependency-review + zombie-guard. Ver §3.3/§9.3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **opencode-review.yml**        | PR main (`opened/synchronize/reopened`)     | ✅ **HABILITADO** (desde 2026-09-14)                   | Review IA advisory (NO required, `continue-on-error: true`). Steps inline (install binario v1.18.31 + `opencode github run`); composite action eliminada por bug rate-limit. Ver §9.3.8                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| **security.yml**               | `workflow_call` + PR main + push main       | ✅ `active` (API 2026-09-25, change `secret-scanning`) | Dependency Scan SCA (Trivy), SAST (CodeQL), SBOM (Anchore). **Job `sbom`** (change `sbom-dependency-snapshot`, 2026-11-10): `anchore/sbom-action` con `dependency-snapshot: true` + `permissions: contents: write` (job-level) → sube el SBOM CycloneDX al **GitHub Dependency submission API** para que Dependabot vea transitivas (mejora de cobertura SCA sin coste). En PRs de **forks** el token es read-only → la submission degrada a `core.warning` (catch interno del action, el step NO falla; el artifact SBOM sí se genera). **El job `secrets` (Security: Secret Detection) migró a `ci.yml` substage 2C** (wireado a `prebuild-security-complete.needs`) — R1 operativo a nivel check (el check corre en PR y falla en rojo); el binding al ruleset (`required_status_checks`) está **pendiente** (task 6.2 declinada por el owner, 2026-11-08) → hoy el gate corre pero no bloquea merges por ruleset. `dependency-review` también vive en `ci.yml` (inline). Re-habilitado con `gh workflow enable` |
+| **scheduled-security.yml**     | cron Mon 03:00 UTC                          | ✅ `active` (API 2026-09-25, change `secret-scanning`) | Gitleaks full-history JSON/SARIF + upload a Security tab (audit mode: hallazgos NO fallan el run, `continue-on-error: true`, pins `v8.30.1`). Job `notify-failure` arreglado: `if: always()` + condición sobre `needs.gitleaks-full-scan.outputs.*-outcome == 'failure'` (el `if: failure()` anterior era dead path porque los steps con `continue-on-error` dejan el job en success) — R2 operativo. **SBOM fuera de scope** de `sbom-dependency-snapshot`: este workflow usa `npm sbom` (sin capability de snapshot). Re-habilitado con `gh workflow enable`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **security-digest.yml**        | cron Mon 03:00 UTC + `workflow_dispatch`    | ✅ `active` (API 2026-11-10; re-habilitado)            | SBOM (Anchore) + OSV Scanner + digest; cross-downloads Gitleaks artifact. **Job `sbom`** (change `sbom-dependency-snapshot`, 2026-11-10): `dependency-snapshot: true` + `permissions: contents: write` (job-level; corre solo en schedule/dispatch → nunca forks, token siempre write-capable) → alimenta el Dependency Graph semanal. El step OSV instala el **binario v2.5.0 con checksum SHA-256** (antes `google/osv-scanner-action@v2.5.0`, un `action.yml` raíz sin `runs:`) y `generate-security-digest.mjs` entiende la severidad de OSV v2; sin esos dos fixes el run programado fallaba en `Set up job`/`Generate Security Digest`. **Requiere merge a `main`** (el cron corre el YAML del default branch). Contiene job `notify-failure` (crea un GitHub Issue si falla).                                                                                                                                                                                                                                |
+| **preview.yml**                | PR main + `workflow_dispatch`               | ⛔ `disabled_manually`                                 | Floci + Postgres emulación backend validation + PR comment (Vercel URL + backend status). NO required status check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **deploy.yml**                 | push main                                   | ⛔ `disabled_manually`                                 | Phase 1 `docker-build` siempre (Floci + Postgres, prisma migrate, health 200/503, smoke). Phase 2 `ecr-push` + `deploy-staging` + `deploy-production` gated por `vars.AWS_ROLE_ARN != ''` (si no, 3 jobs "skipped" explícitos `ecr-push-skipped`, `deploy-staging-skipped`, `deploy-production-skipped` que reportan notice visible, exit 0 — no "silent failure"). Targets ECR + ECS Fargate. **0 environments definidos en GitHub**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **release.yml**                | push main                                   | ⛔ `disabled_manually`                                 | `changesets/action@v2.1.2` (pin exacto, 2026-09-22) + `@changesets/cli` v3, modo API (`push-with-git-cli: false`, auto-firma web-flow) + GitHub App token vía input `github-token` (`secrets.APP_ID`, `APP_PRIVATE_KEY`) + re-verifica firma del tip de main. **Historial:** pin `@v2` roto 2026-08-12→2026-09-21 (action v2 exige CLI v3; repo usaba v2 — runs `32609462623`/`32609700337` fallidos) → reparado con pin `@v1.9.0` (`ci-release-action-v2-fix`) → migrado a la pareja soportada v2↔CLI v3 (`ci-changesets-cli-v3-upgrade`: `privatePackages: true` por #2186, `changeset git-tag` por #2128, exit-1 no-op aceptado por #1860). **SUPERADO por `ci-stage5-versioning`**: el versionado real es el job `version` de `stage5-packaging.yml` (§29.12); NO habilitarlo (doble release). Se conserva por las specs que lo gobiernan y por su escaneo full-history pre-release                                                                                                                             |
+| **stage5-packaging.yml**       | push main + `workflow_dispatch`             | ✅ `active` al mergear (nuevo)                         | Stage 5 PACKAGING activo (change `ci-stage5-publish-gate`): `transfer-gate` → `publish` (promoción por digest del candidato `candidate-sha-<short>` al tag inmutable `sha-<short>`; fallback tar) → `digest-gate` → `publish-attest` → `self-check` → `version` (semantic-release + alias en GHCR), con agregadores `stage5-packaging-complete`, `stage5-security-complete` y `artifact-complete`. Detalle: §29.11/§29.12/§29.14                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **tag-immutability-drift.yml** | cron diario 04:00 UTC + `workflow_dispatch` | ✅ `active` al mergear (nuevo)                         | Detección de mutación de tags de release (change `ci-stage5-tag-immutability`): compara cada `vX.Y.Z` con el tag inmutable `sha-<short>` del mismo commit y los alias `X.Y` con el último patch estable. Solo emite `::warning::` (no bloquea). Además verifica GitHub Immutable Releases (change `ci-stage5-immutable-releases`, fail-closed en 404; 401/403 = unknown warning) y el job `ruleset-config-drift` (change `ci-ruleset-config-drift-guard`, gated por `vars.RULESET_GUARD_ENABLED`) aserta que el ruleset de tags ≡ `buildTagRuleset()` y abre/cierra un issue `ruleset-drift`. Detalle: §29.13                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 > **Implicación operativa (actualizado 2026-11-10):** mientras `deploy`, `release` y `preview` sigan
 > `disabled_manually`, un push a `main` **solo** dispara `ci.yml` (gobernanza) en push; en PR a `main` disparan
@@ -2147,14 +2151,16 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
   build-args (`build.yml:313-315`); escrito en el Dockerfile (`Dockerfile:82-83`) vía `scripts/write-version.mjs`.
 - **Etiquetas OCI** (`build.yml:298-304`): `org.opencontainers.image.revision` (= commit), `created` (= fecha del
   commit), `version` (= package.json version), `source`, `title`, `description`.
-- **Tags de imagen**: `type=sha,format=long` (siempre), `type=semver` (solo en tags `v*.*.*`), `type=ref,event=branch`
-  (solo en push a branch). Los despliegues usan el **digest**, no los tags mutables.
+- **Tags de imagen**: `type=sha,format=long` (`sha-<commit>`) y `type=sha,format=short,prefix=candidate-sha-`
+  (`candidate-sha-<short>`, change `ci-stage5-candidate-registry`) desde Stage 3; los tags estables
+  (`sha-<short>`, `vX.Y.Z`) los crea Stage 5 tras el digest-gate (§29.11/§29.14). Los despliegues usan el **digest**,
+  no los tags mutables.
 - **Gate de coherencia** (change `ci-oci-labels-coherence`, 2026-12-03): job `oci-labels-version-coherence` de
   `build.yml` que coteja ambos artefactos con el commit vía `scripts/ci/verify-image-metadata.mjs` (testeado en
   `npm run test:scripts`). En todos los eventos valida `version.json`; con imagen publicada valida además las cuatro
   labels OCI contra el commit, `version.json` y el tag. Detalle y limitaciones en §29.7.
 
-## 29. Escaneo de imagen de contenedor (Trivy) + SBOM + paquete de traspaso (changes `ci-build-workflow` / `ci-slsa-declaration` / `ci-build-sbom-validation` / `ci-build-trivy-hardening` / `ci-build-scan-evidence` / `ci-build-malware-scan` / `ci-build-security-aggregator` / `ci-build-runner-hardening` / `ci-build-transfer-package`) <!-- markdownlint-disable-line MD013 -->
+## 29. Escaneo de imagen de contenedor (Trivy) + SBOM + paquete de traspaso (changes `ci-build-workflow` / `ci-slsa-declaration` / `ci-build-sbom-validation` / `ci-build-trivy-hardening` / `ci-build-scan-evidence` / `ci-build-malware-scan` / `ci-build-security-aggregator` / `ci-build-runner-hardening` / `ci-build-transfer-package` / `ci-stage5-publish-gate` / `ci-stage5-versioning` / `ci-stage5-tag-immutability` / `ci-stage5-candidate-registry`) <!-- markdownlint-disable-line MD013 -->
 
 ### 29.1 Escaneo de imagen (Trivy)
 
@@ -2484,7 +2490,8 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
     el índice sí se verifica por igualdad con `steps.push.outputs.digest` antes de usarlo, y si el JSON inspeccionado no
     expone su `.digest` el gate **falla** (no se omite la comprobación en silencio).
   - Si difiere → exit 1 antes de entregar el paquete. Es el fail-fast que localiza la regresión en Stage 3.
-- **Gate de Stage 5** (job `transfer-gate` de `deploy.yml`, `Transfer Package Digest Gate`): Build y Deploy disparan en
+- **Gate de Stage 5** (job `transfer-gate` de `deploy.yml`, `Transfer Package Digest Gate`; desde el change
+  `ci-stage5-publish-gate` el gate ACTIVO equivalente vive en `stage5-packaging.yml` — ver §29.11): Build y Deploy disparan en
   paralelo con el mismo SHA, así que el job hace **polling acotado** (`BUILD_POLL_MINUTES=110`, 1 intento / 20 s) del run
   de Build de **ese commit**. El presupuesto cubre el peor caso de `build.yml` (build 15 + image 30 + ACV 20 +
   transfer-package 25 + build-security-complete 5 + build-complete 5 = 105 min) con margen; el `timeout-minutes` del
@@ -2563,7 +2570,265 @@ Spectral valida la **calidad** del spec nuevo; no ve el delta. El gate de compat
 cache de deps/build, y vuelve a ejecutar trivy bloqueante, attest y ClamAV. Los
 bumps de digest base siguen llegando por Dependabot dentro del SLA HIGH (30 días).
 
-### 29.11 Fuentes (investigación 2026-12-01)
+### 29.11 Publicación de Stage 5 gated por digest — change `ci-stage5-publish-gate`
+
+**Problema**: Stage 3 (`build.yml`) publicaba la imagen en GHCR con tags estables (`type=semver`, `type=ref,event=branch`)
+ANTES de que ningún gate de Stage 5 la verificara. El `transfer-gate` existía en `deploy.yml`, pero ese workflow está
+`disabled_manually` en GitHub y no era required check: el gate era advisory, no bloqueante.
+
+**Implementación** — workflow propio y ACTIVO `.github/workflows/stage5-packaging.yml` (no acopla Stage 5 a Stage 6):
+
+| Job ID                      | Nombre humano                    | `needs`                                                 | Permisos clave                                           |
+| --------------------------- | -------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
+| `transfer-gate`             | `Stage 5 Transfer Gate`          | — (polling del run de Build de este commit)             | `contents:read`, `actions:read`, `packages:read`         |
+| `publish`                   | `Stage 5 Publish`                | `transfer-gate`                                         | `packages:write` (sin `id-token`)                        |
+| `digest-gate`               | `Stage 5 Digest Gate`            | `transfer-gate`, `publish`                              | `contents:read`, `packages:read`                         |
+| `publish-attest`            | `Stage 5 Publish Attest`         | `transfer-gate`, `publish`, `digest-gate`               | `id-token:write`, `attestations:write`, `packages:write` |
+| `self-check`                | `Stage 5 Attestation Self Check` | `transfer-gate`, `publish`, `publish-attest`            | `contents:read`, `packages:read`                         |
+| `stage5-packaging-complete` | `Stage 5 Packaging Complete`     | `publish`                                               | `contents:read`                                          |
+| `stage5-security-complete`  | `Stage 5 Security Complete`      | `digest-gate`, `publish-attest`, `self-check`           | `contents:read`                                          |
+| `version`                   | `Stage 5 Version`                | `transfer-gate`, `publish`, `stage5-security-complete`  | `contents:read`, `packages:write` (§29.12)               |
+| `artifact-complete`         | `Artifact Complete`              | `stage5-packaging-complete`, `stage5-security-complete` | `contents:read`                                          |
+
+- **`transfer-gate` (pre-publish)**: mismo contrato que el de `deploy.yml` (§29.9): polling acotado del run de Build de
+  este commit (`BUILD_POLL_MINUTES=110`, 1 intento / 20 s), verificación platform-to-platform con
+  `scripts/ci/verify-transfer-digest.mjs --package-manifest`, binding tar ↔ manifiesto de plataforma y
+  `gh attestation verify` del `indexDigest` de Stage 3. Sin run de Build exitoso no hay descarga → no hay `publish`.
+- **`publish`**: verifica el tag de candidato `candidate-sha-<short>` contra el `indexDigest` escaneado
+  (`scripts/ci/candidate-promotion.mjs`) y promueve **por digest** al tag inmutable `sha-<short>` (7 caracteres del
+  commit) con `docker buildx imagetools create` (registry-side, sin pull ni reconstrucción). Fallback: solo si el tag
+  de candidato NO existe, descarga `transfer-package` y publica el tar (`docker load` + `docker push`); un candidato
+  con otro digest es fail-closed (no cae al fallback). Después, **verificación post-push por TAG** (no por
+  `image@<digest>`, que es tautológico): `docker buildx imagetools inspect <image>:<tag>` →
+  `scripts/ci/published-digest-verify.mjs` exige `config.digest` publicado == `tarConfigDigest` del paquete. Mismatch
+  → exit 1, sin atestación y sin alias. Expone `outputs.digest` (manifiesto publicado), `outputs.tag` y
+  `outputs.source` (`candidate`/`tar`). Detalle del candidate-registry: §29.14.
+- **`digest-gate`**: repite la verificación de forma independiente y añade `--expected-digest` (el digest que produjo
+  `publish`) — detecta una sobrescritura del tag entre jobs o la publicación de un ÍNDICE multi-plataforma donde se
+  espera un manifiesto único. Es el eslabón BLOQUEANTE del SECURITY de Stage 5.
+- **`publish-attest`**: provenance SLSA **L2** con `actions/attest-build-provenance@v4` (sujeto = digest publicado) y
+  SBOM CycloneDX con `actions/attest-sbom@v4` (`sbom-path`, el mismo `sbom.cdx.json` validado en Stage 3); ambas con
+  `push-to-registry: true`. Nombre `publish-attest` (no `attest`) para no colisionar el check-run con el `attest` de
+  Stage 3: dos check-runs homónimos son indistinguibles para un ruleset.
+- **`self-check`**: `gh attestation verify oci://<image>@<digest> --repo ... --signer-workflow .../stage5-packaging.yml
+--predicate-type https://slsa.dev/provenance/v1 --deny-self-hosted-runners`. Un pipeline que emite atestaciones que no
+  puede verificar está roto: el check es fail-closed.
+- **Agregadores**: `scripts/ci/stage-aggregator-verdict.mjs` con modos nuevos `stage5-packaging`, `stage5-security` y
+  `artifact` (testeados en `npm run test:scripts`). Ningún skip está autorizado en Stage 5: un skip solo puede venir de
+  un `needs` fallido y debe teñir el agregador hasta `artifact-complete`.
+
+**Desviaciones y límites (deliberados)**:
+
+- **Stage 3 conserva `packages: write`**, pero solo publica el candidate inmutable `sha-<commit>` y el tag de
+  candidate-registry `candidate-sha-<short>` (§29.14): se eliminaron `type=semver` y `type=ref,event=branch`. Sin
+  imagen en el registry, `trivy`, `validate` y el gate de determinismo del `transfer-package` no pueden operar por
+  digest (task 1.1, rama "mantener solo para candidate").
+- **Sin `crane`**: no está en el toolchain de `mise.toml`, así que `publish` usa `docker load` + `docker push` (task 3.2
+  admite ambas vías) y la verificación compara `config.digest`, que el push conserva. Añadir crane implica regenerar
+  `mise.lock` (checksums) — fuera del alcance de este change.
+- **`version`**: implementado en el mismo workflow (change `ci-stage5-versioning`, §29.12); `stage5-packaging-complete`
+  espera `publish` + `version`.
+- **`artifact-complete` NO está aún en el ruleset de `main`**: un required check debe poder pasar en el head del PR;
+  hoy Stage 5 solo corre en `push` a `main` (en PR no hay push de Stage 3, el manifiesto es parcial y no se publica).
+  Añadirlo antes de tener un modo PR del gate bloquearía TODOS los merges. El binding queda como paso manual:
+  `gh api repos/<owner>/<repo>/rulesets` → `node scripts/ci/ruleset-add-check.mjs <live.json> <out.json> "Artifact Complete"`
+  → `PUT`, después de validar al menos un run verde en `main`.
+- **`deploy.yml` (Stage 6) conserva su `transfer-gate`** como verificación PRE-DEPLOY del tar que despliega: es defensa en
+  profundidad, no una copia redundante a eliminar hasta que Stage 6 consuma el workflow de Stage 5.
+
+**Rollback**: borrar `.github/workflows/stage5-packaging.yml`, revertir los modos nuevos del agregador y restaurar
+`type=semver`/`type=ref,event=branch` en `build.yml`. Nada de esto toca la aplicación.
+
+**Verificación runtime pendiente** (no simulable en local): un push a `main` debe (1) ver el run de Build del mismo SHA,
+(2) publicar `sha-<short>` con `config.digest` == `tarConfigDigest`, (3) atestar y auto-verificar, y (4) dejar
+`Artifact Complete` en verde. Un tar alterado debe romper `transfer-gate`; un tag sobrescrito, `digest-gate`.
+
+### 29.12 Versionado de releases — change `ci-stage5-versioning`
+
+**Problema**: Stage 5 publicaba la imagen por digest (§29.11) pero no creaba versiones semánticas ni tags de git; el
+`release.yml` de changesets estaba `disabled_manually` y no estaba acoplado a ningún gate.
+
+**Implementación** — job `version` (`Stage 5 Version`) en `.github/workflows/stage5-packaging.yml`:
+
+- **`needs: [transfer-gate, publish, stage5-security-complete]`** + `if: success()`: el versionado es el ÚLTIMO paso y
+  solo corre con el SECURITY de Stage 5 verde (digest-gate + provenance + self-check). No puede ser un `needs` del
+  workflow de release (los `needs` no cruzan workflows), por eso vive en Stage 5.
+- **semantic-release 25.0.9** (devDependency, compatible con Node 22.23.1 del `.nvmrc`; v26 exige Node ≥26.13). Config
+  en `release.config.mjs`: `branches: ['main']`, `tagFormat: 'v${version}'` y plugins `commit-analyzer`,
+  `release-notes-generator` y `github`.
+- **Verify-then-release**: `npx semantic-release --dry-run` antes del release real (falla cerrado ante token/config
+  rota). Si no hay commits liberables, semantic-release termina en 0 sin tag y el job emite un `::notice::` y omite los
+  alias (no es un fallo).
+- **Token**: GitHub App (`secrets.APP_ID` + `secrets.APP_PRIVATE_KEY`, los mismos que usaba changesets) vía
+  `actions/create-github-app-token` con `permission-contents: write` únicamente (`GITHUB_TOKEN` no puede crear
+  releases ni pushear tags de release).
+- **Tag de git**: lo crea el core de semantic-release (sin `@semantic-release/git`), así que NO se crea ningún commit en
+  `main` — no hay commit sin firma SSH ni sin `Signed-off-by`, y el ruleset `Main Branch Protection` no se toca. Por eso
+  tampoco se instalan `@semantic-release/changelog` ni `@semantic-release/git`: el changelog vive en las release notes de
+  GitHub. Añadir el commit de CHANGELOG exigiría: App en el bypass del ruleset + firma SSH + signoff DCO.
+- **Alias de versión en GHCR** (`scripts/ci/release-version-alias.mjs`, testeado): `docker buildx imagetools create -t
+<image>:<tag> <image>@<digest>` — promoción registry-side POR DIGEST (sin pull ni reconstrucción) del digest que
+  publicó `publish`. Crea `X.Y.Z` y `X.Y` para releases estables; un pre-release solo recibe `X.Y.Z-pre`. Cada alias se
+  verifica después (digest del tag == digest publicado; fail-closed). **No se usa `crane`** (no está en `mise.toml`; el
+  equivalente buildx preserva el digest igualmente).
+- **Riesgo residual aceptado**: si el job falla entre el tag de git y el alias, el tag existe sin alias; la detección de
+  drift del change `ci-stage5-tag-immutability` lo detecta.
+- **`release.yml` (changesets) queda SUPERADO y sigue `disabled_manually`**: no se borra en este change porque las specs
+  `release-workflow` / `commit-signing-release-migration` lo gobiernan y porque su job `secrets-full-history` es el único
+  escaneo de secretos full-history PRE-release (el semanal vive en `scheduled-security.yml`). **No habilitarlo**:
+  publicaría una segunda versión en paralelo. La retirada de changesets (`.changeset/`, `@changesets/cli`) queda para un
+  change de limpieza con su propio análisis de firma/DCO.
+
+**Rollback**: quitar el job `version` y volver a `needs: [publish]` en `stage5-packaging-complete`; borrar
+`release.config.mjs` y la devDependency `semantic-release` (con `npm install` para regenerar el lockfile). Los tags de
+imagen ya creados no se borran (inmutabilidad, change 3).
+
+**Verificación runtime pendiente**: un push a `main` con commits convencionales debe crear `vX.Y.Z`, la GitHub Release y
+los alias `X.Y.Z`/`X.Y` apuntando al digest publicado. No ejecutado en local (requiere token de App y registry).
+
+### 29.13 Inmutabilidad de tags de release — change `ci-stage5-tag-immutability`
+
+**Problema**: GHCR no ofrece inmutabilidad de tags (feature request abierto, sin respuesta). El digest-gate garantiza que
+lo publicado es lo escaneado, pero nada impide que `v1.2.3` mute a otro digest después.
+
+**Defensa en cinco capas:**
+
+1. **Prevención — ruleset de tags** (`scripts/ci/tag-ruleset.mjs`, testeado): genera el payload de un ruleset
+   `target: tag` con `ref_name.include = ['refs/tags/v*.*.*']`, reglas `creation` + `update` + `deletion` y
+   `bypass_actors` con **solo** la GitHub App release (`actor_type: Integration`, `bypass_mode: always`). El script
+   **se niega** a generar el payload sin `--app-integration-id` (un ruleset sin bypass rompería el release; un bypass a
+   `RepositoryRole` anularía la protección).
+   - **Estado: NO aplicado** — es una mutación de gobernanza que necesita el integration id de la App (no está en el
+     repo). Aplicar con:
+     `node scripts/ci/tag-ruleset.mjs --app-integration-id <ID> --out tag-ruleset.json` y
+     `gh api -X POST repos/<owner>/<repo>/rulesets --input tag-ruleset.json` (para actualizar: `GET`, después `PUT`).
+   - Nota: los tags de imagen (`sha-<short>`, `X.Y.Z`, `X.Y`) NO son tags de git y GHCR no los puede restringir; esta
+     capa protege el grafo de git que sirve de ledger en la capa 3.
+2. **Verificación — post-push** (ya implementada por `ci-stage5-publish-gate`, §29.11): `publish` inspecciona el tag
+   recién publicado y exige `config.digest == tarConfigDigest` (`scripts/ci/published-digest-verify.mjs`), y
+   `digest-gate` repite la comprobación exigiendo además el mismo manifiesto que produjo `publish`. Un mismatch es
+   `exit 1` → sin atestación, sin tag de versión y sin alias. **No se compara contra `indexDigest`**: el push de Stage 5
+   es de una sola plataforma, así que no existe índice que comparar (comparar `image@digest` consigo mismo sería
+   tautológico); la igualdad se comprueba sobre el contenido (config digest) y sobre el manifiesto publicado.
+3. **Detección — drift programado** (`.github/workflows/tag-immutability-drift.yml`, cron diario 04:00 UTC +
+   `workflow_dispatch`; script `scripts/ci/drift-detection.mjs`, testeado):
+   - No necesita fichero de estado: el **ledger es el grafo de git**. Para cada tag `vX.Y.Z` se resuelve su commit, se
+     deriva `sha-<short>` (mismo formato que publica Stage 5) y se comparan los digests actuales en el registry.
+   - Un `vX.Y.Z` cuyo digest no coincida con el de `sha-<short>` del mismo commit es **TAG MUTADO**.
+   - Los alias `X.Y` se comparan con el **último patch estable** de esa minor (lo que promovió `version`); pre-releases
+     nunca generan alias `X.Y`.
+   - Salida: `::warning::[tag-immutability] ...` por hallazgo y exit 0 (solo detecta). `--fail-on-drift` lo convierte en
+     exit 1 para poder promoverlo a required check.
+   - Modo offline/post-mortem: `--releases-json` + `--digests-json` (sin git ni registry).
+4. **Bloqueo — GitHub Immutable Releases** (change `ci-stage5-immutable-releases`; API
+   `GET/PUT/DELETE /repos/{owner}/{repo}/immutable-releases`): una vez publicada la release, GitHub bloquea su tag
+   (no se puede mover ni borrar mientras la release exista, **incluidos admins**), auto-genera una attestation
+   Sigstore y evita la reutilización del nombre del tag incluso si la release o el repo se recrean (resurrection
+   protection). **Estado: habilitado vía `PUT` el 2026-12-11** (`{"enabled":true,"enforced_by_owner":false}`).
+   - Script `scripts/ci/immutable-releases.mjs` (testeado): `--check` clasifica 200 = habilitado, 404 =
+     deshabilitado, 401/403 = "unknown" (el token no puede leer administración) y cualquier otro status = error;
+     `--enable` hace el `PUT` idempotente (409 = ya habilitado por la organización); `--fail-on-disabled` lo vuelve
+     fail-closed.
+   - El cron `tag-immutability-drift.yml` ejecuta `--check --fail-on-disabled`: un 404 real pone el job en rojo. Un
+     401/403 solo emite `::warning::` (no confunde un problema de permisos con un opt-out).
+   - **Token**: `GITHUB_TOKEN` **no** puede recibir `administration` (no es una clave válida de `permissions:` en
+     Actions). El step usa el secret `IMMUTABLE_RELEASES_TOKEN` (fine-grained PAT o token de App con Administration:
+     read); sin él, `GITHUB_TOKEN` devuelve 403 y el chequeo queda en "unknown".
+   - En un check PR-blocking se llama sin `--fail-on-disabled`: un 404 emite warning y no bloquea el PR por
+     gobernanza.
+5. **Vigilancia de configuración — guard de config-drift** (change `ci-ruleset-config-drift-guard`; job
+   `ruleset-config-drift` de este mismo workflow, script `scripts/ci/tag-ruleset-verify.mjs`, testeado): aserta que el
+   ruleset live ≡ la salida de `buildTagRuleset()` en `name`, `target`, `enforcement`, `conditions.ref_name`, `rules` y
+   `bypass_actors`, ignorando los campos que añade el servidor (`id`, `node_id`, `_links`, `source`, `created_at`,
+   `current_user_can_bypass`). Dos pasos: LIST `?targets=tag` (existencia) y GET by-id (la LIST omite
+   conditions/rules/bypass_actors).
+   - **Por qué:** en plan Free no hay audit log streaming ni Rule Insights; un admin podría desactivar `enforcement`,
+     ampliar el bypass a `RepositoryRole` o borrar el ruleset sin dejar traza. El guard compensa esa brecha, no la
+     elimina: solo **detecta** (no previene y no es un required check).
+   - **Alerting:** cualquier veredicto distinto de `ok` (`drift`, `absent`, `unknown`, `error`) abre o comenta un único
+     issue con label `ruleset-drift` (dedup: mientras exista se comenta, no se duplica); cuando el verifier pasa, el
+     issue se comenta y se cierra. El cron corre con `--fail-on-absent --fail-on-unknown`: un ruleset borrado o un token
+     sin permiso ponen el job en rojo además del issue (un guard roto no puede quedarse en verde). `drift` sigue siendo
+     solo warning (exit 0); `--fail-on-drift` lo promueve a gate si se quiere máxima seguridad. Un error de
+     infraestructura (HTTP inesperado, red) sale con `::error::`, deja `verdict=error` y también abre issue.
+   - **Actor esperado:** el `actor_id` del bypass es `secrets.APP_ID` (la misma GitHub App que crea el tag `vX.Y.Z` en
+     Stage 5, §29.12), pasado al script como `--app-integration-id`; sin él el verifier no puede comparar el bypass.
+   - **Bypass no verificable:** `bypass_actors` solo se devuelve a un token admin-capable. Si el campo se omite se
+     reporta `unknown` (warning), **no** drift (distinto de una lista vacía). Token `RULESET_ADMIN_TOKEN` (cae a
+     `IMMUTABLE_RELEASES_TOKEN`, que ya tiene Administration: read) porque `administration` no es una clave válida de
+     `permissions:` en Actions.
+   - **Estado: gated** por la variable `RULESET_GUARD_ENABLED`: el ruleset todavía no está aplicado, así que encender el
+     cron antes solo produciría `absent` a diario. Activar con `gh variable set RULESET_GUARD_ENABLED --body true`
+     cuando el ruleset exista. `workflow_dispatch` corre siempre para hacer un dry-run manual; si el ruleset aún no
+     existe, ese run reporta `absent` (rojo + issue) y el issue se cierra con el primer run verde tras aplicarlo.
+
+**Limitaciones conocidas:**
+
+- El ruleset solo cubre `refs/tags/v*.*.*`; tags de git fuera del patrón (p. ej. `latest`) no están protegidos.
+- El bypass del release actor permite mutar el tag por diseño; lo detectan la capa 2 (si ocurre antes del release) y la
+  capa 3 (siempre, al día siguiente).
+- GHCR no tiene inmutabilidad nativa: la capa 3 es detección, no prevención. Migrar a un registry con inmutabilidad
+  nativa queda fuera de alcance.
+- La tarea 5 del change (bypass de la App en el ruleset de **rama** `main` para el commit de CHANGELOG) **no aplica**:
+  el `version` de §29.12 no crea commits en `main` (sin `@semantic-release/git`).
+- Immutable Releases tiene una ventana TOCTOU entre el push del tag y la creación de la release (normalmente < 5 s):
+  durante ese intervalo solo protege el ruleset. Es un riesgo residual aceptado; el drift diario detecta cualquier
+  mutación.
+- Las releases **existentes** siguen siendo mutables hasta que se republiquen. Borrar la release desbloquea su tag,
+  pero la regla `deletion` del ruleset sigue protegiendo `v*.*.*`.
+- La attestation Sigstore de Immutable Releases es independiente de `actions/attest`: complementa, no sustituye, la
+  atestación de `publish-attest`.
+- El guard de config-drift detecta pero no previene; y un admin puede desactivar o borrar el workflow
+  `tag-immutability-drift.yml` por API (no auditado en Free), dejando el guard silenciosamente apagado. Los cambios al
+  YAML sí son auditables por git/PR firmado, las mutaciones de API no.
+- El guard asume que la API **omite** `bypass_actors` (en vez de devolver `[]`) cuando el token no puede escribir el
+  ruleset; si devolviera `[]`, un token sin permisos se reportaría como drift. A validar en la task 7.3 con el ruleset
+  real y un token admin.
+
+**Verificación runtime pendiente**: crear el ruleset con el integration id real y comprobar (a) que el release crea el
+`tag` correctamente, (b) que un push manual de un tag `v*` no autorizado es rechazado, y (c) que el run manual del
+drift workflow sale verde con los releases actuales. Para Immutable Releases: publicar una release de prueba y
+comprobar que el tag no se puede mover/borrar ni reutilizar tras borrar la release (tasks 4.1-4.3 del change); el tag
+de prueba queda reservado permanentemente. No ejecutado en local.
+
+### 29.14 Candidate registry — promoción por digest (change `ci-stage5-candidate-registry`)
+
+**Problema**: el `transfer-package` (tar multi-GB + SBOM + scan report) era la única vía de trazabilidad y caducaba a
+los 90 días (máximo de artifacts de GitHub Actions); además el plan Free comparte 500 MB entre GHCR y artifacts. Si el
+gate no corría en esa ventana, la imagen escaneada se perdía para Stage 5.
+
+**Implementación** — la imagen vive en GHCR desde Stage 3 y Stage 5 la promueve por digest:
+
+- **Stage 3 (`build.yml`, job `image`)** publica dos tags: `sha-<commit>` (referencia por digest para
+  `trivy`/`validate`) y `candidate-sha-<short>` (`type=sha,format=short,prefix=candidate-sha-`). El candidato NO usa
+  el tag `sha-<short>`: ese namespace se reserva a producción y solo lo escribe Stage 5 tras el digest-gate. Respecto
+  al proposal (que asumía `sha-<short>` como tag de candidato y a la vez destino), el prefijo `candidate-` evita que
+  una imagen no verificada sea confundible con una publicada; es la única desviación de nombres del change.
+- **`digest-manifest.json`** gana `candidateTag` (`candidate-sha-<short>`, derivado de `commitSha` por
+  `scripts/ci/candidate-promotion.mjs`): el contrato Stage 3→5 ya no depende de reconstruir el nombre del tag.
+- **`transfer-manifest` (artifact nuevo, 30 días)**: solo el `digest-manifest.json` (KB). Stage 5 lo descarga en el
+  camino feliz, sin bajar el tar. **`transfer-package` baja a 30 días** y queda como backup de auditoría/fallback.
+- **Stage 5 `transfer-gate`** descarga solo `transfer-manifest` y verifica platform-to-platform + binding del
+  `tarConfigDigest` registrado contra el config digest del registry. Ya no descarga ni inspecciona el tar.
+- **Stage 5 `publish`**: (1) inspecciona `image:candidate-sha-<short>`; si existe, `scripts/ci/candidate-promotion.mjs`
+  exige que su digest == `indexDigest` (mismatch → fail-closed, sin fallback); (2) promueve
+  `image@<platformDigest>` → `image:sha-<short>` con `docker buildx imagetools create -t` (registry-side, preserva el
+  digest exacto, cero reconstrucción); (3) si el tag de candidato no existe, cae al `transfer-package` (tar) y publica
+  con `docker load` + `docker push`. La verificación post-push (`published-digest-verify.mjs`) no cambia.
+- **Sin `crane`**: sigue sin estar en `mise.toml` (añadirlo exige regenerar `mise.lock`); `buildx imagetools create`
+  es la vía equivalente y ya está disponible en los runners.
+- **Tests** (`npm run test:scripts`): `candidate-promotion.test.mjs` cubre derivación del tag, candidato correcto,
+  mismatch, manifiesto sin digest y CLI; `transfer-package-manifest.test.mjs` cubre `candidateTag` automático y
+  explícito.
+
+**Rollback**: quitar el tag `candidate-sha-<short>` de `build.yml`, volver a descargar `transfer-package` en
+`transfer-gate`/`publish` y al `docker load` + `docker push`; borrar `scripts/ci/candidate-promotion.mjs` y su test.
+
+**Verificación runtime pendiente**: un push a `main` debe publicar ambos tags en Stage 3, promover `sha-<short>` desde
+el candidato (log `docker buildx imagetools create`) y dejar `Artifact Complete` verde sin descargar el tar. Un
+candidato borrado debe activar el fallback; uno sobrescrito con otro digest, fallar cerrado.
+
+### 29.15 Fuentes (investigación 2026-12-01)
 
 - [NIST SP 800-204D](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-204D.pdf) — DEPLOY-REQ-3
   (desplegar solo artefactos del build seguro), DEPLOY-REQ-4 (evidencia de escaneo utilizable en el despliegue),

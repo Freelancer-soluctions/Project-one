@@ -1,0 +1,197 @@
+# ============================================================
+# Tag immutability — detección de drift (change `ci-stage5-tag-immutability`)
+# ============================================================
+# Defensa en profundidad sobre los tags de release:
+#   1. PREVENCIÓN: ruleset `target: tag` para `refs/tags/v*.*.*`
+#      (`scripts/ci/tag-ruleset.mjs`; se aplica por API, no desde el YAML).
+#   2. VERIFICACIÓN: `publish` + `digest-gate` de `stage5-packaging.yml`
+#      comprueban el digest publicado antes de atestar y de versionar.
+#   3. DETECCIÓN (este workflow): GHCR no hace inmutables los tags, así que
+#      cada día se compara cada `vX.Y.Z` con el tag inmutable `sha-<short>` del
+#      MISMO commit. Si divergen, el tag fue mutado → `::warning::`.
+#   4. GITHUB IMMUTABLE RELEASES (change `ci-stage5-immutable-releases`):
+#      bloquea el tag mientras la release exista, incluso para admins, y
+#      auto-genera una attestation Sigstore. El step `Verify Immutable
+#      Releases` falla cerrado si el GET devuelve 404 (deshabilitado).
+#   5. VIGILANCIA DEL RULESET (change `ci-ruleset-config-drift-guard`):
+#      el job `ruleset-config-drift` aserta que el ruleset live ≡
+#      `buildTagRuleset()` (enforcement, ref_name, rules y bypass_actors).
+#      Compensa que en plan Free no haya audit log: un admin puede desactivar
+#      el ruleset sin dejar traza. Detecta (no previene) con issue
+#      `ruleset-drift`; `absent` y `unknown` además ponen el job en rojo.
+#
+# El drift de digests (capa 3) solo emite warning y no bloquea. Para
+# promoverlo a gate: `--fail-on-drift` + required check.
+# ============================================================
+
+name: Tag Immutability Drift
+
+on:
+  schedule:
+    # Diario 04:00 UTC (después del rebuild semanal de build.yml, lunes 03:30).
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: 'Release Tag Drift Detection'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Inspeccionar tags en GHCR.
+      packages: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      # `fetch-depth: 0` + tags: el "ledger" de digests es el grafo de git
+      # (commit de cada `vX.Y.Z` → `sha-<short>`), no un fichero de estado.
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Capa 4: Immutable Releases. `GITHUB_TOKEN` no puede tener el scope
+      # `administration` (no existe en `permissions:` de Actions), así que el
+      # GET necesita un token admin-capable. Sin `IMMUTABLE_RELEASES_TOKEN` el
+      # endpoint devuelve 401/403 y el script emite "unknown" (warning, no
+      # fail): no se confunde un problema de permisos con "deshabilitado".
+      # En cron, un 404 real es fail-closed (`--fail-on-disabled`).
+      - name: Verify Immutable Releases enabled
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          IMMUTABLE_RELEASES_TOKEN: ${{ secrets.IMMUTABLE_RELEASES_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/immutable-releases.mjs --check --fail-on-disabled
+
+      - name: Detect release tag drift
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/drift-detection.mjs --image "ghcr.io/${GITHUB_REPOSITORY,,}"
+
+  # Capa 5: vigilancia de la CONFIGURACIÓN del ruleset (no de los digests).
+  # Gated por la variable `RULESET_GUARD_ENABLED`: el ruleset todavía no está
+  # aplicado por API (§29.13), así que encender el cron antes solo produciría
+  # "absent" cada día. Se activa con `gh variable set RULESET_GUARD_ENABLED
+  # --body true` cuando el ruleset exista. `workflow_dispatch` corre siempre
+  # para poder hacer un dry-run manual antes de activar la variable.
+  ruleset-config-drift:
+    name: 'Tag Ruleset Config Drift'
+    if: github.event_name == 'workflow_dispatch' || vars.RULESET_GUARD_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Abrir/comentar/cerrar el issue de drift.
+      issues: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # `GITHUB_TOKEN` no puede recibir `administration` (no es una clave
+      # válida de `permissions:` en Actions): el by-id necesita un token
+      # admin-capable. `bypass_actors` se omite si el token no puede escribir
+      # el ruleset → el script lo trata como "unknown" (no drift): el issue se
+      # abre y, con `--fail-on-unknown`, el job también falla.
+      - name: Verify tag ruleset configuration
+        id: verify
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RULESET_ADMIN_TOKEN: ${{ secrets.RULESET_ADMIN_TOKEN || secrets.IMMUTABLE_RELEASES_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_ID: ${{ secrets.APP_ID }}
+        run: |
+          set -euo pipefail
+          # `absent` y `unknown` ponen el job en rojo además del issue: con el
+          # guard activado, que el ruleset no exista es tan grave como un drift.
+          node scripts/ci/tag-ruleset-verify.mjs --check --app-integration-id "$APP_ID" \
+            --fail-on-absent --fail-on-unknown
+
+      # Dedup: un solo issue abierto con label `ruleset-drift`; los días
+      # siguientes se comenta en él. Cubre TODOS los veredictos distintos de
+      # `ok` (drift, absent, unknown, error): un guard roto no puede quedarse
+      # en verde. Si el script falla antes de escribir outputs, `verdict`
+      # queda vacío y también se abre issue (`error`).
+      - name: Open or update the drift issue
+        if: always() && steps.verify.outcome != 'skipped' && steps.verify.outputs.verdict != 'ok'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERDICT: ${{ steps.verify.outputs.verdict }}
+          SUMMARY: ${{ steps.verify.outputs.summary }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          VERDICT="${VERDICT:-error}"
+          SUMMARY="${SUMMARY:-el step del verifier no produjo salida}"
+          TITLE='[ruleset-drift] Tag ruleset guard failure'
+          gh label create ruleset-drift --color B60205 \
+            --description 'Tag ruleset config drift guard' --force >/dev/null
+          EXISTING=$(gh issue list --state open --label ruleset-drift \
+            --json number --jq '.[0].number // empty')
+
+          BODY=$(cat <<EOF
+          El guard del ruleset de tags no está en verde. \`drift\` = el ruleset live
+          ya no coincide con \`buildTagRuleset()\` (\`scripts/ci/tag-ruleset.mjs\`, fuente de
+          verdad versionada); \`absent\` = el ruleset no existe; \`unknown\` = el token no
+          puede verificar el bypass; \`error\` = fallo de infraestructura.
+
+          - **Veredicto:** ${VERDICT}
+          - **Hallazgos:** ${SUMMARY}
+          - **Corrida:** ${RUN_URL}
+          - **Verificar:** \`gh api repos/${GITHUB_REPOSITORY}/rulesets?targets=tag\`
+          - **Restaurar:** regenerar el payload con \`node scripts/ci/tag-ruleset.mjs --app-integration-id <APP_ID> --out tag-ruleset.json\`
+            y aplicarlo con \`PUT /repos/${GITHUB_REPOSITORY}/rulesets/<id>\` (docs/CONTEXT-CICD.md §29.13).
+
+          En plan Free no hay audit log: este issue es la única traza de la mutación.
+          Se cierra solo cuando el verifier vuelve a pasar.
+          EOF
+          )
+
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+            echo "Comentado en el issue #${EXISTING}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh issue create --title "$TITLE" --label ruleset-drift --body "$BODY"
+            echo "Issue del guard abierto." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Close the drift issue on recovery
+        if: always() && steps.verify.outputs.verdict == 'ok'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          NUMBERS=$(gh issue list --state open --label ruleset-drift \
+            --json number --jq '.[].number')
+          for NUMBER in $NUMBERS; do
+            gh issue comment "$NUMBER" --body "✅ El ruleset de tags vuelve a coincidir con \`buildTagRuleset()\`."
+            gh issue close "$NUMBER" --reason completed
+            echo "Cerrado el issue #${NUMBER}" >> "$GITHUB_STEP_SUMMARY"
+          done

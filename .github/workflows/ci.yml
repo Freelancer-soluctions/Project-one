@@ -1773,6 +1773,15 @@ jobs:
         run: |
           mise exec -- gitleaks git --log-opts="--no-merges --first-parent ${BASE_SHA}^..${HEAD_SHA}" --redact --verbose --config .config/.gitleaks.toml --gitleaks-ignore-path .config
         shell: bash
+      # Guard de CONFIGURACIÓN de secretos (change `cd-stage6-secrets-config`):
+      # los secretos solo viajan como ARN/referencia (`secrets[].valueFrom`) y
+      # `environment` es config no secreta. Detecta valores inlineados en
+      # task definitions de `deploy/` y en `infrastructure/`. Complementa a
+      # Gitleaks (que no distingue un ARN legítimo de un valor filtrado) y
+      # falla closed: cualquier hallazgo bloquea el job.
+      - name: Guard secrets config (ARN-only)
+        run: node scripts/ci/secrets-config-guard.mjs
+        shell: bash
       - name: Scan for secrets (licensed action - optional)
         # gitleaks-action v3 escanea pull requests: en `merge_group` no existe el
         # contexto de PR, así que la capa con licencia corre solo en PR (el diff
@@ -3078,6 +3087,25 @@ jobs:
           DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
           SHADOW_DATABASE_URL: postgresql://test:test@localhost:5432/shadow_db
         run: npm run db:contract --workspace=apps/server
+      # Expand-only guard (change `cd-stage6-db-migrations-staging`): en el
+      # deploy de staging el `prisma migrate deploy` corre ANTES de
+      # `update-service`, así que el código viejo convive con el esquema nuevo.
+      # DROP/RENAME/TRUNCATE rompería ese código, aunque el nuevo funcione.
+      # Se permite si el objeto se creó en el mismo PR. Override: label
+      # `expand-approved` aplicada por un mantenedor (triage/write), nunca por
+      # el autor. Política: docs/ci-cd/stage-6-db-migrations.md §3.
+      - name: Guard expand-only migrations
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          EXPAND_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'expand-approved') }}
+        run: |
+          set -euo pipefail
+          ARGS=(--base "origin/${BASE_REF}")
+          if [ "${EXPAND_APPROVED}" = "true" ]; then
+            ARGS+=(--allow-destructive)
+          fi
+          node scripts/ci/migration-expand-guard.mjs "${ARGS[@]}"
+        shell: bash
 
   # Contrato OpenAPI (change `ci-shifting-left`, capability api-contract-linting):
   # `openapi.yaml` se GENERA desde las anotaciones `@openapi` (script versionado
@@ -3405,6 +3433,30 @@ jobs:
           node-version-file: .nvmrc
       - name: Validate root manifest inventory
         run: node scripts/check-root-manifest.mjs
+
+  # Guard del registro de feature flags (change `cd-stage6-feature-flags-init`).
+  # `config/feature-flags.registry.json` es la SSOT de ciclo de vida: nombre
+  # `FEATURE_<NAME>`, tipo, owner, fechas y expiración (release/experiment
+  # avisan a los 30 días y fallan a los 60). Corre en todo PR porque un flag sin
+  # owner ni caducidad es deuda que nadie revisa; sin `npm ci` (solo builtins de
+  # Node), así que cuesta segundos. Política: docs/ci-cd/stage-6-feature-flags.md §5.
+  feature-flags-guard:
+    if: github.event_name == 'pull_request'
+    name: 'Prebuild Quality: Feature Flag Registry'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Validate feature flag registry
+        run: node scripts/ci/feature-flag-registry.mjs
+        shell: bash
 
   # --- Specs Pre-Build ---
   # Validación estructural de las specs canónicas de OpenSpec (openspec/specs/**).
@@ -3757,6 +3809,13 @@ jobs:
           path: apps/server/reports/tia-history.json
           retention-days: 30
           if-no-files-found: warn
+
+      # Guard presence-only (change `db-contract-testing-update`, task 2.8): valida
+      # que el lcov de integración existe y es parseable, sin aplicar thresholds.
+      - name: Validate integration coverage presence
+        if: always() && steps.tia.outputs.scope == 'full'
+        run: node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage-integration --type integration || true
+        shell: bash
 
       # Contrato de artefacto (change `db-contract-testing-update`, task 2.6):
       # `coverage-integration-server` = lcov en `apps/server/tests/coverage-integration/`.
@@ -4606,6 +4665,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-monorepo
+        with:
+          prisma: 'true'
 
       # Dueño ÚNICO del seed efímero (`scripts/ci/seed-ephemeral-db.mjs`):
       # migraciones + seed + permisos del admin. Compartido con `e2e-critical`
@@ -4899,6 +4960,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-monorepo
+        with:
+          prisma: 'true'
 
       # Mismo dueño de seed que Schemathesis (task 0.4b): migraciones + seed +
       # permisos del admin, para que los journeys lleguen a la lógica real.
@@ -5001,7 +5064,7 @@ jobs:
             e2e/reports/junit-e2e-critical.xml
             e2e/reports/test-results-critical
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Dump backend logs on failure
         if: failure()
@@ -5159,7 +5222,7 @@ jobs:
             "${SONAR_HOST_URL%/}/api/qualitygates/project_status?projectKey=project-one-client" \
             -o "$RUNNER_TEMP/evidence/client-sonarqube.json" || \
             echo '{"error":"quality gate status unavailable"}' > "$RUNNER_TEMP/evidence/client-sonarqube.json"
-      - name: Upload security evidence
+      - name: Upload sonar evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -5250,7 +5313,7 @@ jobs:
             "${SONAR_HOST_URL%/}/api/qualitygates/project_status?projectKey=project-one-server" \
             -o "$RUNNER_TEMP/evidence/server-sonarqube.json" || \
             echo '{"error":"quality gate status unavailable"}' > "$RUNNER_TEMP/evidence/server-sonarqube.json"
-      - name: Upload security evidence
+      - name: Upload sonar evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -5443,6 +5506,10 @@ jobs:
       # medidos vs 230 400 B = 225 KB).
       - frontend-budgets
       - root-manifest-guard
+      # change `cd-stage6-feature-flags-init`: registro de flags (nombres,
+      # owner, tipo y expiración). PR-only: un skip en merge queue lo autoriza
+      # el agregador por evento.
+      - feature-flags-guard
       - openspec-validate
       - docs-validation
       # eslint-v10-advisory es ADVISORY (job-level continue-on-error: true): migración a

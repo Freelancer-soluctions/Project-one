@@ -1,0 +1,693 @@
+# ============================================================
+# Stage 5 PACKAGING — publicación gated por digest (change `ci-stage5-publish-gate`)
+# ============================================================
+# Build-once, promote-by-digest: la imagen se construye y escanea en Stage 3
+# (`build.yml`), que la publica en GHCR bajo el tag de candidato
+# `candidate-sha-<short>` (change `ci-stage5-candidate-registry`). Stage 5
+# promueve POR DIGEST ese manifiesto ya escaneado (`docker buildx imagetools
+# create`) y SOLO publica el tag estable después de que el digest-gate
+# verifique que lo promovido es la misma imagen que se escaneó. El
+# `transfer-package` (tar + SBOM + scan report) queda como backup de auditoría
+# y como fallback si el candidato no existe.
+#
+# Cadena de jobs (fail-closed en todos los eslabones):
+#
+#   transfer-gate (pre-publish)  ← espera el run de Build de este commit
+#       └── publish              ← promoción registry-side del candidato por digest
+#                                  (fallback: docker load del tar + push)
+#            └── digest-gate     ← el tag publicado == imagen verificada (BLOQUEANTE)
+#                 └── publish-attest  ← provenance SLSA L2 + SBOM (actions/attest-*)
+#                      └── self-check ← `gh attestation verify` de lo publicado
+#                           └── stage5-security-complete
+#                                └── version ← semantic-release + alias de versión en GHCR
+#                                     └── stage5-packaging-complete (needs: publish, version)
+#       └── artifact-complete (needs: stage5-packaging-complete, stage5-security-complete)
+#
+# `artifact-complete` es el ÚNICO required check de Stage 5 en el ruleset de
+# `main` (`scripts/ci/ruleset-add-check.mjs`); el resto de jobs existe para que
+# un fallo identifique el eslabón exacto.
+#
+# Diferencia con `deploy.yml`: ese workflow (Stage 6, hoy `disabled_manually`)
+# conserva su propio `transfer-gate` como verificación PRE-DEPLOY del tar. Este
+# workflow es el gate ACTIVO de publicación y no despliega nada.
+# ============================================================
+
+name: Stage 5 Packaging Pipeline
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: stage5-packaging-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ============================================================
+  # JOB 0: transfer-gate — verificación PRE-PUBLISH
+  # ============================================================
+  # Consume el artifact `transfer-manifest` del run de Build de ESTE commit
+  # (solo el `digest-manifest.json`, sin el tar multi-GB) y verifica, antes de
+  # publicar:
+  #   1. `platformDigest` del `digest-manifest.json` == manifiesto linux/amd64
+  #      que el registry reporta ahora para el `indexDigest` registrado.
+  #   2. El `tarConfigDigest` registrado en Stage 3 == config digest del
+  #      manifiesto de plataforma del registry (la imagen escaneada).
+  #   3. `gh attestation verify` del `indexDigest` (digest → commit → workflow).
+  # Build y Stage 5 disparan en paralelo con el mismo SHA: se espera (polling
+  # acotado) al run de Build completado de este commit. Sin run exitoso →
+  # fail-closed (no hay descarga, no hay publish, no hay tag).
+  # ============================================================
+  transfer-gate:
+    name: Stage 5 Transfer Gate
+    runs-on: ubuntu-latest
+    # Presupuesto de polling del peor caso de build.yml + margen; lo fija
+    # `scripts/ci/workflow-polling-budget.test.mjs`.
+    timeout-minutes: 120
+    env:
+      BUILD_POLL_MINUTES: '110'
+    outputs:
+      build-run-id: ${{ steps.build.outputs.id }}
+      image: ${{ steps.pkg.outputs.image }}
+      index-digest: ${{ steps.pkg.outputs.index-digest }}
+      platform-digest: ${{ steps.pkg.outputs.platform-digest }}
+      candidate-tag: ${{ steps.pkg.outputs.candidate-tag }}
+      tar-config-digest: ${{ steps.pkg.outputs.tar-config-digest }}
+    permissions:
+      contents: read
+      actions: read
+      # `imagetools inspect` del índice publicado en GHCR.
+      packages: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Wait for the Build run of this commit
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ATTEMPTS=$(( BUILD_POLL_MINUTES * 3 )) # 1 intento / 20 s
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            # Se listan TODOS los runs de ese commit: un run cancelado
+            # (concurrency) no debe teñir el gate si existe un success del
+            # mismo SHA.
+            RUNS="$(gh run list --workflow=build.yml --commit "$COMMIT" \
+              --limit 10 --json databaseId,status,conclusion \
+              --jq '.[] | "\(.databaseId) \(.status) \(.conclusion // "-")"' \
+              2>/dev/null || true)"
+            SUCCESS_ID="$(printf '%s\n' "$RUNS" | awk '$2 == "completed" && $3 == "success" { print $1; exit }')"
+            PENDING="$(printf '%s\n' "$RUNS" | awk '$1 != "" && $2 != "completed" { n++ } END { print n + 0 }')"
+            if [ -n "$SUCCESS_ID" ]; then
+              echo "Build run exitoso: ${SUCCESS_ID}"
+              echo "id=${SUCCESS_ID}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$PENDING" -eq 0 ] && [ -n "$RUNS" ]; then
+              echo "::error::Ningún run de Build de este commit terminó en success; no se publica:"
+              printf '%s\n' "$RUNS"
+              exit 1
+            fi
+            echo "Sin run de Build exitoso para ${COMMIT} (intento ${attempt}/${ATTEMPTS}); reintento en 20s"
+            sleep 20
+          done
+          echo "::error::No hay run de Build exitoso para este commit tras ${BUILD_POLL_MINUTES} minutos (fail-closed)."
+          exit 1
+
+      # Solo el manifiesto (KB), no el `transfer-package` (tar multi-GB): la
+      # imagen vive en GHCR bajo el tag de candidato.
+      - name: Download transfer manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.build.outputs.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transfer"
+          gh run download "$RUN_ID" --name transfer-manifest --dir "$RUNNER_TEMP/transfer"
+          cat "$RUNNER_TEMP/transfer/digest-manifest.json"
+
+      - name: Read package identity
+        id: pkg
+        run: |
+          set -euo pipefail
+          MANIFEST="$RUNNER_TEMP/transfer/digest-manifest.json"
+          {
+            echo "image=$(jq -r '.image' "$MANIFEST")"
+            echo "index-digest=$(jq -r '.indexDigest' "$MANIFEST")"
+            echo "platform-digest=$(jq -r '.platformDigest' "$MANIFEST")"
+            echo "candidate-tag=$(jq -r '.candidateTag' "$MANIFEST")"
+            echo "tar-config-digest=$(jq -r '.tarConfigDigest' "$MANIFEST")"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify platform digest and config binding (Stage 3 manifest == registry)
+        env:
+          IMAGE: ${{ steps.pkg.outputs.image }}
+          INDEX_DIGEST: ${{ steps.pkg.outputs.index-digest }}
+          TAR_CONFIG_DIGEST: ${{ steps.pkg.outputs.tar-config-digest }}
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/transfer"
+          docker buildx imagetools inspect "${IMAGE}@${INDEX_DIGEST}" \
+            --format '{{json .Manifest}}' > "$DIR/registry-index.json"
+          PLATFORM_DIGEST="$(node scripts/ci/verify-transfer-digest.mjs \
+            --index-json "$DIR/registry-index.json" --platform linux/amd64)"
+          docker buildx imagetools inspect "${IMAGE}@${PLATFORM_DIGEST}" \
+            --format '{{json .Manifest}}' > "$DIR/registry-platform.json"
+          node scripts/ci/verify-transfer-digest.mjs \
+            --package-manifest "$DIR/digest-manifest.json" \
+            --index-json "$DIR/registry-index.json" \
+            --platform-json "$DIR/registry-platform.json" \
+            --tar-config-digest "$TAR_CONFIG_DIGEST" \
+            --platform linux/amd64
+
+      - name: Verify build attestation (digest -> commit)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.pkg.outputs.image }}
+          INDEX_DIGEST: ${{ steps.pkg.outputs.index-digest }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "oci://${IMAGE}@${INDEX_DIGEST}" --owner "${OWNER}"
+
+  # ============================================================
+  # JOB 1: publish — PACKAGING
+  # ============================================================
+  # Promueve POR DIGEST el candidato `candidate-sha-<short>` al tag INMUTABLE
+  # `sha-<short>` (siete caracteres del commit): verifica que el tag de
+  # candidato apunte al `indexDigest` escaneado y después ejecuta
+  # `docker buildx imagetools create -t <image>:<sha-short> <image>@<platformDigest>`
+  # (registry-side, sin pull ni reconstrucción; preserva el digest exacto).
+  # No usa crane (no está en el toolchain de mise; buildx es equivalente).
+  # FALLBACK: si el tag de candidato no existe, descarga el `transfer-package`
+  # y publica el tar (`docker load` + push). Un candidato con OTRO digest no
+  # cae al fallback: es manipulación y falla cerrado.
+  # La verificación post-push compara `config.digest` publicado == tar
+  # verificado. Sin `id-token` aquí: la atestación vive en `publish-attest`.
+  # ============================================================
+  publish:
+    name: Stage 5 Publish
+    needs: transfer-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.tag.outputs.short-tag }}
+      digest: ${{ steps.verify.outputs.digest }}
+      source: ${{ steps.candidate.outputs.source }}
+    permissions:
+      contents: read
+      # Descargar `transfer-manifest` (siempre) y `transfer-package` (solo
+      # fallback) del run de Build.
+      actions: read
+      packages: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download transfer manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.transfer-gate.outputs.build-run-id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transfer"
+          gh run download "$RUN_ID" --name transfer-manifest --dir "$RUNNER_TEMP/transfer"
+
+      # El tag estable es `sha-<short>`: 7 caracteres del commit. Es inmutable
+      # por convención y trazable al commit; solo Stage 5 lo crea.
+      - name: Compute published tag
+        id: tag
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          SHORT="${GITHUB_SHA::7}"
+          echo "short-tag=sha-${SHORT}" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      # Gate del candidato: el tag `candidate-sha-<short>` debe apuntar HOY al
+      # `indexDigest` que Stage 3 escaneó. Si no existe → fallback al tar; si
+      # existe con otro digest → fail-closed (no se promueve).
+      - name: Verify candidate tag
+        id: candidate
+        env:
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          CANDIDATE_TAG: ${{ needs.transfer-gate.outputs.candidate-tag }}
+          INDEX_DIGEST: ${{ needs.transfer-gate.outputs.index-digest }}
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/promote"
+          mkdir -p "$DIR"
+          if docker buildx imagetools inspect "${IMAGE}:${CANDIDATE_TAG}" \
+            --format '{{json .Manifest}}' > "$DIR/candidate-manifest.json" 2> "$DIR/candidate-error.txt"; then
+            node scripts/ci/candidate-promotion.mjs \
+              --manifest-json "$DIR/candidate-manifest.json" \
+              --expected-digest "$INDEX_DIGEST" \
+              --tag "$CANDIDATE_TAG"
+            echo "source=candidate" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cat "$DIR/candidate-error.txt"
+          if grep -Eqi 'not found|manifest unknown|404|NAME_UNKNOWN' "$DIR/candidate-error.txt"; then
+            echo "::warning::El candidato ${IMAGE}:${CANDIDATE_TAG} no existe; fallback al transfer-package (tar)."
+            echo "source=tar" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error::No se pudo inspeccionar el candidato ${IMAGE}:${CANDIDATE_TAG} (fail-closed)."
+          exit 1
+
+      # Promoción registry-side: el manifiesto de plataforma escaneado viaja a
+      # `sha-<short>` sin pull, sin load y sin reconstrucción.
+      - name: Promote candidate by digest
+        if: steps.candidate.outputs.source == 'candidate'
+        env:
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          TAG: ${{ steps.tag.outputs.short-tag }}
+          PLATFORM_DIGEST: ${{ needs.transfer-gate.outputs.platform-digest }}
+        run: |
+          set -euo pipefail
+          echo "> docker buildx imagetools create -t ${IMAGE}:${TAG} ${IMAGE}@${PLATFORM_DIGEST}"
+          docker buildx imagetools create -t "${IMAGE}:${TAG}" "${IMAGE}@${PLATFORM_DIGEST}"
+
+      # Fallback explícito (candidato ausente): publica el tar verificado.
+      - name: Fallback — download transfer package
+        if: steps.candidate.outputs.source == 'tar'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.transfer-gate.outputs.build-run-id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transfer"
+          gh run download "$RUN_ID" --name transfer-package --dir "$RUNNER_TEMP/transfer"
+          test -f "$RUNNER_TEMP/transfer/server-image.tar"
+
+      - name: Fallback — load and push verified image
+        if: steps.candidate.outputs.source == 'tar'
+        env:
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          TAG: ${{ steps.tag.outputs.short-tag }}
+        run: |
+          set -euo pipefail
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          echo "$OUT"
+          SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
+          if [ -z "$SRC" ]; then
+            echo "::error::docker load no devolvió ninguna imagen"
+            exit 1
+          fi
+          docker tag "$SRC" "${IMAGE}:${TAG}"
+          docker push "${IMAGE}:${TAG}"
+
+      # Verificación post-push (task 3.3): el tag publicado debe apuntar al
+      # config digest del tar verificado. `digest-gate` la repite como gate
+      # independiente después de `publish` (defense in depth + detección de
+      # sobrescritura del tag entre jobs).
+      - name: Verify published tag (published == scanned)
+        id: verify
+        env:
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          TAG: ${{ steps.tag.outputs.short-tag }}
+          TAR_CONFIG_DIGEST: ${{ needs.transfer-gate.outputs.tar-config-digest }}
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/transfer"
+          docker buildx imagetools inspect "${IMAGE}:${TAG}" \
+            --format '{{json .Manifest}}' > "$DIR/published-manifest.json"
+          DIGEST="$(node scripts/ci/published-digest-verify.mjs \
+            --manifest-json "$DIR/published-manifest.json" \
+            --expected-config-digest "$TAR_CONFIG_DIGEST" \
+            --expected-tag "$TAG")"
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "published ${IMAGE}:${TAG} = ${DIGEST}"
+
+  # ============================================================
+  # JOB 2: digest-gate — SECURITY (bloqueante)
+  # ============================================================
+  # Re-verifica el tag publicado de forma independiente: lo que está en el
+  # registry ahora debe ser exactamente el manifiesto que produjo `publish` y el
+  # config digest de la imagen escaneada. Si el tag se sobrescribe entre jobs
+  # (o alguien publica un ÍNDICE multi-plataforma), este job falla.
+  # ============================================================
+  digest-gate:
+    name: Stage 5 Digest Gate
+    needs: [transfer-gate, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Verify published digest (blocking)
+        env:
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          TAG: ${{ needs.publish.outputs.tag }}
+          EXPECTED_DIGEST: ${{ needs.publish.outputs.digest }}
+          TAR_CONFIG_DIGEST: ${{ needs.transfer-gate.outputs.tar-config-digest }}
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/digest-gate"
+          mkdir -p "$DIR"
+          docker buildx imagetools inspect "${IMAGE}:${TAG}" \
+            --format '{{json .Manifest}}' > "$DIR/published-manifest.json"
+          node scripts/ci/published-digest-verify.mjs \
+            --manifest-json "$DIR/published-manifest.json" \
+            --expected-config-digest "$TAR_CONFIG_DIGEST" \
+            --expected-digest "$EXPECTED_DIGEST" \
+            --expected-tag "$TAG"
+
+  # ============================================================
+  # JOB 3: publish-attest — SECURITY (provenance SLSA L2 + SBOM)
+  # ============================================================
+  # El nombre `publish-attest` (no `attest`) evita la colisión de check-runs con
+  # el job `attest` de Stage 3 (`build.yml`): dos check-runs con el mismo `name:`
+  # son indistinguibles para un ruleset (task 10.1).
+  # Nivel SLSA: L2 por defecto. L3 exige hermeticity, network isolation y
+  # two-party review del build, que este pipeline no garantiza (task 9.3).
+  # ============================================================
+  publish-attest:
+    name: Stage 5 Publish Attest
+    needs: [transfer-gate, publish, digest-gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Descargar el SBOM del run de Build.
+      actions: read
+      # `push-to-registry: true` publica las atestaciones en GHCR.
+      packages: write
+      # Keyless (Fulcio/Rekor) vía OIDC del runner y escritura en la API de
+      # attestations.
+      id-token: write
+      attestations: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download SBOM from the Build run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.transfer-gate.outputs.build-run-id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sbom"
+          gh run download "$RUN_ID" --name image-sbom --dir "$RUNNER_TEMP/sbom"
+          test -s "$RUNNER_TEMP/sbom/sbom.cdx.json"
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Provenance del artefacto PUBLICADO (no del de Stage 3): el sujeto es el
+      # digest del tag `sha-<short>` que pasó `digest-gate`.
+      - name: Attest build provenance (SLSA L2)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-name: ${{ needs.transfer-gate.outputs.image }}
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          push-to-registry: true
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # SBOM atestado (formato SPDX/CycloneDX): el mismo `sbom.cdx.json` que
+      # Stage 3 generó y validó para esta imagen.
+      - name: Attest SBOM (CycloneDX)
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4
+        with:
+          subject-name: ${{ needs.transfer-gate.outputs.image }}
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/sbom/sbom.cdx.json
+          push-to-registry: true
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  # ============================================================
+  # JOB 4: self-check — SECURITY
+  # ============================================================
+  # Verifica la atestación con el MISMO verificador que usaría un consumidor
+  # (`gh attestation verify`): digest publicado → commit → signer-workflow.
+  # Un pipeline que emite atestaciones que no puede verificar está roto.
+  # ============================================================
+  self-check:
+    name: Stage 5 Attestation Self Check
+    needs: [transfer-gate, publish, publish-attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Verify published attestation (digest -> commit -> workflow)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "oci://${IMAGE}@${DIGEST}" \
+            --repo "${REPOSITORY}" \
+            --signer-workflow "${REPOSITORY}/.github/workflows/stage5-packaging.yml" \
+            --predicate-type "https://slsa.dev/provenance/v1" \
+            --deny-self-hosted-runners
+
+  # ============================================================
+  # JOB 5: version — VERSIONADO (change `ci-stage5-versioning`)
+  # ============================================================
+  # semantic-release es el ÚLTIMO paso de Stage 5: solo corre si el SECURITY de
+  # Stage 5 quedó verde (digest-gate + provenance + self-check). Calcula la
+  # versión desde los Conventional Commits, crea el tag de git `vX.Y.Z` (core de
+  # semantic-release, sin `@semantic-release/git`: no se hace ningún commit, así
+  # que no hay commit sin firma/DCO en `main`) y publica la GitHub Release.
+  # El alias en el registry lo crea este mismo job con el digest que publicó
+  # `publish` (`scripts/ci/release-version-alias.mjs`): los tags creados con el
+  # token no disparan otros workflows, así que depender de `on.push.tags` sería
+  # frágil. Config: `release.config.mjs`.
+  # Sin `id-token`: este job no atesta nada.
+  # Residual aceptado: si falla entre el tag de git y el alias, el tag existe
+  # sin alias (la detección de drift del change `ci-stage5-tag-immutability`
+  # lo detecta).
+  # ============================================================
+  version:
+    name: Stage 5 Version
+    needs: [transfer-gate, publish, stage5-security-complete]
+    if: ${{ success() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Crear los alias de versión en GHCR (`imagetools create`).
+      packages: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      # `fetch-depth: 0`: semantic-release analiza TODOS los commits desde el
+      # último tag. `persist-credentials: false`: el push del tag lo autentica
+      # semantic-release con el token de la App (GITHUB_TOKEN), no el checkout.
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: '.nvmrc'
+          # Sin cache npm: este workflow publica artefactos (cache-poisoning).
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # `GITHUB_TOKEN` no puede pushear a `main` protegida ni crear tags de
+      # release: se usa la GitHub App (misma que usaba el release de changesets).
+      # Permisos mínimos: `contents: write` (crear release + push del tag).
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      # verify-then-release: el dry-run falla antes de crear cualquier tag
+      # (detección de configuración/token rota). Si no hay commits liberables,
+      # semantic-release termina en 0 sin tag y el alias se omite con un notice.
+      - name: Run semantic-release (dry-run, then release)
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          npx semantic-release --dry-run
+          npx semantic-release
+          TAG="$(git tag --points-at HEAD --list 'v*.*.*' | sort -V | tail -1)"
+          if [ -z "$TAG" ]; then
+            echo "::notice::semantic-release no creó un tag nuevo (sin commits liberables); no se crean alias de versión."
+            echo "tag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Login to GHCR
+        if: steps.release.outputs.tag != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        if: steps.release.outputs.tag != ''
+
+      # Promoción POR DIGEST: `imagetools create -t <tag> <image>@<digest>`
+      # (registry-side, sin pull ni reconstrucción). Verifica el digest de cada
+      # alias y falla cerrado si no coincide con el publicado.
+      - name: Create version aliases in GHCR
+        if: steps.release.outputs.tag != ''
+        env:
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/release-version-alias.mjs \
+            --image "$IMAGE" \
+            --tag "$TAG" \
+            --digest "$DIGEST"
+
+  # ============================================================
+  # Agregadores (change `ci-stage5-publish-gate`)
+  # ============================================================
+  # Veredicto estricto en `scripts/ci/stage-aggregator-verdict.mjs` (testeado):
+  # cualquier resultado distinto de `success` falla. `stage5-packaging-complete`
+  # es el sub-agregador de PACKAGING (`publish` + `version`).
+  # ============================================================
+  stage5-packaging-complete:
+    name: Stage 5 Packaging Complete
+    needs: [publish, version]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage5-packaging
+
+  stage5-security-complete:
+    name: Stage 5 Security Complete
+    needs: [digest-gate, publish-attest, self-check]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage5-security
+
+  artifact-complete:
+    name: Artifact Complete
+    needs: [stage5-packaging-complete, stage5-security-complete]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: 'Check for failures (strict: failure, cancelled, unauthorized skip)'
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs artifact

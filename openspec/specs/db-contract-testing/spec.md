@@ -62,3 +62,21 @@ The server workspace SHALL expose a `db:contract` npm script that runs the migra
 - **WHEN** the `db-contract` CI job invokes the `db:contract` script
 - **THEN** the job SHALL use the same command as the local script
 - **AND** the job SHALL fail when the script exits non-zero
+
+### Requirement: Migraciones Stage 4
+
+La caja de migraciones SHALL documentar DB vacía (migrate deploy + prisma diff --exit-code) + suite post-migrate + upgrade ENMASCARADO → Stage 6.
+
+#### Scenario: Migraciones
+
+- **WHEN** se ejecuta el stage de migraciones
+- **THEN** se valida DB vacía + suite post-migrate
+
+### Requirement: Cobertura de integración (solo recolección)
+
+El suite de integración SHALL recolectar cobertura (c8/v8 via vitest --coverage, en proceso, no sobre la imagen) sin umbral absoluto propio (Fowler); la entrega a Sonar es el objetivo.
+
+#### Scenario: Coverage
+
+- **WHEN** se recolecta cobertura de integración
+- **THEN** se genera un lcov en un reportsDirectory separado (sin thresholds)

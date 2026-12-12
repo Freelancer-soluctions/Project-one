@@ -56,9 +56,20 @@ describe('transfer-package-manifest', () => {
       commitSha: 'deadbeef',
       timestamp: '2026-12-07T00:00:00.000Z',
       tools: { trivy: '0.70.0', syft: 'embedded-in-buildx' },
+      candidateTag: 'candidate-sha-deadbee',
     });
     expect(manifest.sbom).toBeNull();
     expect(manifest.scanReport).toBeNull();
+  });
+
+  it('accepts an explicit candidateTag', () => {
+    const { manifest, errors } = buildTransferManifest({
+      ...base,
+      candidateTag: 'candidate-sha-manual',
+    });
+
+    expect(errors).toEqual([]);
+    expect(manifest.candidateTag).toBe('candidate-sha-manual');
   });
 
   it('hashes the SBOM and scan report', () => {

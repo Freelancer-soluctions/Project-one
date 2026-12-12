@@ -3292,7 +3292,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
         │  │     (No hecho)                                                          │
         │  │  4. CODE PIPELINE (STAGES 2-8 — testing, security, quality, build)      │
         │  │     ├─ PRODUCE (el pipeline, NO governance): Stage 3 genera SBOM;       │
-        │  │     │    Stage 5 firma (Cosign) y emite provenance, siempre por digest  │
+        │  │     │    Stage 5/SECURITY firma con attestation (reemplaza a Cosign) y emite provenance, siempre por digest  │
         │  │     └─ GOVERNANCE solo EXIGE y archiva (no produce): gate pre-deploy    │
         │  │          en paso 5 + evidencia en pasos 6-7                             │
         │  │                                                                         │
@@ -3436,7 +3436,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Secretos durante build: NO entran en el artifact (regla del stage)         │  │
 │  │  │    · secret scan de las capas propias (Trivy omite las de la base)          │  │
 │  │  ├─ Integridad de herramientas (PW.6.1): versiones exactas + hash              │  │
-│  │  ├─ Registro del digest escaneado (se entrega al Stage 5) [implementado]       │  │
+│  │  ├─ Registro del digest escaneado (se entrega al gate de Stage 5/SECURITY) [implementado]       │  │
 │  │  └─ build-security-complete (agregador estricto, Stage 3) [📋 Pendiente/Futuro]│  │
 │  │     · (pendiente) evidencia en formato atestable · malware embebido · lista    │  │
 │  │     aprobada de bases/registros                                                 │  │
@@ -3464,24 +3464,25 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  SUPPLY CHAIN / GOVERNANCE (build-time)                                        │  │
 │  │  ├─ Runner: efímero alojado por GitHub (o self-hosted --ephemeral);           │  │
 │  │  │   permissions mínimos; persist-credentials: false (zizmor artipacked Stage2)│  │
-│  │  ├─ Aislamiento de firma (SLSA L3): job de build SIN id-token/packages:write;  │  │
-│  │  │   firma + provenance en job aislado de Stage 5 (trusted-builder pattern)    │  │
-│  │  ├─ Paquete de traspaso 3→4→5 (artifact inmutable, retención ≥ SLA pipeline): │  │
+│  │  ├─ Aislamiento de firma (patrón trusted-builder → requisito de SLSA L3; nivel declarado L2 por defecto, ver Stage 5/SECURITY): job de build SIN id-token/packages:write;  │  │
+│  │  │   firma + provenance en job aislado de Stage 5/SECURITY (trusted-builder pattern)    │  │
+│  │  ├─ Paquete de traspaso 3→4→5/PACKAGING (artifact inmutable, retención ≥ SLA pipeline): │  │
 │  │  │   imagen (tar, amd64) + digest escaneado + SBOM + informe del scan          │  │
 │  │  │   · Stage 4 prueba ESA imagen (no rebuild)                                  │  │
-│  │  ├─ Gate Stage 5 (BLOQUEANTE, fail-closed): digest publicado == digest escaneado│  │
+│  │  │   · Contrato 3→5: publicación = Stage 5/PACKAGING (recibe el tar, sube @digest); gate + atestación = Stage 5/SECURITY (recibe el digest publicado, no el tar)  │  │
+│  │  ├─ Gate Stage 5/SECURITY (BLOQUEANTE, fail-closed): digest publicado == digest escaneado│  │
 │  │  │   · Comparar manifiesto-con-manifiesto (index digest ≠ manifest digest si    │  │
 │  │  │     hay attestations); tar→load→push NO está contractualmente garantizado   │  │
 │  │  │   · Alternativa: registry de candidatos + crane copy @digest (preserva bytes)│  │
 │  │  ├─ Egress del runner (opcional): Harden-Runner en audit → graduar a block      │  │
 │  │  ├─ Actualización: Dependabot semanal (docker + github-actions) con grouping,   │  │
 │  │  │   cooldown y SHA-pin de actions (Dependabot bump de SHAs)                   │  │
-│  │  ├─ SBOM viaja con la imagen hasta Stage 5 (artifact + attestation registry)   │  │
+│  │  ├─ SBOM viaja con la imagen hasta Stage 5/SECURITY (artifact + attestation registry)   │  │
 │  │  │   · CycloneDX/SPDX; validación CISA-2026 tolerante a supplier/producer vacío │  │
 │  │  └─ Decisión resuelta: multi-arch solo amd64; env vars nunca en artifact        │  │
 │  │     (Stage 6 las inyecta al desplegar); manifiesto de entradas eliminado        │  │
-│  │     (redundante: lo cubren version.json/etiquetas OCI + provenance mode=max;     │  │
-│  │     confirmar que mode=max no filtra build-args)                                │  │
+│  │     (redundante: lo cubren version.json/etiquetas OCI + la provenance firmada de      │  │
+│  │     Stage 5/SECURITY; "provenance mode=max" de BuildKit no viaja como manifest de imagen en export type=tar (se escribe como JSON aparte))       │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -3557,11 +3558,12 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Seguridad funcional (authz A01/BFLA) — BLOQUEANTE desde día 1             │  │
 │  │  │   · Matriz de autorización rol × endpoint × código (permitido Y denegado);  │  │
 │  │  │     OWASP A01:2025 (Broken Access Control) · API5:2023 (BFLA) · CWE-862/863 │  │
-│  │  │   · BOLA con 2 cuentas A/B (API1:2023) en PR; BOLA dinámico → Stage 7      │  │
+│  │  │   · BOLA funcional (2 cuentas A/B) y BOLA dinámico → Stage 7 (DAST)         │  │
 │  │  │   · Regresión por cada vuln corregida (NIST SSDF PW.8.2), protected path   │  │
 │  │  │   · Tenants: N/A (single tenant, guía A.10)                               │  │
 │  │  ├─ Fuzz de API: sin job propio; lo ejecuta Schemathesis (caja TESTING,       │  │
-│  │  │   único dueño); su resultado cuenta como evidencia de seguridad (PW.8.2)   │  │
+│  │  │   único dueño); cableado en postbuild-security-complete (agregador de      │  │
+│  │  │   SECURITY); su resultado cuenta como evidencia de seguridad (PW.8.2)      │  │
 │  │  ├─ Image secret scan (Trivy secret scanner sobre la imagen final) — GAP       │  │
 │  │  │   · Stage 3 solo escanea capas propias (base omitida) — este cierra el     │  │
 │  │  │     hueco residual                                                         │  │
@@ -3616,28 +3618,88 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  ┌──────────────────────────────────────────────────────────────────────────────────────┐
  │  STAGE 5: ARTIFACT & SIGN (empaquetado, firma, publicación)                          │
  │                                                                                      │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  PACKAGING + SECURITY                                                          │  │
- │  │  ├─ Semantic Versioning + git tag (semantic-release/release-please)            │  │
- │  │  ├─ Publish to registry (npm/GHCR/ECR/Artifactory)                             │  │
- │  │  ├─ Artifact Signing (Cosign/Sigstore) — containers + binaries                 │  │
- │  │  ├─ SLSA Provenance Generation (actions/attest-build-provenance v4 / actions/attest)│  │
- │  │  │   · slsa-github-generator DESMANTELADO (aviso ago 2026); NO adoptar para obra nueva│  │
- │  │  │   · L4 no existe en SLSA v1.2 (hermetic/reproducible son buenas prácticas, no gates)│  │
- │  │  ├─ Digest gate (BLOQUEANTE): digest publicado == digest escaneado en Stage 3      │  │
- │  │  │   (ver caja SUPPLY CHAIN build-time)                                           │  │
- │  │  ├─ SBOM signed attestation (cosign attest --type spdxjson)                    │  │
- │  │  ├─ Notarization platform (Apple notarization / Windows signtool)              │  │
- │  │  ├─ Immutable Digest Pinning (SHA256, not tag)                                 │  │
- │  │  ├─ Registry-side continuous re-scan (ECR/Trivy registry)                      │  │
- │  │  └─ Self-check de firma (cosign verify/slsa-verifier) — gate real: Governance  │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  GOVERNANCE (Paso 4 del ciclo — EXIGE artifacts firmados; no los produce)      │  │
- │  │  ├─ Supply-chain policy: sin firma válida + SBOM + provenance → no despliega   │  │
- │  │  ├─ Artifact promotion policy (staging → prod: MISMO digest, sin rebuild)      │  │
- │  │  └─ Retention/immutability policy (no tag overwrite)                           │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  PACKAGING                                                                     │  │
+  │  │  ├─ Job publish (packages:write, SIN id-token): subir el tar → digest publicado (output)  │  │
+  │  │  │    · Se publica por digest / tag de commit SHA, SIN versión todavía         │  │
+  │  │  │    · Registry: GHCR. Doc GitHub: almacenamiento y ancho de banda de          │  │
+  │  │  │      contenedores "currently free", aviso ≥1 mes antes de cambiar → revisar  │  │
+  │  │  │      doc de facturación periódicamente                                      │  │
+  │  │  │    # QUITADO ECR/Artifactory/npm: costo y fuera de presupuesto; npm solo si  │  │
+  │  │  │      se publican paquetes.                                                  │  │
+  │  │  ├─ Referencia inmutable: todo @sha256; los tags son alias                      │  │
+  │  │  │    # LIMITACIÓN: GHCR no ofrece inmutabilidad de tags (solicitud abierta sin │  │
+  │  │  │      respuesta oficial). Mitigación: desplegar siempre por digest, solo el   │  │
+  │  │  │      workflow publica, y alertar si un tag cambia de digest.                 │  │
+  │  │  └─ Versionado (ÚLTIMO paso, solo si SECURITY quedó verde): semantic-release   │  │
+  │  │       → versión, tag git, notas y alias de versión en el registry              │  │
+  │  │       · UNA herramienta. La imagen lleva commit SHA, NO la versión (build-once)│  │
+  │  │       · Corre DENTRO del mismo workflow: los tags creados con GITHUB_TOKEN no  │  │
+  │  │         disparan otros workflows (doc de GitHub)                               │  │
+  │  │       # QUITADO release-please: crea el tag al mergear el PR de release (README),│  │
+  │  │         antes de que el pipeline valide ese commit; además sus tags tampoco     │  │
+  │  │         disparan workflows con el token por defecto.                           │  │
+  │  │                                                                               │  │
+  │  │  # QUITADO "containers + binaries" del empaquetado: el diagrama no distribuye │  │
+  │  │    binarios.                                                                  │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  SECURITY (Stage 5) — sobre el digest publicado, en job aislado (sin rebuild)  │  │
+  │  │  ├─ Digest gate (BLOQUEANTE, fail-closed): publicado == escaneado, manifiesto  │  │
+  │  │  │    con manifiesto (definido en Stage 3; este stage lo ejecuta ANTES de      │  │
+  │  │  │    atestar)                                                                 │  │
+  │  │  ├─ Job attest (reusable workflow; push-to-registry ACTIVADO; recibe el digest):│  │
+  │  │  │    · Permisos: id-token:write + attestations:write + artifact-metadata:write │  │
+  │  │  │      + packages:write (el workflow que llama y el reutilizable necesitan los │  │
+  │  │  │      mismos)                                                                │  │
+  │  │  │    · Provenance SLSA: actions/attest                                        │  │
+  │  │  │      (actions/attest-build-provenance v4 es solo un wrapper de actions/attest;│  │
+  │  │  │       GitHub recomienda actions/attest para implementaciones nuevas)         │  │
+  │  │  │    · SBOM firmado: actions/attest con sbom-path (SPDX o CycloneDX)          │  │
+  │  │  │    · La attestation firmada reemplaza a "cosign sign": no hay firma Cosign  │  │
+  │  │  │      aparte                                                                  │  │
+  │  │  │    · Nivel SLSA: GitHub documenta que attestations + workflow reutilizable   │  │
+  │  │  │      "ayudan a alcanzar" Build L3; declarar L2 por defecto y L3 solo tras   │  │
+  │  │  │      revisar los requisitos                                                 │  │
+  │  │  │    # CONDICIÓN: requiere repo público o plan de pago. Si es privado y Free → │  │
+  │  │  │      rama B: cosign keyless (el nombre del repo queda en el log público) o   │  │
+  │  │  │      cosign con clave propia; para provenance, candidata slsa-framework/actions│  │
+  │  │  │      (su README la describe como generadora de provenance L3; soporte en     │  │
+  │  │  │      repos privados SIN verificar).                                         │  │
+  │  │  │    # QUITADO slsa-github-generator: ARCHIVADO el 2-dic-2026 (su último commit│  │
+  │  │  │      es "docs: Archive slsa-github-generator"; el README recomienda las      │  │
+  │  │  │      attestations de GitHub).                                                │  │
+  │  │  │    # NOTA: L4 no existe en SLSA v1.2 (la spec define Build L0–L3).          │  │
+  │  │  └─ Self-check inmediato: gh attestation verify oci://<imagen>@<digest> --owner  │  │
+  │  │       <ORG> --signer-workflow <ORG>/<REPO>/.github/workflows/<attest>.yml       │  │
+  │  │       (+ --predicate-type para el SBOM, --deny-self-hosted-runners); el gate que│  │
+  │  │       bloquea el deploy vive en Stage 6                                         │  │
+  │  │       # QUITADO slsa-verifier: deprecado por OpenSSF; su archivado no lo        │  │
+  │  │         verifiqué directamente (sí el de slsa-github-generator). Sucesor:       │  │
+  │  │         slsa-framework/verifier.                                                │  │
+  │  │                                                                                 │  │
+  │  │  # QUITADO Notarization (Apple/Windows signtool): aplica a software de escritorio│  │
+  │  │    distribuido; reponer solo si el ERP entrega instaladores.                    │  │
+  │  │  # MOVIDO a Stage 11: Registry-side re-scan continuo (actividad posterior a la  │  │
+  │  │    publicación).                                                                │  │
+  │  │  # QUITADO "Metadata de build firmada" (de una versión anterior): era el         │  │
+  │  │    sustituto para repo privado Free; con actions/attest la provenance ya cubre  │  │
+  │  │    commit, workflow y run.                                                      │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌─────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  GOVERNANCE (Paso 4 del ciclo — EXIGE artifacts firmados; no los produce)      │  │
+  │  │  └─ Inmutabilidad de tags git v* (ruleset de tags)                           │  │
+  │  │       · Restrict updates + Restrict deletions sobre refs/tags/v*               │  │
+  │  │       · Un tag publicado no se reescribe ni se borra (el release es el tag)     │  │
+  │  │       # Restrict creations: solo si el tag lo crea un GitHub App con su propio    │  │
+  │  │         token, agregado a la lista de bypass (GitHub documenta Apps como actor    │  │
+  │  │         de bypass). Con el GITHUB_TOKEN por defecto NO esta confirmado que pueda  │  │
+  │  │         estar en esa lista, por eso no se activa.                               │  │
+  │  │       # Tags del registry (GHCR): no se pueden bloquear; ver "Referencia inmutable" │  │
+  │  │         en PACKAGING.                                                           │  │
+  │  │       # Repo publico (verificado via gh): rulesets y attestations disponibles   │  │
+  │  │         en plan Free. Restricciones de plan no aplican.                         │  │
+  │  └─────────────────────────────────────────────────────────────────────────────┘  │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼
@@ -3651,33 +3713,157 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  STAGE 6: DEPLOY STAGING (entorno de validación)                                     │
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  DEPLOY                                                                        │  │
-│  │  ├─ Infrastructure provisioning IaC (Terraform/CDK/Pulumi)                     │  │
-│  │  ├─ DB Migrations expand phase (Prisma Migrate/Flyway/Liquibase)               │  │
-│  │  ├─ Config + Secrets injection (Vault/External Secrets Operator)               │  │
-│  │  ├─ Manifest render + apply (Helm/Kustomize/ArgoCD)                            │  │
-│  │  ├─ Deployment strategy (rolling/blue-green/canary)                            │  │
-│  │  ├─ DNS + TLS + WAF + CDN warm-up                                              │  │
-│  │  └─ Feature flag init (LaunchDarkly/Unleash — flags OFF)                       │  │
+│  │  DEPLOY (ajustado rev 20)                                                          │  │
+│  │  ├─ Referencia de despliegue: SIEMPRE por digest (@sha256) recibido de Stage 5;   │  │
+│  │  │    nunca por tag                                                                │  │
+│  │  ├─ Autenticación a la nube: OIDC (id-token: write a NIVEL DE JOB, no de        │  │
+│  │  │    workflow; solo el job que autentica); sin credenciales de larga duración    │  │
+│  │  ├─ Concurrency group por entorno (un despliegue a staging a la vez)              │  │
+│  │  │    · Por defecto un run pendiente se cancela si llega otro                     │  │
+│  │  │    # cancel-in-progress: false evita matar el que ya corre (criterio mío)      │  │
+│  │  │    # queue: max (≤100 en cola) evita perder deploys intermedios;             │  │
+│  │  │      INCOMPATIBLE con cancel-in-progress: true (error de validación)           │  │
+│  │  ├─ Infrastructure provisioning IaC (Terraform/CDK/Pulumi)                        │  │
+│  │  │    · Orden: plan-time scan (SECURITY) → apply                                  │  │
+│  │  │    · Incluye TLS + WAF como recursos de IaC                                    │  │
+│  │  │    # DNS: si el dominio es compartido entre entornos, sacarlo a stack propio   │  │
+│  │  ├─ DB Migrations expand phase (Prisma Migrate/Flyway/Liquibase)                   │  │
+│  │  │    · Solo cambios compatibles con código actual (esquema nuevo junto al viejo);  │  │
+│  │  │      el contract va en un release posterior (ver gaps abajo)                   │  │
+│  │  ├─ Config + Secrets injection (Vault/External Secrets Operator)                   │  │
+│  │  │    # Vault CE gratis self-hosted (BSL); ESO gratis (OSS); HCP Vault free dev  │  │
+│  │  │      tier. ArgoCD OSS self-hosted gratis.                                       │  │
+│  │  ├─ Manifest render + apply — DECISIÓN PENDIENTE (elegir UNA):                    │  │
+│  │  │    · A) Push: helm upgrade --install con --wait y rollback automático          │  │
+│  │  │         (--rollback-on-failure en Helm 4; --atomic alias deprecated en         │  │
+│  │  │         upgrade, REMOVIDO en `helm install` en Helm 4 → usar siempre           │  │
+│  │  │         --rollback-on-failure; --wait toma valores watcher/legacy)              │  │
+│  │  │    · B) Pull (GitOps): CI actualiza digest en repo de config y ArgoCD          │  │
+│  │  │         reconcilia (gate gh attestation verify ANTES del commit)               │  │
+│  │  │    # ArgoCD recomienda un repo de config separado (verificado)                 │  │
+│  │  ├─ Deployment strategy: rolling con readiness (staging)                            │  │
+│  │  │    # Canary / blue-green / traffic shifting → Stage 10, ya definido allí       │  │
+│  │  ├─ Rollback automático si el despliegue falla (Helm --rollback-on-failure)        │  │
+│  │  └─ Feature flag init (Unleash/LaunchDarkly — flags OFF)                           │  │
+│  │     # LaunchDarkly Developer tier: 1 proyecto, 3 envs, 1k MAU (dev/staging/prod)  │  │
+│  │     # Unleash OSS: 1 proyecto, 2 envs, 5k flags (sin prod) — elegir según envs    │  │
+│  │                                                                                   │  │
+│  │  # QUITADO — "DNS + TLS + WAF + CDN warm-up" como línea propia.                   │  │
+│  │  #   DNS, TLS y WAF se fusionaron con la línea de IaC (son recursos de IaC),      │  │
+│  │  #   salvo DNS compartido (ver matiz arriba).                                     │  │
+│  │  # QUITADO — "CDN warm-up": ya está en Stage 10 (CDN cache invalidation + edge    │  │
+│  │  #   warm-up); en staging no aporta.                                              │  │
+│  │  # QUITADO — "Deployment strategy (rolling/blue-green/canary)" completa: canary    │  │
+│  │  #   y blue-green pertenecen a Stage 10.                                         │  │
+│  │                                                                                   │  │
+│  │  # ── GAPS A CERRAR (fuera de esta caja, para el diagrama) ─────────────────────  │  │
+│  │  # 1. Contract phase no aparece en ningún stage: añadir un stage posterior       │  │
+│  │  #    (Stage 10 o uno nuevo "CONTRACT") que ejecute la migración contract tras    │  │
+│  │  #    verificar que no quedan clientes viejos.                                     │  │
+│  │  # 2. Stage 10 debe incluir migraciones (contract) si se sigue expand/contract.   │  │
+│  │  # 3. Rollback Gate de Stage 9 exige migration-down: con expand/contract el        │  │
+│  │  #    rollback normal es de la APP (revertir código), porque el schema es        │  │
+│  │  #    backward-compatible. El gate debería ser "app rollback", no migration-down. │  │
+│  │                                                                                   │  │
+│  │  # ── Sigue sin verificar (solo opinión / no verificable en docs) ───────────────  │  │
+│  │  # · Que rolling en staging baste (criterio de arquitectura; estándar para staging)│  │
+│  │  # · Costos reales de HCP Vault Dedicated / LaunchDarkly paid si se escala         │  │
+│  │  # · Que fusionar DNS/TLS/WAF con IaC sea la mejor división (criterio mío)        │  │
+│  │                                                                                   │  │
+│  │  Orden dentro de Stage 6: SECURITY (IaC plan scan) → GOVERNANCE (gate            │  │
+│  │  `gh attestation verify`, `can-i-deploy`) → DEPLOY → TESTING (smoke) →            │  │
+│  │  GOVERNANCE (`record-deployment`, change record).                                  │  │
+│  │                                                                                   │  │
+│  │  Pendiente de tu decisión: elegir A (push) o B (pull/GitOps) en "Manifest render │  │
+│  │  + apply". Si eliges B, el gate de Stage 6 se escribe antes del commit al repo de │  │
+│  │  config, y el Policy Controller (Kyverno/OPA Gatekeeper) queda como respaldo en  │  │
+│  │  el cluster.                                                                       │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  TESTING                                                                       │  │
-│  │  ├─ Deployment Smoke Test (health/readiness endpoints)                         │  │
-│  │  ├─ (MOVIDO desde Stage 4) Upgrade de migraciones con copia ENMASCARADA       │  │
-│  │  │    (datos anonimizados/sanitizados; nunca datos reales de prod)            │  │
-│  │  └─ (MOVIDO desde Stage 4) BOLA/IDOR dinámico + authz contra el entorno       │  │
-│  │       (42Crunch / OWASP ZAP API scan)                                          │  │
+│  │  TESTING (verifica el despliegue de staging; corre DESPUÉS de DEPLOY)          │  │
+│  │  ├─ Deployment Smoke Test (una sola pasada, externa vía DNS/TLS/WAF)            │  │
+│  │  │    · /health y /ready responden por el camino externo                        │  │
+│  │  │    · el digest desplegado == el digest que verificó el gate de GOVERNANCE   │  │
+│  │  │    · conexión a DB OK y migraciones aplicadas (migrate status)              │  │
+│  │  │    # El rollout ya espera readiness en DEPLOY (--wait); esto es una          │  │
+│  │  │    #   verificación aparte, de una sola vez, después del despliegue          │  │
+│  │  │    # Distinto de la Smoke Suite de Stage 7 (journeys críticos, más amplia)  │  │
+│  │  │    # Opcional: certificado TLS vigente + 1 request representativo → 200 +    │  │
+│  │  │    #   observación de error-rate 2-5 min post-deploy (canary ligero)         │  │
+│  │  └─ Upgrade de migraciones con datos de volumen de producción                   │  │
+│  │       · La migración corre en DEPLOY (expand); aquí se MIDE y se VERIFICA:     │  │
+│  │         duración vs umbral, lock waits, diff de esquema, suite post-migrate     │  │
+│  │       · Datos: copia ENMASCARADA (nunca datos reales de prod) o volumen        │  │
+│  │         sintético (~millones de filas + NULLs heredados)                       │  │
+│  │       # Quién genera y refresca la copia enmascarada no está definido          │  │
+│  │                                                                                   │  │
+│  │  # QUITADO — BOLA/IDOR dinámico + authz (42Crunch / OWASP ZAP API scan)         │  │
+│  │  #   Motivo: duplica Stage 7 SECURITY ("API Security Testing BOLA/rate-limit"); │  │
+│  │  #   Stage 4 ya dice "BOLA dinámico → Stage 7"; mismo entorno de staging; es   │  │
+│  │  #   SECURITY por naturaleza (regla 4). Un solo dueño: Stage 7.                 │  │
+│  │  #   Nota para Stage 7: 42Crunch tiene identity tests para BOLA/BFLA (Scan v2); │  │
+│  │  #   ZAP API scan NO cubre BOLA (active scan no detecta BOLA). Usar ZAP         │  │
+│  │  #   Access Control add-on (alpha, manual) solo como apoyo gratuito.            │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY                                                                      │  │
-│  │  ├─ IaC plan-time scan + drift detection (Checkov/driftctl)                    │  │
-│  │  ├─ Cluster posture checks (kube-bench/kube-hunter)                            │  │
-│  │  └─ Admission policy (signed+scanned images — Kyverno/Gatekeeper)              │  │
+│  │  SECURITY (controles de infraestructura y cluster de staging)                │  │
+│  │  ├─ IaC plan-time scan (Checkov) — ANTES del apply de DEPLOY                │  │
+│  │  │    · terraform plan -out=plan.bin → show -json → checkov → apply de ESE   │  │
+│  │  │      mismo plan (sin -out no hay garantía de que el apply haga lo         │  │
+│  │  │      escaneado)                                                           │  │
+│  │  │    · Input = plan, distinto del scan de fuente de Stage 3                 │  │
+│  │  │    · El plan puede contener secretos: correr en CI seguro                │  │
+│  │  │    · Checkov omite 4 checks en planes (CKV_AWS_217, CKV_AWS_233,         │  │
+│  │  │      CKV_AWS_237, CKV_GCP_82: lifecycle, no está en el plan) y pierde    │  │
+│  │  │      conexiones de locals                                                 │  │
+│  │  │    · --deep-analysis + --repo-root-for-plan-enrichment recupera locals    │  │
+│  │  │      (más tiempo de escaneo)                                             │  │
+│  │  ├─ Drift: terraform plan -refresh-only -detailed-exitcode (si IaC=Terraform)│  │
+│  │  │    · Exit 0 = sin cambios, 1 = error, 2 = hay diferencias → alertar       │  │
+│  │  │    · Programado en pipeline nocturno separado (cron sobre main), no en    │  │
+│  │  │      cada deploy                                                          │  │
+│  │  │    · Credenciales de solo lectura vía OIDC                               │  │
+│  │  │    # HCP Terraform Standard ofrece drift detection como función de pago;  │  │
+│  │  │    #   alternativa gratuita = cron en Actions (retraso posible bajo carga;│  │
+│  │  │    #   en repos públicos se desactiva tras 60 días sin actividad)        │  │
+│  │  ├─ Cluster posture: kube-bench (CIS) — nocturno, y opcionalmente ante       │  │
+│  │  │    cambios de IaC del cluster/nodos                                       │  │
+│  │  │    · Gestionado: solo cubre nodos worker; registrar el resto como brecha  │  │
+│  │  │    · AKS: perfil legacy aks-1.0 = CIS AKS 1.0.0 (stale). Microsoft AKS   │  │
+│  │  │      baseline usa CIS v1.12.0 (AKS 1.32+). kube-bench ahora ofrece       │  │
+│  │  │      aks-1.7 y aks-1.8; usar el más reciente compatible con el cluster. │  │
+│  │  │    · managed services (control plane) quedan fuera del scan → brecha      │  │
+│  │  │    # Alternativa: Trivy k8s --compliance — EXPERIMENTAL en su doc; no     │  │
+│  │  │    #   usar como gate bloqueante todavía                                 │  │
+│  │  ├─ Pod Security Admission (nativo de K8s, etiqueta por namespace)            │  │
+│  │  │    · Ejemplo de la doc: enforce=baseline, audit y warn=restricted         │  │
+│  │  │    · Admission controller integrado y habilitado por defecto en            │  │
+│  │  │      kube-apiserver desde 1.25 (GA; beta en 1.23). Sin etiquetas de       │  │
+│  │  │      namespace no se aplica ninguna política (de facto privileged).       │  │
+│  │  │    · Confirmar en el cluster que está activo (prueba con pod privilegiado)│  │
+│  │  │    # Niveles: privileged/baseline/restricted; modos: enforce/audit/warn.  │  │
+│  │  │    # Un namespace puede usar niveles distintos por modo.                 │  │
+│  │  └─ Admission policy (Policy Controller) — única definición de admisión      │  │
+│  │       · Prueba negativa: imagen sin attestation → debe rechazarse            │  │
+│  │       · Confirmar que no esté en mode: warn ni en no-match-policy: allow    │  │
+│  │       # Prerrequisitos (no son jobs): push-to-registry de Stage 5, Helm v3,  │  │
+│  │       #   namespace con policy.sigstore.dev/include: "true"; K8s ≥1.27 viene │  │
+│  │       #   del chart de políticas de GitHub, no de la doc de Sigstore         │  │
+│  │                                                                               │  │
+│  │  # QUITADO — driftctl: en modo mantenimiento ("cannot promise to review       │  │
+│  │  #   contributions"), sin reemplazo oficial.                                  │  │
+│  │  # QUITADO — kube-hunter: "not under active development anymore". Su modo    │  │
+│  │  #   --active puede cambiar el estado del cluster.                            │  │
+│  │  # QUITADO — "push-to-registry, K8s ≥1.27, Helm ≥3" en el título del job:   │  │
+│  │  #   son prerrequisitos de instalación, no una validación.                   │  │
+│  │  # CORREGIDO — kube-bench "solo ante cambios de IaC": no vería cambios hechos│  │
+│  │  #   fuera de la IaC; por eso va nocturno.                                    │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  GOVERNANCE (Pasos 5 y 6 del ciclo — gate pre-deploy + registro)               │  │
-│  │  ├─ Gate pre-deploy (Paso 5): cosign verify + verify-attestation (identidad +  │  │
-│  │  │    issuer fijados) sobre el digest a desplegar · falla → NO despliega       │  │
+│  │  ├─ Gate pre-deploy (Paso 5): gh attestation verify oci://<img>@<digest>         │  │
+│  │  │    --owner <ORG> --signer-workflow <ORG>/<REPO>/.github/workflows/<attest>.yml │  │
+│  │  │    (provenance + SBOM con --predicate-type); falla cerrado                    │  │
 │  │  ├─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
 │  │  ├─ (MOVIDO desde Stage 4) record-deployment — acción POST-despliegue          │  │
 │  │  │    (Pact: "after the successful deployment")                                │  │
@@ -3685,8 +3871,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │       pre-deploy por entorno, Pact)                                            │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
-       │
-       ▼
+        │
+        ▼
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
 │  STAGE 7: POST-DEPLOY — ACCEPT (app desplegada corriendo)                            │
 │                                                                                      │
@@ -3695,6 +3881,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Full E2E Regression (Playwright/Cypress) — [Fowler: "2nd line"]            │  │
 │  │  │    · (MOVIDO desde Stage 4) regresión E2E completa                         │  │
 │  │  ├─ Smoke Suite critical journeys (Playwright/Checkly)                         │  │
+│  │  │    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones);│  │
+│  │  │    #   aquí: flujos de usuario críticos                                       │  │
 │  │  ├─ Synthetic Monitoring scripts (Checkly/Datadog Synthetics)                  │  │
 │  │  ├─ UAT / Acceptance validation (manual + automated)                           │  │
 │  │  ├─ (MOVIDO desde Stage 4) Accesibilidad manual + criterios WCAG 2.2 nuevos    │  │
@@ -3704,7 +3892,13 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
 │  │  ├─ DAST Active Scan auth-aware (OWASP ZAP/Burp/Nuclei) — [GitLab DAST]        │  │
-│  │  ├─ API Security Testing BOLA/rate-limit (42Crunch/ZAP API scan)               │  │
+│  │  ├─ API Security Testing: BOLA/BFLA dinámico + rate-limit (42Crunch, identity tests) │  │
+│  │  │    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo quitó)      │  │
+│  │  │    · Requiere 2 credenciales (fuente/destino): las mismas cuentas A/B de Stage 4   │  │
+│  │  │    # QUITADO: "ZAP API scan" como herramienta de BOLA: su doc no documenta       │  │
+│  │  │    #   pruebas de autorización entre usuarios                                     │  │
+│  │  │    # Sin verificar: identity tests en el plan gratuito de 42Crunch;               │  │
+│  │  │    #   cobertura de rate-limit                                                    │  │
 │  │  ├─ Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)                │  │
 │  │  ├─ CNAPP Runtime Posture (Prisma Cloud/Wiz/Falco)                             │  │
 │  │  └─ Misconfiguration scan deployed (ScoutSuite/Prowler)                        │  │
@@ -3712,7 +3906,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (app desplegada)                                                      │  │
 │  │  ├─ Lighthouse CI (Performance ≥ 90, LCP < 2.5s, CLS < 0.1)                    │  │
-│  │  ├─ Visual Regression (Chromatic/Percy/Playwright)                             │  │
+│  │  ├─ Visual Regression full (Chromatic/Percy/Playwright) — post-deploy, distinto │  │
+│  │  │   del snapshot Playwright de Stage 4 (PR-level)                             │  │
 │  │  ├─ Accessibility Audit axe-core + manual (WCAG 2.1 AA)                        │  │
 │  │  └─ Content/brand review gate (manual)                                         │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
@@ -3765,7 +3960,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
  │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
  │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
- │  │  └─ Rollback Gate: verificar que migration-down existe + funciona en staging   │  │
+ │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
+│  │     schema es backward-compatible; migration-down solo aplica a cambios      │  │
+│  │     destructivos no-expandibles (ver docs/ci-cd/stage-6-deploy-staging-adjusted.md) │  │
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  SECURITY                                                                      │  │
@@ -3788,7 +3985,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  │  ├─ Auto-rollback on metric degradation (latency/error rate) [FF]              │  │
  │  │  ├─ Roll-forward / hotfix-forward strategy [F1]                                │  │
  │  │  ├─ Infrastructure-as-Code apply (Terraform plan → apply)                      │  │
- │  │  └─ CDN cache invalidation + edge warm-up                                      │  │
+ │  │  ├─ DB Migrations contract phase (expand/contract: drop columnas viejas)       │  │
+│  │  │    (solo tras verificar que no quedan clientes viejos)                       │  │
+│  │  └─ CDN cache invalidation + edge warm-up                                      │  │
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  TESTING                                                                       │  │
@@ -3834,9 +4033,18 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
+  │  │  ├─ (NUEVO, desde Stage 5) Re-scan programado de los digests desplegados (Trivy,     │  │
+  │  │  │    cron en pipeline separado) — detecta CVEs publicados DESPUÉS del release            │  │
+  │  │  │    · consume minutos de Actions: una pasada diaria por digest vigente                │  │
+  │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                       │  │
  │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
  │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
- │  │  ├─ Container registry cleanup (untagged, old digests)                         │  │
+ │  │  ├─ Container registry cleanup (old digests, solo NO referenciados)               │  │
+│  │  │    · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
+│  │  │      el bundle de attestation de imagenes conservadas                          │  │
+│  │  │    · Borrar solo digests completos fuera de retencion, junto con su            │  │
+│  │  │      attestation (GitHub sugiere automatizar ese borrado)                       │  │
+│  │  │    # Probar en un paquete de prueba antes de activar                             │  │
  │  │  ├─ Artifact retention policy (rotate/archive/expire)                          │  │
  │  │  ├─ Build artifact purge (old caches, temp files)                              │  │
  │  │  ├─ Vault secrets rotation audit                                               │  │
@@ -3867,6 +4075,41 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  Ver §36.3 item 5 para análisis completo y fuentes (StrykerJS, CircleCI, Pitest).    │
  └──────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+**Implementación vigente de STAGE 5 (change `ci-stage5-publish-gate`)** — workflow ACTIVO
+`.github/workflows/stage5-packaging.yml` (el `transfer-gate` de `deploy.yml` queda como verificación pre-deploy de
+Stage 6, no como el gate de publicación):
+
+- `transfer-gate` (`Stage 5 Transfer Gate`): espera el run de Build del mismo commit y verifica platform-to-platform +
+  binding config digest ↔ manifiesto de plataforma + `gh attestation verify` del index (ver `docs/CONTEXT-CICD.md`
+  §29.9/§29.14). Descarga solo el artifact `transfer-manifest` (KB), no el tar.
+- `publish` (`Stage 5 Publish`, `packages:write` sin `id-token`): promoción **por digest** del candidato de Stage 3
+  (`candidate-sha-<short>`) al tag inmutable `sha-<short>` con `docker buildx imagetools create`; verifica antes que el
+  candidato apunte al `indexDigest` escaneado (`scripts/ci/candidate-promotion.mjs`). Fallback solo si el candidato no
+  existe: `docker load` del `transfer-package` + push. Verificación post-push por tag
+  (`scripts/ci/published-digest-verify.mjs`).
+- `digest-gate` (`Stage 5 Digest Gate`): repite la verificación y exige el mismo digest que produjo `publish`.
+- `publish-attest` (`Stage 5 Publish Attest`): provenance SLSA L2 (`actions/attest-build-provenance@v4`) + SBOM
+  CycloneDX (`actions/attest-sbom@v4`), ambos `push-to-registry: true`.
+- `self-check` (`Stage 5 Attestation Self Check`): `gh attestation verify` con `--signer-workflow`,
+  `--predicate-type` y `--deny-self-hosted-runners`.
+- `version` (`Stage 5 Version`): semantic-release 25 como ÚLTIMO paso, `needs: [transfer-gate, publish,
+stage5-security-complete]`; tag de git `vX.Y.Z` (creado por el core, sin commits en `main`) + GitHub Release, y alias
+  `X.Y.Z`/`X.Y` en GHCR por promoción de digest (`docker buildx imagetools create`, verificado). Config en
+  `release.config.mjs`.
+- Agregadores: `stage5-packaging-complete` (needs: `publish`, `version`), `stage5-security-complete` y
+  `artifact-complete` (único check candidato a required en el ruleset de `main`; sin skips autorizados).
+- Inmutabilidad de tags (GOVERNANCE): ruleset `target: tag` para `refs/tags/v*.*.*` con bypass solo para la App
+  release (`scripts/ci/tag-ruleset.mjs`, pendiente de aplicar por API) + detección diaria de drift
+  (`.github/workflows/tag-immutability-drift.yml`): compara cada `vX.Y.Z` con el `sha-<short>` de su commit y los alias
+  `X.Y` con el último patch estable, emitiendo `::warning::` (no bloquea). El job `ruleset-config-drift` del mismo
+  workflow vigila la **configuración** del ruleset contra `buildTagRuleset()` (enforcement, `ref_name`, rules y
+  `bypass_actors`) y abre/cierra un issue `ruleset-drift`: compensa que en plan Free no haya audit log que detecte a un
+  admin desactivando el ruleset. Está gated por `vars.RULESET_GUARD_ENABLED` hasta que el ruleset se aplique. Ver
+  `docs/CONTEXT-CICD.md` §29.13.
+
+> El binding en el ruleset todavía NO está aplicado: un required check debe poder pasar en el head del PR y hoy Stage 5
+> solo corre en push a `main`. Ver `docs/CONTEXT-CICD.md` §29.11.
 
 > **Límites y pruebas pendientes de la caja QUALITY (build-time):**
 >
@@ -4479,12 +4722,12 @@ Según Octopus Deploy, Atlassian y DeployHQ, la distinción fundamental es:
 
 **¿Por qué Stage 5 es la frontera y no Stage 3 (Build)?**
 
-| Argumento           | Explicación                                                                                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build ≠ publish     | Compilar (`tsc`, `vite build`) genera artefactos en `dist/` pero NO los publica ni los firma. El artefacto vive dentro del runner.                                                 |
-| Publish = CD start  | Push al registry (npm/GHCR/ECR) + Cosign + SBOM = el artefacto existe fuera del runner. A partir de aquí, el pipeline **maneja** el artefacto publicado, no solo lo **construye**. |
-| SLSA association    | La provenance se genera al publicar, no al compilar. La firma (Cosign) requiere el digest del artefacto publicado.                                                                 |
-| Industry convention | Atlassian, Octopus Deploy y DeployHQ colocan el boundary en el punto de publish/push, no en build.                                                                                 |
+| Argumento           | Explicación                                                                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build ≠ publish     | Compilar (`tsc`, `vite build`) genera artefactos en `dist/` pero NO los publica ni los firma. El artefacto vive dentro del runner.                                                                   |
+| Publish = CD start  | Push al registry (GHCR) + attestation (reemplaza a Cosign) + SBOM = el artefacto existe fuera del runner. A partir de aquí, el pipeline **maneja** el artefacto publicado, no solo lo **construye**. |
+| SLSA association    | La provenance se genera al publicar, no al compilar. La attestation (reemplaza a Cosign) requiere el digest del artefacto publicado.                                                                 |
+| Industry convention | Atlassian, Octopus Deploy y DeployHQ colocan el boundary en el punto de publish/push, no en build.                                                                                                   |
 
 **¿Por qué Stage 9 es manual (Delivery, no Deployment)?**
 
@@ -5174,8 +5417,24 @@ pipelines compromised. Se define vía repository ruleset.
 
 #### Immutable Releases
 
-Las releases de GitHub ahora soportan **immutability**: una vez publicada, no se puede modificar el artifact.
-Complementa SLSA provenance y cosign signatures.
+GitHub Immutable Releases (GA 2025-10-28, disponible en plan Free) aplica **tag lock + attestation Sigstore +
+resurrection-attack protection** sobre una release publicada, no solo la inmutabilidad del artifact:
+
+- **Tag lock**: el tag de la release no se puede mover ni borrar mientras la release exista, **incluidos admins**.
+- **Attestation automática**: GitHub genera una attestation Sigstore del release; complementa (no sustituye) la
+  attestation de `actions/attest` y las firmas cosign del pipeline.
+- **Resurrection protection**: el nombre del tag no se reutiliza aunque la release o el repo se borren y recreren.
+
+Es una capa **adicional** al ruleset de tags (`ci-stage5-tag-immutability`), no parte de él: el ruleset restringe
+quién puede tocar `refs/tags/v*.*.*`; Immutable Releases bloquea el tag mientras la release exista. Se habilita vía
+`PUT /repos/{owner}/{repo}/immutable-releases` (409 si la organización ya lo fuerza) y se verifica con
+`GET` (200 = on, 404 = off). El cron `tag-immutability-drift.yml` lo comprueba con
+`scripts/ci/immutable-releases.mjs --check --fail-on-disabled`; el GET requiere un token con Administration: read
+(el `GITHUB_TOKEN` de Actions no puede tener ese scope), por lo que se usa el secret `IMMUTABLE_RELEASES_TOKEN`.
+
+**Límites**: las releases existentes siguen siendo mutables hasta republicarse; queda una ventana TOCTOU entre el
+push del tag y la creación de la release (solo la cubre el ruleset); borrar la release desbloquea el tag, pero la
+regla `deletion` del ruleset sigue protegiendo `v*.*.*`.
 
 #### `dependencies:` Section con SHA-lock
 
@@ -5229,7 +5488,7 @@ build), y Reproducibility (track futuro).
 > 2025). **NO adoptar para obra nueva** — migrar a `actions/attest` / `actions/attest-build-provenance` v4. Verificar con
 > `gh attestation verify` (no `slsa-verifier`). También: SLSA **L4 no existe en v1.2** (hermetic/reproducible son buenas
 > prácticas, no gates de nivel). Para un L3 defendible, el attest debe correr en un job aislado (`needs: build`) que
-> consuma el digest del build (evita TOCTOU), y Stage 5 debe verificar con `gh attestation verify` + `cosign verify`.
+> consuma el digest del build (evita TOCTOU), y Stage 5/SECURITY debe verificar con `gh attestation verify` (no hay firma Cosign que verificar).
 
 #### Implementación — GitHub Artifact Attestations (recomendado 2025+)
 

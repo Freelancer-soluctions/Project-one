@@ -1,2 +1,5 @@
 schema: spec-driven
-created: 2026-08-09
+created: 2026-12-11
+# No skip_specs: this change introduces new capabilities (sentry-error-tracking,
+# sentry-deploy-markers) with verifiable requirements. Delta specs at
+# specs/sentry-error-tracking/spec.md and specs/sentry-deploy-markers/spec.md.

@@ -218,41 +218,34 @@ Dev Containers / Nix / Mise / Homebrew: Se define un único archivo de configura
 • Versionado estricto (Pinning): Nunca se usa :latest ni ramas main en CI o hooks; se fijan versiones exactas (ej. v1.7.12) y se actualizan automáticamente mediante Renovate o Dependabot.
 • Configuración centralizada: Se mantienen archivos .hadolint.yaml y configuraciones de actionlint estandarizadas para toda la organización (por ejemplo, prohibiendo imágenes base no autorizadas o exigiendo permisos mínimos en GITHUB_TOKEN).
 
-
-
-ci-build-docker-cache-and-vuln-fix 
 ci-build-runtime-verification
+ci-build-docker-cache-and-vuln-fix
 ci-aggregator-skip-authorization
-
-
-postbuild
-ci-stage2-narrow-integration
-ci-image-boot-smoke
 ci-schemathasis-blackbox
 ci-e2e-ephemeral-critical
-ci-e2e-activation
-ci-visual-regression
-ci-a11y-gate
-db-contract-testing-update
-ci-security-functional
-ci-contract-pact
-ci-flaky-policy-update
-ci-test-evidence
-client-component-testing-update
-
-
-ci-security-functional
-ci-schemathasis-blackbox
-ci-stage4-image-security
-ci-zap-baseline
-
-
 ci-stage4-sonar-quality-gate
-db-contract-testing-update
 
-ci-stage4-wiring-conventions
-postbuild-security-aggregator
-ci-contract-pact-broker
+ ci-stage5-publish-gate
+ ci-stage5-versioning
+ ci-stage5-tag-immutability
+ ci-stage5-candidate-registry
+
+ci-stage5-immutable-releases
+ci-ruleset-config-drift-guard
+
+cd-stage6-pipeline-activation
+cd-stage6-deploy-by-digest
+cd-stage6-db-migrations-staging
+cd-stage6-feature-flags-init
+cd-stage6-iac-terraform
+cd-stage6-manifest-render
+cd-stage6-secrets-config
+cd-observability-sentry (ya existía)
+
+
+cd-stage6-deployment-smoke
+cd-stage6-migration-volume-verification
+cd-stage6-masked-data-copy
 
 
 

@@ -13,7 +13,7 @@ sobre un entorno efímero, contra el artefacto del Stage 3 (transfer-package, si
 #### Scenario: Subset crítico
 
 - **WHEN** el Stage 4 se ejecuta en un PR
-- **THEN** se levanta un entorno efímero (docker-compose + docker load del transfer-package)
+- **THEN** se levanta un entorno efímero (servicios postgres/floci + docker load del transfer-package)
 - **AND** se ejecutan solo los recorridos críticos de Playwright (tag `@critical`)
 - **AND** la regresión completa sigue en Stage 7 (no se duplica)
 
@@ -30,9 +30,14 @@ sobre un entorno efímero, contra el artefacto del Stage 3 (transfer-package, si
 | Listado de ventas                      | `tests/sales-view.spec.js`  |
 | Pedidos de cliente + editor de detalle | `tests/orders-view.spec.js` |
 
-### Requirement: Consumo del transfer-package
+### Requirement: Consumo del transfer-package y client-dist
 
-El subset SHALL correr contra el artefacto del Stage 3 (transfer-package, tar → docker load), sin rebuild.
+El subset SHALL correr contra el artefacto del Stage 3 (transfer-package, tar → docker load), sin rebuild, y consumir `client-dist` para el frontend.
+
+#### Scenario: client-dist
+
+- **WHEN** el subset se ejecuta
+- **THEN** consume `client-dist` (build del frontend) además del transfer-package
 
 #### Scenario: Transfer-package
 
@@ -58,6 +63,15 @@ El subset crítico SHALL NO duplicar los recorridos de la regresión completa de
 - **WHEN** se define el subset crítico
 - **THEN** solo incluye happy paths críticos; la regresión completa permanece en Stage 7
 
+### Requirement: Modo de activación blocking desde día 1
+
+El gate SHALL ser blocking desde el día 1 (sin advisory ciego ni ratchet sin criterio de graduación).
+
+#### Scenario: Blocking desde día 1
+
+- **WHEN** el gate se activa
+- **THEN** falla el job ante cualquier fallo (blocking)
+
 ### Requirement: Convención de evidencia
 
 El job SHALL adoptar la convención `evidence-<job>-<run_id>` (naming, retención ≤400 días en GH + export externo 7 años,
@@ -66,5 +80,5 @@ traces, `if: always()`), definida en `ci-test-evidence`.
 #### Scenario: Evidencia
 
 - **WHEN** el job finaliza (éxito o fallo)
-- **THEN** se sube un artifact con naming `evidence-e2e-ephemeral-<run_id>`
+- **THEN** se sube un artifact con naming `evidence-e2e-critical-<run_id>` (job id `e2e-critical`)
 - **AND** se aplica la retención definida en ci-test-evidence

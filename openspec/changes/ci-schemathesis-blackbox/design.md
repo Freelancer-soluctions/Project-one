@@ -8,8 +8,8 @@ Capa negra dinámica sobre la imagen del Stage 3 con Schemathasis, complementari
 ### D1 — Consumo del transfer-package (tar → docker load), no digest publicado
 
 - Correr Schemathasis contra el contenedor cargado desde el `transfer-package` (tar → `docker load`), mismo patrón que
-  `image-boot-smoke` (ci.yml:3784–3900), con polling al run de Build y presupuesto testado
-  (`workflow-polling-budget.test.mjs`). No "digest publicado" (eso es Stage 5). No rebuild.
+  `image-boot-smoke` (ci.yml, Stage 4), sin polling (Opción B: descarga `transfer-package` del mismo run).
+  No "digest publicado" (eso es Stage 5). No rebuild.
 
 ### D2 — Fail-closed (exit 1 y 2)
 
@@ -27,6 +27,12 @@ Capa negra dinámica sobre la imagen del Stage 3 con Schemathasis, complementari
 
 - `--report junit` + `upload-artifact if: always()`.
 
-## Migración / Rollback
+## Threat model (N/A — documentación CI)
+
+- Tokens y credenciales efímeras de test se manejan con `::add-mask` + `$GITHUB_ENV` (ci.yml:4698-4701); no se exponen en logs.
+- PRs de fork: `pull-requests: write` no expone secrets; el job falla antes del login si faltan credenciales.
+- Riesgo de comentario de PR desde forks: mitigado por el login fallido (exit ≠ 0 antes del comentario).
+
+## Migración / Rollback:
 
 - Sin cambios de app. Rollback = revertir el commit.

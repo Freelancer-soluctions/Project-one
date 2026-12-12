@@ -1,0 +1,116 @@
+provider "aws" {
+  region = var.aws_region
+
+  default_tags {
+    tags = {
+      Project     = var.project_name
+      Environment = var.environment
+      ManagedBy   = "terraform"
+      Stack       = "staging"
+    }
+  }
+}
+
+locals {
+  # Sin dominio todavía no hay ACM ni listener 443: el ALB sirve HTTP y el
+  # listener HTTPS se crea solo cuando `domain_name` deja de ser null.
+  create_certificate = var.domain_name != null
+}
+
+module "vpc" {
+  source = "../../modules/vpc"
+
+  project_name = var.project_name
+  cidr_block   = var.vpc_cidr
+  az_count     = var.az_count
+}
+
+module "security_groups" {
+  source = "../../modules/security-groups"
+
+  project_name = var.project_name
+  vpc_id       = module.vpc.vpc_id
+  app_port     = var.app_port
+}
+
+module "ecr" {
+  source = "../../modules/ecr"
+
+  project_name = var.project_name
+}
+
+module "waf" {
+  source = "../../modules/waf"
+
+  project_name = var.project_name
+  environment  = var.environment
+}
+
+module "acm" {
+  source = "../../modules/acm"
+  count  = local.create_certificate ? 1 : 0
+
+  domain_name               = var.domain_name
+  subject_alternative_names = var.subject_alternative_names
+  route53_zone_id           = var.route53_zone_id
+}
+
+module "alb" {
+  source = "../../modules/alb"
+
+  project_name               = var.project_name
+  environment                = var.environment
+  vpc_id                     = module.vpc.vpc_id
+  public_subnet_ids          = module.vpc.public_subnet_ids
+  security_group_id          = module.security_groups.alb_security_group_id
+  app_port                   = var.app_port
+  certificate_arn            = local.create_certificate ? module.acm[0].certificate_arn : null
+  waf_acl_arn                = module.waf.web_acl_arn
+  access_logs_bucket         = var.access_logs_bucket
+  enable_deletion_protection = var.enable_deletion_protection
+}
+
+module "rds" {
+  source = "../../modules/rds"
+
+  project_name            = var.project_name
+  environment             = var.environment
+  private_data_subnet_ids = module.vpc.private_data_subnet_ids
+  security_group_id       = module.security_groups.rds_security_group_id
+  instance_class          = var.db_instance_class
+  multi_az                = var.db_multi_az
+  backup_retention_period = var.db_backup_retention_days
+  deletion_protection     = var.enable_deletion_protection
+}
+
+module "ecs" {
+  source = "../../modules/ecs"
+
+  project_name          = var.project_name
+  environment           = var.environment
+  aws_region            = var.aws_region
+  image                 = "${module.ecr.repository_url}:bootstrap"
+  desired_count         = var.ecs_desired_count
+  private_subnet_ids    = module.vpc.private_app_subnet_ids
+  security_group_ids    = [module.security_groups.ecs_tasks_security_group_id]
+  target_group_arn      = module.alb.target_group_arn
+  app_port              = var.app_port
+  container_environment = var.container_environment
+}
+
+module "iam_oidc" {
+  source = "../../modules/iam-oidc"
+
+  project_name                = var.project_name
+  environment_name            = var.environment
+  github_owner                = var.github_owner
+  github_repo                 = var.github_repo
+  allowed_refs                = ["refs/heads/main"]
+  ecr_repository_arn          = module.ecr.repository_arn
+  ecs_cluster_arn             = module.ecs.cluster_arn
+  ecs_service_arn             = module.ecs.service_arn
+  task_role_arns              = [module.ecs.task_role_arn, module.ecs.execution_role_arn]
+  state_bucket                = var.state_bucket
+  lock_table                  = var.lock_table
+  terraform_apply_policy_arns = var.terraform_apply_policy_arns
+}

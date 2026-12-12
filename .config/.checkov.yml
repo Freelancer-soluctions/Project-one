@@ -24,6 +24,45 @@ framework:
   - terraform
   - kubernetes
 # skip-check: exenciones explícitas con justificación (revisar trimestralmente).
-# Vacío en FASE 1: sin deuda conocida en el repo (no hay .tf/ ni k8s/ hoy;
-# el framework dockerfile cubre los Dockerfiles existentes).
-skip-check: []
+# FASE 1 no tenía .tf; desde `cd-stage6-iac-terraform` el stack de staging vive
+# en `infrastructure/` y estas exenciones están acotadas a decisiones de ese
+# stack (todas AWS/Terraform; no afectan al framework dockerfile).
+#
+# Cada ID documenta POR QUÉ se acepta el riesgo y dónde se cierra:
+skip-check:
+  # ECR con tags mutables: el pipeline re-ejecuta el push del mismo SHA; la
+  # inmutabilidad efectiva la impone el deploy por digest, no el tag.
+  - CKV_AWS_51
+  # Listener HTTP sin TLS y sin redirect: solo existe sin certificado (staging
+  # pre-DNS). Con `domain_name` definido, el 443 usa TLS1.2+ y el 80 redirige.
+  - CKV_AWS_103
+  - CKV2_AWS_20
+  # 80/443 abiertos en el ALB es el diseño (ACM HTTP-01 + tráfico público);
+  # 443 se sirve con ELBSecurityPolicy-TLS13-1-2-2021-06.
+  - CKV_AWS_260
+  # Falsos positivos de análisis cross-módulo: los SGs se adjuntan al ALB, a las
+  # tasks ECS y a RDS en otros módulos, y los EIPs al NAT Gateway.
+  - CKV2_AWS_5
+  - CKV2_AWS_19
+  # ECR/DynamoDB con cifrado AES256/SSE gestionado por AWS: suficiente para
+  # staging; CMK por entorno es coste sin requisito (revisión en Stage 10).
+  - CKV_AWS_136
+  - CKV_AWS_119
+  # Bucket de state: SSE-S3 + bucket policy TLS. Replicación cross-region,
+  # access logging centralizado y event notifications no los consume nadie hoy
+  # (DR/auditoría central es Stage 10).
+  - CKV_AWS_145
+  - CKV_AWS_144
+  - CKV_AWS_18
+  - CKV2_AWS_62
+  # RDS staging: Single-AZ por coste (prod = Stage 10, Multi-AZ true).
+  - CKV_AWS_157
+  # CloudWatch/Performance Insights cifrados con clave gestionada por AWS;
+  # `kms_key_id` por entorno no está provisionado en Stage 6.
+  - CKV_AWS_158
+  - CKV_AWS_354
+  # Retención de logs de la app 30 días (política de coste); WAF retiene 365.
+  - CKV_AWS_338
+  # Read-only root filesystem: el server escribe temporales en runtime; la
+  # restricción llega con la revisión de hardening de contenedor (Stage 10).
+  - CKV_AWS_336

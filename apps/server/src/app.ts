@@ -5,6 +5,7 @@ import corsOptions from './config/cors.js';
 import routes from './routes/v1/index.js';
 import cookieParser from 'cookie-parser';
 import { errorHandler } from './middleware/index.js';
+import { sentry } from './config/sentry.js';
 import { csrfConditional } from './middleware/verifyCsrf.js';
 import { register } from './socket/monitor/metrics.js';
 import { secretsClient } from './config/aws/secret-manager.client.js';
@@ -147,6 +148,12 @@ app.use((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.status(404).json({ error: 'Not Found', path: req.originalUrl });
 });
+
+// Error tracking (change `cd-observability-sentry`): captura ANTES del handler
+// existente. El middleware solo reporta cuando Sentry está inicializado (sin
+// DSN es un pass-through) y delega con `next(error)`, así el handler de siempre
+// sigue respondiendo igual.
+app.use(sentry.errorMiddleware);
 
 // Error handler
 app.use(errorHandler);

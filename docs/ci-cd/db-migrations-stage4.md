@@ -41,6 +41,13 @@ El **upgrade desde una versión anterior con datos** (migración enmascarada/exp
 de producción) NO se ejecuta en Stage 4: va a **Stage 6** (staging), donde existen datos y volumen reales.
 Stage 4 solo prueba la ruta "BD vacía → esquema actual → suite".
 
+En Stage 6 el `prisma migrate deploy` corre en un task one-off **antes** de `update-service`, así que la
+migración debe ser **expand-only** (aditiva: crear tablas/columnas/índices; nunca `DROP`/`RENAME`/`TRUNCATE`).
+El job `db-contract` bloquea el PR si detecta una operación destructiva
+(`scripts/ci/migration-expand-guard.mjs`); el override es la label `expand-approved` aplicada por un
+mantenedor. Política completa, orden del deploy e IAM: `docs/ci-cd/stage-6-db-migrations.md`.
+La fase contract y producción son Stage 10 (`cd-stage10-contract-migrations`).
+
 ## 4. Cobertura de integración (solo recolección)
 
 El mismo job recolecta cobertura de la suite de integración para Sonar:

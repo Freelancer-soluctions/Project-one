@@ -24,7 +24,7 @@ Los aggregators fallan cuando un job se salta y el skip no está autorizado. Est
 
 ### Decisión
 
-1. **Security aggregator**: Agregar `"lockfile-audit": false` al objeto `changes` en el jq inline, para que el skip esté autorizado cuando el job se salta por diseño.
+1. **Security aggregator**: El skip de `lockfile-audit` se autoriza dinámicamente vía `$lockfile` en el jq inline (no `"lockfile-audit": false`), porque el job corre condicionalmente en PRs de dependencias.
 2. **Quality aggregator**: Agregar `DISABLED_JOBS` set en `quality-aggregator-verdict.mjs` con `api-breaking-changes`, para autorizar su skip cuando el base spec es inválido.
 3. **Stage aggregator**: Agregar `'workflow_dispatch'` a `EVENT_SCOPED_SKIPS['build-security'].attest` para autorizar el skip en runs manuales.
 
@@ -84,3 +84,14 @@ Agregar un test en `scripts/ci/` que verifique que todo job que ejecuta `node sc
 
 - Previene regresiones del checkout faltante
 - Se ejecuta en `npm run test:scripts`
+
+## Threat model (N/A — CI/infra)
+
+- Sin auth ni datos sensibles; solo tooling de CI.
+- Fail-closed: `inScope()` retorna `true` para output ausente (no se autoriza skip por defecto).
+- Event-scoped skips requieren `event !== ''` (no se autorizan en vacío).
+
+## Migración / Rollback
+
+- Revertir el commit restaura el workflow anterior.
+- Rollback parcial: eliminar el checkout de los aggregators o revertir el re-scope de lockfile-audit.

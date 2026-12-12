@@ -992,3 +992,121 @@ describe('stage-aggregator-verdict (build-security)', () => {
     expect(stderr).toContain('trivy: skipped');
   });
 });
+
+describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
+  it('stage5-packaging: passes only when publish succeeds', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage5-packaging',
+        needs: { publish: success },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage5-packaging',
+        needs: { publish: skipped },
+        event: 'push',
+      })
+    ).toEqual(['publish: skipped']);
+  });
+
+  it('stage5-security: rejects any skip (none is authorized in Stage 5)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage5-security',
+        needs: {
+          'digest-gate': success,
+          'publish-attest': success,
+          'self-check': success,
+        },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage5-security',
+        needs: {
+          'digest-gate': success,
+          'publish-attest': skipped,
+          'self-check': skipped,
+        },
+        event: 'push',
+      })
+    ).toEqual(['publish-attest: skipped', 'self-check: skipped']);
+  });
+
+  it('stage6-testing: rejects any skip (none is authorized in Stage 6)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage6-testing',
+        needs: {
+          'deployment-smoke': success,
+        },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage6-testing',
+        needs: {
+          'deployment-smoke': skipped,
+        },
+        event: 'push',
+      })
+    ).toEqual(['deployment-smoke: skipped']);
+  });
+
+  it('artifact: is red if either sub-aggregator is not success', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'artifact',
+        needs: {
+          'stage5-packaging-complete': success,
+          'stage5-security-complete': success,
+        },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'artifact',
+        needs: {
+          'stage5-packaging-complete': success,
+          'stage5-security-complete': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['stage5-security-complete: failure']);
+  });
+
+  it('does not inherit build-security authorizations (fail-closed)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'artifact',
+        needs: { transfer: skipped },
+        event: 'pull_request',
+      })
+    ).toEqual(['transfer: skipped']);
+  });
+
+  it.each([
+    ['stage5-packaging', 'STAGE 5 PACKAGING'],
+    ['stage5-security', 'STAGE 5 SECURITY'],
+    ['artifact', 'ARTIFACT & SIGN'],
+    ['stage6-testing', 'STAGE 6 TESTING'],
+  ])('CLI: %s exits 0 with a green needs', (mode, label) => {
+    const { status, stdout } = runCliResult({
+      mode,
+      needs: { publish: success },
+      event: 'push',
+    });
+
+    expect(status).toBe(0);
+    expect(stdout).toContain(`${label} succeeded`);
+  });
+});

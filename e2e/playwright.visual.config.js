@@ -13,8 +13,9 @@ import { defineConfig } from '@playwright/test';
  * anti-aliasing residual. La tasa de falsos positivos objetivo es <2% medida
  * en ≥5 corridas; 1 retry en CI evita un rojo por un diff esporádico.
  *
- * La baseline vive en `tests/visual/visual.spec.js-snapshots/` (sin sufijo de
- * plataforma: solo existe la variante Linux del contenedor pineado).
+ * La baseline vive en `tests/visual/visual.spec.js-snapshots/` con sufijo `-linux`
+ * (Playwright añade `{-snapshotSuffix}` automáticamente; solo existe la variante
+ * Linux del contenedor pineado `mcr.microsoft.com/playwright:v1.65.1-noble`).
  */
 export default defineConfig({
   testDir: './tests/visual',

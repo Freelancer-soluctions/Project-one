@@ -1,0 +1,14 @@
+# Artefactos locales de Terraform (el state real vive en S3).
+.terraform/
+# El lock se regenera en cada host/CI (hashes por plataforma); pinear solo en un
+# SO provocaría diffs inútiles. La versión del provider está acotada en backend.tf.
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+
+# Valores por entorno (los ejemplos sí se versionan).
+terraform.tfvars
+terraform.tfvars.json

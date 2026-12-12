@@ -31,7 +31,7 @@ subset efímero de recorridos críticos que dé feedback temprano en el PR sin l
 - **Agregador**: el job SHALL entrar en `needs` de `postbuild-tests-complete` y autorizar su path-scope en
   `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`), con tests `npm run test:scripts`.
 - **Consumo del artefacto**: SHALL consumir `transfer-package` (tar → `docker load`), mismo patrón que `image-boot-smoke`,
-  con polling al run de Build y presupuesto testado. No "digest publicado" (eso es Stage 5).
+  sin polling (Opción B, mismo run). No "digest publicado" (eso es Stage 5).
 - **Evidencia**: SHALL adoptar la convención `evidence-<job>-<run_id>` de `ci-test-evidence`.
 - **Flaky**: los security gates NO se cuarentenan (§23.3, protected paths).
 

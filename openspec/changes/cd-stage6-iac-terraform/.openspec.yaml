@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-11
+skip_specs: true
+# Rationale: operational/infrastructure change. IaC provisioning is an infrastructure
+# change, not a behavioral spec change. The affected spec cd-staging-deploy is
+# modified by C1/C2/C3; this change adds infrastructure provisioning. Contract
+# lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md and aws-deploy-architecture.md.

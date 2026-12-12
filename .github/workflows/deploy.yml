@@ -56,6 +56,17 @@ jobs:
     # este job verificó (sin reconstruir ni re-pull).
     outputs:
       build-run-id: ${{ steps.build.outputs.id }}
+      # Identidad de la imagen que `ecr-push` debe reproducir exactamente en
+      # ECR (`docker load` + push del tar del paquete, sin rebuild).
+      image: ${{ steps.pkg.outputs.image }}
+      # `platformDigest` de `digest-manifest.json` (manifiesto linux/amd64).
+      # NUNCA el `indexDigest`: el índice incluye attestations y no existe en
+      # ECR. El deploy referencia este digest, no un tag.
+      platform-digest: ${{ steps.pkg.outputs.platform-digest }}
+      # `indexDigest` de GHCR: sujeto de la atestación. `deploy-staging` lo usa
+      # para re-verificar provenance ANTES del apply (change
+      # `cd-stage6-manifest-render`, gate-before-apply).
+      index-digest: ${{ steps.pkg.outputs.index-digest }}
     permissions:
       contents: read
       # Descargar el artifact del run de Build del mismo commit.
@@ -126,6 +137,7 @@ jobs:
           MANIFEST="$RUNNER_TEMP/transfer/digest-manifest.json"
           echo "image=$(jq -r '.image' "$MANIFEST")" >> "$GITHUB_OUTPUT"
           echo "index-digest=$(jq -r '.indexDigest' "$MANIFEST")" >> "$GITHUB_OUTPUT"
+          echo "platform-digest=$(jq -r '.platformDigest' "$MANIFEST")" >> "$GITHUB_OUTPUT"
 
       # El tar es lo que realmente se despliega (`docker-build`/`ecr-push`
       # hacen `docker load`): su config digest se ata al de la imagen atestada.
@@ -191,7 +203,7 @@ jobs:
     timeout-minutes: 20
     concurrency:
       group: deploy-staging
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       # Descargar el artifact `transfer-package` del run de Build.
@@ -277,8 +289,9 @@ jobs:
             echo "::error::docker load no devolvió ninguna imagen"
             exit 1
           fi
+          # Solo el tag SHA (local, para el stack emulado). Sin `:latest`:
+          # un tag móvil no identifica una versión y el deploy usa el digest.
           docker tag "$SRC" "project-one-server:${GITHUB_SHA}"
-          docker tag "$SRC" project-one-server:latest
           docker image inspect "project-one-server:${GITHUB_SHA}" --format '{{.Id}}'
 
       # 5. Run Prisma migrations against ephemeral Postgres
@@ -368,9 +381,14 @@ jobs:
     needs: [docker-build, transfer-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Digest que ECR reporta para la imagen pusheada, ya asertado contra el
+    # `platformDigest` del gate. Es lo único que consumen los deploys: nunca
+    # un tag (mutable) ni el `indexDigest` (no existe en ECR).
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     concurrency:
       group: deploy-staging
-      cancel-in-progress: false
+      queue: max
     permissions:
       id-token: write
       contents: read
@@ -412,13 +430,21 @@ jobs:
           mkdir -p "$RUNNER_TEMP/transfer"
           gh run download "$RUN_ID" --name transfer-package --dir "$RUNNER_TEMP/transfer"
 
+      # El tag `:${GITHUB_SHA}` se conserva SOLO como trazabilidad/rollback
+      # legible; los deploys referencian el digest (`@sha256:...`). No se
+      # publica `:latest`: un tag móvil rompe la inmutabilidad y la relación
+      # digest→commit que el gate acaba de verificar (change
+      # `cd-stage6-deploy-by-digest`).
       - name: Push image from transfer package to ECR
+        id: push
         env:
           GITHUB_SHA: ${{ github.sha }}
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
           AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+          EXPECTED_DIGEST: ${{ needs.transfer-gate.outputs.platform-digest }}
         run: |
           set -euo pipefail
+          ECR_REPO="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/project-one-server"
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
@@ -426,10 +452,20 @@ jobs:
             echo "::error::docker load no devolvió ninguna imagen"
             exit 1
           fi
-          docker tag "$SRC" "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/project-one-server:${GITHUB_SHA}"
-          docker tag "$SRC" "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/project-one-server:latest"
-          docker push "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/project-one-server:${GITHUB_SHA}"
-          docker push "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/project-one-server:latest"
+          docker tag "$SRC" "${ECR_REPO}:${GITHUB_SHA}"
+          docker push "${ECR_REPO}:${GITHUB_SHA}"
+          # El digest autoritativo es el que reporta ECR (no el stdout de
+          # `docker push`): es contra él que se resuelve el pull de ECS.
+          PUSHED_DIGEST="$(aws ecr describe-images \
+            --repository-name project-one-server \
+            --image-ids imageTag="${GITHUB_SHA}" \
+            --query 'imageDetails[0].imageDigest' \
+            --output text)"
+          echo "digest ECR: ${PUSHED_DIGEST}"
+          node scripts/ci/deploy-digest-verify.mjs \
+            --expected-digest "$EXPECTED_DIGEST" \
+            --pushed-digest "$PUSHED_DIGEST"
+          echo "digest=${PUSHED_DIGEST}" >> "$GITHUB_OUTPUT"
 
   # ============================================================
   # JOB 3: deploy-staging (Fase 2 - gated por AWS_ROLE_ARN)
@@ -437,16 +473,33 @@ jobs:
   # ============================================================
   deploy-staging:
     name: Deploy to Staging
-    needs: ecr-push
+    # `transfer-gate` aporta la identidad atestada (`image` + `index-digest`)
+    # para el gate pre-apply; `ecr-push` aporta el digest ya publicado en ECR.
+    needs: [ecr-push, transfer-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Digest desplegado, para que producción no dependa del tag SHA ni
+    # re-resuelva la imagen (change `cd-stage6-deploy-by-digest`).
+    outputs:
+      digest: ${{ needs.ecr-push.outputs.digest }}
     concurrency:
       group: deploy-staging
-      cancel-in-progress: false
+      queue: max
     permissions:
       id-token: write
-      contents: read
+      # `contents: write` SOLO por el deploy marker (commit comment). Trade-off
+      # documentado en docs/ci-cd/observability-sentry.md §5; el resto del job
+      # no escribe en el repo.
+      contents: write
+      # `gh attestation verify` consulta las attestations de la imagen en GHCR.
+      packages: read
     environment: staging
+    env:
+      # Secrets a nivel de job para poder gatear el step con `env.*` (los
+      # secrets no son válidos dentro de `if:`). Vacíos => release skip.
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
     if: ${{ vars.AWS_ROLE_ARN != '' }}
 
     steps:
@@ -454,6 +507,13 @@ jobs:
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
         with:
           egress-policy: audit
+
+      # Necesario para `scripts/ci/deploy-digest-verify.mjs` (verificación
+      # post-deploy) y para los smoke tests remotos.
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
@@ -463,13 +523,47 @@ jobs:
           role-session-name: gha-${{ github.run_id }}
           role-duration-seconds: 900
 
-      # 1. Register new task definition with SHA-tagged image (NEW revision)
-      - name: Register task definition (staging)
-        id: task-def-staging
+      # Gate pre-deploy (Pact): verificar que el digest es desplegable a staging
+      - name: can-i-deploy (staging)
         env:
-          GITHUB_SHA: ${{ github.sha }}
-          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
-          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+          PACT_BROKER_BASE_URL: ${{ secrets.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+        run: |
+          npx pact-broker can-i-deploy \
+            --pacticipant project-one-server \
+            --version "${{ github.sha }}" \
+            --to-environment staging \
+            --broker-base-url "${PACT_BROKER_BASE_URL}" \
+            --broker-token "${PACT_BROKER_TOKEN}" \
+            --retry-while-unknown 12 \
+            --retry-interval 10
+
+      # Gate pre-apply (change `cd-stage6-manifest-render`, task 5.1): la
+      # provenance se re-verifica en el job que despliega, no solo en
+      # `transfer-gate`. Fail-closed: sin attestation del índice atestado no se
+      # registra ni se aplica nada. El binding index↔platform↔tar ya lo hizo el
+      # gate de traspaso; aquí se repite la firma antes de mutar ECS.
+      - name: Verify build attestation before apply (staging)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ needs.transfer-gate.outputs.image }}
+          INDEX_DIGEST: ${{ needs.transfer-gate.outputs.index-digest }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "oci://${IMAGE}@${INDEX_DIGEST}" --owner "${OWNER}"
+
+      # 1a. Render del manifest versionado (change `cd-stage6-manifest-render`).
+      #     El JSON inline anterior desaparece: el template
+      #     `deploy/ecs/task-definition.staging.template.json` es la única fuente
+      #     y `render-task-definition.mjs` es determinista, exige imagen por
+      #     digest y falla si falta una variable (fail-closed). Los secretos
+      #     viajan como ARNs (`valueFrom`), nunca como valores.
+      - name: Render task definition (staging)
+        id: render-staging
+        env:
+          IMAGE_URI: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION || 'us-east-1' }}.amazonaws.com/project-one-server@${{ needs.ecr-push.outputs.digest }}
+          REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
           EXECUTION_ROLE_ARN: ${{ secrets.STAGING_TASK_EXECUTION_ROLE_ARN }}
           TASK_ROLE_ARN: ${{ secrets.STAGING_TASK_ROLE_ARN }}
           DATABASE_URL_ARN: ${{ secrets.STAGING_DATABASE_URL_SECRET_ARN }}
@@ -477,54 +571,106 @@ jobs:
           REFRESH_SECRET_ARN: ${{ secrets.STAGING_REFRESH_SECRETKEY_SECRET_ARN }}
           AES_GCM_KEY_ARN: ${{ secrets.STAGING_AES_GCM_KEY_SECRET_ARN }}
           AWS_REGION_SECRET_ARN: ${{ secrets.STAGING_AWS_REGION_SECRET_ARN }}
+          SENTRY_DSN_ARN: ${{ secrets.STAGING_SENTRY_DSN_SECRET_ARN }}
+          GIT_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/task-definition-staging.json"
+          node scripts/ci/render-task-definition.mjs \
+            --template deploy/ecs/task-definition.staging.template.json \
+            --out "${OUT}" \
+            --var "IMAGE_URI=${IMAGE_URI}" \
+            --var "EXECUTION_ROLE_ARN=${EXECUTION_ROLE_ARN}" \
+            --var "TASK_ROLE_ARN=${TASK_ROLE_ARN}" \
+            --var "DATABASE_URL_SECRET_ARN=${DATABASE_URL_ARN}" \
+            --var "JWT_SECRET_SECRET_ARN=${JWT_SECRET_ARN}" \
+            --var "REFRESH_SECRETKEY_SECRET_ARN=${REFRESH_SECRET_ARN}" \
+            --var "AES_GCM_KEY_SECRET_ARN=${AES_GCM_KEY_ARN}" \
+            --var "AWS_REGION_SECRET_ARN=${AWS_REGION_SECRET_ARN}" \
+            --var "SENTRY_DSN_SECRET_ARN=${SENTRY_DSN_ARN}" \
+            --var "GIT_SHA=${GIT_SHA}" \
+            --var "AWS_REGION=${REGION}"
+          echo "rendered=${OUT}" >> "$GITHUB_OUTPUT"
+
+      # Evidencia del manifest exacto que se registró (auditable y comparable
+      # entre corridas: mismatch de render = mismatch de artifact).
+      - name: Upload rendered task definition (evidence)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: task-definition-staging-${{ github.sha }}
+          path: ${{ steps.render-staging.outputs.rendered }}
+          retention-days: 14
+          if-no-files-found: error
+
+      # 1b. Register new task definition from the rendered artifact (NEW
+      #     revision). `--cli-input-json file://` evita re-escapar JSON a mano.
+      - name: Register task definition (staging)
+        id: task-def-staging
+        env:
+          RENDERED: ${{ steps.render-staging.outputs.rendered }}
+        run: |
+          set -euo pipefail
           TASK_DEF=$(aws ecs register-task-definition \
-            --family project-one-staging-api \
-            --network-mode awsvpc \
-            --requires-compatibilities FARGATE \
-            --cpu "256" \
-            --memory "512" \
-            --execution-role-arn "${EXECUTION_ROLE_ARN}" \
-            --task-role-arn "${TASK_ROLE_ARN}" \
-            --container-definitions '[
-              {
-                "name": "api",
-                "image": "'"${AWS_ACCOUNT_ID}"'.dkr.ecr.'"${AWS_REGION}"'.amazonaws.com/project-one-server:'"${GITHUB_SHA}"'",
-                "portMappings": [{"containerPort": 3000, "protocol": "tcp"}],
-                "environment": [
-                  {"name": "NODE_ENV", "value": "staging"},
-                  {"name": "PORT", "value": "3000"},
-                  {"name": "ALGORITHM", "value": "aes-256-gcm"}
-                ],
-                "secrets": [
-                  {"name": "DATABASE_URL", "valueFrom": "'"${DATABASE_URL_ARN}"'"},
-                  {"name": "SECRETKEY", "valueFrom": "'"${JWT_SECRET_ARN}"'"},
-                  {"name": "REFRESHSECRETKEY", "valueFrom": "'"${REFRESH_SECRET_ARN}"'"},
-                  {"name": "AES_GCM_KEY", "valueFrom": "'"${AES_GCM_KEY_ARN}"'"},
-                  {"name": "AWS_REGION", "valueFrom": "'"${AWS_REGION_SECRET_ARN}"'"}
-                ],
-                "logConfiguration": {
-                  "logDriver": "awslogs",
-                  "options": {
-                    "awslogs-group": "/ecs/project-one-staging",
-                    "awslogs-region": "'"${AWS_REGION}"'",
-                    "awslogs-stream-prefix": "api"
-                  }
-                },
-                "healthCheck": {
-                  "command": ["CMD-SHELL", "curl -f http://localhost:3000/health || exit 1"],
-                  "interval": 30,
-                  "timeout": 5,
-                  "retries": 3,
-                  "startPeriod": 60
-                }
-              }
-            ]' \
+            --cli-input-json "file://${RENDERED}" \
             --query 'taskDefinition.taskDefinitionArn' \
             --output text)
-          echo "task_definition_arn=$TASK_DEF" >> $GITHUB_OUTPUT
+          echo "task_definition_arn=${TASK_DEF}" >> "$GITHUB_OUTPUT"
 
-      # 2. Update service with force-new-deployment + circuit breaker
+      # 2. Fase EXPAND de migraciones (change `cd-stage6-db-migrations-staging`):
+      #    `prisma migrate deploy` en un task one-off de la MISMA revisión
+      #    (imagen nueva + `DATABASE_URL` inyectado desde Secrets Manager por la
+      #    task execution role). Corre ANTES de `update-service`: si falla, el
+      #    servicio sigue con el código viejo y el esquema viejo. La red es la
+      #    del propio servicio (subnets/SG), no las IPs efímeras del runner.
+      #    El CLI `prisma` está en la imagen: es peer opcional de @prisma/client
+      #    y sobrevive a `npm prune --omit=dev` (ver Dockerfile, deps/build).
+      #    La fase contract (destructiva) y producción son Stage 10.
+      - name: Run staging DB migrations (expand-only, ECS one-off task)
+        env:
+          TASK_DEF_ARN: ${{ steps.task-def-staging.outputs.task_definition_arn }}
+          CLUSTER: project-one-staging
+          MIGRATION_LABEL: gha-migrate-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # El secreto DATABASE_URL debe viajar en la task definition (nunca en
+          # el entorno del workflow): sin él, la migración correría sin DB.
+          HAS_DB="$(aws ecs describe-task-definition --task-definition "${TASK_DEF_ARN}" --output json \
+            | jq '[.taskDefinition.containerDefinitions[0].secrets[]? | select(.name == "DATABASE_URL")] | length')"
+          if [ "${HAS_DB}" != "1" ]; then
+            echo "::error::La task definition ${TASK_DEF_ARN} no inyecta DATABASE_URL desde Secrets Manager"
+            exit 1
+          fi
+          # Red y SG del servicio (RDS solo acepta ese SG; las IPs del runner no).
+          NETWORK="$(aws ecs describe-services --cluster "${CLUSTER}" --services api \
+            --query 'services[0].networkConfiguration.awsvpcConfiguration' --output json)"
+          NETWORK_JSON="$(printf '%s' "${NETWORK}" | jq -c '{awsvpcConfiguration: {subnets: .subnets, securityGroups: .securityGroups, assignPublicIp: (.assignPublicIp // "DISABLED")}}')"
+          RUN_JSON="$(aws ecs run-task \
+            --cluster "${CLUSTER}" \
+            --task-definition "${TASK_DEF_ARN}" \
+            --launch-type FARGATE \
+            --network-configuration "${NETWORK_JSON}" \
+            --started-by "${MIGRATION_LABEL}" \
+            --overrides '{"containerOverrides":[{"name":"api","command":["npx","--no-install","prisma","migrate","deploy"]}]}')}"
+          TASK_ARN="$(printf '%s' "${RUN_JSON}" | jq -r '.tasks[0].taskArn // empty')"
+          FAILURES="$(printf '%s' "${RUN_JSON}" | jq -r '.failures | length')"
+          if [ -z "${TASK_ARN}" ] || [ "${FAILURES}" != "0" ]; then
+            echo "::error::run-task no pudo arrancar la migración (failures=${FAILURES})"
+            printf '%s\n' "${RUN_JSON}" | jq .
+            exit 1
+          fi
+          echo "migration task: ${TASK_ARN}"
+          aws ecs wait tasks-stopped --cluster "${CLUSTER}" --tasks "${TASK_ARN}"
+          TASK_DETAIL="$(aws ecs describe-tasks --cluster "${CLUSTER}" --tasks "${TASK_ARN}" --output json)"
+          EXIT_CODE="$(printf '%s' "${TASK_DETAIL}" | jq -r '.tasks[0].containers[0].exitCode // empty')"
+          STOPPED_REASON="$(printf '%s' "${TASK_DETAIL}" | jq -r '.tasks[0].stoppedReason // ""')"
+          if [ "${EXIT_CODE}" != "0" ]; then
+            echo "::error::prisma migrate deploy FALLÓ (exit=${EXIT_CODE}, reason=${STOPPED_REASON}); el servicio NO se actualiza y conserva el esquema anterior"
+            printf '%s' "${TASK_DETAIL}" | jq '.tasks[0].containers[0] | {exitCode, reason, lastStatus}'
+            exit 1
+          fi
+          echo "✅ prisma migrate deploy completó (exit=0)"
+
+      # 3. Update service with force-new-deployment + circuit breaker
       - name: Update ECS service (staging)
         env:
           TASK_DEF_ARN: ${{ steps.task-def-staging.outputs.task_definition_arn }}
@@ -536,14 +682,49 @@ jobs:
             --force-new-deployment \
             --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true}"
 
-      # 3. Wait for service stability
+      # 4. Wait for service stability
       - name: Wait for service stability (staging)
         run: |
           aws ecs wait services-stable \
             --cluster project-one-staging \
             --services api
 
-      # 4. Smoke test post-deploy: health endpoint + remote smoke suite
+      # 5. Verificación post-deploy fail-closed: ECR tiene el digest → la
+      #    revisión registrada y la que corren las tasks usan ESE digest → el
+      #    servicio apunta a esa revisión. Cualquier desvío falla el job.
+      - name: Verify deployed digest (staging)
+        env:
+          EXPECTED_DIGEST: ${{ needs.ecr-push.outputs.digest }}
+          TASK_DEF_ARN: ${{ steps.task-def-staging.outputs.task_definition_arn }}
+          CLUSTER: project-one-staging
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/verify-staging"
+          mkdir -p "$DIR"
+          aws ecr describe-images --repository-name project-one-server \
+            --image-ids imageDigest="${EXPECTED_DIGEST}" --output json > "$DIR/ecr-image.json"
+          aws ecs describe-task-definition --task-definition "${TASK_DEF_ARN}" \
+            --output json > "$DIR/task-def.json"
+          aws ecs describe-services --cluster "${CLUSTER}" --services api \
+            --output json > "$DIR/service.json"
+          aws ecs list-tasks --cluster "${CLUSTER}" --service api \
+            --desired-status RUNNING --query 'taskArns[]' --output json > "$DIR/task-arns.json"
+          if [ "$(jq 'length' "$DIR/task-arns.json")" -eq 0 ]; then
+            echo "::error::No hay tasks RUNNING en ${CLUSTER}/api: no se puede verificar el digest desplegado"
+            exit 1
+          fi
+          mapfile -t TASK_LIST < <(jq -r '.[]' "$DIR/task-arns.json")
+          aws ecs describe-tasks --cluster "${CLUSTER}" \
+            --tasks "${TASK_LIST[@]}" --output json > "$DIR/tasks.json"
+          node scripts/ci/deploy-digest-verify.mjs \
+            --expected-digest "${EXPECTED_DIGEST}" \
+            --ecr-image-json "$DIR/ecr-image.json" \
+            --task-definition-json "$DIR/task-def.json" \
+            --expected-task-definition-arn "${TASK_DEF_ARN}" \
+            --service-json "$DIR/service.json" \
+            --tasks-json "$DIR/tasks.json"
+
+      # 6. Smoke test post-deploy: health endpoint + remote smoke suite
       - name: Post-deploy health check (staging)
         env:
           STAGING_URL: ${{ secrets.STAGING_URL }}
@@ -559,12 +740,58 @@ jobs:
           echo "❌ Staging health check failed after 5 minutes"
           exit 1
 
-      # 5. Run remote smoke tests against deployed staging (requires BASE_URL support)
+      # 7. Run remote smoke tests against deployed staging (requires BASE_URL support)
       - name: Run remote smoke tests (staging)
         working-directory: apps/server
         run: npm run test:smoke
         env:
           BASE_URL: ${{ secrets.STAGING_URL }}
+
+      # Deploy marker (change `cd-observability-sentry`): release de Sentry con
+      # el SHA desplegado. Sin `SENTRY_AUTH_TOKEN` el step se salta (prerequisito
+      # externo pendiente) y el pipeline sigue verde; con token, un fallo del
+      # release SÍ falla el job (es parte del criterio de aceptación).
+      - name: Create Sentry release (staging)
+        if: env.SENTRY_AUTH_TOKEN != ''
+        uses: getsentry/action-release@a74facf8a080ecbdf1cb355f16743530d712abb7 # v1
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        with:
+          environment: staging
+          version: ${{ github.sha }}
+
+      # Auditoría visible del deploy (best-effort, idempotente por SHA): un
+      # fallo del comment no marca el deploy como fallido.
+      - name: Record deploy marker (staging)
+        continue-on-error: true
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          DEPLOY_ENV: staging
+          DEPLOY_SHA: ${{ github.sha }}
+        with:
+          script: |
+            const { DEPLOY_ENV, DEPLOY_SHA } = process.env;
+            const marker = `<!-- deploy-marker:${DEPLOY_ENV}:${DEPLOY_SHA} -->`;
+            const body = `${marker}\nDeploy **${DEPLOY_ENV}** \`${DEPLOY_SHA}\` → Sentry release \`${DEPLOY_SHA}\``;
+            const { data: comments } = await github.rest.repos.listCommitComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: DEPLOY_SHA,
+              per_page: 100,
+            });
+            if (comments.some((comment) => (comment.body ?? '').includes(marker))) {
+              core.info(`deploy marker already present for ${DEPLOY_ENV} ${DEPLOY_SHA}`);
+              return;
+            }
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: DEPLOY_SHA,
+              body,
+            });
+            core.info(`deploy marker recorded for ${DEPLOY_ENV} ${DEPLOY_SHA}`);
 
   # ============================================================
   # JOB 4: deploy-production (Fase 2 - gated por AWS_ROLE_ARN)
@@ -577,11 +804,17 @@ jobs:
     timeout-minutes: 20
     concurrency:
       group: deploy-production
-      cancel-in-progress: false
+      queue: max
     permissions:
       id-token: write
-      contents: read
+      # `contents: write` SOLO por el deploy marker (commit comment); trade-off
+      # documentado en docs/ci-cd/observability-sentry.md §5.
+      contents: write
     environment: production
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
     if: ${{ vars.AWS_ROLE_ARN != '' }}
 
     steps:
@@ -589,6 +822,13 @@ jobs:
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
         with:
           egress-policy: audit
+
+      # Necesario para `scripts/ci/deploy-digest-verify.mjs` (verificación
+      # post-deploy) y para los smoke tests remotos.
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
@@ -598,11 +838,15 @@ jobs:
           role-session-name: gha-${{ github.run_id }}
           role-duration-seconds: 900
 
-      # 1. Register new task definition with SHA-tagged image (NEW revision)
+      # 1. Register new task definition pinned to the image DIGEST (NEW revision)
+      #    NOTA: producción NO ejecuta `prisma migrate deploy` (Stage 6 solo
+      #    staging). La fase expand en prod es Stage 10
+      #    (`cd-stage10-contract-migrations`).
       - name: Register task definition (production)
         id: task-def-production
         env:
           GITHUB_SHA: ${{ github.sha }}
+          IMAGE_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
           AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
           EXECUTION_ROLE_ARN: ${{ secrets.PROD_TASK_EXECUTION_ROLE_ARN }}
@@ -612,6 +856,7 @@ jobs:
           REFRESH_SECRET_ARN: ${{ secrets.PROD_REFRESH_SECRETKEY_SECRET_ARN }}
           AES_GCM_KEY_ARN: ${{ secrets.PROD_AES_GCM_KEY_SECRET_ARN }}
           AWS_REGION_SECRET_ARN: ${{ secrets.PROD_AWS_REGION_SECRET_ARN }}
+          SENTRY_DSN_ARN: ${{ secrets.PROD_SENTRY_DSN_SECRET_ARN }}
         run: |
           TASK_DEF=$(aws ecs register-task-definition \
             --family project-one-prod-api \
@@ -624,19 +869,21 @@ jobs:
             --container-definitions '[
               {
                 "name": "api",
-                "image": "'"${AWS_ACCOUNT_ID}"'.dkr.ecr.'"${AWS_REGION}"'.amazonaws.com/project-one-server:'"${GITHUB_SHA}"'",
+                "image": "'"${AWS_ACCOUNT_ID}"'.dkr.ecr.'"${AWS_REGION}"'.amazonaws.com/project-one-server@'"${IMAGE_DIGEST}"'",
                 "portMappings": [{"containerPort": 3000, "protocol": "tcp"}],
                 "environment": [
                   {"name": "NODE_ENV", "value": "production"},
                   {"name": "PORT", "value": "3000"},
-                  {"name": "ALGORITHM", "value": "aes-256-gcm"}
+                  {"name": "ALGORITHM", "value": "aes-256-gcm"},
+                  {"name": "SENTRY_RELEASE", "value": "'"${GITHUB_SHA}"'"}
                 ],
                 "secrets": [
                   {"name": "DATABASE_URL", "valueFrom": "'"${DATABASE_URL_ARN}"'"},
                   {"name": "SECRETKEY", "valueFrom": "'"${JWT_SECRET_ARN}"'"},
                   {"name": "REFRESHSECRETKEY", "valueFrom": "'"${REFRESH_SECRET_ARN}"'"},
                   {"name": "AES_GCM_KEY", "valueFrom": "'"${AES_GCM_KEY_ARN}"'"},
-                  {"name": "AWS_REGION", "valueFrom": "'"${AWS_REGION_SECRET_ARN}"'"}
+                  {"name": "AWS_REGION", "valueFrom": "'"${AWS_REGION_SECRET_ARN}"'"},
+                  {"name": "SENTRY_DSN", "valueFrom": "'"${SENTRY_DSN_ARN}"'"}
                 ],
                 "logConfiguration": {
                   "logDriver": "awslogs",
@@ -678,7 +925,42 @@ jobs:
             --cluster project-one-prod \
             --services api
 
-      # 4. Health check post-deploy: poll /health for up to 5 minutes
+      # 4. Verificación post-deploy fail-closed (mismo contrato que staging):
+      #    ECR tiene el digest, la revisión y las tasks RUNNING usan ESE digest,
+      #    y el servicio apunta a la revisión registrada.
+      - name: Verify deployed digest (production)
+        env:
+          EXPECTED_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          TASK_DEF_ARN: ${{ steps.task-def-production.outputs.task_definition_arn }}
+          CLUSTER: project-one-prod
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/verify-production"
+          mkdir -p "$DIR"
+          aws ecr describe-images --repository-name project-one-server \
+            --image-ids imageDigest="${EXPECTED_DIGEST}" --output json > "$DIR/ecr-image.json"
+          aws ecs describe-task-definition --task-definition "${TASK_DEF_ARN}" \
+            --output json > "$DIR/task-def.json"
+          aws ecs describe-services --cluster "${CLUSTER}" --services api \
+            --output json > "$DIR/service.json"
+          aws ecs list-tasks --cluster "${CLUSTER}" --service api \
+            --desired-status RUNNING --query 'taskArns[]' --output json > "$DIR/task-arns.json"
+          if [ "$(jq 'length' "$DIR/task-arns.json")" -eq 0 ]; then
+            echo "::error::No hay tasks RUNNING en ${CLUSTER}/api: no se puede verificar el digest desplegado"
+            exit 1
+          fi
+          mapfile -t TASK_LIST < <(jq -r '.[]' "$DIR/task-arns.json")
+          aws ecs describe-tasks --cluster "${CLUSTER}" \
+            --tasks "${TASK_LIST[@]}" --output json > "$DIR/tasks.json"
+          node scripts/ci/deploy-digest-verify.mjs \
+            --expected-digest "${EXPECTED_DIGEST}" \
+            --ecr-image-json "$DIR/ecr-image.json" \
+            --task-definition-json "$DIR/task-def.json" \
+            --expected-task-definition-arn "${TASK_DEF_ARN}" \
+            --service-json "$DIR/service.json" \
+            --tasks-json "$DIR/tasks.json"
+
+      # 5. Health check post-deploy: poll /health for up to 5 minutes
       - name: Post-deploy health check (production)
         env:
           PROD_URL: ${{ secrets.PROD_URL }}
@@ -695,12 +977,54 @@ jobs:
           echo "❌ Production health check failed after 5 minutes"
           exit 1
 
-      # 5. Run remote smoke tests against deployed production
+      # 6. Run remote smoke tests against deployed production
       - name: Run remote smoke tests (production)
         working-directory: apps/server
         run: npm run test:smoke
         env:
           BASE_URL: ${{ secrets.PROD_URL }}
+
+      # Deploy marker (change `cd-observability-sentry`), mismo contrato que
+      # staging: sin token skip limpio; con token, release obligatorio.
+      - name: Create Sentry release (production)
+        if: env.SENTRY_AUTH_TOKEN != ''
+        uses: getsentry/action-release@a74facf8a080ecbdf1cb355f16743530d712abb7 # v1
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        with:
+          environment: production
+          version: ${{ github.sha }}
+
+      - name: Record deploy marker (production)
+        continue-on-error: true
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          DEPLOY_ENV: production
+          DEPLOY_SHA: ${{ github.sha }}
+        with:
+          script: |
+            const { DEPLOY_ENV, DEPLOY_SHA } = process.env;
+            const marker = `<!-- deploy-marker:${DEPLOY_ENV}:${DEPLOY_SHA} -->`;
+            const body = `${marker}\nDeploy **${DEPLOY_ENV}** \`${DEPLOY_SHA}\` → Sentry release \`${DEPLOY_SHA}\``;
+            const { data: comments } = await github.rest.repos.listCommitComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: DEPLOY_SHA,
+              per_page: 100,
+            });
+            if (comments.some((comment) => (comment.body ?? '').includes(marker))) {
+              core.info(`deploy marker already present for ${DEPLOY_ENV} ${DEPLOY_SHA}`);
+              return;
+            }
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: DEPLOY_SHA,
+              body,
+            });
+            core.info(`deploy marker recorded for ${DEPLOY_ENV} ${DEPLOY_SHA}`);
 
   # ============================================================
   # JOBS DE REPORTE: skipped jobs cuando falta AWS_ROLE_ARN
@@ -713,7 +1037,7 @@ jobs:
     timeout-minutes: 1
     concurrency:
       group: deploy-staging
-      cancel-in-progress: false
+      queue: max
     if: ${{ vars.AWS_ROLE_ARN == '' }}
     steps:
       - name: Report skipped
@@ -728,7 +1052,7 @@ jobs:
     timeout-minutes: 1
     concurrency:
       group: deploy-staging
-      cancel-in-progress: false
+      queue: max
     if: ${{ vars.AWS_ROLE_ARN == '' }}
     steps:
       - name: Report skipped
@@ -743,7 +1067,7 @@ jobs:
     timeout-minutes: 1
     concurrency:
       group: deploy-production
-      cancel-in-progress: false
+      queue: max
     if: ${{ vars.AWS_ROLE_ARN == '' }}
     steps:
       - name: Report skipped

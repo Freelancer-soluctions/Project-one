@@ -5,6 +5,17 @@ fail-closed y reproducible, aportando evidencia (JUnit) como insumo de Stage 9.
 
 ## ADDED Requirements
 
+### Requirement: Wiring al agregador postbuild-security
+
+El job `schemathesis-blackbox` SHALL entrar en `needs` de `postbuild-security-complete` y autorizar su path-scope en `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-security`), con tests `npm run test:scripts`.
+
+#### Scenario: Wiring
+
+- **WHEN** se añade el job al Stage 4
+- **THEN** entra en `needs` de `postbuild-security-complete`
+- **AND** su path-scope se autoriza en `stage-aggregator-verdict.mjs` (modo `postbuild-security`)
+- **AND** los tests `npm run test:scripts` pasan
+
 ### Requirement: Ejecución de Schemathasis contra la imagen del Stage 3
 
 El pipeline SHALL ejecutar Schemathasis contra la imagen construida en el Stage 3 (mismo digest, sin rebuild) en el Stage 4

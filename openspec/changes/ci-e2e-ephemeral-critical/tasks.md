@@ -2,8 +2,7 @@
 
 - [x] 0.1 Añadir el job a `needs` de `postbuild-tests-complete` y autorizar su path-scope en
       `scripts/ci/stage-aggregator-verdict.mjs` (modo `postbuild-tests`) + tests `npm run test:scripts`.
-- [x] 0.2 Consumir `transfer-package` (tar → `docker load`) con polling al run de Build y presupuesto testado
-      (`workflow-polling-budget.test.mjs`); no "digest publicado".
+- [x] 0.2 Consumir `transfer-package` (tar → `docker load`) sin polling (Opción B, mismo run); no "digest publicado".
 - [x] 0.3 Adoptar convención de evidencia `evidence-<job>-<run_id>` (ci-test-evidence): traces, `if: always()`.
 - [x] 0.4 Resolver infra: elegir una sola vía (docker-compose/servicios + docker load del transfer-package); eliminar
       alternativas (Vercel/Qovery).
@@ -24,7 +23,7 @@
 
 ## 3. Verificación
 
-- [x] 3.1 Verificar que el subset corre en < 5 min.
+- [ ] 3.1 Verificar que el subset corre en < 5 min (pendiente de run verde con prisma: 'true').
 - [x] 3.2 Verificar que no duplica la regresión completa del Stage 7.
 - [x] 3.3 Verificar que el job completo `e2e` sigue `if: false`.
 

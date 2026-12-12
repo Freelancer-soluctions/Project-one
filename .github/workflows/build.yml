@@ -59,8 +59,9 @@ on:
   # workflow_dispatch: necesario para paridad con ci.yml, que SÍ lo tiene.
   # Sin este trigger, cuando ci.yml se dispara por workflow_dispatch (ej. ejecución
   # manual), build.yml no corre → no hay run de Build para el mismo commit →
-  # image-boot-smoke (Stage 4) hace polling 330×20s hasta timeout (110 min) porque
-  # nunca encontrará un Build exitoso. Agregado 2026-12-08 (trigger-divergence fix).
+  # image-boot-smoke (Stage 4) no encuentra un Build exitoso en el mismo run (Opción B:
+  # descarga transfer-package del mismo run, sin polling). Agregado 2026-12-08
+  # (trigger-divergence fix).
   workflow_dispatch: {}
 
   # Rebuild semanal (change `ci-build-docker-cache-and-vuln-fix`):
@@ -277,13 +278,17 @@ jobs:
         run: docker rm -f nginx-smoke || true
 
   # ═══════════════════════════════════════════════════════════════
-  # G2 — Imagen: build + publish (solo main/merge queue) + SBOM.
+  # G2 — Imagen: build + candidate tag (solo main/merge queue) + SBOM.
   # Permisos MÍNIMOS (change `ci-build-runner-hardening`): `packages:
-  # write` se conserva porque Stage 3 publica en GHCR y los jobs
-  # downstream consumen por digest (desviación documentada del box
-  # "SIN packages:write", ver tasks 1.1 y §29.8). `id-token` y
-  # `attestations` viven SOLO en el job `attest`: un build comprometido
-  # no puede solicitar attestations arbitrarias (SLSA L3).
+  # write` se conserva SOLO para publicar el candidate inmutable
+  # `sha-<commit>` (change `ci-stage5-publish-gate`): Stage 3 necesita la
+  # imagen en el registry para que `trivy`, `validate` y el gate de
+  # determinismo del `transfer-package` operen POR DIGEST, y los tags
+  # estables (`sha-<short>`, `vX.Y.Z`) los crea únicamente Stage 5 tras el
+  # digest-gate. Desviación documentada del box "SIN packages:write" (ver
+  # tasks 1.1 y §29.8/§29.12). `id-token` y `attestations` viven SOLO en el
+  # job `attest`: un build comprometido no puede solicitar attestations
+  # arbitrarias (SLSA L3).
   # ═══════════════════════════════════════════════════════════════
   image:
     name: 'Build: Server Image'
@@ -350,6 +355,13 @@ jobs:
       # Las labels viajan DENTRO de la imagen (`docker inspect` las lee sin el
       # registro) y el tag `sha-<commit>` la ata al commit; los despliegues usan
       # el DIGEST, no los tags mutables.
+      #
+      # `sha-<commit>` (referencia por digest para `trivy`/`validate`) y
+      # `candidate-sha-<short>` (change `ci-stage5-candidate-registry`). El
+      # prefijo `candidate-` mantiene el candidato FUERA del namespace de
+      # release: el tag `sha-<short>` lo crea únicamente Stage 5 tras el
+      # digest-gate, así que un candidato nunca es confundible con una imagen
+      # publicada. Los tags `vX.Y.Z` también los crea Stage 5 (`version`).
       - name: Docker metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
@@ -357,8 +369,7 @@ jobs:
           images: ${{ steps.image-name.outputs.name }}
           tags: |
             type=sha,format=long
-            type=semver,pattern={{version}}
-            type=ref,event=branch,enable=${{ github.event_name == 'push' && github.ref_type == 'branch' }}
+            type=sha,format=short,prefix=candidate-sha-
           labels: |
             org.opencontainers.image.title=Project One API
             org.opencontainers.image.description=API Express + Socket.IO del monorepo Project One
@@ -435,7 +446,7 @@ jobs:
   attest:
     name: 'Build: Attest Provenance'
     needs: image
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1057,11 +1068,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Solo en push (no `merge_group`): la atestación vincula el escaneo al
-      # commit que aterrizó en main, igual que `Attest build provenance` en el
-      # job `image`; el commit sintético de la merge queue puede ser eyectado.
+      # Attestación en push y schedule (rebuild semanal): vincula el escaneo al
+      # commit que aterrizó en main (push) o al commit del rebuild semanal.
+      # merge_group sigue excluido (commit sintético puede ser eyectado).
       - name: Attest scan evidence
-        if: github.event_name == 'push' && success()
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && success()
         env:
           IMAGE_REF: ${{ needs.image.outputs.image }}@${{ needs.image.outputs.digest }}
         run: |
@@ -1186,11 +1197,15 @@ jobs:
 
   # ═══════════════════════════════════════════════════════════════
   # Paquete de traspaso inmutable (change `ci-build-transfer-package`).
-  # Reúne en UN artifact `transfer-package` (retención 90 días) la imagen
-  # del tar que ya exportó `artifact-content-validation` (no se duplica el
-  # export: buildx no puede pushear y exportar un tar en la misma invocación),
-  # el SBOM del job `image`, el informe del scan del job `trivy` y un
-  # `digest-manifest.json` que es el contrato con Stage 5.
+  # Reúne en UN artifact `transfer-package` (retención 30 días; backup de
+  # auditoría) la imagen del tar que ya exportó `artifact-content-validation`
+  # (no se duplica el export: buildx no puede pushear y exportar un tar en la
+  # misma invocación), el SBOM del job `image`, el informe del scan del job
+  # `trivy` y un `digest-manifest.json` que es el contrato con Stage 5. El
+  # manifiesto se sube ADEMÁS como artifact `transfer-manifest` para que
+  # Stage 5 no tenga que descargar el tar multi-GB (change
+  # `ci-stage5-candidate-registry`): la fuente de verdad de la imagen es el
+  # tag `candidate-sha-<short>` de GHCR, no el tar.
   #
   # GATE DE DETERMINISMO (fail-closed): compara el CONTENIDO del tar con lo
   # publicado en GHCR. La comparación es de config digest, no de bytes de
@@ -1311,6 +1326,7 @@ jobs:
           node scripts/ci/transfer-package-manifest.mjs \
             --event "${{ github.event_name }}" \
             --commit-sha "${{ github.sha }}" \
+            --candidate-tag "candidate-sha-${GITHUB_SHA::7}" \
             --image "$IMAGE" \
             --timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --index-digest "$INDEX_DIGEST" \
@@ -1322,7 +1338,18 @@ jobs:
             --scan-report "$DIR/trivy-vuln.json" \
             --out "$DIR/digest-manifest.json"
 
-      - name: Upload transfer package (retention 90d)
+      # El contrato (manifiesto) viaja aparte y SIN el tar: Stage 5 lo descarga
+      # en el camino feliz (promoción registry-side por digest) y solo baja el
+      # `transfer-package` completo si el candidato no existe (fallback).
+      - name: Upload transfer manifest (retention 30d)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: transfer-manifest
+          path: ${{ runner.temp }}/transfer/digest-manifest.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload transfer package (retention 30d, backup de auditoría)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: transfer-package
@@ -1333,7 +1360,7 @@ jobs:
             ${{ runner.temp }}/transfer/trivy-vuln.json
             ${{ runner.temp }}/transfer/trivy-image-blocking.sarif
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 30
 
   # ═══════════════════════════════════════════════════════════════
   # Validación de la imagen publicada: boot + health + smoke contra

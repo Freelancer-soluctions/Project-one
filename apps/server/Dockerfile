@@ -50,7 +50,11 @@ COPY apps/server/prisma ./apps/server/prisma/
 #   la etapa build fallaría. Incluye root+server, NO client/e2e (runtime lean).
 # Cache mount BuildKit: reutiliza ~/.npm entre builds (no persiste en la imagen).
 # Orden crítico: ci → generate (necesita el CLI prisma, devDep) → rebuild bcrypt
-#   (necesita el toolchain) ANTES de prune (prune elimina el CLI de runtime).
+#   (necesita el toolchain) ANTES de prune. El CLI `prisma` NO desaparece con
+#   `npm prune --omit=dev`: @prisma/client lo declara peer opcional, así que
+#   queda en runtime y lo usa el task one-off de migraciones de Stage 6
+#   (`npx --no-install prisma migrate deploy`, change
+#   `cd-stage6-db-migrations-staging`). Ver docs/ci-cd/stage-6-db-migrations.md.
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --workspace=apps/server --include-workspace-root --ignore-scripts \
  && npx prisma generate --schema=apps/server/prisma/schema.prisma \
