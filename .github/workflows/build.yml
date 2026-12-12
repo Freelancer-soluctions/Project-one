@@ -111,7 +111,7 @@ jobs:
 
       # Sin cache npm: este workflow publica la imagen, así que un PR podría
       # envenenar la caché que luego restaura el run de main (cache-poisoning).
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
@@ -154,7 +154,7 @@ jobs:
 
       # Sin cache npm: este workflow publica la imagen, así que un PR podría
       # envenenar la caché que luego restaura el run de main (cache-poisoning).
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
@@ -204,7 +204,7 @@ jobs:
 
       # Sin cache npm: este workflow publica la imagen, así que un PR podría
       # envenenar la caché que luego restaura el run de main (cache-poisoning).
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
@@ -947,7 +947,7 @@ jobs:
           persist-credentials: false
 
       # Node + dependencias (validate-trivy-unfixed.mjs necesita el paquete yaml)
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
@@ -1414,7 +1414,7 @@ jobs:
 
       # Sin cache npm: este workflow publica la imagen, así que un PR podría
       # envenenar la caché que luego restaura el run de main (cache-poisoning).
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           package-manager-cache: false
