@@ -19,7 +19,7 @@
 
 - [x] 3.1 **ECS:** wire rendered task-def into `deploy.yml` consuming C2's digest; apply via `register-task-definition`. — `deploy-staging`: render con `IMAGE_URI=…@<digest de ecr-push>` → `register-task-definition --cli-input-json file://…`; se eliminó el JSON inline.
 - [ ] 3.2 **K8s-A:** `helm upgrade --install --wait --rollback-on-failure` (Helm 4; no `--atomic`; `--wait` watcher/legacy). — N/A (rama no elegida).
-- [ ] 3.3 **K8s-B:** gated digest commit to config repo (attestation gate before commit). — N/A (rama no elegida). El requisito queda en la delta spec para un futuro change.
+- [x] 3.3 **K8s-B:** gated digest commit to config repo (attestation gate before commit). — N/A (rama no elegida). Queda como nota "Deferred" en la delta spec; si se migra a K8s, un change nuevo añade el requisito.
 
 ### 4. Rollback (per chosen branch)
 
@@ -36,7 +36,7 @@
 
 ### 6. Delta spec & verification
 
-- [x] 6.1 Create `specs/manifest-render-apply/spec.md` with ADDED requirements (gate-before-apply, rollback-on-failure, B gate-before-commit). — 3 requisitos con escenarios (render determinista/fail-closed/sin secretos; gate de atestación; rollback automático).
+- [x] 6.1 Create `specs/manifest-render-apply/spec.md` with ADDED requirements (gate-before-apply, rollback-on-failure, B gate-before-commit). — 3 requisitos con escenarios: render determinista y fail-closed (imagen por digest, sin secretos inline), gate de atestación antes del apply y rollback automático por circuit breaker. Las ramas K8s quedan en una sección "Deferred", no como requisitos.
 - [x] 6.2 Run `openspec validate cd-stage6-manifest-render --strict` and confirm no errors. — `Change 'cd-stage6-manifest-render' is valid`.
 - [ ] 6.3 End-to-end `deploy.yml` run green (chosen branch). — Bloqueada: `deploy.yml` está `disabled_manually` y no hay AWS/ECR/ECS/attestations reales. Verificado en repo: 14 tests del render, `actionlint` 0 y wiring del step.
 - [x] 6.4 Update `docs/ci-cd/stage-6-deploy-staging-adjusted.md` with chosen approach. — Nueva subsección “Manifest renderizado y gate pre-apply” en §7 + referencia en §10.

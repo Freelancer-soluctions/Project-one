@@ -2,72 +2,45 @@
 
 ## ADDED Requirements
 
-### Requirement: Never unmasked production data
+### Requirement: No unmasked production data in CI
 
-The pipeline SHALL never use real production data without masking. All data used in CI/CD testing, staging, or volume verification SHALL be either synthetic (generated) or masked (anonymized). Violation of this rule SHALL block the pipeline.
+Stage 6 pipelines SHALL NOT use unmasked production data. The single source of
+volume data is the deterministic synthetic seed (`scripts/ci/seed-volume-db.mjs`);
+a masked copy of production is out of scope until a PII review approves it
+(decision record: `docs/ci-cd/stage-6-masked-data.md`).
 
-#### Scenario: Masked copy available
+#### Scenario: Synthetic seed only
 
-- **WHEN** a masked copy of production data exists and passes verification
-- **THEN** the pipeline may use it for volume testing
+- **WHEN** the volume or smoke jobs need data
+- **THEN** they use the synthetic seed (no PII) and never a production dump
 
-#### Scenario: Masking verification fails
+#### Scenario: Production copy requested
 
-- **WHEN** the masking verification detects unmasked PII in the copy
-- **THEN** the pipeline fails closed and does not use the copy
+- **WHEN** someone proposes copying production data into staging/volume
+- **THEN** the request is blocked until the PII review and masking rules exist
 
-#### Scenario: No masked copy available
+### Requirement: Fail-closed PII verification
 
-- **WHEN** no masked copy exists or is stale
-- **THEN** the pipeline falls back to synthetic data (C10)
+The pipeline SHALL scan the data sample used by CI for PII shapes (email,
+10-digit phone, RFC, CURP) and SHALL fail (exit 1) when any finding is present.
 
-### Requirement: Masking rules
+#### Scenario: Clean sample
 
-Masking rules SHALL be defined per column/role (declarative), referencing a PII column inventory and data dictionary. Every masking rule SHALL name the business rule (RN-xxx) it implements.
+- **WHEN** `scripts/ci/masked-data-verify.mjs` finds no PII pattern
+- **THEN** the gate passes and the report has `passed: true`
 
-#### Scenario: Masking rule defined
+#### Scenario: PII detected
 
-- **WHEN** a column contains PII
-- **THEN** a masking rule is defined for that column before any data is copied
+- **WHEN** the scan finds an email, phone, RFC or CURP
+- **THEN** the gate fails and the report lists rule, column and a masked sample
 
-#### Scenario: Masking rule missing
+### Requirement: Decision record as single source of truth
 
-- **WHEN** a PII column has no masking rule
-- **THEN** the pipeline fails closed (no data copied)
+The synthetic-vs-masked decision SHALL live in one document that C10
+(`cd-stage6-migration-volume-verification`) consumes; a change of decision
+requires updating that record first.
 
-### Requirement: Refresh cadence
+#### Scenario: Decision consumed by C10
 
-The masked copy SHALL be refreshed on a defined cadence (weekly default, configurable). Refresh SHALL be concurrency-controlled (one refresh at a time, advisory lock).
-
-#### Scenario: Scheduled refresh
-
-- **WHEN** the refresh cadence triggers
-- **THEN** a new masked copy is generated and verified before replacing the old one
-
-#### Scenario: Concurrent refresh attempt
-
-- **WHEN** a refresh is already in progress
-- **THEN** the new refresh request is queued or rejected (no concurrent masking)
-
-### Requirement: Storage
-
-The masked copy SHALL be stored in S3 with SSE-KMS encryption, versioning, public-access block, and bucket policy. Retention and deletion policies SHALL comply with GDPR/PIA requirements.
-
-#### Scenario: Storage configured
-
-- **WHEN** the masked copy is stored
-- **THEN** it is encrypted at rest (SSE-KMS), versioned, and access-controlled
-
-### Requirement: PII review
-
-A PII review (OWASP/PIA) SHALL be completed and signed off before any masking pipeline is implemented or any masked data is used in CI.
-
-#### Scenario: PII review passed
-
-- **WHEN** the PII review is signed off
-- **THEN** implementation may proceed
-
-#### Scenario: PII review not passed
-
-- **WHEN** the PII review is not completed or fails
-- **THEN** no masking pipeline is implemented and no masked data is used
+- **WHEN** C10 documents its seed strategy
+- **THEN** it links the decision record instead of restating it

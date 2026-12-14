@@ -211,7 +211,6 @@ describe('template versionado de staging (integration)', () => {
       'IMAGE_URI',
       'JWT_SECRET_SECRET_ARN',
       'REFRESH_SECRETKEY_SECRET_ARN',
-      'SENTRY_DSN_SECRET_ARN',
       'TASK_ROLE_ARN',
     ]);
   });
@@ -229,7 +228,6 @@ describe('template versionado de staging (integration)', () => {
         REFRESH_SECRETKEY_SECRET_ARN: 'arn:secret:refresh',
         AES_GCM_KEY_SECRET_ARN: 'arn:secret:aes',
         AWS_REGION_SECRET_ARN: 'arn:secret:region',
-        SENTRY_DSN_SECRET_ARN: 'arn:secret:sentry',
         GIT_SHA: 'abc123',
         AWS_REGION: 'us-east-1',
       },
@@ -237,6 +235,6 @@ describe('template versionado de staging (integration)', () => {
 
     expect(json).not.toContain('${');
     expect(json).not.toMatch(/postgres(ql)?:\/\//);
-    expect(JSON.parse(json).containerDefinitions[0].secrets).toHaveLength(6);
+    expect(JSON.parse(json).containerDefinitions[0].secrets).toHaveLength(5);
   });
 });

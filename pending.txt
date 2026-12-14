@@ -247,6 +247,12 @@ cd-stage6-deployment-smoke
 cd-stage6-migration-volume-verification
 cd-stage6-masked-data-copy
 
+S1 security-iac-plan-scan
+S2 drift-detection
+S3 cluster-posture-kube-bench
+S4 pod-security-admission
+S5 admission-policy
+
 
 
 Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos porque en ci se usa pasth scope y se hace skip

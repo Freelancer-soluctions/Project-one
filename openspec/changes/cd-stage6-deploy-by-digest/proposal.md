@@ -40,4 +40,21 @@ traceability would be the workflow file itself.
 
 ## Digest choice (acceptance criterion)
 
-**Digest = `platformDigest` from `digest-manifest.json` (manifiesto linux/amd64), never `indexDigest`. Comparison manifest-to-manifest, fail-closed.** ECS pulls from ECR, which receives only the platform manifest via `docker load` + `docker push`. The index digest (with attestations) does not exist in ECR.
+**Digest = `platformDigest` from `digest-manifest.json` (manifiesto linux/amd64) for the DEPLOY reference (ECS pull). The CROSS-REGISTRY assertion (GHCR→ECR) is by `config.digest` (`tarConfigDigest`), not by full manifest digest, because the manifest media type changes between registries (OCI with attestations → Docker schema2). Comparison fail-closed.** ECS pulls from ECR, which receives only the platform manifest via `docker load` + `docker push`. The index digest (with attestations) does not exist in ECR.
+
+## Risks
+
+- Platform manifest vs index manifest confusion → mitigated by explicit `platformDigest` selection and manifest-to-manifest comparison (fail-closed).
+- ECR receives only the platform manifest; index digest with attestations does not exist in ECR → documented as acceptance criterion.
+- Transfer-gate mismatch (build digest ≠ pushed digest) → fail-closed aborts promotion.
+
+## Decisions
+
+- **Digest = `platformDigest`** from `digest-manifest.json` (linux/amd64 platform manifest), never `indexDigest`.
+- **Comparison manifest-to-manifest**, fail-closed.
+- **ECS pulls from ECR**, which receives only the platform manifest via `docker load` + `docker push`.
+
+## Blocking from day 1
+
+- Transfer-gate must verify platform digest matches between build and registry (fail-closed).
+- Negative test: mismatched digest must block promotion.

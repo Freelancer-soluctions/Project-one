@@ -65,7 +65,24 @@ observado en logs):
 - Excepción vencida = fallo del job `security-exceptions-check` (blocking desde
   día uno, cableado a `prebuild-security-complete.needs`).
 
-## 6. Revisión
+## 6. Brechas aceptadas de plataforma (clúster gestionado)
+
+Estas brechas no dependen del repositorio y no tienen SLA de remediación: las
+cierra el proveedor. Se registran aquí para que una auditoría las vea.
+
+- **Control plane gestionado** (etcd, kube-apiserver, scheduler): kube-bench
+  solo audita nodos worker. Si se adopta EKS, el resto del control plane queda
+  como brecha aceptada con dueño `devops-team`.
+- **Pod Security Admission y cluster posture**: cerrados como no-op porque el
+  runtime es ECS Fargate, no Kubernetes. Decisión, equivalentes y condición de
+  reapertura en `docs/ci-cd/stage-6-kubernetes-controls-n-a.md`.
+
+Compensación actual en ECS: imagen con usuario no root (UID 1001), secretos
+solo por `secrets[]` con ARN, y gate de atestación + digest inmutable antes del
+deploy. Una brecha de plataforma no se puede suprimir con
+`security/exceptions.yml`; solo se documenta aquí.
+
+## 7. Revisión
 
 - Revisión mensual de métricas y excepciones (issue `[monthly-security-metrics]`).
 - Revisión trimestral de los deadlines de §1 frente a la industria

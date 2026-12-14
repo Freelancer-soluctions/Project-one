@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-12
+skip_specs: true
+# Rationale: operational change. Pact gates are verification controls, not a
+# behavioral spec change. The affected spec ci-contract-pact-broker already exists.
+# Contract lives in docs/ci-cd/contract-pact-broker.md and stage-6-deploy-staging-adjusted.md.

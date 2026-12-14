@@ -45,10 +45,12 @@
 - [x] 3.2 Reuse the existing task definition (command override) or create a dedicated migrate task def (document choice).
   - Reutiliza la revisión recién registrada (`TASK_DEF_ARN` del step anterior). §6.
 - [x] 3.3 Verify Secrets Manager injection carries `DATABASE_URL` to the one-off task (no `DATABASE_URL` in workflow env).
-  - El step consulta `describe-task-definition` y exige un secret `DATABASE_URL` en el contenedor `api`; el
-    workflow no define `DATABASE_URL` en `env`.
+  - El step consulta `describe-task-definition` y exige el secret `DATABASE_URL` en el contenedor
+    **`api`** (por nombre, no por índice 0); el workflow no define `DATABASE_URL` en `env`.
 - [x] 3.4 Wait for task completion (`aws ecs wait tasks-stopped`) before proceeding to `update-service`.
-  - `aws ecs wait tasks-stopped` + `describe-tasks` para el exit code.
+  - `aws ecs wait tasks-stopped` + `describe-tasks` para el exit code. **Límite conocido:** la sesión
+    OIDC del job es de 900 s, así que una migración de más de ~13 min agota la sesión y falla
+    fail-closed (servicio intacto); documentado en §8 del doc.
 - [x] 3.5 Fail the deploy if `migrate deploy` exits non-zero (service untouched → old code keeps old schema).
   - `exitCode != 0` → `::error::` + `exit 1`; el step siguiente (`update-service`) no corre.
 - [x] 3.6 Scope: staging only. Production `migrate deploy` is deferred to Stage 10 (`cd-stage10-contract-migrations`).

@@ -7,7 +7,7 @@ Stage 6 includes "Feature flag init (Unleash/LaunchDarkly — flags OFF)". Today
 ## What Changes
 
 - **Provider decision record**: LaunchDarkly Developer tier (SaaS, 1 project/3 envs/5 service connections/1k MAU client-side — covers dev/staging/prod) vs Unleash OSS (AGPL, self-hosted, 1 project/2 envs/5k flags, no prod; PAYG for more envs). Recommendation: LaunchDarkly if SaaS is acceptable; Unleash if self-hosted is required. Consider OpenFeature as the SDK abstraction (§46.4 of `ci-cd-pipeline-empresarial.md` recommends vendor-neutral) to keep the provider choice reversible.
-- **Delta spec** `specs/feature-flags/spec.md`: flags default OFF; fail-closed init (SDK error/unreachable provider → all flags default OFF, app still boots); env-scoped evaluation; both-path testable.
+- (REMOVED) Delta spec `specs/feature-flags/spec.md` — descoped under `skip_specs: true`; contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md. Flag semantics (default OFF, fail-closed init, env-scoped evaluation, both-path testable) are documented in the Decision record and tasks.
 - **SDK dependencies + fail-closed init** in `apps/server/src/bin/index.ts` (server) and `apps/client/src/main.jsx` (client): default OFF on init error or unreachable provider; never block boot.
 - **Secrets/env wiring**: server SDK key as GitHub Environment secret (coordinate with C1 `STAGING_*` pattern and C7 `cd-stage6-secrets-config`); client env ID documented as public; env-scoped config per dev/staging/prod.
 - **Provider-side config**: create project/environments with all flags OFF. If Unleash OSS chosen → hosting task (dependency on C5 `cd-stage6-iac-terraform`).
@@ -24,7 +24,7 @@ Stage 6 includes "Feature flag init (Unleash/LaunchDarkly — flags OFF)". Today
 
 ## Impact
 
-- Affected specs: new capability `feature-flags` (ADDED requirements: default OFF, fail-closed init, env-scoped evaluation, both-path testable)
+- Affected specs: none (`skip_specs: true` — operational change; flag semantics documented in the Decision record and tasks. The earlier "new capability `feature-flags`" claim is retracted.)
 - Affected code: `apps/server/src/bin/index.ts`, `apps/client/src/main.jsx`, `apps/server/package.json`, `apps/client/package.json`
 - Esfuerzo: **M** (medium)
 - Bloqueante para: ninguno (paralelo a C1 para LaunchDarkly; condicional a C5 para Unleash OSS)
@@ -35,7 +35,7 @@ Stage 6 includes "Feature flag init (Unleash/LaunchDarkly — flags OFF)". Today
 - C5 (`cd-stage6-iac-terraform`) — conditional: only if Unleash OSS is chosen (hosting).
 - C7 (`cd-stage6-secrets-config`) — for server SDK key injection pattern (coordinate, not block).
 
-## Provider choice (decision record)
+## Decisions (provider choice)
 
 | Criterion           | LaunchDarkly Developer | Unleash OSS              |
 | ------------------- | ---------------------- | ------------------------ |
@@ -50,7 +50,7 @@ Stage 6 includes "Feature flag init (Unleash/LaunchDarkly — flags OFF)". Today
 
 **Recommendation:** LaunchDarkly Developer if SaaS is acceptable (covers 3 envs without hosting). Unleash OSS if self-hosted is required (accept 2-env limit or pay PAYG). Consider OpenFeature as SDK abstraction to keep choice reversible.
 
-## Decision record (2026-12-11)
+## Decisions (2026-12-11)
 
 **Decidido:** implementar primero el contrato vendor-neutral y dejar el
 proveedor enchufable; recomendar LaunchDarkly Developer cuando se contrate.
@@ -76,3 +76,15 @@ Evaluación por entorno, both-path testable) quedan documentados en
 `docs/ci-cd/stage-6-feature-flags.md` y verificados por tests unitarios y por
 el job `feature-flags-guard`; se promoverán a main spec en el change que
 archive la capability.
+
+## Risks
+
+- SDK key leak in logs → mitigated by env-scoped evaluation and no secret logging.
+- Flag default OFF regression → caught by both-path tests (ON/OFF).
+- Provider outage → fail-closed (all flags default OFF, app still boots).
+
+## Blocking from day 1
+
+- Server must boot with SDK key absent (all flags default OFF).
+- Both-path tests (flag ON and OFF) must pass in CI.
+- Negative test: SDK error → all flags default OFF, app still boots.

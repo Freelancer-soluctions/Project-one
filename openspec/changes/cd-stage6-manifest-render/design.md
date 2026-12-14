@@ -1,47 +1,38 @@
 # Design: cd-stage6-manifest-render
 
-## ADR-1: ECS bridge (recommended default)
+## ADR-1: Render task definition from template
 
-**Decision:** If staying on ECS Fargate, use a versioned task-def template + envsubst/jq render + apply via `register-task-definition` (existing pattern). No Helm/ArgoCD.
+**Decision:** Render the ECS task definition from a template using `scripts/ci/render-task-definition.mjs`, injecting the verified digest and environment config.
 
-**Rationale:** A/B decision (push vs GitOps) only applies if migrating to Kubernetes. The repo deploys to ECS Fargate. The ECS bridge delivers "manifest render + apply with rollback" on the current platform without inventing new infra. Rollback via existing `deploymentCircuitBreaker={enable:true,rollback:true}`.
+**Rationale:** Separates template (versioned in git) from rendered output (ephemeral). The rendered definition is uploaded as an artifact and verified before apply.
 
-## ADR-2: Helm 4 (option A, if K8s)
+## ADR-2: Attestation verification before apply
 
-**Decision:** Use `helm upgrade --install --wait --rollback-on-failure` (Helm 4). Never `--atomic` (removed in `helm install` in Helm 4, deprecated alias in upgrade).
+**Decision:** Verify build attestation (`gh attestation verify`) before applying the rendered task definition. Fail-closed.
 
-**Rationale:** Rev 20 box: "--atomic en Helm 3; renombrado --rollback-on-failure en Helm 4". `--wait` takes values (watcher/legacy).
+**Rationale:** Ensures the image being deployed has valid provenance. No unattested image can reach ECS.
 
-## ADR-3: GitOps (option B, if K8s)
+## ADR-3: Manifest render as a distinct job
 
-**Decision:** CI updates digest in separate config repo; ArgoCD reconciles. Gate `gh attestation verify` BEFORE config-repo commit. Policy Controller (Kyverno/OPA) as in-cluster backup.
+**Decision:** `Render`, `Upload rendered task definition`, and `Verify build attestation before apply` are separate steps in `deploy-staging`.
 
-**Rationale:** Rev 20 box: "ArgoCD recomienda un repo de config separado". Direct push vs PR decided at implementation (token scope, branch protection).
+**Rationale:** Separation allows independent failure detection and retry. Each step is auditable.
 
-## ADR-4: Secrets boundary
+## ADR-4: Delta spec `manifest-render-apply` (no skip_specs)
 
-**Decision:** Secrets injection → `cd-stage6-secrets-config`. Render never inlines secret values (use placeholders/envsubst with Secrets Manager ARNs).
+**Decision:** No `skip_specs`. The delta spec `manifest-render-apply` adds three requirements: deterministic fail-closed render, attestation gate before apply, and automatic rollback (ECS circuit breaker).
 
-**Rationale:** Avoids overlap with C7. Render produces a template; secrets are injected at deploy time by the orchestrator.
-
-## ADR-5: Rollback per branch
-
-| Branch       | Rollback mechanism                                                             |
-| ------------ | ------------------------------------------------------------------------------ |
-| ECS (bridge) | `deploymentCircuitBreaker={enable:true,rollback:true}` (already in deploy.yml) |
-| K8s-A (push) | Helm `--rollback-on-failure` (automatic on failure)                            |
-| K8s-B (pull) | `git revert` / ArgoCD sync-failure policy                                      |
+**Rationale:** The deploy contract is verifiable and must live in the spec registry, so a later change cannot drop the gate or the rollback without a visible spec change. The Kubernetes (Helm and GitOps) branches are not implemented; they stay as a deferred note in the delta spec, not as requirements.
 
 ## Threat Model
 
-| Threat                              | Mitigation                                      |
-| ----------------------------------- | ----------------------------------------------- |
-| Unverified manifest applied         | Attestation gate before apply (fail-closed)     |
-| Rollback failure                    | Per-branch rollback mechanism tested in staging |
-| Secret leakage in rendered manifest | Secrets never inlined; placeholders only        |
+| Threat                    | Mitigation                                          |
+| ------------------------- | --------------------------------------------------- |
+| Tampered manifest         | Attestation verification before apply (fail-closed) |
+| Wrong digest in task def  | Render from verified digest (C2)                    |
+| Render template injection | Template versioned in git; review required          |
 
 ## Rollback Plan
 
-- ECS: circuit breaker auto-rollback (already configured).
-- K8s-A: Helm auto-rollback on failure.
-- K8s-B: `git revert` on config repo → ArgoCD syncs back.
+- Revert to previous task definition revision in ECS.
+- No data loss (task definition is config, not state).

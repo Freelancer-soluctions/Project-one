@@ -5,4 +5,5 @@ skip_specs: true
 # infrastructure change, not a behavioral spec change. The ECS path documents
 # AWS Secrets Manager as the valid solution (no code change). The K8s path
 # (conditional) would add a delta spec. Contract lives in
-# docs/ci-cd/stage-6-deploy-staging-adjusted.md and ci-cd-pipeline-empresarial.md §34.
+# docs/ci-cd/secrets-management.md (general background:
+# ci-cd-pipeline-empresarial.md §34).

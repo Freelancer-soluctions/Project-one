@@ -5,7 +5,7 @@ import { sanitizePrismaMessage } from '../utils/prisma/sanitizePrismaMessage.js'
 import type { NextFunction, Request, Response } from 'express';
 
 // Prisma error code → HTTP status mapping
-const PRISMA_CODE_HTTP_MAP: Record<string, number> = {
+export const PRISMA_CODE_HTTP_MAP: Record<string, number> = {
   // ── 400 Client errors ──
   P2000: 400,
   P2004: 400,

@@ -14,7 +14,7 @@
     (`.image` / `.platformDigest`). El step de verificación siguiente (`verify-transfer-digest.mjs
 --package-manifest`) deja ese manifiesto como fail-closed: si `platformDigest` falta o no coincide con el
     registry, el job muere antes de publicar el output.
-- [x] 1.2 In `ecr-push`, assert pushed digest == gate `platformDigest` (fail-closed, manifest-to-manifest). Export the pushed digest as job output.
+- [x] 1.2 In `ecr-push`, assert pushed config digest == gate `tarConfigDigest` (fail-closed, config-digest binding, not full manifest digest). Export the pushed digest as job output.
   - Step `Push image from transfer package to ECR` (id `push`): tras `docker push`, lee
     `aws ecr describe-images --image-ids imageTag=${GITHUB_SHA}` (digest autoritativo de ECR, no el stdout de
     `docker push`) y ejecuta `node scripts/ci/deploy-digest-verify.mjs --expected-digest
@@ -64,7 +64,7 @@ project-one-server:latest` del job `docker-build` (tag local muerto: el stack em
 - [x] 3.5 Negative test: mismatched digest must fail the deploy (verify fail-closed behavior).
   - `scripts/ci/deploy-digest-verify.test.mjs`: digest distinto en task definition, referencia por tag, digest
     truncado, servicio con revisión anterior (circuit breaker), task RUNNING con revisión anterior, ECR sin el
-    digest, y CLI con exit 1. 23 tests.
+    digest, y CLI con exit 1. 25 tests.
 
 ### 4. Documentation
 

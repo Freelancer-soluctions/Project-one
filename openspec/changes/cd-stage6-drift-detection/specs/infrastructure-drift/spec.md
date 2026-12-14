@@ -23,12 +23,12 @@ The pipeline SHALL run `terraform plan -refresh-only -detailed-exitcode` on a ni
 
 ### Requirement: Override mechanism
 
-The pipeline SHALL support a maintainer override via `workflow_dispatch` input `override_drift=true` gated by maintainer permission, with an audit log entry.
+The pipeline SHALL support an override via `workflow_dispatch` input `override_drift=true`, gated by the repository permission GitHub already requires to dispatch the workflow (write access), with an audit log entry in the run summary.
 
 #### Scenario: Override with audit log
 
-- **WHEN** a maintainer triggers `workflow_dispatch` with `override_drift=true`
-- **THEN** the gate passes and an audit log entry is recorded
+- **WHEN** a user with write access triggers `workflow_dispatch` with `override_drift=true`
+- **THEN** the gate passes and an audit log entry (actor, commit, run) is recorded
 
 #### Scenario: No override
 
@@ -44,19 +44,19 @@ Drift detection results SHALL be uploaded as an artifact (90 days retention, SAR
 - **WHEN** drift detection completes
 - **THEN** the report is uploaded as an artifact with 90-day retention
 
-### Requirement: No apply if unresolved drift
+### Requirement: Drift is a nightly control, not a deploy gate
 
-The pipeline SHALL NOT apply infrastructure changes if unresolved drift is detected (exit code 2), unless explicitly overridden by a maintainer.
+Drift detection SHALL run as a nightly control and SHALL NOT be wired into the deploy pipeline: a deploy is never blocked by the nightly drift result. Unresolved drift stays visible as a red nightly run until it is resolved, until a maintainer applies the audited override, or until `DRIFT_MODE=alert` is configured.
 
-#### Scenario: Drift blocks apply
+#### Scenario: Unresolved drift stays red
 
 - **WHEN** drift is detected (exit 2) and not resolved or overridden
-- **THEN** the apply step is blocked
+- **THEN** the nightly run stays red and the report lists the drifted resources
 
-#### Scenario: Drift resolved
+#### Scenario: Deploy is not blocked
 
-- **WHEN** drift is resolved (state reconciled via `terraform apply` of the refresh, or manual state correction + re-run green)
-- **THEN** the apply step proceeds
+- **WHEN** a deploy runs while drift is unresolved
+- **THEN** the deploy is not blocked by the drift result (the nightly gate is the control; per-deploy drift is out of scope)
 
 ### Requirement: Stale-state triage
 

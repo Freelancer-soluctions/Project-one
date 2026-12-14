@@ -27,7 +27,7 @@ Stage 6 requires "Infrastructure provisioning IaC (Terraform/CDK/Pulumi)" with o
 
 ## Impact
 
-- Affected specs: new capability `infrastructure-as-code` (ADDED requirements: modules, state, import strategy, plan-time scan, apply gating)
+- Affected specs: none (`skip_specs: true` — operational IaC change; contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md). The earlier "new capability" claim is retracted: this change does not add a spec-level capability.
 - Affected code: new directory `infrastructure/` (or `terraform/`)
 - Esfuerzo: **L** (large)
 - Bloqueante para: reproducibilidad y plan-time scan de Stage 6
@@ -45,7 +45,7 @@ Stage 6 requires "Infrastructure provisioning IaC (Terraform/CDK/Pulumi)" with o
 - Secrets in tfvars/state could expose credentials (H2).
 - WAF scope could be silently dropped if conflated with DNS decision (H3).
 
-## Decision record (2026-12-11)
+## Decisions (2026-12-11)
 
 Decisiones tomadas al implementar; detalle operativo en
 `docs/ci-cd/stage-6-iac-terraform.md`.
@@ -67,3 +67,10 @@ Desviaciones:
   el stack solo se valida estáticamente. Es fail-closed deliberado.
 - `terraform.tfstate` del bootstrap queda local (ignorado por git) y debe
   custodiarse; migrarlo a su propio backend es un follow-up explícito.
+
+## Blocking from day 1
+
+- `terraform plan` must exit 0 (no errors) in CI.
+- `terraform validate` must pass.
+- Policy check (Checkov: HCL in `static`, plan JSON in `plan` and in `apply`) must pass before apply.
+- Negative test: invalid Terraform → plan fails, apply blocked.

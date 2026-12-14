@@ -3733,17 +3733,16 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Config + Secrets injection (Vault/External Secrets Operator)                   │  │
 │  │  │    # Vault CE gratis self-hosted (BSL); ESO gratis (OSS); HCP Vault free dev  │  │
 │  │  │      tier. ArgoCD OSS self-hosted gratis.                                       │  │
-│  │  ├─ Manifest render + apply — DECISIÓN PENDIENTE (elegir UNA):                    │  │
-│  │  │    · A) Push: helm upgrade --install con --wait y rollback automático          │  │
-│  │  │         (--rollback-on-failure en Helm 4; --atomic alias deprecated en         │  │
-│  │  │         upgrade, REMOVIDO en `helm install` en Helm 4 → usar siempre           │  │
-│  │  │         --rollback-on-failure; --wait toma valores watcher/legacy)              │  │
-│  │  │    · B) Pull (GitOps): CI actualiza digest en repo de config y ArgoCD          │  │
-│  │  │         reconcilia (gate gh attestation verify ANTES del commit)               │  │
-│  │  │    # ArgoCD recomienda un repo de config separado (verificado)                 │  │
+│  │  ├─ Manifest render + apply — DECIDIDO: ECS Fargate, push (A)                     │  │
+│  │    · Template versionado + scripts/ci/render-task-definition.mjs                  │  │
+│  │      (determinista: mismos bytes; imagen solo por digest)                         │  │
+│  │    · Gate gh attestation verify repetido en el job de deploy, fail-closed         │  │
+│  │    · Rollback: circuit breaker ECS enable=true,rollback=true                      │  │
+│  │    # K8s (Helm A / GitOps B) descartado: no hay cluster ni repo de config         │  │
+│  │      (docs/ci-cd/stage-6-manifest-render.md §1)                                   │  │
 │  │  ├─ Deployment strategy: rolling con readiness (staging)                            │  │
 │  │  │    # Canary / blue-green / traffic shifting → Stage 10, ya definido allí       │  │
-│  │  ├─ Rollback automático si el despliegue falla (Helm --rollback-on-failure)        │  │
+│  │  ├─ Rollback automático si el despliegue falla (circuit breaker ECS)              │  │
 │  │  └─ Feature flag init (Unleash/LaunchDarkly — flags OFF)                           │  │
 │  │     # LaunchDarkly Developer tier: 1 proyecto, 3 envs, 1k MAU (dev/staging/prod)  │  │
 │  │     # Unleash OSS: 1 proyecto, 2 envs, 5k flags (sin prod) — elegir según envs    │  │
@@ -3795,7 +3794,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │         duración vs umbral, lock waits, diff de esquema, suite post-migrate     │  │
 │  │       · Datos: copia ENMASCARADA (nunca datos reales de prod) o volumen        │  │
 │  │         sintético (~millones de filas + NULLs heredados)                       │  │
-│  │       # Quién genera y refresca la copia enmascarada no está definido          │  │
+│  │       # Decisión: SOLO sintético (C11, docs/ci-cd/stage-6-masked-data.md)      │  │
+│  │       # Quién genera/refresca: se regenera en cada corrida; no hay copia       │  │
 │  │                                                                                   │  │
 │  │  # QUITADO — BOLA/IDOR dinámico + authz (42Crunch / OWASP ZAP API scan)         │  │
 │  │  #   Motivo: duplica Stage 7 SECURITY ("API Security Testing BOLA/rate-limit"); │  │
@@ -3860,15 +3860,59 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  #   fuera de la IaC; por eso va nocturno.                                    │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  GOVERNANCE (Pasos 5 y 6 del ciclo — gate pre-deploy + registro)               │  │
-│  │  ├─ Gate pre-deploy (Paso 5): gh attestation verify oci://<img>@<digest>         │  │
-│  │  │    --owner <ORG> --signer-workflow <ORG>/<REPO>/.github/workflows/<attest>.yml │  │
-│  │  │    (provenance + SBOM con --predicate-type); falla cerrado                    │  │
-│  │  ├─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
-│  │  ├─ (MOVIDO desde Stage 4) record-deployment — acción POST-despliegue          │  │
-│  │  │    (Pact: "after the successful deployment")                                │  │
-│  │  └─ (MOVIDO desde Stage 4) can-i-deploy --to-environment staging (gate         │  │
-│  │       pre-deploy por entorno, Pact)                                            │  │
+│  │  GOVERNANCE (gates pre-deploy + registro post-deploy)                         │  │
+│  │  ├─ ANTES de DEPLOY (ambos deben pasar; fallan cerrado)                       │  │
+│  │  │  ├─ Gate pre-deploy (Paso 5): gh attestation verify oci://<img>@<digest>   │  │
+│  │  │  │    --repo <ORG>/<REPO> --signer-workflow <ORG>/<REPO>/.github/workflows/ │  │
+│  │  │  │    <attest>.yml --source-ref <ref> --deny-self-hosted-runners          │  │
+│  │  │  │    · --owner y --repo no se combinan (el manual exige uno u otro)      │  │
+│  │  │  │    · Una ejecución por tipo: provenance (por defecto) y SBOM           │  │
+│  │  │  │      (--predicate-type https://spdx.dev/Document/v2.3)                   │  │
+│  │  │  │      (--predicate-type https://cyclonedx.org/bom/v1)                    │  │
+│  │  │  │    · El job necesita packages: read (autenticación al registry)         │  │
+│  │  │  │    · Entrega a DEPLOY el digest ya verificado                          │  │
+│  │  │  │    # Disponibilidad: repo público (todos los planes) o GitHub           │  │
+│  │  │  │    #   Enterprise Cloud (privado/interno). Si no aplica -> "rama B"     │  │
+│  │  │  │    #   de Stage 5                                                      │  │
+│  │  │  │    # Exit code ante fallo: convencion general gh = 1 (la pagina del    │  │
+│  │  │  │    #   comando no lo documenta especificamente)                        │  │
+│  │  │  └─ can-i-deploy --to-environment staging (Pact) - solo si hay consumidor  │  │
+│  │  │       separado                                                              │  │
+│  │  │       · Requiere un broker (Pact Broker open source auto-hospedado, o       │  │
+│  │  │         PactFlow Starter gratis: 2 contratos)                               │  │
+│  │  │       · Modo dry-run disponible (--dry-run o PACT_BROKER_CAN_I_DEPLOY_      │  │
+│  │  │         DRY_RUN=true) para probar el pipeline sin bloquear                 │  │
+│  │  └─ DESPUES de TESTING (smoke OK)                                             │  │
+│  │     └─ record-deployment (Pact) - solo si hay consumidor separado              │  │
+│  │          · Se llama al final, cuando el despliegue ya no puede fallar         │  │
+│  │          · Si hay rollback automático, volver a registrar la versión restaurada│  │
+│  │                                                                               │  │
+│  │  # MOVIDO a Stage 9/10 - Change record/ticket linkage (ServiceNow/Jira) (Paso 6)│  │
+│  │  #   Motivo: la autorización de un cambio va antes de implementarlo; vincularlo  │  │
+│  │  #   después de un despliegue a staging no controla nada. Para producción:    │  │
+│  │  #   autorización en Stage 9, registro en Stage 10. Requiere ajustar el Paso 6. │  │
+│  │  #   Ademas: Jira Service Management gestiona cambios solo desde Premium; el    │  │
+│  │  #   plan Free (3 agentes) no lo incluye.                                      │  │
+│  │  #   ServiceNow: enterprise-only, costo alto y NO verificable públicamente.     │  │
+│  │  #     Rango estimado: $100-$200+/fulfiller/mes + TCO 3-5x (implementación,   │  │
+│  │  #     admins, training, customización). Change management solo en tier         │  │
+│  │  #     Advanced+. Requiere licencia DevOps/Integration Hub adicional para      │  │
+│  │  #     integración CI/CD. PDI gratuito solo para aprendizaje/sandbox (no prod). │  │
+│  │  #   GitHub environments en repo privado + Free: NO funcionan environments,     │  │
+│  │  #     protection rules, secrets/variables de environment ni deployment         │  │
+│  │  #     tracking nativo. Para approval gates nativos en privado se requiere     │  │
+│  │  #     Enterprise ($21/user/mes). Workaround: workflow_dispatch manual o       │  │
+│  │  #     gates externos (ServiceNow/Jira/etc. via API).                           │  │
+│  │  #   Decision de gobernanza: para el proyecto actual (repo privado, plan Free),│  │
+│  │  #     los deployment protection rules nativos de GitHub NO estan disponibles.  │  │
+│  │  #     Opciones: (a) convertir repo a publico, (b) upgradear a Enterprise,     │  │
+│  │  #     (c) workflow_dispatch + revisión manual, (d) gate externo vía API.       │  │
+│  │  # OPCIONAL (sin verificar en repo privado + Free) - registro de despliegue:   │  │
+│  │  #   un job con `environment: staging` crea un deployment object en GitHub por  │  │
+│  │  #   defecto (deployment: false lo desactiva); alternativa gratuita al registro.│  │
+│  │  #   En repo privado + Free: el deployment object se crea (el environment se   │  │
+│  │  #   crea implícitamente al referenciarlo), pero protection rules, secrets y   │  │
+│  │  #   variables de environment NO estan disponibles (solo repos públicos en Free).│  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
         │
@@ -4110,7 +4154,7 @@ stage5-security-complete]`; tag de git `vX.Y.Z` (creado por el core, sin commits
 
 > El binding en el ruleset todavía NO está aplicado: un required check debe poder pasar en el head del PR y hoy Stage 5
 > solo corre en push a `main`. Ver `docs/CONTEXT-CICD.md` §29.11.
-
+>
 > **Límites y pruebas pendientes de la caja QUALITY (build-time):**
 >
 > - **container-structure-test (CST):** ✅ exit codes verificados empíricamente — exit 0 (pass) / exit 1 (fail). CST está
@@ -4156,7 +4200,7 @@ del diagrama: cada check local DEBE tener espejo en CI): `npm run check:manifest
 `.husky/pre-commit`. Los controles SECURITY contra las amenazas subyacentes (dependency confusion, typosquatting) son
 jobs distintos del bloque 2C: `dependency-review`, `lockfile-audit` y `typosquat-guarddog`.
 
-**GOVERNANCE TRANSVERSAL (CONTINUOUS) — capa continua que recorre todo el pipeline (commit → audit)**
+#### GOVERNANCE TRANSVERSAL (CONTINUOUS) — capa continua que recorre todo el pipeline (commit → audit)
 
 No es una caja aislada en un stage: es una capa transversal continua que se aplica en paralelo a Testing / Security /
 Quality durante los 7 momentos del ciclo de governance (commit → PR → merge → build/artifact → deploy → post-deploy →

@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-12
+skip_specs: true
+# Rationale: operational change. GitHub Deployment object registration is an
+# evidence control, not a behavioral spec change. Contract lives in
+# docs/ci-cd/stage-6-deploy-staging-adjusted.md.

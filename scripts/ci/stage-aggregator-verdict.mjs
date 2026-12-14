@@ -42,7 +42,10 @@
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
-//          stage5-packaging | stage5-security | artifact | stage6-testing
+//          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security
+//
+// `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
+// solo añaden jobs a su `needs`. Ningún skip está autorizado.
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
 // Salida: una línea `<job>: <result>` por entrada problemática; exit 1 si hay
@@ -66,6 +69,7 @@ const DISABLED_JOBS = {
   'stage5-security': new Set(),
   artifact: new Set(),
   'stage6-testing': new Set(),
+  'stage6-security': new Set(),
 };
 
 /**
@@ -129,6 +133,7 @@ const MODE_LABELS = {
   'stage5-security': 'STAGE 5 SECURITY',
   artifact: 'ARTIFACT & SIGN',
   'stage6-testing': 'STAGE 6 TESTING',
+  'stage6-security': 'STAGE 6 SECURITY',
 };
 
 /**
@@ -187,7 +192,7 @@ function isSkipAuthorized(mode, job, areas = {}, event = '', flags = {}) {
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)

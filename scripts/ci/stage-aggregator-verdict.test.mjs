@@ -1060,6 +1060,24 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
     ).toEqual(['deployment-smoke: skipped']);
   });
 
+  it('stage6-security: rejects any skip (S1-owned aggregator)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage6-security',
+        needs: { 'iac-plan-scan-verify': success },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage6-security',
+        needs: { 'iac-plan-scan-verify': skipped },
+        event: 'push',
+      })
+    ).toEqual(['iac-plan-scan-verify: skipped']);
+  });
+
   it('artifact: is red if either sub-aggregator is not success', () => {
     expect(
       evaluateStageAggregator({
@@ -1099,6 +1117,7 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
     ['stage5-security', 'STAGE 5 SECURITY'],
     ['artifact', 'ARTIFACT & SIGN'],
     ['stage6-testing', 'STAGE 6 TESTING'],
+    ['stage6-security', 'STAGE 6 SECURITY'],
   ])('CLI: %s exits 0 with a green needs', (mode, label) => {
     const { status, stdout } = runCliResult({
       mode,

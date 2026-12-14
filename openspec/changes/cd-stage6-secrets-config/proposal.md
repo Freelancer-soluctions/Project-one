@@ -22,7 +22,7 @@ Stage 6 includes "Config + Secrets injection (Vault/External Secrets Operator)".
 
 ## Impact
 
-- Affected specs: new capability `secrets-management` (ADDED if K8s; `skip_specs: true` + rationale if ECS)
+- Affected specs: none (`skip_specs: true` — ECS-first path). The K8s path (ESO/Vault) would require flipping `skip_specs` to false and adding a `secrets-management` delta spec.
 - Affected code: `deploy/` or `k8s/` (only if K8s)
 - Esfuerzo: **S** (ECS) / **M** (K8s)
 - Bloqueante para: C4 (uses as reference, not blocking)
@@ -41,7 +41,7 @@ Stage 6 includes "Config + Secrets injection (Vault/External Secrets Operator)".
 - Secret sprawl if SM ARNs drift.
 - GitOps key-management failure (age key loss = unrecoverable manifests).
 
-## Decision record (2026-12-11)
+## Decisions (2026-12-11)
 
 **Plataforma: ECS Fargate (ya provisionada por C5). No se instala Vault ni
 ESO. La rama K8s queda documentada como condicional.**
@@ -64,3 +64,9 @@ la app**: formaliza un patrón ya implementado en C1/C5/C6 y lo verifica con un
 guard. La capability `secrets-management` solo tendría delta si se eligiera K8s
 (ESO/Vault), que queda fuera de alcance. Requisitos operativos y verificación:
 `docs/ci-cd/secrets-management.md` §2–§9.
+
+## Blocking from day 1
+
+- Secret scanning (Gitleaks) must pass in CI.
+- No plaintext secrets in repository or workflow files.
+- Negative test: committed secret → pipeline fails (fail-closed).

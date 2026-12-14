@@ -36,7 +36,7 @@
 ### 6. CI both-path test
 
 - [ ] 6.1 Add matrix workflow (ON/OFF) per §46.9 of `ci-cd-pipeline-empresarial.md` in `.github/workflows/`. — Desviación: los dos caminos se prueban en los tests unitarios de ambos workspaces (ON, OFF, JSON roto, proveedor caído/timeout), que ya corren en `test-unit-client`/`test-unit-server`; no se duplica la suite con una matriz de dos `npm ci`. Al integrar el SDK, la matriz ON/OFF se añadirá en ese change.
-- [x] 6.2 Add flag-expiry check (detect flags >30 days without cleanup). — `scripts/ci/feature-flag-registry.mjs` + job `feature-flags-guard` (`ci.yml`, en `prebuild-quality-complete.needs`): warning >30 días, error >60 para release/experiment.
+- [x] 6.2 Add flag-expiry check (detect flags >30 days without cleanup). — `scripts/ci/feature-flag-registry.mjs` + job `feature-flags-guard` (`ci.yml`, en `prebuild-quality-complete.needs` y registrado en `docs/learning/quality-policy.md` §2): warning >30 días, error >60 para release/experiment.
 - [ ] 6.3 Verify both paths pass in CI. — Pendiente del primer PR: los 38 tests nuevos (11 del script + 15 server + 12 client) pasan en local; el job aún no ha corrido en Actions.
 
 ### 7. Documentation
@@ -51,4 +51,4 @@
 - [ ] 8.1 Verify flags evaluate OFF in staging with provider reachable. — Bloqueada: requiere entornos/AWS y proveedor.
 - [ ] 8.2 Verify flags evaluate OFF in staging with provider unreachable (fail-closed). — Bloqueada: requiere staging. El caso está cubierto en unit tests (proveedor que lanza y timeout).
 - [ ] 8.3 Verify both-path CI passes (ON and OFF). — Pendiente de la primera corrida del workflow (ver 6.3).
-- [x] 8.4 Verify server boots with SDK key absent (defaults OFF). — Cubierto por unit test y por `initFeatureFlags` sin variable; el smoke de staging queda en 8.1.
+- [x] 8.4 (dedupe) Boot-without-SDK-key already covered by task 3.4; this slot now tracks the staging smoke follow-up (8.1).

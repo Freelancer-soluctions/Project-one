@@ -6,11 +6,11 @@
 
 **Rationale:** The repo deploys to ECS Fargate. AWS Secrets Manager ARN injection already covers ECS. Vault/ESO only applies if migrating to Kubernetes.
 
-## ADR-2: ECS path = AWS Secrets Manager (no code change)
+## ADR-2: ECS path = AWS Secrets Manager (no runtime code change)
 
-**Decision:** Document AWS Secrets Manager as the valid solution. No code change needed.
+**Decision:** Document AWS Secrets Manager as the valid solution. No app or runtime code changes. The only code is the CI config guard `scripts/ci/secrets-config-guard.mjs` plus its step in the `secrets` job.
 
-**Rationale:** Secrets are already injected via `STAGING_*_SECRET_ARN` in the task definition. The "gap" is documentation, not implementation.
+**Rationale:** Secrets are already injected via `STAGING_*_SECRET_ARN` in the task definition. The "gap" is documentation plus a check that keeps `environment:` free of secret values.
 
 ## ADR-3: K8s path = ESO over Vault CE
 
@@ -26,13 +26,17 @@
 
 ## Threat Model
 
-| Threat              | Mitigation                                                         |
-| ------------------- | ------------------------------------------------------------------ |
-| Secret in git       | Never commit secrets; use SOPS+age for GitOps (option B)           |
-| Secret sprawl       | Env-scoped secrets (staging ≠ prod)                                |
-| Secret leak in logs | `::add-mask::` in GitHub Actions; structured logs exclude env vars |
+| Threat              | Mitigation                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| Secret in git       | Gitleaks on the PR diff + `secrets-config-guard` on `deploy/` and `infrastructure/` (inline values fail) |
+| Secret in manifest  | Render accepts only ARNs (`secrets[].valueFrom`); `environment:` holds config only                       |
+| Secret sprawl       | Env-scoped secrets (staging ≠ prod, `STAGING_*` / `PROD_*` prefixes)                                     |
+| Secret leak in logs | `::add-mask::` in GitHub Actions; structured logs exclude env vars                                       |
+
+Deferred (K8s / GitOps only): SOPS+age for manifests (C6 option B). It does
+not apply to the chosen ECS push path.
 
 ## Rollback Plan
 
-- ECS: no rollback needed (documentation change only).
+- ECS: remove the `Guard secrets config (ARN-only)` step from the `secrets` job. Runtime is untouched (documentation plus CI check).
 - K8s: revert ExternalSecret changes; secrets remain in AWS SM.

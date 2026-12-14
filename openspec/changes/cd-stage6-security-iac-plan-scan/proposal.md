@@ -12,7 +12,7 @@ Stage 6 (Deploy Staging) requires "IaC plan-time scan (Checkov) — ANTES del ap
 - Extract verification logic into testable module `scripts/ci/iac-plan-scan-verify.mjs` (+ tests) following repo pattern.
 - Document prerequisite ordering (`TF_PLAN_ENABLED=true` + AWS provisioning must precede enabling this gate).
 - Document ruleset-binding decision (21227644, manual owner action).
-- `skip_specs: true` — spec `infrastructure-as-code` already exists in C5.
+- `skip_specs: true` — operational change (Checkov plan-time scan + aggregator wiring); no spec-level capability is added or modified. (Earlier "spec already exists in C5" claim retracted: no `infrastructure-as-code` capability exists.)
 
 ## Non-Goals (scope boundary)
 
@@ -24,7 +24,7 @@ Stage 6 (Deploy Staging) requires "IaC plan-time scan (Checkov) — ANTES del ap
 
 ## Impact
 
-- Affected specs: `infrastructure-as-code` (MODIFIED: cableado al agregador de Stage 6)
+- Affected specs: none (`skip_specs: true` — operational change; contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md).
 - Affected code: `.github/workflows/deploy.yml`, `scripts/ci/iac-plan-scan-verify.mjs`, `scripts/ci/iac-plan-scan-verify.test.mjs`
 - Esfuerzo: **S** (small)
 - Bloqueante para: ninguno (S1 es independiente de S2/S3/S4/S5)
@@ -49,6 +49,4 @@ Stage 6 (Deploy Staging) requires "IaC plan-time scan (Checkov) — ANTES del ap
 
 ## Blocking from day 1
 
-- `iac-plan-scan-verify` fail-closed (si el scan no pasó o no se encuentra, falla).
-- Cableado al agregador `stage6-security-complete` (no skips authorized).
-- Negative test: scan failure blocks deploy.
+- `iac-plan-scan-verify` fail-closed (si el scan no pasó o no se encuentra, falla), **una vez que `TF_PLAN_ENABLED=true` y los hitos AWS estén completos**. Mientras `TF_PLAN_ENABLED != true`, el gate informa y no bloquea (prerequisito C5), consistente con ADR-3.

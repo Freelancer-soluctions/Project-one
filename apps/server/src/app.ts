@@ -12,6 +12,7 @@ import { secretsClient } from './config/aws/secret-manager.client.js';
 import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { prisma } from './config/db.js';
 import { readBuildVersion } from './utils/version/build-version.js';
+import { createReadyHandler } from './utils/health/ready-handler.js';
 const app = express();
 
 // middleware (helmet PRIMERO: cabeceras de seguridad desde la primera respuesta)
@@ -75,6 +76,21 @@ app.get('/health', async (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Readiness (change `cd-stage6-deployment-smoke`): 200 solo si la DB responde
+// y NO hay migraciones pendientes en `_prisma_migrations`; 503 en cualquier
+// otro caso (DB caída, timeout de 1 s, tabla ausente). El body no expone
+// detalles de DB. El healthCheck de ECS sigue en `/health` (liveness), para no
+// reiniciar tasks durante un `migrate deploy`.
+app.get(
+  '/ready',
+  createReadyHandler(
+    () =>
+      prisma.$queryRaw<
+        Array<{ pending: number | bigint | string }>
+      >`SELECT COUNT(*)::int AS pending FROM "_prisma_migrations" WHERE "finished_at" IS NULL AND "rolled_back_at" IS NULL`
+  )
+);
 
 // Metadatos del build (change `ci-write-version-metadatos`): soporte identifica
 // el commit desplegado sin acceso al registro. El archivo lo escribe

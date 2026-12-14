@@ -8,7 +8,7 @@ Stage 6 requires verifying the expand-phase migration against production-volume 
 
 - **Seed de volumen sintético (fase 1, sin datos de prod):** `scripts/ci/seed-volume-db.mjs` or SQL with `generate_series` (~30M rows ≈ 1 GB in seconds), `setseed(0.42)` for reproducibility, FK skew with `power(random(), k)`, **inherited NULLs** (non-uniform NULL distribution modeled, not uniform), Faker (Node) only where realistic values are needed. Runs in an ECS one-off task / dedicated job against a `volume-test` DB (not staging RDS directly — decide in decision 10).
 - **Medición:** wall-clock of `prisma migrate deploy` vs configurable threshold (fail if > N s, default 300s); capture **lock waits** during migration: RDS param group with `log_lock_waits=on` + `deadlock_timeout` (C5) and queries of `pg_stat_activity` (`wait_event_type='Lock'`) + `pg_locks` join `pg_stat_activity` (blocking tree), dumped as artifact (excluding secrets); derived metrics (max lock wait, number of blocks).
-- **Schema diff post-migrate:** `prisma migrate diff --from-migrations --to-schema-datamodel ... --exit-code` (reusar patrón de `scripts/ci/db-contract.mjs`) against the volume-populated DB post-migration + clean `prisma migrate status`. Note: exit code 2 (non-empty diff) must be treated as failure.
+- **Schema diff post-migrate:** `prisma migrate diff --from-migrations --to-schema-datamodel ... --exit-code` (reusar patrón de `scripts/ci/db-contract.mjs`, incluida `--shadow-database-url` desde `SHADOW_DATABASE_URL`; Prisma la exige con `--from-migrations`) against the volume-populated DB post-migration + clean `prisma migrate status`. The Prisma/npm commands run with `cwd=apps/server`. Note: exit code 2 (non-empty diff) must be treated as failure.
 - **Suite post-migrate:** `test:integration` running against the volume-populated DB (not empty) — or a representative subset if full suite is too slow/expensive.
 - **Report:** JSON + JUnit/artifact `migration-volume-report` and fail-closed gate.
 - **Tooling decision:** Prisma native first (`migrate status`/`diff`, already in repo) for consistency; Atlas `migrate lint` (50+ analyzers, DS101-DS103 destructive, locking detection) only if locking lint at PR level is wanted (complementary to existing `migration-expand-guard`).
@@ -22,7 +22,7 @@ Stage 6 requires verifying the expand-phase migration against production-volume 
 
 ## Impact
 
-- Affected specs: `cd-staging-deploy` (MODIFIED: migration volume verification)
+- Affected specs: none (`skip_specs: true` — operational measurement gate; contract lives in docs/ci-cd/stage-6-db-migrations.md and stage-6-deploy-staging-adjusted.md). The earlier `cd-staging-deploy` reference is retracted: no such capability exists.
 - Affected code: `scripts/ci/seed-volume-db.mjs`, `scripts/ci/seed-volume-db.test.mjs`, `scripts/ci/migration-volume-verify.mjs`, `.github/workflows/deploy.yml` (new job or task one-off)
 - Esfuerzo: **L** (large)
 - Bloqueante para: none (depends on C3 + C9)
@@ -33,7 +33,7 @@ Stage 6 requires verifying the expand-phase migration against production-volume 
 - C3 (`cd-stage6-db-migrations-staging`) — expand phase + one-off task pattern + IAM delta.
 - C5 (`cd-stage6-iac-terraform`) — RDS param group (`log_lock_waits`, `deadlock_timeout`), WAF/TLS (coordination, not implementation).
 - C9 (`cd-stage6-deployment-smoke`) — smoke green before volume verification.
-- C11 (`cd-stage6-masked-data-copy`) — C11's decision record is the single source of truth for synthetic-vs-masked; C10 consumes it.
+- C11 (`cd-stage6-masked-data-copy`) — context only: C11's decision record (a document, not this change) is the single source of truth for synthetic-vs-masked. C10 does not block on C11; it consumes the decision record. If C11 is archived as no-op, C10 still runs with the synthetic decision.
 - AWS hitos 7.x (RDS provisioned).
 
 ## Risks
@@ -54,7 +54,7 @@ Stage 6 requires verifying the expand-phase migration against production-volume 
 
 ## skip_specs
 
-This change is operational (scripts + workflow + measurement). `skip_specs: true` with rationale: migration volume verification is a measurement gate, not a behavioral spec change. The affected spec `cd-staging-deploy` is modified by C3; this change adds a measurement/verification step. Contract lives in `docs/ci-cd/stage-6-db-migrations.md` and `stage-6-deploy-staging-adjusted.md`.
+This change is operational (scripts + workflow + measurement). `skip_specs: true` with rationale: migration volume verification is a measurement gate, not a behavioral spec change. (The earlier "affected spec `cd-staging-deploy`" claim is retracted: no such capability exists.) Contract lives in `docs/ci-cd/stage-6-db-migrations.md` and `stage-6-deploy-staging-adjusted.md`.
 
 ## Blocking from day 1
 

@@ -2,6 +2,6 @@ schema: spec-driven
 created: 2026-12-11
 skip_specs: true
 # Rationale: operational/workflow change. The smoke test is a verification gate,
-# not a behavioral spec change. The affected spec cd-staging-deploy is modified by
-# C1/C2/C3; this change adds a post-deploy verification step. Contract lives in
+# not a behavioral spec change. (The earlier "affected spec cd-staging-deploy" claim
+# is retracted: no such capability exists.) Contract lives in
 # docs/ci-cd/stage-6-deploy-staging-adjusted.md and ci-cd-pipeline-empresarial.md.

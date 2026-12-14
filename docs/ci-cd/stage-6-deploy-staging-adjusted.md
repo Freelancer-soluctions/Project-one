@@ -139,9 +139,13 @@ Los deploys referencian la imagen por **digest**, nunca por tag: `project-one-se
 plataforma, porque `ecr-push` hace `docker load` + `docker push` del tar del paquete (no del índice). Por eso el
 digest del índice no existe en ECR y no se puede desplegar.
 
-La comparación es **manifest-to-manifest y fail-closed**: `ecr-push` aserta que el digest que ECR reporta para el tag
-SHA es exactamente el `platformDigest` que verificó `transfer-gate`; un desvío falla el job (la imagen de ECR no sería
-la atestada). El digest asertado viaja como output (`ecr-push` → `deploy-staging` → `deploy-production`).
+La aserción cross-registry es **por config digest y fail-closed**: el manifiesto completo cambia de media type entre
+GHCR (OCI, con attestations) y ECR (Docker schema2, sin attestations), así que comparar digests de manifiesto nunca
+coincide. `ecr-push` extrae el manifiesto de ECR (`aws ecr batch-get-image`) y ejecuta
+`published-digest-verify.mjs` contra el `tarConfigDigest` del `digest-manifest` (el config digest del tar, que el
+push preserva). Un desvío falla el job (la imagen de ECR no sería la atestada). El digest asertado que viaja como
+output (`ecr-push` → `deploy-staging` → `deploy-production`) es el **digest de manifiesto reportado por ECR**
+(`imageDigest`), no el `platformDigest` del gate, porque ECS resuelve el pull contra ECR.
 
 ### Verificación post-deploy (fail-closed)
 
@@ -202,6 +206,44 @@ flujo.
    cuenta (el YAML volvería al comportamiento previo: un pendiente).
 4. El rollback no toca datos: la activación solo lee artefactos, publica una imagen y actualiza la task definition
    del servicio; un deploy fallido lo revierte el circuit breaker (§6) y el servicio conserva la revisión anterior.
+
+## 9b. TESTING — Deployment Smoke Test (change `cd-stage6-deployment-smoke`)
+
+Una sola pasada externa (dominio + TLS + WAF) después de actualizar el servicio:
+
+| Check            | Contrato                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`    | 200 (liveness + DB)                                                                                                             |
+| `GET /ready`     | 200 solo si `_prisma_migrations` no tiene pendientes excluyendo `rolled_back_at` (raw query, timeout 1 s, tabla ausente => 503) |
+| digest           | el `image` de la revisión registrada == `EXPECTED_DIGEST` (fail-closed)                                                         |
+| `migrate status` | task one-off ECS con la misma red del servicio, exit 0                                                                          |
+| TLS              | certificado con ≥ 7 días restantes (SNI; cualquier error TLS falla)                                                             |
+| read             | `GET /version` 200 (sin auth)                                                                                                   |
+| canary           | opcional, `CANARY_ENABLED=true` (default off)                                                                                   |
+
+**Frontera Stage 6 vs Stage 7**: este smoke verifica que el deploy aterrizó y sirve; los journeys de usuario son la
+Smoke Suite de Stage 7 (`npm run test:smoke`), que sigue separada en el mismo job. El `healthCheck` de ECS sigue en
+`/health` (liveness) para no reiniciar tasks durante `migrate deploy`. El agregador `stage6-testing-complete` es
+estricto (ningún skip autorizado) y debe bindearse al ruleset `21227644` (acción manual).
+
+## 9c. SECURITY — gates de Stage 6
+
+| Gate                     | Qué verifica                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Dónde                                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| IaC plan scan            | que `Terraform: Static` y `Terraform: Plan + plan-scan` pasaron para el commit desplegado (Checks API, fail-closed). Si el commit no tocó `infrastructure/**`, `terraform.yml` o `.config/.checkov.yml`, no hay scan que exigir (skip explícito). El plan corre también en `push` (el deploy no ocurre en PR). En un push ambos workflows arrancan a la vez: el gate reintenta mientras los checks estén pendientes (exit 2, 20 × 30 s) y corta en el acto con un check fallido (exit 1). | job `iac-plan-scan-verify` → agregador `stage6-security-complete` en `deploy.yml` |
+| Drift                    | `terraform plan -refresh-only -detailed-exitcode` nocturno; exit 2 bloquea (o alerta con `DRIFT_MODE=alert`)                                                                                                                                                                                                                                                                                                                                                                              | `.github/workflows/infrastructure-drift.yml` (ver `stage-6-drift-detection.md`)   |
+| Datos sin PII            | muestra de CI sin email/teléfono/RFC/CURP                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `scripts/ci/masked-data-verify.mjs` (ver `stage-6-masked-data.md`)                |
+| Controles K8s (S3/S4/S5) | N/A: el runtime es ECS, no Kubernetes                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `stage-6-kubernetes-controls-n-a.md`                                              |
+
+`stage6-security-complete` es estricto (ningún skip autorizado) y se cablea a
+`deploy-staging.needs`: si el scan IaC no está verde, el deploy no avanza. Con
+`TF_PLAN_ENABLED != true` el job informa y no bloquea (prerequisito C5).
+
+**Ownership (S1):** `cd-stage6-security-iac-plan-scan` es el único owner del mode
+`stage6-security` y del agregador inicial `stage6-security-complete`
+(`needs: [iac-plan-scan-verify]`). S2–S5 (drift, posture, masked-data, pact)
+solo añaden su job al `needs` del agregador; no crean un segundo agregador ni un
+segundo mode.
 
 ## 10. Referencias
 

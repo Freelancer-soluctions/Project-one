@@ -11,14 +11,14 @@ Stage 6 (Deploy Staging) requires a Deployment Smoke Test that verifies the depl
   1. `GET /health` → 200 (liveness + DB reachable).
   2. `GET /ready` → 200 (readiness + migrations applied). Raw query: `SELECT COUNT(*) FROM "_prisma_migrations" WHERE "finished_at" IS NULL`; 1000 ms timeout; any error → 503; response body limited to `{ status, timestamp }` (no DB details). Table missing → 503.
   3. Digest equality: re-assert using `deploy-digest-verify.mjs` logic (fail-closed). Pass `EXPECTED_DIGEST` from `ecr-push` job output. Digest = `platformDigest` from `digest-manifest.json`, never `indexDigest`.
-  4. `prisma migrate status` in an ECS one-off task (same pattern as C3) — exit ≠ 0 → fail. Requires task-def with migrations shipped, `DATABASE_URL` via Secrets Manager, `ecs:RunTask`/`DescribeTasks`/`StopTask` + scoped `iam:PassRole`.
+  4. `prisma migrate status` in an ECS one-off task (same pattern as C3: service network, `assignPublicIp` taken from the service) — exit ≠ 0 → fail. Requires task-def with migrations shipped, `DATABASE_URL` via Secrets Manager, `ecs:RunTask`/`DescribeTasks`/`StopTask` + scoped `iam:PassRole`.
   5. TLS certificate validity: `curl`/`openssl s_client` over the public domain → cert not expired and ≥ 7 days remaining (SNI verified). Fail-closed on any TLS error.
   6. One representative read request → 200 (endpoint: `/version` if build metadata present, else a documented public read; auth mode: none for public reads).
   7. Optional canary window (2–5 min): in-script, env-gated (`CANARY_ENABLED=true`, default off day 1). Sample error-rate (ALB 5XX + smoke failure rate) against configurable threshold. No aggregator skip authorization needed.
 - Wire into `deploy-staging` (and optionally `deploy-production`) **after** the existing health check, replacing/absorbing ad-hoc steps at `deploy.yml:694-716`. Keep `npm run test:smoke` (Stage 7 app-level smoke) separate. Comments must state this is **not** the Smoke Suite of Stage 7.
 - Add `STAGING_URL` to GitHub Environment `staging` (must be the external path: domain + TLS + WAF, not ALB DNS direct).
 - Register mode `stage6-testing` in `scripts/ci/stage-aggregator-verdict.mjs` (strict: no skips authorized) + extend `stage-aggregator-verdict.test.mjs`.
-- Create aggregator `stage6-testing-complete` (strict, no skips authorized): `if: always()`, `needs: [deployment-smoke]`, mode `stage6-testing`. Bind to ruleset 21227644 as required check (manual owner action).
+- Create aggregator `stage6-testing-complete` (strict, no skips authorized): `if: always()`, `needs: [deploy-staging]` (the smoke is a step of that job), mode `stage6-testing`. Bind to ruleset 21227644 as required check (manual owner action).
 - Document the Stage 6 vs Stage 7 boundary in `docs/ci-cd/stage-6-deploy-staging-adjusted.md` and `docs/ci-cd/ci-cd-pipeline-empresarial.md`.
 
 ## Non-Goals (scope boundary)
@@ -31,7 +31,7 @@ Stage 6 (Deploy Staging) requires a Deployment Smoke Test that verifies the depl
 
 ## Impact
 
-- Affected specs: `cd-staging-deploy` (MODIFIED: post-deploy smoke verification)
+- Affected specs: none (`skip_specs: true` — operational verification gate; contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md). The earlier `cd-staging-deploy` reference is retracted: no such capability exists.
 - Affected code: `apps/server/src/app.ts`, `scripts/ci/deployment-smoke.mjs`, `scripts/ci/deployment-smoke.test.mjs`, `.github/workflows/deploy.yml`, `scripts/ci/stage-aggregator-verdict.mjs`, `scripts/ci/stage-aggregator-verdict.test.mjs`
 - Esfuerzo: **M** (medium)
 - Bloqueante para: C10 (migration volume verification requires a green deploy with smoke passed)
@@ -46,7 +46,7 @@ Stage 6 (Deploy Staging) requires a Deployment Smoke Test that verifies the depl
 
 ## skip_specs
 
-This change is operational (workflow + scripts + endpoint). `skip_specs: true` with rationale: the smoke test is a verification gate, not a behavioral spec change. The affected spec `cd-staging-deploy` is modified by C1/C2/C3; this change adds a post-deploy verification step. Contract lives in `docs/ci-cd/stage-6-deploy-staging-adjusted.md` and `ci-cd-pipeline-empresarial.md`.
+This change is operational (workflow + scripts + endpoint). `skip_specs: true` with rationale: the smoke test is a verification gate, not a behavioral spec change. (The earlier "affected spec `cd-staging-deploy`" claim is retracted: no such capability exists.) Contract lives in `docs/ci-cd/stage-6-deploy-staging-adjusted.md` and `ci-cd-pipeline-empresarial.md`.
 
 ## Decisions
 
@@ -61,3 +61,9 @@ This change is operational (workflow + scripts + endpoint). `skip_specs: true` w
 - Aggregator `stage6-testing-complete` is strict (`if: always()`, no skips authorized) and must be bound to ruleset 21227644 as required check (manual owner action, out-of-repo, same pattern as `Build Quality Complete` binding).
 - Negative test: mismatched digest must fail the smoke (fail-closed).
 - Script follows repo pattern: logic in testable module, workflow only invokes CLI. Unit tests in `deployment-smoke.test.mjs`.
+
+## Risks
+
+- Smoke test false positive on transient network blip → mitigated by single external pass + retry policy documented.
+- Digest mismatch between deployed and verified image → fail-closed aborts.
+- ECS healthCheck misconfiguration → caught by `/ready` endpoint verification.

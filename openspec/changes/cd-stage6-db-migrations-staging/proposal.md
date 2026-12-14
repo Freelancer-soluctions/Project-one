@@ -42,3 +42,21 @@ with tests. Inventing a capability just to hold the delta would duplicate that c
 - IAM: OIDC role needs `ecs:RunTask`, `ecs:DescribeTasks`, `ecs:StopTask`, and scoped `iam:PassRole` on task/execution roles.
 - Network: subnet IDs and migrate-task SG for `run-task --network-configuration`.
 - Parent change: `cd-aws-deploy-pipeline` tasks 7.2 and 7.3.
+
+## Risks
+
+- Migration applied against a non-empty staging DB with stale schema → fail-closed aborts deploy (mitigate with `migrate status` pre-check).
+- Long-running migration exceeds deploy window → rollback to app-only (schema is backward-compatible via expand/contract).
+- Migration drift between environments → caught by `prisma diff --exit-code` in CI.
+
+## Decisions
+
+- **Expand/contract only**: no destructive changes in a single migration; contract phase deferred to a later release.
+- **Fail-closed**: any migration error aborts the deploy; no partial apply.
+- **Staging-first**: migrations run in staging before production; production deploy consumes the same migration set.
+
+## Blocking from day 1
+
+- `prisma migrate deploy` must exit 0 against a clean test DB in CI.
+- `prisma diff --exit-code` must report no drift.
+- Negative test: a failing migration must abort the deploy (fail-closed).

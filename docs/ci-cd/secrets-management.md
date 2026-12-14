@@ -72,7 +72,8 @@ la misma acotación.
   proposal lo excluye de este change).
 - RDS: el master lo gestiona `manage_master_user_password = true`
   (`infrastructure/modules/rds`); AWS genera y rota el secreto, y la app lo
-  consume vía `DATABASE_URL` montada desde Secrets Manager (C7).
+  consume vía `DATABASE_URL` montada desde Secrets Manager (change C7, aún no
+  creado: crea los secretos de aplicación).
 - Cambiar un secreto no requiere deploy: el siguiente reinicio de task recoge el
   valor. Un cambio de esquema de credenciales sí es un change aparte.
 
@@ -109,6 +110,8 @@ falle, no mute el entorno incorrecto.
 | Flags de producto        | Snapshot JSON del entorno (público)                                 | `FEATURE_FLAGS` / `VITE_FEATURE_FLAGS`                                |
 | Config del contenedor    | `environment:` del template renderizado                             | `NODE_ENV=staging`, `PORT=3000`                                       |
 | ARNs de secretos         | GitHub **environment secrets**                                      | `STAGING_DATABASE_URL_SECRET_ARN`, `STAGING_JWT_SECRET_SECRET_ARN`, … |
+| Región del contenedor    | GitHub **environment secret** `STAGING_AWS_REGION_SECRET_ARN`       | llega como `secrets[]` (`AWS_REGION`), no en `environment:`           |
+| Release de Sentry        | `environment:` renderizado desde `GIT_SHA`                          | `SENTRY_RELEASE=<sha corto/largo>`                                    |
 
 ## 8. Límites con otros changes
 

@@ -38,7 +38,7 @@ Stage 6 requires verification with production-volume data, but the doc explicitl
 ## Dependencies
 
 - C5 (`cd-stage6-iac-terraform`) — RDS/snapshots/S3/KMS/IAM.
-- C10 (`cd-stage6-migration-volume-verification`) — volume verification, synthetic-vs-masked decision (C11's decision record is single source of truth).
+- C10 (`cd-stage6-migration-volume-verification`) — context only: C10 performs volume verification and produces the synthetic-vs-masked decision record that C11 consumes. C11 does not block on C10; it references the decision record (a document).
 - C3 (`cd-stage6-db-migrations-staging`) — staging RDS + one-off task pattern.
 - Security review (OWASP/PIA) — must precede implementation.
 - AWS hitos 7.x (RDS provisioned).
@@ -46,12 +46,10 @@ Stage 6 requires verification with production-volume data, but the doc explicitl
 
 ## Risks
 
-- Vault CE BSL licensing (not true OSS).
-- ESO CRD upgrade cadence.
-- Secret sprawl if SM ARNs drift.
-- GitOps key-management failure (age key loss = unrecoverable manifests).
 - PII exposure if masking verification fails silently.
 - RDS extension unavailable → external pipeline complexity.
+- Volume seed data drift between staging and production-like datasets.
+- Masking rule regression when schema changes (new columns unmasked by default).
 
 ## Decisions
 
@@ -60,6 +58,7 @@ Stage 6 requires verification with production-volume data, but the doc explicitl
 - **Masking location:** RDS extension (if available) vs external container (if not).
 - **Cadence:** weekly default (configurable).
 - **Refresh concurrency:** one refresh at a time (advisory lock).
+- **Outcome (2026-12-11): synthetic accepted.** Phase 2 (masked copy, `anon`, S3/KMS) is archived as no-op; only the fail-closed `masked-data-verify` gate, the delta spec and the decision record are implemented. Aggregator wiring is not applied (task 7.1), because no masked-copy phase exists.
 
 ## skip_specs
 

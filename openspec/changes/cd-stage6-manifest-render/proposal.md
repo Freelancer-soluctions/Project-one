@@ -25,8 +25,8 @@ Stage 6 requires "Manifest render + apply" with automatic rollback. Today the "m
 
 ## Impact
 
-- Affected specs: new capability `manifest-render-apply` (ADDED requirements: gate-before-apply, rollback-on-failure, B gate-before-commit)
-- Affected code: `.github/workflows/deploy.yml`, new directory `deploy/` or `helm/`
+- Affected specs: new capability `manifest-render-apply` (ADDED requirements: determinista/fail-closed render, gate-before-apply, rollback-on-failure con circuit breaker ECS). Las ramas K8s están en la sección "Deferred" de la delta spec, sin requisitos.
+- Affected code: `.github/workflows/deploy.yml`, `deploy/ecs/`, `scripts/ci/render-task-definition.mjs`
 - Esfuerzo: **M–L** per chosen branch (L+ if attempting multiple branches)
 - Bloqueante para: ninguno (C1+C2 ya dan deploy funcional)
 
@@ -43,7 +43,7 @@ Stage 6 requires "Manifest render + apply" with automatic rollback. Today the "m
 - Option B push-to-config-repo security posture unspecified (token scope, branch protection).
 - Helm 4 flag rename confusion (`--atomic` removed in `helm install`).
 
-## Decision record (2026-12-11)
+## Decisions (2026-12-11)
 
 **Plataforma: ECS Fargate (rama "bridge"). Push (A) desde el pipeline; la rama
 K8s (A con Helm y B con config-repo/ArgoCD) queda documentada y bloqueada, sin
@@ -59,10 +59,18 @@ código.**
 
 Alcance adicional: **producción no se migra a template en este change** (Stage
 10); su JSON inline sigue en `deploy.yml` y se reemplazará con el mismo
-script/template cuando se aborde. El contrato del manifest y el script ya son
-reutilizables (`task-definition.production.template.json`).
+script/template cuando se aborde. El script ya es reutilizable para ese
+entorno; el template de producción
+(`deploy/ecs/task-definition.production.template.json`) **no existe todavía**:
+se crea en Stage 10 con cpu/memoria y log group de producción.
 
 Implementación: `deploy/ecs/task-definition.staging.template.json`,
 `scripts/ci/render-task-definition.mjs` (+ tests), y los steps `Render`,
 `Upload rendered task definition` y `Verify build attestation before apply` de
 `deploy-staging`. Detalle: `docs/ci-cd/stage-6-manifest-render.md`.
+
+## Blocking from day 1
+
+- Rendered task definition must pass schema validation.
+- Attestation verification must succeed before apply.
+- Negative test: tampered manifest → apply blocked (fail-closed).

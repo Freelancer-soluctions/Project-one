@@ -21,6 +21,7 @@ on:
     paths:
       - 'infrastructure/**'
       - '.github/workflows/terraform.yml'
+      - '.config/.checkov.yml'
   workflow_dispatch:
 
 env:
@@ -85,7 +86,9 @@ jobs:
   plan:
     name: 'Terraform: Plan + plan-scan (staging)'
     needs: static
-    if: github.event_name == 'pull_request' && vars.TF_PLAN_ENABLED == 'true'
+    # `push` también: el gate de deploy (`iac-plan-scan-verify`, Stage 6) exige
+    # este check para el commit desplegado, y el deploy no ocurre en PR.
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && vars.TF_PLAN_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # El OIDC `sub` autorizado por el módulo iam-oidc incluye este environment.
@@ -158,12 +161,17 @@ jobs:
 
   apply:
     name: 'Terraform: Apply (staging)'
+    # `needs: static` (fail-closed): si fmt/validate/Checkov HCL falla, no hay
+    # apply. El `if` no lleva `always()`, así que un `static` rojo o cancelado
+    # deja este job en skipped.
+    needs: static
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TF_APPLY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Aprobación manual obligatoria: el environment `staging` debe tener
-    # required reviewers. El plan se recalcula contra el state actual y se
-    # aplica como artefacto revisado (nunca `-target`).
+    # required reviewers. El plan se recalcula contra el state actual, se
+    # ESCANEA (ADR-2: se aplica el mismo binario que se escaneó) y se aplica
+    # (nunca `-target`).
     environment: staging
     permissions:
       contents: read
@@ -201,6 +209,18 @@ jobs:
         run: |
           set -euo pipefail
           mise exec -- terraform plan -input=false -lock=false -out=tfplan
+        shell: bash
+
+      # El plan del PR no sirve aquí: el state cambió. Se escanea el plan que se
+      # va a aplicar, así el artefacto revisado y el aplicado son el mismo
+      # binario (ADR-2). Sin este gate, un cambio directo en `main` aplicaría un
+      # plan nunca escaneado.
+      - name: Export plan JSON
+        run: mise exec -- terraform show -json tfplan > tfplan.json
+        shell: bash
+
+      - name: Checkov plan scan
+        run: mise exec -- checkov -f tfplan.json --framework terraform_plan --config-file .config/.checkov.yml --output cli
         shell: bash
 
       - name: Terraform apply

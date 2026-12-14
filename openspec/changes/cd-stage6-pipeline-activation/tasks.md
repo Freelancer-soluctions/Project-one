@@ -88,14 +88,17 @@
 - [x] 6.1 Verify whether Pact Broker is configured (`PACT_BROKER_BASE_URL`/`PACT_BROKER_TOKEN` secrets exist). If unmet → no Pact jobs added (per `ci-contract-pact-broker` spec "Precondición de activación").
   - Verificado: los secrets no existen (repo-level: sin `PACT_BROKER_*`; no hay environments). Precondición no cumplida.
 - [x] 6.2 If precondition is met: add `can-i-deploy --to-environment staging` (pre-deploy) and `record-deployment` (post-deploy) steps.
-  - **No aplica:** precondición no cumplida → no se añaden pasos al deploy.
+  - **Parcialmente implementado (guardado):** el paso `can-i-deploy (staging)` está cableado en
+    `deploy-staging` pero con `if: secrets.PACT_BROKER_BASE_URL != ''`, por lo que queda inerte
+    mientras la precondición no se cumpla (broker/consumer/pacts ausentes). No hay `record-deployment`
+    (post-deploy) todavía; se activará junto con `ci-contract-pact-broker` cuando exista broker.
 - [x] 6.3 If precondition is unmet: document the deferral and reference the dedicated change (`ci-contract-pact-broker` or future C8).
   - §7 del runbook (`docs/ci-cd/stage-6-deploy-staging-adjusted.md`) + `docs/ci-cd/contract-pact-broker.md`.
 
 ### 7. Rollback plan
 
 - [x] 7.1 Document rollback procedure: re-disable workflow (`disabled_manually`) + revert `AWS_ROLE_ARN` if activation fails.
-  - §8 del runbook (`gh workflow disable` → `gh variable delete AWS_ROLE_ARN` → revertir `concurrency` si hiciera falta).
+  - §9 del runbook (`gh workflow disable` → `gh variable delete AWS_ROLE_ARN` → revertir `concurrency` si hiciera falta).
 - [x] 7.2 Ensure all changes are reversible without data loss.
   - Verificado: la activación solo lee artefactos, publica imagen y registra/actualiza task definition; el circuit
     breaker revierte el deploy y el servicio conserva la revisión anterior. El cambio en repo es una sola key de YAML

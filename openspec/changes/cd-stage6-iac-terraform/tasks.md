@@ -30,7 +30,7 @@
 ### 4. Plan-time scan
 
 - [x] 4.1 Pin scan tool: Checkov (already in `mise.toml:30`, `mise exec` parity) — blocking when installed per repo convention. — `pipx:checkov 3.2.0` ya pineado; HCL y plan se escanean con `.config/.checkov.yml`.
-- [x] 4.2 Add `terraform plan` + scan step in CI (plan on PR touching `infrastructure/**`, scan fails pipeline before apply). — `.github/workflows/terraform.yml`: job `static` (fmt/validate/Checkov HCL) + `plan` (plan → `terraform show -json` → Checkov `terraform_plan`); sin plan válido no hay apply.
+- [x] 4.2 Add `terraform plan` + scan step in CI (plan on PR touching `infrastructure/**`, scan fails pipeline before apply). — `.github/workflows/terraform.yml`: job `static` (fmt/validate/Checkov HCL) + `plan` (plan → `terraform show -json` → Checkov `terraform_plan`). El job `apply` depende de `static` y repite plan + scan del plan que aplica (el plan del PR queda obsoleto si cambia el state).
 - [x] 4.3 Export plan as PR artifact for review. — Artifact `terraform-plan-staging` (tfplan + tfplan.json, 7 días) y resumen del plan en el run.
 
 ### 5. Apply
@@ -47,6 +47,6 @@
 
 ### 7. Delta spec & verification
 
-- [x] 7.1 Create `specs/infrastructure-as-code/spec.md` with ADDED requirements (modules, state, import, plan-scan, apply gating). — 5 requisitos con escenarios en `openspec/changes/cd-stage6-iac-terraform/specs/infrastructure-as-code/spec.md`.
+- [ ] 7.1 (DEFERRED) Create `specs/infrastructure-as-code/spec.md` with ADDED requirements (modules, state, import, plan-scan, apply gating). — DEFERRED: change operates under `skip_specs: true` (operational IaC change; contract lives in docs/ci-cd/stage-6-deploy-staging-adjusted.md). Re-enable only if a spec-level capability is later required.
 - [x] 7.2 Run `openspec validate cd-stage6-iac-terraform --strict` and confirm no errors. — `Change 'cd-stage6-iac-terraform' is valid`.
 - [x] 7.3 Verify circuit breaker in ECS module matches `deploy.yml` setting. — `deployment_circuit_breaker { enable = true, rollback = true }` en `modules/ecs`; es el contrato que asume `deploy.yml` (update-service + force-new-deployment). Confirmación en AWS: pendiente de 5.3.

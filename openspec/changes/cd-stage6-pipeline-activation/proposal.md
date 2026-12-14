@@ -27,11 +27,11 @@ Without this change, no other Stage 6 change can execute — it is the foundatio
 
 ## skip_specs
 
-This change adds no new capability spec. It modifies the operational state of existing workflows/environments. `skip_specs: true` with rationale: activation, concurrency, and environment configuration are infrastructure/operational changes, not behavioral spec changes. The affected spec `cd-aws-deploy-pipeline` is a change (not a capability) and will be modified by C2/C3/C5.
+This change adds no new capability spec. It modifies the operational state of existing workflows/environments. `skip_specs: true` with rationale: activation, concurrency, and environment configuration are infrastructure/operational changes, not behavioral spec changes. The parent change `cd-aws-deploy-pipeline` (a change, not a capability) provides context; this change does not modify any spec.
 
 ## Impact
 
-- Affected specs: `cd-aws-deploy-pipeline` (MODIFIED: deploy activation, concurrency, environments)
+- Affected specs: none (`skip_specs: true` — operational activation/concurrency/environment change). The earlier `cd-aws-deploy-pipeline` reference is retracted: no such capability exists.
 - Affected code: `.github/workflows/deploy.yml`
 - Esfuerzo: **S** (small)
 - Bloqueante para: C2, C3, C5, C6, C8
@@ -39,4 +39,21 @@ This change adds no new capability spec. It modifies the operational state of ex
 ## Dependencies
 
 - AWS provisioning hitos 5.x/6.x (ECR, OIDC role, ECS cluster, VPC, ALB, RDS) — outside the repo, must be completed before Phase 2 can run.
-- `vars.AWS_ROLE_ARN` secret must be populated in GitHub Environment `staging`.
+- `vars.AWS_ROLE_ARN` must be populated as a **repository-level** variable (not environment-scoped; `ecr-push` gates on it without an `environment:` block).
+
+## Risks
+
+- OIDC role misconfiguration → workflow fails fast with clear error; documented in AWS provisioning hitos.
+- Concurrency group collision across environments → mitigated by per-environment group naming.
+- Environment secrets not populated → Phase 2 cannot run; documented as prerequisite.
+
+## Decisions
+
+- **Concurrency**: `queue: max` (not `cancel-in-progress`) to avoid losing intermediate deploys.
+- **OIDC**: no long-lived credentials; role scoped to repo+branch+environment.
+- **Activation**: workflow enabled only after AWS provisioning hitos completed.
+
+## Blocking from day 1
+
+- Workflow must be enabled and OIDC verified before Phase 2.
+- Negative test: missing `AWS_ROLE_ARN` → workflow fails with clear error.

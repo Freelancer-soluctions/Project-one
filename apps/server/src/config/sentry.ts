@@ -15,7 +15,8 @@
 
 import * as Sentry from '@sentry/node';
 import type { Event, NodeOptions } from '@sentry/node';
-import type { ErrorRequestHandler, Request } from 'express';
+import type { ErrorRequestHandler, Request, Response } from 'express';
+import { PRISMA_CODE_HTTP_MAP } from '../middleware/errorHandler.js';
 
 export const DEFAULT_TRACES_SAMPLE_RATE = 0.1;
 
@@ -90,7 +91,42 @@ export function scrubEvent<T extends Event>(event: T): T {
   }
   // El usuario (email, id, ip) es PII: Sentry lo recibe como `user` aparte.
   delete scrubbed.user;
+  // Breadcrumbs y spans pueden filtrar query strings en URLs; se recortan.
+  if (Array.isArray(scrubbed.breadcrumbs)) {
+    scrubbed.breadcrumbs = scrubbed.breadcrumbs.map((b) => {
+      const data =
+        b && typeof b.data === 'object' && b.data
+          ? { ...(b.data as Record<string, unknown>) }
+          : b?.data;
+      if (data && typeof data === 'object') {
+        const url = (data as Record<string, unknown>)['url'];
+        if (url !== undefined) {
+          (data as Record<string, unknown>)['url'] = requestPath(String(url));
+        }
+      }
+      return { ...b, data } as (typeof scrubbed.breadcrumbs)[number];
+    });
+  }
+  if (Array.isArray(scrubbed.spans)) {
+    scrubbed.spans = scrubbed.spans.map((s) => {
+      if (s && typeof s.description === 'string') {
+        return { ...s, description: requestPath(s.description) };
+      }
+      return s;
+    });
+  }
   return scrubbed as T;
+}
+
+/** Deriva el status HTTP de un error, replicando la lógica de errorHandler. */
+function deriveHttpStatus(error: unknown, res: Response): number {
+  const e = error as { statusCode?: number; status?: number; code?: string };
+  if (typeof e?.statusCode === 'number') return e.statusCode;
+  if (typeof e?.status === 'number') return e.status;
+  if (typeof e?.code === 'string' && PRISMA_CODE_HTTP_MAP[e.code]) {
+    return PRISMA_CODE_HTTP_MAP[e.code] ?? 500;
+  }
+  return res.statusCode || 500;
 }
 
 export interface SentryClient {
@@ -159,7 +195,7 @@ export function createSentryClient(
             tags: {
               http_method: request.method,
               http_path: requestPath(request.originalUrl ?? request.url),
-              http_status: String(res.statusCode),
+              http_status: String(deriveHttpStatus(error, res)),
             },
           });
         } catch (captureError) {

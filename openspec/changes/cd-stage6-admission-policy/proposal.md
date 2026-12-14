@@ -11,7 +11,7 @@ Stage 6 SECURITY requires an admission policy (Policy Controller) as the single 
 - Prerrequisitos: push-to-registry de Stage 5 (imagen publicada por digest), provenance/SBOM attested.
 - **ClusterImagePolicy** with `mode: enforce`, requiring cosign attestation and pinning issuer/identity to the Stage 5 signer workflow (`Freelancer-soluciones/Project-one/.github/workflows/<attest>.yml`).
 - **Enforce-mode configuration**: Helm values versioned in repo with `mode: enforce`, `no-match-policy: deny`, `failurePolicy: Fail` (fail-closed default). Chart version pinned with compatibility check against cluster version.
-- **Aggregator wiring**: append `admission-policy-verify` to `stage6-security-complete` `needs` (S1 owns creation) and verify gate blocks deploy on policy failure.
+- **Aggregator wiring (solo si hubiera K8s)**: append `admission-policy-verify` to `stage6-security-complete` `needs` (S1 owns creation) and verify gate blocks deploy on policy failure. Con el cierre no-op no se añade: el agregador sigue con `needs: [iac-plan-scan-verify]`.
 - Prueba negativa: imagen sin attestation → debe rechazarse.
 - Confirmar que no esté en `mode: warn` ni en `no-match-policy: allow` (debe ser enforce).
 - Verificar attestation signer identity matches Stage 5 workflow.
@@ -27,13 +27,13 @@ Stage 6 SECURITY requires an admission policy (Policy Controller) as the single 
 ## Impact
 
 - Affected specs: none (operational change)
-- Affected code: cluster manifests, Helm values, `docs/ci-cd/stage-6-admission-policy.md`
+- Affected code: `docs/ci-cd/stage-6-kubernetes-controls-n-a.md` (registro de la decisión N/A + tabla de equivalentes ECS; sustituye al previsto `docs/ci-cd/stage-6-admission-policy.md`) y `security/SLA.md` §6 (brechas aceptadas de plataforma)
 - Esfuerzo: **M** (si K8s) / **N/A** (si ECS)
 - Bloqueante para: ninguno (S5 es el último en el orden de implementación)
 
 ## Dependencies
 
-- Cluster K8s (no existe actualmente — decision gate).
+- Cluster K8s (no existe actualmente — decision gate, resuelta: no hay).
 - C1 (`cd-stage6-pipeline-activation`) — workflow enabled + OIDC.
 - Stage 5 (push-to-registry + attestations) — must be green.
 - S4 (`cd-stage6-pod-security-admission`) — PSA como baseline.
@@ -53,6 +53,17 @@ Stage 6 SECURITY requires an admission policy (Policy Controller) as the single 
 - **Prerrequisitos:** push-to-registry de Stage 5, Helm v3, namespace con policy.sigstore.dev/include: "true"; K8s ≥1.27 viene del chart de políticas de GitHub, no de la doc de Sigstore.
 - **Latency SLO:** p99 admission latency < 500ms (measured during verification).
 - **Rollback:** emergency uninstall / temporary warn mode; Rekor/Fulcio outage behavior documented.
+
+## Outcome (2026-12-13)
+
+Cerrado como **no-op justificado**: no hay cluster Kubernetes. El runtime es ECS
+Fargate. No se crean Helm values, `ClusterImagePolicy`, namespace con
+`policy.sigstore.dev/include` ni job `admission-policy-verify`, y el agregador
+`stage6-security-complete` no cambia. La admisión real hoy es:
+`gh attestation verify` antes de mutar ECS + digest inmutable + re-verificación
+post-deploy. Decisión y equivalentes en
+`docs/ci-cd/stage-6-kubernetes-controls-n-a.md`; brecha en `security/SLA.md` §6.
+ADR-1 de `design.md` registra el cierre.
 
 ## Blocking from day 1
 

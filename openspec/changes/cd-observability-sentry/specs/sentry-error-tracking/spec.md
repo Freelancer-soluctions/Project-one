@@ -34,8 +34,8 @@ The server SHALL report unhandled promise rejections, uncaught exceptions, and E
 
 #### Scenario: Request errors include transaction context
 
-- **WHEN** an Express request fails with an error, Sentry is initialized, and the request handler middleware is registered before the routes
-- **THEN** the error is reported to Sentry with request context (method, path, status) and transaction/span context
+- **WHEN** an Express request fails with an error and Sentry is initialized
+- **THEN** the error is reported to Sentry with request context (method, path, status) captured as tags by the Sentry error middleware. Transaction/span context is provided by Sentry's httpServerTracingIntegration only when `SENTRY_TRACES_SAMPLE_RATE > 0` is configured (optional; default 0.1).
 
 ### Requirement: Sentry initialization in the client
 

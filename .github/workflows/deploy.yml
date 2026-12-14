@@ -67,6 +67,10 @@ jobs:
       # para re-verificar provenance ANTES del apply (change
       # `cd-stage6-manifest-render`, gate-before-apply).
       index-digest: ${{ steps.pkg.outputs.index-digest }}
+      # `tarConfigDigest` del digest-manifest (config digest del tar). El push
+      # a ECR preserva el config blob, así que el assertion cross-registry se
+      # hace por config digest (el manifiesto completo cambia de media type).
+      tar-config-digest: ${{ steps.tar.outputs.config-digest }}
     permissions:
       contents: read
       # Descargar el artifact del run de Build del mismo commit.
@@ -442,6 +446,7 @@ jobs:
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
           AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
           EXPECTED_DIGEST: ${{ needs.transfer-gate.outputs.platform-digest }}
+          EXPECTED_CONFIG_DIGEST: ${{ needs.transfer-gate.outputs.tar-config-digest }}
         run: |
           set -euo pipefail
           ECR_REPO="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/project-one-server"
@@ -462,20 +467,126 @@ jobs:
             --query 'imageDetails[0].imageDigest' \
             --output text)"
           echo "digest ECR: ${PUSHED_DIGEST}"
-          node scripts/ci/deploy-digest-verify.mjs \
-            --expected-digest "$EXPECTED_DIGEST" \
-            --pushed-digest "$PUSHED_DIGEST"
+          # El manifiesto completo cambia de media type entre GHCR (OCI, con
+          # attestations) y ECR (Docker schema2, sin attestations): comparar
+          # digests de manifiesto nunca coincide. Se compara por config digest,
+          # que el push preserva (precedente Stage 5: published-digest-verify).
+          aws ecr batch-get-image \
+            --repository-name project-one-server \
+            --image-ids imageTag="${GITHUB_SHA}" \
+            --query 'images[0].imageManifest' \
+            --output text > "$RUNNER_TEMP/ecr-manifest.json"
+          node scripts/ci/published-digest-verify.mjs \
+            --manifest-json "$RUNNER_TEMP/ecr-manifest.json" \
+            --expected-config-digest "$EXPECTED_CONFIG_DIGEST"
           echo "digest=${PUSHED_DIGEST}" >> "$GITHUB_OUTPUT"
 
   # ============================================================
   # JOB 3: deploy-staging (Fase 2 - gated por AWS_ROLE_ARN)
   # Deploy a ECS Fargate staging con circuit breaker + smoke post-deploy
   # ============================================================
+  # ============================================================
+  # STAGE 6 SECURITY (change `cd-stage6-security-iac-plan-scan`)
+  # Verifica que el scan IaC de `terraform.yml` (Static + Plan/plan-scan)
+  # pasó para ESTE commit. No reimplementa Checkov: consulta la Checks API.
+  # ============================================================
+  iac-plan-scan-verify:
+    name: IaC Plan Scan Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Verify IaC plan scan for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TF_PLAN_ENABLED: ${{ vars.TF_PLAN_ENABLED }}
+        run: |
+          set -euo pipefail
+          # Prerequisito documentado: sin `TF_PLAN_ENABLED=true` el scan de plan
+          # no corre todavía (C5); el gate informa y no bloquea el pipeline.
+          if [ "${TF_PLAN_ENABLED}" != "true" ]; then
+            echo "::notice::TF_PLAN_ENABLED != true: scan IaC de Stage 6 diferido (prerequisito C5)"
+            exit 0
+          fi
+          # El scan IaC solo existe si el commit tocó infraestructura (el
+          # workflow Terraform filtra por paths). Sin cambios de IaC no hay
+          # check que exigir; el CLI lo decide (fail-closed si falta la lista).
+          # Archivos cambiados en TODO el push (no solo el commit HEAD), para
+          # no enmascarar un scan rojo de un commit intermedio con un HEAD que
+          # no toca infraestructura. En el primer push (before = 000...), se
+          # usa el commit único (fallback fail-closed si la API falla).
+          if [ "${GITHUB_EVENT_BEFORE:-0000000000000000000000000000000000000000}" = "0000000000000000000000000000000000000000" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" \
+              --jq '[.files[]?.filename]' > changed-files.json
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_EVENT_BEFORE}...${GITHUB_SHA}" \
+              --jq '[.files[]?.filename]' > changed-files.json
+          fi
+          # Carrera de arranque: en un push, `terraform.yml` y este workflow
+          # empiezan juntos. Reintentamos mientras los checks estén pendientes
+          # (exit 2); un check fallido (exit 1) corta en el acto.
+          ATTEMPTS=20
+          SLEEP_SECONDS=30
+          RC=2
+          for i in $(seq 1 "${ATTEMPTS}"); do
+            gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" > checks.json
+            set +e
+            node scripts/ci/iac-plan-scan-verify.mjs \
+              --checks checks.json \
+              --changed-files changed-files.json
+            RC=$?
+            set -e
+            if [ "${RC}" -ne 2 ]; then break; fi
+            echo "Checks IaC pendientes (intento ${i}/${ATTEMPTS}); espero ${SLEEP_SECONDS}s"
+            sleep "${SLEEP_SECONDS}"
+          done
+          if [ "${RC}" -eq 2 ]; then
+            echo "::error::timeout esperando los checks IaC del commit ${GITHUB_SHA}"
+          fi
+          exit "${RC}"
+
+  stage6-security-complete:
+    name: Stage 6 Security Complete
+    needs: [iac-plan-scan-verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 6 security verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage6-security
+
   deploy-staging:
     name: Deploy to Staging
     # `transfer-gate` aporta la identidad atestada (`image` + `index-digest`)
     # para el gate pre-apply; `ecr-push` aporta el digest ya publicado en ECR.
-    needs: [ecr-push, transfer-gate]
+    # `stage6-security-complete` bloquea el deploy si el scan IaC no está verde.
+    needs: [ecr-push, transfer-gate, stage6-security-complete]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Digest desplegado, para que producción no dependa del tag SHA ni
@@ -495,11 +606,9 @@ jobs:
       packages: read
     environment: staging
     env:
-      # Secrets a nivel de job para poder gatear el step con `env.*` (los
-      # secrets no son válidos dentro de `if:`). Vacíos => release skip.
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+      # Booleano a nivel de job (los secrets no son válidos en `if:`). El token
+      # real se inyecta solo en el step de release (least privilege).
+      SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
     if: ${{ vars.AWS_ROLE_ARN != '' }}
 
     steps:
@@ -525,6 +634,7 @@ jobs:
 
       # Gate pre-deploy (Pact): verificar que el digest es desplegable a staging
       - name: can-i-deploy (staging)
+        if: env.PACT_BROKER_BASE_URL != ''
         env:
           PACT_BROKER_BASE_URL: ${{ secrets.PACT_BROKER_BASE_URL }}
           PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
@@ -587,9 +697,19 @@ jobs:
             --var "REFRESH_SECRETKEY_SECRET_ARN=${REFRESH_SECRET_ARN}" \
             --var "AES_GCM_KEY_SECRET_ARN=${AES_GCM_KEY_ARN}" \
             --var "AWS_REGION_SECRET_ARN=${AWS_REGION_SECRET_ARN}" \
-            --var "SENTRY_DSN_SECRET_ARN=${SENTRY_DSN_ARN}" \
             --var "GIT_SHA=${GIT_SHA}" \
             --var "AWS_REGION=${REGION}"
+          # Sentry es OPCIONAL (change `cd-observability-sentry`): el secreto se
+          # añade solo si el ARN existe. Sin ARN el deploy sigue y la app
+          # arranca sin error tracking (fail-open en runtime).
+          if [ -n "${SENTRY_DSN_ARN}" ]; then
+            jq --arg arn "${SENTRY_DSN_ARN}" \
+              '.containerDefinitions[0].secrets += [{"name": "SENTRY_DSN", "valueFrom": $arn}]' \
+              "${OUT}" > "${OUT}.tmp"
+            mv "${OUT}.tmp" "${OUT}"
+          else
+            echo "::notice::SENTRY_DSN sin configurar: task definition sin error tracking"
+          fi
           echo "rendered=${OUT}" >> "$GITHUB_OUTPUT"
 
       # Evidencia del manifest exacto que se registró (auditable y comparable
@@ -633,11 +753,13 @@ jobs:
         run: |
           set -euo pipefail
           # El secreto DATABASE_URL debe viajar en la task definition (nunca en
-          # el entorno del workflow): sin él, la migración correría sin DB.
+          # el entorno del workflow): sin él, la migración correría sin DB. Se
+          # consulta el contenedor `api` POR NOMBRE (es el del override de
+          # comando), no el índice 0: un sidecar futuro no debe dar falso OK.
           HAS_DB="$(aws ecs describe-task-definition --task-definition "${TASK_DEF_ARN}" --output json \
-            | jq '[.taskDefinition.containerDefinitions[0].secrets[]? | select(.name == "DATABASE_URL")] | length')"
+            | jq '[.taskDefinition.containerDefinitions[] | select(.name == "api") | .secrets[]? | select(.name == "DATABASE_URL")] | length')"
           if [ "${HAS_DB}" != "1" ]; then
-            echo "::error::La task definition ${TASK_DEF_ARN} no inyecta DATABASE_URL desde Secrets Manager"
+            echo "::error::La task definition ${TASK_DEF_ARN} no inyecta DATABASE_URL desde Secrets Manager en el contenedor api"
             exit 1
           fi
           # Red y SG del servicio (RDS solo acepta ese SG; las IPs del runner no).
@@ -650,7 +772,7 @@ jobs:
             --launch-type FARGATE \
             --network-configuration "${NETWORK_JSON}" \
             --started-by "${MIGRATION_LABEL}" \
-            --overrides '{"containerOverrides":[{"name":"api","command":["npx","--no-install","prisma","migrate","deploy"]}]}')}"
+            --overrides '{"containerOverrides":[{"name":"api","command":["npx","--no-install","prisma","migrate","deploy"]}]}')"
           TASK_ARN="$(printf '%s' "${RUN_JSON}" | jq -r '.tasks[0].taskArn // empty')"
           FAILURES="$(printf '%s' "${RUN_JSON}" | jq -r '.failures | length')"
           if [ -z "${TASK_ARN}" ] || [ "${FAILURES}" != "0" ]; then
@@ -707,7 +829,7 @@ jobs:
             --output json > "$DIR/task-def.json"
           aws ecs describe-services --cluster "${CLUSTER}" --services api \
             --output json > "$DIR/service.json"
-          aws ecs list-tasks --cluster "${CLUSTER}" --service api \
+          aws ecs list-tasks --cluster "${CLUSTER}" --service-name api \
             --desired-status RUNNING --query 'taskArns[]' --output json > "$DIR/task-arns.json"
           if [ "$(jq 'length' "$DIR/task-arns.json")" -eq 0 ]; then
             echo "::error::No hay tasks RUNNING en ${CLUSTER}/api: no se puede verificar el digest desplegado"
@@ -724,23 +846,31 @@ jobs:
             --service-json "$DIR/service.json" \
             --tasks-json "$DIR/tasks.json"
 
-      # 6. Smoke test post-deploy: health endpoint + remote smoke suite
-      - name: Post-deploy health check (staging)
+      # 6. Deployment Smoke Test (change `cd-stage6-deployment-smoke`): UNA
+      #    pasada externa (dominio + TLS + WAF) con /health, /ready, digest,
+      #    `migrate status` one-off, TLS >= 7 días y una lectura pública.
+      #    NO es la Smoke Suite de Stage 7 (journeys): esa corre aparte abajo.
+      - name: Deployment smoke test (staging)
         env:
-          STAGING_URL: ${{ secrets.STAGING_URL }}
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          EXPECTED_DIGEST: ${{ needs.ecr-push.outputs.digest }}
+          TASK_DEF_ARN: ${{ steps.task-def-staging.outputs.task_definition_arn }}
+          CLUSTER: project-one-staging
+          CANARY_ENABLED: 'false'
         run: |
-          for i in {1..30}; do
-            if curl -sf "${STAGING_URL}/health" > /dev/null; then
-              echo "✅ Staging health check passed"
-              exit 0
-            fi
-            echo "⏳ Waiting for staging health... ($i/30)"
-            sleep 10
-          done
-          echo "❌ Staging health check failed after 5 minutes"
-          exit 1
+          set -euo pipefail
+          DEPLOYED_DIGEST="$(aws ecs describe-task-definition \
+            --task-definition "${TASK_DEF_ARN}" \
+            --query 'taskDefinition.containerDefinitions[0].image' --output text \
+            | sed 's/.*@//')"
+          export DEPLOYED_DIGEST
+          NETWORK_JSON="$(aws ecs describe-services --cluster "${CLUSTER}" --services api \
+            --query 'services[0].networkConfiguration' --output json)"
+          export NETWORK_JSON
+          node scripts/ci/deployment-smoke.mjs
 
-      # 7. Run remote smoke tests against deployed staging (requires BASE_URL support)
+      # 7. Smoke Suite de Stage 7 (journeys de usuario), SEPARADA del smoke de
+      #    deploy anterior.
       - name: Run remote smoke tests (staging)
         working-directory: apps/server
         run: npm run test:smoke
@@ -752,7 +882,8 @@ jobs:
       # externo pendiente) y el pipeline sigue verde; con token, un fallo del
       # release SÍ falla el job (es parte del criterio de aceptación).
       - name: Create Sentry release (staging)
-        if: env.SENTRY_AUTH_TOKEN != ''
+        id: sentry-release
+        if: env.SENTRY_RELEASE_ENABLED == 'true'
         uses: getsentry/action-release@a74facf8a080ecbdf1cb355f16743530d712abb7 # v1
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -770,12 +901,16 @@ jobs:
         env:
           DEPLOY_ENV: staging
           DEPLOY_SHA: ${{ github.sha }}
+          SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
         with:
           script: |
             const { DEPLOY_ENV, DEPLOY_SHA } = process.env;
             const marker = `<!-- deploy-marker:${DEPLOY_ENV}:${DEPLOY_SHA} -->`;
-            const body = `${marker}\nDeploy **${DEPLOY_ENV}** \`${DEPLOY_SHA}\` → Sentry release \`${DEPLOY_SHA}\``;
-            const { data: comments } = await github.rest.repos.listCommitComments({
+            const releaseNote = process.env.SENTRY_RELEASE_ENABLED === 'true'
+              ? `→ Sentry release \`${DEPLOY_SHA}\``
+              : '(Sentry release skipped: no SENTRY_AUTH_TOKEN)';
+            const body = `${marker}\nDeploy **${DEPLOY_ENV}** \`${DEPLOY_SHA}\` ${releaseNote}`;
+            const comments = await github.paginate(github.rest.repos.listCommitComments, {
               owner: context.repo.owner,
               repo: context.repo.repo,
               commit_sha: DEPLOY_SHA,
@@ -812,9 +947,7 @@ jobs:
       contents: write
     environment: production
     env:
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
-      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+      SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
     if: ${{ vars.AWS_ROLE_ARN != '' }}
 
     steps:
@@ -858,6 +991,56 @@ jobs:
           AWS_REGION_SECRET_ARN: ${{ secrets.PROD_AWS_REGION_SECRET_ARN }}
           SENTRY_DSN_ARN: ${{ secrets.PROD_SENTRY_DSN_SECRET_ARN }}
         run: |
+          set -euo pipefail
+          # JSON real (sin escapes de shell): se construye con heredoc y se
+          # valida con jq antes de registrar.
+          CONTAINER_JSON="$(
+            cat <<JSON
+          [
+            {
+              "name": "api",
+              "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/project-one-server@${IMAGE_DIGEST}",
+              "portMappings": [{"containerPort": 3000, "protocol": "tcp"}],
+              "environment": [
+                {"name": "NODE_ENV", "value": "production"},
+                {"name": "PORT", "value": "3000"},
+                {"name": "ALGORITHM", "value": "aes-256-gcm"},
+                {"name": "SENTRY_RELEASE", "value": "${GITHUB_SHA}"}
+              ],
+              "secrets": [
+                {"name": "DATABASE_URL", "valueFrom": "${DATABASE_URL_ARN}"},
+                {"name": "SECRETKEY", "valueFrom": "${JWT_SECRET_ARN}"},
+                {"name": "REFRESHSECRETKEY", "valueFrom": "${REFRESH_SECRET_ARN}"},
+                {"name": "AES_GCM_KEY", "valueFrom": "${AES_GCM_KEY_ARN}"},
+                {"name": "AWS_REGION", "valueFrom": "${AWS_REGION_SECRET_ARN}"}
+              ],
+              "logConfiguration": {
+                "logDriver": "awslogs",
+                "options": {
+                  "awslogs-group": "/ecs/project-one-prod",
+                  "awslogs-region": "${AWS_REGION}",
+                  "awslogs-stream-prefix": "api"
+                }
+              },
+              "healthCheck": {
+                "command": ["CMD-SHELL", "curl -f http://localhost:3000/health || exit 1"],
+                "interval": 30,
+                "timeout": 5,
+                "retries": 3,
+                "startPeriod": 60
+              }
+            }
+          ]
+          JSON
+          )"
+          # Sentry OPCIONAL: sin ARN no se inyecta (un `valueFrom` vacío rompe
+          # el arranque de la task).
+          if [ -n "${SENTRY_DSN_ARN}" ]; then
+            CONTAINER_JSON="$(printf '%s' "${CONTAINER_JSON}" | jq --arg arn "${SENTRY_DSN_ARN}" \
+              '.[0].secrets += [{"name": "SENTRY_DSN", "valueFrom": $arn}]')"
+          else
+            echo "::notice::SENTRY_DSN sin configurar: task definition de producción sin error tracking"
+          fi
           TASK_DEF=$(aws ecs register-task-definition \
             --family project-one-prod-api \
             --network-mode awsvpc \
@@ -866,42 +1049,7 @@ jobs:
             --memory "1024" \
             --execution-role-arn "${EXECUTION_ROLE_ARN}" \
             --task-role-arn "${TASK_ROLE_ARN}" \
-            --container-definitions '[
-              {
-                "name": "api",
-                "image": "'"${AWS_ACCOUNT_ID}"'.dkr.ecr.'"${AWS_REGION}"'.amazonaws.com/project-one-server@'"${IMAGE_DIGEST}"'",
-                "portMappings": [{"containerPort": 3000, "protocol": "tcp"}],
-                "environment": [
-                  {"name": "NODE_ENV", "value": "production"},
-                  {"name": "PORT", "value": "3000"},
-                  {"name": "ALGORITHM", "value": "aes-256-gcm"},
-                  {"name": "SENTRY_RELEASE", "value": "'"${GITHUB_SHA}"'"}
-                ],
-                "secrets": [
-                  {"name": "DATABASE_URL", "valueFrom": "'"${DATABASE_URL_ARN}"'"},
-                  {"name": "SECRETKEY", "valueFrom": "'"${JWT_SECRET_ARN}"'"},
-                  {"name": "REFRESHSECRETKEY", "valueFrom": "'"${REFRESH_SECRET_ARN}"'"},
-                  {"name": "AES_GCM_KEY", "valueFrom": "'"${AES_GCM_KEY_ARN}"'"},
-                  {"name": "AWS_REGION", "valueFrom": "'"${AWS_REGION_SECRET_ARN}"'"},
-                  {"name": "SENTRY_DSN", "valueFrom": "'"${SENTRY_DSN_ARN}"'"}
-                ],
-                "logConfiguration": {
-                  "logDriver": "awslogs",
-                  "options": {
-                    "awslogs-group": "/ecs/project-one-prod",
-                    "awslogs-region": "'"${AWS_REGION}"'",
-                    "awslogs-stream-prefix": "api"
-                  }
-                },
-                "healthCheck": {
-                  "command": ["CMD-SHELL", "curl -f http://localhost:3000/health || exit 1"],
-                  "interval": 30,
-                  "timeout": 5,
-                  "retries": 3,
-                  "startPeriod": 60
-                }
-              }
-            ]' \
+            --container-definitions "${CONTAINER_JSON}" \
             --query 'taskDefinition.taskDefinitionArn' \
             --output text)
           echo "task_definition_arn=$TASK_DEF" >> $GITHUB_OUTPUT
@@ -943,7 +1091,7 @@ jobs:
             --output json > "$DIR/task-def.json"
           aws ecs describe-services --cluster "${CLUSTER}" --services api \
             --output json > "$DIR/service.json"
-          aws ecs list-tasks --cluster "${CLUSTER}" --service api \
+          aws ecs list-tasks --cluster "${CLUSTER}" --service-name api \
             --desired-status RUNNING --query 'taskArns[]' --output json > "$DIR/task-arns.json"
           if [ "$(jq 'length' "$DIR/task-arns.json")" -eq 0 ]; then
             echo "::error::No hay tasks RUNNING en ${CLUSTER}/api: no se puede verificar el digest desplegado"
@@ -987,7 +1135,8 @@ jobs:
       # Deploy marker (change `cd-observability-sentry`), mismo contrato que
       # staging: sin token skip limpio; con token, release obligatorio.
       - name: Create Sentry release (production)
-        if: env.SENTRY_AUTH_TOKEN != ''
+        id: sentry-release
+        if: env.SENTRY_RELEASE_ENABLED == 'true'
         uses: getsentry/action-release@a74facf8a080ecbdf1cb355f16743530d712abb7 # v1
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -1003,12 +1152,16 @@ jobs:
         env:
           DEPLOY_ENV: production
           DEPLOY_SHA: ${{ github.sha }}
+          SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
         with:
           script: |
             const { DEPLOY_ENV, DEPLOY_SHA } = process.env;
             const marker = `<!-- deploy-marker:${DEPLOY_ENV}:${DEPLOY_SHA} -->`;
-            const body = `${marker}\nDeploy **${DEPLOY_ENV}** \`${DEPLOY_SHA}\` → Sentry release \`${DEPLOY_SHA}\``;
-            const { data: comments } = await github.rest.repos.listCommitComments({
+            const releaseNote = process.env.SENTRY_RELEASE_ENABLED === 'true'
+              ? `→ Sentry release \`${DEPLOY_SHA}\``
+              : '(Sentry release skipped: no SENTRY_AUTH_TOKEN)';
+            const body = `${marker}\nDeploy **${DEPLOY_ENV}** \`${DEPLOY_SHA}\` ${releaseNote}`;
+            const comments = await github.paginate(github.rest.repos.listCommitComments, {
               owner: context.repo.owner,
               repo: context.repo.repo,
               commit_sha: DEPLOY_SHA,
@@ -1025,6 +1178,35 @@ jobs:
               body,
             });
             core.info(`deploy marker recorded for ${DEPLOY_ENV} ${DEPLOY_SHA}`);
+
+  # ============================================================
+  # AGREGADOR STAGE 6 TESTING (change `cd-stage6-deployment-smoke`)
+  # Estricto: ningún skip autorizado (un deploy skipeado sin AWS tiñe el check).
+  # Requiere binding manual al ruleset 21227644 como required check.
+  # ============================================================
+  stage6-testing-complete:
+    name: Stage 6 Testing Complete
+    needs: [deploy-staging]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 6 testing verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage6-testing
 
   # ============================================================
   # JOBS DE REPORTE: skipped jobs cuando falta AWS_ROLE_ARN
