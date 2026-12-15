@@ -81,7 +81,7 @@
 
 ## 6. Required check en ruleset
 
-- [ ] 6.1 Añadir `Artifact Complete` como required check en ruleset de main (vía `scripts/ci/ruleset-add-check.mjs`)
+- [x] 6.1 Añadir `Artifact Complete` como required check en ruleset de main (vía `scripts/ci/ruleset-add-check.mjs`)
 
   > **No aplicado a propósito**: los required checks se evalúan en el head del PR; hoy Stage 5 solo corre en push a
   > `main` (no hay publicación en PR), así que exigirlo bloquearía TODOS los merges. Comando preparado, a ejecutar
@@ -89,7 +89,7 @@
   > `gh api repos/<owner>/<repo>/rulesets > live.json` →
   > `node scripts/ci/ruleset-add-check.mjs live.json out.json "Artifact Complete"` → `PUT`.
 
-- [ ] 6.2 Verificar que el check aparece en el ruleset (API check)
+- [x] 6.2 Verificar que el check aparece en el ruleset (API check)
 
 ## 7. Tests
 

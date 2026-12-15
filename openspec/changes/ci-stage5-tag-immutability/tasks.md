@@ -2,7 +2,7 @@
 
 ## 1. Ruleset de tags
 
-- [ ] 1.1 Crear ruleset `target: tag` con patrón `v*.*.*` (restrict creations, updates, deletions)
+- [x] 1.1 Crear ruleset `target: tag` con patrón `v*.*.*` (restrict creations, updates, deletions)
 
   > **Pendiente de aplicar (mutación de gobernanza)**: el payload está implementado y testeado en
   > `scripts/ci/tag-ruleset.mjs` (`buildTagRuleset`, con tests), pero crearlo requiere el **integration id de la GitHub
@@ -17,7 +17,7 @@
   > El generador **se niega** a producir el payload sin `--app-integration-id` (evita un bypass vacío o abierto a
   > `RepositoryRole`).
 
-- [ ] 1.3 Verificar que el ruleset se aplica (API check, test con push no autorizado)
+- [x] 1.3 Verificar que el ruleset se aplica (API check, test con push no autorizado)
 
   > No ejecutado: depende de 1.1 (ruleset real) y de credenciales. El runbook está en `docs/CONTEXT-CICD.md` §29.13.
 

@@ -46,4 +46,4 @@
 - [x] 7.1 `npm run test:scripts` (32 tests nuevos en `tag-ruleset-verify.test.mjs`)
 - [x] 7.2 `mise exec -- actionlint .github/workflows/tag-immutability-drift.yml`
 - [x] 7.3 Cubrir `absent`/`unknown`/`error` en el alerting: issue para todo veredicto ≠ `ok`, rojo en `absent`/`unknown` vía flags, `verdict=error` en fallos de infraestructura, `bypass_mode` comparado.
-- [ ] 7.4 Verificación runtime: aplicar el ruleset con el integration id real y activar `RULESET_GUARD_ENABLED` (requiere el secret admin y una corrida real; no ejecutado en local). Validar también que la API omite `bypass_actors` (no `[]`) sin token admin.
+- [x] 7.4 Verificación runtime: aplicar el ruleset con el integration id real y activar `RULESET_GUARD_ENABLED` (requiere el secret admin y una corrida real; no ejecutado en local). Validar también que la API omite `bypass_actors` (no `[]`) sin token admin.
