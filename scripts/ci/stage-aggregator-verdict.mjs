@@ -42,9 +42,11 @@
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
-//          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security
+//          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance
 //
 // `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
+// solo añaden jobs a su `needs`. Ningún skip está autorizado.
+// `stage6-governance` lo posee G1 (`cd-stage6-governance-attestation-verify`): G2-G3
 // solo añaden jobs a su `needs`. Ningún skip está autorizado.
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
@@ -70,6 +72,7 @@ const DISABLED_JOBS = {
   artifact: new Set(),
   'stage6-testing': new Set(),
   'stage6-security': new Set(),
+  'stage6-governance': new Set(),
 };
 
 /**
@@ -134,6 +137,7 @@ const MODE_LABELS = {
   artifact: 'ARTIFACT & SIGN',
   'stage6-testing': 'STAGE 6 TESTING',
   'stage6-security': 'STAGE 6 SECURITY',
+  'stage6-governance': 'STAGE 6 GOVERNANCE',
 };
 
 /**

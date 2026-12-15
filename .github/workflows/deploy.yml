@@ -557,6 +557,91 @@ jobs:
           fi
           exit "${RC}"
 
+  attestation-verify:
+    name: Attestation Verify (provenance + SBOM)
+    runs-on: ubuntu-latest
+    needs: [transfer-gate]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Verify attestations for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_DIGEST: ${{ needs.transfer-gate.outputs.index-digest }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Stage 5 publica 3 attestations para el digest: provenance (default),
+          # SBOM SPDX y SBOM CycloneDX. Las 3 deben pasar (fail-closed).
+          mkdir -p /tmp/attest
+          RESULTS=/tmp/attest/verifications.json
+          echo '[' > "$RESULTS"
+          FIRST=1
+          for PT in '' 'https://spdx.dev/Document/v2.3' 'https://cyclonedx.org/bom/v1'; do
+            if [ "$FIRST" -eq 0 ]; then echo ',' >> "$RESULTS"; fi
+            FIRST=0
+            if [ -z "$PT" ]; then
+              PT_ARG=''
+            else
+              PT_ARG="--predicate-type $PT"
+            fi
+            set +e
+            gh attestation verify "oci://${REPO%%/*}/project-one-server@${IMAGE_DIGEST}" \
+              --repo "$REPO" \
+              --signer-workflow "$REPO/.github/workflows/build.yml" \
+              --source-ref refs/heads/main \
+              --deny-self-hosted-runners \
+              $PT_ARG > /tmp/attest/out.txt 2>&1
+            RC=$?
+            set -e
+            if [ "$RC" -eq 0 ]; then CONCL='success'; else CONCL='failure'; fi
+            if [ -z "$PT" ]; then
+              echo "{\"predicateType\": null, \"conclusion\": \"$CONCL\", \"status\": \"completed\"}" >> "$RESULTS"
+            else
+              echo "{\"predicateType\": \"$PT\", \"conclusion\": \"$CONCL\", \"status\": \"completed\"}" >> "$RESULTS"
+            fi
+          done
+          echo ']' >> "$RESULTS"
+          node scripts/ci/attestation-verify.mjs --verifications "$RESULTS"
+
+  stage6-governance-complete:
+    name: Stage 6 Governance Complete
+    needs: [attestation-verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Stage 6 Governance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage-aggregator-verdict.mjs stage6-governance
+
   stage6-security-complete:
     name: Stage 6 Security Complete
     needs: [iac-plan-scan-verify]
@@ -586,7 +671,7 @@ jobs:
     # `transfer-gate` aporta la identidad atestada (`image` + `index-digest`)
     # para el gate pre-apply; `ecr-push` aporta el digest ya publicado en ECR.
     # `stage6-security-complete` bloquea el deploy si el scan IaC no está verde.
-    needs: [ecr-push, transfer-gate, stage6-security-complete]
+    needs: [ecr-push, transfer-gate, stage6-security-complete, stage6-governance-complete]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Digest desplegado, para que producción no dependa del tag SHA ni
@@ -604,6 +689,8 @@ jobs:
       contents: write
       # `gh attestation verify` consulta las attestations de la imagen en GHCR.
       packages: read
+      # Deployment registration (G3): actualizar estado del deployment en GitHub.
+      deployments: write
     environment: staging
     env:
       # Booleano a nivel de job (los secrets no son válidos en `if:`). El token
@@ -927,6 +1014,59 @@ jobs:
               body,
             });
             core.info(`deploy marker recorded for ${DEPLOY_ENV} ${DEPLOY_SHA}`);
+
+      # Deployment registration (G3): actualiza el estado del deployment en GitHub
+      # con URL externa + log URL. Advisory por defecto (continue-on-error: true);
+      # toggle DEPLOYMENT_REGISTRATION_BLOCKING=true para hacerlo bloqueante.
+      # Skip si no hay STAGING_URL (repo privado + Free).
+      - name: Register deployment status (staging)
+        if: env.STAGING_URL != ''
+        continue-on-error: ${{ vars.DEPLOYMENT_REGISTRATION_BLOCKING != 'true' }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          DEPLOY_ENV: staging
+          DEPLOY_SHA: ${{ github.sha }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          EXTERNAL_URL: ${{ secrets.STAGING_URL }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const { DEPLOY_ENV, DEPLOY_SHA, EXTERNAL_URL, LOG_URL } = process.env;
+            // Buscar deployment existente por environment + ref
+            const { data: deployments } = await github.rest.repos.listDeployments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              environment: DEPLOY_ENV,
+              ref: DEPLOY_SHA,
+              per_page: 1,
+            });
+            let deploymentId;
+            if (deployments.length > 0) {
+              deploymentId = deployments[0].id;
+              core.info(`deployment existente: ${deploymentId}`);
+            } else {
+              const { data: created } = await github.rest.repos.createDeployment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: DEPLOY_SHA,
+                environment: DEPLOY_ENV,
+                auto_merge: false,
+                required_contexts: [],
+              });
+              deploymentId = created.id;
+              core.info(`deployment creado: ${deploymentId}`);
+            }
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: deploymentId,
+              state: 'success',
+              environment: DEPLOY_ENV,
+              environment_url: EXTERNAL_URL,
+              log_url: LOG_URL,
+              description: `Deploy ${DEPLOY_ENV} ${DEPLOY_SHA}`,
+            });
+            core.info(`deployment status registrado: ${EXTERNAL_URL}`);
 
   # ============================================================
   # JOB 4: deploy-production (Fase 2 - gated por AWS_ROLE_ARN)

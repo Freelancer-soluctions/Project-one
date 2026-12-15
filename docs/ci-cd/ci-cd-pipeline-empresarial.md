@@ -87,7 +87,8 @@
 63. [Data Pipeline CI/CD](#63-data-pipeline-cicd)
 64. [WebAssembly (WASM) CI/CD](#64-webassembly-wasm-cicd)
 65. [Multi-cloud / Hybrid CI/CD](#65-multi-cloud--hybrid-cicd)
-66. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
+66. [Stage 7 — Post-Deploy Acceptance (Caja verificada)](#66-stage-7--post-deploy-acceptance-caja-verificada)
+67. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
 
 ---
 
@@ -3920,19 +3921,46 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
 │  STAGE 7: POST-DEPLOY — ACCEPT (app desplegada corriendo)                            │
 │                                                                                      │
+│  TESTING (ver §66 para detalles completos y fuentes verificadas)                     │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  TESTING                                                                       │  │
-│  │  ├─ Full E2E Regression (Playwright/Cypress) — [Fowler: "2nd line"]            │  │
-│  │  │    · (MOVIDO desde Stage 4) regresión E2E completa                         │  │
-│  │  ├─ Smoke Suite critical journeys (Playwright/Checkly)                         │  │
-│  │  │    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones);│  │
-│  │  │    #   aquí: flujos de usuario críticos                                       │  │
-│  │  ├─ Synthetic Monitoring scripts (Checkly/Datadog Synthetics)                  │  │
-│  │  ├─ UAT / Acceptance validation (manual + automated)                           │  │
-│  │  ├─ (MOVIDO desde Stage 4) Accesibilidad manual + criterios WCAG 2.2 nuevos    │  │
-│  │  │    (axe cubre solo 1 regla auto, deshabilitada por defecto)                │  │
-│  │  └─ Memory Leak Detection (clinic.js / heap snapshots)                         │  │
+│  │  (Caja final verificada — ver §66.1)                                           │  │
+│  │                                                                                │  │
+│  │  Full E2E Regression (Playwright) — [Fowler: "2nd line of test defense"]       │  │
+│  │    · (MOVIDO desde Stage 4) regresión E2E completa                            │  │
+│  │    · Datos de prueba: usuario/tenant dedicado, creados y limpiados por test    │  │
+│  │    · Navegadores: Chromium siempre. Firefox/WebKit SOLO con evidencia.        │  │
+│  │      WebKit ≠ Safari (docs oficiales): no certifica Safari real                │  │
+│  │    · Presupuesto CI: $12/mes (privados) a $0.006/min ≈ 2.000 min (propio).    │  │
+│  │      Job redondeado al minuto. Públicos: runners estándar gratis              │  │
+│  │    · Regresión completa en merge/nocturna; @smoke en cada deploy              │  │
+│  │    · Evidencia: JUnit + traces como artifact (insumo Acceptance record)        │  │
+│  │    # Cypress eliminado: un solo framework (Playwright)                         │  │
+│  │                                                                                │  │
+│  │  Smoke Suite critical journeys (--grep @smoke; fail-fast primero)              │  │
+│  │    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones) │  │
+│  │    # Quitado "Checkly": monitoreo sintético es otra línea (siguiente)         │  │
+│  │                                                                                │  │
+│  │  Synthetic Monitoring scripts (Playwright @smoke contra producción)            │  │
+│  │    · Reutilizan @smoke; ACTIVACIÓN en producción → Stage 11                   │  │
+│  │    · Frecuencia: cada 6h ≈ 600 min/mes (~5 min/corrida); cada hora excede    │  │
+│  │    # Checkly Hobby: NO para producción (términos no cubren plan gratuito;      │  │
+│  │    #   "personal projects and learning"). Solo con confirmación escrita o      │  │
+│  │    #   Starter. Check Suites incluido en Hobby (tope 1k browser/10k API/mes)  │  │
+│  │    # Datadog Synthetics: de pago ($12/1k browser, $5/10k API anual;            │  │
+│  │    #   $18/$7.20 on-demand), más hosts/APM/logs. No viable sin presupuesto     │  │
+│  │                                                                                │  │
+│  │  UAT / Acceptance validation (manual + automatizado)                          │  │
+│  │    · Automatizado: tests con ID de requisito del PRD                          │  │
+│  │    · Manual: checklist firmado → Acceptance record de GOVERNANCE              │  │
+│  │    · Stage 9 solo CONSUME este registro (no repite UAT)                       │  │
+│  │                                                                                │  │
+│  │  # (MOVIDO a QUALITY) Accesibilidad manual + criterios WCAG 2.2                │  │
+│  │  #   axe solo automatiza 2.5.8 (target-size); los otros 5 criterios AA son     │  │
+│  │  #   manuales (2.4.11, 2.5.7, 3.2.6, 3.3.7, 3.3.8)                           │  │
+│  │  # (MOVIDO a Stage 8) Memory Leak Detection (clinic.js / heap snapshots)      │  │
+│  │  #   DIAGNÓSTICO (sin pass/fail CI); gate Stage 8 = pendiente memoria soak    │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
+│                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
 │  │  ├─ DAST Active Scan auth-aware (OWASP ZAP/Burp/Nuclei) — [GitLab DAST]        │  │
@@ -3962,6 +3990,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                      │
 │  Todos PARALELOS (todos requieren la app corriendo).                                 │
+│                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼
@@ -12238,6 +12267,155 @@ jobs:
 | 89  | AWS Disaster Recovery         | 41.3      |
 | 90  | Google SRE Postmortem Culture | 41.3      |
 | 91  | LaunchDarkly Feature Flags    | 41.3      |
+
+---
+
+## 66. Stage 7 — Post-Deploy Acceptance (Caja verificada)
+
+> **Origen:** diseño operativo del pipeline para project-one, verificado contra fuentes oficiales el 2026-12-14
+> (ver @researcher verification report). Los claims factuales se citan con URL; los items marcados como
+> **Decisión de diseño** son aritmética o criterio propio del equipo, no fuente citable.
+
+### 66.1 Caja final — TESTING (Stage 7: POST-DEPLOY ACCEPT, app desplegada corriendo)
+
+```
+STAGE 7: POST-DEPLOY — ACCEPT (app desplegada corriendo)
+TESTING
+├─ Full E2E Regression (Playwright) — [Fowler: high-level tests = "second line
+│    of test defense"; mantener la suite acotada, bug hallado → repro con unit test]
+│    · (MOVIDO desde Stage 4) regresión E2E completa
+│    · Datos de prueba: usuario/tenant dedicado, datos creados y limpiados por
+│      el propio test, sin compartir con UAT manual
+│    · Navegadores: Chromium siempre. Firefox/WebKit (projects, --project) SOLO
+│      con evidencia (analítica sobre umbral definido o requisito contractual).
+│      El WebKit de Playwright NO es Safari (docs oficiales): no certifica Safari
+│      real; si se exige, prueba manual o dispositivos reales
+│    · Presupuesto de CI: Actions Free = $12/mes (repos privados) a $0.006/min
+│      Linux 2-core ≈ 2.000 min (aritmética propia); se BLOQUEA al agotarse;
+│      job redondeado al minuto hacia arriba. Repos públicos: runners estándar
+│      gratis. Regresión completa en merge o nocturna; @smoke en cada deploy.
+│      Revisar uso en Settings → Billing → Usage tras la primera semana
+│    · Evidencia: JUnit + traces como artifact (insumo del Acceptance record)
+│    # Cypress eliminado como alternativa: un solo framework (Playwright)
+│    #   evita doble mantenimiento; Stage 4 ya usa Playwright
+├─ Smoke Suite critical journeys (tests con tag @smoke en la misma suite,
+│    ejecución con --grep @smoke; corre primero como fail-fast)
+│    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones);
+│    #   aquí: flujos de usuario críticos
+│    # Quitado "Checkly": el monitoreo sintético es otra línea (siguiente)
+├─ Synthetic Monitoring scripts (autorizar y validar contra staging)
+│    · Reutilizan los @smoke; ACTIVACIÓN en producción → Stage 11
+│    · Implementación: workflow programado de Playwright @smoke contra
+│      producción; frecuencia dimensionada al presupuesto de minutos (ej. cada
+│      6 h ≈ 600 min/mes con ~5 min por corrida; cada hora excede el plan)
+│    # Checkly Hobby: NO para producción. Sus términos no cubren el plan
+│    #   gratuito y la página lo describe como "personal projects and
+│    #   learning". Usar solo con confirmación escrita de Checkly o en Starter
+│    #   (Check Suites sí incluido en Hobby; tope duro 1k browser/10k API al mes)
+│    # Datadog Synthetics: de pago (oficial: $12/1.000 browser y $5/10.000 API
+│    #   anual; $18 y $7.20 on-demand), más hosts/APM/logs por separado;
+│    #   no viable sin presupuesto
+├─ UAT / Acceptance validation (manual + automatizado)
+│    · Automatizado: tests etiquetados con ID de requisito del PRD
+│    · Manual: checklist firmado → alimenta el Acceptance record de GOVERNANCE
+│    · Stage 9 solo CONSUME este registro (no repite el UAT)
+# (MOVIDO a QUALITY de este mismo stage) Accesibilidad manual + criterios WCAG 2.2
+#   Motivo: duplicada con "Accessibility Audit axe-core + manual"; un solo dueño.
+#   Nota: axe solo automatiza 2.5.8 (target-size, tag wcag22aa) y está
+#   desactivada por defecto; los otros 5 criterios nuevos que cuentan para AA
+#   (2.4.11, 2.5.7, 3.2.6, 3.3.7, 3.3.8) son manuales.
+# (MOVIDO a Stage 8) Memory Leak Detection (clinic.js / heap snapshots)
+#   Motivo: requiere carga sostenida; Stage 8 ya tiene Stress/Soak y Resource Usage.
+#   clinic doctor y memlab son DIAGNÓSTICO (sin pass/fail de CI documentado);
+#   el gate de Stage 8 es la pendiente de memoria medida durante el soak.
+```
+
+### 66.2 Regla de ejecución DAST (footer del Stage 7)
+
+> **TESTING primero, DAST activo después, con Network > Rate Limit; si no hay orden posible, tenant de datos separado.**
+
+### 66.3 Claims verificados (con fuente)
+
+#### Checkly Hobby — uso comercial
+
+| Claim                                                                    | Estado                                                                                                                                     | Fuente                                                                                                            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| La página de precios oficial no menciona uso comercial ni "fair use"     | ✅ Verificado (ausencia confirmada en página completa)                                                                                     | [Checkly Pricing](https://www.checklyhq.com/pricing/)                                                             |
+| Slogan "Perfect for personal projects and learning"                      | ✅ Verificado (tarjeta Hobby)                                                                                                              | [Checkly Pricing](https://www.checklyhq.com/pricing/)                                                             |
+| Tope duro: 10.000 API checks / 1.000 browser checks al mes               | ✅ Verificado (Detect base + docs: se corta al agotarse)                                                                                   | [Checkly Pricing](https://www.checklyhq.com/pricing/) · [Usage docs](https://www.checklyhq.com/docs/admin/usage/) |
+| Avisa al 80% y al 100% del uso                                           | ✅ Verificado ("On the Hobby plan ... email at 80% and at 100%")                                                                           | [Usage docs](https://www.checklyhq.com/docs/admin/usage/)                                                         |
+| Términos de Uso no cubren el plan gratuito (Hobby no aparece)            | ✅ Verificado (0 menciones de Hobby/free; términos basados en Order de pago)                                                               | [Checkly Terms](https://www.checklyhq.com/terms/)                                                                 |
+| Check Suites incluidos en Hobby (cuentan como browser runs, 1 run / 30s) | ✅ Verificado (tabla features "Playwright Check Suites: Yes"; docs: "each started 30 seconds of run time counts as one Browser check run") | [Checkly Pricing](https://www.checklyhq.com/pricing/) · [Usage docs](https://www.checklyhq.com/docs/admin/usage/) |
+
+**Decisión de diseño:** No usar Checkly Hobby para producción de un ERP empresarial. Monitoreo sintético en producción
+vía workflow programado de Playwright `@smoke`. Checkly solo con confirmación escrita de Checkly o pasando a Starter.
+
+#### GitHub Actions — minutos
+
+| Claim                                       | Estado                                                                                                | Fuente                                                                                               |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Free: $12/mes de compute incluido           | ✅ Verificado (tabla: GitHub Free = $12 USD)                                                          | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| Linux 2-core: $0.006/min                    | ✅ Verificado (actions_linux)                                                                         | [Runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)                |
+| ~2.000 min = $12 ÷ $0.006                   | **Decisión de diseño (aritmética propia)** — correcto: exactamente 2.000 min                          | (sin fuente; cálculo)                                                                                |
+| Cada job se redondea hacia arriba al minuto | ✅ Verificado ("rounds the minutes and partial minutes each job uses up to the nearest whole minute") | [Runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)                |
+| Bloqueado al agotarse sin método de pago    | ✅ Verificado ("usage is blocked once you consume the included compute usage")                        | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| Runners estándar gratis en repos públicos   | ✅ Verificado (no reducen el included compute)                                                        | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+
+#### Playwright — WebKit ≠ Safari
+
+| Claim                                     | Estado                                                                                                  | Fuente                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| WebKit de Playwright NO es Safari branded | ✅ Verificado ("Playwright doesn't work with the branded version of Safari since it relies on patches") | [Playwright browsers](https://playwright.dev/python/docs/browsers) |
+
+**Regla de diseño:** Chromium siempre. Firefox y WebKit solo con evidencia (analítica sobre umbral definido o requisito
+contractual). El WebKit de Playwright no certifica Safari real; si se exige Safari, prueba manual o dispositivos reales.
+
+#### ZAP — DAST contra staging
+
+| Claim                                                   | Estado                                                                                                 | Fuente                                                                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Active scan puede crear/modificar/borrar datos          | ✅ Verificado ("Active scanning is dangerous and depending on your app may create/modify/delete data") | [ZAP FAQ](https://www.zaproxy.org/faq/is-there-any-danger-when-scanning-with-zap-against-a-live-website-e-g-create-delete-update-corrupt-data/) |
+| Más hilos tensionan el host objetivo                    | ✅ Verificado ("may put extra strain on ... the target host")                                          | [ZAP Active Scan options](https://www.zaproxy.org/docs/desktop/ui/dialogs/options/ascan/)                                                       |
+| Existe Network > Rate Limit (reemplaza delay deprecado) | ✅ Verificado ("This option has been deprecated ... Use the Network > Rate Limit option instead")      | [ZAP Active Scan options](https://www.zaproxy.org/docs/desktop/ui/dialogs/options/ascan/)                                                       |
+
+**Regla de diseño:** DAST activo después de TESTING, nunca en paralelo, con Network > Rate Limit. Si no hay orden
+posible, usar tenant de datos separado.
+
+#### Datadog — precios de lista
+
+| Producto                                             | Verificado (Anual / Mes a mes / On-demand)                                              | Fuente                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Synthetics API (por 10k)                             | $5 / $6 / $7.20 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Synthetics Browser (por 1k)                          | $12 / $15 / $18 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Infrastructure Pro (por host/mes)                    | $15 / $18 / $18 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| APM (por host/mes)                                   | $31 / $36 / $36 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Logs ingesta (por GB/mes)                            | $0.10 (igual en las 3 modalidades) ✅                                                   | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Incident Management (por seat/mes)                   | $30 / $36 / $43.20 ✅                                                                   | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| No plataforma base obligatoria para Synthetics       | ✅ (ausencia confirmada en la página)                                                   | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Browser test cada 15 min = 2.880/mes ≈ $35/mes anual | **Decisión de diseño (aritmética propia)** — correcto: 2.880 × $12/1.000 = $34.56 ≈ $35 | (sin fuente; cálculo)                                           |
+
+**Conclusión:** Datadog Synthetics descartado sin presupuesto. Una prueba de browser cada 15 minutos son ~2.880
+ejecuciones/mes (~$35/mes anual), antes de añadir hosts o APM.
+
+### 66.4 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                     | Regla de decisión                                                        | Estado               |
+| ---------------------------------------- | ------------------------------------------------------------------------ | -------------------- |
+| Consumo real de minutos de Actions       | Reporte de uso tras la primera semana; ajustar frecuencia                | Regla operativa      |
+| Porcentaje de usuarios en Firefox/Safari | Activar solo con analítica sobre umbral definido o requisito contractual | Regla de diseño      |
+| Respuesta de Checkly sobre uso comercial | Solo importa si se quiere usar Hobby para producción                     | Cerrado por decisión |
+
+### 66.5 Fuentes de esta sección
+
+1. [Checkly Pricing](https://www.checklyhq.com/pricing/)
+2. [Checkly Terms of Use](https://www.checklyhq.com/terms/)
+3. [Checkly Usage docs](https://www.checklyhq.com/docs/admin/usage/)
+4. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+5. [GitHub Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)
+6. [Playwright browsers](https://playwright.dev/python/docs/browsers)
+7. [ZAP FAQ — danger scanning](https://www.zaproxy.org/faq/is-there-any-danger-when-scanning-with-zap-against-a-live-website-e-g-create-delete-update-corrupt-data/)
+8. [ZAP Active Scan options](https://www.zaproxy.org/docs/desktop/ui/dialogs/options/ascan/)
+9. [Datadog pricing list](https://www.datadoghq.com/pricing/list/)
 
 ---
 

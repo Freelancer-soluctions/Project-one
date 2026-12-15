@@ -359,7 +359,9 @@ describe('deploy.yml wiring (digest-only deploy)', () => {
     // Staging ya no lleva JSON inline (change `cd-stage6-manifest-render`):
     // se renderiza de un template versionado. Producción sigue inline hasta
     // Stage 10, con el digest expandido desde el heredoc.
-    const pinned = workflow.match(/project-one-server@\$\{IMAGE_DIGEST\}/g);
+    const pinned = workflow.match(
+      /"image": "\$\{AWS_ACCOUNT_ID\}\.dkr\.ecr\.\$\{AWS_REGION\}\.amazonaws\.com\/project-one-server@\$\{IMAGE_DIGEST\}"/g
+    );
     expect(pinned).toHaveLength(1);
     expect(workflow).toContain('needs.ecr-push.outputs.digest');
     expect(workflow).toContain(

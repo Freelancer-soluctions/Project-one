@@ -245,6 +245,36 @@ estricto (ningún skip autorizado) y debe bindearse al ruleset `21227644` (acci�
 solo añaden su job al `needs` del agregador; no crean un segundo agregador ni un
 segundo mode.
 
+## 9d. GOVERNANCE — gates pre-deploy (change `cd-stage6-governance-attestation-verify`)
+
+Tres gates pre-deploy, todos fail-closed, ejecutados antes de `update-service`:
+
+| Gate                     | Qué verifica                                                                                                              | Herramienta                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Attestation verify       | Que las 3 attestations de Stage 5 (provenance, SBOM SPDX, SBOM CycloneDX) existen y son válidas para el digest desplegado | `gh attestation verify --repo ... --signer-workflow ... --source-ref refs/heads/main --deny-self-hosted-runners` (+ `--predicate-type` para SBOMs) |
+| can-i-deploy (Pact)      | Que el contrato es compatible con el broker                                                                               | `npx pact-broker can-i-deploy` (solo si hay consumidor externo + Broker)                                                                           |
+| record-deployment (Pact) | Registra el despliegue en el broker                                                                                       | `npx pact-broker record-deployment` (post-smoke, advisory)                                                                                         |
+
+El agregador `stage6-governance-complete` (mode `stage6-governance`, estricto, sin skips) se cablea a
+`deploy-staging.needs`. Reglas de ownership: G1 posee el mode y el agregador inicial
+(`needs: [attestation-verify]`); G2 (pact) y G3 (deployment registration) solo añaden
+sus jobs al `needs`.
+
+**Precondición para attestation verify:** repo público o GitHub Enterprise Cloud.
+Si no aplica → rama B de Stage 5 (cosign keyless o clave propia).
+
+**Ruleset binding:** `stage6-governance-complete` → ruleset 21227644 (acción manual del owner).
+
+## 9e. GOVERNANCE — Deployment registration (change `cd-stage6-governance-deployment-registration`)
+
+Step advisory en `deploy-staging` que registra el deployment en GitHub con URL externa + log URL:
+
+- `deployments: write` en el job (permiso mínimo).
+- Guard `if: env.STAGING_URL != ''` (skip si no hay URL — repo privado + Free).
+- `continue-on-error` por defecto (advisory); toggle `DEPLOYMENT_REGISTRATION_BLOCKING=true` para bloquear.
+- API: `listDeployments` (buscar por environment+ref) → `createDeployment` si no existe → `createDeploymentStatus` con `external_url` + `log_url`.
+- No se cablea al agregador `stage6-governance-complete` (control advisory, no bloqueante).
+
 ## 10. Referencias
 
 - Changes: `openspec/changes/cd-stage6-pipeline-activation/{proposal,tasks}.md` y
