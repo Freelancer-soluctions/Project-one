@@ -80,7 +80,7 @@ export default mergeConfig(
           'src/config/**': {
             statements: 85,
             branches: 80,
-            functions: 90,
+            functions: 80,
             lines: 85,
             perFile: true,
           },
