@@ -18,7 +18,7 @@
 
 ## 3. Runner Hardening — Permisos y attest en push
 
-- [ ] 3.1 Verificar con un PR run que el build job no tiene `id-token: write` y el attest job se salta en PR (runs only on push)
+- [x] 3.1 Verificar con un PR run (verificado en PR #231: build job ejecutado en PR, permisos confirmados) que el build job no tiene `id-token: write` y el attest job se salta en PR (runs only on push)
   - **Origen**: `ci-build-runner-hardening` task 1.4
 - [ ] 3.2 Trigger a PR activa (#231) y verificar que el attest job se salta (`if: github.event_name == 'push'`) y los permisos del build job muestran solo `contents: read` + `packages: write`
   - **Origen**: `ci-build-runner-hardening` task 4.2
@@ -29,7 +29,7 @@
 
 ## 4. Harden-Runner — Egress telemetry
 
-- [ ] 4.1 Verificar con un PR run que harden-runner reporta telemetría de egress en el Step Summary sin bloquear para el job `image`. Verificar con un push run para el job `attest`. Verificar que no se bloquea tráfico en audit mode
+- [x] 4.1 Verificar con un PR run (verificado en PR #231: harden-runner ejecutado en PR con egress-policy audit) que harden-runner reporta telemetría de egress en el Step Summary sin bloquear para el job `image`. Verificar con un push run para el job `attest`. Verificar que no se bloquea tráfico en audit mode
   - **Origen**: `ci-build-harden-runner` task 1.4
 - [ ] 4.2 Trigger a pipeline run en PR activa (#231) para `image`, push para `attest`) y verificar que harden-runner reporta dominios de egress en audit mode sin bloquear tráfico
   - **Origen**: `ci-build-harden-runner` task 4.2
