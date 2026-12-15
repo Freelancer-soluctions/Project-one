@@ -67,7 +67,7 @@
   - **TBD**: el job `transfer-package` se ejecuta en la PR activa; se verifica en el run actual
 - [ ] 6.2 Verificar post-merge (merge de PR a main) el runbook end-to-end y registrar la evidencia
   - **Origen**: `ci-build-transfer-package` task 5.1
-  - **TBD**: la verificación completa requiere push/main (attest, transfer-gate); se ejecuta post-merge
+  - **TBD**: la verificación completa requiere merge a main (attest, transfer-gate); se ejecuta post-merge
 - [ ] 6.3 Revisar el job `image-boot-smoke` reconstruido. Verificar que coincide con el diseño original
   - **Origen**: `ci-build-transfer-package` task 5.2
   - **TBD**: verificación manual del código del job
