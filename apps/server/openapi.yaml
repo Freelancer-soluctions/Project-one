@@ -1206,7 +1206,7 @@ components:
           nullable: true
           type: string
       type: object
-    Delete:
+    DeleteResponse:
       description: Standard delete response
       properties:
         data:
@@ -4598,7 +4598,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Attendance record deleted
         "401":
           content:
@@ -5051,7 +5051,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Client deleted
         "401":
           content:
@@ -5266,7 +5266,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Department deleted
         "401":
           content:
@@ -5538,7 +5538,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Employee deleted
         "401":
           content:
@@ -6023,7 +6023,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: OK
         "401":
           content:
@@ -6195,7 +6195,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Expense deleted
         "401":
           content:
@@ -6374,7 +6374,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Inventory Movement deleted
         "401":
           content:
@@ -6536,7 +6536,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: OK
         "401":
           content:
@@ -7257,7 +7257,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Position deleted
         "401":
           content:
@@ -7353,7 +7353,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: OK
         "401":
           content:
@@ -7940,7 +7940,7 @@ paths:
             type: integer
       responses:
         "200":
-          $ref: "#/components/schemas/Delete"
+          $ref: "#/components/schemas/DeleteResponse"
         "401":
           content:
             application/json:
@@ -8156,7 +8156,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Sale deleted
         "401":
           content:
@@ -8479,7 +8479,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: OK
         "401":
           content:
@@ -8805,7 +8805,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Stock entry deleted
         "401":
           content:
@@ -9073,7 +9073,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: User deleted
         "401":
           content:
@@ -9499,7 +9499,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Delete"
+                $ref: "#/components/schemas/DeleteResponse"
           description: Warehouse deleted
         "401":
           content:

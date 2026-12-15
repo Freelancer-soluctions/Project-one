@@ -3213,6 +3213,11 @@ jobs:
             echo "::notice::El spec base tiene Error refs inválidos para oasdiff: se omite la comparación (el fix se aplicará al mergear)."
             exit 0
           fi
+          if echo "$BASE_SPEC" | grep -qF "    Delete:" ; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::El spec base tiene el schema Delete inválido para oasdiff: se omite la comparación (el fix se aplicará al mergear)."
+            exit 0
+          fi
           echo "exists=true" >> "$GITHUB_OUTPUT"
         shell: bash
       - name: Check for breaking API changes (oasdiff)

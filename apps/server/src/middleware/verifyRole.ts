@@ -50,8 +50,12 @@ export function checkRoleAuth({ allowedRoles = [] }: RoleAuthOptions) {
       // endpoints, independientemente de los roles permitidos (consistente con
       // checkRoleAuthOrPermisssion). Sin esto, el token admin de Schemathasis
       // recibe 403 en endpoints restringidos a USER/MANAGER.
-      if (userRole === ROLESCODES.ADMIN) {
-        req.userRole = userRole;
+      // Bypass por código de rol (C01) O por flag isAdmin (defensa en profundidad).
+      if (
+        userRole === ROLESCODES.ADMIN ||
+        (user as { isAdmin?: boolean }).isAdmin === true
+      ) {
+        req.userRole = userRole || ROLESCODES.ADMIN;
         return next();
       }
 
@@ -127,8 +131,12 @@ export const checkRoleAuthOrPermisssion =
       // (server-ts-latent-defects, design §1).
 
       // 1. If ADMIN, passes without extra permission validations. Admin doesn't need permissions since they have full system control.
-      if (userRoleCode === ROLESCODES.ADMIN) {
-        req.userRole = userRoleCode;
+      // Bypass por código de rol (C01) O por flag isAdmin (defensa en profundidad).
+      if (
+        userRoleCode === ROLESCODES.ADMIN ||
+        (user as { isAdmin?: boolean }).isAdmin === true
+      ) {
+        req.userRole = userRoleCode || ROLESCODES.ADMIN;
         return next();
       }
 

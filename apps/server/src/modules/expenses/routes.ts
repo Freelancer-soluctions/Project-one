@@ -160,7 +160,7 @@ router.post(
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Delete' # Generic delete response can be reused
+ *               $ref: '#/components/schemas/DeleteResponse' # Generic delete response can be reused
  *       401:
  *         description: Unauthorized
  *         content:

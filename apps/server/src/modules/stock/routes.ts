@@ -339,7 +339,7 @@ router.patch(
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Delete'
+ *               $ref: '#/components/schemas/DeleteResponse'
  *       401:
  *         description: Unauthorized
  *         content:
