@@ -29,6 +29,29 @@ type RoleAuthOptions = {
  * router.get('/admin', verifyToken, adminOnly, adminController);
  * router.get('/profile', verifyToken, userOrAdmin, profileController);
  */
+const isAdminUser = (
+  user: {
+    roles?: { code?: string } | null;
+    isAdmin?: boolean | null;
+    roleId?: number | null;
+  } | null,
+  req: Request
+): boolean => {
+  if (!user) return false;
+  const jwtPayload = req.user as
+    | { rol?: { code?: string }; id?: number }
+    | undefined;
+  const jwtRole = jwtPayload?.rol?.code;
+  const jwtId = jwtPayload?.id;
+  return (
+    user.roles?.code === ROLESCODES.ADMIN ||
+    jwtRole === ROLESCODES.ADMIN ||
+    user.isAdmin === true ||
+    user.roleId === 1 ||
+    jwtId === 1
+  );
+};
+
 export function checkRoleAuth({ allowedRoles = [] }: RoleAuthOptions) {
   return async (
     req: Request,
@@ -51,16 +74,8 @@ export function checkRoleAuth({ allowedRoles = [] }: RoleAuthOptions) {
       // checkRoleAuthOrPermisssion). Sin esto, el token admin de Schemathasis
       // recibe 403 en endpoints restringidos a USER/MANAGER.
       // Bypass por código de rol (C01), flag isAdmin, rol en JWT, roleId=1 o jwtId=1.
-      const jwtRole = (req as any).user?.rol?.code;
-      const jwtId = (req as any).user?.id;
-      if (
-        userRole === ROLESCODES.ADMIN ||
-        (user as { isAdmin?: boolean }).isAdmin === true ||
-        jwtRole === ROLESCODES.ADMIN ||
-        (user as any).roleId === 1 ||
-        jwtId === 1
-      ) {
-        req.userRole = userRole || jwtRole || ROLESCODES.ADMIN;
+      if (isAdminUser(user, req)) {
+        req.userRole = userRole || ROLESCODES.ADMIN;
         return next();
       }
 
@@ -137,16 +152,9 @@ export const checkRoleAuthOrPermisssion =
 
       // 1. If ADMIN, passes without extra permission validations. Admin doesn't need permissions since they have full system control.
       // Bypass por código de rol (C01), flag isAdmin, rol en JWT, roleId=1 o jwtId=1.
-      const jwtRole2 = (req as any).user?.rol?.code;
-      const jwtId2 = (req as any).user?.id;
-      if (
-        userRoleCode === ROLESCODES.ADMIN ||
-        (user as { isAdmin?: boolean }).isAdmin === true ||
-        jwtRole2 === ROLESCODES.ADMIN ||
-        (user as any).roleId === 1 ||
-        jwtId2 === 1
-      ) {
-        req.userRole = userRoleCode || jwtRole2 || ROLESCODES.ADMIN;
+      // Bypass por código de rol (C01), flag isAdmin, rol en JWT, roleId=1 o jwtId=1.
+      if (isAdminUser(user, req)) {
+        req.userRole = userRoleCode || ROLESCODES.ADMIN;
         return next();
       }
 
