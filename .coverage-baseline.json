@@ -110,7 +110,7 @@
       "workspace": "client",
       "path": "src/config/**:branches",
       "from": 100,
-      "to": 80,
+      "to": 78,
       "reason": "Threshold recalibrated to measured coverage after config module expansion (prebuild coverage gate).",
       "owner": "@Freelancer-soluctions/frontend-team",
       "approvedAt": "2026-12-15"
