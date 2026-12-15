@@ -2,7 +2,7 @@
 
 ## 1. Trivy — Blocking scan, evidence, malware
 
-- [ ] 1.1 Ejecutar el job `trivy` en un PR de prueba y confirmar que los steps pasan (requiere push + run; no ejecutable en local)
+- [ ] 1.1 Ejecutar el job `trivy` en un PR activa (#231) y confirmar que los steps pasan (requiere push + run; no ejecutable en local)
   - **Origen**: `ci-build-trivy-hardening` task 2.1
 - [ ] 1.2 Ejecutar el job `trivy` en un push a main y confirmar que los steps de evidencia pasan y que `cosign verify-attestation --type vuln` encuentra la atestación
   - **Origen**: `ci-build-scan-evidence` task 2.1
@@ -13,14 +13,14 @@
 
 - [ ] 2.1 Vincular `Build Security Complete` como required check independiente en ruleset 21227644 vía GET → modify → PUT (patrón `Governance: PR Body Lint`, CONTEXT-CICD §3.2/§29.6). Requiere ≥1 run real + confirmación del usuario — run real ya existe (PR #210 + main), solo falta confirmación del owner
   - **Origen**: `ci-build-security-aggregator` task 1.4
-- [ ] 2.2 Verificar que un `Build Security Complete` rojo bloquea un PR de prueba (gate real) — requiere 2.1 hecho primero
+- [ ] 2.2 Verificar que un `Build Security Complete` rojo bloquea un PR activa (#231) (gate real) — requiere 2.1 hecho primero
   - **Origen**: `ci-build-security-aggregator` task 2.1
 
 ## 3. Runner Hardening — Permisos y attest en push
 
 - [ ] 3.1 Verificar con un PR run que el build job no tiene `id-token: write` y el attest job se salta en PR (runs only on push)
   - **Origen**: `ci-build-runner-hardening` task 1.4
-- [ ] 3.2 Trigger a PR workflow run y verificar que el attest job se salta (`if: github.event_name == 'push'`) y los permisos del build job muestran solo `contents: read` + `packages: write`
+- [ ] 3.2 Trigger a PR activa (#231) y verificar que el attest job se salta (`if: github.event_name == 'push'`) y los permisos del build job muestran solo `contents: read` + `packages: write`
   - **Origen**: `ci-build-runner-hardening` task 4.2
 - [ ] 3.3 Trigger a push to main (o merge-queue run) y verificar que el attest job corre después del image push y `gh attestation verify <digest> --owner <owner>` tiene éxito
   - **Origen**: `ci-build-runner-hardening` task 4.3
@@ -31,7 +31,7 @@
 
 - [ ] 4.1 Verificar con un PR run que harden-runner reporta telemetría de egress en el Step Summary sin bloquear para el job `image`. Verificar con un push run para el job `attest`. Verificar que no se bloquea tráfico en audit mode
   - **Origen**: `ci-build-harden-runner` task 1.4
-- [ ] 4.2 Trigger a pipeline run (PR para `image`, push para `attest`) y verificar que harden-runner reporta dominios de egress en audit mode sin bloquear tráfico
+- [ ] 4.2 Trigger a pipeline run en PR activa (#231) para `image`, push para `attest`) y verificar que harden-runner reporta dominios de egress en audit mode sin bloquear tráfico
   - **Origen**: `ci-build-harden-runner` task 4.2
 - [ ] 4.3 Ejecutar 4.1 y 4.2 en runs reales (PR para `image`, push para `attest` y `transfer-gate`)
   - **Origen**: `ci-build-harden-runner` task 5.1
