@@ -37,15 +37,13 @@ try {
 
   // Asegurar que el admin tenga el rol ADMIN (C01), independientemente de
   // cómo se asignó en seed.ts (roleId hardcodeado puede desalinearse).
-  if (admin.roleId !== adminRole.id) {
-    await prisma.users.update({
-      where: { id: admin.id },
-      data: { roleId: adminRole.id },
-    });
-    console.log(
-      `schemathesis seed: admin roleId corregido a ${adminRole.id} (C01)`
-    );
-  }
+  await prisma.users.update({
+    where: { id: admin.id },
+    data: { roleId: adminRole.id },
+  });
+  console.log(
+    `schemathesis seed: admin roleId establecido a ${adminRole.id} (C01), era ${admin.roleId}`
+  );
 
   const permissions = await prisma.permissions.findMany({
     select: { id: true },

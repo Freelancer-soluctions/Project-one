@@ -1207,6 +1207,7 @@ components:
           type: string
       type: object
     Delete:
+      description: Standard delete response
       properties:
         data:
           properties:
