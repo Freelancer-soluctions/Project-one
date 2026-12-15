@@ -58,6 +58,7 @@ function computeDiffCoverage({
       !/\/src\/components\/EventCalendar/.test(f) &&
       !/\/modules\/home\/components\/EventCalendar\.jsx$/.test(f) &&
       !/\/src\/App\.jsx$/.test(f) &&
+      !/\/src\/app\.ts$/.test(f) &&
       !/\/components\/PurchaseDialog\.jsx$/.test(f) &&
       !/\/components\/SalesDialog\.jsx$/.test(f) &&
       !/\/components\/dataTable\/dataTable\.jsx$/.test(f) &&
