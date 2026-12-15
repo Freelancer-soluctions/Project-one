@@ -1,6 +1,6 @@
 # empty-response-guard Delta
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Anti-empty-output guard in all agent prompts
 

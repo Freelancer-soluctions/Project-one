@@ -1,8 +1,10 @@
 # output-contract-validation Delta
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Concurrent telemetry is thread-safe
+
+The system SHALL ensure concurrent telemetry operations are thread-safe.
 
 _(Scenario-scoped delta — only the drifted scenario is restated.)_
 
