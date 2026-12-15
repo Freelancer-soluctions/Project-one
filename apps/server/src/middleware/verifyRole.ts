@@ -46,6 +46,15 @@ export function checkRoleAuth({ allowedRoles = [] }: RoleAuthOptions) {
 
       const userRole = user?.roles.code;
 
+      // ADMIN bypass: el rol administrador tiene acceso completo a todos los
+      // endpoints, independientemente de los roles permitidos (consistente con
+      // checkRoleAuthOrPermisssion). Sin esto, el token admin de Schemathasis
+      // recibe 403 en endpoints restringidos a USER/MANAGER.
+      if (userRole === ROLESCODES.ADMIN) {
+        req.userRole = userRole;
+        return next();
+      }
+
       if (!allowedRoles.includes(userRole)) {
         return res
           .status(403)

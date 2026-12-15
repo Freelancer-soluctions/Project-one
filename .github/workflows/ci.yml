@@ -4011,7 +4011,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
           if [ -z "$SRC" ]; then
@@ -4111,7 +4111,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
           if [ -z "$SRC" ]; then
@@ -4176,7 +4176,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
           if [ -z "$SRC" ]; then
@@ -4287,7 +4287,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
           if [ -z "$SRC" ]; then
@@ -4487,7 +4487,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
           if [ -z "$SRC" ]; then
@@ -4690,7 +4690,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
           if [ -z "$SRC" ]; then
@@ -4888,7 +4888,7 @@ jobs:
       - name: Verify pinned Playwright matches the baseline environment
         run: |
           set -euo pipefail
-          ACTUAL=$(node -p "require('@playwright/test/package.json').version")
+          ACTUAL=$(node -e "const p=require('path'); const fs=require('fs'); let v=''; for(const d of [process.cwd(), p.join(process.cwd(),'..')]) { try { v=require(p.join(d,'node_modules/@playwright/test/package.json')).version; break; } catch(e){} } if(!v){ try { v=require('@playwright/test/package.json').version; } catch(e){} } console.log(v);")
           if [ "$ACTUAL" != "1.65.1" ]; then
             echo "::error::@playwright/test $ACTUAL no coincide con el contenedor mcr.microsoft.com/playwright:v1.65.1-noble — la baseline no es comparable"
             exit 1
@@ -4989,7 +4989,7 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar")"
+          OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
           SRC="$(printf '%s\n' "$OUT" | sed -n -e 's/^Loaded image: //p' -e 's/^Loaded image ID: //p' | head -1)"
           if [ -z "$SRC" ]; then

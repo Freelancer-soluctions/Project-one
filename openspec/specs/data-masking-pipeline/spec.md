@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change cd-stage6-masked-data-copy. Update Purpose after archive.
+Define the data masking policy for Stage 6 (Deploy Staging): CI pipelines SHALL NOT use unmasked production data. The single source of volume data is the deterministic synthetic seed (`scripts/ci/seed-volume-db.mjs`). A masked copy of production is out of scope until a PII review approves it.
 
 ## Requirements
 

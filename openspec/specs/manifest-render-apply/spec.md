@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change cd-stage6-manifest-render. Update Purpose after archive.
+Define the contract for the manifest render and apply step in Stage 6 (Deploy Staging): the ECS task definition SHALL be rendered deterministically from the versioned template, fail-closed on missing variables or unresolved placeholders, and reference the container image by digest.
 
 ## Requirements
 
