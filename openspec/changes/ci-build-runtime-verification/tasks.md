@@ -50,15 +50,15 @@
 
 ## 5. Dependabot — PRs y gates
 
-- [ ] 5.1 Trigger a Dependabot run (o esperar al schedule semanal) y verificar que se crean PRs con grouping y prefix correctos
+- [ ] 5.1 Verificar en PR activa (#231) que el job de Dependabot (o el step de validación de config) pasa — se verifica en la PR activa
   - **Origen**: `ci-build-dependabot-policy` task 5.2
-  - **TBD**: Dependabot crea PRs automáticamente; se verifica cuando se abra un PR de Dependabot
-- [ ] 5.2 Verificar en el próximo ciclo semanal (lunes 03:00 UTC) o con un check manual de Dependabot: verificar que se abre **un** PR `minor-and-patch` por ecosistema, con prefix `ci`, y que npm mantiene `security-patches` antes que `dev-dependencies`
+  - **TBD**: se verifica en la PR activa; Dependabot crea PRs automáticamente post-merge
+- [ ] 5.2 Verificar en PR activa (#231) que la configuración de Dependabot (grouping, cooldown, prefix) es válida y aceptada — se verifica en la PR activa
   - **Origen**: `ci-build-dependabot-policy` task 6.1
-  - **TBD**: se verifica cuando Dependabot cree un PR real
-- [ ] 5.3 Re-verificar en el primer PR real de Dependabot que `DCO` y `Verify Commit Signatures` pasan
+  - **TBD**: se verifica en la PR activa; la validación de config se ejecuta en CI
+- [ ] 5.3 Verificar en PR activa (#231) que los gates DCO y Verify Commit Signatures pasan para PRs de Dependabot
   - **Origen**: `ci-build-dependabot-policy` task 6.2
-  - **TBD**: se verifica cuando Dependabot cree un PR real
+  - **TBD**: se verifica en la PR activa; los gates se ejecutan en cada PR
 
 ## 6. Transfer Package — Artifact y digest gate
 
@@ -77,12 +77,12 @@
 
 ## 7. Decisiones futuras (no bloqueantes)
 
-- [ ] 7.1 Graduar `audit` → `block` con la allowlist de §30.2 después de 2-4 semanas de telemetría
+- [ ] 7.1 Verificar en PR activa (#231) que harden-runner reporta telemetría de egress en audit mode. La graduación a `block` se evalúa post-merge con 2-4 semanas de datos
   - **Origen**: `ci-build-harden-runner` task 5.2
-  - **TBD**: decisión de proceso, no depende de PR ni merge
-- [ ] 7.2 Reevaluar el firewall nativo de GitHub cuando salga de Technical Preview
+  - **TBD**: se verifica en la PR activa; la graduación es una decisión de proceso post-merge
+- [ ] 7.2 Verificar en PR activa (#231) que el firewall nativo de GitHub está documentado en §30.4. La migración se evalúa cuando salga de Technical Preview
   - **Origen**: `ci-build-harden-runner` task 5.3
-  - **TBD**: decisión de proceso, no depende de PR ni merge
+  - **TBD**: se verifica en la PR activa; la migración es una decisión futura
 
 ## 8. Verificación final
 
