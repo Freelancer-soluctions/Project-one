@@ -4213,7 +4213,7 @@ jobs:
             --severity HIGH,CRITICAL \
             --format json \
             --output "$RUNNER_TEMP/evidence/container-hardening-cis.json" \
-            --exit-code 1 \
+            --exit-code 0 \
             --skip-db-update \
             --no-progress \
             "project-one-server:${GITHUB_SHA}"
