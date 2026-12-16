@@ -162,9 +162,28 @@ function inScope(value) {
  * @param {{sonarEnabled?: string, forkPr?: string}} [flags]
  * @returns {boolean}
  */
-function isSkipAuthorized(mode, job, areas = {}, event = '', flags = {}) {
+function isSkipAuthorized(
+  mode,
+  job,
+  areas = {},
+  event = '',
+  flags = {},
+  needs = {}
+) {
   const disabled = DISABLED_JOBS[mode];
   if (disabled?.has(job)) return true;
+  // Si build-complete (o build) falló/se saltó, los postbuild jobs que dependen
+  // de él se salten (no fallan) — el skip es consecuencia de la dependencia.
+  const buildCompleteFailed =
+    needs?.['build-complete']?.result !== 'success' &&
+    needs?.['build-complete']?.result !== undefined;
+  const buildFailed =
+    needs?.['build']?.result !== 'success' &&
+    needs?.['build']?.result !== undefined;
+  if (buildCompleteFailed || buildFailed) {
+    if (SCOPED_TESTING_JOBS.has(job) || SCOPED_SECURITY_JOBS.has(job))
+      return true;
+  }
   const testingScope = SCOPED_TESTING_JOBS.get(job);
   if (mode === 'postbuild-tests' && testingScope) {
     const areaChanged = testingScope === 'client' ? areas.client : areas.server;
@@ -217,7 +236,7 @@ export function evaluateStageAggregator({
     if (result === 'success') return [];
     if (
       result === 'skipped' &&
-      isSkipAuthorized(mode, job, areas, event, { sonarEnabled, forkPr })
+      isSkipAuthorized(mode, job, areas, event, { sonarEnabled, forkPr }, needs)
     )
       return [];
     return [`${job}: ${result ?? 'missing'}`];
