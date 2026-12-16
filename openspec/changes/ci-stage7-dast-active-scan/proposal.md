@@ -45,6 +45,7 @@ threadPerHost, delayInMs (rate limit), Monitor Job Test como corte de emergencia
 - No implementa cloud posture scan (change separado `ci-stage7-cloud-posture-prowler`).
 - No implementa BOLA/BFLA dinámico (change separado `ci-stage7-api-security-testing`).
 - No activa en producción (SOLO staging).
+- No duplica `ci-zap-baseline` (baseline pasivo de Stage 4, contenedor efímero; este es active scan en Stage 7).
 
 ## Riesgos
 

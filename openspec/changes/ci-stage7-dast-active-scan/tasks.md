@@ -18,7 +18,7 @@
 
 ## 3. Aggregators
 
-- [ ] 3.1 Create stage7-security-complete aggregator (strict, no skips) with needs: security-dast-active-scan, security-api-authz-ab, security-api-rate-limit-burst, security-cloud-posture-prowler
+- [ ] 3.1 Create stage7-security-complete aggregator (strict, no skips) with needs: [security-dast-active-scan]; API Security adds its jobs in its own change; verify aggregator fails when DAST fails
 - [ ] 3.2 Register mode stage7-security in stage-aggregator-verdict.mjs with tests
 - [ ] 3.3 Add stage7-security-complete to stage7-complete needs
 - [ ] 3.4 Verify aggregator fails when DAST scan fails
@@ -26,7 +26,8 @@
 ## 4. Documentation
 
 - [ ] 4.1 Document ZAP active scan policy (limits, auth, emergency cutoff) in docs/ci-cd/
-- [ ] 4.2 Update RTM in docs/traceability/ci-stage7-dast-active-scan.md
+- [ ] 4.2 Create RTM in docs/traceability/ci-stage7-dast-active-scan.md (requirement→test mapping)
+- [ ] 4.3 Document toolchain: ZAP runs via Docker image (zaproxy/zap-stable) in CI; k6 via mise exec or npm; Prowler via mise or pip. Exception to mise-only rule: ZAP requires Docker image for Automation Framework support.
 
 ## 5. Verification
 

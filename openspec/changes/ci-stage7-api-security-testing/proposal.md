@@ -59,4 +59,7 @@ con k6 Counter+Threshold, precondición de paridad de config staging=producción
 
 - `ci-stage7-dast-active-scan`: El BOLA dinámico corre en el mismo stage SECURITY; DAST debe pasar primero
   (orden: DAST → BOLA → rate-limit).
-- `adjust-global-rate-limit`: Aporta los knobs de rate-limit que se verifican (RATE_LIMIT_GLOBAL_MAX, etc.).
+- `adjust-global-rate-limit`: Aporta los knobs de rate-limit (auth-specific limiters: loginLimiter,
+  forgotPasswordLimiter, changePasswordLimiter, refreshTokenLimiter) que se verifican. La precondición de paridad
+  compara los knobs/env de los limiters auth-specific + la config desplegada staging vs producción,
+  NO RATE_LIMIT_GLOBAL_MAX (que va después de verifyToken y no aplica a requests sin JWT).

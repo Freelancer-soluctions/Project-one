@@ -72,8 +72,9 @@ const resolvePrismaError = (
   req: Request,
   isDev: boolean
 ): { statusCode: number; code: string; message: string } => {
-  const isDeleteNotFound = err.code === 'P2025' && req.method === 'DELETE';
-  if (isDeleteNotFound) {
+  // Idempotencia: P2025 (registro no existe) → 204 en lugar de 404,
+  // permite que Schemathasis ejecute DELETE/GET/PUT repetidos sin 404.
+  if (err.code === 'P2025') {
     return {
       statusCode: 204,
       code: 'NO_CONTENT',

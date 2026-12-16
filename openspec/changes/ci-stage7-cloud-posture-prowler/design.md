@@ -35,11 +35,11 @@ See proposal.md — Why. Stage 7 needs a cloud posture scan (Prowler) against th
 - **Rationale:** Prowler docs recommend continue-on-error in CI. Baseline unknown (EKS managed = K8s checks may fail by design). IAM role not provisioned yet.
 - **Alternative:** Blocking from day 1 — rejected (would be permanent red until baseline clean).
 
-### Decision 3: Skip authorization in aggregator
+### Decision 3: Outside aggregator (separate workflow)
 
-- **Choice:** Register in `stage7-security-complete` with skip authorization when not triggered (cron/IaC).
-- **Rationale:** Prowler runs on cron/IaC trigger, not every Stage 7 run. A strict aggregator without skip = false failure.
-- **Alternative:** Separate workflow (not in aggregator) — also valid, but aggregator keeps visibility.
+- **Choice:** Prowler runs in `scheduled-security.yml` (cron + IaC trigger), NOT in `stage7-security-complete`.
+- **Rationale:** Cross-workflow `needs` is impossible in GitHub Actions. Prowler produces an artifact that Stage 9 consumes directly. Keeping it outside the aggregator avoids the cross-workflow dependency.
+- **Alternative:** Job in deploy.yml with `if: IaC-change` — rejected because cron-triggered scans would re-run the entire deploy pipeline.
 
 ### Decision 4: Report as artifact (not SARIF to Code Scanning)
 
@@ -59,5 +59,5 @@ See proposal.md — Why. Stage 7 needs a cloud posture scan (Prowler) against th
 2. Create `security-cloud-posture-prowler` job in scheduled workflow (cron + IaC trigger).
 3. Configure Prowler with --services to limit scope.
 4. Upload report as artifact.
-5. Register in `stage7-security-complete` with skip authorization.
+5. No aggregator registration needed (Prowler is outside `stage7-security-complete` — runs in `scheduled-security.yml`).
 6. No database changes required.

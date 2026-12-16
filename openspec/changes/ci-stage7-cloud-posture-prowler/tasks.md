@@ -14,19 +14,15 @@
 - [ ] 2.4 Configure report output (-M csv,html -o) as artifact
 - [ ] 2.5 Verify job runs and produces report
 
-## 3. Aggregators
+## 3. Documentation
 
-- [ ] 3.1 Register security-cloud-posture-prowler in stage7-security-complete with skip authorization
-- [ ] 3.2 Verify aggregator handles skip when Prowler is not triggered
+- [ ] 3.1 Document Prowler setup (IAM role, OIDC, External ID) in docs/ci-cd/
+- [ ] 3.2 Document escalation path (advisory → blocking after 2-4 weeks clean baseline)
+- [ ] 3.3 Document toolchain: Prowler runs via mise exec or pip install; k6 via mise exec or npm. ZAP runs via Docker image (exception to mise-only rule).
 
-## 4. Documentation
+## 4. Verification
 
-- [ ] 4.1 Document Prowler setup (IAM role, OIDC, External ID) in docs/ci-cd/
-- [ ] 4.2 Document escalation path (advisory → blocking after 2-4 weeks clean baseline)
-
-## 5. Verification
-
-- [ ] 5.1 Run openspec validate ci-stage7-cloud-posture-prowler
-- [ ] 5.2 Verify Prowler runs against AWS account (not K8s CIS)
-- [ ] 5.3 Verify report is uploaded as artifact
-- [ ] 5.4 Verify job is advisory (exit code 3 does not block)
+- [ ] 4.1 Run openspec validate ci-stage7-cloud-posture-prowler
+- [ ] 4.2 Verify Prowler runs against AWS account (not K8s CIS)
+- [ ] 4.3 Verify report is uploaded as artifact
+- [ ] 4.4 Verify job is advisory (exit code 3 does not block)

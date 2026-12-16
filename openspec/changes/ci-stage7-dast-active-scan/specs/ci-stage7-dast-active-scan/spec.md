@@ -96,7 +96,7 @@ The system SHALL be the host of `stage7-security-complete` aggregator (strict, n
 #### Scenario: Host creates aggregator
 
 - **WHEN** the change is implemented
-- **THEN** `stage7-security-complete` is created with `needs: security-dast-active-scan, security-api-authz-ab, security-api-rate-limit-burst, security-cloud-posture-prowler`
+- **THEN** `stage7-security-complete` is created with `needs: [security-dast-active-scan]` (DAST only; API Security adds its jobs in its own change)
 
 #### Scenario: Aggregator fails if DAST fails
 

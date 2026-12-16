@@ -35,7 +35,7 @@ asumido por OIDC con External ID, ejecución nocturna + cuando cambie IaC.
 
 - Affected workflows: `.github/workflows/` (nuevo workflow o job en scheduled-security.yml).
 - New spec: `openspec/specs/ci-stage7-cloud-posture-prowler/spec.md`.
-- Agregador: `stage7-security-complete` (advisory — skip autorizado cuando no cambia IaC).
+- Agregador: fuera de `stage7-security-complete` (workflow separado `scheduled-security.yml`); produce artifact que Stage 9 consume directamente.
 
 ## Non-goals
 
@@ -55,5 +55,5 @@ asumido por OIDC con External ID, ejecución nocturna + cuando cambie IaC.
 
 ## Dependencias
 
-- `ci-stage7-dast-active-scan`: El agregador `stage7-security-complete` debe existir (hosted by DAST change).
+- `ci-scheduled-trivy`: Ambos changes tocan `.github/workflows/scheduled-security.yml`. Coordinar ownership y elegir slot de cron distinto (trivy usa `0 3 * * 1`). Prowler debe añadir su job sin conflictos con trivy-full-scan ni npm-audit.
 - AWS IAM: rol ProwlerScan debe estar provisionado (bloqueado hasta entonces).

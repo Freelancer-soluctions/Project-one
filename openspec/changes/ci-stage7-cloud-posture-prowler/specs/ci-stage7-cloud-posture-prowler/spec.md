@@ -3,7 +3,8 @@
 ## Purpose
 
 Cloud posture scan deployed (Prowler) contra cuenta AWS con rol read-only, ejecución nocturna + IaC trigger.
-Advisory (no bloqueante) hasta baseline limpio. Consume el agregador `stage7-security-complete`.
+Advisory (no bloqueante) hasta baseline limpio. Fuera del agregador `stage7-security-complete` (corre en
+workflow separado `scheduled-security.yml`); produce artifact que Stage 9 consume directamente.
 
 ## ADDED Requirements
 
@@ -68,12 +69,17 @@ The system SHALL handle Prowler exit code 3 (failed checks) as non-blocking (use
 - **WHEN** Prowler finds failed checks (exit code 3)
 - **THEN** the job does not fail (advisory mode)
 
-### Requirement: Skip authorization in aggregator
+### Requirement: Outside aggregator (separate workflow)
 
-The system SHALL be registered in `stage7-security-complete` aggregator with skip authorization when not triggered
-(cron/IaC trigger, not every Stage 7 run).
+The system SHALL NOT be a member of `stage7-security-complete` aggregator. Prowler runs on cron/IaC trigger in a
+separate workflow (`scheduled-security.yml`). It produces an artifact that Stage 9 consumes directly.
 
-#### Scenario: Skip authorized
+#### Scenario: Outside aggregator
 
-- **WHEN** Prowler is not triggered (no IaC change, no cron)
-- **THEN** the aggregator authorizes the skip (no false failure)
+- **WHEN** reviewing the pipeline
+- **THEN** Prowler is NOT in `stage7-security-complete` needs (runs on separate workflow)
+
+#### Scenario: Artifact consumed by Stage 9
+
+- **WHEN** Prowler completes
+- **THEN** the report is uploaded as artifact and Stage 9 consumes it directly
