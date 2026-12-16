@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage, DashboardPage } from './page-objects/LoginPage';
+import { adminCredentials } from '../fixtures/test-data.js';
+
+const ADMIN = adminCredentials();
 
 test.describe('Login Flow', () => {
   let loginPage;
@@ -10,7 +13,7 @@ test.describe('Login Flow', () => {
     dashboardPage = new DashboardPage(page);
   });
 
-  test('WHEN user navigates to login page and enters valid credentials THEN redirected to dashboard and session persisted @critical', async ({
+  test('WHEN user navigates to login page and enters valid credentials THEN redirected to dashboard and session persisted @critical @smoke @RN-AUTH-001', async ({
     page,
   }) => {
     test.setTimeout(60000);
@@ -18,7 +21,7 @@ test.describe('Login Flow', () => {
     await loginPage.goto();
     await expect(page).toHaveURL(/.*signIn/);
 
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
 
     await expect(page).toHaveURL(/.*home/);
     await expect(dashboardPage.isUserLoggedIn()).resolves.toBeTruthy();
@@ -50,11 +53,11 @@ test.describe('Login Flow', () => {
     page,
   }) => {
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
-  test('WHEN user navigates to protected route without login THEN redirected to login', async ({
+  test('WHEN user navigates to protected route without login THEN redirected to login @RN-AUTH-003', async ({
     page,
   }) => {
     // La sesión vive en sessionStorage (redux-persist), no en cookies:
@@ -77,7 +80,7 @@ test.describe('Session Persistence', () => {
     loginPage = new LoginPage(page);
     dashboardPage = new DashboardPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
@@ -139,7 +142,7 @@ test.describe('Login Form Validation', () => {
   test('WHEN password field is empty THEN password required error shown', async ({
     page,
   }) => {
-    await loginPage.emailInput.fill('admin@gmail.com');
+    await loginPage.emailInput.fill(ADMIN.email);
     await loginPage.submitButton.click();
     await page.waitForLoadState('networkidle');
     await expect(

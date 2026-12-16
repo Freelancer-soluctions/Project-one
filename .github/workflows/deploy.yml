@@ -671,7 +671,13 @@ jobs:
     # `transfer-gate` aporta la identidad atestada (`image` + `index-digest`)
     # para el gate pre-apply; `ecr-push` aporta el digest ya publicado en ECR.
     # `stage6-security-complete` bloquea el deploy si el scan IaC no está verde.
-    needs: [ecr-push, transfer-gate, stage6-security-complete, stage6-governance-complete]
+    needs:
+      [
+        ecr-push,
+        transfer-gate,
+        stage6-security-complete,
+        stage6-governance-complete,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Digest desplegado, para que producción no dependa del tag SHA ni
@@ -956,9 +962,11 @@ jobs:
           export NETWORK_JSON
           node scripts/ci/deployment-smoke.mjs
 
-      # 7. Smoke Suite de Stage 7 (journeys de usuario), SEPARADA del smoke de
-      #    deploy anterior.
-      - name: Run remote smoke tests (staging)
+      # 7. API smoke de contrato (apps/server/tests/smoke): endpoints críticos
+      #    responden tras el deploy. SEPARADO del Deployment Smoke Test (paso 6)
+      #    y de la Smoke Suite de Stage 7 (`testing-smoke-journeys`, journeys de
+      #    usuario en Playwright, job aparte).
+      - name: Run API smoke tests (staging)
         working-directory: apps/server
         run: npm run test:smoke
         env:
@@ -1074,7 +1082,7 @@ jobs:
   # ============================================================
   deploy-production:
     name: Deploy to Production
-    needs: deploy-staging
+    needs: [deploy-staging, governance-acceptance-record]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -1085,6 +1093,8 @@ jobs:
       # `contents: write` SOLO por el deploy marker (commit comment); trade-off
       # documentado en docs/ci-cd/observability-sentry.md §5.
       contents: write
+      # Descarga del artifact `acceptance-record-<run_id>` (Stage 7 → Stage 9).
+      actions: read
     environment: production
     env:
       SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
@@ -1102,6 +1112,24 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+
+      # Stage 9 consume el Acceptance record de Stage 7 sin repetir UAT:
+      # descarga el artifact y verifica que esté completo (fail-closed).
+      - name: Download Stage 7 acceptance record (Stage 9)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: acceptance-input
+
+      - name: Verify Stage 7 acceptance record (fail-closed)
+        run: |
+          set -euo pipefail
+          RECORD="$(find acceptance-input -name 'acceptance-record.json' -type f | head -n 1 || true)"
+          if [ -z "${RECORD}" ]; then
+            echo "::error::acceptance-record.json ausente: Stage 9 no puede consumir UAT (fail-closed)"
+            exit 1
+          fi
+          node scripts/ci/acceptance-record.mjs --verify "${RECORD}"
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
@@ -1347,6 +1375,638 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/stage-aggregator-verdict.mjs stage6-testing
+
+  # ============================================================
+  # STAGE 7: POST-DEPLOY — ACCEPT — TESTING
+  # Change `ci-stage7-e2e-regression` (testing-e2e-regression + agregadores),
+  # `ci-stage7-smoke-journeys` (testing-smoke-journeys),
+  # `ci-stage7-test-data-isolation` (testing-test-data-fixture),
+  # `ci-stage7-ci-budget-guard` (governance-ci-budget-check),
+  # `ci-stage7-synthetic-monitoring` (monitoring-synthetic-probe),
+  # `ci-stage7-acceptance-record` (governance-acceptance-record),
+  # `ci-stage7-dast-active-scan` (security-dast-active-scan +
+  # stage7-security-complete) y `ci-stage7-api-security-testing`
+  # (security-api-authz-ab + security-api-rate-limit-burst).
+  # Los agregadores son estrictos (sin skips autorizados) e incluyen todos
+  # estos jobs en sus needs.
+  # ============================================================
+  governance-ci-budget-check:
+    name: 'Stage 7: CI Budget Guard'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Fail-closed: repo público pasa automáticamente; repo privado aplica
+      # $12/mes ≈ 2.000 min (redondeo al minuto). Si no puede leer visibilidad/uso,
+      # falla. Override de uso: vars.CI_USAGE_MINUTES.
+      - name: Verify GitHub Actions CI budget (fail-closed)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          USAGE_MINUTES: ${{ vars.CI_USAGE_MINUTES }}
+          PLANNED_MINUTES: ${{ vars.STAGE7_PLANNED_MINUTES || '35' }}
+        run: node scripts/ci/ci-budget-guard.mjs
+
+  monitoring-synthetic-probe:
+    name: 'Stage 7: Synthetic Monitoring Probe'
+    needs: [governance-ci-budget-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Stage 7 valida solo scaffolding + frecuencia (producción se activa en
+      # Stage 11): workflow deshabilitado, cron 6h dentro de presupuesto,
+      # gate, reutilización de @smoke y fixtures aislados. Fail-closed.
+      - name: Validate synthetic monitoring scaffolding and frequency policy
+        run: node scripts/ci/synthetic-monitoring-probe.mjs
+
+  testing-test-data-fixture:
+    name: 'Stage 7: Test Data Fixture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      # Fail-closed: si el módulo de fixtures o su self-check (IDs únicos,
+      # teardown ante fallo) están rotos, el job falla y tiñe el agregador.
+      - name: Verify isolated test-data fixtures (fail-closed)
+        run: npm --prefix e2e run test:fixtures
+
+  testing-smoke-journeys:
+    name: 'Stage 7: Smoke Journeys'
+    needs: [deploy-staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require staging URL
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_URL}" ]; then
+            echo "::error::STAGING_URL no configurado: la Smoke Suite de Stage 7 no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      # Smoke Suite de Stage 7: journeys de usuario (`@smoke`) sobre staging en
+      # modo remoto (`E2E_REMOTE=true` desactiva webServer). Distinta del
+      # Deployment Smoke Test de Stage 6 (health/digest/migraciones).
+      - name: Run Stage 7 smoke journeys (@smoke)
+        working-directory: e2e
+        env:
+          CI: 'true'
+          E2E_REMOTE: 'true'
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          E2E_API_URL: ${{ secrets.STAGING_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_REPORT_FILE: reports/junit-e2e-smoke.xml
+          E2E_OUTPUT_DIR: reports/test-results-smoke
+        run: npx playwright test --grep @smoke --config=playwright.config.js
+
+      - name: Upload smoke journeys evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-smoke-journeys-${{ github.run_id }}
+          path: |
+            e2e/reports/junit-e2e-smoke.xml
+            e2e/reports/test-results-smoke
+          retention-days: 14
+          if-no-files-found: error
+
+  testing-e2e-regression:
+    name: 'Stage 7: E2E Regression'
+    # Fail-fast: si la Smoke Suite falla o el presupuesto de CI no alcanza, la
+    # regresión no corre y el agregador queda rojo (gate preventivo).
+    needs: [testing-smoke-journeys, governance-ci-budget-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require staging URL
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_URL}" ]; then
+            echo "::error::STAGING_URL no configurado: la regresión E2E de Stage 7 no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # Política evidence-gated: Chromium siempre; Firefox/WebKit solo si
+      # `vars.E2E_BROWSERS` los lista (evidencia de analítica o contrato).
+      - name: Install requested Playwright browsers
+        env:
+          BROWSERS: ${{ vars.E2E_BROWSERS || 'chromium' }}
+        run: |
+          set -euo pipefail
+          for browser in ${BROWSERS//,/ }; do
+            npx playwright install --with-deps "$browser"
+          done
+        working-directory: e2e
+
+      - name: Run full E2E regression against staging
+        working-directory: e2e
+        env:
+          CI: 'true'
+          E2E_REMOTE: 'true'
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          E2E_API_URL: ${{ secrets.STAGING_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_BROWSERS: ${{ vars.E2E_BROWSERS || 'chromium' }}
+          E2E_REPORT_FILE: reports/junit-e2e-regression.xml
+          E2E_OUTPUT_DIR: reports/test-results-regression
+        run: npx playwright test --config=playwright.config.js
+
+      - name: Upload E2E regression JUnit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-e2e-regression-${{ github.run_id }}
+          path: e2e/reports/junit-e2e-regression.xml
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload E2E regression traces (failure only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-e2e-regression-traces-${{ github.run_id }}
+          path: e2e/reports/test-results-regression
+          retention-days: 14
+          if-no-files-found: warn
+
+  governance-acceptance-record:
+    name: 'Stage 7: Acceptance Record'
+    needs: [testing-e2e-regression]
+    # Aprobación manual con trazabilidad nativa (quién/cuándo): configurar
+    # required reviewers en GitHub Settings → Environments → staging-acceptance.
+    environment: staging-acceptance
+    # Corre incluso si la regresión falló: genera un record incompleto y falla
+    # en cerrado (el artifact queda para auditoría).
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download E2E regression JUnit
+        id: download-junit
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-e2e-regression-${{ github.run_id }}
+          path: acceptance-input
+
+      # Fail-closed: exige cobertura @RN-xxx pasada en JUnit + checklist manual
+      # firmado en docs/quality/uat-signoff.json. Escribe el record antes de
+      # salir con error para que el artifact quede disponible.
+      - name: Generate acceptance record (fail-closed)
+        env:
+          JUNIT_INPUT: acceptance-input
+        run: |
+          set -euo pipefail
+          JUNIT_FILE="$(find "${JUNIT_INPUT}" -name 'junit-e2e-regression.xml' -type f | head -n 1 || true)"
+          if [ -z "${JUNIT_FILE}" ]; then
+            echo "::warning::JUnit de regresión ausente: el acceptance record fallará (fail-closed)"
+            JUNIT_FILE="${JUNIT_INPUT}/junit-e2e-regression.xml"
+          fi
+          node scripts/ci/acceptance-record.mjs \
+            --requirements e2e/uat/uat-requirements.json \
+            --junit "${JUNIT_FILE}" \
+            --signoff docs/quality/uat-signoff.json \
+            --out acceptance-record.json
+
+      - name: Upload acceptance record artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: |
+            acceptance-record.json
+            docs/quality/uat-signoff.json
+            e2e/uat/uat-requirements.json
+          retention-days: 90
+          if-no-files-found: error
+
+  stage7-testing-complete:
+    name: Stage 7 Testing Complete
+    needs:
+      - governance-ci-budget-check
+      - monitoring-synthetic-probe
+      - testing-test-data-fixture
+      - testing-smoke-journeys
+      - testing-e2e-regression
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 7 testing verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage7-testing
+
+  stage7-acceptance-complete:
+    name: Stage 7 Acceptance Complete
+    # Fail-closed: sin acceptance record completo (sign-off manual + UAT
+    # automatizado verde) el agregador queda rojo.
+    needs: [stage7-testing-complete, governance-acceptance-record]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 7 acceptance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage7-acceptance
+
+  security-dast-active-scan:
+    name: 'Stage 7: DAST Active Scan (ZAP AF)'
+    # Orden: TESTING primero; el DAST activo corre después para no mutar datos
+    # durante E2E/UAT. SOLO staging (guard de host fail-closed).
+    needs: [stage7-testing-complete]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require staging URL and DAST credentials
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          DAST_USER_EMAIL: ${{ secrets.DAST_USER_EMAIL }}
+          DAST_USER_PASSWORD: ${{ secrets.DAST_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in STAGING_URL DAST_USER_EMAIL DAST_USER_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} no configurado: DAST auth-aware no puede ejecutar (fail-closed)"
+              exit 1
+            fi
+          done
+
+      - name: Guard DAST target is staging only (fail-closed)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/security-dast.mjs guard-target \
+            --target "${STAGING_URL}" \
+            --staging "${STAGING_URL}" \
+            --prod "${PROD_URL}"
+
+      - name: Validate ZAP AF config (limits, auth, emergency cutoff)
+        run: node scripts/ci/security-dast.mjs validate-config --config zap-af.yaml --workflow .github/workflows/deploy.yml
+
+      - name: Render ZAP runtime config (secrets stay out of git)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          ZAP_USERNAME: ${{ secrets.DAST_USER_EMAIL }}
+          ZAP_PASSWORD: ${{ secrets.DAST_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p .zap-runtime reports/dast
+          node scripts/ci/security-dast.mjs render-config \
+            --template zap-af.yaml \
+            --out .zap-runtime/zap-af.yaml
+          chmod -R a+rwX .zap-runtime reports/dast
+
+      # ZAP corre vía imagen Docker (zaproxy/zap-stable equivalente pineada)
+      # porque el Automation Framework no se distribuye como binario mise.
+      # stats.inMemory.enabled=true es obligatorio para Monitor Job Tests.
+      - name: Run ZAP Automation Framework active scan (staging)
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --network host \
+            -v "$PWD:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.1 \
+            zap.sh -cmd \
+            -config stats.inMemory.enabled=true \
+            -autorun /zap/wrk/.zap-runtime/zap-af.yaml
+
+      - name: Evaluate DAST findings (critical/high fail-closed)
+        if: always()
+        run: node scripts/ci/security-dast.mjs verdict --report reports/dast/zap-af-report.json
+
+      - name: Upload DAST evidence (SARIF/JSON/HTML) for Stage 9
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-security-dast-active-scan-${{ github.run_id }}
+          path: reports/dast
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Cleanup rendered ZAP config (contains credentials)
+        if: always()
+        run: rm -rf .zap-runtime
+
+  security-api-authz-ab:
+    name: 'Stage 7: API Security Authz A/B (BOLA/BFLA)'
+    needs: [security-dast-active-scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Tests propios A/B contra staging (misma matriz que Stage 4).
+      # Fail-closed si faltan cuentas/URL o hay 200 donde se espera 403.
+      - name: Run BOLA/BFLA authorization A/B matrix (fail-closed)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+          E2E_SECURITY_USER_A_EMAIL: ${{ secrets.E2E_SECURITY_USER_A_EMAIL }}
+          E2E_SECURITY_USER_A_PASSWORD: ${{ secrets.E2E_SECURITY_USER_A_PASSWORD }}
+          E2E_SECURITY_USER_B_EMAIL: ${{ secrets.E2E_SECURITY_USER_B_EMAIL }}
+          E2E_SECURITY_USER_B_PASSWORD: ${{ secrets.E2E_SECURITY_USER_B_PASSWORD }}
+        run: node e2e/security/authz-ab.mjs --matrix e2e/security/authz-matrix.json --reports-dir e2e/reports
+
+      - name: Upload API authz evidence (JUnit + JSON) for Stage 9
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-security-api-authz-ab-${{ github.run_id }}
+          path: |
+            e2e/reports/junit-security-api-authz-ab.xml
+            e2e/reports/security-api-authz-ab.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  security-api-rate-limit-burst:
+    name: 'Stage 7: API Rate-Limit Burst (k6)'
+    # Último del stage: cuenta aislada + runner efímero + puede disparar 429.
+    needs: [security-api-authz-ab]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Precondición fail-closed: la config auth-specific de staging debe igualar
+      # producción (vars.STAGING_RATE_LIMIT_CONFIG / PROD_RATE_LIMIT_CONFIG JSON).
+      - name: Verify rate-limit config parity staging vs production
+        env:
+          STAGING_RATE_LIMIT_CONFIG: ${{ vars.STAGING_RATE_LIMIT_CONFIG }}
+          PROD_RATE_LIMIT_CONFIG: ${{ vars.PROD_RATE_LIMIT_CONFIG }}
+        run: node scripts/ci/rate-limit-parity.mjs
+
+      - name: Require staging URL and isolated rate-limit account
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          RATE_LIMIT_TEST_EMAIL: ${{ secrets.RATE_LIMIT_TEST_EMAIL }}
+        run: |
+          set -euo pipefail
+          for name in STAGING_URL RATE_LIMIT_TEST_EMAIL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} no configurado: rate-limit burst no puede ejecutar (fail-closed)"
+              exit 1
+            fi
+          done
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Run k6 rate-limit burst (Counter 429 + Threshold count>=1)
+        env:
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          RATE_LIMIT_TEST_EMAIL: ${{ secrets.RATE_LIMIT_TEST_EMAIL }}
+          BURST_REQUESTS: '10'
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/reports/security-rate-limit
+          mise exec -- k6 run \
+            --summary-export=e2e/reports/security-rate-limit/k6-summary.json \
+            e2e/security/rate-limit-burst.js 2>&1 | tee e2e/reports/security-rate-limit/k6-output.log
+
+      - name: Upload rate-limit burst evidence for Stage 9
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-security-api-rate-limit-burst-${{ github.run_id }}
+          path: e2e/reports/security-rate-limit
+          retention-days: 30
+          if-no-files-found: warn
+
+  stage7-security-complete:
+    name: Stage 7 Security Complete
+    # Agregador estricto (sin skips autorizados). Prowler es advisory y vive
+    # en scheduled-security.yml (fuera de este agregador).
+    needs:
+      - security-dast-active-scan
+      - security-api-authz-ab
+      - security-api-rate-limit-burst
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 7 security verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage7-security
+
+  stage7-complete:
+    name: Stage 7 Complete
+    needs:
+      - stage7-testing-complete
+      - stage7-acceptance-complete
+      - stage7-security-complete
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 7 global verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage7-complete
 
   # ============================================================
   # JOBS DE REPORTE: skipped jobs cuando falta AWS_ROLE_ARN

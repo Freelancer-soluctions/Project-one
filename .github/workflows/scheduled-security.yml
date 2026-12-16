@@ -6,6 +6,13 @@ on:
   workflow_dispatch:
   # task 2.2 (change sast-weekly-scan): compatibilidad futura con merge queue
   merge_group:
+  # Change `ci-stage7-cloud-posture-prowler`: Prowler corre también cuando
+  # cambia IaC (infrastructure/**). Los jobs semanales existentes se saltan en
+  # eventos push; solo ejecuta `security-cloud-posture-prowler`.
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/**'
 
 # Least-privilege (zizmor `excessive-permissions`): `security-events: write`
 # solo en los jobs que suben SARIF.
@@ -20,6 +27,7 @@ env:
 jobs:
   gitleaks-full-scan:
     name: Gitleaks Full History Scan
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -114,7 +122,7 @@ jobs:
     needs: gitleaks-full-scan
     # always(): el job corre aunque el upstream haya acabado en success
     # (siempre lo está, por continue-on-error en los scan steps).
-    if: always()
+    if: always() && github.event_name != 'push'
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -238,6 +246,7 @@ jobs:
   # estricto 32.5.0 (mismo fix que el job PR); sigue advisory.
   scancode-license-audit:
     name: ScanCode License Audit (Weekly)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -303,6 +312,7 @@ jobs:
   # Taxonomía: advisory (scheduled) — audit mode, evidencia por artifact 90d.
   lockfile-audit-weekly:
     name: Lockfile Audit (Weekly)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -362,6 +372,7 @@ jobs:
   # design solo aplica a los jobs PR-time).
   checkov-iac-weekly:
     name: Checkov IaC (Weekly)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -420,6 +431,7 @@ jobs:
   # inline). Evidencia: SARIF `category: hadolint-weekly` (única) + artifact 90d.
   containerfile-lint-weekly:
     name: Containerfile Lint (Weekly)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -477,6 +489,7 @@ jobs:
   # (taxonomía `advisory (scheduled)`), sin ruta blocking y sin agregador.
   zizmor-weekly:
     name: Pipeline Config Scan (Weekly)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -531,6 +544,7 @@ jobs:
   # blocking y sin agregador.
   guarddog-weekly:
     name: Typosquat GuardDog (Weekly)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -560,5 +574,89 @@ jobs:
         with:
           name: guarddog-weekly
           path: guarddog-weekly.sarif
+          retention-days: 90
+          if-no-files-found: warn
+
+  # Cloud posture scan desplegado (change `ci-stage7-cloud-posture-prowler`):
+  # advisory, FUERA de `stage7-security-complete` (workflow separado).
+  # Alcance: postura de la CUENTA AWS (no Kubernetes CIS; eso es Stage 6
+  # kube-bench). Rol ProwlerScan read-only (SecurityAudit +
+  # job-function/ViewOnlyAccess + prowler-additions-policy.json) asumido por
+  # OIDC con External ID. Se ejecuta en cron semanal, cambios de IaC
+  # (push infrastructure/**) y workflow_dispatch. `-z/--ignore-exit-code-3`
+  # hace advisory los checks fallidos (exit 3); errores reales siguen fallando.
+  # Reporte CSV/HTML (-M csv html -o reports/prowler) como artifact para Stage 9.
+  security-cloud-posture-prowler:
+    name: 'Cloud Posture: Prowler (AWS account, advisory)'
+    if: github.event_name != 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Check ProwlerScan role configuration (advisory if not provisioned)
+        id: preflight
+        env:
+          PROWLER_ROLE_ARN: ${{ vars.PROWLER_ROLE_ARN }}
+          PROWLER_EXTERNAL_ID: ${{ vars.PROWLER_EXTERNAL_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PROWLER_ROLE_ARN}" ]; then
+            echo "::notice title=Prowler skipped::vars.PROWLER_ROLE_ARN no configurado: rol ProwlerScan pendiente de provisionar (advisory, no bloquea)"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "${PROWLER_EXTERNAL_ID}" ]; then
+            echo "::error::vars.PROWLER_EXTERNAL_ID requerido para asumir ProwlerScan por OIDC (fail-closed)"
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Configure AWS credentials (ProwlerScan read-only, OIDC + External ID)
+        if: steps.preflight.outputs.enabled == 'true'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.PROWLER_ROLE_ARN }}
+          role-external-id: ${{ vars.PROWLER_EXTERNAL_ID }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: prowler-${{ github.run_id }}
+          role-duration-seconds: 3600
+
+      - name: Setup uv (Prowler install)
+        if: steps.preflight.outputs.enabled == 'true'
+        uses: astral-sh/setup-uv@b75a909f75acd358c2196fb9a5f1299a9a8868a4 # v6 (SHA-pinned, nunca @main/@v*)
+
+      - name: Install Prowler CLI (pinned 5.55.0)
+        if: steps.preflight.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          uv tool install --python 3.12 "prowler==5.55.0"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/prowler" --version | grep -q "5.55.0" || { echo "ERROR: prowler version mismatch (esperado 5.55.0)"; exit 1; }
+
+      - name: Run Prowler AWS account posture scan (advisory, -z)
+        if: steps.preflight.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p reports/prowler
+          # -z/--ignore-exit-code-3: checks fallidos no bloquean (advisory).
+          # --services limita alcance/duración; solo postura de cuenta AWS.
+          prowler aws -z \
+            --services s3 iam ec2 rds cloudtrail cloudwatch logs kms vpc eks \
+            -M csv html \
+            -o reports/prowler
+
+      - name: Upload Prowler report artifact (Stage 9, advisory)
+        if: always() && steps.preflight.outputs.enabled == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-security-cloud-posture-prowler-${{ github.run_id }}
+          path: reports/prowler
           retention-days: 90
           if-no-files-found: warn

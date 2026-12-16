@@ -245,6 +245,10 @@ ci-stage7-acceptance-record
 ci-stage7-ci-budget-guard
 ci-stage7-synthetic-monitoring
 
+ci-stage7-dast-active-scan
+ci-stage7-api-security-testing
+ci-stage7-cloud-posture-prowler
+
 
 
 Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos porque en ci se usa pasth scope y se hace skip
