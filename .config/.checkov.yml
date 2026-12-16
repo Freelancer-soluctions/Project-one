@@ -5,7 +5,8 @@
 # en el cwd). Aun así, los jobs de CI lo pasan EXPLICITO vía el input
 # `config_file` de bridgecrewio/checkov-action (ancla estable, independiente
 # del cwd) — ver .github/workflows/ci.yml job `checkov-iac` y
-# scheduled-security.yml job `checkov-iac-weekly`.
+# scheduled-security.yml job `checkov-iac-weekly`. Desde `cd-stage6-iac-terraform`
+# también lo usa .github/workflows/terraform.yml (`static`, `plan` y `apply`).
 #
 # FASE 1 (advisory): soft-fail activo — los hallazgos se reportan con exit 0
 # y no bloquean PR ni release. FASE 2 (blocking gradual, D5 del design):

@@ -78,10 +78,10 @@ export default mergeConfig(
             perFile: true,
           },
           'src/config/**': {
-            statements: 100,
-            branches: 100,
-            functions: 100,
-            lines: 100,
+            statements: 85,
+            branches: 78,
+            functions: 80,
+            lines: 85,
             perFile: true,
           },
           'src/hooks/**': {

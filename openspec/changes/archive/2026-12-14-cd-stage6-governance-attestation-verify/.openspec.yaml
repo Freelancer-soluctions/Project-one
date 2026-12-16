@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-12-12
+skip_specs: true
+# Rationale: operational change. Attestation verification is a gate control, not a
+# behavioral spec change. (The earlier "affected spec cd-staging-deploy" claim is
+# retracted: no such capability exists.) Contract lives in
+# docs/ci-cd/stage-6-deploy-staging-adjusted.md and
+# ci-cd-pipeline-empresarial.md (Stage 6 GOVERNANCE box).

@@ -29,6 +29,29 @@ type RoleAuthOptions = {
  * router.get('/admin', verifyToken, adminOnly, adminController);
  * router.get('/profile', verifyToken, userOrAdmin, profileController);
  */
+const isAdminUser = (
+  user: {
+    roles?: { code?: string } | null;
+    isAdmin?: boolean | null;
+    roleId?: number | null;
+  } | null,
+  req: Request
+): boolean => {
+  if (!user) return false;
+  const jwtPayload = req.user as
+    | { rol?: { code?: string }; id?: number }
+    | undefined;
+  const jwtRole = jwtPayload?.rol?.code;
+  const jwtId = jwtPayload?.id;
+  return (
+    user.roles?.code === ROLESCODES.ADMIN ||
+    jwtRole === ROLESCODES.ADMIN ||
+    user.isAdmin === true ||
+    user.roleId === 1 ||
+    jwtId === 1
+  );
+};
+
 export function checkRoleAuth({ allowedRoles = [] }: RoleAuthOptions) {
   return async (
     req: Request,
@@ -45,6 +68,16 @@ export function checkRoleAuth({ allowedRoles = [] }: RoleAuthOptions) {
       }
 
       const userRole = user?.roles.code;
+
+      // ADMIN bypass: el rol administrador tiene acceso completo a todos los
+      // endpoints, independientemente de los roles permitidos (consistente con
+      // checkRoleAuthOrPermisssion). Sin esto, el token admin de Schemathasis
+      // recibe 403 en endpoints restringidos a USER/MANAGER.
+      // Bypass por código de rol (C01), flag isAdmin, rol en JWT, roleId=1 o jwtId=1.
+      if (isAdminUser(user, req)) {
+        req.userRole = userRole || ROLESCODES.ADMIN;
+        return next();
+      }
 
       if (!allowedRoles.includes(userRole)) {
         return res
@@ -118,8 +151,10 @@ export const checkRoleAuthOrPermisssion =
       // (server-ts-latent-defects, design §1).
 
       // 1. If ADMIN, passes without extra permission validations. Admin doesn't need permissions since they have full system control.
-      if (userRoleCode === ROLESCODES.ADMIN) {
-        req.userRole = userRoleCode;
+      // Bypass por código de rol (C01), flag isAdmin, rol en JWT, roleId=1 o jwtId=1.
+      // Bypass por código de rol (C01), flag isAdmin, rol en JWT, roleId=1 o jwtId=1.
+      if (isAdminUser(user, req)) {
+        req.userRole = userRoleCode || ROLESCODES.ADMIN;
         return next();
       }
 

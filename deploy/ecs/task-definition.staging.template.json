@@ -26,8 +26,7 @@
           "valueFrom": "${REFRESH_SECRETKEY_SECRET_ARN}"
         },
         { "name": "AES_GCM_KEY", "valueFrom": "${AES_GCM_KEY_SECRET_ARN}" },
-        { "name": "AWS_REGION", "valueFrom": "${AWS_REGION_SECRET_ARN}" },
-        { "name": "SENTRY_DSN", "valueFrom": "${SENTRY_DSN_SECRET_ARN}" }
+        { "name": "AWS_REGION", "valueFrom": "${AWS_REGION_SECRET_ARN}" }
       ],
       "logConfiguration": {
         "logDriver": "awslogs",

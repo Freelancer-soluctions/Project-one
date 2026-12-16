@@ -15,15 +15,35 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 try {
+  const adminRole = await prisma.roles.findUnique({
+    where: { code: 'C01' },
+    select: { id: true },
+  });
+  if (!adminRole) {
+    throw new Error(
+      'rol C01 (ADMIN) no existe: ejecuta `npm run prisma-seed` antes'
+    );
+  }
+
   const admin = await prisma.users.findUnique({
     where: { email: 'admin@gmail.com' },
-    select: { id: true },
+    select: { id: true, roleId: true },
   });
   if (!admin) {
     throw new Error(
       'admin@gmail.com no existe: ejecuta `npm run prisma-seed` antes'
     );
   }
+
+  // Asegurar que el admin tenga el rol ADMIN (C01), independientemente de
+  // cómo se asignó en seed.ts (roleId hardcodeado puede desalinearse).
+  await prisma.users.update({
+    where: { id: admin.id },
+    data: { roleId: adminRole.id },
+  });
+  console.log(
+    `schemathesis seed: admin roleId establecido a ${adminRole.id} (C01), era ${admin.roleId}`
+  );
 
   const permissions = await prisma.permissions.findMany({
     select: { id: true },

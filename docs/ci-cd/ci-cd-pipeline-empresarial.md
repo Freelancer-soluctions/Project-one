@@ -87,7 +87,9 @@
 63. [Data Pipeline CI/CD](#63-data-pipeline-cicd)
 64. [WebAssembly (WASM) CI/CD](#64-webassembly-wasm-cicd)
 65. [Multi-cloud / Hybrid CI/CD](#65-multi-cloud--hybrid-cicd)
-66. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
+66. [Stage 7 — Post-Deploy Acceptance (Caja verificada)](#66-stage-7--post-deploy-acceptance-caja-verificada)
+67. [Stage 7 — Security (Caja verificada)](#67-stage-7--security-caja-verificada)
+68. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
 
 ---
 
@@ -3733,17 +3735,16 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Config + Secrets injection (Vault/External Secrets Operator)                   │  │
 │  │  │    # Vault CE gratis self-hosted (BSL); ESO gratis (OSS); HCP Vault free dev  │  │
 │  │  │      tier. ArgoCD OSS self-hosted gratis.                                       │  │
-│  │  ├─ Manifest render + apply — DECISIÓN PENDIENTE (elegir UNA):                    │  │
-│  │  │    · A) Push: helm upgrade --install con --wait y rollback automático          │  │
-│  │  │         (--rollback-on-failure en Helm 4; --atomic alias deprecated en         │  │
-│  │  │         upgrade, REMOVIDO en `helm install` en Helm 4 → usar siempre           │  │
-│  │  │         --rollback-on-failure; --wait toma valores watcher/legacy)              │  │
-│  │  │    · B) Pull (GitOps): CI actualiza digest en repo de config y ArgoCD          │  │
-│  │  │         reconcilia (gate gh attestation verify ANTES del commit)               │  │
-│  │  │    # ArgoCD recomienda un repo de config separado (verificado)                 │  │
+│  │  ├─ Manifest render + apply — DECIDIDO: ECS Fargate, push (A)                     │  │
+│  │    · Template versionado + scripts/ci/render-task-definition.mjs                  │  │
+│  │      (determinista: mismos bytes; imagen solo por digest)                         │  │
+│  │    · Gate gh attestation verify repetido en el job de deploy, fail-closed         │  │
+│  │    · Rollback: circuit breaker ECS enable=true,rollback=true                      │  │
+│  │    # K8s (Helm A / GitOps B) descartado: no hay cluster ni repo de config         │  │
+│  │      (docs/ci-cd/stage-6-manifest-render.md §1)                                   │  │
 │  │  ├─ Deployment strategy: rolling con readiness (staging)                            │  │
 │  │  │    # Canary / blue-green / traffic shifting → Stage 10, ya definido allí       │  │
-│  │  ├─ Rollback automático si el despliegue falla (Helm --rollback-on-failure)        │  │
+│  │  ├─ Rollback automático si el despliegue falla (circuit breaker ECS)              │  │
 │  │  └─ Feature flag init (Unleash/LaunchDarkly — flags OFF)                           │  │
 │  │     # LaunchDarkly Developer tier: 1 proyecto, 3 envs, 1k MAU (dev/staging/prod)  │  │
 │  │     # Unleash OSS: 1 proyecto, 2 envs, 5k flags (sin prod) — elegir según envs    │  │
@@ -3795,7 +3796,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │         duración vs umbral, lock waits, diff de esquema, suite post-migrate     │  │
 │  │       · Datos: copia ENMASCARADA (nunca datos reales de prod) o volumen        │  │
 │  │         sintético (~millones de filas + NULLs heredados)                       │  │
-│  │       # Quién genera y refresca la copia enmascarada no está definido          │  │
+│  │       # Decisión: SOLO sintético (C11, docs/ci-cd/stage-6-masked-data.md)      │  │
+│  │       # Quién genera/refresca: se regenera en cada corrida; no hay copia       │  │
 │  │                                                                                   │  │
 │  │  # QUITADO — BOLA/IDOR dinámico + authz (42Crunch / OWASP ZAP API scan)         │  │
 │  │  #   Motivo: duplica Stage 7 SECURITY ("API Security Testing BOLA/rate-limit"); │  │
@@ -3860,15 +3862,59 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  #   fuera de la IaC; por eso va nocturno.                                    │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  GOVERNANCE (Pasos 5 y 6 del ciclo — gate pre-deploy + registro)               │  │
-│  │  ├─ Gate pre-deploy (Paso 5): gh attestation verify oci://<img>@<digest>         │  │
-│  │  │    --owner <ORG> --signer-workflow <ORG>/<REPO>/.github/workflows/<attest>.yml │  │
-│  │  │    (provenance + SBOM con --predicate-type); falla cerrado                    │  │
-│  │  ├─ Change record/ticket linkage (ServiceNow/Jira) (Paso 6)                    │  │
-│  │  ├─ (MOVIDO desde Stage 4) record-deployment — acción POST-despliegue          │  │
-│  │  │    (Pact: "after the successful deployment")                                │  │
-│  │  └─ (MOVIDO desde Stage 4) can-i-deploy --to-environment staging (gate         │  │
-│  │       pre-deploy por entorno, Pact)                                            │  │
+│  │  GOVERNANCE (gates pre-deploy + registro post-deploy)                         │  │
+│  │  ├─ ANTES de DEPLOY (ambos deben pasar; fallan cerrado)                       │  │
+│  │  │  ├─ Gate pre-deploy (Paso 5): gh attestation verify oci://<img>@<digest>   │  │
+│  │  │  │    --repo <ORG>/<REPO> --signer-workflow <ORG>/<REPO>/.github/workflows/ │  │
+│  │  │  │    <attest>.yml --source-ref <ref> --deny-self-hosted-runners          │  │
+│  │  │  │    · --owner y --repo no se combinan (el manual exige uno u otro)      │  │
+│  │  │  │    · Una ejecución por tipo: provenance (por defecto) y SBOM           │  │
+│  │  │  │      (--predicate-type https://spdx.dev/Document/v2.3)                   │  │
+│  │  │  │      (--predicate-type https://cyclonedx.org/bom/v1)                    │  │
+│  │  │  │    · El job necesita packages: read (autenticación al registry)         │  │
+│  │  │  │    · Entrega a DEPLOY el digest ya verificado                          │  │
+│  │  │  │    # Disponibilidad: repo público (todos los planes) o GitHub           │  │
+│  │  │  │    #   Enterprise Cloud (privado/interno). Si no aplica -> "rama B"     │  │
+│  │  │  │    #   de Stage 5                                                      │  │
+│  │  │  │    # Exit code ante fallo: convencion general gh = 1 (la pagina del    │  │
+│  │  │  │    #   comando no lo documenta especificamente)                        │  │
+│  │  │  └─ can-i-deploy --to-environment staging (Pact) - solo si hay consumidor  │  │
+│  │  │       separado                                                              │  │
+│  │  │       · Requiere un broker (Pact Broker open source auto-hospedado, o       │  │
+│  │  │         PactFlow Starter gratis: 2 contratos)                               │  │
+│  │  │       · Modo dry-run disponible (--dry-run o PACT_BROKER_CAN_I_DEPLOY_      │  │
+│  │  │         DRY_RUN=true) para probar el pipeline sin bloquear                 │  │
+│  │  └─ DESPUES de TESTING (smoke OK)                                             │  │
+│  │     └─ record-deployment (Pact) - solo si hay consumidor separado              │  │
+│  │          · Se llama al final, cuando el despliegue ya no puede fallar         │  │
+│  │          · Si hay rollback automático, volver a registrar la versión restaurada│  │
+│  │                                                                               │  │
+│  │  # MOVIDO a Stage 9/10 - Change record/ticket linkage (ServiceNow/Jira) (Paso 6)│  │
+│  │  #   Motivo: la autorización de un cambio va antes de implementarlo; vincularlo  │  │
+│  │  #   después de un despliegue a staging no controla nada. Para producción:    │  │
+│  │  #   autorización en Stage 9, registro en Stage 10. Requiere ajustar el Paso 6. │  │
+│  │  #   Ademas: Jira Service Management gestiona cambios solo desde Premium; el    │  │
+│  │  #   plan Free (3 agentes) no lo incluye.                                      │  │
+│  │  #   ServiceNow: enterprise-only, costo alto y NO verificable públicamente.     │  │
+│  │  #     Rango estimado: $100-$200+/fulfiller/mes + TCO 3-5x (implementación,   │  │
+│  │  #     admins, training, customización). Change management solo en tier         │  │
+│  │  #     Advanced+. Requiere licencia DevOps/Integration Hub adicional para      │  │
+│  │  #     integración CI/CD. PDI gratuito solo para aprendizaje/sandbox (no prod). │  │
+│  │  #   GitHub environments en repo privado + Free: NO funcionan environments,     │  │
+│  │  #     protection rules, secrets/variables de environment ni deployment         │  │
+│  │  #     tracking nativo. Para approval gates nativos en privado se requiere     │  │
+│  │  #     Enterprise ($21/user/mes). Workaround: workflow_dispatch manual o       │  │
+│  │  #     gates externos (ServiceNow/Jira/etc. via API).                           │  │
+│  │  #   Decision de gobernanza: para el proyecto actual (repo privado, plan Free),│  │
+│  │  #     los deployment protection rules nativos de GitHub NO estan disponibles.  │  │
+│  │  #     Opciones: (a) convertir repo a publico, (b) upgradear a Enterprise,     │  │
+│  │  #     (c) workflow_dispatch + revisión manual, (d) gate externo vía API.       │  │
+│  │  # OPCIONAL (sin verificar en repo privado + Free) - registro de despliegue:   │  │
+│  │  #   un job con `environment: staging` crea un deployment object en GitHub por  │  │
+│  │  #   defecto (deployment: false lo desactiva); alternativa gratuita al registro.│  │
+│  │  #   En repo privado + Free: el deployment object se crea (el environment se   │  │
+│  │  #   crea implícitamente al referenciarlo), pero protection rules, secrets y   │  │
+│  │  #   variables de environment NO estan disponibles (solo repos públicos en Free).│  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────────────────────┘
         │
@@ -3876,37 +3922,106 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
 │  STAGE 7: POST-DEPLOY — ACCEPT (app desplegada corriendo)                            │
 │                                                                                      │
+│  TESTING (ver §66 para detalles completos y fuentes verificadas)                     │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  TESTING                                                                       │  │
-│  │  ├─ Full E2E Regression (Playwright/Cypress) — [Fowler: "2nd line"]            │  │
-│  │  │    · (MOVIDO desde Stage 4) regresión E2E completa                         │  │
-│  │  ├─ Smoke Suite critical journeys (Playwright/Checkly)                         │  │
-│  │  │    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones);│  │
-│  │  │    #   aquí: flujos de usuario críticos                                       │  │
-│  │  ├─ Synthetic Monitoring scripts (Checkly/Datadog Synthetics)                  │  │
-│  │  ├─ UAT / Acceptance validation (manual + automated)                           │  │
-│  │  ├─ (MOVIDO desde Stage 4) Accesibilidad manual + criterios WCAG 2.2 nuevos    │  │
-│  │  │    (axe cubre solo 1 regla auto, deshabilitada por defecto)                │  │
-│  │  └─ Memory Leak Detection (clinic.js / heap snapshots)                         │  │
+│  │  (Caja final verificada — ver §66.1)                                           │  │
+│  │                                                                                │  │
+│  │  Full E2E Regression (Playwright) — [Fowler: "2nd line of test defense"]       │  │
+│  │    · (MOVIDO desde Stage 4) regresión E2E completa                            │  │
+│  │    · Datos de prueba: usuario/tenant dedicado, creados y limpiados por test    │  │
+│  │    · Navegadores: Chromium siempre. Firefox/WebKit SOLO con evidencia.        │  │
+│  │      WebKit ≠ Safari (docs oficiales): no certifica Safari real                │  │
+│  │    · Presupuesto CI: $12/mes (privados) a $0.006/min ≈ 2.000 min (propio).    │  │
+│  │      Job redondeado al minuto. Públicos: runners estándar gratis              │  │
+│  │    · Regresión completa en merge/nocturna; @smoke en cada deploy              │  │
+│  │    · Evidencia: JUnit + traces como artifact (insumo Acceptance record)        │  │
+│  │    # Cypress eliminado: un solo framework (Playwright)                         │  │
+│  │                                                                                │  │
+│  │  Smoke Suite critical journeys (--grep @smoke; fail-fast primero)              │  │
+│  │    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones) │  │
+│  │    # Quitado "Checkly": monitoreo sintético es otra línea (siguiente)         │  │
+│  │                                                                                │  │
+│  │  Synthetic Monitoring scripts (Playwright @smoke contra producción)            │  │
+│  │    · Reutilizan @smoke; ACTIVACIÓN en producción → Stage 11                   │  │
+│  │    · Frecuencia: cada 6h ≈ 600 min/mes (~5 min/corrida); cada hora excede    │  │
+│  │    # Checkly Hobby: NO para producción (términos no cubren plan gratuito;      │  │
+│  │    #   "personal projects and learning"). Solo con confirmación escrita o      │  │
+│  │    #   Starter. Check Suites incluido en Hobby (tope 1k browser/10k API/mes)  │  │
+│  │    # Datadog Synthetics: de pago ($12/1k browser, $5/10k API anual;            │  │
+│  │    #   $18/$7.20 on-demand), más hosts/APM/logs. No viable sin presupuesto     │  │
+│  │                                                                                │  │
+│  │  UAT / Acceptance validation (manual + automatizado)                          │  │
+│  │    · Automatizado: tests con ID de requisito del PRD                          │  │
+│  │    · Manual: checklist firmado → Acceptance record de GOVERNANCE              │  │
+│  │    · Stage 9 solo CONSUME este registro (no repite UAT)                       │  │
+│  │                                                                                │  │
+│  │  # (MOVIDO a QUALITY) Accesibilidad manual + criterios WCAG 2.2                │  │
+│  │  #   axe solo automatiza 2.5.8 (target-size); los otros 5 criterios AA son     │  │
+│  │  #   manuales (2.4.11, 2.5.7, 3.2.6, 3.3.7, 3.3.8)                           │  │
+│  │  # (MOVIDO a Stage 8) Memory Leak Detection (clinic.js / heap snapshots)      │  │
+│  │  #   DIAGNÓSTICO (sin pass/fail CI); gate Stage 8 = pendiente memoria soak    │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
+│                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY                                                                      │  │
-│  │  ├─ DAST Active Scan auth-aware (OWASP ZAP/Burp/Nuclei) — [GitLab DAST]        │  │
-│  │  ├─ API Security Testing: BOLA/BFLA dinámico + rate-limit (42Crunch, identity tests) │  │
-│  │  │    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo quitó)      │  │
-│  │  │    · Requiere 2 credenciales (fuente/destino): las mismas cuentas A/B de Stage 4   │  │
-│  │  │    # QUITADO: "ZAP API scan" como herramienta de BOLA: su doc no documenta       │  │
-│  │  │    #   pruebas de autorización entre usuarios                                     │  │
-│  │  │    # Sin verificar: identity tests en el plan gratuito de 42Crunch;               │  │
-│  │  │    #   cobertura de rate-limit                                                    │  │
-│  │  ├─ Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)                │  │
-│  │  ├─ CNAPP Runtime Posture (Prisma Cloud/Wiz/Falco)                             │  │
-│  │  └─ Misconfiguration scan deployed (ScoutSuite/Prowler)                        │  │
-│  └────────────────────────────────────────────────────────────────────────────────┘  │
+│  │  SECURITY (ver §67 para detalles completos y fuentes verificadas)               │  │
+│  │  ┌────────────────────────────────────────────────────────────────────────────┐  │
+│  │  │  (Caja final verificada — ver §67)                                         │  │
+│  │  │                                                                            │  │
+│  │  │  DAST Active Scan auth-aware (OWASP ZAP Automation Framework)              │  │
+│  │  │    · SOLO staging: guard con lista blanca del host; NUNCA producción      │  │
+│  │  │    · Orden: DESPUÉS de TESTING (E2E/UAT); cuenta dedicada; excluir        │  │
+│  │  │      endpoints destructivos                                                │  │
+│  │  │    · Límites OBLIGATORIOS: maxScanDurationInMins, maxRuleDurationInMins,  │  │
+│  │  │      threadPerHost, delayInMs (rate limit entre peticiones)                │  │
+│  │  │    · Reducir duración: declarar tecnologías, desactivar reglas             │  │
+│  │  │      innecesarias, bajar intensidad (más falsos negativos)                 │  │
+│  │  │    · Corte de emergencia: Monitor Job Test (stats.responseTime,           │  │
+│  │  │      stats.code 5xx); requiere in-memory statistics habilitadas            │  │
+│  │  │    · Calibración: 1ª ejecución con tope y timeout del job                  │  │
+│  │  │    · Auth: contexto del Automation Framework (form/JSON/script/browser)    │  │
+│  │  │    · Resultado como artifact → Stage 9 (security gate) lo consume           │  │
+│  │  │    # QUITADO: Nuclei (sin auth documentada), Burp (Community sin scanner)  │  │
+│  │  │                                                                            │  │
+│  │  │  API Security Testing: BOLA/BFLA dinámico + rate-limit                      │  │
+│  │  │    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo     │  │
+│  │  │      quitó)                                                                │  │
+│  │  │    · Tests A/B propios contra staging, con las mismas cuentas y matriz     │  │
+│  │  │      de autorización de Stage 4                                            │  │
+│  │  │    # QUITADO: 42Crunch (plan gratuito solo no comercial/no productivo)     │  │
+│  │  │    # QUITADO: "ZAP API scan" como herramienta de BOLA (no documenta       │  │
+│  │  │    #   pruebas de autorización entre usuarios)                             │  │
+│  │  │    · Rate-limit: prueba de ráfaga propia en endpoints sensibles (login,    │  │
+│  │  │      OTP, restablecer contraseña) [OWASP API4:2023]                        │  │
+│  │  │      - Precondición: config rate-limit staging = producción (diff de       │  │
+│  │  │        configuración); si difiere, la prueba FALLA                         │  │
+│  │  │      - Motor: k6 con Counter propio (cuenta 429) + Threshold (count>=1);   │  │
+│  │  │        salida no-cero documentada si falla                                 │  │
+│  │  │      - NO usar http_req_failed (la doc no dice si 429 cuenta)              │  │
+│  │  │      - Cuenta/IP aislada y ejecución al FINAL del stage                    │  │
+│  │  │                                                                            │  │
+│  │  │  Cloud posture scan deployed (Prowler) — ADVISORY                          │  │
+│  │  │    · Alcance: postura de la CUENTA AWS (CIS K8s → Stage 6 nocturno)       │  │
+│  │  │    · Credenciales: rol ProwlerScan SOLO LECTURA (SecurityAudit +          │  │
+│  │  │      ViewOnlyAccess + prowler-additions-policy.json), OIDC + External ID   │  │
+│  │  │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con          │  │
+│  │  │      --services                                                            │  │
+│  │  │    · Código de salida: 3 con checks fallidos → -z o continue-on-error;    │  │
+│  │  │      informe (-M csv,html -o) como artifact → Stage 9                      │  │
+│  │  │    # QUITADO: ScoutSuite (redundante con Prowler)                         │  │
+│  │  │    # QUITADO: CNAPP Runtime (Prisma/Wiz/Falco) — runtime → Stage 11       │  │
+│  │  │                                                                            │  │
+│  │  │  # QUITADO: Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)   │  │
+│  │  │  #   Motivo: sin hosts propios (EKS gestionado). Nessus Essentials: 5 IPs, │  │
+│  │  │  #   30 días, no comercial; Inspector: de pago; trivy vm: experimental.   │  │
+│  │  └────────────────────────────────────────────────────────────────────────────┘  │
+│                                                                                      │
+│  SECURITY / QUALITY / GOVERNANCE: regla DAST en §66.2; claims verificados en §67     │
+│                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────┘
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (app desplegada)                                                      │  │
 │  │  ├─ Lighthouse CI (Performance ≥ 90, LCP < 2.5s, CLS < 0.1)                    │  │
-│  │  ├─ Visual Regression full (Chromatic/Percy/Playwright) — post-deploy, distinto │  │
+│  │  ├─ Visual Regression full (Chromatic/Percy/Playwright) — post-deploy, distinto│  │
 │  │  │   del snapshot Playwright de Stage 4 (PR-level)                             │  │
 │  │  ├─ Accessibility Audit axe-core + manual (WCAG 2.1 AA)                        │  │
 │  │  └─ Content/brand review gate (manual)                                         │  │
@@ -3918,6 +4033,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                      │
 │  Todos PARALELOS (todos requieren la app corriendo).                                 │
+│                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼
@@ -4110,7 +4226,7 @@ stage5-security-complete]`; tag de git `vX.Y.Z` (creado por el core, sin commits
 
 > El binding en el ruleset todavía NO está aplicado: un required check debe poder pasar en el head del PR y hoy Stage 5
 > solo corre en push a `main`. Ver `docs/CONTEXT-CICD.md` §29.11.
-
+>
 > **Límites y pruebas pendientes de la caja QUALITY (build-time):**
 >
 > - **container-structure-test (CST):** ✅ exit codes verificados empíricamente — exit 0 (pass) / exit 1 (fail). CST está
@@ -4156,7 +4272,7 @@ del diagrama: cada check local DEBE tener espejo en CI): `npm run check:manifest
 `.husky/pre-commit`. Los controles SECURITY contra las amenazas subyacentes (dependency confusion, typosquatting) son
 jobs distintos del bloque 2C: `dependency-review`, `lockfile-audit` y `typosquat-guarddog`.
 
-**GOVERNANCE TRANSVERSAL (CONTINUOUS) — capa continua que recorre todo el pipeline (commit → audit)**
+#### GOVERNANCE TRANSVERSAL (CONTINUOUS) — capa continua que recorre todo el pipeline (commit → audit)
 
 No es una caja aislada en un stage: es una capa transversal continua que se aplica en paralelo a Testing / Security /
 Quality durante los 7 momentos del ciclo de governance (commit → PR → merge → build/artifact → deploy → post-deploy →
@@ -12196,6 +12312,305 @@ jobs:
 | 91  | LaunchDarkly Feature Flags    | 41.3      |
 
 ---
+
+## 66. Stage 7 — Post-Deploy Acceptance (Caja verificada)
+
+> **Origen:** diseño operativo del pipeline para project-one, verificado contra fuentes oficiales el 2026-12-14
+> (ver @researcher verification report). Los claims factuales se citan con URL; los items marcados como
+> **Decisión de diseño** son aritmética o criterio propio del equipo, no fuente citable.
+
+### 66.1 Caja final — TESTING (Stage 7: POST-DEPLOY ACCEPT, app desplegada corriendo)
+
+```
+STAGE 7: POST-DEPLOY — ACCEPT (app desplegada corriendo)
+TESTING
+├─ Full E2E Regression (Playwright) — [Fowler: high-level tests = "second line
+│    of test defense"; mantener la suite acotada, bug hallado → repro con unit test]
+│    · (MOVIDO desde Stage 4) regresión E2E completa
+│    · Datos de prueba: usuario/tenant dedicado, datos creados y limpiados por
+│      el propio test, sin compartir con UAT manual
+│    · Navegadores: Chromium siempre. Firefox/WebKit (projects, --project) SOLO
+│      con evidencia (analítica sobre umbral definido o requisito contractual).
+│      El WebKit de Playwright NO es Safari (docs oficiales): no certifica Safari
+│      real; si se exige, prueba manual o dispositivos reales
+│    · Presupuesto de CI: Actions Free = $12/mes (repos privados) a $0.006/min
+│      Linux 2-core ≈ 2.000 min (aritmética propia); se BLOQUEA al agotarse;
+│      job redondeado al minuto hacia arriba. Repos públicos: runners estándar
+│      gratis. Regresión completa en merge o nocturna; @smoke en cada deploy.
+│      Revisar uso en Settings → Billing → Usage tras la primera semana
+│    · Evidencia: JUnit + traces como artifact (insumo del Acceptance record)
+│    # Cypress eliminado como alternativa: un solo framework (Playwright)
+│    #   evita doble mantenimiento; Stage 4 ya usa Playwright
+├─ Smoke Suite critical journeys (tests con tag @smoke en la misma suite,
+│    ejecución con --grep @smoke; corre primero como fail-fast)
+│    # Distinto del Deployment Smoke Test de Stage 6 (health/digest/migraciones);
+│    #   aquí: flujos de usuario críticos
+│    # Quitado "Checkly": el monitoreo sintético es otra línea (siguiente)
+├─ Synthetic Monitoring scripts (autorizar y validar contra staging)
+│    · Reutilizan los @smoke; ACTIVACIÓN en producción → Stage 11
+│    · Implementación: workflow programado de Playwright @smoke contra
+│      producción; frecuencia dimensionada al presupuesto de minutos (ej. cada
+│      6 h ≈ 600 min/mes con ~5 min por corrida; cada hora excede el plan)
+│    # Checkly Hobby: NO para producción. Sus términos no cubren el plan
+│    #   gratuito y la página lo describe como "personal projects and
+│    #   learning". Usar solo con confirmación escrita de Checkly o en Starter
+│    #   (Check Suites sí incluido en Hobby; tope duro 1k browser/10k API al mes)
+│    # Datadog Synthetics: de pago (oficial: $12/1.000 browser y $5/10.000 API
+│    #   anual; $18 y $7.20 on-demand), más hosts/APM/logs por separado;
+│    #   no viable sin presupuesto
+├─ UAT / Acceptance validation (manual + automatizado)
+│    · Automatizado: tests etiquetados con ID de requisito del PRD
+│    · Manual: checklist firmado → alimenta el Acceptance record de GOVERNANCE
+│    · Stage 9 solo CONSUME este registro (no repite el UAT)
+# (MOVIDO a QUALITY de este mismo stage) Accesibilidad manual + criterios WCAG 2.2
+#   Motivo: duplicada con "Accessibility Audit axe-core + manual"; un solo dueño.
+#   Nota: axe solo automatiza 2.5.8 (target-size, tag wcag22aa) y está
+#   desactivada por defecto; los otros 5 criterios nuevos que cuentan para AA
+#   (2.4.11, 2.5.7, 3.2.6, 3.3.7, 3.3.8) son manuales.
+# (MOVIDO a Stage 8) Memory Leak Detection (clinic.js / heap snapshots)
+#   Motivo: requiere carga sostenida; Stage 8 ya tiene Stress/Soak y Resource Usage.
+#   clinic doctor y memlab son DIAGNÓSTICO (sin pass/fail de CI documentado);
+#   el gate de Stage 8 es la pendiente de memoria medida durante el soak.
+```
+
+### 66.2 Regla de ejecución DAST (footer del Stage 7)
+
+> **TESTING primero, DAST activo después, con Network > Rate Limit; si no hay orden posible, tenant de datos separado.**
+
+### 66.3 Claims verificados (con fuente)
+
+#### Checkly Hobby — uso comercial
+
+| Claim                                                                    | Estado                                                                                                                                     | Fuente                                                                                                            |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| La página de precios oficial no menciona uso comercial ni "fair use"     | ✅ Verificado (ausencia confirmada en página completa)                                                                                     | [Checkly Pricing](https://www.checklyhq.com/pricing/)                                                             |
+| Slogan "Perfect for personal projects and learning"                      | ✅ Verificado (tarjeta Hobby)                                                                                                              | [Checkly Pricing](https://www.checklyhq.com/pricing/)                                                             |
+| Tope duro: 10.000 API checks / 1.000 browser checks al mes               | ✅ Verificado (Detect base + docs: se corta al agotarse)                                                                                   | [Checkly Pricing](https://www.checklyhq.com/pricing/) · [Usage docs](https://www.checklyhq.com/docs/admin/usage/) |
+| Avisa al 80% y al 100% del uso                                           | ✅ Verificado ("On the Hobby plan ... email at 80% and at 100%")                                                                           | [Usage docs](https://www.checklyhq.com/docs/admin/usage/)                                                         |
+| Términos de Uso no cubren el plan gratuito (Hobby no aparece)            | ✅ Verificado (0 menciones de Hobby/free; términos basados en Order de pago)                                                               | [Checkly Terms](https://www.checklyhq.com/terms/)                                                                 |
+| Check Suites incluidos en Hobby (cuentan como browser runs, 1 run / 30s) | ✅ Verificado (tabla features "Playwright Check Suites: Yes"; docs: "each started 30 seconds of run time counts as one Browser check run") | [Checkly Pricing](https://www.checklyhq.com/pricing/) · [Usage docs](https://www.checklyhq.com/docs/admin/usage/) |
+
+**Decisión de diseño:** No usar Checkly Hobby para producción de un ERP empresarial. Monitoreo sintético en producción
+vía workflow programado de Playwright `@smoke`. Checkly solo con confirmación escrita de Checkly o pasando a Starter.
+
+#### GitHub Actions — minutos
+
+| Claim                                       | Estado                                                                                                | Fuente                                                                                               |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Free: $12/mes de compute incluido           | ✅ Verificado (tabla: GitHub Free = $12 USD)                                                          | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| Linux 2-core: $0.006/min                    | ✅ Verificado (actions_linux)                                                                         | [Runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)                |
+| ~2.000 min = $12 ÷ $0.006                   | **Decisión de diseño (aritmética propia)** — correcto: exactamente 2.000 min                          | (sin fuente; cálculo)                                                                                |
+| Cada job se redondea hacia arriba al minuto | ✅ Verificado ("rounds the minutes and partial minutes each job uses up to the nearest whole minute") | [Runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)                |
+| Bloqueado al agotarse sin método de pago    | ✅ Verificado ("usage is blocked once you consume the included compute usage")                        | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| Runners estándar gratis en repos públicos   | ✅ Verificado (no reducen el included compute)                                                        | [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+
+#### Playwright — WebKit ≠ Safari
+
+| Claim                                     | Estado                                                                                                  | Fuente                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| WebKit de Playwright NO es Safari branded | ✅ Verificado ("Playwright doesn't work with the branded version of Safari since it relies on patches") | [Playwright browsers](https://playwright.dev/python/docs/browsers) |
+
+**Regla de diseño:** Chromium siempre. Firefox y WebKit solo con evidencia (analítica sobre umbral definido o requisito
+contractual). El WebKit de Playwright no certifica Safari real; si se exige Safari, prueba manual o dispositivos reales.
+
+#### ZAP — DAST contra staging
+
+| Claim                                                   | Estado                                                                                                 | Fuente                                                                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Active scan puede crear/modificar/borrar datos          | ✅ Verificado ("Active scanning is dangerous and depending on your app may create/modify/delete data") | [ZAP FAQ](https://www.zaproxy.org/faq/is-there-any-danger-when-scanning-with-zap-against-a-live-website-e-g-create-delete-update-corrupt-data/) |
+| Más hilos tensionan el host objetivo                    | ✅ Verificado ("may put extra strain on ... the target host")                                          | [ZAP Active Scan options](https://www.zaproxy.org/docs/desktop/ui/dialogs/options/ascan/)                                                       |
+| Existe Network > Rate Limit (reemplaza delay deprecado) | ✅ Verificado ("This option has been deprecated ... Use the Network > Rate Limit option instead")      | [ZAP Active Scan options](https://www.zaproxy.org/docs/desktop/ui/dialogs/options/ascan/)                                                       |
+
+**Regla de diseño:** DAST activo después de TESTING, nunca en paralelo, con Network > Rate Limit. Si no hay orden
+posible, usar tenant de datos separado.
+
+#### Datadog — precios de lista
+
+| Producto                                             | Verificado (Anual / Mes a mes / On-demand)                                              | Fuente                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Synthetics API (por 10k)                             | $5 / $6 / $7.20 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Synthetics Browser (por 1k)                          | $12 / $15 / $18 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Infrastructure Pro (por host/mes)                    | $15 / $18 / $18 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| APM (por host/mes)                                   | $31 / $36 / $36 ✅                                                                      | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Logs ingesta (por GB/mes)                            | $0.10 (igual en las 3 modalidades) ✅                                                   | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Incident Management (por seat/mes)                   | $30 / $36 / $43.20 ✅                                                                   | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| No plataforma base obligatoria para Synthetics       | ✅ (ausencia confirmada en la página)                                                   | [Datadog pricing list](https://www.datadoghq.com/pricing/list/) |
+| Browser test cada 15 min = 2.880/mes ≈ $35/mes anual | **Decisión de diseño (aritmética propia)** — correcto: 2.880 × $12/1.000 = $34.56 ≈ $35 | (sin fuente; cálculo)                                           |
+
+**Conclusión:** Datadog Synthetics descartado sin presupuesto. Una prueba de browser cada 15 minutos son ~2.880
+ejecuciones/mes (~$35/mes anual), antes de añadir hosts o APM.
+
+### 66.4 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                     | Regla de decisión                                                        | Estado               |
+| ---------------------------------------- | ------------------------------------------------------------------------ | -------------------- |
+| Consumo real de minutos de Actions       | Reporte de uso tras la primera semana; ajustar frecuencia                | Regla operativa      |
+| Porcentaje de usuarios en Firefox/Safari | Activar solo con analítica sobre umbral definido o requisito contractual | Regla de diseño      |
+| Respuesta de Checkly sobre uso comercial | Solo importa si se quiere usar Hobby para producción                     | Cerrado por decisión |
+
+### 66.5 Fuentes de esta sección
+
+1. [Checkly Pricing](https://www.checklyhq.com/pricing/)
+2. [Checkly Terms of Use](https://www.checklyhq.com/terms/)
+3. [Checkly Usage docs](https://www.checklyhq.com/docs/admin/usage/)
+4. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+5. [GitHub Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)
+6. [Playwright browsers](https://playwright.dev/python/docs/browsers)
+7. [ZAP FAQ — danger scanning](https://www.zaproxy.org/faq/is-there-any-danger-when-scanning-with-zap-against-a-live-website-e-g-create-delete-update-corrupt-data/)
+8. [ZAP Active Scan options](https://www.zaproxy.org/docs/desktop/ui/dialogs/options/ascan/)
+9. [Datadog pricing list](https://www.datadoghq.com/pricing/list/)
+
+---
+
+---
+
+## 67. Stage 7 — Security (Caja verificada)
+
+> **Origen:** diseño operativo del pipeline para project-one, verificado contra fuentes oficiales el 2026-12-15
+> (ver @researcher verification report). Los claims factuales se citan con URL; los items marcados como
+> **Decisión de diseño** son criterio propio del equipo, no fuente citable.
+
+### 67.1 Caja final — SECURITY (Stage 7: POST-DEPLOY ACCEPT, app desplegada corriendo)
+
+```
+SECURITY
+├─ DAST Active Scan auth-aware (OWASP ZAP, Automation Framework) — [GitLab DAST]
+│    · SOLO staging: guard con lista blanca del host objetivo; NUNCA producción
+│      (GitLab: "Do not run DAST scans against a production server")
+│    · Orden: DESPUÉS de TESTING (E2E/UAT); cuenta de prueba dedicada; excluir
+│      endpoints destructivos (borrar, logout)
+│    · Límites OBLIGATORIOS en el job activeScan (por defecto: duración
+│      ilimitada, 2×núcleos hilos, 0 ms de espera): maxScanDurationInMins,
+│      maxRuleDurationInMins, threadPerHost y rate limit (alarga el escaneo)
+│    · Reducir duración: declarar tecnologías del app, desactivar reglas
+│      innecesarias, bajar intensidad (más falsos negativos)
+│    · Corte de emergencia: Monitor Job Tests sobre stats.responseTime y
+│      stats.code (5xx); detiene el escaneo si staging se degrada
+│    · Calibración: 1ª ejecución con tope y timeout del job; ajustar con lo
+│      observado (no existe cifra de duración documentada)
+│    · Auth: contexto del Automation Framework (form/JSON/script/browser-based)
+│    · Resultado como artifact → Stage 9 (security gate) lo consume
+│    # QUITADO: Nuclei (modo -dast): su doc no describe autenticación y genera
+│    #   muchas peticiones; no cumple "auth-aware"
+│    # QUITADO: Burp: Community NO incluye el escáner (solo Professional, ~$499/
+│    #   usuario/año según un tercero); DAST Enterprise desde ~$6.040/año
+├─ API Security Testing: BOLA/BFLA dinámico
+│    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo quitó)
+│    · Tests de autorización A/B propios contra staging, con las mismas cuentas
+│      y matriz de autorización de Stage 4
+│    # QUITADO: 42Crunch: plan gratuito solo no comercial/no productivo; el de
+│    #   pago es cotización a medida y no consta que incluya identity tests
+│    # QUITADO: "ZAP API scan" como herramienta de BOLA: su doc no documenta
+│    #   pruebas de autorización entre usuarios
+│    · Rate-limit: prueba de ráfaga propia en endpoints sensibles (login, OTP,
+│      restablecer contraseña) [OWASP API4:2023]
+│      - Precondición: la config de rate-limit de staging debe igualar la de
+│        producción (diff de configuración); si difiere, la prueba FALLA
+│      - Motor: k6 con métrica propia (Counter) que cuenta respuestas 429 y
+│        threshold (p. ej. count>=1); salida no-cero documentada si falla
+│      - NO usar http_req_failed para esto (la doc no dice si 429 cuenta)
+│      - Cuenta/IP aislada y ejecución al FINAL del stage
+# QUITADO: Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)
+#   Motivo: sin hosts propios (EKS gestionado). Nessus Essentials: 5 IPs, 30 días,
+#   no comercial; Inspector: de pago; trivy vm: experimental, no escanea hosts vivos.
+#   Nota: en managed node groups el parcheo de nodos (desplegar el AMI nuevo) es
+#   tuyo; en EKS Auto Mode lo hace AWS (nodos reemplazados cada 21 días máx.)
+→ tarea de mantenimiento, candidata a pipeline nocturno/Stage 11.
+├─ Cloud posture scan deployed (Prowler, Apache-2.0; CLI: prowler aws)
+│    · Alcance: postura de la CUENTA AWS; el CIS de Kubernetes queda con
+│      kube-bench (Stage 6, nocturno)
+│    · Credenciales: rol ProwlerScan de SOLO LECTURA (SecurityAudit +
+│      job-function/ViewOnlyAccess + prowler-additions-policy.json), asumido por
+│      OIDC con External ID; leer el JSON antes de adoptarlo
+│    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con --services
+│    · Código de salida: por defecto 3 con checks fallidos → usar -z (o
+│      continue-on-error); informe (-M csv,html -o) como artifact → Stage 9
+│    # QUITADO: ScoutSuite: redundante con Prowler; última versión 5.14.0
+│    #   (10 mayo 2024)
+# QUITADO: CNAPP Runtime Posture (Prisma Cloud/Wiz/Falco)
+#   Motivo: runtime → Stage 11; posture → Prowler; Wiz sin plan gratuito; Prisma
+#   Cloud por créditos (terceros: ~$9.000–$18.000 por 100 créditos/año; sin precio
+#   oficial público)
+#   Para Stage 11 (Falco): Apache 2.0; modern eBPF por defecto; kernel >=5.8 +
+#   BPF ring buffer + BTF (comprobar en un nodo real con Falco o bpftool; AL2023
+#   usa kernel 6.1 pero su doc no menciona BTF); capacidades CAP_SYS_PTRACE,
+#   CAP_SYS_RESOURCE, CAP_BPF, CAP_PERFMON (o CAP_SYS_ADMIN/--privileged en Docker).
+#   NO viable con el driver de kernel en Fargate (sin privilegiados, sin acceso al
+#   host); Auto Mode: privilegios de DaemonSets sin verificar.
+```
+
+### 67.2 Regla de ejecución (footer del Stage 7)
+
+> **TESTING primero, DAST activo después, con Network > Rate Limit; si no hay orden posible, tenant de datos separado.**
+> **DAST solo en staging (NUNCA en producción).**
+
+### 67.3 Claims verificados (con fuente)
+
+#### DAST — ZAP Active Scan auth-aware
+
+| Claim                                                                                        | Estado                                                                                                                                   | Fuente                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Límites obligatorios: maxScanDurationInMins, maxRuleDurationInMins, threadPerHost, delayInMs | ✅ Verificado (parámetros reales del job activeScan)                                                                                     | [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/) · [job-ascan](https://www.zaproxy.org/docs/desktop/addons/automation-framework/job-ascan/) |
+| Corte de emergencia: Monitor Job Test (stats.responseTime, stats.code 5xx)                   | ✅ Verificado ("monitor tests run while a job is running… the test will fail if the value of the statistic exceeds the given threshold") | [Monitor Job Test](https://www.zaproxy.org/docs/desktop/addons/automation-framework/test-monitor/)                                                                                 |
+| Auth: contexto del Automation Framework (form/JSON/script/browser-based)                     | ✅ Verificado (environment/authentication en AF)                                                                                         | [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/)                                                                                            |
+| Nuclei sin auth documentada                                                                  | ✅ Verificado (doc de Nuclei no describe autenticación)                                                                                  | Investigación propia                                                                                                                                                               |
+| Burp Community sin escáner                                                                   | ✅ Verificado (solo Professional ~$499/usuario/año según tercero)                                                                        | Investigación propia                                                                                                                                                               |
+| ZAP no tiene cifra de duración documentada                                                   | ✅ (ausencia confirmada; calibrar con tope y timeout)                                                                                    | [ZAP FAQ velocidad](https://www.zaproxy.org/faq/how-can-you-speed-up-scans/)                                                                                                       |
+
+#### API Security Testing — BOLA/BFLA + rate-limit
+
+| Claim                                                                               | Estado                                                                                                    | Fuente                                                                                                     |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| BOLA (API1:2023) y BFLA (API5:2023) son OWASP Top 10 API 2023                       | ✅ Verificado                                                                                             | [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)                     |
+| API4:2023 Unrestricted Resource Consumption: rate limiting en OTP/password recovery | ✅ Verificado ("Limit/throttle… a single operation (e.g. validate an OTP, or request password recovery)") | [OWASP API4:2023](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
+| k6 `http_req_failed` "according to setResponseCallback" — no garantiza 429          | ✅ Verificado (doc de k6)                                                                                 | [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)                     |
+| Custom Counter + Threshold es el mecanismo correcto para detectar 429               | ✅ Verificado (Counter y Threshold son métricas oficiales de k6)                                          | [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)                                         |
+| 42Crunch plan gratuito solo no comercial/no productivo                              | ✅ Verificado (página de precios: cotización a medida)                                                    | [42Crunch Pricing](https://42crunch.com/pricing/)                                                          |
+| ZAP API scan NO cubre BOLA (active scan no detecta BOLA)                            | ✅ Verificado (doc de ZAP no documenta pruebas de autorización entre usuarios)                            | Investigación propia                                                                                       |
+
+#### Cloud Posture — Prowler
+
+| Claim                                                                                      | Estado                                                            | Fuente                                                                                              |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Prowler: "the world's most widely used open-source cloud security platform"                | ✅ Verificado                                                     | [Prowler](https://prowler.com/)                                                                     |
+| Exit code 3 por defecto con checks fallidos; `-z/--ignore-exit-code-3`                     | ✅ Verificado (doc oficial)                                       | [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)                 |
+| OIDC + External ID: `-R/--role`, `-I/--external-id`                                        | ✅ Verificado (doc de role assumption + plantilla CloudFormation) | [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)     |
+| Official GitHub Action `prowler-cloud/prowler@5.25` con `fail-on-findings` (default false) | ✅ Verificado                                                     | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
+| SARIF upload a Code Scanning requiere licencia GitHub Code Security                        | ✅ Verificado (en repos privados)                                 | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
+| ScoutSuite redundante (última versión 5.14.0, mayo 2024)                                   | ✅ Verificado                                                     | Investigación propia                                                                                |
+| Prisma Cloud por créditos (~$9.000–$18.000/100 créditos/año, no oficial)                   | ✅ (tercero, no oficial)                                          | [Redress Compliance](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)     |
+
+### 67.4 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                   | Regla de decisión                                                             | Estado              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------- |
+| Duración real de ZAP                                   | Calibrar con tope y timeout del job; ajustar con lo observado                 | Regla operativa     |
+| Config de rate-limit staging vs producción             | Precondición: diff de configuración; si difiere, la prueba FALLA              | Regla de diseño     |
+| BTF en nodos EKS (kernel 6.1, AL2023 no documenta BTF) | Comprobar en nodo real con Falco o bpftool antes de adoptar Falco en Stage 11 | Regla operativa     |
+| Acciones de prowler-additions-policy.json              | Leer el JSON antes de adoptar Prowler                                         | Regla operativa     |
+| Auto Mode y privilegios de DaemonSets (Falco)          | No documentado; verificar en Stage 11                                         | Pendiente           |
+| Precio oficial de 42Crunch y Prisma Cloud              | No público; cotización a medida                                               | Cerrado (no viable) |
+
+### 67.5 Fuentes de esta sección
+
+1. [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/)
+2. [ZAP job-ascan](https://www.zaproxy.org/docs/desktop/addons/automation-framework/job-ascan/)
+3. [ZAP Monitor Job Test](https://www.zaproxy.org/docs/desktop/addons/automation-framework/test-monitor/)
+4. [ZAP Docker](https://www.zaproxy.org/docs/docker/)
+5. [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)
+6. [Prowler CI/CD cookbook](https://docs.prowler.com/user-guide/cookbooks/cicd-pipeline.md)
+7. [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)
+8. [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md)
+9. [OWASP API Security Top 10 2023](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)
+10. [OWASP API4:2023 Unrestricted Resource Consumption](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/)
+11. [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)
+12. [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)
+13. [42Crunch Pricing](https://42crunch.com/pricing/)
+14. [Redress Compliance — Prisma Cloud](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)
+
+---
+
+## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 

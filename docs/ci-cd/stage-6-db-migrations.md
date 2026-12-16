@@ -66,8 +66,13 @@ node scripts/ci/migration-expand-guard.mjs --base origin/<base_ref>
 - Ignora comentarios SQL (`--`, `/* */`), que no se ejecutan.
 - Construye el conjunto de objetos creados por el PR (tablas, índices, constraints, columnas) y
   solo entonces evalúa los `DROP`/`RENAME`/`TRUNCATE`.
-- Tests: `scripts/ci/migration-expand-guard.test.mjs` (additive, destructivo, misma-PR, líneas,
+- Tests: `scripts/ci/migration-expand-guard.test.mjs` (19: additive, destructivo, misma-PR, líneas,
   CLI y wiring del workflow).
+
+**Límite conocido:** el guard solo evalúa `migration.sql` **añadidos o modificados**
+(`--diff-filter=ACMR`). Borrar un fichero de migración en el PR no lo marca; ese caso lo detecta el
+propio `prisma migrate deploy` (`_prisma_migrations` tiene la fila y falta el fichero → falla
+fail-closed antes de `update-service`) o el diff de esquema del job `db-contract`.
 
 **Falsos positivos conocidos:** si un PR elimina una columna que se llama igual que otra añadida
 en otro punto del mismo PR, el guard lo considera seguro (el matching es por nombre, no por
@@ -134,8 +139,10 @@ El rol OIDC del deploy necesita, además de lo actual:
 }
 ```
 
+El `"Resource": "*"` del bloque de `ecs:*` es el mínimo (las acciones de `run-task` admiten
+condición por cluster/task-definition, pero el rol ya opera todo el cluster de staging).
 `iam:PassRole` es una superficie de escalada de privilegios: se limita a **esos dos roles** y a
-`iam:PassedToService=ecs-tasks.amazonaws.com`. Nunca `Resource: "*"`.
+`iam:PassedToService=ecs-tasks.amazonaws.com`. **PassRole nunca usa `Resource: "*"`.**
 
 Red: el step deriva `subnets`, `securityGroups` y `assignPublicIp` del **servicio** ECS
 (`describe-services`), no de variables nuevas. El SG del servicio es el que RDS ya acepta; las
@@ -147,6 +154,13 @@ En el deploy (automático):
 
 - `HAS_DB`: la task definition inyecta `DATABASE_URL` desde Secrets Manager (si no, falla).
 - `exitCode == 0` del one-off task (si no, falla antes de `update-service`).
+
+**Límite conocido:** la sesión OIDC del job `deploy-staging` es de **900 s**
+(`role-duration-seconds`). `aws ecs wait tasks-stopped` (hasta 40 × 15 s) puede agotarla antes de
+terminar una migración larga: el job falla con error de credenciales y el servicio **no** se
+actualiza (fail-closed, mismo resultado que un exit code distinto de cero, pero con mensaje menos
+claro). Si una migración necesita más de ~13 min, sube `role-duration-seconds` (hasta el
+`MaxSessionDuration` del rol) o muévela fuera del deploy.
 
 Manual, tras un deploy real:
 
@@ -168,6 +182,36 @@ guard pre-merge sí está verificado con tests (`6.3`).
   hay que documentar el plan de datos en el PR: una migración down puede perder datos.
 - Cada migración debe ser reversible o declarar explícitamente su plan de datos (decisión D9 de
   `cd-rollback`); el guard no sustituye esa revisión, la complementa.
+
+## 9b. Verificación con volumen (change `cd-stage6-migration-volume-verification`)
+
+La fase expand se mide sobre una DB poblada, **nunca** sobre staging en vacío:
+
+1. **Seed sintético** (`scripts/ci/seed-volume-db.mjs`): SQL determinista
+   (`setseed(0.42)`), `generate_series`, skew de FK (`power(random(), k)`),
+   NULLs no uniformes, guard TRUNCATE. Datos sintéticos: no hay PII (decisión
+   única en `stage-6-masked-data.md`).
+2. **Medición** (`scripts/ci/migration-volume-verify.mjs`): `migrate deploy`
+   cronometrado (falla si > `MIGRATION_DURATION_THRESHOLD_SEC`, default 300 s),
+   lock waits vía `pg_stat_activity`/`pg_locks` **muestreados en paralelo
+   durante la migración** (no después), `migrate diff --exit-code`
+   (exit 2 = fallo; exige `SHADOW_DATABASE_URL`), `migrate status` y la suite
+   de integración del workspace server. Los comandos de Prisma y npm corren con
+   `cwd=apps/server`, donde viven `prisma/schema.prisma` y `prisma/migrations`.
+3. **Reporte**: `migration-volume-report.json` (artifact 30 días) y exit 1 si
+   cualquier check falla.
+
+Workflow: `.github/workflows/migration-volume.yml` (semanal + dispatch, no por
+PR). Prerrequisitos: `secrets.VOLUME_DATABASE_URL` (DB `volume-test`, el seed la
+trunca) y `secrets.VOLUME_SHADOW_DATABASE_URL` (DB vacía y desechable: Prisma la
+exige para `migrate diff --from-migrations`; sin ella el check falla con motivo
+explícito), `vars.VOLUME_PARENTS` (opcional; si falta, el seed toma los IDs de
+`users`/`products`/`warehouse` y aborta con mensaje claro si están vacías),
+RDS param group con `log_lock_waits=on`
+y `deadlock_timeout` (C5). Los dos secretos y la variable son de **repositorio**:
+el workflow no declara `environment:`, así que los secretos de environment no se
+resuelven. Tooling: Prisma nativo; Atlas lint queda descartado (consistencia con
+el stack).
 
 ## 10. Referencias
 

@@ -1,0 +1,122 @@
+name: Infrastructure Drift Detection
+
+# ============================================================================
+# Drift de Terraform (change `cd-stage6-drift-detection`).
+# ============================================================================
+# Nocturno (cron sobre `main`) + dispatch manual. NUNCA por deploy: el drift se
+# detecta contra el state remoto con `terraform plan -refresh-only`.
+#
+#   exit 0 -> sin drift (verde)
+#   exit 1 -> error (rojo)
+#   exit 2 -> drift (rojo por defecto; `DRIFT_MODE=alert` solo avisa)
+#
+# Override: `override_drift=true` en dispatch (solo maintainers), auditado en el
+# step summary. Evidencia: artifact JSON 90 días.
+# ============================================================================
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      override_drift:
+        description: 'Permitir el gate pese a drift (solo maintainers; queda auditado)'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infrastructure-drift
+  cancel-in-progress: false
+
+jobs:
+  drift-check:
+    name: Drift Check (refresh-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Sin rol no hay state remoto que refrescar; `DRIFT_ROLE_ARN` manda y
+    # `AWS_ROLE_ARN` es el fallback documentado en el runbook.
+    if: ${{ vars.DRIFT_ROLE_ARN != '' || vars.AWS_ROLE_ARN != '' }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Mise toolchain (locked)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          cache: false
+          install_args: --locked
+
+      - name: Configure AWS credentials (OIDC, read-only)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.DRIFT_ROLE_ARN || vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-drift-${{ github.run_id }}
+          role-duration-seconds: 1800
+
+      - name: Terraform init (backend remoto)
+        working-directory: infrastructure/envs/staging
+        run: mise exec -- terraform init -input=false
+        shell: bash
+
+      - name: Terraform plan (refresh-only, detailed exit code)
+        id: plan
+        working-directory: infrastructure/envs/staging
+        shell: bash
+        run: |
+          set +e
+          mise exec -- terraform plan -refresh-only -detailed-exitcode -input=false -out=drift.tfplan
+          EXIT=$?
+          mise exec -- terraform show -json drift.tfplan > "$GITHUB_WORKSPACE/drift-plan.json" 2>/dev/null || echo '{}' > "$GITHUB_WORKSPACE/drift-plan.json"
+          echo "plan_exit=${EXIT}" >> "$GITHUB_OUTPUT"
+          echo "exit code del plan: ${EXIT}"
+
+      - name: Evaluate drift
+        env:
+          DRIFT_MODE: ${{ vars.DRIFT_MODE || 'block' }}
+          OVERRIDE_DRIFT: ${{ inputs.override_drift || 'false' }}
+          PLAN_EXIT: ${{ steps.plan.outputs.plan_exit }}
+        # `pipefail` es obligatorio: sin él el exit 1 del script lo tapa `tee`
+        # y el gate de drift pasaría en verde.
+        run: |
+          set -euo pipefail
+          node scripts/ci/infrastructure-drift-detection.mjs \
+            --exit-code "${PLAN_EXIT}" \
+            --plan drift-plan.json | tee drift-report.json
+
+      - name: Audit override
+        if: ${{ inputs.override_drift == 'true' }}
+        env:
+          ACTOR: ${{ github.actor }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          {
+            echo "### Drift override aplicado"
+            echo "- Actor: @${ACTOR}"
+            echo "- Commit: ${COMMIT_SHA}"
+            echo "- Run: ${RUN_ID}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload drift evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: infrastructure-drift-${{ github.run_id }}
+          path: |
+            drift-plan.json
+            drift-report.json
+          retention-days: 90
+          if-no-files-found: warn

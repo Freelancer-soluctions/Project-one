@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-12
+# No skip_specs: this change introduces a new capability (infrastructure-drift)
+# with verifiable requirements (drift detection, exit code handling, evidence).
+# Delta spec at specs/infrastructure-drift/spec.md is required.

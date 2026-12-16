@@ -1,0 +1,105 @@
+name: Migration Volume Verification
+
+# ============================================================================
+# Gate de migraciones con VOLUMEN (change
+# `cd-stage6-migration-volume-verification`).
+# ============================================================================
+# NO corre por PR (es caro: seed de millones de filas + migración + suite).
+# Corre por schedule semanal y por dispatch manual contra la DB `volume-test`
+# (nunca staging/producción). Fail-closed: cualquier check falla el workflow.
+#
+# Prerrequisitos (externos, fuera de este workflow):
+#   - `vars.AWS_ROLE_ARN` (gate de activación) y `secrets.VOLUME_DATABASE_URL`
+#     apuntando a la DB `volume-test` (el seed TRUNCA la tabla).
+#   - `secrets.VOLUME_SHADOW_DATABASE_URL`: DB vacía y desechable, obligatoria
+#     para `prisma migrate diff --from-migrations` (sin ella el check
+#     `schema-diff` falla con motivo explícito).
+#   - Los tres son secretos/variables de REPOSITORIO: este workflow no declara
+#     `environment:`, así que los secretos de environment no se resuelven aquí.
+#   - RDS param group con `log_lock_waits=on` y `deadlock_timeout` (C5).
+#   - Padres existentes (`VOLUME_PARENTS`): IDs de users/products/warehouse.
+# ============================================================================
+
+on:
+  schedule:
+    # Domingos 03:00 UTC (fuera del horario laboral).
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: 'Filas de volumen a sembrar'
+        required: false
+        default: '1000000'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-volume
+  cancel-in-progress: false
+
+jobs:
+  migration-volume:
+    name: Migration Volume Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: ${{ vars.AWS_ROLE_ARN != '' }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-volume-${{ github.run_id }}
+          role-duration-seconds: 3600
+
+      - name: Install dependencies
+        run: npm ci
+
+      # La URL de la DB de volumen es un secreto de entorno (`volume-test`),
+      # nunca la de staging: el seed trunca tablas.
+      - name: Seed + verify migrations under volume
+        env:
+          DATABASE_URL: ${{ secrets.VOLUME_DATABASE_URL }}
+          SHADOW_DATABASE_URL: ${{ secrets.VOLUME_SHADOW_DATABASE_URL }}
+          VOLUME_ROWS: ${{ inputs.rows || '1000000' }}
+          VOLUME_PARENTS: ${{ vars.VOLUME_PARENTS }}
+          MIGRATION_DURATION_THRESHOLD_SEC: ${{ vars.MIGRATION_DURATION_THRESHOLD_SEC || '300' }}
+          MIGRATION_VOLUME_REPORT: migration-volume-report.json
+        run: node scripts/ci/migration-volume-verify.mjs
+
+      # Gate de PII sobre la muestra real de la DB de volumen (fail-closed).
+      - name: Verify no PII in volume sample
+        env:
+          DATABASE_URL: ${{ secrets.VOLUME_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          psql "${DATABASE_URL}" -tAc \
+            'SELECT json_agg(row_to_json(t)) FROM (SELECT "productId", "warehouseId", "reason" FROM "inventoryMovement" LIMIT 1000) t' \
+            > volume-sample.json
+          node scripts/ci/masked-data-verify.mjs --rows volume-sample.json
+
+      - name: Upload volume report (evidence)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: migration-volume-report-${{ github.run_id }}
+          path: migration-volume-report.json
+          retention-days: 30
+          if-no-files-found: warn

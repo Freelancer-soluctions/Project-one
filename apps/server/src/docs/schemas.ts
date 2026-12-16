@@ -68,8 +68,9 @@
  * @openapi
  * components:
  *   schemas:
- *     Delete:
+ *     DeleteResponse:
  *       type: object
+ *       description: Standard delete response
  *       properties:
  *         error:
  *           type: boolean

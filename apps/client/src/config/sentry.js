@@ -73,6 +73,16 @@ export function scrubEvent(event) {
     scrubbed.request = requestData;
   }
   delete scrubbed.user;
+  if (Array.isArray(scrubbed.breadcrumbs)) {
+    scrubbed.breadcrumbs = scrubbed.breadcrumbs.map((b) => {
+      const data =
+        b && typeof b.data === 'object' && b.data ? { ...b.data } : b?.data;
+      if (data && typeof data === 'object' && 'url' in data) {
+        data.url = requestPath(String(data.url));
+      }
+      return { ...b, data };
+    });
+  }
   return scrubbed;
 }
 

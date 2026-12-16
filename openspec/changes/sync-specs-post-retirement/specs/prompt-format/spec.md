@@ -1,8 +1,10 @@
 # prompt-format Delta
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Legacy h1 REMEMBER heading is normalized
+
+The system SHALL normalize legacy h1 REMEMBER headings to h2.
 
 _(Scenario-scoped delta — only the drifted scenario is restated; the requirement's other scenarios are unchanged.)_
 

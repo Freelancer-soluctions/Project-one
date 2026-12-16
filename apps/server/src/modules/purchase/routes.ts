@@ -286,7 +286,7 @@ router.patch(
  *         description: Purchase ID
  *     responses:
  *       200:
- *         $ref: '#/components/schemas/Delete'
+ *         $ref: '#/components/schemas/DeleteResponse'
  *       401:
  *         $ref: '#/components/schemas/Unauthorized'
  *       500:
@@ -320,7 +320,7 @@ router.delete(
  *         description: Purchase ID
  *     responses:
  *       200:
- *         $ref: '#/components/schemas/Delete'
+ *         $ref: '#/components/schemas/DeleteResponse'
  *       401:
  *         $ref: '#/components/schemas/Unauthorized'
  *       500:

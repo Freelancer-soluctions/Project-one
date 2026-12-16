@@ -1,0 +1,64 @@
+# .github/workflows/feature-flag-test.yml
+# Test both flag paths (ON and OFF) in CI — change `cd-stage6-feature-flags-init` §46.9
+name: Feature Flag Tests
+
+on:
+  pull_request:
+    paths:
+      - 'apps/server/src/config/feature-flags*'
+      - 'apps/client/src/config/feature-flags*'
+
+permissions:
+  contents: read
+
+jobs:
+  test-both-paths:
+    name: Test Flag ON & OFF
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        flag_state: ['true', 'false']
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Test with feature flag ${{ matrix.flag_state }}
+        run: npm run test --workspace=apps/server && npm run test --workspace=apps/client
+        env:
+          FEATURE_NEW_UI: ${{ matrix.flag_state }}
+          VITE_FEATURE_FLAGS: ${{ matrix.flag_state == 'true' && '{"new-ui":true}' || '{"new-ui":false}' }}
+
+  flag-expiry-check:
+    name: Check Flag Expiry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Detect expired flags
+        run: |
+          # Busca flags con fecha de expiración en el registro
+          if [ -f "apps/server/src/config/feature-flags.registry.json" ]; then
+            EXPIRED=$(node -e "
+              const r = require('./apps/server/src/config/feature-flags.registry.json');
+              const now = new Date().toISOString().slice(0,10);
+              const expired = (r.flags || []).filter(f => f.expiry && f.expiry < now);
+              if (expired.length) console.log(expired.map(f => f.name + ' (expiró ' + f.expiry + ')').join('\n'));
+            ")
+            if [ -n "$EXPIRED" ]; then
+              echo "::warning::Expired feature flags detected:"
+              echo "$EXPIRED"
+            fi
+          else
+            echo "No feature-flags.registry.json found; skipping expiry check."
+          fi

@@ -78,11 +78,13 @@ source maps cuando el build de cliente esté en CI.
 
 ## 6. Wiring de secretos y task definitions
 
-- Staging (template `deploy/ecs/task-definition.staging.template.json`):
-  `SENTRY_DSN` en `secrets[].valueFrom` (`STAGING_SENTRY_DSN_SECRET_ARN`) y
-  `SENTRY_RELEASE` en `environment` (`${GIT_SHA}`).
-- Producción (inline hasta Stage 10): mismas entradas con
-  `PROD_SENTRY_DSN_SECRET_ARN` y `GITHUB_SHA`.
+- Staging: el template renderiza sin `SENTRY_DSN`; el workflow lo añade con
+  `jq` **solo si** `STAGING_SENTRY_DSN_SECRET_ARN` no está vacío.
+  `SENTRY_RELEASE` va en `environment` (`${GIT_SHA}`).
+- Producción (inline hasta Stage 10): el fragmento `SENTRY_DSN` se añade solo
+  si `PROD_SENTRY_DSN_SECRET_ARN` existe; `SENTRY_RELEASE` = `GITHUB_SHA`.
+- **Sentry nunca bloquea un deploy**: sin ARN se registra el notice y la task
+  arranca sin error tracking (un `valueFrom` vacío rompería el task).
 - Secrets de CI: `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` a nivel de
   repositorio (el release aplica a ambos entornos). Patrón ARN-only:
   [`secrets-management.md`](secrets-management.md).

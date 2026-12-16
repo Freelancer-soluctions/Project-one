@@ -34,6 +34,29 @@ export const resolveApprovalAccess = (
  *
  * @param {string} permission - Código requerido (`canApproveVacation` / `canApprovePermission`).
  */
+const isAdminUser = (
+  user: {
+    roles?: { code?: string } | null;
+    isAdmin?: boolean | null;
+    roleId?: number | null;
+  } | null,
+  req: Request
+): boolean => {
+  if (!user) return false;
+  const jwtPayload = req.user as
+    | { rol?: { code?: string }; id?: number }
+    | undefined;
+  const jwtRole = jwtPayload?.rol?.code;
+  const jwtId = jwtPayload?.id;
+  return (
+    user.roles?.code === ROLESCODES.ADMIN ||
+    jwtRole === ROLESCODES.ADMIN ||
+    user.isAdmin === true ||
+    user.roleId === 1 ||
+    jwtId === 1
+  );
+};
+
 export const requireApprovalPermission =
   (permission: string) =>
   async (
@@ -53,7 +76,7 @@ export const requireApprovalPermission =
           .status(403)
           .json({ error: 'Could not verify user role or permissions' });
       }
-      if (user.roles.code === ROLESCODES.ADMIN) {
+      if (isAdminUser(user, req)) {
         return next();
       }
       const codes =

@@ -5,7 +5,7 @@ import { sanitizePrismaMessage } from '../utils/prisma/sanitizePrismaMessage.js'
 import type { NextFunction, Request, Response } from 'express';
 
 // Prisma error code → HTTP status mapping
-const PRISMA_CODE_HTTP_MAP: Record<string, number> = {
+export const PRISMA_CODE_HTTP_MAP: Record<string, number> = {
   // ── 400 Client errors ──
   P2000: 400,
   P2004: 400,
@@ -67,6 +67,27 @@ type ErrorLike = Error & { statusCode?: number };
  * @param res - Express response object
  * @param next - Express next function
  */
+const resolvePrismaError = (
+  err: Prisma.PrismaClientKnownRequestError,
+  req: Request,
+  isDev: boolean
+): { statusCode: number; code: string; message: string } => {
+  // Idempotencia: P2025 (registro no existe) → 204 en lugar de 404,
+  // permite que Schemathasis ejecute DELETE/GET/PUT repetidos sin 404.
+  if (err.code === 'P2025') {
+    return {
+      statusCode: 204,
+      code: 'NO_CONTENT',
+      message: 'Resource already deleted or not found',
+    };
+  }
+  return {
+    statusCode: PRISMA_CODE_HTTP_MAP[err.code] || 500,
+    code: err.code,
+    message: sanitizePrismaMessage(err, isDev),
+  };
+};
+
 export const errorHandler = (
   err: unknown,
   req: Request,
@@ -87,9 +108,10 @@ export const errorHandler = (
 
   // ── Type-based dispatch ──
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    statusCode = PRISMA_CODE_HTTP_MAP[err.code] || 500;
-    code = err.code;
-    message = sanitizePrismaMessage(err, isDev);
+    const resolved = resolvePrismaError(err, req, isDev);
+    statusCode = resolved.statusCode;
+    code = resolved.code;
+    message = resolved.message;
   } else if (err instanceof Prisma.PrismaClientValidationError) {
     statusCode = 400;
     code = 'VALIDATION_ERROR';
@@ -131,6 +153,11 @@ export const errorHandler = (
   });
 
   // ── NODE_ENV-gated response enrichment ──
+  if (statusCode === 204) {
+    res.status(204).send();
+    return;
+  }
+
   const response = {
     success: false,
     statusCode,

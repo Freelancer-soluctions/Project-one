@@ -32,7 +32,8 @@ Tareas de las ramas no elegidas: Helm (`helm/`) y config-repo/ArgoCD quedan
 Variables de staging: `IMAGE_URI`, `EXECUTION_ROLE_ARN`, `TASK_ROLE_ARN`,
 `DATABASE_URL_SECRET_ARN`, `JWT_SECRET_SECRET_ARN`,
 `REFRESH_SECRETKEY_SECRET_ARN`, `AES_GCM_KEY_SECRET_ARN`,
-`AWS_REGION_SECRET_ARN` y `AWS_REGION`.
+`AWS_REGION_SECRET_ARN`, `GIT_SHA` y `AWS_REGION`. El render falla si falta
+cualquiera: el template solo declara esas diez.
 
 Render local:
 
@@ -48,11 +49,19 @@ node scripts/ci/render-task-definition.mjs \
   --var REFRESH_SECRETKEY_SECRET_ARN=arn:aws:secretsmanager:... \
   --var AES_GCM_KEY_SECRET_ARN=arn:aws:secretsmanager:... \
   --var AWS_REGION_SECRET_ARN=arn:aws:secretsmanager:... \
+  --var GIT_SHA="$(git rev-parse HEAD)" \
   --var AWS_REGION=us-east-1
 ```
 
+`SENTRY_DSN` no está en el template: el workflow lo añade con `jq` después del
+render, y solo si el ARN del secreto existe (Sentry nunca bloquea un deploy).
+
 El health check del contenedor usa `wget` (el que trae la imagen y el mismo del
 `Dockerfile`), no `curl`.
+
+El script valida el shape mínimo (family, containerDefinitions, imagen por
+digest); el resto del schema lo valida la API de ECS en
+`register-task-definition`, y un campo inválido devuelve error no cero.
 
 ## 3. Cadena de confianza antes del apply
 

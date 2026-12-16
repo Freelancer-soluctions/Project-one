@@ -42,7 +42,12 @@
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
-//          stage5-packaging | stage5-security | artifact | stage6-testing
+//          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance
+//
+// `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
+// solo añaden jobs a su `needs`. Ningún skip está autorizado.
+// `stage6-governance` lo posee G1 (`cd-stage6-governance-attestation-verify`): G2-G3
+// solo añaden jobs a su `needs`. Ningún skip está autorizado.
 // Entrada (env): NEEDS (JSON de `toJSON(needs)`), EVENT_NAME (`github.event_name`,
 // solo lo usa build-security para autorizar el skip de `trivy` en PRs).
 // Salida: una línea `<job>: <result>` por entrada problemática; exit 1 si hay
@@ -66,6 +71,8 @@ const DISABLED_JOBS = {
   'stage5-security': new Set(),
   artifact: new Set(),
   'stage6-testing': new Set(),
+  'stage6-security': new Set(),
+  'stage6-governance': new Set(),
 };
 
 /**
@@ -129,6 +136,8 @@ const MODE_LABELS = {
   'stage5-security': 'STAGE 5 SECURITY',
   artifact: 'ARTIFACT & SIGN',
   'stage6-testing': 'STAGE 6 TESTING',
+  'stage6-security': 'STAGE 6 SECURITY',
+  'stage6-governance': 'STAGE 6 GOVERNANCE',
 };
 
 /**
@@ -153,9 +162,28 @@ function inScope(value) {
  * @param {{sonarEnabled?: string, forkPr?: string}} [flags]
  * @returns {boolean}
  */
-function isSkipAuthorized(mode, job, areas = {}, event = '', flags = {}) {
+function isSkipAuthorized(
+  mode,
+  job,
+  areas = {},
+  event = '',
+  flags = {},
+  needs = {}
+) {
   const disabled = DISABLED_JOBS[mode];
   if (disabled?.has(job)) return true;
+  // Si build-complete (o build) falló/se saltó, los postbuild jobs que dependen
+  // de él se salten (no fallan) — el skip es consecuencia de la dependencia.
+  const buildCompleteFailed =
+    needs?.['build-complete']?.result !== 'success' &&
+    needs?.['build-complete']?.result !== undefined;
+  const buildFailed =
+    needs?.['build']?.result !== 'success' &&
+    needs?.['build']?.result !== undefined;
+  if (buildCompleteFailed || buildFailed) {
+    if (SCOPED_TESTING_JOBS.has(job) || SCOPED_SECURITY_JOBS.has(job))
+      return true;
+  }
   const testingScope = SCOPED_TESTING_JOBS.get(job);
   if (mode === 'postbuild-tests' && testingScope) {
     const areaChanged = testingScope === 'client' ? areas.client : areas.server;
@@ -187,7 +215,7 @@ function isSkipAuthorized(mode, job, areas = {}, event = '', flags = {}) {
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)
@@ -208,7 +236,7 @@ export function evaluateStageAggregator({
     if (result === 'success') return [];
     if (
       result === 'skipped' &&
-      isSkipAuthorized(mode, job, areas, event, { sonarEnabled, forkPr })
+      isSkipAuthorized(mode, job, areas, event, { sonarEnabled, forkPr }, needs)
     )
       return [];
     return [`${job}: ${result ?? 'missing'}`];

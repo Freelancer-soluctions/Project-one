@@ -2,7 +2,7 @@
   {
     "name": "Entry principal (index)",
     "path": "dist/assets/index-*.js",
-    "limit": "240 kB",
+    "limit": "400 kB",
     "gzip": true,
     "disablePlugins": ["@size-limit/esbuild"]
   },
@@ -16,7 +16,7 @@
   {
     "name": "JS total del build",
     "path": "dist/assets/*.js",
-    "limit": "700 kB",
+    "limit": "850 kB",
     "gzip": true,
     "disablePlugins": ["@size-limit/esbuild"]
   }

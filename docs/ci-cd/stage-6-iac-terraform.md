@@ -143,20 +143,28 @@ se aplica**: se corrige el HCL/import hasta que el plan sea aditivo.
 
 `.github/workflows/terraform.yml`:
 
-| Job      | Cuándo                                            | Qué hace                                                                                                                                            |
-| -------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `static` | PR que toca `infrastructure/**`                   | `terraform fmt -check`, `init -backend=false` + `validate` de todos los roots y Checkov HCL (bloqueante)                                            |
-| `plan`   | PR + `vars.TF_PLAN_ENABLED == 'true'`             | OIDC → `plan`, `terraform show -json`, **Checkov `terraform_plan` sobre el plan JSON**, resumen en el run y artifact `terraform-plan-staging` (7 d) |
-| `apply`  | push a `main` + `vars.TF_APPLY_ENABLED == 'true'` | environment `staging` (aprobación), re-plan y `apply` del plan guardado                                                                             |
+| Job      | Cuándo                                                             | Qué hace                                                                                                                                            |
+| -------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `static` | PR o push a `main` que toca `infrastructure/**`                    | `terraform fmt -check`, `init -backend=false` + `validate` de todos los roots y Checkov HCL (bloqueante)                                            |
+| `plan`   | PR o push + `vars.TF_PLAN_ENABLED == 'true'`                       | OIDC → `plan`, `terraform show -json`, **Checkov `terraform_plan` sobre el plan JSON**, resumen en el run y artifact `terraform-plan-staging` (7 d) |
+| `apply`  | `static` verde + push a `main` + `vars.TF_APPLY_ENABLED == 'true'` | environment `staging` (aprobación), re-plan, **Checkov `terraform_plan` del plan a aplicar** y `apply` de ese mismo binario                         |
 
 - El scan del HCL corre siempre; el del plan (post-interpolación, con valores
   derivados) requiere AWS y por eso está detrás de `TF_PLAN_ENABLED`.
 - Ambos jobs de AWS usan `environment: staging`: el `sub` OIDC del rol es
-  `repo:<owner>/<repo>:environment:staging`, no un ref de PR (los PRs no pueden
-  asumir el rol).
+  `repo:<owner>/<repo>:environment:staging` (el trust no incluye el evento
+  `pull_request`). Ojo: un job de PR que declara el environment recibe ese mismo
+  `sub`, así que quien protege el rol es el environment (required reviewers de
+  `staging`), no el evento. Los PRs de fork no reciben secretos del environment.
 - `vars.AWS_ROLE_ARN` apunta al rol `terraform-apply` del módulo IAM.
-- Fail-closed: sin plan válido o con un hallazgo de Checkov no hay artifact ni
-  apply. El apply **siempre** recalcula el plan contra el state actual.
+- Fail-closed: el `apply` depende de `static` (fmt + validate + Checkov HCL),
+  así que un HCL inválido o con hallazgos no llega a aplicar. El apply
+  **siempre** recalcula el plan contra el state actual y lo escanea antes de
+  aplicarlo: el plan del PR queda obsoleto en cuanto cambia el state, y sin ese
+  scan un push directo a `main` aplicaría un plan nunca escaneado.
+- El artifact `terraform-plan-staging` se sube siempre (`if: always()`), también
+  cuando el scan falla: sirve para depurar. Lo que no ocurre con un hallazgo es
+  el `apply`.
 
 Activación (una vez):
 

@@ -166,7 +166,10 @@ export function verifyTaskDefinitionImage({ expectedDigest, taskDefinition }) {
       );
       continue;
     }
-    if (match[1] !== expectedDigest) {
+    // Solo el contenedor principal (`api`) debe coincidir con el digest
+    // desplegado; un sidecar futuro (log router/agent) puede tener su propio
+    // digest, pero debe estar pinneado por digest (no por tag).
+    if (name === 'api' && match[1] !== expectedDigest) {
       errors.push(
         `DIGEST MISMATCH: el contenedor "${name}" usa ${match[1]}, se esperaba ${expectedDigest}`
       );
@@ -267,7 +270,7 @@ export function verifyDeployedDigest(input) {
     errors.push(...result.errors);
   };
 
-  if (input.pushedDigest !== undefined && input.pushedDigest !== null) {
+  if (input.pushedDigest !== undefined) {
     add(
       'pushed-digest',
       verifyPushedDigest({
@@ -361,7 +364,7 @@ function main() {
 
   const result = verifyDeployedDigest({
     expectedDigest: args['expected-digest'],
-    pushedDigest: args['pushed-digest'] ?? null,
+    pushedDigest: args['pushed-digest'],
     ecrImage: args['ecr-image-json']
       ? readJson(args['ecr-image-json'], 'describe-images de ECR')
       : null,
