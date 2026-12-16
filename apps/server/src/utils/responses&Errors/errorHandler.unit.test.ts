@@ -21,6 +21,7 @@ describe('errorHandler', () => {
     res = {
       status: vi.fn().mockReturnThis(),
       json: vi.fn().mockReturnThis(),
+      send: vi.fn().mockReturnThis(),
     } as unknown as Response;
     next = vi.fn();
   });
@@ -41,13 +42,13 @@ describe('errorHandler', () => {
     );
   });
 
-  it('should return 404 for P2025 record not found', () => {
+  it('should return 204 for P2025 record not found', () => {
     const err = new Prisma.PrismaClientKnownRequestError(
       'Record to delete does not exist',
       { code: 'P2025', clientVersion: '5.22.0' }
     );
     errorHandler(err, req, res, next);
-    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.status).toHaveBeenCalledWith(204);
   });
 
   it('should return 409 for P2003 foreign key violation', () => {
