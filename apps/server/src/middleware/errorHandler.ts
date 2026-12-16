@@ -67,6 +67,26 @@ type ErrorLike = Error & { statusCode?: number };
  * @param res - Express response object
  * @param next - Express next function
  */
+const resolvePrismaError = (
+  err: Prisma.PrismaClientKnownRequestError,
+  req: Request,
+  isDev: boolean
+): { statusCode: number; code: string; message: string } => {
+  const isDeleteNotFound = err.code === 'P2025' && req.method === 'DELETE';
+  if (isDeleteNotFound) {
+    return {
+      statusCode: 204,
+      code: 'NO_CONTENT',
+      message: 'Resource already deleted or not found',
+    };
+  }
+  return {
+    statusCode: PRISMA_CODE_HTTP_MAP[err.code] || 500,
+    code: err.code,
+    message: sanitizePrismaMessage(err, isDev),
+  };
+};
+
 export const errorHandler = (
   err: unknown,
   req: Request,
@@ -87,9 +107,10 @@ export const errorHandler = (
 
   // ── Type-based dispatch ──
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    statusCode = PRISMA_CODE_HTTP_MAP[err.code] || 500;
-    code = err.code;
-    message = sanitizePrismaMessage(err, isDev);
+    const resolved = resolvePrismaError(err, req, isDev);
+    statusCode = resolved.statusCode;
+    code = resolved.code;
+    message = resolved.message;
   } else if (err instanceof Prisma.PrismaClientValidationError) {
     statusCode = 400;
     code = 'VALIDATION_ERROR';
@@ -131,6 +152,11 @@ export const errorHandler = (
   });
 
   // ── NODE_ENV-gated response enrichment ──
+  if (statusCode === 204) {
+    res.status(204).send();
+    return;
+  }
+
   const response = {
     success: false,
     statusCode,

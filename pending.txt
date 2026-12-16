@@ -220,6 +220,15 @@ Dev Containers / Nix / Mise / Homebrew: Se define un único archivo de configura
 
 ci-build-runtime-verification
 
+- ci-build-runtime-verification (Stage 5)
+- ci-eslint-v10-upgrade (Stage 5)
+- ci-gaps-priority-1-2 (Stage 5)
+- ci-scheduled-trivy (Stage 5)
+- ci-stage5-runtime-verification (Stage 5)
+- ci-stage7-* (Stage 7)
+- ci-testcontainers (Stage 5)
+
+
 ci-build-docker-cache-and-vuln-fix
 ci-aggregator-skip-authorization
 ci-schemathasis-blackbox

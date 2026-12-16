@@ -88,7 +88,8 @@
 64. [WebAssembly (WASM) CI/CD](#64-webassembly-wasm-cicd)
 65. [Multi-cloud / Hybrid CI/CD](#65-multi-cloud--hybrid-cicd)
 66. [Stage 7 — Post-Deploy Acceptance (Caja verificada)](#66-stage-7--post-deploy-acceptance-caja-verificada)
-67. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
+67. [Stage 7 — Security (Caja verificada)](#67-stage-7--security-caja-verificada)
+68. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
 
 ---
 
@@ -3962,23 +3963,65 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY                                                                      │  │
-│  │  ├─ DAST Active Scan auth-aware (OWASP ZAP/Burp/Nuclei) — [GitLab DAST]        │  │
-│  │  ├─ API Security Testing: BOLA/BFLA dinámico + rate-limit (42Crunch, identity tests) │  │
-│  │  │    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo quitó)      │  │
-│  │  │    · Requiere 2 credenciales (fuente/destino): las mismas cuentas A/B de Stage 4   │  │
-│  │  │    # QUITADO: "ZAP API scan" como herramienta de BOLA: su doc no documenta       │  │
-│  │  │    #   pruebas de autorización entre usuarios                                     │  │
-│  │  │    # Sin verificar: identity tests en el plan gratuito de 42Crunch;               │  │
-│  │  │    #   cobertura de rate-limit                                                    │  │
-│  │  ├─ Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)                │  │
-│  │  ├─ CNAPP Runtime Posture (Prisma Cloud/Wiz/Falco)                             │  │
-│  │  └─ Misconfiguration scan deployed (ScoutSuite/Prowler)                        │  │
-│  └────────────────────────────────────────────────────────────────────────────────┘  │
+│  │  SECURITY (ver §67 para detalles completos y fuentes verificadas)               │  │
+│  │  ┌────────────────────────────────────────────────────────────────────────────┐  │
+│  │  │  (Caja final verificada — ver §67)                                         │  │
+│  │  │                                                                            │  │
+│  │  │  DAST Active Scan auth-aware (OWASP ZAP Automation Framework)              │  │
+│  │  │    · SOLO staging: guard con lista blanca del host; NUNCA producción      │  │
+│  │  │    · Orden: DESPUÉS de TESTING (E2E/UAT); cuenta dedicada; excluir        │  │
+│  │  │      endpoints destructivos                                                │  │
+│  │  │    · Límites OBLIGATORIOS: maxScanDurationInMins, maxRuleDurationInMins,  │  │
+│  │  │      threadPerHost, delayInMs (rate limit entre peticiones)                │  │
+│  │  │    · Reducir duración: declarar tecnologías, desactivar reglas             │  │
+│  │  │      innecesarias, bajar intensidad (más falsos negativos)                 │  │
+│  │  │    · Corte de emergencia: Monitor Job Test (stats.responseTime,           │  │
+│  │  │      stats.code 5xx); requiere in-memory statistics habilitadas            │  │
+│  │  │    · Calibración: 1ª ejecución con tope y timeout del job                  │  │
+│  │  │    · Auth: contexto del Automation Framework (form/JSON/script/browser)    │  │
+│  │  │    · Resultado como artifact → Stage 9 (security gate) lo consume           │  │
+│  │  │    # QUITADO: Nuclei (sin auth documentada), Burp (Community sin scanner)  │  │
+│  │  │                                                                            │  │
+│  │  │  API Security Testing: BOLA/BFLA dinámico + rate-limit                      │  │
+│  │  │    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo     │  │
+│  │  │      quitó)                                                                │  │
+│  │  │    · Tests A/B propios contra staging, con las mismas cuentas y matriz     │  │
+│  │  │      de autorización de Stage 4                                            │  │
+│  │  │    # QUITADO: 42Crunch (plan gratuito solo no comercial/no productivo)     │  │
+│  │  │    # QUITADO: "ZAP API scan" como herramienta de BOLA (no documenta       │  │
+│  │  │    #   pruebas de autorización entre usuarios)                             │  │
+│  │  │    · Rate-limit: prueba de ráfaga propia en endpoints sensibles (login,    │  │
+│  │  │      OTP, restablecer contraseña) [OWASP API4:2023]                        │  │
+│  │  │      - Precondición: config rate-limit staging = producción (diff de       │  │
+│  │  │        configuración); si difiere, la prueba FALLA                         │  │
+│  │  │      - Motor: k6 con Counter propio (cuenta 429) + Threshold (count>=1);   │  │
+│  │  │        salida no-cero documentada si falla                                 │  │
+│  │  │      - NO usar http_req_failed (la doc no dice si 429 cuenta)              │  │
+│  │  │      - Cuenta/IP aislada y ejecución al FINAL del stage                    │  │
+│  │  │                                                                            │  │
+│  │  │  Cloud posture scan deployed (Prowler) — ADVISORY                          │  │
+│  │  │    · Alcance: postura de la CUENTA AWS (CIS K8s → Stage 6 nocturno)       │  │
+│  │  │    · Credenciales: rol ProwlerScan SOLO LECTURA (SecurityAudit +          │  │
+│  │  │      ViewOnlyAccess + prowler-additions-policy.json), OIDC + External ID   │  │
+│  │  │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con          │  │
+│  │  │      --services                                                            │  │
+│  │  │    · Código de salida: 3 con checks fallidos → -z o continue-on-error;    │  │
+│  │  │      informe (-M csv,html -o) como artifact → Stage 9                      │  │
+│  │  │    # QUITADO: ScoutSuite (redundante con Prowler)                         │  │
+│  │  │    # QUITADO: CNAPP Runtime (Prisma/Wiz/Falco) — runtime → Stage 11       │  │
+│  │  │                                                                            │  │
+│  │  │  # QUITADO: Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)   │  │
+│  │  │  #   Motivo: sin hosts propios (EKS gestionado). Nessus Essentials: 5 IPs, │  │
+│  │  │  #   30 días, no comercial; Inspector: de pago; trivy vm: experimental.   │  │
+│  │  └────────────────────────────────────────────────────────────────────────────┘  │
+│                                                                                      │
+│  SECURITY / QUALITY / GOVERNANCE: regla DAST en §66.2; claims verificados en §67     │
+│                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────┘
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  QUALITY (app desplegada)                                                      │  │
 │  │  ├─ Lighthouse CI (Performance ≥ 90, LCP < 2.5s, CLS < 0.1)                    │  │
-│  │  ├─ Visual Regression full (Chromatic/Percy/Playwright) — post-deploy, distinto │  │
+│  │  ├─ Visual Regression full (Chromatic/Percy/Playwright) — post-deploy, distinto│  │
 │  │  │   del snapshot Playwright de Stage 4 (PR-level)                             │  │
 │  │  ├─ Accessibility Audit axe-core + manual (WCAG 2.1 AA)                        │  │
 │  │  └─ Content/brand review gate (manual)                                         │  │
@@ -12418,6 +12461,156 @@ ejecuciones/mes (~$35/mes anual), antes de añadir hosts o APM.
 9. [Datadog pricing list](https://www.datadoghq.com/pricing/list/)
 
 ---
+
+---
+
+## 67. Stage 7 — Security (Caja verificada)
+
+> **Origen:** diseño operativo del pipeline para project-one, verificado contra fuentes oficiales el 2026-12-15
+> (ver @researcher verification report). Los claims factuales se citan con URL; los items marcados como
+> **Decisión de diseño** son criterio propio del equipo, no fuente citable.
+
+### 67.1 Caja final — SECURITY (Stage 7: POST-DEPLOY ACCEPT, app desplegada corriendo)
+
+```
+SECURITY
+├─ DAST Active Scan auth-aware (OWASP ZAP, Automation Framework) — [GitLab DAST]
+│    · SOLO staging: guard con lista blanca del host objetivo; NUNCA producción
+│      (GitLab: "Do not run DAST scans against a production server")
+│    · Orden: DESPUÉS de TESTING (E2E/UAT); cuenta de prueba dedicada; excluir
+│      endpoints destructivos (borrar, logout)
+│    · Límites OBLIGATORIOS en el job activeScan (por defecto: duración
+│      ilimitada, 2×núcleos hilos, 0 ms de espera): maxScanDurationInMins,
+│      maxRuleDurationInMins, threadPerHost y rate limit (alarga el escaneo)
+│    · Reducir duración: declarar tecnologías del app, desactivar reglas
+│      innecesarias, bajar intensidad (más falsos negativos)
+│    · Corte de emergencia: Monitor Job Tests sobre stats.responseTime y
+│      stats.code (5xx); detiene el escaneo si staging se degrada
+│    · Calibración: 1ª ejecución con tope y timeout del job; ajustar con lo
+│      observado (no existe cifra de duración documentada)
+│    · Auth: contexto del Automation Framework (form/JSON/script/browser-based)
+│    · Resultado como artifact → Stage 9 (security gate) lo consume
+│    # QUITADO: Nuclei (modo -dast): su doc no describe autenticación y genera
+│    #   muchas peticiones; no cumple "auth-aware"
+│    # QUITADO: Burp: Community NO incluye el escáner (solo Professional, ~$499/
+│    #   usuario/año según un tercero); DAST Enterprise desde ~$6.040/año
+├─ API Security Testing: BOLA/BFLA dinámico
+│    · ÚNICO dueño del BOLA dinámico (Stage 4 lo manda aquí; Stage 6 lo quitó)
+│    · Tests de autorización A/B propios contra staging, con las mismas cuentas
+│      y matriz de autorización de Stage 4
+│    # QUITADO: 42Crunch: plan gratuito solo no comercial/no productivo; el de
+│    #   pago es cotización a medida y no consta que incluya identity tests
+│    # QUITADO: "ZAP API scan" como herramienta de BOLA: su doc no documenta
+│    #   pruebas de autorización entre usuarios
+│    · Rate-limit: prueba de ráfaga propia en endpoints sensibles (login, OTP,
+│      restablecer contraseña) [OWASP API4:2023]
+│      - Precondición: la config de rate-limit de staging debe igualar la de
+│        producción (diff de configuración); si difiere, la prueba FALLA
+│      - Motor: k6 con métrica propia (Counter) que cuenta respuestas 429 y
+│        threshold (p. ej. count>=1); salida no-cero documentada si falla
+│      - NO usar http_req_failed para esto (la doc no dice si 429 cuenta)
+│      - Cuenta/IP aislada y ejecución al FINAL del stage
+# QUITADO: Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)
+#   Motivo: sin hosts propios (EKS gestionado). Nessus Essentials: 5 IPs, 30 días,
+#   no comercial; Inspector: de pago; trivy vm: experimental, no escanea hosts vivos.
+#   Nota: en managed node groups el parcheo de nodos (desplegar el AMI nuevo) es
+#   tuyo; en EKS Auto Mode lo hace AWS (nodos reemplazados cada 21 días máx.)
+→ tarea de mantenimiento, candidata a pipeline nocturno/Stage 11.
+├─ Cloud posture scan deployed (Prowler, Apache-2.0; CLI: prowler aws)
+│    · Alcance: postura de la CUENTA AWS; el CIS de Kubernetes queda con
+│      kube-bench (Stage 6, nocturno)
+│    · Credenciales: rol ProwlerScan de SOLO LECTURA (SecurityAudit +
+│      job-function/ViewOnlyAccess + prowler-additions-policy.json), asumido por
+│      OIDC con External ID; leer el JSON antes de adoptarlo
+│    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con --services
+│    · Código de salida: por defecto 3 con checks fallidos → usar -z (o
+│      continue-on-error); informe (-M csv,html -o) como artifact → Stage 9
+│    # QUITADO: ScoutSuite: redundante con Prowler; última versión 5.14.0
+│    #   (10 mayo 2024)
+# QUITADO: CNAPP Runtime Posture (Prisma Cloud/Wiz/Falco)
+#   Motivo: runtime → Stage 11; posture → Prowler; Wiz sin plan gratuito; Prisma
+#   Cloud por créditos (terceros: ~$9.000–$18.000 por 100 créditos/año; sin precio
+#   oficial público)
+#   Para Stage 11 (Falco): Apache 2.0; modern eBPF por defecto; kernel >=5.8 +
+#   BPF ring buffer + BTF (comprobar en un nodo real con Falco o bpftool; AL2023
+#   usa kernel 6.1 pero su doc no menciona BTF); capacidades CAP_SYS_PTRACE,
+#   CAP_SYS_RESOURCE, CAP_BPF, CAP_PERFMON (o CAP_SYS_ADMIN/--privileged en Docker).
+#   NO viable con el driver de kernel en Fargate (sin privilegiados, sin acceso al
+#   host); Auto Mode: privilegios de DaemonSets sin verificar.
+```
+
+### 67.2 Regla de ejecución (footer del Stage 7)
+
+> **TESTING primero, DAST activo después, con Network > Rate Limit; si no hay orden posible, tenant de datos separado.**
+> **DAST solo en staging (NUNCA en producción).**
+
+### 67.3 Claims verificados (con fuente)
+
+#### DAST — ZAP Active Scan auth-aware
+
+| Claim                                                                                        | Estado                                                                                                                                   | Fuente                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Límites obligatorios: maxScanDurationInMins, maxRuleDurationInMins, threadPerHost, delayInMs | ✅ Verificado (parámetros reales del job activeScan)                                                                                     | [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/) · [job-ascan](https://www.zaproxy.org/docs/desktop/addons/automation-framework/job-ascan/) |
+| Corte de emergencia: Monitor Job Test (stats.responseTime, stats.code 5xx)                   | ✅ Verificado ("monitor tests run while a job is running… the test will fail if the value of the statistic exceeds the given threshold") | [Monitor Job Test](https://www.zaproxy.org/docs/desktop/addons/automation-framework/test-monitor/)                                                                                 |
+| Auth: contexto del Automation Framework (form/JSON/script/browser-based)                     | ✅ Verificado (environment/authentication en AF)                                                                                         | [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/)                                                                                            |
+| Nuclei sin auth documentada                                                                  | ✅ Verificado (doc de Nuclei no describe autenticación)                                                                                  | Investigación propia                                                                                                                                                               |
+| Burp Community sin escáner                                                                   | ✅ Verificado (solo Professional ~$499/usuario/año según tercero)                                                                        | Investigación propia                                                                                                                                                               |
+| ZAP no tiene cifra de duración documentada                                                   | ✅ (ausencia confirmada; calibrar con tope y timeout)                                                                                    | [ZAP FAQ velocidad](https://www.zaproxy.org/faq/how-can-you-speed-up-scans/)                                                                                                       |
+
+#### API Security Testing — BOLA/BFLA + rate-limit
+
+| Claim                                                                               | Estado                                                                                                    | Fuente                                                                                                     |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| BOLA (API1:2023) y BFLA (API5:2023) son OWASP Top 10 API 2023                       | ✅ Verificado                                                                                             | [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)                     |
+| API4:2023 Unrestricted Resource Consumption: rate limiting en OTP/password recovery | ✅ Verificado ("Limit/throttle… a single operation (e.g. validate an OTP, or request password recovery)") | [OWASP API4:2023](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
+| k6 `http_req_failed` "according to setResponseCallback" — no garantiza 429          | ✅ Verificado (doc de k6)                                                                                 | [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)                     |
+| Custom Counter + Threshold es el mecanismo correcto para detectar 429               | ✅ Verificado (Counter y Threshold son métricas oficiales de k6)                                          | [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)                                         |
+| 42Crunch plan gratuito solo no comercial/no productivo                              | ✅ Verificado (página de precios: cotización a medida)                                                    | [42Crunch Pricing](https://42crunch.com/pricing/)                                                          |
+| ZAP API scan NO cubre BOLA (active scan no detecta BOLA)                            | ✅ Verificado (doc de ZAP no documenta pruebas de autorización entre usuarios)                            | Investigación propia                                                                                       |
+
+#### Cloud Posture — Prowler
+
+| Claim                                                                                      | Estado                                                            | Fuente                                                                                              |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Prowler: "the world's most widely used open-source cloud security platform"                | ✅ Verificado                                                     | [Prowler](https://prowler.com/)                                                                     |
+| Exit code 3 por defecto con checks fallidos; `-z/--ignore-exit-code-3`                     | ✅ Verificado (doc oficial)                                       | [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)                 |
+| OIDC + External ID: `-R/--role`, `-I/--external-id`                                        | ✅ Verificado (doc de role assumption + plantilla CloudFormation) | [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)     |
+| Official GitHub Action `prowler-cloud/prowler@5.25` con `fail-on-findings` (default false) | ✅ Verificado                                                     | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
+| SARIF upload a Code Scanning requiere licencia GitHub Code Security                        | ✅ Verificado (en repos privados)                                 | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
+| ScoutSuite redundante (última versión 5.14.0, mayo 2024)                                   | ✅ Verificado                                                     | Investigación propia                                                                                |
+| Prisma Cloud por créditos (~$9.000–$18.000/100 créditos/año, no oficial)                   | ✅ (tercero, no oficial)                                          | [Redress Compliance](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)     |
+
+### 67.4 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                   | Regla de decisión                                                             | Estado              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------- |
+| Duración real de ZAP                                   | Calibrar con tope y timeout del job; ajustar con lo observado                 | Regla operativa     |
+| Config de rate-limit staging vs producción             | Precondición: diff de configuración; si difiere, la prueba FALLA              | Regla de diseño     |
+| BTF en nodos EKS (kernel 6.1, AL2023 no documenta BTF) | Comprobar en nodo real con Falco o bpftool antes de adoptar Falco en Stage 11 | Regla operativa     |
+| Acciones de prowler-additions-policy.json              | Leer el JSON antes de adoptar Prowler                                         | Regla operativa     |
+| Auto Mode y privilegios de DaemonSets (Falco)          | No documentado; verificar en Stage 11                                         | Pendiente           |
+| Precio oficial de 42Crunch y Prisma Cloud              | No público; cotización a medida                                               | Cerrado (no viable) |
+
+### 67.5 Fuentes de esta sección
+
+1. [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/)
+2. [ZAP job-ascan](https://www.zaproxy.org/docs/desktop/addons/automation-framework/job-ascan/)
+3. [ZAP Monitor Job Test](https://www.zaproxy.org/docs/desktop/addons/automation-framework/test-monitor/)
+4. [ZAP Docker](https://www.zaproxy.org/docs/docker/)
+5. [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)
+6. [Prowler CI/CD cookbook](https://docs.prowler.com/user-guide/cookbooks/cicd-pipeline.md)
+7. [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)
+8. [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md)
+9. [OWASP API Security Top 10 2023](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)
+10. [OWASP API4:2023 Unrestricted Resource Consumption](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/)
+11. [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)
+12. [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)
+13. [42Crunch Pricing](https://42crunch.com/pricing/)
+14. [Redress Compliance — Prisma Cloud](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)
+
+---
+
+## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 

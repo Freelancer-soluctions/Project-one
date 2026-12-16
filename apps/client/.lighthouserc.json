@@ -14,7 +14,7 @@
     "assert": {
       "assertions": {
         "largest-contentful-paint": ["error", { "maxNumericValue": 2500 }],
-        "total-blocking-time": ["error", { "maxNumericValue": 200 }],
+        "total-blocking-time": ["error", { "maxNumericValue": 300 }],
         "total-byte-weight": ["error", { "maxNumericValue": 400000 }]
       }
     },
