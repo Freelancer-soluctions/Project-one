@@ -3055,9 +3055,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -3084,7 +3084,7 @@ jobs:
         env:
           # DATABASE_URL: el schema lo referencia (env("DATABASE_URL")) y el CLI
           # lo resuelve al cargar el schema; no se conecta a esa base.
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           SHADOW_DATABASE_URL: postgresql://test:test@localhost:5432/shadow_db
         run: npm run db:contract --workspace=apps/server
       # Expand-only guard (change `cd-stage6-db-migrations-staging`): en el
@@ -3651,9 +3651,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -3670,7 +3670,7 @@ jobs:
       - name: Prisma Migrate Deploy
         run: npx prisma migrate deploy
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
         shell: bash
         working-directory: apps/server
       # TIA — spec ci-test-impact-analysis (design D6, task 6.1 de `tia-hardening`):
@@ -3780,7 +3780,7 @@ jobs:
             npm run test:coverage:integration --workspace=apps/server -- --reporter=default --reporter=junit --outputFile=reports/junit.xml
           fi
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           NODE_ENV: test
           STEPS_TIA_OUTPUTS_SCOPE: ${{ steps.tia.outputs.scope }}
         shell: bash
@@ -3866,9 +3866,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -3885,7 +3885,7 @@ jobs:
       - name: Prisma Migrate Deploy
         run: npx prisma migrate deploy
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
         shell: bash
         working-directory: apps/server
       # Seeding is handled by vitest globalSetup (tests/setupGlobal.js)
@@ -3896,7 +3896,7 @@ jobs:
         # (coste real de diagnosticar el fallo de `test-smoke`: 4 runs de lectura de logs).
         run: npm run test:smoke:ci --workspace=apps/server -- --reporter=default --reporter=junit --outputFile=reports/junit.xml
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           NODE_ENV: test
         shell: bash
       - name: Report Smoke Tests
@@ -3981,9 +3981,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -4025,7 +4025,7 @@ jobs:
           docker run -d \
             --name image-boot-smoke \
             --network host \
-            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e DATABASE_URL=postgresql://projectOne:123456@localhost:5432/projectoneDB_test \
             -e AWS_ENDPOINT_URL=http://localhost:4566 \
             -e AWS_ACCESS_KEY_ID=test \
             -e AWS_SECRET_ACCESS_KEY=test \
@@ -4257,9 +4257,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -4298,7 +4298,7 @@ jobs:
           docker run -d \
             --name zap-baseline-server \
             --network host \
-            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e DATABASE_URL=postgresql://projectOne:123456@localhost:5432/projectoneDB_test \
             -e AWS_ENDPOINT_URL=http://localhost:4566 \
             -e AWS_ACCESS_KEY_ID=test \
             -e AWS_SECRET_ACCESS_KEY=test \
@@ -4439,9 +4439,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -4458,13 +4458,13 @@ jobs:
       - name: Prisma Migrate Deploy
         run: npx prisma migrate deploy
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
         shell: bash
         working-directory: apps/server
       - name: Seed database
         run: npx prisma db seed
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           NODE_ENV: test
           SECRETKEY: ci-contract-pact-secret
           REFRESHSECRETKEY: ci-contract-pact-refresh-secret
@@ -4497,7 +4497,7 @@ jobs:
           docker run -d \
             --name contract-pact-provider \
             --network host \
-            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e DATABASE_URL=postgresql://projectOne:123456@localhost:5432/projectoneDB_test \
             -e AWS_ENDPOINT_URL=http://localhost:4566 \
             -e AWS_ACCESS_KEY_ID=test \
             -e AWS_SECRET_ACCESS_KEY=test \
@@ -4527,7 +4527,7 @@ jobs:
         run: npm run test:pact:provider --workspace=apps/server
         env:
           PACT_PROVIDER_URL: http://localhost:3000
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           NODE_ENV: test
           SECRETKEY: ci-contract-pact-secret
           AES_GCM_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
@@ -4570,9 +4570,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -4589,14 +4589,14 @@ jobs:
       - name: Prisma Migrate Deploy
         run: npx prisma migrate deploy
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
         shell: bash
         working-directory: apps/server
       # El globalSetup de Vitest siembra la BD (idempotente) antes del suite.
       - name: Run security functional suite
         run: npm run test:security-functional --workspace=apps/server -- --reporter=default --reporter=junit --outputFile.junit=reports/junit-security-functional.xml
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           NODE_ENV: test
           SECRETKEY: ci-security-functional-secret
           REFRESHSECRETKEY: ci-security-functional-refresh-secret
@@ -4647,9 +4647,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -4668,7 +4668,7 @@ jobs:
       # (task 0.4b). Sin datos, 404/403 de entorno disparan los warnings.
       - name: Migrate and seed deterministic test data
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           NODE_ENV: test
         run: node ../../scripts/ci/seed-ephemeral-db.mjs
         shell: bash
@@ -4701,7 +4701,7 @@ jobs:
           docker run -d \
             --name schemathesis-target \
             --network host \
-            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e DATABASE_URL=postgresql://projectOne:123456@localhost:5432/projectoneDB_test \
             -e AWS_ENDPOINT_URL=http://localhost:4566 \
             -e AWS_ACCESS_KEY_ID=test \
             -e AWS_SECRET_ACCESS_KEY=test \
@@ -4942,9 +4942,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -4962,7 +4962,7 @@ jobs:
       # permisos del admin, para que los journeys lleguen a la lógica real.
       - name: Migrate and seed deterministic test data
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
           NODE_ENV: test
         run: node ../../scripts/ci/seed-ephemeral-db.mjs
         shell: bash
@@ -5000,7 +5000,7 @@ jobs:
           docker run -d \
             --name e2e-critical-backend \
             --network host \
-            -e DATABASE_URL=postgresql://test:test@localhost:5432/project_one_test \
+            -e DATABASE_URL=postgresql://projectOne:123456@localhost:5432/projectoneDB_test \
             -e AWS_ENDPOINT_URL=http://localhost:4566 \
             -e AWS_ACCESS_KEY_ID=test \
             -e AWS_SECRET_ACCESS_KEY=test \
@@ -5089,9 +5089,9 @@ jobs:
         image: postgres:16-alpine
         ports: ['5432:5432']
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: project_one_test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
+          POSTGRES_DB: projectoneDB_test
         options: >-
           --health-cmd "pg_isready -U test -d project_one_test"
           --health-interval 10s
@@ -5106,7 +5106,7 @@ jobs:
       - name: Prisma Migrate Deploy
         run: npx prisma migrate deploy
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
         shell: bash
         working-directory: apps/server
       - name: Cache Playwright Browsers
@@ -5123,7 +5123,7 @@ jobs:
       - name: Run E2E Tests
         run: npx playwright test --project=chromium --output=test-results
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/project_one_test
+          DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
         shell: bash
         working-directory: e2e
       - name: Report E2E Tests
