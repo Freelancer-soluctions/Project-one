@@ -4211,9 +4211,8 @@ jobs:
           trivy image \
             --compliance docker-cis-1.6.0 \
             --severity HIGH,CRITICAL \
-            --format json \
-            --output "$RUNNER_TEMP/evidence/container-hardening-cis.json" \
-            --exit-code 0 \
+            --format table \
+            --exit-code 1 \
             --skip-db-update \
             --no-progress \
             "project-one-server:${GITHUB_SHA}"

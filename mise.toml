@@ -35,6 +35,7 @@ uv = "0.13.10"
 "aqua:koalaman/shellcheck" = "latest"
 "aqua:nektos/act" = "latest"
 "aqua:hashicorp/terraform" = "1.9.8"
+"aqua:aquasecurity/trivy" = "latest"
 
 [settings]
 lockfile = true
