@@ -4155,7 +4155,7 @@ jobs:
   container-hardening:
     name: 'Postbuild Security: Container Hardening (CIS)'
     needs: [repo-discovery, build]
-    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    if: (needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -4625,7 +4625,7 @@ jobs:
   schemathesis-blackbox:
     name: 'Postbuild Tests: Schemathesis (OpenAPI black-box)'
     needs: [repo-discovery, build]
-    if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
+    if: (needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
