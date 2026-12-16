@@ -62,7 +62,7 @@
 
 ## 6. Transfer Package — Artifact y digest gate
 
-- [ ] 6.1 Verificar en PR activa (#231) que el artifact `transfer-package` se genera y el gate de digest pasa (platform-to-platform)
+- [x] 6.1 Verificar en PR activa (#231) que el artifact `transfer-package` se genera y el gate de digest pasa (platform-to-platform) — verificado en run 49678385393: job "Build: Transfer Package" pass
   - **Origen**: `ci-build-transfer-package` task 4.2
   - **TBD**: el job `transfer-package` se ejecuta en la PR activa; se verifica en el run actual
 - [ ] 6.2 Verificar post-merge (merge de PR a main) el runbook end-to-end y registrar la evidencia
