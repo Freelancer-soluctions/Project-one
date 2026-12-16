@@ -3557,12 +3557,13 @@ jobs:
     # los 4 veredictos prebuild se conserva intacto.
     # ACTIVADO (change `ci-build-workflow`, task 4.2): el bundle del client se
     # compila en CI y `build-complete` consume un veredicto real, no un skipped.
-    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.prebuild-governance-complete.result == 'success' && needs.prebuild-security-complete.result == 'success' && needs.prebuild-tests-complete.result == 'success'
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.prebuild-governance-complete.result == 'success' && needs.prebuild-quality-complete.result == 'success' && needs.prebuild-security-complete.result == 'success' && needs.prebuild-tests-complete.result == 'success'
     name: 'Build: Client'
     needs:
       [
         repo-discovery,
         prebuild-governance-complete,
+        prebuild-quality-complete,
         prebuild-security-complete,
         prebuild-tests-complete,
       ]
