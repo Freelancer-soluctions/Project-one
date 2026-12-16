@@ -4009,7 +4009,7 @@ jobs:
           set -euo pipefail
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
-          SRC="$(printf '%s\n' "$OUT" | grep -oiE 'Loaded image( ID)?: sha256:[a-f0-9]+' | sed 's/.*: //' | head -1)"
+          SRC="$(printf '%s\n' "$OUT" | grep -oE 'sha256:[a-f0-9]{64}' | head -1)"
           if [ -z "$SRC" ]; then
             echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
             exit 1
@@ -4109,7 +4109,7 @@ jobs:
           set -euo pipefail
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
-          SRC="$(printf '%s\n' "$OUT" | grep -oiE 'Loaded image( ID)?: sha256:[a-f0-9]+' | sed 's/.*: //' | head -1)"
+          SRC="$(printf '%s\n' "$OUT" | grep -oE 'sha256:[a-f0-9]{64}' | head -1)"
           if [ -z "$SRC" ]; then
             echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
             exit 1
@@ -4174,7 +4174,7 @@ jobs:
           set -euo pipefail
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
-          SRC="$(printf '%s\n' "$OUT" | grep -oiE 'Loaded image( ID)?: sha256:[a-f0-9]+' | sed 's/.*: //' | head -1)"
+          SRC="$(printf '%s\n' "$OUT" | grep -oE 'sha256:[a-f0-9]{64}' | head -1)"
           if [ -z "$SRC" ]; then
             echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
             exit 1
@@ -4284,7 +4284,7 @@ jobs:
           set -euo pipefail
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
-          SRC="$(printf '%s\n' "$OUT" | grep -oiE 'Loaded image( ID)?: sha256:[a-f0-9]+' | sed 's/.*: //' | head -1)"
+          SRC="$(printf '%s\n' "$OUT" | grep -oE 'sha256:[a-f0-9]{64}' | head -1)"
           if [ -z "$SRC" ]; then
             echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
             exit 1
@@ -4484,7 +4484,7 @@ jobs:
           set -euo pipefail
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
-          SRC="$(printf '%s\n' "$OUT" | grep -oiE 'Loaded image( ID)?: sha256:[a-f0-9]+' | sed 's/.*: //' | head -1)"
+          SRC="$(printf '%s\n' "$OUT" | grep -oE 'sha256:[a-f0-9]{64}' | head -1)"
           if [ -z "$SRC" ]; then
             echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
             exit 1
@@ -4687,7 +4687,7 @@ jobs:
           set -euo pipefail
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
-          SRC="$(printf '%s\n' "$OUT" | grep -oiE 'Loaded image( ID)?: sha256:[a-f0-9]+' | sed 's/.*: //' | head -1)"
+          SRC="$(printf '%s\n' "$OUT" | grep -oE 'sha256:[a-f0-9]{64}' | head -1)"
           if [ -z "$SRC" ]; then
             echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
             exit 1
@@ -4986,7 +4986,7 @@ jobs:
           set -euo pipefail
           OUT="$(docker load -i "$RUNNER_TEMP/transfer/server-image.tar" 2>&1)"
           echo "$OUT"
-          SRC="$(printf '%s\n' "$OUT" | grep -oiE 'Loaded image( ID)?: sha256:[a-f0-9]+' | sed 's/.*: //' | head -1)"
+          SRC="$(printf '%s\n' "$OUT" | grep -oE 'sha256:[a-f0-9]{64}' | head -1)"
           if [ -z "$SRC" ]; then
             echo "::error::docker load no reportó 'Loaded image' ni 'Loaded image ID'"
             exit 1
