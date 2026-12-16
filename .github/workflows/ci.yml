@@ -4801,7 +4801,7 @@ jobs:
   # nuevas y ≤5 moderate nuevas. Path-scope `client` (autorizado en
   # `stage-aggregator-verdict.mjs`); WCAG 2.2 queda para el audit manual de Stage 7.
   a11y-gate:
-    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true')
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build-complete.result == 'success'
     name: 'Postbuild Tests: Accessibility (WCAG 2.1 AA)'
     needs: [repo-discovery, build-complete]
     runs-on: ubuntu-latest
@@ -4863,7 +4863,7 @@ jobs:
   # con el entorno donde se generó la baseline. Cualquier diff vs baseline falla
   # (blocking desde día 1); 1 retry en CI absorbe anti-aliasing residual.
   visual-regression:
-    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true')
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build-complete.result == 'success'
     name: 'Postbuild Tests: Visual Regression'
     needs: [repo-discovery, build-complete]
     runs-on: ubuntu-24.04
@@ -4921,7 +4921,7 @@ jobs:
   e2e-critical:
     name: 'Postbuild Tests: E2E Critical (ephemeral)'
     needs: [repo-discovery, build]
-    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true')
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
