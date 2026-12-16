@@ -391,8 +391,8 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          provenance: mode=max
-          sbom: true
+          provenance: false
+          sbom: false
           # Caché Docker (anti cache-poisoning, igual que "Sin cache npm"): la
           # LECTURA (cache-from) sigue activa en PRs; la ESCRITURA (cache-to) solo
           # en push/merge queue. Un PR (incluidos forks) no escribe capas que luego
