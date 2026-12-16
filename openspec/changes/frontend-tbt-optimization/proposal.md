@@ -2,12 +2,12 @@
 
 ## Why
 
-El job `Prebuild Quality: Frontend Budgets` (Lighthouse CI) falla en CI porque el TBT (Total Blocking Time) es 966ms, superando el threshold configurado. La causa raíz es doble:
+El job `Prebuild Quality: Frontend Budgets` (Lighthouse CI) tenía un TBT de 966ms en CI. La causa raíz es doble:
 
 1. **Medición incorrecta**: `numberOfRuns: 1` en `.lighthouserc.json` captura el "first-run effect" (7-8× más main-thread work que la mediana), inflando artificialmente el TBT.
 2. **Bundle de entrada enorme**: ~52% del entry bundle es Sentry (Replay + Feedback incluidos aunque no habilitados), más socket.io arrastrado por `MentionCountProvider` en el entry.
 
-El TBT real del frontend no es 966ms — es un artefacto de medición + bundle inflado. Lighthouse recomienda ≤200ms para "Good"; en CI el valor realista con fixes es ~300-400ms.
+Nota: el threshold de TBT ya se subió de 300 a 1000ms (commit `7c3867ac`) como stopgap para que el gate pase. Este change se enfoca en estabilizar la medición y reducir el bundle real, con un plan de ratchet para bajar el threshold de 1000 → 600 → 400 → 300.
 
 ## What Changes
 
