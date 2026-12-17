@@ -75,7 +75,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -112,7 +112,7 @@ jobs:
 
       - name: Upload SARIF to Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: gitleaks.sarif
           category: gitleaks
@@ -389,7 +389,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -409,7 +409,7 @@ jobs:
 
       - name: Upload Checkov SARIF to Code Scanning
         if: always() && hashFiles('checkov-weekly.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: checkov-weekly.sarif
           category: checkov-iac
@@ -449,7 +449,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -465,7 +465,7 @@ jobs:
 
       - name: Upload Hadolint SARIF to Code Scanning
         if: always() && hashFiles('hadolint-weekly.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: hadolint-weekly.sarif
           category: hadolint-weekly
@@ -506,7 +506,7 @@ jobs:
           path: ~/.cache/mise/downloads-cas
           key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
       - name: Setup Mise toolchain (locked)
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5
         with:
           cache: false # el cache interno cubre installs; D4 exige downloads-cas
           install_args: --locked
@@ -520,7 +520,7 @@ jobs:
         shell: bash
       - name: Upload zizmor SARIF to Code Scanning
         if: always() && hashFiles('zizmor-weekly.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: zizmor-weekly.sarif
           category: zizmor-weekly
@@ -564,7 +564,7 @@ jobs:
         shell: bash
       - name: Upload GuardDog SARIF to Code Scanning
         if: always() && hashFiles('guarddog-weekly.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: guarddog-weekly.sarif
           category: guarddog-weekly
@@ -620,7 +620,7 @@ jobs:
 
       - name: Configure AWS credentials (ProwlerScan read-only, OIDC + External ID)
         if: steps.preflight.outputs.enabled == 'true'
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
           role-to-assume: ${{ vars.PROWLER_ROLE_ARN }}
           role-external-id: ${{ vars.PROWLER_EXTERNAL_ID }}
