@@ -249,7 +249,7 @@ ci-stage7-dast-active-scan
 ci-stage7-api-security-testing
 ci-stage7-cloud-posture-prowler
 
-
+ci-stage7-a11y-audit
 ci-stage7-release-readiness-report
 ci-stage7-acceptance-record
 
