@@ -53,6 +53,11 @@ asumido por OIDC con External ID, ejecución nocturna + cuando cambie IaC.
   Mitigación: advisory, no bloqueante, hasta baseline limpio.
 - prowler-additions-policy.json no leído. Mitigación: leer el JSON antes de adoptar.
 
+## Deltas consolidados (re-verificación Stage 8 SECURITY)
+
+- Prowler cubre WAF: añadir `elbv2` y `wafv2` al alcance si se usa `--services` (elbv2_waf_acl_attached severidad media, wafv2_webacl_with_rules severidad alta).
+- El check de ALB no cubre NLB ni CloudFront.
+
 ## Dependencias
 
 - `ci-scheduled-trivy`: Ambos changes tocan `.github/workflows/scheduled-security.yml`. Coordinar ownership y elegir slot de cron distinto (trivy usa `0 3 * * 1`). Prowler debe añadir su job sin conflictos con trivy-full-scan ni npm-audit.

@@ -3891,6 +3891,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │          · Se llama al final, cuando el despliegue ya no puede fallar         │  │
 │  │          · Si hay rollback automático, volver a registrar la versión restaurada│  │
 │  │                                                                               │  │
+│  │  # Policy-as-code (Stage 6/9): Ingress público debe llevar la anotación         │  │
+│  │  #   alb.ingress.kubernetes.io/wafv2-acl-arn (ALB + WAF). Verificar con         │  │
+│  │  #   Conftest/Kyverno. Fuente: docs AWS EKS ALB ingress + Red Hat annotation.   │  │
 │  │  # MOVIDO a Stage 9/10 - Change record/ticket linkage (ServiceNow/Jira) (Paso 6)│  │
 │  │  #   Motivo: la autorización de un cambio va antes de implementarlo; vincularlo  │  │
 │  │  #   después de un despliegue a staging no controla nada. Para producción:    │  │
@@ -4160,7 +4163,25 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
-│  │  └─ Rate-limit bajo carga legítima: vigilar 429/503 inesperados (dueño St.7)   │  │
+│  │  └─ Rate-limit bajo carga legítima — CONDICIONAL: solo si staging tiene        │  │
+│  │     rate-limit activo. Dueño del rate-limit: Stage 7 (rafaga minima). Aqui NO  │  │
+│  │     se repite. Verifica que la carga legitima NO dispare 429/503 inesperados   │  │
+│  │     (dentro de load y spike, sin job aparte):                                  │  │
+│  │     ├─ Contador propio: 429 esperados vs inesperados, por identidad de prueba   │  │
+│  │     │   (usuario/token)                                                        │  │
+│  │     ├─ Endpoints con identidad (API): limite por identidad (cabecera/cookie)    │  │
+│  │     │   -> k6 con varias identidades                                           │  │
+│  │     ├─ Endpoints sin identidad (login/OTP): limite por IP -> tasa ofrecida <   │  │
+│  │     │   limite; el generador usa 1 IP                                         │  │
+│  │     ├─ Exencion solo por cabecera secreta en un scope-down de STAGING,         │  │
+│  │     │   registrada en el manifiesto; NUNCA por IP (runners sin IP estable)    │  │
+│  │     │   y NUNCA en produccion                                                 │  │
+│  │     └─ Resultado: parte del summary de load/spike -> Stage 9                   │  │
+│  │  # QUITADO: DDoS resilience (simulacion solo con socio APN + Shield Advanced)  │  │
+│  │  # NO AQUI: proteccion configurada -> postura (Stage 7 Prowler:                  │  │
+│  │  #   elbv2_waf_acl_attached, wafv2_webacl_with_rules) e IaC (anotacion          │  │
+│  │  #   wafv2-acl-arn verificada con politica en Stage 6/9)                        │  │
+│  │  # NO AQUI: capacidad ante picos -> Stress/Spike/Auto-scaling (misma caja)      │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  # QUITADO: DDoS resilience (Shield Advanced 3.000 USD/mes; simulación solo APN;   │
 │  #   DoS/DDoS y request flooding prohibidos por AWS)                                 │
@@ -12680,6 +12701,7 @@ SECURITY
 │      job-function/ViewOnlyAccess + prowler-additions-policy.json), asumido por
 │      OIDC con External ID; leer el JSON antes de adoptarlo
 │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con --services
+│      (añadir elbv2 y wafv2 si hay WAF asociada al ALB; ver re-verificación Stage 8)
 │    · Código de salida: por defecto 3 con checks fallidos → usar -z (o
 │      continue-on-error); informe (-M csv,html -o) como artifact → Stage 9
 │    # QUITADO: ScoutSuite: redundante con Prowler; última versión 5.14.0

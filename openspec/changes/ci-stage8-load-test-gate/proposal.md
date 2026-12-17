@@ -35,6 +35,15 @@ Perf smoke previo; constant-arrival-rate; thresholds p95+error+dropped_iteration
 
 - Precondiciones externas (AWS, BTF, visibilidad del repo) pueden bloquear la habilitacion.
 
+## Deltas consolidados (re-verificación Stage 8 SECURITY)
+
+- Rate-limit bajo carga: verificación dentro de load/spike (sin job aparte). Contador propio: 429 esperados vs inesperados por identidad de prueba (usuario/token).
+- Endpoints con identidad: límite por identidad (cabecera/cookie) → k6 con varias identidades.
+- Endpoints sin identidad (login/OTP): límite por IP → tasa ofrecida < límite; generador usa 1 IP.
+- Exención solo por cabecera secreta en scope-down de STAGING, registrada en manifiesto; NUNCA por IP (runners sin IP estable) ni en producción.
+- WAF rate-based rules: mínimo 100 req/ventana; si el límite lo impone WAF, la ráfaga mínima supera 100 peticiones.
+- Resultado: parte del summary de load/spike → Stage 9.
+
 ## Dependencias
 
 - ci-stage8-performance-preconditions
