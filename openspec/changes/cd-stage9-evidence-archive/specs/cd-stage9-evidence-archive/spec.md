@@ -1,9 +1,17 @@
-# Spec — cd-stage9-evidence-archive
+# Spec - cd-stage9-evidence-archive
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Durable compliance evidence archive before artifact expiry (90 d)
 
-## Scenarios
+Stage 9 MUST copy durably (before the 90-day artifact expiry) the Stage 7 evidence + manifest + Stage 8 summaries, verifying SHA-256 hashes against the manifest.
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Hash mismatch -> fail
+
+- WHEN a copied file SHA-256 does not match the manifest
+- THEN the gate fails (fail-closed).
+
+#### Scenario: Archive before expiry
+
+- WHEN the archive job runs
+- THEN all evidence is copied and hashes verified before artifact expiry.

@@ -1,9 +1,15 @@
-# Design — Waiver vencido bloquea
+# Design - cd-stage9-waiver-expiry
 
 ## Decisiones
 
-- Bloqueante por defecto; advisory solo con justificación y exit criteria.
+- **Regla**: waiver con fecha vencida bloquea (fail-closed).
+- **Implementación**: check en release-readiness-report.mjs (o en el gate Stage 9) que compara deadline contra Date.now().
+- **Fuente del register**: ci-stage7-release-readiness-report (Waiver/known-issues register).
 
-## Plan de implementación
+## ADR/RFC
 
-- Ver tasks.md.
+- ADR: Waiver vencido bloquea (caja Stage 9 item 5, regla de diseño propia).
+
+## Veredicto
+
+- **Bloqueante** (fail-closed).

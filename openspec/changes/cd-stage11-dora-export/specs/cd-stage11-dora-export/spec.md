@@ -1,9 +1,12 @@
-# Spec — cd-stage11-dora-export
+# Spec - cd-stage11-dora-export
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: DORA Metrics export of the five current metrics
 
-## Scenarios
+Stage 11 MUST export the five current DORA metrics (change lead time, deployment frequency, failed deployment recovery time, change fail rate, deployment rework rate), removing the "(AI/ML/LLM only)" note.
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Five metrics exported
+
+- WHEN the export job runs
+- THEN all five metrics are present in the export.

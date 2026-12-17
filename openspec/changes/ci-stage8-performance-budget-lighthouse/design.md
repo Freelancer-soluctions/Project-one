@@ -1,9 +1,14 @@
-# Design — Performance Budget Lighthouse (Stage 8)
+# Design - ci-stage8-performance-budget-lighthouse
 
 ## Decisiones
 
-- Bloqueante por defecto; advisory solo con justificación y exit criteria.
+- **Condicional**: solo frontend. Assert por métrica, mediana de 3-5 runs, upload a filesystem, categoría a11y off, no score gate inicial.
+- **Warn** hasta medir dispersión (3 ejecuciones repetidas del mismo build), luego blocking.
 
-## Plan de implementación
+## ADR/RFC
 
-- Ver tasks.md.
+- ADR: Performance budget Lighthouse (caja Stage 8, movido desde Stage 7 QUALITY).
+
+## Veredicto
+
+- **Advisory inicial** (warn hasta medir dispersión); blocking tras medir dispersión.

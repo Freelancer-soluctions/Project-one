@@ -1,9 +1,17 @@
-# Spec — ci-budget-cross-stage
+# Spec - ci-budget-cross-stage
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Cross-stage minutes budget guard
 
-## Scenarios
+The budget guard MUST account for Stage 8/11 scheduled jobs (soak, synthetic, Prowler, rescan, mutation) and fail if the cross-stage total exceeds the limit.
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Budget exceeded -> fail
+
+- WHEN the cross-stage total exceeds the configured limit
+- THEN the guard fails.
+
+#### Scenario: Budget within limit -> pass
+
+- WHEN the cross-stage total is within limit
+- THEN the guard passes.

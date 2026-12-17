@@ -1,9 +1,12 @@
-# Spec — ci-stage8-resource-usage-observation
+# Spec - ci-stage8-resource-usage-observation
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Resource usage observation (no own gate)
 
-## Scenarios
+CPU/memory per pod MUST be sampled via metrics-server during runs and uploaded as artifact. I/O, pools, FDs only if staging has Prometheus; otherwise "no disponible".
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Prometheus absent
+
+- WHEN staging has no Prometheus
+- THEN I/O/pools/FDs are recorded as "no disponible" (non-blocking).

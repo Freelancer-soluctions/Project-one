@@ -6,7 +6,26 @@ Job que descarga artifacts Stage 7 SECURITY (DAST + Prowler) y emite veredicto f
 
 ## What Changes
 
-- Implementar el ajuste de la caja consolidada (Stages 7/9/11).
+- Consume artifacts ya producidos por ci-stage7-dast-active-scan y ci-stage7-cloud-posture-prowler.
+
+## Capabilities
+
+- New: cd-stage9-security-gate
+
+## Impact
+
+- Affected workflows: .github/workflows/ (Stage 7/8/9/11 pipelines)
+- Affected scripts: scripts/ci/ (aggregators, guards)
+- Affected docs: docs/ci-cd/ci-cd-pipeline-empresarial.md
+- Affected specs: openspec/specs/ (new capabilities)
+
+## Consumidores
+
+- Stages 9, 10 y 11 consumen los artifacts producidos por este change (cuando aplica).
+
+## Deltas consolidados (caja)
+
+- Consume artifacts ya producidos por ci-stage7-dast-active-scan y ci-stage7-cloud-posture-prowler.
 
 ## Non-goals
 
@@ -14,8 +33,12 @@ Job que descarga artifacts Stage 7 SECURITY (DAST + Prowler) y emite veredicto f
 
 ## Riesgos
 
-- Precondiciones externas (AWS, BTF, visibilidad del repo) pueden bloquear la habilitación.
+- Precondiciones externas (AWS, BTF, visibilidad del repo) pueden bloquear la habilitacion.
 
 ## Dependencias
 
-- Ver delta report Stages 7/9/11.
+- ci-stage7-dast-active-scan, ci-stage7-cloud-posture-prowler
+
+## Veredicto blocking/advisory
+
+- Bloqueante

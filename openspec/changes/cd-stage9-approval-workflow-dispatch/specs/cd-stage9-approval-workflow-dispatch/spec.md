@@ -1,9 +1,12 @@
-# Spec — cd-stage9-approval-workflow-dispatch
+# Spec - cd-stage9-approval-workflow-dispatch
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Stage 9 approval gate via workflow_dispatch for private+Free repos
 
-## Scenarios
+When the repo is private on Free plan (environments/required reviewers unavailable), the approval gate MUST be implemented as a workflow_dispatch job with a registered approver allowlist (vars), leaving the original environment: production as a commented # line.
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: No environment configured -> workflow_dispatch gate
+
+- WHEN no GitHub environment is defined
+- THEN the approval gate runs via workflow_dispatch with approver validation.

@@ -1,9 +1,17 @@
-# Spec — cd-stage9-security-gate
+# Spec - cd-stage9-security-gate
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Security gate consumes Stage 7 SECURITY artifacts (DAST + Prowler)
 
-## Scenarios
+The Stage 9 security gate MUST download both DAST and Prowler artifacts from Stage 7 and emit a fail-closed verdict by severity threshold.
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Missing DAST artifact -> fail
+
+- WHEN the DAST artifact is absent
+- THEN the gate fails (fail-closed).
+
+#### Scenario: Severity above threshold -> fail
+
+- WHEN a finding exceeds the configured severity threshold
+- THEN the gate fails.

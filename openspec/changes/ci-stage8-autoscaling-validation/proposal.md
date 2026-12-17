@@ -2,11 +2,30 @@
 
 ## Why
 
-Condicional solo si producción tiene HPA: HPA staging idéntico a prod con behavior explícito; mide decisión escalar→réplicas Ready→p95 recuperado; scale-in; si staging no escala nodos: registrar 'nivel nodo NO validado'.
+Condicional solo si produccion tiene HPA: HPA staging identico a prod con behavior explicito; mide decision escalar -> replicas Ready -> p95 recuperado; scale-in; si staging no escala nodos: registrar 'nivel nodo NO validado'.
 
 ## What Changes
 
-- Implementar el ajuste de la caja consolidada (Stage 8).
+- Condicional solo si prod tiene HPA; authorized conditional skip en aggregator.
+
+## Capabilities
+
+- New: ci-stage8-autoscaling-validation
+
+## Impact
+
+- Affected workflows: .github/workflows/ (Stage 7/8/9/11 pipelines)
+- Affected scripts: scripts/ci/ (aggregators, guards)
+- Affected docs: docs/ci-cd/ci-cd-pipeline-empresarial.md
+- Affected specs: openspec/specs/ (new capabilities)
+
+## Consumidores
+
+- Stages 9, 10 y 11 consumen los artifacts producidos por este change (cuando aplica).
+
+## Deltas consolidados (caja)
+
+- Condicional solo si prod tiene HPA; authorized conditional skip en aggregator.
 
 ## Non-goals
 
@@ -14,8 +33,12 @@ Condicional solo si producción tiene HPA: HPA staging idéntico a prod con beha
 
 ## Riesgos
 
-- Precondiciones externas (AWS, runner hosted, HPA) pueden bloquear la habilitación.
+- Precondiciones externas (AWS, BTF, visibilidad del repo) pueden bloquear la habilitacion.
 
 ## Dependencias
 
-- ci-stage8-performance-preconditions (para los demás); Stage 7 cerrado.
+- ci-stage8-performance-preconditions
+
+## Veredicto blocking/advisory
+
+- Bloqueante cuando aplica (con authorized conditional skip)

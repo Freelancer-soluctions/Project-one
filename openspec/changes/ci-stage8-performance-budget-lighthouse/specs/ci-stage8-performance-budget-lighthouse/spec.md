@@ -1,9 +1,12 @@
-# Spec — ci-stage8-performance-budget-lighthouse
+# Spec - ci-stage8-performance-budget-lighthouse
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Lighthouse CI conditional on frontend (warn until dispersion measured)
 
-## Scenarios
+Lighthouse CI MUST run only for frontend, with per-metric asserts, median of 3-5 runs, filesystem upload, a11y category off, no score gate initially. Warn until dispersion is measured (3 repeated runs of same build), then blocking.
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Dispersion not measured -> warn
+
+- WHEN dispersion has not been measured
+- THEN the gate is warn-only (non-blocking).

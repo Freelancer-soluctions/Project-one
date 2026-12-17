@@ -1,9 +1,17 @@
-# Spec — ci-stage8-spike-test-gate
+# Spec - ci-stage8-spike-test-gate
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Spike test ~7 min with base -> burst -> recovery
 
-## Scenarios
+Spike test MUST run ~7 min: baseline -> short burst -> recovery window; criterion: p95 and error rate return to the baseline band (+-10%, k6 heuristic, calibrate).
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Recovery within band
+
+- WHEN p95 and error rate return to baseline +-10% after the burst
+- THEN the gate passes.
+
+#### Scenario: No recovery -> fail
+
+- WHEN metrics do not return to band
+- THEN the gate fails.

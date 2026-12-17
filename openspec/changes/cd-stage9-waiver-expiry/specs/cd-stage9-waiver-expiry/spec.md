@@ -1,9 +1,17 @@
-# Spec — cd-stage9-waiver-expiry
+# Spec - cd-stage9-waiver-expiry
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Expired waiver blocks
 
-## Scenarios
+A waiver with a past expiry date MUST block the Stage 9 gate (fail-closed).
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Expired waiver -> block
+
+- WHEN a waiver expiry date is in the past
+- THEN the gate fails.
+
+#### Scenario: Valid waiver -> pass
+
+- WHEN all waivers are within their validity period
+- THEN the waiver check passes.

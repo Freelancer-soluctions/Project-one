@@ -1,9 +1,14 @@
-# Design — Resource Usage observation (Stage 8)
+# Design - ci-stage8-resource-usage-observation
 
 ## Decisiones
 
-- Bloqueante por defecto; advisory solo con justificación y exit criteria.
+- **Mínimo**: CPU/memoria por pod (metrics-server) muestreada durante las corridas → artifact.
+- **I/O, pools, FDs**: solo si staging tiene Prometheus; si no, "no disponible".
 
-## Plan de implementación
+## ADR/RFC
 
-- Ver tasks.md.
+- ADR: Resource usage observation (caja Stage 8).
+
+## Veredicto
+
+- **Advisory por diseño** (observación pura; Prometheus condicional; sin threshold definido). Promover solo si se acuerda un threshold.

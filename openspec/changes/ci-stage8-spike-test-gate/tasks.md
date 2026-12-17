@@ -1,11 +1,16 @@
-# Tasks — Spike Testing k6 gate (Stage 8)
+# Tasks - ci-stage8-spike-test-gate
 
 ## 1. Implementación
 
-- [ ] 1.1 Crear/editar archivos según design
-- [ ] 1.2 Añadir guardas/validaciones
+- [ ] 1.1 Crear k6 spike test (~7 min): base -> burst -> recovery
+- [ ] 1.2 Configurar threshold ±10% sobre banda base
 
-## 2. Verificación
+## 2. Agregador
 
-- [ ] 2.1 Ejecutar tests
-- [ ] 2.2 openspec validate
+- [ ] 2.1 Registrar en stage8-performance
+
+## 3. Verificación
+
+- [ ] 3.1 Ejecutar spike test; verificar recuperación
+- [ ] 3.2 openspec validate ci-stage8-spike-test-gate
+- [ ] 3.3 Actualizar docs/traceability/ci-stage8-spike-test-gate.md

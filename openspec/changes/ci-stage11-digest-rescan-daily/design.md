@@ -1,9 +1,16 @@
-# Design — Rescan diario de digests con Trivy
+# Design - ci-stage11-digest-rescan-daily
 
 ## Decisiones
 
-- Bloqueante por defecto; advisory solo con justificación y exit criteria.
+- **Cron**: diario (~5 min/día ≈150 min/mes).
+- **Tool**: Trivy (HIGH/CRITICAL, blocking).
+- **Workflow**: trivy-digest-daily.yml (ya creado, action pinned).
+- **Presupuesto**: contar en ci-budget-cross-stage.
 
-## Plan de implementación
+## ADR/RFC
 
-- Ver tasks.md.
+- ADR: Rescan diario de digests con Trivy (caja Stage 11 item 8).
+
+## Veredicto
+
+- **Bloqueante** (mismo posture que Trivy gate).

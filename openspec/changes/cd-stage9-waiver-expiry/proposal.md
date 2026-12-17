@@ -2,11 +2,30 @@
 
 ## Why
 
-Añadir regla de expiración al veredicto Stage 9 (release-readiness-report o gate): waiver con fecha vencida bloquea.
+Añadir regla de expiracion al veredicto Stage 9 (release-readiness-report o gate): waiver con fecha vencida bloquea.
 
 ## What Changes
 
-- Implementar el ajuste de la caja consolidada (Stages 7/9/11).
+- Fuente del register: ci-stage7-release-readiness-report.
+
+## Capabilities
+
+- New: cd-stage9-waiver-expiry
+
+## Impact
+
+- Affected workflows: .github/workflows/ (Stage 7/8/9/11 pipelines)
+- Affected scripts: scripts/ci/ (aggregators, guards)
+- Affected docs: docs/ci-cd/ci-cd-pipeline-empresarial.md
+- Affected specs: openspec/specs/ (new capabilities)
+
+## Consumidores
+
+- Stages 9, 10 y 11 consumen los artifacts producidos por este change (cuando aplica).
+
+## Deltas consolidados (caja)
+
+- Fuente del register: ci-stage7-release-readiness-report.
 
 ## Non-goals
 
@@ -14,8 +33,12 @@ Añadir regla de expiración al veredicto Stage 9 (release-readiness-report o ga
 
 ## Riesgos
 
-- Precondiciones externas (AWS, BTF, visibilidad del repo) pueden bloquear la habilitación.
+- Precondiciones externas (AWS, BTF, visibilidad del repo) pueden bloquear la habilitacion.
 
 ## Dependencias
 
-- Ver delta report Stages 7/9/11.
+- ci-stage7-release-readiness-report
+
+## Veredicto blocking/advisory
+
+- Bloqueante (fail-closed)

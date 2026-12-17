@@ -1,9 +1,14 @@
-# Design — Stress/Breakpoint Testing k6 (Stage 8)
+# Design - ci-stage8-stress-breakpoint
 
 ## Decisiones
 
-- Bloqueante por defecto; advisory solo con justificación y exit criteria.
+- **Stress**: carga > promedio, 5-60 min; criterio: sobrevive y se recupera.
+- **Programado/manual** (no por merge). Capacidad (breakpoint): solo workflow_dispatch, sin gate.
 
-## Plan de implementación
+## ADR/RFC
 
-- Ver tasks.md.
+- ADR: Stress testing informativo (caja Stage 8).
+
+## Veredicto
+
+- **Advisory por diseño** (no stable pass/fail for capacity discovery). Justificación: capacidad/breakpoint discovery no tiene pass/fail estable; bloquear produciría falsos rojos.

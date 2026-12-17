@@ -4918,8 +4918,8 @@ jobs:
   # `trace: on-first-retry` + evidencia `evidence-e2e-ephemeral-<run_id>`.
   e2e-critical:
     name: 'Postbuild Tests: E2E Critical (ephemeral)'
-    needs: [repo-discovery, build]
-    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build.result == 'success'
+    needs: [repo-discovery, build, build-complete]
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build.result == 'success' && needs.build-complete.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

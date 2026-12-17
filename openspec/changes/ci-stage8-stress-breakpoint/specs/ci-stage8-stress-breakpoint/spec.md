@@ -1,9 +1,12 @@
-# Spec — ci-stage8-stress-breakpoint
+# Spec - ci-stage8-stress-breakpoint
 
-## Requirements
+## ADDED Requirements
 
-- El cambio debe ser verificable automáticamente.
+### Requirement: Stress test is informative + survival (advisory by design)
 
-## Scenarios
+Stress test MUST run with load > average for 5-60 min; criterion: survives and recovers. It is advisory by design (no stable pass/fail for capacity discovery). Breakpoint capacity runs only via workflow_dispatch, without gate.
 
-- GIVEN precondiciones cumplidas WHEN se ejecuta THEN el gate emite veredicto fail-closed.
+#### Scenario: Survival criterion
+
+- WHEN the system survives and recovers under stress load
+- THEN the run is recorded as informative evidence (non-blocking).
