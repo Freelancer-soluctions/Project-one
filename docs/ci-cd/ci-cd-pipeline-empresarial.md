@@ -3307,11 +3307,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
         │  │     ├─ SÍ a todo → botón "Merge" habilitado                             │
         │  │     ├─ NO a alguno → botón bloqueado, muestra qué falta                 │
         │  │     └─ GATE PRE-DEPLOY (job de verificación, antes del Stage 6):        │
-        │  │          cosign verify + verify-attestation (identidad+issuer fijados), │
+        │  │          gh attestation verify + verify-attestation (identidad+issuer fijados), │
         │  │          SBOM + provenance del digest a desplegar; falla → NO despliega │
         │  │                                                                         │
         │  │  6. POST-DEPLOY GOVERNANCE (stages 6-7)  (No hecho)                     │
-        │  │     ├─ Change record/ticket linkage (ServiceNow/Jira)                   │
+        │  │     ├─ # MOVIDO a Stage 9/10: Change record/ticket linkage (ServiceNow/Jira)      │
         │  │     ├─ Release readiness dashboard + sign-off evidence                  │
         │  │     └─ Acceptance record (who approved what, evidence archive)          │
         │  │                                                                         │
@@ -3533,7 +3533,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │      wcag2a/aa + wcag21a/aa; manual + criterios WCAG 2.2 (solo 1 regla     │  │
 │  │  │      automática en axe, deshabilitada por defecto) → Stage 7                │  │
 │  │  │      (nota: si se apunta a EN 301 549 V4.1.1, los criterios 2.2 nuevos     │  │
-│  │  │      quedan 100% manuales)                                                   │  │
+│  │  │      quedan manuales EXCEPTO 2.5.8 target-size, que axe automatiza en      │  │
+│  │  │      modo advisory por defecto — no es 100% manual)                         │  │
 │  │  ├─ Migraciones: DB vacía (migrate deploy + prisma diff --exit-code) + suite   │  │
 │  │  │    post-migrate; upgrade con copia ENMASCARADA → Stage 6                    │  │
 │  │  ├─ Seguridad funcional → ver caja SECURITY (mismo stage, un solo dueño)       │  │
@@ -3777,10 +3778,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  `gh attestation verify`, `can-i-deploy`) → DEPLOY → TESTING (smoke) →            │  │
 │  │  GOVERNANCE (`record-deployment`, change record).                                  │  │
 │  │                                                                                   │  │
-│  │  Pendiente de tu decisión: elegir A (push) o B (pull/GitOps) en "Manifest render │  │
-│  │  + apply". Si eliges B, el gate de Stage 6 se escribe antes del commit al repo de │  │
-│  │  config, y el Policy Controller (Kyverno/OPA Gatekeeper) queda como respaldo en  │  │
-│  │  el cluster.                                                                       │  │
+│  │  Decisión tomada: A (push). Manifest render + apply se ejecuta en push al repo de  │
+│  │  config (Stage 6); Policy Controller (Kyverno/OPA Gatekeeper) queda como respaldo │
+│  │  en el cluster.                                                                    │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING (verifica el despliegue de staging; corre DESPUÉS de DEPLOY)          │  │
@@ -4123,7 +4123,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │                                                                                      │
 │  QUALITY / SECURITY / GOVERNANCE: regla DAST en §66.2; claims verificados en §67/§68 │
 │                                                                                      ││                                                                                      │
-│  Todos PARALELOS (todos requieren la app corriendo).                                 │
+│  Orden de ejecución (seguro): TESTING → DAST de SECURITY (comparten staging/datos) →
+│  QUALITY (puede ir en paralelo con SECURITY si no comparten datos) → GOVERNANCE al final
+│  (agrega resultados de las tres anteriores).                                          │
 │                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -4150,33 +4152,46 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  ┌──────────────────────────────────────────────────────────────────────────────────────┐
  │  STAGE 9: APPROVAL & GOVERNANCE (human gate + compliance)                            │
  │                                                                                      │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  TESTING                                                                       │  │
- │  │  └─ UAT / Acceptance gate (manual QA sign-off)                                 │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  GOVERNANCE (Paso 5 del ciclo — Branch Protection lee esto)                    │  │
- │  │  ├─ Manual/Environment Protection Rules (GitHub environment approval)          │  │
- │  │  ├─ Security Review Board approval (for high-risk changes)                     │  │
- │  │  ├─ Quality gate (SonarQube quality gate pass)                                 │  │
- │  │  ├─ Security gate (vulnerability severity threshold)                           │  │
- │  │  ├─ Release Notes + CHANGELOG verification                                     │  │
- │  │  ├─ Compliance evidence archive (SOC2/ISO 27001/artifact trail)                │  │
- │  │  ├─ (MOVIDO/CONSUMO desde Stage 4) Audit trail consolidation — evidencia      │  │
- │  │  │    producida en Stage 4 (JUnit + traces/capturas) se archiva aquí          │  │
- │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
- │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
- │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
- │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
-│  │     schema es backward-compatible; migration-down solo aplica a cambios      │  │
-│  │     destructivos no-expandibles (ver docs/ci-cd/stage-6-deploy-staging-adjusted.md) │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  SECURITY                                                                      │  │
- │  │  └─ Penetration Testing approval (scheduled/third-party for critical)          │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │                                                                                      │
- │  Sequential: testing → security → governance approval chain.                         │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  TESTING                                                                       │  │
+  │  │  └─ UAT / Acceptance gate: CONSUME Acceptance record + evidence manifest de    │  │
+  │  │     Stage 7 GOVERNANCE (no repite UAT)                                          │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  PERFORMANCE (entrada nueva — consume Stage 8)                                 │  │
+  │  │  ├─ Resultado de load + spike del release candidate                             │  │
+  │  │  ├─ Fecha del último soak + stress de la misma línea de versión                │  │
+  │  │  └─ baseline.json (Stage 8)                                                     │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  GOVERNANCE (Paso 5 del ciclo — Branch Protection lee esto)                    │  │
+  │  │  ├─ Manual/Environment Protection Rules (GitHub environment approval)          │  │
+  │  │  │   (si repo privado+Free: sustituir por gate workflow_dispatch con aprobador │  │
+  │  │  │    registrado; dejar el original como comentario #)                          │  │
+  │  │  ├─ Security Review Board approval (for high-risk changes)                     │  │
+  │  │  ├─ Quality gate (SonarQube quality gate pass)                                 │  │
+  │  │  ├─ Security gate: consume artifacts Stage 7 SECURITY (DAST + Prowler)         │  │
+  │  │  ├─ Release Notes + CHANGELOG verification                                     │  │
+  │  │  ├─ Compliance evidence archive (SOC2/ISO 27001): copia duradera aquí de       │  │
+  │  │  │   evidencia Stage 7 + manifiesto + resúmenes Stage 8, antes de vencer el    │  │
+  │  │  │   artifact (90 d); verificar hashes SHA-256 contra el manifiesto            │  │
+  │  │  ├─ (MOVIDO/CONSUMO desde Stage 4/7/8) Audit trail consolidation — evidencia  │  │
+  │  │  │   de Stage 4/7/8 + waiver register + excepciones de separación de funciones;│  │
+  │  │  │   waiver con fecha vencida BLOQUEA                                           │  │
+  │  │  ├─ Change record/ticket linkage (viene del Paso 6; aquí o Stage 10)          │  │
+  │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
+  │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
+  │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
+  │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
+  │  │     schema es backward-compatible; migration-down solo aplica a cambios      │  │
+  │  │     destructivos no-expandibles (ver docs/ci-cd/stage-6-deploy-staging-adjusted.md) │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  SECURITY                                                                      │  │
+  │  │  └─ Penetration Testing approval (scheduled/third-party for critical)          │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │                                                                                      │
+  │  Sequential: testing → performance → security → governance approval chain.          │
  │  Branch Protection (Paso 5 del ciclo) lee todos estos resultados passivamente.       │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -4199,7 +4214,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  TESTING                                                                       │  │
  │  │  ├─ Production Smoke Tests (critical path health checks)                       │  │
- │  │  └─ Synthetic Monitoring activation (Checkly/Datadog)                          │  │
+  │  │  └─ # MOVIDO a Stage 11: Synthetic Monitoring activation (Playwright @smoke, cron 6h, ~600 min/mes; Checkly Hobby no sirve para prod) │  │
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  GOVERNANCE (Paso 7 del ciclo — post-merge)                                    │  │
@@ -4221,44 +4236,65 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  STAGE 11: MONITOR & CLEANUP (observability + limpieza)                              │
  │                                                                                      │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  MONITORING                                                                    │  │
- │  │  ├─ Observability (metrics/logs/traces — OpenTelemetry/Grafana/Prometheus)     │  │
- │  │  ├─ SLO monitoring + error budgets (burn-rate alerts)                          │  │
- │  │  ├─ Business KPI monitoring (conversion, revenue, adoption)                    │  │
- │  │  ├─ Runtime security monitoring (Falco/Sysdig/Amazon GuardDuty)                │  │
- │  │  ├─ Anomaly Detection (ML-driven, Datadog/Dynatrace)                           │  │
- │  │  ├─ Uptime SLA reporting (99.9% target tracking)                               │  │
- │  │  ├─ Time-to-first-feedback (commit → primer test < 5 min) [FB]                 │  │
- │  │  └─ Threat Intelligence Feed Integration (Sigma rules)                         │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  RESPONSE                                                                      │  │
- │  │  ├─ Incident Response automation (PagerDuty/Opsgenie + Slack)                  │  │
- │  │  ├─ Auto-remediation (self-healing, auto-restart, auto-revert)                 │  │
- │  │  ├─ Blameless Postmortems (template + 5-whys + timeline)                       │  │
- │  │  └─ Feature flag kill-switch (LaunchDarkly kill-switch)                        │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
-  │  │  ├─ (NUEVO, desde Stage 5) Re-scan programado de los digests desplegados (Trivy,     │  │
-  │  │  │    cron en pipeline separado) — detecta CVEs publicados DESPUÉS del release            │  │
-  │  │  │    · consume minutos de Actions: una pasada diaria por digest vigente                │  │
-  │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                       │  │
- │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
- │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
- │  │  ├─ Container registry cleanup (old digests, solo NO referenciados)               │  │
-│  │  │    · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
-│  │  │      el bundle de attestation de imagenes conservadas                          │  │
-│  │  │    · Borrar solo digests completos fuera de retencion, junto con su            │  │
-│  │  │      attestation (GitHub sugiere automatizar ese borrado)                       │  │
-│  │  │    # Probar en un paquete de prueba antes de activar                             │  │
- │  │  ├─ Artifact retention policy (rotate/archive/expire)                          │  │
- │  │  ├─ Build artifact purge (old caches, temp files)                              │  │
- │  │  ├─ Vault secrets rotation audit                                               │  │
- │  │  ├─ SBOM/Provenance archival (immutable store)                                 │  │
- │  │  ├─ DORA Metrics export (AI/ML/LLM projects only if applicable)                │  │
- │  │  └─ Audit trail export (immutable, compliance-ready)                           │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  MONITORING                                                                    │  │
+  │  │  ├─ Observability (metrics/logs/traces — OpenTelemetry/Grafana/Prometheus)     │  │
+  │  │  ├─ SLO monitoring + error budgets (burn-rate alerts): umbrales iniciales de  │  │
+  │  │  │   baseline.json de Stage 8                                                 │  │
+  │  │  ├─ Business KPI monitoring (conversion, revenue, adoption)                    │  │
+  │  │  ├─ Runtime security monitoring (Falco ÚNICA opción): kernel ≥5.8, BPF ring   │  │
+  │  │  │   buffer y BTF; capabilities requeridas; driver de kernel no viable en       │  │
+  │  │  │   Fargate; GuardDuty y Sysdig como # de pago; verificar BTF en nodo real    │  │
+  │  │  ├─ Anomaly Detection (ML-driven, Datadog/Dynatrace)                           │  │
+  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
+  │  │  ├─ Uptime SLA reporting (99.9% target tracking)                               │  │
+  │  │  ├─ Time-to-first-feedback (commit → primer test < 5 min) [FB]                 │  │
+  │  │  ├─ Threat Intelligence Feed Integration (Sigma rules)                         │  │
+  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
+  │  │  ├─ Synthetic Monitoring (dueño Stage 11): workflow programado Playwright @smoke │  │
+  │  │  │   cada 6 h (~600 min/mes); Checkly Hobby no sirve para producción            │  │
+  │  │  └─ RUM de Core Web Vitals (viene de Stage 8): herramienta gratuita pendiente │  │
+  │  │      de investigación (zero-budget)                                             │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  RESPONSE                                                                      │  │
+  │  │  ├─ Incident Response automation (PagerDuty/Opsgenie + Slack)                  │  │
+  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
+  │  │  ├─ Auto-remediation (self-healing, auto-restart, auto-revert)                 │  │
+  │  │  ├─ Blameless Postmortems (template + 5-whys + timeline)                       │  │
+  │  │  └─ Feature flag kill-switch (LaunchDarkly kill-switch)                        │  │
+  │  │      # de pago — fuera de alcance (presupuesto cero)                            │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
+  │  │  ├─ (NUEVO, desde Stage 5) Re-scan programado de los digests desplegados (Trivy,│  │
+  │  │  │    cron en pipeline separado) — detecta CVEs publicados DESPUÉS del release  │  │
+  │  │  │    · consume minutos de Actions: una pasada diaria por digest vigente        │  │
+  │  │  │    (~5 min/día ≈ 150 min/mes); contar en presupuesto                        │  │
+  │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                  │  │
+  │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
+  │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
+  │  │  ├─ Container registry cleanup (old digests, solo NO referenciados)             │  │
+  │  │  │    · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
+  │  │  │      el bundle de attestation de imagenes conservadas                          │  │
+  │  │  │    · Borrar solo digests completos fuera de retencion, junto con su            │  │
+  │  │  │      attestation (GitHub sugiere automatizar ese borrado)                       │  │
+  │  │  │    # Probar en un paquete de prueba antes de activar                             │  │
+  │  │  ├─ Artifact retention policy (rotate/archive/expire)                          │  │
+  │  │  │   # PENDIENTE: hueco abierto — no hay almacenamiento inmutable gratuito       │  │
+  │  │  │   verificado; GitHub immutable releases protege tag/assets (Free, GA), pero  │  │
+  │  │  │   WORM para artifacts sigue abierto                                          │  │
+  │  │  ├─ Build artifact purge (old caches, temp files)                              │  │
+  │  │  ├─ Vault secrets rotation audit                                               │  │
+  │  │  ├─ SBOM/Provenance archival (immutable store)                                 │  │
+  │  │  │   # PENDIENTE: mismo hueco que artifact retention                           │  │
+  │  │  ├─ Vigencia de AMI de los nodos: managed node groups → tú despliegas la AMI   │  │
+  │  │  │   parcheada; EKS Auto Mode la reemplaza/parchea en ≤21 días                │  │
+  │  │  ├─ DORA Metrics export: cinco métricas vigentes (change lead time,            │  │
+  │  │  │   deployment frequency, failed deployment recovery time, change fail rate,  │  │
+  │  │  │   deployment rework rate) — quitar nota "AI/ML/LLM only"                   │  │
+  │  │  └─ Audit trail export (immutable, compliance-ready)                           │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        │  ═══════════════════════════════════════════════════════════════════════════════
@@ -12466,6 +12502,8 @@ TESTING
 
 ### 66.2 Regla de ejecución DAST (footer del Stage 7)
 
+> **Orden de ejecución seguro del stage (no todos paralelos): TESTING → DAST activo de SECURITY (comparten staging y datos) → QUALITY (puede ir en paralelo con SECURITY si no comparten datos) → GOVERNANCE al final (agrega resultados de las otras tres).**
+> **DAST activo y la ráfaga de rate-limit solo con confirmación escrita de AWS Support o formulario Simulated Events (≥2 semanas de antelación): EKS NO figura en la lista de servicios permitidos sin aprobación; request flooding de login/API está PROHIBIDO por AWS.**
 > **TESTING primero, DAST activo después, con Network > Rate Limit; si no hay orden posible, tenant de datos separado.**
 
 ### 66.3 Claims verificados (con fuente)
@@ -12565,6 +12603,12 @@ ejecuciones/mes (~$35/mes anual), antes de añadir hosts o APM.
 
 ```
 SECURITY
+├─ Precondición AWS (bloqueante externo): EKS NO figura entre los servicios
+│    permitidos sin aprobación; obtener confirmación escrita de AWS Support o
+│    presentar el formulario Simulated Events con ≥2 semanas de antelación.
+│    Aplica al DAST activo y a la ráfaga. Request flooding de login/API está
+│    PROHIBIDO por AWS. Verificado: aws.amazon.com/security/penetration-testing
+│    y console.aws.amazon.com/support/contacts#/simulated-events.
 ├─ DAST Active Scan auth-aware (OWASP ZAP, Automation Framework) — [GitLab DAST]
 │    · SOLO staging: guard con lista blanca del host objetivo; NUNCA producción
 │      (GitLab: "Do not run DAST scans against a production server")
@@ -12595,6 +12639,8 @@ SECURITY
 │    #   pruebas de autorización entre usuarios
 │    · Rate-limit: prueba de ráfaga propia en endpoints sensibles (login, OTP,
 │      restablecer contraseña) [OWASP API4:2023]
+│      - Forma de la ráfaga (caja): "límite + margen" durante POCOS segundos y
+│        desde una SOLA fuente (una sola IP/cuenta); NO request flooding.
 │      - Precondición: la config de rate-limit de staging debe igualar la de
 │        producción (diff de configuración); si difiere, la prueba FALLA
 │      - Motor: k6 con métrica propia (Counter) que cuenta respuestas 429 y

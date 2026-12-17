@@ -16,12 +16,13 @@
 
 ## 3. Aggregators
 
-- [ ] 3.1 Add quality-visual-regression to stage7-quality-complete aggregator needs (hosted by ci-stage7-a11y-audit)
+- [ ] 3.1 Add quality-visual-regression to stage7-quality-complete aggregator needs (self-addition, hosted by ci-stage7-a11y-audit — same pattern as security: DAST creates, API-sec adds)
 
 ## 4. Documentation
 
 - [ ] 4.1 Document visual regression policy (conditional, advisory, kill-switch) in docs/ci-cd/
 - [ ] 4.2 Create RTM in docs/traceability/ci-stage7-visual-regression.md
+- [ ] 4.3 Define advisory→blocking promotion: owner (frontend lead) + deadline (2027-01-15); promote after maxDiffPixels calibrated, or remove from Stage 7 (keep Stage 4 only)
 
 ## 5. Verification
 

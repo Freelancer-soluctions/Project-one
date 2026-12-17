@@ -43,6 +43,7 @@ estructurado con secciones por categoría y enlaces a los runs/artifacts que lo 
 - No implementa change record/ticket linkage (Stage 9/10).
 - No implementa immutable releases (Stage 10).
 - No crea un dashboard/panel aparte (reemplazado por el reporte generado).
+- Stage 9 security gate consumption: si ningún change de Stage 9 es dueño del security gate, registrar como Non-goal (eliminar el claim "Stage 9 consumes" de las propuestas de DAST y API-sec).
 
 ## Riesgos
 

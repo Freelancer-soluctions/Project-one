@@ -17,9 +17,10 @@
 
 ## 3. Aggregators
 
-- [ ] 3.1 Create stage7-quality-complete aggregator (strict, no skips) with needs: quality-a11y-audit, quality-visual-regression
+- [ ] 3.1 Create stage7-quality-complete aggregator (strict, no skips) with needs: quality-a11y-audit
 - [ ] 3.2 Register mode stage7-quality in stage-aggregator-verdict.mjs with tests
 - [ ] 3.3 Add stage7-quality-complete to stage7-complete needs (cross-change coordination with ci-stage7-e2e-regression)
+- [ ] 3.4 Coordinate with ci-stage7-visual-regression: visual change adds itself to this aggregator (host pattern, like security)
 
 ## 4. Documentation
 
@@ -28,7 +29,7 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Run openspec validate ci-stage7-a11y-audit
+- [x] 5.1 Run openspec validate ci-stage7-a11y-audit
 - [ ] 5.2 Verify no exclude() or disableRules() in audit scripts
 - [ ] 5.3 Verify wcag22aa is advisory (not blocking)
 - [ ] 5.4 Verify evidence is attached for Acceptance record

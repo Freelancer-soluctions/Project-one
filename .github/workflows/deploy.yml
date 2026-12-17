@@ -1095,7 +1095,7 @@ jobs:
       contents: write
       # Descarga del artifact `acceptance-record-<run_id>` (Stage 7 → Stage 9).
       actions: read
-    environment: production
+     # environment: production  # NO-OP en repo privado+Free (required reviewers no exigibles); gate humano via workflow_dispatch: .github/workflows/stage9-approval-gate.yml
     env:
       SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
     if: ${{ vars.AWS_ROLE_ARN != '' }}

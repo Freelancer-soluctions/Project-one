@@ -1,14 +1,17 @@
 // ============================================================================
 // rate-limit-burst.js — k6 burst test on sensitive auth endpoints (Stage 7).
-// Change `ci-stage7-api-security-testing`.
+// Change `ci-stage7-api-security-testing` + `ci-stage7-rate-limit-burst-shape`.
 // ============================================================================
+// Forma de la ráfaga (caja): "límite + margen" durante POCOS segundos y desde
+// una SOLA fuente (una sola IP/cuenta). NO request flooding (AWS lo prohíbe).
+// El límite se toma de UNA fuente: env var RATE_LIMIT (config del servidor,
+// misma que adjust-global-rate-limit). Margen por RATE_LIMIT_MARGIN.
 // Motor: k6 con métrica propia Counter (`rate_limit_429`) y Threshold
 // `count>=1`. NO usa la métrica estándar de fallo HTTP (k6 no garantiza que
 // 429 cuente como fallo). Cuenta/IP aislada: cuenta dedicada vía
 // `RATE_LIMIT_TEST_EMAIL` y runner efímero (el job corre al final del stage,
 // tras authz).
 // ============================================================================
-
 /* global __ENV */
 import http from 'k6/http';
 import { Counter } from 'k6/metrics';
@@ -19,15 +22,20 @@ const BASE_URL = (__ENV.BASE_URL || __ENV.STAGING_URL || '').replace(
   ''
 );
 const EMAIL = __ENV.RATE_LIMIT_TEST_EMAIL || '';
-const BURST = Number(__ENV.BURST_REQUESTS || '10');
+const RATE_LIMIT = Number(__ENV.RATE_LIMIT || '10');
+const MARGIN = Number(__ENV.RATE_LIMIT_MARGIN || '2');
+const BURST_RATE = RATE_LIMIT + MARGIN;
+const DURATION = __ENV.BURST_DURATION || '5s';
 
 export const options = {
   scenarios: {
     burst: {
-      executor: 'shared-iterations',
-      vus: 1,
-      iterations: BURST,
-      maxDuration: '30s',
+      executor: 'constant-arrival-rate',
+      rate: BURST_RATE,
+      timeUnit: '1s',
+      duration: DURATION,
+      preAllocatedVUs: Math.max(1, Math.ceil(BURST_RATE / 2)),
+      maxVUs: Math.max(2, BURST_RATE),
     },
   },
   thresholds: {

@@ -43,3 +43,9 @@
 - [ ] 5.6 Verify links to runs/artifacts in job summary
 - [ ] 5.7 Verify waiver register includes owner + deadline + reason
 - [ ] 5.8 Verify SoD exception is consumed (not duplicated) from acceptance-record
+
+## 6. Stage 9 security gate consumption (CRITICAL 3 resolution)
+
+- [ ] 6.1 Document security gate consumption: deploy-production SHALL consume stage7-security-complete (or readiness report) before promoting to production
+- [ ] 6.2 If no change in Stage 9 owns this: register as Non-goal in DAST and API-sec proposals (remove "Stage 9 consumes" claim)
+- [ ] 6.3 Verify that a DAST/BOLA failure in Stage 7 prevents production deploy
