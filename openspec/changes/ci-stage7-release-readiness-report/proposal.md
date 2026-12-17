@@ -62,3 +62,9 @@ estructurado con secciones por categoría y enlaces a los runs/artifacts que lo 
 Los items `ci-stage7-testing-complete`, `ci-stage7-security-complete` y `ci-stage7-quality-complete` son **jobs** en
 deploy.yml, no OpenSpec changes. Los cambios reales son ci-stage7-e2e-regression (host de testing+acceptance),
 ci-stage7-dast-active-scan (host de security), y ci-stage7-a11y-audit (host de quality).
+
+## Deltas consolidados (caja)
+
+- Waiver vencido bloquea (regla de diseño propia) — ver change cd-stage9-waiver-expiry.
+- Evidence manifest consumido por Stage 9 (compliance archive + security gate).
+- Change record/ticket linkage movido a Stage 9/10 (Paso 6).
