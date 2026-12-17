@@ -71,6 +71,45 @@ implementar el consumidor:
 - **Integridad**: `upload-artifact@v4+` es inmutable por nombre y run, así que el Stage 9 puede tratar el artifact como
   evidencia no modificable una vez subido.
 
+### 5.1 Acceptance record de Stage 7 (consumo por Stage 9)
+
+Change `ci-stage7-acceptance-record`: Stage 9 consume el Acceptance record de Stage 7 sin repetir UAT.
+
+- **Naming**: `acceptance-record-<run_id>` (producido por `governance-acceptance-record`), retención **90 días**.
+- **Contenido**: `acceptance-record.json` (formato `kind: "stage7-acceptance-record"`, `version: 1`, `complete`,
+  `automated.requirements[]` con `{id, description, covered, passed, tests}`, `manual` con
+  `{approvedBy, approvedAt, checklist[]}`, `missing[]`, `generatedAt`), más el checklist firmado
+  `docs/quality/uat-signoff.json` y el manifiesto `e2e/uat/uat-requirements.json`.
+- **Generación fail-closed**: `scripts/ci/acceptance-record.mjs` exige que cada requisito del manifiesto tenga al
+  menos un test Playwright etiquetado `@RN-xxx` pasado en `evidence-e2e-regression-<run_id>` (sin fallos/skips) y que
+  el checklist manual esté firmado (`approvedBy`, `approvedAt` ISO y todos los ítems `checked=true`). El job usa el
+  Environment `staging-acceptance` (required reviewers) como aprobación manual con trazabilidad.
+- **Consumo Stage 9**: `deploy-production` descarga `acceptance-record-<run_id>` y ejecuta
+  `node scripts/ci/acceptance-record.mjs --verify acceptance-input/.../acceptance-record.json`; si el artifact falta
+  o el record no es completo, falla antes de desplegar (fail-closed). No re-ejecuta UAT.
+- **Descubrimiento/descarga**: `gh run download <run_id> -n acceptance-record-<run_id>` (o API `actions/artifacts`).
+  El artifact es inmutable por nombre/run; su export a almacén de 7 años sigue el mismo criterio que §5.
+
+### 5.2 Artefactos de seguridad de Stage 7 (consumo por Stage 9)
+
+Changes `ci-stage7-dast-active-scan`, `ci-stage7-api-security-testing` y
+`ci-stage7-cloud-posture-prowler`:
+
+- `evidence-security-dast-active-scan-<run_id>`: `reports/dast/` con HTML, JSON y
+  SARIF de ZAP AF (retención 30 días). Un hallazgo critical/high hace fallar el job.
+- `evidence-security-api-authz-ab-<run_id>`: JUnit
+  `junit-security-api-authz-ab.xml` + JSON `security-api-authz-ab.json` de la
+  matriz A/B BOLA/BFLA (retención 30 días).
+- `evidence-security-api-rate-limit-burst-<run_id>`: `k6-summary.json` +
+  `k6-output.log` del burst de rate-limit (retención 30 días).
+- `evidence-security-cloud-posture-prowler-<run_id>`: reporte CSV + HTML de
+  Prowler sobre la cuenta AWS, en workflow separado `scheduled-security.yml`
+  (retención 90 días, advisory).
+- **Consumo**: `gh run download <run_id> -n <artifact>` (o API `actions/artifacts`).
+  Stage 9 lee estos artifacts directamente; Prowler corresponde al último run
+  programado de `scheduled-security.yml`. No sustituyen al `acceptance-record-<run_id>`
+  (§5.1), que es el gate de aprobación de UAT.
+
 ## 6. Alineación
 
 - Misma convención que `ci-build-scan-evidence` en principios (fail-closed, contenido mínimo, insumo de Stage 9).

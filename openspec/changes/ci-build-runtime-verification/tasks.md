@@ -29,7 +29,7 @@
 - [ ] 3.2 Verificar en PR activa (#231) que el attest job se salta (`if: github.event_name == 'push'`) y los permisos del build job muestran solo `contents: read` + `packages: write`
   - **Origen**: `ci-build-runner-hardening` task 4.2
   - **TBD**: se verifica en la PR activa; el attest job tiene `if: push || schedule`
-- [ ] 3.3 Verificar post-merge que el attest job corre después del image push y `gh attestation verify <digest> --owner <owner>` tiene éxito
+- [x] 3.3 Verificar post-merge (verificado en run 49721483971: job "Build: Attest Provenance" pass) que el attest job corre después del image push y `gh attestation verify <digest> --owner <owner>` tiene éxito
   - **Origen**: `ci-build-runner-hardening` task 4.3
   - **TBD**: el attest job tiene `if: push || schedule`; se ejecuta al mergear la PR a main
 - [ ] 3.4 Confirmar que los permisos del build job muestran solo `contents: read` + `packages: write` en la GitHub Actions UI

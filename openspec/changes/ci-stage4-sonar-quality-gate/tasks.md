@@ -34,7 +34,7 @@
 
 - [x] 5.1 `openspec validate ci-stage4-sonar-quality-gate --strict`.
 - [x] 5.2 Actionlint + `npm run test:scripts`.
-- [ ] 5.3 PR de prueba con token antes del flip a bloqueante.
+- [ ] 5.3 PR activa con token antes del flip a bloqueante.
 - [ ] 5.4 Verificar combinación de lcov (unit + integration) con c8 en una muestra antes de confiar en el merge (asertar presencia de lcov.info/coverage-summary.json en AMBOS coverage-merged-\*).
 - [ ] 5.5 Provisionar `SONAR_TOKEN`/`SONAR_HOST_URL` como prerrequisito de activación.
 - [ ] 5.6 Criterio de graduación del ciclo informativo (≥1 ciclo completo en verde/amber, sin COE) antes de poner `SONAR_QUALITY_GATE_WAIT=true`.

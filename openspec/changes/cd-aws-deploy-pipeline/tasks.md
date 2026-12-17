@@ -19,7 +19,7 @@
 - [x] 1.3 Service containers del job: `floci` (`floci/floci:1.5.31` pinneado, healthcheck `["CMD-SHELL", "curl -f http://localhost:4566/_floci/health"]`, puerto 4566, `FLOCI_HOSTNAME=floci`) + `db` (postgres:16-alpine, healthcheck `pg_isready`, credenciales `test`/`test`/`project_one_cd`) — patrón del workflow preview del sibling
 - [x] 1.4 Boot de la imagen contra el stack emulado: `prisma migrate deploy` (`DATABASE_URL=postgresql://test:test@localhost:5432/project_one_cd`), arrancar el contenedor con `AWS_ENDPOINT_URL=http://localhost:4566` + credenciales dummy + `AWS_REGION=us-east-1` + **`AES_GCM_KEY` (dummy base64 de 32 bytes cero, `AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`) + `ALGORITHM=aes-256-gcm` inline** (task 0.5 — sin estas env vars el middleware de encripción aborta el proceso Node en el bootstrap del módulo, antes de `httpServer.listen(3000)` → curl devuelve exit code 7), health check `/health` aceptando 200 (ok) o 503 (degraded DB) con retries (paridad con `preview.yml`)
 - [x] 1.5 Correr `npm run test:smoke` (working-directory: apps/server) contra el stack emulado; confirmar que ningún request sale a AWS real (todo vía `AWS_ENDPOINT_URL` — requisito de validación sin cuenta AWS)
-- [~] 1.6 Verificar que el job corre verde en un push a main de prueba sin credenciales AWS configuradas
+- [~] 1.6 Verificar en PR activa que el job corre verde sin credenciales AWS configuradas
 
 ## 2. Fase 1 — deploy.yml scaffold: jobs cloud gated (ECR + staging + producción)
 
@@ -40,7 +40,7 @@
 ## 4. Fase 1 — Validación
 
 - [x] 4.1 Validar el YAML con actionlint (o `npx actionlint`) en `.github/workflows/deploy.yml`
-- [~] 4.2 Verificar el flujo fase 1 (workflow*dispatch o push de prueba a main): `docker-build` verde y jobs cloud \_skipped* con razón visible
+- [~] 4.2 Verificar el flujo fase 1 (workflow dispatch o PR activa): `docker-build` verde y jobs cloud \_skipped\* con razón visible
 - [x] 4.3 Revisión de seguridad: ningún access key de larga vida en secrets; `AWS_ROLE_ARN` se guarda como **repository variable** (no secret — D6); `GITHUB_TOKEN` con permisos mínimos en los jobs
 - [ ] 4.4 Run `openspec validate "cd-aws-deploy-pipeline"` — todos los artifacts pasan
 
@@ -50,7 +50,7 @@
 - [ ] 5.2 Crear el repo ECR `project-one-server` (bootstrap con `ecr:CreateRepository` o consola guiada) + **ECR lifecycle policy** (keep last N tags / 30 días) — el rollback requiere tags previos disponibles y el repo no puede crecer sin límite
 - [ ] 5.3 Configurar OIDC GitHub→AWS: IAM Identity Provider (`token.actions.githubusercontent.com`, audience `sts.amazonaws.com`) + IAM role con política de mínimo privilegio (D4: ECR push al repo del proyecto + `ecs:UpdateService/DescribeServices` sobre los clústeres) + **restricción del subject claim del trust policy a `repo:<owner>/<repo>` (+ environment filter)** — evita que otros repos/workflows asuman el role
 - [ ] 5.4 Añadir la variable `AWS_ROLE_ARN` al repositorio (repository **variable**, no secret — D6: secrets no funcionan en `if` de job; el ARN no es confidencial) — el job `ecr-push` se activa solo sin tocar YAML
-- [ ] 5.5 Verificar push real: merge a main → `docker-build` verde + `ecr-push` sube el tag SHA a ECR
+- [ ] 5.5 Verificar post-merge (merge de PR a main): `docker-build` verde + `ecr-push` sube el tag SHA a ECR
 
 ## 6. Fase 2 — Hito ECS (staging)
 

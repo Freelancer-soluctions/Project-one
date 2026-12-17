@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage } from './page-objects/LoginPage';
+import { adminCredentials } from '../fixtures/test-data.js';
+
+const ADMIN = adminCredentials();
 
 const EMPLOYEE_FORM_ERRORS = {
   es: {
@@ -59,7 +62,7 @@ test.describe('Employee form validation', () => {
   test.beforeEach(async ({ page }) => {
     loginPage = new LoginPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 

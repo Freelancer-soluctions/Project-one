@@ -1137,6 +1137,10 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
     ['stage6-testing', 'STAGE 6 TESTING'],
     ['stage6-security', 'STAGE 6 SECURITY'],
     ['stage6-governance', 'STAGE 6 GOVERNANCE'],
+    ['stage7-testing', 'STAGE 7 TESTING'],
+    ['stage7-acceptance', 'STAGE 7 ACCEPTANCE'],
+    ['stage7-security', 'STAGE 7 SECURITY'],
+    ['stage7-complete', 'STAGE 7 COMPLETE'],
   ])('CLI: %s exits 0 with a green needs', (mode, label) => {
     const { status, stdout } = runCliResult({
       mode,
@@ -1146,5 +1150,178 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
 
     expect(status).toBe(0);
     expect(stdout).toContain(`${label} succeeded`);
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 7)', () => {
+  it('stage7-testing: passes only when every testing job succeeds', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-testing',
+        needs: {
+          'governance-ci-budget-check': success,
+          'monitoring-synthetic-probe': success,
+          'testing-test-data-fixture': success,
+          'testing-smoke-journeys': success,
+          'testing-e2e-regression': success,
+        },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-testing',
+        needs: {
+          'testing-test-data-fixture': success,
+          'testing-smoke-journeys': success,
+          'testing-e2e-regression': skipped,
+        },
+        event: 'push',
+      })
+    ).toEqual(['testing-e2e-regression: skipped']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-testing',
+        needs: {
+          'testing-test-data-fixture': success,
+          'testing-smoke-journeys': { result: 'failure' },
+          'testing-e2e-regression': skipped,
+        },
+        event: 'push',
+      })
+    ).toEqual([
+      'testing-smoke-journeys: failure',
+      'testing-e2e-regression: skipped',
+    ]);
+  });
+
+  it('stage7-testing: does not inherit Stage 6 skip authorizations', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-testing',
+        needs: { 'deploy-staging': skipped },
+        event: 'pull_request',
+      })
+    ).toEqual(['deploy-staging: skipped']);
+  });
+
+  it('stage7-acceptance: rejects any skip or failure', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-acceptance',
+        needs: {
+          'stage7-testing-complete': success,
+          'governance-acceptance-record': success,
+        },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-acceptance',
+        needs: {
+          'stage7-testing-complete': success,
+          'governance-acceptance-record': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['governance-acceptance-record: failure']);
+  });
+
+  it('stage7-security: passes only when all security jobs succeed', () => {
+    const green = {
+      'security-dast-active-scan': success,
+      'security-api-authz-ab': success,
+      'security-api-rate-limit-burst': success,
+    };
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-security',
+        needs: green,
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-security',
+        needs: {
+          ...green,
+          'security-dast-active-scan': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['security-dast-active-scan: failure']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-security',
+        needs: {
+          ...green,
+          'security-api-authz-ab': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['security-api-authz-ab: failure']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-security',
+        needs: {
+          ...green,
+          'security-api-rate-limit-burst': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['security-api-rate-limit-burst: failure']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-security',
+        needs: { ...green, 'security-api-authz-ab': skipped },
+        event: 'pull_request',
+      })
+    ).toEqual(['security-api-authz-ab: skipped']);
+  });
+
+  it('stage7-complete: fails closed if any stage 7 aggregator fails', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-complete',
+        needs: {
+          'stage7-testing-complete': success,
+          'stage7-acceptance-complete': success,
+          'stage7-security-complete': success,
+        },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-complete',
+        needs: {
+          'stage7-testing-complete': skipped,
+          'stage7-acceptance-complete': success,
+          'stage7-security-complete': success,
+        },
+        event: 'push',
+      })
+    ).toEqual(['stage7-testing-complete: skipped']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-complete',
+        needs: {
+          'stage7-testing-complete': success,
+          'stage7-acceptance-complete': success,
+          'stage7-security-complete': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['stage7-security-complete: failure']);
   });
 });

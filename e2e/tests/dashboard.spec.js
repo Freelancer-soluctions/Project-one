@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage, DashboardPage } from './page-objects/LoginPage';
+import { adminCredentials } from '../fixtures/test-data.js';
+
+const ADMIN = adminCredentials();
 
 test.describe('Dashboard Access', () => {
   let loginPage;
@@ -9,11 +12,11 @@ test.describe('Dashboard Access', () => {
     loginPage = new LoginPage(page);
     dashboardPage = new DashboardPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
-  test('WHEN authenticated user accesses dashboard URL THEN dashboard renders with user info', async ({
+  test('WHEN authenticated user accesses dashboard URL THEN dashboard renders with user info @smoke @RN-DASH-001', async ({
     page,
   }) => {
     await expect(page).toHaveURL(/.*home/);
@@ -106,7 +109,7 @@ test.describe('Dashboard Responsive', () => {
     loginPage = new LoginPage(page);
     dashboardPage = new DashboardPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 

@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage } from './page-objects/LoginPage';
+import { adminCredentials } from '../fixtures/test-data.js';
+
+const ADMIN = adminCredentials();
 
 /**
  * E2E smoke for the revived client/provider order modules: the pages load,
@@ -16,11 +19,11 @@ test.describe('Orders View', () => {
   test.beforeEach(async ({ page }) => {
     loginPage = new LoginPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
-  test('client order page lists orders and opens the details editor @critical', async ({
+  test('client order page lists orders and opens the details editor @critical @smoke @RN-ORD-001 @RN-ORD-004', async ({
     page,
   }) => {
     await page.goto('/home/clientOrder');
@@ -86,7 +89,9 @@ test.describe('Orders View', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('unauthenticated user is redirected to sign in', async ({ browser }) => {
+  test('unauthenticated user is redirected to sign in @RN-ORD-009', async ({
+    browser,
+  }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
 

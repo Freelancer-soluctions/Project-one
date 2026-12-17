@@ -1,0 +1,118 @@
+# ZAP Automation Framework — Stage 7 DAST active scan (change `ci-stage7-dast-active-scan`)
+# SOLO staging. El job `security-dast-active-scan` valida el host objetivo con
+# `scripts/ci/security-dast.mjs guard-target` antes de renderizar y ejecutar.
+# Las variables `${STAGING_URL}`, `${ZAP_USERNAME}` y `${ZAP_PASSWORD}` se
+# sustituyen en runtime en `.zap-runtime/zap-af.yaml` (no versionar secretos).
+env:
+  vars:
+    targetUrl: '${STAGING_URL}'
+    loginUser: '${ZAP_USERNAME}'
+    loginPass: '${ZAP_PASSWORD}'
+  contexts:
+    - name: staging
+      urls:
+        - '${targetUrl}'
+      includePaths:
+        - '${targetUrl}/.*'
+      # Endpoints destructivos y de ciclo de sesión/registro fuera de alcance.
+      excludePaths:
+        - '${targetUrl}/api/v1/.*/(delete|remove|logout).*'
+        - '${targetUrl}/api/v1/.*/delete/.*'
+        - '${targetUrl}/api/v1/auth/(signup|refresh-token).*'
+        - '${targetUrl}/api/v1/auth/change-password'
+        - '${targetUrl}/api/v1/auth/forgot-password'
+        - '${targetUrl}/api/v1/.*/export/.*'
+      authentication:
+        method: json
+        parameters:
+          loginPageUrl: '${targetUrl}/signIn'
+          loginRequestUrl: '${targetUrl}/api/v1/auth/signin'
+          loginRequestBody: '{"email":"{%username%}","password":"{%password%}"}' # gitleaks:allow
+      sessionManagement:
+        method: cookie
+      users:
+        - name: staging-dast-user
+          credentials:
+            username: '${loginUser}'
+            password: '${loginPass}'
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: spider
+    parameters:
+      context: staging
+      user: staging-dast-user
+      maxDuration: 2
+      maxDepth: 5
+      numberOfThreads: 2
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: activeScan
+    parameters:
+      context: staging
+      user: staging-dast-user
+      # Límites OBLIGATORIOS (no dejar en 0/unlimited). El guard falla si faltan.
+      maxScanDurationInMins: 8
+      maxRuleDurationInMins: 2
+      threadPerHost: 2
+      delayInMs: 250
+      # Reducir duración/intensidad: fuerza baja y umbral medio.
+      policyDefinition:
+        defaultStrength: 'Low'
+        defaultThreshold: 'Medium'
+    # Corte de emergencia: si staging se degrada, el monitor test falla y ZAP
+    # termina el job. Requiere `-config stats.inMemory.enabled=true` (workflow).
+    tests:
+      - name: 'emergency cutoff response time slice 4s'
+        type: monitor
+        statistic: 'stats.responseTime.4096'
+        threshold: 5
+        onFail: 'error'
+      - name: 'emergency cutoff response time slice 8s'
+        type: monitor
+        statistic: 'stats.responseTime.8192'
+        threshold: 2
+        onFail: 'error'
+      - name: 'emergency cutoff 5xx 500'
+        type: monitor
+        statistic: 'stats.code.500'
+        threshold: 5
+        onFail: 'error'
+      - name: 'emergency cutoff 5xx 501'
+        type: monitor
+        statistic: 'stats.code.501'
+        threshold: 2
+        onFail: 'error'
+      - name: 'emergency cutoff 5xx 502'
+        type: monitor
+        statistic: 'stats.code.502'
+        threshold: 2
+        onFail: 'error'
+      - name: 'emergency cutoff 5xx 503'
+        type: monitor
+        statistic: 'stats.code.503'
+        threshold: 2
+        onFail: 'error'
+      - name: 'emergency cutoff 5xx 504'
+        type: monitor
+        statistic: 'stats.code.504'
+        threshold: 2
+        onFail: 'error'
+  - type: report
+    parameters:
+      template: 'traditional-html'
+      reportDir: '/zap/wrk/reports/dast'
+      reportFile: 'zap-af-report.html'
+  - type: report
+    parameters:
+      template: 'traditional-json'
+      reportDir: '/zap/wrk/reports/dast'
+      reportFile: 'zap-af-report.json'
+  - type: report
+    parameters:
+      template: 'sarif-json'
+      reportDir: '/zap/wrk/reports/dast'
+      reportFile: 'zap-af.sarif'
