@@ -89,7 +89,9 @@
 65. [Multi-cloud / Hybrid CI/CD](#65-multi-cloud--hybrid-cicd)
 66. [Stage 7 — Post-Deploy Acceptance (Caja verificada)](#66-stage-7--post-deploy-acceptance-caja-verificada)
 67. [Stage 7 — Security (Caja verificada)](#67-stage-7--security-caja-verificada)
-68. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
+68. [Stage 7 — Quality (Caja verificada)](#68-stage-7--quality-caja-verificada)
+69. [Stage 7 — Governance (Caja verificada)](#69-stage-7--governance-caja-verificada)
+70. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
 
 ---
 
@@ -4019,19 +4021,108 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  QUALITY (app desplegada)                                                      │  │
-│  │  ├─ Lighthouse CI (Performance ≥ 90, LCP < 2.5s, CLS < 0.1)                    │  │
-│  │  ├─ Visual Regression full (Chromatic/Percy/Playwright) — post-deploy, distinto│  │
-│  │  │   del snapshot Playwright de Stage 4 (PR-level)                             │  │
-│  │  ├─ Accessibility Audit axe-core + manual (WCAG 2.1 AA)                        │  │
-│  │  └─ Content/brand review gate (manual)                                         │  │
-│  └────────────────────────────────────────────────────────────────────────────────┘  │
-│  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  GOVERNANCE (Paso 6 del ciclo — post-deploy)                                   │  │
-│  │  ├─ Release readiness dashboard + sign-off evidence                            │  │
-│  │  └─ Acceptance record (who approved what, evidence archive)                    │  │
-│  └────────────────────────────────────────────────────────────────────────────────┘  │
+│  │  QUALITY (app desplegada) — (ver §68 para detalles completos y fuentes)       │  │
+│  │  ┌────────────────────────────────────────────────────────────────────────────┐  │
+│  │  │  (Caja final verificada — ver §68)                                         │  │
+│  │  │                                                                            │  │
+│  │  │  Accessibility Audit — ÚNICO dueño (movida desde TESTING)                  │  │
+│  │  │    · Automatizado: axe-core (@axe-core/playwright) en todos los roles y   │  │
+│  │  │      páginas clave con datos reales, en UN solo job (no matriz)            │  │
+│  │  │    · Bloqueante (piso): tags wcag2a/aa, wcag21a/aa. NUEVA violación falla  │  │
+│  │  │    · Informe (hasta que cliente/norma lo exija): wcag22aa (target-size,   │  │
+│  │  │      desactivada por defecto) + checklist manual 2.2 AA                    │  │
+│  │  │    · Política de bloqueo: snapshot de huellas (violationFingerprints) con  │  │
+│  │  │      violaciones existentes; una NUEVA falla. NO usar exclude()/           │  │
+│  │  │      disableRules() (ocultan también las nuevas)                          │  │
+│  │  │    · Cada violación tolerada: responsable + fecha límite (diseño propio)   │  │
+│  │  │    · Marco: EN 301 549 V3.2.1 (WCAG 2.1) hoy. V4.1.1 (WCAG 2.2) publicada│  │
+│  │  │      2-sep-2026, NO citada; objetivo citación 22-ene-2027. Colombia:      │  │
+│  │  │      Res. MinTIC 1519/2020 (WCAG 2.1, entidades públicas/sujetos obligados)│  │
+│  │  │    · Si cliente es ente público o está en la UE → endurecer                │  │
+│  │  │    · Distinto de Stage 4 (axe por PR, datos de prueba)                    │  │
+│  │  │    · Evidencia: testInfo.attach → Acceptance record                        │  │
+│  │  │    # Playwright: lo automático no detecta todas las violaciones; lo manual │  │
+│  │  │    #   no es opcional. axe cubre ~57% de violaciones (Deque)               │  │
+│  │  │                                                                            │  │
+│  │  │  Visual Regression post-deploy — CONDICIONAL (solo frontend)               │  │
+│  │  │    · Solo páginas clave, baseline propia de staging (separada de Stage 4)  │  │
+│  │  │    · Playwright toHaveScreenshot, sin subir capturas a terceros            │  │
+│  │  │    · Precondición: siembra (prisma db seed, upsert) + reloj fijo          │  │
+│  │  │      (page.clock.setFixedTime antes de goto) + regiones dinámicas con mask │  │
+│  │  │    · Animations desactivadas por defecto; threshold 0,2 + maxDiffPixels   │  │
+│  │  │      a definir tras calibrar                                               │  │
+│  │  │    · Baselines en el MISMO entorno (Playwright docs)                       │  │
+│  │  │    · Si staging no puede tener datos deterministas, o no se justifica una  │  │
+│  │  │      segunda baseline: se elimina y queda Stage 4                          │  │
+│  │  │    # Chromatic/Percy: free 5.000 snapshots/mes; suben capturas a tercero.  │  │
+│  │  │    #   Chromatic: AES-256 en reposo, SOC 2 Type 2, Chrome por defecto     │  │
+│  │  │    #   (Safari/Edge requieren Standard o Pro), ToS silencioso sobre repos  │  │
+│  │  │    #   privados, retención no publicada. Percy: región solo controlable en │  │
+│  │  │    #   plan empresarial (EE. UU.), retención no publicada                  │  │
+│  │  │                                                                            │  │
+│  │  │  # MOVIDO a Stage 8: Lighthouse CI (Performance ≥ 90, LCP < 2.5s, CLS)    │  │
+│  │  │  #   Motivo: duplica "Performance Budget Enforcement" de Stage 8. Notas:   │  │
+│  │  │  #   ≥ 90 = banda "Good" de Lighthouse (puntaje compuesto); TBT proxy de   │  │
+│  │  │  #   INP; mediana de 3-5 runs; upload a filesystem (NO temporary-public-  │  │
+│  │  │  #   storage: es público); puppeteerScript para login; categoría a11y     │  │
+│  │  │  #   apagada (usa axe). Runner = VM nueva por job (2 CPU/8 GB privado;    │  │
+│  │  │  #   4 CPU/16 GB público): evitar ubuntu-slim (contenedor en VM compartida)│  │
+│  │  │  #   Estabilidad: medir con 3 ejecuciones repetidas del mismo build; warn  │  │
+│  │  │  #   hasta tener la dispersión                                            │  │
+│  │  │                                                                            │  │
+│  │  │  # QUITADO como gate propio: Content/brand review gate (manual)            │  │
+│  │  │  #   Motivo: tercera firma manual. Pasa a ser ítem del checklist de UAT   │  │
+│  │  └────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                      │
+│  QUALITY / SECURITY / GOVERNANCE: regla DAST en §66.2; claims verificados en §67/§68 │
+│                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+│  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+│  │  GOVERNANCE (Paso 6 del ciclo — post-deploy) — (ver §69 para detalles)       │  │
+│  │  ┌────────────────────────────────────────────────────────────────────────────┐  │
+│  │  │  (Caja final verificada — ver §69)                                         │  │
+│  │  │                                                                            │  │
+│  │  │  Release readiness report (veredicto calculado)                            │  │
+│  │  │    · Job agregador (needs: TESTING, SECURITY, QUALITY de Stage 7): PASS   │  │
+│  │  │      solo si todos pasan                                                  │  │
+│  │  │    · Salida: job summary (markdown, ≤1 MiB/paso, ≤20 summaries/job) +     │  │
+│  │  │      readiness.json en el artefacto de evidencia                           │  │
+│  │  │    · Secciones: funcional (E2E/smoke), seguridad (DAST, cloud posture),   │  │
+│  │  │      calidad (a11y, visual)                                                │  │
+│  │  │    · Cada resultado enlaza al run/artefacto que lo respalda                │  │
+│  │  │    # "Release readiness dashboard": QUITADO como panel aparte (sin         │  │
+│  │  │    #   consumidores ni presupuesto; se reemplaza por el reporte generado)  │  │
+│  │  │                                                                            │  │
+│  │  │  Evidence manifest (vínculo a la versión exacta)                          │  │
+│  │  │    · commit SHA, digest de imagen, deployment/run ID, entorno, fecha       │  │
+│  │  │    · SHA-256 propio de cada archivo (no depender del digest de GitHub)     │  │
+│  │  │    · Sin firma en este stage (Rekor es público; ver comentario)            │  │
+│  │  │    · Subido como artefacto con retention-days explícito; la copia duradera │  │
+│  │  │      la hace Stage 9                                                      │  │
+│  │  │    # "evidence archive" QUITADO: archivo y retención largos son de        │  │
+│  │  │    #   Stage 9 (archive) y Stage 11 (retención/export inmutable)           │  │
+│  │  │                                                                            │  │
+│  │  │  Waiver / known-issues register                                           │  │
+│  │  │    · Cada excepción aceptada (a11y fingerprints, findings DAST, tests en  │  │
+│  │  │      quarantine): dueño + fecha de vencimiento + motivo                    │  │
+│  │  │                                                                            │  │
+│  │  │  Acceptance record (quién aprobó qué)                                     │  │
+│  │  │    · Consume el checklist UAT firmado de TESTING; no lo reejecuta          │  │
+│  │  │    · Aprobador nombrado + actor registrado por el run                      │  │
+│  │  │    · Si aprobador = autor del cambio: registrar como excepción de SoD      │  │
+│  │  │      (regla propia; obligatoria solo si un cliente/auditor exige AC-5 o    │  │
+│  │  │      equivalente)                                                          │  │
+│  │  │    · Entrega el record + manifiesto a Stage 9 (consume: UAT gate,          │  │
+│  │  │      Compliance evidence archive, Audit trail consolidation)               │  │
+│  │  │                                                                            │  │
+│  │  │  # NO AQUÍ: firma del manifiesto (cosign keyless → Rekor público;         │  │
+│  │  │  #   atestaciones en repo privado requieren Enterprise Cloud) → Stage 5/10 │  │
+│  │  │  # NO AQUÍ: Change record/ticket linkage → Stage 9/10                      │  │
+│  │  │  # NO AQUÍ: immutable releases → Stage 10 (release en deploy a prod)      │  │
+│  │  └────────────────────────────────────────────────────────────────────────────┘  │
+│                                                                                      │
+│  QUALITY / SECURITY / GOVERNANCE: regla DAST en §66.2; claims verificados en §67/§68 │
+│                                                                                      ││                                                                                      │
 │  Todos PARALELOS (todos requieren la app corriendo).                                 │
 │                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
@@ -12609,6 +12700,270 @@ SECURITY
 14. [Redress Compliance — Prisma Cloud](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)
 
 ---
+
+---
+
+## 68. Stage 7 — Quality (Caja verificada)
+
+> **Origen:** diseño operativo del pipeline para project-one, verificado contra fuentes oficiales el 2026-12-16
+> (ver @researcher verification report). Los claims factuales se citan con URL; los items marcados como
+> **Decisión de diseño** son criterio propio del equipo, no fuente citable.
+
+### 68.1 Caja final — QUALITY (Stage 7: POST-DEPLOY ACCEPT, app desplegada corriendo)
+
+```
+QUALITY (app desplegada)
+├─ Accessibility Audit — ÚNICO dueño de accesibilidad (movida desde TESTING)
+│    · Automatizado: axe-core (@axe-core/playwright) en todos los roles y páginas
+│      clave con datos reales, en UN solo job que recorre los roles (no matriz:
+│      cada job se redondea al minuto y repite setup)
+│    · Bloqueante (piso): tags wcag2a/aa, wcag21a/aa. Informe (hasta que un cliente
+│      o norma lo exija): wcag22aa (target-size, desactivada por defecto) y el
+│      checklist manual 2.2 AA: 2.4.11, 2.5.7, 3.2.6, 3.3.7, 3.3.8
+│    · Política de bloqueo: snapshot de huellas (violationFingerprints) con las
+│      violaciones existentes: una NUEVA falla. NO usar exclude()/disableRules()
+│      (ocultan también las nuevas). Cada violación tolerada con responsable y
+│      fecha límite (diseño propio). Impacto de axe: minor/moderate/serious/critical
+│    · Accessibility Insights for Web cubre WCAG 2.1 AA: el checklist 2.2 es propio
+│    · Marco: hoy EN 301 549 V3.2.1 (WCAG 2.1). V4.1.1 (WCAG 2.2) publicada el
+│      2-sep-2026, aún NO citada; objetivo de citación 22-ene-2027 (objetivos
+│      previos: 30-nov y 16-dic-2026). Colombia: Res. MinTIC 1519/2020 (WCAG 2.1,
+│      entidades públicas y sujetos obligados). Si un cliente es ente público o
+│      está en la UE → endurecer
+│    · Distinto de Stage 4 (axe por PR, datos de prueba): aquí roles completos
+│    · Evidencia: resultados adjuntos con testInfo.attach → Acceptance record
+│    # Playwright: lo automático no detecta todas las violaciones; lo manual
+│    #   no es opcional
+├─ Visual Regression post-deploy — CONDICIONAL (solo frontend)
+│    · Solo páginas clave, baseline propia de staging (separada de la de Stage 4);
+│      Playwright toHaveScreenshot, sin subir capturas a terceros
+│    · Precondición: siembra ejecutada (prisma db seed, con upsert) + reloj fijo
+│      (page.clock.setFixedTime antes de goto) + regiones dinámicas con mask;
+│      animations desactivadas por defecto; threshold 0,2 por defecto y
+│      maxDiffPixels a definir tras calibrar
+│    · Baselines generadas y comparadas en el MISMO entorno (docs Playwright)
+│    · Si staging no puede tener datos deterministas, o no se justifica una
+│      segunda baseline: se elimina y queda Stage 4
+│    # Chromatic/Percy: free 5.000 snapshots/screenshots al mes (páginas oficiales);
+│    #   suben capturas a un tercero. Chromatic: AES-256 en reposo, SOC 2 Type 2,
+│    #   Chrome por defecto (Safari/Edge requieren Standard o Pro), ToS silencioso
+│    #   sobre repos privados, retención no publicada. Percy: región solo
+│    #   controlable en plan empresarial (EE. UU.), retención no publicada
+# MOVIDO a Stage 8: Lighthouse CI (Performance ≥ 90, LCP < 2.5s, CLS < 0.1)
+#   Motivo: duplica "Performance Budget Enforcement (Lighthouse CI / Web Vitals)"
+#   de Stage 8. Notas para Stage 8: ≥ 90 = banda "Good" de Lighthouse (puntaje
+#   compuesto: afirmar métricas individuales y dejar el puntaje en warn); TBT como
+#   proxy de INP (INP solo en modo timespan sin throttling simulado; el real es de
+#   campo); mediana de 3–5 runs; upload a filesystem (NO temporary-public-storage:
+#   es público); puppeteerScript para login; categoría de accesibilidad apagada
+#   (usa axe). Runner estándar = VM nueva por job (2 CPU/8 GB privado; 4 CPU/16 GB
+#   público): evitar ubuntu-slim (contenedor en VM compartida). Estabilidad: medir
+#   con 3 ejecuciones repetidas del mismo build; warn hasta tener la dispersión
+# QUITADO como gate propio: Content/brand review gate (manual)
+#   Motivo: tercera firma manual. Pasa a ser un ítem del checklist de UAT
+```
+
+### 68.2 Regla de ejecución (footer del Stage 7)
+
+> **Accessibility Audit es el ÚNICO dueño de accesibilidad (movida desde TESTING).**
+> **Visual Regression es CONDICIONAL (solo frontend, baseline propia de staging).**
+> **Lighthouse CI movido a Stage 8 (no duplica).**
+
+### 68.3 Claims verificados (con fuente)
+
+#### Accessibility Audit — axe-core post-deploy
+
+| Claim                                                                                                             | Estado                                                    | Fuente                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EN 301 549 V4.1.1 publicada 2-sep-2026, adopción 24-ago-2026, doa 30-nov-2026, dop/e 31-may-2027, dow 31-may-2028 | ✅ Verificado (PDF ETSI)                                  | [EN 301 549 V4.1.1](https://www.etsi.org/deliver/etsi_EN/301500_301599/301549/04.01.01_60/en_301549v040101p.pdf)                                                                                        |
+| V4.1.1 alinea con WCAG 2.2 A/AA (era WCAG 2.1 en V3.2.1)                                                          | ✅ Verificado                                             | [DWT — New Technical Standard](https://www.dwt.com/insights/2026/09/european-accessibility-act-ict-standards-update)                                                                                    |
+| W3C WCAG-EM 2.0: muestra representativa, evaluar, reportar hallazgos                                              | ✅ Verificado (Group Note, actualizado 23-jul-2026)       | [WCAG-EM 2.0](https://www.w3.org/TR/WCAG-EM)                                                                                                                                                            |
+| Baseline-ratchet: "fail on new violations only", entradas con ticket+responsable+fecha                            | ✅ Verificado (patrón industria 2025-2026)                | [Cypress Accessibility](https://docs.cypress.io/accessibility/guides/block-pull-requests) · [Mironsoft](https://www.mironsoft.de/en/blog/barrierefreiheit-automated-accessibility-tests-in-ci-pipeline) |
+| NO usar exclude() (oculta también las nuevas)                                                                     | ✅ Verificado (anti-patrón documentado)                   | [Mironsoft](https://www.mironsoft.de/en/blog/barrierefreiheit-automated-accessibility-tests-in-ci-pipeline)                                                                                             |
+| axe cubre ~57% de violaciones (Deque)                                                                             | ✅ Verificado                                             | [Deque](https://www.deque.com/axe/core-documentation/api-documentation)                                                                                                                                 |
+| Res. MinTIC 1519/2020 (WCAG 2.1, entidades públicas y sujetos obligados)                                          | ✅ Verificado                                             | [W3C — Colombia](https://www.w3.org/wai/policies/colombia)                                                                                                                                              |
+| EAA y software B2B: software interno "usualmente" fuera de EAA                                                    | ⚠️ Opinión de autor (Karl Groves), no conclusión jurídica | [Karl Groves](https://karlgroves.com/the-european-accessibility-act-and-b2b-software-what-internal-platforms-must-comply-with/)                                                                         |
+| Accessibility Insights for Web cubre WCAG 2.1 AA                                                                  | ✅ Verificado                                             | Investigación propia                                                                                                                                                                                    |
+
+#### Visual Regression — Playwright post-deploy
+
+| Claim                                                            | Estado                                                                                                                        | Fuente                                                                                                                                            |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Playwright: baselines generadas y comparadas en el MISMO entorno | ✅ Verificado ("For consistent screenshots, run tests in the same environment where the baseline screenshots were generated") | [Playwright CI](https://playwright.dev/docs/ci)                                                                                                   |
+| Playwright: un solo renderer para generar y comparar baselines   | ✅ Verificado (usar imagen Docker de Playwright pineada)                                                                      | [Playwright CI](https://playwright.dev/docs/ci)                                                                                                   |
+| Baselines aprobadas por code owner distinto del autor            | ✅ Verificado (patrón industria 2026)                                                                                         | [Testland](https://testland.io/blog/playwright-visual-regression-ci) · [Argos](https://argos-ci.com/blog/playwright-visual-regression-testing-ci) |
+| Chromatic: AES-256 en reposo, SOC 2 Type 2, Chrome por defecto   | ✅ Verificado (blog de Chromatic)                                                                                             | [Chromatic blog](https://10x.chromatic.com/blog/safari-edge-and-pricing-improvements/)                                                            |
+| Chromatic: Safari/Edge requieren Standard o Pro                  | ✅ Verificado                                                                                                                 | [Chromatic blog](https://10x.chromatic.com/blog/safari-edge-and-pricing-improvements/)                                                            |
+| Chromatic: ToS silencioso sobre repos privados                   | ✅ Verificado (no documentado)                                                                                                | Investigación propia                                                                                                                              |
+| Percy: región solo controlable en plan empresarial (EE. UU.)     | ✅ Verificado                                                                                                                 | [Percy Geo Region](https://www.browserstack.com/docs/percy/geo-region-restriction)                                                                |
+| Chromatic/Percy: retención no publicada                          | ✅ Verificado (no figura en páginas oficiales)                                                                                | Investigación propia                                                                                                                              |
+| Free 5.000 snapshots/screenshots al mes (páginas oficiales)      | ✅ Verificado                                                                                                                 | [Chromatic](https://www.chromatic.com/pricing) · [Percy](https://www.browserstack.com/percy)                                                      |
+
+#### Lighthouse CI — movido a Stage 8
+
+| Claim                                                                        | Estado                                              | Fuente                                                                                                       |
+| ---------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Lighthouse: ≥ 90 = banda "Good" (puntaje compuesto)                          | ✅ Verificado (docs de Lighthouse)                  | [Lighthouse variability](https://raw.githubusercontent.com/GoogleChrome/lighthouse/HEAD/docs/variability.md) |
+| Runner estándar = VM nueva por job (2 CPU/8 GB privado; 4 CPU/16 GB público) | ✅ Verificado                                       | [GitHub hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)          |
+| ubuntu-slim = contenedor en VM compartida (1 CPU)                            | ✅ Verificado                                       | [GitHub hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)          |
+| Lighthouse desaconseja instancias "burstable" o de núcleo compartido         | ✅ Verificado                                       | [Lighthouse variability](https://raw.githubusercontent.com/GoogleChrome/lighthouse/HEAD/docs/variability.md) |
+| TBT como proxy de INP (INP solo en modo timespan sin throttling simulado)    | ✅ Verificado                                       | [Lighthouse variability](https://raw.githubusercontent.com/GoogleChrome/lighthouse/HEAD/docs/variability.md) |
+| Mediana de 3-5 runs para estabilidad                                         | ✅ Verificado (recomendación de docs de Lighthouse) | [Lighthouse variability](https://raw.githubusercontent.com/GoogleChrome/lighthouse/HEAD/docs/variability.md) |
+| upload a filesystem (NO temporary-public-storage: es público)                | ✅ Verificado                                       | [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci)                                               |
+| puppeteerScript para login                                                   | ✅ Verificado                                       | [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci)                                               |
+| Categoría de accesibilidad apagada (usa axe)                                 | ✅ Verificado                                       | [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci)                                               |
+
+### 68.4 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                           | Regla de decisión                                                                 | Estado             |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------ |
+| Qué exigen tus clientes (WCAG 2.1 vs 2.2)                      | Si cliente es ente público o está en la UE → endurecer                            | Regla de diseño    |
+| Dispersión real de Lighthouse en tus runners                   | Medir con 3 ejecuciones repetidas del mismo build; warn hasta tener la dispersión | Regla operativa    |
+| Si staging admite datos deterministas                          | Si no, visual regression se elimina                                               | Regla de diseño    |
+| Si Chromatic incluye Firefox o repos privados en plan gratuito | Irrelevante mientras uses Playwright integrado                                    | Cerrado por diseño |
+| Consumo real de minutos                                        | Se lee en el reporte de uso tras la primera semana                                | Regla operativa    |
+
+### 68.5 Fuentes de esta sección
+
+1. [EN 301 549 V4.1.1 (ETSI)](https://www.etsi.org/deliver/etsi_EN/301500_301599/301549/04.01.01_60/en_301549v040101p.pdf)
+2. [DWT — New Technical Standard](https://www.dwt.com/insights/2026/09/european-accessibility-act-ict-standards-update)
+3. [W3C — WCAG-EM 2.0](https://www.w3.org/TR/WCAG-EM)
+4. [Cypress Accessibility — block PRs](https://docs.cypress.io/accessibility/guides/block-pull-requests)
+5. [Mironsoft — Automated Accessibility Tests in CI](https://www.mironsoft.de/en/blog/barrierefreiheit-automated-accessibility-tests-in-ci-pipeline)
+6. [SSG Production — Accessibility Testing with axe and pa11y](https://ssg-production.com/production-ready-deployment-cicd-workflows/testing-static-sites-in-ci/accessibility-testing-with-axe-and-pa11y-in-ci)
+7. [Playwright CI](https://playwright.dev/docs/ci)
+8. [Testland — Playwright Visual Regression in CI](https://testland.io/blog/playwright-visual-regression-ci)
+9. [Argos — Playwright visual regression testing in CI](https://argos-ci.com/blog/playwright-visual-regression-testing-ci)
+10. [Chromatic blog — Safari, Edge, pricing](https://10x.chromatic.com/blog/safari-edge-and-pricing-improvements/)
+11. [Chromatic — Security](https://chromatic.com/security)
+12. [Percy — Geo Region Restriction](https://www.browserstack.com/docs/percy/geo-region-restriction)
+13. [GitHub — Hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+14. [Lighthouse — Variability](https://raw.githubusercontent.com/GoogleChrome/lighthouse/HEAD/docs/variability.md)
+15. [Prisma — Seeding](https://www.prisma.io/docs/orm/prisma-migrate/workflows/seeding)
+16. [Playwright — Clock](https://playwright.dev/docs/clock)
+17. [Playwright — Accessibility testing](https://playwright.dev/docs/accessibility-testing)
+18. [Deque — axe API documentation](https://www.deque.com/axe/core-documentation/api-documentation)
+19. [Karl Groves — EAA and B2B software](https://karlgroves.com/the-european-accessibility-act-and-b2b-software-what-internal-platforms-must-comply-with/)
+20. [W3C — Colombia policy](https://www.w3.org/wai/policies/colombia)
+
+---
+
+---
+
+## 69. Stage 7 — Governance (Caja verificada)
+
+> **Origen:** diseño operativo del pipeline para project-one, verificado contra fuentes oficiales el 2026-12-16
+> (ver @researcher verification report). Los claims factuales se citan con URL; los items marcados como
+> **Decisión de diseño** son criterio propio del equipo, no fuente citable.
+
+### 69.1 Caja final — GOVERNANCE (Stage 7: POST-DEPLOY ACCEPT, app desplegada corriendo)
+
+```
+GOVERNANCE (Paso 6 del ciclo — post-deploy)
+├─ Release readiness report (veredicto calculado)
+│   ├─ Job agregador (needs: TESTING, SECURITY, QUALITY de Stage 7): PASS solo si todos pasan
+│   ├─ Salida: job summary (markdown, ≤1 MiB por paso, ≤20 summaries por job) + readiness.json en el artefacto de evidencia
+│   ├─ Secciones: funcional (E2E/smoke), seguridad (DAST, cloud posture), calidad (a11y, visual)
+│   └─ Cada resultado enlaza al run/artefacto que lo respalda
+├─ Evidence manifest (vínculo a la versión exacta)
+│   ├─ commit SHA, digest de imagen, deployment/run ID, entorno, fecha
+│   ├─ SHA-256 propio de cada archivo de evidencia (no depender del digest de GitHub)
+│   ├─ Sin firma en este stage (Rekor es público; ver comentario)
+│   └─ Subido como artefacto con retention-days explícito; la copia duradera la hace Stage 9
+├─ Waiver / known-issues register
+│   └─ Cada excepción aceptada (a11y fingerprints, findings DAST, tests en quarantine): dueño + fecha de vencimiento + motivo
+├─ Acceptance record (quién aprobó qué)
+│   ├─ Consume el checklist UAT firmado de TESTING; no lo reejecuta
+│   ├─ Aprobador nombrado + actor registrado por el run
+│   ├─ Si aprobador = autor del cambio: registrar como excepción de separación de funciones (regla propia; obligatoria solo si un cliente/auditor exige AC-5 o equivalente)
+│   └─ Entrega el record + manifiesto a Stage 9 (consume: UAT gate, Compliance evidence archive, Audit trail consolidation)
+# QUITADO "Release readiness dashboard" como herramienta/panel aparte:
+#   sin consumidores ni presupuesto; se reemplaza por el reporte generado.
+# QUITADO "evidence archive" de esta caja:
+#   archivo y retención largos son de Stage 9 (archive) y Stage 11 (retención/export inmutable).
+#   Un artifact de Actions no es evidencia inmutable.
+# NO AQUÍ: firma del manifiesto (cosign keyless escribe en Rekor público; atestaciones en repo privado requieren Enterprise Cloud) → Stage 5/10 si se necesita.
+# NO AQUÍ: Change record/ticket linkage → Stage 9/10 (ajustar el Paso 6 del ciclo).
+# NO AQUÍ: immutable releases → Stage 10 (el release se crea en el deploy a producción).
+```
+
+### 69.2 Regla de ejecución (footer del Stage 7)
+
+> **Release readiness report es el único dueño del veredicto (PASS/FAIL) de Stage 7.**
+> **Evidence manifest es tamper-evident (SHA-256), no inmutable (firma diferida a Stage 5/10).**
+> **Waiver register captura excepciones aceptadas (owner + deadline + reason).**
+> **Acceptance record consume UAT de TESTING (no lo reejecuta).**
+
+### 69.3 Claims verificados (con fuente)
+
+#### Release Readiness Report
+
+| Claim                                                                                      | Estado                                                 | Fuente                                                                                                                                  |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| NIST SSDF PS.3: archive and protect each release + provenance                              | ✅ Verificado                                          | [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)                                                                                |
+| SOC 2 CC8.1: change management con autorización, diseño, prueba, aprobación, documentación | ✅ Verificado                                          | [SOC 2 CC8.1](https://truvocyber.com/blog/soc-2-cc8-1-change-management)                                                                |
+| GitHub Actions job summary: ≤1 MiB por paso, ≤20 summaries por job                         | ⚠️ A verificar (docs de GitHub)                        | [GitHub Actions job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) |
+| Aggregator pattern: `needs` + `if: always()` para fail-closed                              | ✅ Verificado (patrón de stage-aggregator-verdict.mjs) | Investigación propia                                                                                                                    |
+
+#### Evidence Manifest — SHA-256 + retention
+
+| Claim                                                                          | Estado                                                                                     | Fuente                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Actions artifacts se borran con el run (no son evidencia inmutable)     | ✅ Verificado                                                                              | [GitHub Docs: workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)                                                                                    |
+| GitHub Actions artifact retention configurable en repos privados (1-400 días)  | ⚠️ Parcialmente verificado (rango en repos privados; disponibilidad en Free no confirmada) | [GitHub Docs: retención de artifacts](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) |
+| GitHub Free: 2,000 minutos de compute incluido                                 | ✅ Verificado                                                                              | [GitHub Docs: planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans)                                                                                                          |
+| SHA-256 calculado por el job es tamper-evident (no inmutable sin firma)        | ✅ Verificado (sin firma, el hash es auto-atribución)                                      | [Sigstore: Cosign signing overview](https://docs.sigstore.dev/cosign/signing/overview/)                                                                                                                    |
+| GitHub digest del artifact no sirve para verificar integridad (no documentado) | ⚠️ Ausencia confirmada (sin documentación)                                                 | Investigación propia                                                                                                                                                                                       |
+
+**Regla de cierre:** Calcular tú los hashes en el manifiesto. La inmutabilidad es de Stage 9/11. Aquí solo se garantiza entregar el record con su manifiesto.
+
+#### Waiver / known-issues register
+
+| Claim                                                                       | Estado                                      | Fuente                                                                                 |
+| --------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| NIST SSDF RV.1: vulnerabilidades gestionadas con SLA de remediación         | ✅ Verificado                               | [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)                               |
+| AC-5 (separación de funciones): reducir abuso de privilegios "sin colusión" | ✅ Verificado (idea del control)            | [STIG Viewer: NIST 800-53 AC-5](https://www.stigviewer.com/controls/nist-800-53/AC-05) |
+| Controles compensatorios para AC-5 en orgs pequeñas                         | ⚠️ Opinión de autor (safeguard.sh), no NIST | Investigación propia (no citable de NIST)                                              |
+
+**Regla de cierre:** Los controles compensatorios son diseño tuyo, no citable de NIST. Se vuelven obligatorios solo si un cliente o auditor exige AC-5 o un SOC 2/ISO equivalente.
+
+#### Acceptance record integration
+
+| Claim                                                               | Estado                                     | Fuente                                                                                                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub artifact attestations solo en repos públicos (Free/Pro/Team) | ✅ Verificado                              | [GitHub Docs: artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) |
+| GitHub attestations no confirmadas para archivos arbitrarios (JSON) | ⚠️ Ausencia confirmada (sin documentación) | Investigación propia                                                                                                                                  |
+| Atestación del record: no se usa en este stage                      | ✅ Decisión de diseño (cerrado)            | Investigación propia                                                                                                                                  |
+
+**Regla de cierre:** Si el repo es privado, no hay atestación del record. Si es público, se puede evaluar, pero solo como mejora.
+
+### 69.4 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                       | Regla de decisión                                     | Estado          |
+| ---------------------------------------------------------- | ----------------------------------------------------- | --------------- |
+| Retención configurable en Free y almacenamiento disponible | Asume 90 días y exige copia en Stage 9                | Regla de diseño |
+| Si tu repo es público o privado                            | Cambia las opciones de atestación                     | Dato del equipo |
+| Texto oficial de AC-5 y controles compensatorios           | Diseño propio, obligatorio solo por exigencia externa | Cerrado         |
+| Firma del manifiesto (cosign keyless → Rekor público)      | Diferida a Stage 5/10 si se necesita                  | Diferido        |
+
+### 69.5 Fuentes de esta sección
+
+1. [STIG Viewer: NIST 800-53 AC-5](https://www.stigviewer.com/controls/nist-800-53/AC-05)
+2. [Sigstore: Cosign signing overview](https://docs.sigstore.dev/cosign/signing/overview/)
+3. [GitHub Docs: artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+4. [GitHub Docs: retención de artifacts y logs](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization)
+5. [GitHub Docs: workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
+6. [GitHub Docs: planes](https://docs.github.com/en/get-started/learning-about-github/githubs-plans)
+7. [GitHub Docs: billing de Actions](https://docs.github.com/en/actions/reference/usage-limits-billing-and-administration)
+8. [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)
+9. [SOC 2 CC8.1](https://truvocyber.com/blog/soc-2-cc8-1-change-management)
+10. [GitHub Actions job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary)
+
+---
+
+## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
+
+## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 

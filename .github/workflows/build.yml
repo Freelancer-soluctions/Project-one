@@ -1398,8 +1398,8 @@ jobs:
         ports:
           - 5432:5432
         env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
+          POSTGRES_USER: projectOne
+          POSTGRES_PASSWORD: 123456
           POSTGRES_DB: project_one_cd
         options: >-
           --health-cmd "pg_isready -U test -d project_one_cd"

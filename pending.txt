@@ -250,9 +250,14 @@ ci-stage7-api-security-testing
 ci-stage7-cloud-posture-prowler
 
 
+ci-stage7-release-readiness-report
+ci-stage7-acceptance-record
+
 
 Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos porque en ci se usa pasth scope y se hace skip
 
 En que casos es mejor usar npx que npm
 
 NOTA: SE DEBE REALIZAR UNA VALIDACION FINAL DE CADA UNOS DE LOS JOBS CON LA ESTRATEGIA PROPUESTA (SH) YA QUE SE EVIDENCIO DISCRPANCIAS CON EL RUN DEL PIPELINE Y LOCAL, TAMBIEN PARA VERIFICAR QUE FUE CORRECTAMENTE IMPLEMENTADO TODO
+
+Qu pasa con los jobs o stages que espera el build que solo se ejecuta al hacer merge a una pr

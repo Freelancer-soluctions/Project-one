@@ -26,8 +26,15 @@
 
 - [x] 4.1 Verify stage7-complete includes stage7-acceptance-complete — `stage7-acceptance-complete.needs` incluye `governance-acceptance-record`; `stage7-complete` incluye ambos agregadores (estricto).
 
-## 5. Verification
+## 6. SoD exception logging (añadido por GOVERNANCE box Stage 7)
 
-- [x] 5.1 Run openspec validate — `openspec validate ci-stage7-acceptance-record --strict` verde.
-- [x] 5.2 Verify fail-closed behavior — `scripts/ci/acceptance-record.test.mjs` (sin sign-off, checklist sin marcar, test fallido, requisito sin test, manifiesto vacío).
-- [x] 5.3 Verify Stage 9 consumes record — wiring y `--verify` en `deploy-production`; ejecución real del pipeline (AWS/staging/Environment approval) no disponible en este entorno.
+- [ ] 6.1 Record approver name + actor from run in Acceptance record (fields: approver, approver_actor, timestamp)
+- [ ] 6.2 If approver = author of change: register as SoD exception (only if client/auditor requires AC-5 or equivalent)
+- [ ] 6.3 SoD exception includes: owner, deadline, reason (waiver register format)
+- [ ] 6.4 Deliver record + manifest to Stage 9 (consume: UAT gate, Compliance evidence archive, Audit trail consolidation)
+
+## 7. Verification (SoD)
+
+- [ ] 7.1 Verify SoD exception is recorded when approver = author
+- [ ] 7.2 Verify SoD exception includes owner + deadline + reason
+- [ ] 7.3 Verify Stage 9 receives the SoD exception in the Acceptance record
