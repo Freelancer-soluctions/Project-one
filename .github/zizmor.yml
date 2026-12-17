@@ -45,8 +45,11 @@ rules:
       - ci.yml
       - coverage-mutation-nightly.yml
       - coverage-ratchet-monthly.yml
+      - deploy.yml
       - nightly-full-suite.yml
       - order-dependence-audit.yml
       - pbt-nightly.yml
       - scheduled-quality.yml
       - security-metrics.yml
+      - stage7-e2e-regression-nightly.yml
+      - synthetic-monitoring.yml

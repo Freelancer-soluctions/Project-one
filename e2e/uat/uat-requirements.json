@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "description": "Manifiesto UAT de Stage 7 (RTM). Cada requisito debe tener al menos un test Playwright con tag @<id> y pasar en el JUnit de la regresión E2E. Los IDs RN-AUTH-*/RN-DASH-001/RN-USR-001 son requisitos UAT derivados de los journeys; RN-ORD-*/RN-SP-* son reglas de negocio existentes en docs/traceability/.",
+  "requirements": [
+    {
+      "id": "RN-AUTH-001",
+      "description": "Usuario con credenciales válidas inicia sesión y es redirigido al dashboard con sesión persistida",
+      "tests": [
+        "WHEN user navigates to login page and enters valid credentials THEN redirected to dashboard and session persisted"
+      ]
+    },
+    {
+      "id": "RN-AUTH-002",
+      "description": "Logout redirige a login y limpia la sesión",
+      "tests": [
+        "WHEN authenticated user clicks logout button THEN redirected to login page and session cleared"
+      ]
+    },
+    {
+      "id": "RN-AUTH-003",
+      "description": "Ruta protegida sin sesión redirige a login",
+      "tests": [
+        "WHEN user navigates to protected route without login THEN redirected to login"
+      ]
+    },
+    {
+      "id": "RN-DASH-001",
+      "description": "Dashboard renderiza información del usuario autenticado",
+      "tests": [
+        "WHEN authenticated user accesses dashboard URL THEN dashboard renders with user info"
+      ]
+    },
+    {
+      "id": "RN-USR-001",
+      "description": "Sección de usuarios carga el listado para un admin autenticado",
+      "tests": ["WHEN admin navigates to users section THEN users list loads"]
+    },
+    {
+      "id": "RN-ORD-001",
+      "description": "Pedido de cliente: editor de detalle muestra precio unitario (precisión monetaria de 2 decimales)",
+      "tests": ["client order page lists orders and opens the details editor"]
+    },
+    {
+      "id": "RN-ORD-004",
+      "description": "Pedido de cliente: editores permiten capturar expectedDeliveryDate",
+      "tests": ["client order page lists orders and opens the details editor"]
+    },
+    {
+      "id": "RN-ORD-009",
+      "description": "Pedidos requieren sesión (auth fail-closed): sin sesión redirige a login",
+      "tests": ["unauthenticated user is redirected to sign in"]
+    },
+    {
+      "id": "RN-SP-008",
+      "description": "Listado de ventas carga con filtros disponibles (filtro por estado y orden por fecha)",
+      "tests": [
+        "WHEN user navigates to sales module THEN sales list loads and displays records"
+      ]
+    }
+  ]
+}

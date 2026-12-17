@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "source": "apps/server/tests/integration/security-functional/authorization-matrix.integration.test.ts (Stage 4: rol × endpoint × código, permitido Y denegado)",
+  "description": "Matriz dinámica A/B contra staging. accountA = rol C01 admin (permitido 200); accountB = rol C02 user sin canViewEvents (denegado 403). C03 manager queda cubierto en Stage 4 con la misma matriz; cuentas A/B son las dos cuentas dedicadas de este job.",
+  "cases": [
+    {
+      "id": "AUTHZ-ANON-USERS",
+      "account": "anonymous",
+      "role": "— (sin JWT)",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expected": 401
+    },
+    {
+      "id": "AUTHZ-ANON-EVENTS",
+      "account": "anonymous",
+      "role": "— (sin JWT)",
+      "method": "GET",
+      "path": "/api/v1/events",
+      "expected": 401
+    },
+    {
+      "id": "AUTHZ-A-ADMIN-USERS",
+      "account": "accountA",
+      "role": "C01 admin",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expected": 200
+    },
+    {
+      "id": "AUTHZ-A-ADMIN-EVENTS",
+      "account": "accountA",
+      "role": "C01 admin",
+      "method": "GET",
+      "path": "/api/v1/events",
+      "expected": 200
+    },
+    {
+      "id": "AUTHZ-B-USER-USERS",
+      "account": "accountB",
+      "role": "C02 user",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expected": 403
+    },
+    {
+      "id": "AUTHZ-B-USER-EVENTS",
+      "account": "accountB",
+      "role": "C02 user",
+      "method": "GET",
+      "path": "/api/v1/events",
+      "expected": 403
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "approvedBy": "",
+  "approvedAt": "",
+  "notes": "Plantilla sin firmar: el stakeholder completa approvedBy (identidad), approvedAt (ISO-8601) y marca checked=true en cada ítem tras ejecutar el checklist manual. Sin esto, governance-acceptance-record falla (fail-closed) y Stage 9 no despliega a producción.",
+  "checklist": [
+    {
+      "id": "manual.login-flow",
+      "description": "Login, logout y redirección de ruta protegida se comportan como en UAT automatizado",
+      "checked": false
+    },
+    {
+      "id": "manual.dashboard-navigation",
+      "description": "Dashboard y navegación principal son usables y muestran la información esperada",
+      "checked": false
+    },
+    {
+      "id": "manual.client-orders-editor",
+      "description": "Alta/edición de pedido de cliente: detalles, cantidades, precio unitario y fecha esperada de entrega",
+      "checked": false
+    },
+    {
+      "id": "manual.sales-filters",
+      "description": "Listado de ventas: filtros, orden y paginación funcionan con datos reales de staging",
+      "checked": false
+    },
+    {
+      "id": "manual.users-list",
+      "description": "Listado de usuarios carga y es consistente para un administrador",
+      "checked": false
+    }
+  ]
+}

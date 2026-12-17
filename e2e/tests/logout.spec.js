@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage, DashboardPage } from './page-objects/LoginPage';
+import { adminCredentials } from '../fixtures/test-data.js';
+
+const ADMIN = adminCredentials();
 
 test.describe('Logout Flow', () => {
   let loginPage;
@@ -9,11 +12,11 @@ test.describe('Logout Flow', () => {
     loginPage = new LoginPage(page);
     dashboardPage = new DashboardPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
-  test('WHEN authenticated user clicks logout button THEN redirected to login page and session cleared', async ({
+  test('WHEN authenticated user clicks logout button THEN redirected to login page and session cleared @smoke @RN-AUTH-002', async ({
     page,
   }) => {
     await dashboardPage.logout();
@@ -38,7 +41,7 @@ test.describe('Logout Flow', () => {
     await dashboardPage.logout();
     await expect(page).toHaveURL(/.*signIn/);
 
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
     await expect(dashboardPage.isUserLoggedIn()).resolves.toBeTruthy();
   });
@@ -70,7 +73,7 @@ test.describe('Logout Security', () => {
     loginPage = new LoginPage(page);
     dashboardPage = new DashboardPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
@@ -117,7 +120,7 @@ test.describe('Logout UI', () => {
     loginPage = new LoginPage(page);
     dashboardPage = new DashboardPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 

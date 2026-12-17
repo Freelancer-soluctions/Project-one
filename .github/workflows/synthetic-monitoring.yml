@@ -1,0 +1,87 @@
+name: Synthetic Monitoring (Stage 11 activation)
+
+# Scaffolding creado en Stage 7 (change `ci-stage7-synthetic-monitoring`).
+# DESACTIVADO hasta Stage 11 (activación productiva):
+#   1. Descomentar el bloque `schedule:` de abajo (cron cada 6 h; cada hora
+#      excede el presupuesto de CI: 24*30*5 = 3.600 min > 2.000 min/mes).
+#   2. Configurar la variable de repositorio `SYNTHETIC_MONITORING_ENABLED=true`.
+# Mientras el schedule esté comentado y la variable no exista, el workflow solo
+# puede ejecutarse manualmente (workflow_dispatch) y el job queda gateado.
+# Stage 7 valida este archivo con `scripts/ci/synthetic-monitoring-probe.mjs`
+# (`monitoring-synthetic-probe` job en deploy.yml); no activa cron productivo.
+on:
+  workflow_dispatch:
+  # Stage 11 — descomentar para activar cron productivo (cada 6 horas):
+  # schedule:
+  #   - cron: '0 */6 * * *'
+permissions:
+  contents: read
+jobs:
+  synthetic-monitoring:
+    name: 'Synthetic Monitoring: @smoke against production'
+    # Gate de activación: sin variable = job no ejecuta (scaffolding disabled).
+    if: vars.SYNTHETIC_MONITORING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require production URL
+        env:
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PROD_URL}" ]; then
+            echo "::error::PROD_URL no configurado: synthetic monitoring no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      # Reutiliza los mismos tests @smoke de la Smoke Suite (sin duplicar tests).
+      # Los specs consumen los fixtures aislados de `ci-stage7-test-data-isolation`.
+      - name: Run synthetic @smoke against production
+        working-directory: e2e
+        env:
+          CI: 'true'
+          E2E_REMOTE: 'true'
+          BASE_URL: ${{ secrets.PROD_URL }}
+          E2E_API_URL: ${{ secrets.PROD_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_REPORT_FILE: reports/junit-synthetic-monitoring.xml
+          E2E_OUTPUT_DIR: reports/test-results-synthetic
+        run: npx playwright test --grep @smoke --config=playwright.config.js
+
+      - name: Upload synthetic monitoring evidence (failure only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-synthetic-monitoring-${{ github.run_id }}
+          path: |
+            e2e/reports/junit-synthetic-monitoring.xml
+            e2e/reports/test-results-synthetic
+          retention-days: 14
+          if-no-files-found: warn

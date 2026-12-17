@@ -35,6 +35,14 @@
 //     `self-check`) y sus agregadores corren siempre que el workflow corre
 //     (change `ci-stage5-publish-gate`); un skip solo puede venir de un fallo
 //     de un `needs` previo, y eso debe teñir el agregador (fail-closed).
+//   - stage7-testing / stage7-acceptance / stage7-complete: ningún skip es
+//     autorizado (change `ci-stage7-e2e-regression`). Los jobs de Stage 7
+//     (`governance-ci-budget-check`, `monitoring-synthetic-probe`,
+//     `testing-test-data-fixture`, `testing-smoke-journeys`,
+//     `testing-e2e-regression`, `governance-acceptance-record`,
+//     `security-dast-active-scan`, `security-api-authz-ab`,
+//     `security-api-rate-limit-burst`) y sus agregadores viven en `deploy.yml`.
+//     Un skip (incluido el de un deploy sin AWS) tiñe el agregador.
 //
 // Vive fuera del YAML para poder testear el veredicto sin ejecutar Actions
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
@@ -42,7 +50,8 @@
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
-//          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance
+//          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance |
+//          stage7-testing | stage7-acceptance | stage7-security | stage7-complete
 //
 // `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
 // solo añaden jobs a su `needs`. Ningún skip está autorizado.
@@ -73,6 +82,10 @@ const DISABLED_JOBS = {
   'stage6-testing': new Set(),
   'stage6-security': new Set(),
   'stage6-governance': new Set(),
+  'stage7-testing': new Set(),
+  'stage7-acceptance': new Set(),
+  'stage7-security': new Set(),
+  'stage7-complete': new Set(),
 };
 
 /**
@@ -138,6 +151,10 @@ const MODE_LABELS = {
   'stage6-testing': 'STAGE 6 TESTING',
   'stage6-security': 'STAGE 6 SECURITY',
   'stage6-governance': 'STAGE 6 GOVERNANCE',
+  'stage7-testing': 'STAGE 7 TESTING',
+  'stage7-acceptance': 'STAGE 7 ACCEPTANCE',
+  'stage7-security': 'STAGE 7 SECURITY',
+  'stage7-complete': 'STAGE 7 COMPLETE',
 };
 
 /**
@@ -215,7 +232,7 @@ function isSkipAuthorized(
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-complete'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)

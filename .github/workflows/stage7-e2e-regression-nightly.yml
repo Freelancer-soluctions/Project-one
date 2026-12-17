@@ -1,0 +1,98 @@
+# ============================================================
+# Stage 7 — Full E2E Regression (nightly)
+# ============================================================
+# Change `ci-stage7-e2e-regression` (task 2.5): la regresión completa se
+# ejecuta en merge a main (job `testing-e2e-regression` de deploy.yml) y,
+# además, una vez al día contra staging. Vive en un workflow aparte para no
+# añadir un `schedule:` a deploy.yml (que dispararía deploys nocturnos).
+# Fail-closed: sin STAGING_URL el job falla; nunca se salta con verde vacío.
+# ============================================================
+
+name: Stage 7 E2E Regression (Nightly)
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testing-e2e-regression:
+    name: 'Stage 7: E2E Regression (nightly)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require staging URL
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_URL}" ]; then
+            echo "::error::STAGING_URL no configurado: la regresión E2E nocturna no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install requested Playwright browsers
+        env:
+          BROWSERS: ${{ vars.E2E_BROWSERS || 'chromium' }}
+        run: |
+          set -euo pipefail
+          for browser in ${BROWSERS//,/ }; do
+            npx playwright install --with-deps "$browser"
+          done
+        working-directory: e2e
+
+      - name: Run full E2E regression against staging
+        working-directory: e2e
+        env:
+          CI: 'true'
+          E2E_REMOTE: 'true'
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          E2E_API_URL: ${{ secrets.STAGING_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_BROWSERS: ${{ vars.E2E_BROWSERS || 'chromium' }}
+          E2E_REPORT_FILE: reports/junit-e2e-regression.xml
+          E2E_OUTPUT_DIR: reports/test-results-regression
+        run: npx playwright test --config=playwright.config.js
+
+      - name: Upload E2E regression JUnit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-e2e-regression-nightly-${{ github.run_id }}
+          path: e2e/reports/junit-e2e-regression.xml
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload E2E regression traces (failure only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-e2e-regression-nightly-traces-${{ github.run_id }}
+          path: e2e/reports/test-results-regression
+          retention-days: 14
+          if-no-files-found: warn

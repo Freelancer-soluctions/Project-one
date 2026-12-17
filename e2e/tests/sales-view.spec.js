@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage, SalesPage } from './page-objects/LoginPage';
+import { adminCredentials } from '../fixtures/test-data.js';
+
+const ADMIN = adminCredentials();
 
 test.describe('Sales View', () => {
   let loginPage;
@@ -9,12 +12,12 @@ test.describe('Sales View', () => {
     loginPage = new LoginPage(page);
     salesPage = new SalesPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
     await salesPage.goto();
   });
 
-  test('WHEN user navigates to sales module THEN sales list loads and displays records @critical', async ({
+  test('WHEN user navigates to sales module THEN sales list loads and displays records @critical @RN-SP-008', async ({
     page,
   }) => {
     await expect(page).toHaveURL(/.*sales/);
@@ -114,7 +117,7 @@ test.describe('Sales Pagination', () => {
     loginPage = new LoginPage(page);
     salesPage = new SalesPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
     await salesPage.goto();
   });
@@ -163,7 +166,7 @@ test.describe('Sales Detail View', () => {
     loginPage = new LoginPage(page);
     salesPage = new SalesPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
     await salesPage.goto();
   });

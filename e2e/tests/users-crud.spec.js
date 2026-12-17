@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage, DashboardPage, UsersPage } from './page-objects/LoginPage';
+import { adminCredentials } from '../fixtures/test-data.js';
+
+const ADMIN = adminCredentials();
 
 test.describe('Users CRUD', () => {
   let loginPage;
@@ -11,11 +14,11 @@ test.describe('Users CRUD', () => {
     dashboardPage = new DashboardPage(page);
     usersPage = new UsersPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
-  test('WHEN admin navigates to users section THEN users list loads @critical', async ({
+  test('WHEN admin navigates to users section THEN users list loads @critical @RN-USR-001', async ({
     page,
   }) => {
     await dashboardPage.navigateToUsers();
@@ -85,7 +88,7 @@ test.describe('Users Form Validation', () => {
     dashboardPage = new DashboardPage(page);
     usersPage = new UsersPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
@@ -145,7 +148,7 @@ test.describe('Users Search and Filter', () => {
     dashboardPage = new DashboardPage(page);
     usersPage = new UsersPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
@@ -194,7 +197,7 @@ test.describe('Users Pagination', () => {
     dashboardPage = new DashboardPage(page);
     usersPage = new UsersPage(page);
     await loginPage.goto();
-    await loginPage.login('admin@gmail.com', '123456');
+    await loginPage.login(ADMIN.email, ADMIN.password);
     await expect(page).toHaveURL(/.*home/);
   });
 
