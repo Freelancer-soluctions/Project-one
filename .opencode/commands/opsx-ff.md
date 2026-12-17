@@ -59,9 +59,11 @@ In both branches, never create the root as a side effect: do not run `openspec i
 
    a. **For each artifact that is `ready` (dependencies satisfied)**:
    - Get instructions:
+
      ```bash
      openspec instructions <artifact-id> --change "<name>" --json
      ```
+
    - The instructions JSON includes:
      - `context`: Project background (constraints for you - do NOT include in output)
      - `rules`: Artifact-specific rules (constraints for you - do NOT include in output)
@@ -95,6 +97,7 @@ In both branches, never create the root as a side effect: do not run `openspec i
    - Then continue with creation
 
 5. **Show final status**
+
    ```bash
    openspec status --change "<name>"
    ```
