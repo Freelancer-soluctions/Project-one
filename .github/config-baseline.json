@@ -1,5 +1,5 @@
 {
-  "apps/server/Dockerfile": "1c0a78d63faaf57a2d7ad0c6db5683abbd36cebf27098faecb26b51f5ef2ac33",
+  "apps/server/Dockerfile": "6234a6f1396b347dea449be1b5b58c6638dcbde99b3de7fc0d55d6cfa9965b46",
   "apps/server/tsconfig.build.json": "5f710f5dcee0e92b6b14a86680f00242ffa0aa1eef4b0e1f961639937f9cdf42",
   "tsconfig.base.json": "0bec42c4451e613c56b7b1b94dbb4afaf42af79173d74e7d7560aa58ecd6f526"
 }
