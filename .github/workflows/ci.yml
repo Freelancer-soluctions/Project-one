@@ -3059,7 +3059,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -3077,15 +3077,15 @@ jobs:
       # cuando se le pasa --shadow-database-url explícito).
       - name: Create shadow database
         env:
-          PGPASSWORD: test
-        run: psql -h localhost -U test -d postgres -c 'CREATE DATABASE shadow_db;'
+          PGPASSWORD: 123456
+        run: psql -h localhost -U projectOne -d postgres -c 'CREATE DATABASE shadow_db;'
         shell: bash
       - name: Check schema/migrations contract
         env:
           # DATABASE_URL: el schema lo referencia (env("DATABASE_URL")) y el CLI
           # lo resuelve al cargar el schema; no se conecta a esa base.
           DATABASE_URL: postgresql://projectOne:123456@localhost:5432/projectoneDB_test
-          SHADOW_DATABASE_URL: postgresql://test:test@localhost:5432/shadow_db
+          SHADOW_DATABASE_URL: postgresql://projectOne:123456@localhost:5432/shadow_db
         run: npm run db:contract --workspace=apps/server
       # Expand-only guard (change `cd-stage6-db-migrations-staging`): en el
       # deploy de staging el `prisma migrate deploy` corre ANTES de
@@ -3655,7 +3655,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -3870,7 +3870,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -3985,7 +3985,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -4261,7 +4261,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -4443,7 +4443,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -4574,7 +4574,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -4651,7 +4651,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -4946,7 +4946,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -5093,7 +5093,7 @@ jobs:
           POSTGRES_PASSWORD: 123456
           POSTGRES_DB: projectoneDB_test
         options: >-
-          --health-cmd "pg_isready -U test -d project_one_test"
+          --health-cmd "pg_isready -U projectOne -d projectoneDB_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
