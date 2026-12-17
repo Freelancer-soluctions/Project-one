@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import { store, persistor } from './redux/store';
@@ -11,7 +11,13 @@ import { PersistGate } from 'redux-persist/integration/react';
 import { I18nextProvider } from 'react-i18next';
 import { Spinner } from './components/loader/Spinner';
 import { BrowserRouter } from 'react-router';
-import { MentionCountProvider } from '@/hooks';
+// Dynamic import to keep socket.io-client out of the entry chunk
+// (change `frontend-tbt-optimization` task 4.1)
+const MentionCountProvider = lazy(() =>
+  import('@/hooks/MentionCountProvider').then((m) => ({
+    default: m.MentionCountProvider,
+  }))
+);
 // Import the Zod error map configuration
 import './config/zod-i18n';
 import { initFeatureFlags } from './config/feature-flags';
@@ -24,12 +30,22 @@ initFeatureFlags();
 
 // Error tracking (change `cd-observability-sentry`): no-op sin DSN; nunca
 // bloquea el render. El release lo inyecta el build (`VITE_SENTRY_RELEASE`).
-sentry.init({
-  dsn: import.meta.env.VITE_SENTRY_DSN,
-  environment: import.meta.env.MODE,
-  release: import.meta.env.VITE_SENTRY_RELEASE,
-  tracesSampleRate: import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE,
-});
+// Diferido a idle para no bloquear el TBT (change `frontend-tbt-optimization`):
+// errores que ocurran antes de la init (early-boot) no se capturan.
+const initSentry = () => {
+  sentry.init({
+    dsn: import.meta.env.VITE_SENTRY_DSN,
+    environment: import.meta.env.MODE,
+    release: import.meta.env.VITE_SENTRY_RELEASE,
+    tracesSampleRate: import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE,
+  });
+};
+
+if (typeof requestIdleCallback === 'function') {
+  requestIdleCallback(initSentry, { timeout: 2000 });
+} else {
+  setTimeout(initSentry, 1);
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -44,9 +60,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <PersistGate loading={<Spinner />} persistor={persistor}>
           <I18nextProvider i18n={i18n}>
             <BrowserRouter>
-              <MentionCountProvider>
-                <App />
-              </MentionCountProvider>
+              <Suspense fallback={null}>
+                <MentionCountProvider>
+                  <App />
+                </MentionCountProvider>
+              </Suspense>
             </BrowserRouter>
           </I18nextProvider>
         </PersistGate>

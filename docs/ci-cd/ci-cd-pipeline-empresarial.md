@@ -4135,17 +4135,37 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  PERFORMANCE                                                                   │  │
-│  │  ├─ Load Testing k6/Locust (p95 latency, throughput, error rate)               │  │
-│  │  ├─ Stress Testing / Soak (extended duration under load)                       │  │
-│  │  ├─ Spike Testing (burst traffic patterns)                                     │  │
-│  │  ├─ Performance Budget Enforcement (Lighthouse CI / Web Vitals)                │  │
-│  │  ├─ Resource Usage Profiling (CPU, memory, I/O under load)                     │  │
-│  │  └─ Auto-scaling Validation (HPA trigger, cold-start time)                     │  │
+│  │  ├─ Precondiciones: después de Stage 7; concurrency group staging; paridad    │  │
+│  │  │   con prod documentada; cada corrida registra digest/commit/runner/fecha;   │  │
+│  │  │   CPU k6 ≤80%; AWS tráfico legítimo; EKS confirmación escrita; terceros   │  │
+│  │  │   en stub; datos sembrados/limpiados                                        │  │
+│  │  ├─ Load Testing k6 — GATE por RC: perf smoke previo; constant-arrival-rate;   │  │
+│  │  │   thresholds p95+error+dropped_iterations; contador propio 429;             │  │
+│  │  │   abortOnFail+delayAbortEval; umbrales PRD/NFR o warn-only ≤3 corridas;    │  │
+│  │  │   salida summary JSON + baseline.json (consumen 9/10/11). QUITADO Locust   │  │
+│  │  ├─ Spike Testing k6 — GATE ~7 min: base→ráfaga→recuperación; p95/error a     │  │
+│  │  │   banda base ±10%                                                          │  │
+│  │  ├─ Stress Testing k6 — INFORMATIVO + supervivencia; breakpoint solo          │  │
+│  │  │   workflow_dispatch, sin gate                                              │  │
+│  │  ├─ Soak Testing k6 — SEMANAL/MENSUAL o pre-release ≤6h/job (típico 2–8h):    │  │
+│  │  │   gate pendiente de memoria (working set) tras calentamiento; derivas      │  │
+│  │  │   p95/error; Stage 9 exige soak reciente misma línea de versión            │  │
+│  │  ├─ Resource Usage — observación, sin gate: CPU/mem por pod (metrics-server);  │  │
+│  │  │   I/O/pools/FDs solo si Prometheus                                        │  │
+│  │  ├─ Performance Budget (Lighthouse CI) — CONDICIONAL solo frontend: assert     │  │
+│  │  │   por métrica, mediana 3–5 runs, upload filesystem                         │  │
+│  │  └─ Auto-scaling Validation — CONDICIONAL solo si prod tiene HPA: idéntico    │  │
+│  │      con behavior explícito; mide escalar→Ready→p95 recuperado; scale-in;     │  │
+│  │      si no escala nodos: registrar "nivel nodo NO validado"                   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
-│  │  └─ DDoS resilience / rate-limit validation under load                         │  │
+│  │  └─ Rate-limit bajo carga legítima: vigilar 429/503 inesperados (dueño St.7)   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
+│  # QUITADO: DDoS resilience (Shield Advanced 3.000 USD/mes; simulación solo APN;   │
+│  #   DoS/DDoS y request flooding prohibidos por AWS)                                 │
+│  # MOVIDO a Stage 11: Web Vitals de campo (RUM)                                     │
+│  # NO AQUÍ: canary/auto-rollback (Stage 10), SLO/error budgets (Stage 11)          │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼

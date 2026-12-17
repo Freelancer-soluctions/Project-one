@@ -261,3 +261,5 @@ En que casos es mejor usar npx que npm
 NOTA: SE DEBE REALIZAR UNA VALIDACION FINAL DE CADA UNOS DE LOS JOBS CON LA ESTRATEGIA PROPUESTA (SH) YA QUE SE EVIDENCIO DISCRPANCIAS CON EL RUN DEL PIPELINE Y LOCAL, TAMBIEN PARA VERIFICAR QUE FUE CORRECTAMENTE IMPLEMENTADO TODO
 
 Qu pasa con los jobs o stages que espera el build que solo se ejecuta al hacer merge a una pr
+
+como controlar lo que hace el agente suele eliminar o alterar cosas que no se le pide (hasness) nunca eliminaré archivos sin tu consentimiento
