@@ -4122,7 +4122,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  └────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                      │
 │  QUALITY / SECURITY / GOVERNANCE: regla DAST en §66.2; claims verificados en §67/§68 │
-│                                                                                      ││                                                                                      │
+│                                                                                      ││ │
 │  Orden de ejecución (seguro): TESTING → DAST de SECURITY (comparten staging/datos) →
 │  QUALITY (puede ir en paralelo con SECURITY si no comparten datos) → GOVERNANCE al final
 │  (agrega resultados de las tres anteriores).                                          │
