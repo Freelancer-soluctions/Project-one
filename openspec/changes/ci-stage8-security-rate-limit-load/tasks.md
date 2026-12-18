@@ -16,4 +16,3 @@
 - [ ] 3.1 Ejecutar load/spike con rate-limit activo; verificar sin 429 inesperados
 - [ ] 3.2 openspec validate ci-stage8-security-rate-limit-load
 - [ ] 3.3 Actualizar docs/traceability/ci-stage8-security-rate-limit-load.md
-      """

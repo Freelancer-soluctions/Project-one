@@ -37,9 +37,10 @@ Verifica que la carga legítima NO dispare 429/503 inesperados dentro de load y 
 ## Dependencias
 
 - ci-stage8-performance-preconditions (aggregator modes)
+- ci-stage8-load-test-gate (MODIFIES its load job to add the 429 expected/unexpected counter)
+- ci-stage8-spike-test-gate (MODIFIES its spike job to add the 429 expected/unexpected counter)
 - ci-stage7-rate-limit-burst-shape (dueño del rate-limit)
 
 ## Veredicto blocking/advisory
 
 - Bloqueante, CONDICIONAL: skip autorizado solo si staging no tiene rate-limit activo (debe declararse en el aggregator stage8-\* conditional-skip list).
-  """
