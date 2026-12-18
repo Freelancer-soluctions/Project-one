@@ -4208,6 +4208,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           trivy image \
             --compliance docker-cis-1.6.0 \
+            --scanners misconfig \
             --severity HIGH,CRITICAL \
             --format table \
             --exit-code 1 \
