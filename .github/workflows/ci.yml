@@ -1305,7 +1305,7 @@ jobs:
     #   cláusula, sólo `!cancelled()` correría con upstream SKIPPED y la validación de
     #   presencia emitiría un `::error::` falso por artifacts legítimamente ausentes.
     #   El carril PR queda cubierto por propagación: `test-unit-client` sólo corre en PRs.
-    if: ${{ !cancelled() && needs.test-unit-client.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.test-unit-client.result == 'success' }}
     name: 'Prebuild Quality: Client Coverage'
     needs: [test-unit-client]
     runs-on: ubuntu-latest
