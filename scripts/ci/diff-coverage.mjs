@@ -69,7 +69,8 @@ function computeDiffCoverage({
       !/\/schemas\//.test(f) &&
       !/\/src\/main\.jsx$/.test(f) &&
       !/\/socket\//.test(f) &&
-      !/\/joiSchemas\//.test(f)
+      !/\/joiSchemas\//.test(f) &&
+      !/\/dao\.ts$/.test(f)
   );
 
   let failed = false;

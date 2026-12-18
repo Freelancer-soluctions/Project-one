@@ -60,7 +60,7 @@ archivo y en spec.md/tasks.md. Items pendientes (suggestions, no bloqueantes):
 - m1 (MINOR): nombrar explícitamente el agregador raíz (`deploy-production`) y añadir task de verificación de ciclo.
 - m2 (MINOR): clarificar task 1.5 (no existe set "raíz" en el script) — duplicado de 3.2 o eliminar.
 - m5 (MINOR): D1 cita "5 sub-cajas verificadas (§71)" pero §71 solo documenta TESTING; las 4 sub-cajas vienen de §23.3.
-- m6 (MINOR): reconciliar el diagrama §23.3 "cadena secuencial" con el DAG paralelo de D2/D6.
+- m6 (MINOR): **aplicado** — §23.3 "Sequential" → "Cadena lógica (agregadores en paralelo; raíz exige todos)"; PERFORMANCE box marcado transitorio.
 - m8 (MINOR): documentar el corte de convención `ci-stage8-*` → `cd-stage9-*` (stages CD 6-11).
 - m9 (MINOR): commit hygiene — el trabajo de docs Stage 9 aterrizó dentro de `f9fc6c22` (scope incorrecto).
 - nits: triplicación de literales de modo; `stage9-performance` vacuo transitorio; cross-ref a security-gate/policy-waf.

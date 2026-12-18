@@ -4218,7 +4218,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  ├─ Integridad: recalcula SHA-256 de cada archivo y compara con el manifiesto. │  │
   │  │     │   Falta o distinto → FAIL                                                │  │
   │  │  ├─ Disponibilidad: artifact/run ya vencido (retención) → FAIL (fail-closed);  │  │
-  │  │     │   la copia duradera la hace el Compliance evidence archive de Stage 9    │  │
+  │  │     │   sin fallback automático: la copia duradera (Compliance evidence        │  │
+  │  │     │   archive) es para auditoría; el release queda bloqueado hasta regenerar │  │
   │  │  ├─ Enlace exacto: commit SHA + digest del manifiesto == el candidato que      │  │
   │  │     │   Stage 10 desplegará (mismo digest, sin rebuild). Si difiere → FAIL     │  │
   │  │  ├─ Vigencia: un commit nuevo o digest distinto invalida el record (mejor      │  │
@@ -4241,10 +4242,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  # NO AQUÍ: resultados de rendimiento → caja GOVERNANCE                        │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-  │  │  PERFORMANCE (entrada nueva — consume Stage 8)                                 │  │
+  │  │  PERFORMANCE (consume Stage 8; agregador transitorio)                            │  │
   │  │  ├─ Resultado de load + spike del release candidate                             │  │
   │  │  ├─ Fecha del último soak + stress de la misma línea de versión                │  │
-  │  │  └─ baseline.json (Stage 8)                                                     │  │
+  │  │  ├─ baseline.json (Stage 8)                                                     │  │
+  │  │  └─ # transitorio: needs vacío hasta que Stage 8 aterrice en deploy.yml         │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
   │  │  GOVERNANCE (Paso 5 del ciclo — Branch Protection lee esto)                    │  │
@@ -4275,7 +4277,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  └─ Penetration Testing approval (scheduled/third-party for critical)          │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │                                                                                      │
-  │  Sequential: testing → performance → security → governance approval chain.          │
+  │  Cadena lógica: testing → performance → security → governance (agregadores en       │
+  │  paralelo; el agregador raíz exige todos). `stage9-performance` es transitorio:    │
+  │  needs vacío hasta que Stage 8 aterrice en deploy.yml.                              │
  │  Branch Protection (Paso 5 del ciclo) lee todos estos resultados passivamente.       │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -13231,7 +13235,8 @@ TESTING
     ├─ Integridad: recalcula SHA-256 de cada archivo y compara con el manifiesto.
     │   Falta o distinto → FAIL
     ├─ Disponibilidad: artifact/run ya vencido (retención) → FAIL (fail-closed);
-    │   la copia duradera la hace el Compliance evidence archive de Stage 9
+    │   sin fallback automático: la copia duradera (Compliance evidence archive)
+    │   es para auditoría; el release queda bloqueado hasta regenerar el record
     ├─ Enlace exacto: commit SHA + digest del manifiesto == el candidato que
     │   Stage 10 desplegará (mismo digest, sin rebuild). Si difiere → FAIL
     ├─ Vigencia: un commit nuevo o digest distinto invalida el record (mejor
