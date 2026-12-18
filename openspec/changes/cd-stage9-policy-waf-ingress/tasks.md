@@ -11,3 +11,4 @@
 - [ ] 2.1 Test con Ingress sin anotación → fail; con anotación → pass
 - [ ] 2.2 openspec validate cd-stage9-policy-waf-ingress
 - [ ] 2.3 Actualizar docs/traceability/cd-stage9-policy-waf-ingress.md
+      """

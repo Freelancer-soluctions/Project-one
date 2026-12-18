@@ -73,6 +73,9 @@ export function parseKubectlTop(text) {
     if (!trimmed || trimmed.startsWith('NAME')) continue;
     const parts = trimmed.split(/\s+/);
     if (parts.length < 3) continue;
+    // Skip unknown/unavailable pods (kubectl reports "<unknown>" for
+    // pods whose metrics aren't ready yet).
+    if (parts[0].startsWith('<')) continue;
     const cpuMillicores = parseCpuMillicores(parts[1]);
     const memoryMiB = parseMemoryMiB(parts[2]);
     if (cpuMillicores === null || memoryMiB === null) continue;

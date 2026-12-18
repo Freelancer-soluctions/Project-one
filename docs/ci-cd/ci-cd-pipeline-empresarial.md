@@ -92,10 +92,7 @@
 68. [Stage 7 — Quality (Caja verificada)](#68-stage-7--quality-caja-verificada)
 69. [Stage 7 — Governance (Caja verificada)](#69-stage-7--governance-caja-verificada)
 70. [Stage 8 — Security (Caja verificada)](#70-stage-8--security-caja-verificada)
-71. [Stage 8 — Performance (Caja verificada)](#72-stage-8--performance-caja-verificada)
-72. [Stage 9 — UAT / Acceptance gate (Caja verificada)](#71-stage-9--uat--acceptance-gate-caja-verificada)
-73. [Stage 9 — Governance (Caja verificada)](#73-stage-9--governance-caja-verificada)
-74. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
+71. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
 
 ---
 
@@ -1701,13 +1698,6 @@ jobs:
 
 ## 11. Stage 9 — Acceptance / UAT Stage
 
-> **Re-scoping (re-verificación §71, 2026-12-17):** en la caja §23.3, Stage 9 (sub-caja TESTING) es un gate que
-> **VERIFICA** el Acceptance record + evidence manifest producidos en Stage 7; **no ejecuta ni repite UAT** y la
-> firma manual ocurre en Stage 7 (una segunda firma en Stage 9 no aportaría valor). La aprobación humana del
-> deploy es de la caja GOVERNANCE (Environment Protection Rules o `workflow_dispatch` en privado+Free). La caja
-> verificada, el veredicto blocking/advisory por ítem, el mapeo OpenSpec y las fuentes están en **§71**. Los
-> apartados siguientes describen el UAT como práctica (input de Stage 7) y quedan subordinados a ese re-scoping.
-
 ### 11.1 Descripción
 
 El stage de aceptación valida que el sistema **cumple los criterios de aceptación del negocio**: pruebas funcionales,
@@ -1737,12 +1727,12 @@ negocio/producto. Combina automatización (tests de aceptación BDD) con validac
 
 ### 11.4 Herramientas comunes
 
-| Categoría  | Herramientas                                                                                                                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BDD        | Cucumber, Gherkin, Playwright/Cypress con BDD                                                                                                                                                      |
-| UAT env    | Preview environments, staging dedicado                                                                                                                                                             |
-| Aprobación | GitHub Environments (required reviewers), Jira transitions — required reviewers solo en repo público (Free/Pro/Team) o Enterprise; en privado+Free → `workflow_dispatch` con allowlist (ver §71.6) |
-| Checklist  | PR templates, release notes, DoD                                                                                                                                                                   |
+| Categoría  | Herramientas                                               |
+| ---------- | ---------------------------------------------------------- |
+| BDD        | Cucumber, Gherkin, Playwright/Cypress con BDD              |
+| UAT env    | Preview environments, staging dedicado                     |
+| Aprobación | GitHub Environments (required reviewers), Jira transitions |
+| Checklist  | PR templates, release notes, DoD                           |
 
 ### 11.5 Mejores prácticas
 
@@ -1773,11 +1763,6 @@ negocio/producto. Combina automatización (tests de aceptación BDD) con validac
 - <https://www.martinfowler.com/bliki/DefinitionOfDone.html>
 
 ### 11.9 Ejemplo práctico — GitHub Actions
-
-> **Nota (re-verificación §71):** ejemplo histórico en el que Stage 9 **ejecuta** Playwright. Con el
-> re-scoping de la caja §23.3 la ejecución de UAT pertenece a Stage 7 (TESTING) y Stage 9 solo **verifica** el
-> record; se conserva como referencia de patrón (`workflow_run` + `environment`), no como implementación
-> vigente. La verificación real está en `deploy.yml` (`deploy-production` → `acceptance-record.mjs --verify`).
 
 ```yaml
 # .github/workflows/acceptance.yml
@@ -1950,7 +1935,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Run k6 load test
-        uses: grafana/k6-action@b5546982b9d0c5a4585d6e346ad31264591c8fc5 # v0.3.1  # ARCHIVADO: migrar a grafana/setup-k6-action + grafana/run-k6-action
+        uses: grafana/k6-action@b5546982b9d0c5a4585d6e346ad31264591c8fc5 # v0.3.1
         with:
           filename: e2e/performance/load-test.js
           flags: --out json=results.json
@@ -4213,102 +4198,45 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │                                                                                      │
   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
   │  │  TESTING                                                                       │  │
-  │  │  └─ UAT / Acceptance gate — VERIFICA el record; NO ejecuta ni repite UAT       │  │
-  │  │     (ejecución/firma: Stage 7 TESTING; record/manifiesto: Stage 7 GOVERNANCE)  │  │
-  │  │  ├─ Input: Acceptance record + evidence manifest de Stage 7 GOVERNANCE,        │  │
-  │  │     │   descargados por artifact ID (run-id + token con actions:read)          │  │
-  │  │  ├─ Integridad: recalcula SHA-256 de cada archivo y compara con el manifiesto. │  │
-  │  │     │   Falta o distinto → FAIL                                                │  │
-  │  │  ├─ Disponibilidad: artifact/run ya vencido (retención) → FAIL (fail-closed);  │  │
-  │  │     │   sin fallback automático: la copia duradera (Compliance evidence        │  │
-  │  │     │   archive) es para auditoría; el release queda bloqueado hasta regenerar │  │
-  │  │  ├─ Enlace exacto: commit SHA + digest del manifiesto == el candidato que      │  │
-  │  │     │   Stage 10 desplegará (mismo digest, sin rebuild). Si difiere → FAIL     │  │
-  │  │  ├─ Vigencia: un commit nuevo o digest distinto invalida el record (mejor      │  │
-  │  │     │   práctica de diseño); edad máxima = 30 d [diseño propio, §71.5]         │  │
-  │  │  ├─ Completitud: checklist firmado, aprobador nombrado, criterios de           │  │
-  │  │     │   aceptación definidos ANTES (IDs de requisito del PRD), sin pendientes  │  │
-  │  │  ├─ Waivers: ninguno vencido en el registro de Stage 7. Vencido → FAIL         │  │
-  │  │  ├─ SoD: si aprobador == autor, debe existir la excepción registrada           │  │
-  │  │     │   (el gate verifica la excepción, no la decide)                          │  │
-  │  │  ├─ Rechazo: un record "rejected" se conserva y bloquea                        │  │
-  │  │  ├─ Hotfix: el gate no se salta; checklist reducido + post-revisión [§71.5]    │  │
-  │  │  └─ Salida: veredicto PASS/FAIL + referencia al record → GOVERNANCE de Stage 9 │  │
-  │  │         (Consolidación de audit trail + Compliance evidence archive)           │  │
-  │  │  # QUITADO: "firma manual de QA" como acto de este stage. La firma manual      │  │
-  │  │  #   ocurre en Stage 7; aquí solo se verifica (repetirla sería una segunda     │  │
-  │  │  #   firma sin valor nuevo)                                                    │  │
-  │  │  # NO AQUÍ: clic humano para aprobar el deploy → Manual/Environment            │  │
-  │  │  #   Protection Rules (GOVERNANCE, Stage 9). En repo privado+Free no hay       │  │
-  │  │  #   required reviewers                                                       │  │
-  │  │  # NO AQUÍ: resultados de rendimiento → caja GOVERNANCE                        │  │
+  │  │  └─ UAT / Acceptance gate: CONSUME Acceptance record + evidence manifest de    │  │
+  │  │     Stage 7 GOVERNANCE (no repite UAT)                                          │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-  │  │  PERFORMANCE (consume Stage 8; veredicto mecánico)                              │  │
-  │  │  ├─ Veredicto: scripts/ci/perf-verdict.mjs (post-proceso, determinista)        │  │
-  │  │  │   · entradas: summary.json + umbrales + baseline.json (+ modo warn-only/    │  │
-  │  │  │     vinculante)                                                              │  │
-  │  │  │   · salida: perf-verdict.json — secciones load, spike, 429 inesperados,     │  │
-  │  │  │     Lighthouse*, autoscaling* → PASS | FAIL | WARN-ONLY | N/A (declarado)   │  │
-  │  │  │   · corrida abortada o sin resumen → FAIL                                    │  │
-  │  │  ├─ Registro de corrida (perf-run-record.json, UNO por corrida, incl. soak y   │  │
-  │  │  │   stress): tipo, digest, commit, línea de versión, entorno, runner, fecha,  │  │
-  │  │  │   veredicto, SHA-256 de cada archivo, SHA-256 de baseline.json usado        │  │
-  │  │  ├─ Integridad: SHA-256 de cada archivo vs run record                          │  │
-  │  │  ├─ Enlace: digest + commit del run record vs candidato                        │  │
-  │  │  ├─ Soak: última corrida de soak exitosa desde su run record (token           │  │
-  │  │  │   actions:read)                                                             │  │
-  │  │  ├─ Baseline: baseline.json no se aflojó vs main                              │  │
-  │  │  ├─ Escenarios del spike etiquetados por fase (base / ráfaga / recuperación)  │  │
-  │  │  ├─ CPU del generador: muestreo registrado en el run record (o proxy           │  │
-  │  │  │   dropped_iterations)                                                        │  │
-  │  │  └─ baseline.json versionado en el repo y cambiado solo por PR (CODEOWNERS)    │  │
+  │  │  PERFORMANCE (entrada nueva — consume Stage 8)                                 │  │
+  │  │  ├─ Resultado de load + spike del release candidate                             │  │
+  │  │  ├─ Fecha del último soak + stress de la misma línea de versión                │  │
+  │  │  └─ baseline.json (Stage 8)                                                     │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-  │  │  GOVERNANCE (Stage 9 — gate pre-producción; A→B→C, fail-closed)                │  │
-  │  │  ├─ A. VERIFICACIONES AUTOMÁTICAS (leen registros; no ejecutan ni re-deciden) │  │
-  │  │  │   · Integridad y enlace (UNA vez, compartido): SHA-256 vs manifiesto Stage 7│  │
-  │  │  │     + run records Stage 8; commit + digest == candidato Stage 10            │  │
-  │  │  │   · Quality: registro de Stage 4 (analysisId + alert_status + commit); NO   │  │
-  │  │  │     API viva (PR analyses se borran a 30 d sin análisis)                   │  │
-  │  │  │   · Security: sección de seguridad del readiness.json de Stage 7           │  │
-  │  │  │     (DAST sin High/Critical nuevos sin waiver; Prowler advisory → informado)│  │
-  │  │  │   · Release Notes + CHANGELOG == versión del candidato (Stage 5)           │  │
-  │  │  │   · Policy-as-code (Conftest; Kyverno solo si K8s): plan prod (read-only), │  │
-  │  │  │     task def (imagen solo por digest), WAF vía configuration.expressions   │  │
-  │  │  │     .references + prueba negativa (ARN desconocido antes del apply)        │  │
-  │  │  │   · Rollback gate: digest prod vigente (Deployment event record Stage 10),  │  │
-  │  │  │     digest anterior retenido (no purgable por Stage 11) + attestation,     │  │
-  │  │  │     migraciones expand-only (destructiva → waiver), contract = release aparte│  │
-  │  │  │   · Code freeze check (ventana vigente; excepción explícita y acotada; se   │  │
-  │  │  │     REPITE en Stage 10)                                                    │  │
-  │  │  │   · Waivers y SoD: ninguno vencido; excepciones registradas                │  │
-  │  │  ├─ B. APROBACIÓN HUMANA (solo si A pasó)                                     │  │
-  │  │  │   · Clasificación de riesgo (rutas/labels → estándar | alto) [diseño propio]│  │
-  │  │  │   · Environment approval: prevent self-review; digest+commit fijados antes; │  │
-  │  │  │     caducidad ≤7 d [diseño propio; tope nativo 30 d]                      │  │
-  │  │  │   · (privado+Free: workflow_dispatch con aprobador ≠ autor ≠ quien dispara) │  │
-  │  │  │   · Security Review Board — SOLO si riesgo alto                           │  │
-  │  │  │   · Change Request (Issue con plantilla): ID, riesgo, rollback, freeze     │  │
-  │  │  ├─ C. SELLADO                                                                   │  │
-  │  │  │   · Release evidence bundle (índice) → adjunto a la release en BORRADOR    │  │
-  │  │  │     (semantic-release draftRelease=true); Stage 10 la publica inmutable.    │  │
-  │  │  │     Cierra el hueco de "copia duradera" de Stage 11                        │  │
-  │  │  │   · Rechazo: bundle + motivo conservados; bloquea                            │  │
-  │  │  └─ Ruta de emergencia: mismo gate, checklist reducido + post-revisión          │  │
-  │  │     # DEPENDENCIA Stage 5: semantic-release draftRelease=true + releases        │  │
-  │  │     #   inmutables activadas; si Stage 5 publica directamente, el bundle no   │  │
-  │  │     #   podrá adjuntarse. DORA no asocia revisión externa formal con menos    │  │
-  │  │     #   fallos (corrección); SRB solo para riesgo alto es diseño propio.      │  │
+  │  │  GOVERNANCE (Paso 5 del ciclo — Branch Protection lee esto)                    │  │
+  │  │  ├─ Manual/Environment Protection Rules (GitHub environment approval)          │  │
+  │  │  │   (si repo privado+Free: sustituir por gate workflow_dispatch con aprobador │  │
+  │  │  │    registrado; dejar el original como comentario #)                          │  │
+  │  │  ├─ Security Review Board approval (for high-risk changes)                     │  │
+  │  │  ├─ Quality gate (SonarQube quality gate pass)                                 │  │
+  │  │  ├─ Security gate: consume artifacts Stage 7 SECURITY (DAST + Prowler)         │  │
+  │  │  ├─ Release Notes + CHANGELOG verification                                     │  │
+  │  │  ├─ Compliance evidence archive (SOC2/ISO 27001): copia duradera aquí de       │  │
+  │  │  │   evidencia Stage 7 + manifiesto + resúmenes Stage 8, antes de vencer el    │  │
+  │  │  │   artifact (90 d); verificar hashes SHA-256 contra el manifiesto            │  │
+  │  │  ├─ (MOVIDO/CONSUMO desde Stage 4/7/8) Audit trail consolidation — evidencia  │  │
+  │  │  │   de Stage 4/7/8 + waiver register + excepciones de separación de funciones;│  │
+  │  │  │   waiver con fecha vencida BLOQUEA                                           │  │
+  │  │  ├─ Change record/ticket linkage (viene del Paso 6; aquí o Stage 10)          │  │
+  │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
+  │  │  │   · Regla: Ingress público (class alb) DEBE declarar wafv2-acl-arn          │  │
+  │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
+  │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
+  │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
+  │  │     schema es backward-compatible; migration-down solo aplica a cambios      │  │
+  │  │     destructivos no-expandibles (ver docs/ci-cd/stage-6-deploy-staging-adjusted.md) │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
   │  │  SECURITY                                                                      │  │
   │  │  └─ Penetration Testing approval (scheduled/third-party for critical)          │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
   │                                                                                      │
-  │  Cadena lógica: testing → performance → security → governance (agregadores en       │
-  │  paralelo; el agregador raíz exige todos). `stage9-performance` es transitorio:    │
-  │  needs vacío hasta que Stage 8 aterrice en deploy.yml.                              │
+  │  Sequential: testing → performance → security → governance approval chain.          │
  │  Branch Protection (Paso 5 del ciclo) lee todos estos resultados passivamente.       │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -6883,8 +6811,6 @@ jobs:
         run: curl -sf https://staging.project-one.example.com/health || exit 1
 
   # ── Stage 9: Acceptance / UAT ────────────────────────────────────
-  # NOTA (re-verificación §71): ejemplo histórico. Con el re-scoping de §23.3, la
-  # ejecución de UAT es de Stage 7 (TESTING); Stage 9 solo VERIFICA el record.
   acceptance:
     name: 'Stage 9: Playwright E2E'
     runs-on: ubuntu-latest
@@ -6925,7 +6851,7 @@ jobs:
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
       - name: k6 load test
-        uses: grafana/k6-action@b5546982b9d0c5a4585d6e346ad31264591c8fc5 # v0.3.1  # ARCHIVADO: migrar a grafana/setup-k6-action + grafana/run-k6-action
+        uses: grafana/k6-action@b5546982b9d0c5a4585d6e346ad31264591c8fc5 # v0.3.1
         with:
           filename: e2e/performance/load-test.js
         env:
@@ -12820,15 +12746,14 @@ SECURITY
 
 #### API Security Testing — BOLA/BFLA + rate-limit
 
-| Claim                                                                                                                     | Estado                                                                                                    | Fuente                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| BOLA (API1:2023) y BFLA (API5:2023) son OWASP Top 10 API 2023                                                             | ✅ Verificado                                                                                             | [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)                     |
-| API4:2023 Unrestricted Resource Consumption: rate limiting en OTP/password recovery                                       | ✅ Verificado ("Limit/throttle… a single operation (e.g. validate an OTP, or request password recovery)") | [OWASP API4:2023](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
-| k6 `http_req_failed` "according to setResponseCallback" — no garantiza 429                                                | ✅ Verificado (doc de k6)                                                                                 | [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)                     |
-| Custom Counter + Threshold es el mecanismo correcto para detectar 429                                                     | ✅ Verificado (Counter y Threshold son métricas oficiales de k6)                                          | [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)                                         |
-| DAST activo y ráfaga requieren aprobación AWS (EKS no permitido; request flooding prohibido; Simulated Events ≥2 semanas) | ✅ Verificado (política de pen-testing de AWS)                                                            | [AWS Penetration Testing](https://aws.amazon.com/security/penetration-testing/)                            |
-| 42Crunch plan gratuito solo no comercial/no productivo                                                                    | ✅ Verificado (página de precios: cotización a medida)                                                    | [42Crunch Pricing](https://42crunch.com/pricing/)                                                          |
-| ZAP API scan NO cubre BOLA (active scan no detecta BOLA)                                                                  | ✅ Verificado (doc de ZAP no documenta pruebas de autorización entre usuarios)                            | Investigación propia                                                                                       |
+| Claim                                                                               | Estado                                                                                                    | Fuente                                                                                                     |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| BOLA (API1:2023) y BFLA (API5:2023) son OWASP Top 10 API 2023                       | ✅ Verificado                                                                                             | [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)                     |
+| API4:2023 Unrestricted Resource Consumption: rate limiting en OTP/password recovery | ✅ Verificado ("Limit/throttle… a single operation (e.g. validate an OTP, or request password recovery)") | [OWASP API4:2023](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
+| k6 `http_req_failed` "according to setResponseCallback" — no garantiza 429          | ✅ Verificado (doc de k6)                                                                                 | [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)                     |
+| Custom Counter + Threshold es el mecanismo correcto para detectar 429               | ✅ Verificado (Counter y Threshold son métricas oficiales de k6)                                          | [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)                                         |
+| 42Crunch plan gratuito solo no comercial/no productivo                              | ✅ Verificado (página de precios: cotización a medida)                                                    | [42Crunch Pricing](https://42crunch.com/pricing/)                                                          |
+| ZAP API scan NO cubre BOLA (active scan no detecta BOLA)                            | ✅ Verificado (doc de ZAP no documenta pruebas de autorización entre usuarios)                            | Investigación propia                                                                                       |
 
 #### Cloud Posture — Prowler
 
@@ -13247,410 +13172,11 @@ SECURITY
 
 ---
 
-## 71. Stage 9 — UAT / Acceptance gate (Caja verificada)
-
-> **Origen:** re-verificación de la caja Stage 9 TESTING (UAT / Acceptance gate), verificada contra fuentes
-> oficiales el 2026-12-17 (ver @researcher verification report). Los claims factuales se citan con URL; los items
-> marcados como **Decisión de diseño** son criterio propio del equipo, no fuente citable. Esta caja **verifica** el
-> record de UAT producido en Stage 7; no ejecuta ni repite UAT (re-scoping confirmado: ver §71.1).
-
-### 71.1 Caja final — TESTING (Stage 9)
-
-```
-TESTING
-└─ UAT / Acceptance gate — VERIFICA el record; NO ejecuta ni repite UAT
-    (ejecución/firma: Stage 7 TESTING; record/manifiesto: Stage 7 GOVERNANCE)
-    ├─ Input: Acceptance record + evidence manifest de Stage 7 GOVERNANCE,
-    │   descargados por artifact ID (run-id + token con actions:read)
-    ├─ Integridad: recalcula SHA-256 de cada archivo y compara con el manifiesto.
-    │   Falta o distinto → FAIL
-    ├─ Disponibilidad: artifact/run ya vencido (retención) → FAIL (fail-closed);
-    │   sin fallback automático: la copia duradera (Compliance evidence archive)
-    │   es para auditoría; el release queda bloqueado hasta regenerar el record
-    ├─ Enlace exacto: commit SHA + digest del manifiesto == el candidato que
-    │   Stage 10 desplegará (mismo digest, sin rebuild). Si difiere → FAIL
-    ├─ Vigencia: un commit nuevo o digest distinto invalida el record (mejor
-    │   práctica de diseño); edad máxima = 30 d [diseño propio, §71.5]
-    ├─ Completitud: checklist firmado, aprobador nombrado, criterios de
-    │   aceptación definidos ANTES (IDs de requisito del PRD), sin pendientes
-    ├─ Waivers: ninguno vencido en el registro de Stage 7. Vencido → FAIL
-    ├─ SoD: si aprobador == autor, debe existir la excepción registrada
-    │   (el gate verifica la excepción, no la decide)
-    ├─ Rechazo: un record "rejected" se conserva y bloquea
-    ├─ Hotfix: el gate no se salta; checklist reducido + post-revisión [§71.5]
-    └─ Salida: veredicto PASS/FAIL + referencia al record → GOVERNANCE de Stage 9
-        (Consolidación de audit trail + Compliance evidence archive)
-
-# QUITADO: "firma manual de QA" como acto de este stage. La firma manual
-#   ocurre en Stage 7; aquí solo se verifica (repetirla sería una segunda
-#   firma sin valor nuevo)
-# NO AQUÍ: clic humano para aprobar el deploy → Manual/Environment
-#   Protection Rules (GOVERNANCE, Stage 9). En repo privado+Free no hay
-#   required reviewers
-# NO AQUÍ: resultados de rendimiento → caja GOVERNANCE
-```
-
-**Veredicto blocking/advisory (por ítem):**
-
-| Ítem de la caja                                                            | Veredicto                           | Justificación                                                                                                                                                                       |
-| -------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Integridad: SHA-256 recalculado == manifiesto (falta o distinto → FAIL)    | **Bloqueante** (fail-closed)        | Determinista, sin dependencias externas; es exactamente la integridad de evidencia que exigen CC8.1 (aprobar antes de implementar) e ISO 27002 8.32 g) (registros de cambios)       |
-| Disponibilidad: artifact/run vencido → FAIL (fail-closed)                  | **Bloqueante** (fail-closed)        | Cadena de evidencia rota = no hay nada verificable; la recuperación la da el Compliance evidence archive (`cd-stage9-evidence-archive`), no el gate. **Orden: archive antes/junto** |
-| Enlace exacto: commit SHA + digest del manifiesto == candidato de Stage 10 | **Bloqueante**                      | Comparación determinista de coste cero; impide desplegar un artefacto distinto del verificado (sin rebuild)                                                                         |
-| Vigencia: commit nuevo/digest distinto invalida; edad máxima 30 d          | **Bloqueante**                      | Determinista; el valor de 30 d es **diseño propio** (§71.5), configurable por `vars`                                                                                                |
-| Completitud: checklist firmado, aprobador, criterios ANTES, sin pendientes | **Bloqueante**                      | Ya fail-closed en el productor (`ci-stage7-acceptance-record`); el consumidor lo re-verifica sin repetir UAT                                                                        |
-| Waiver vencido en el registro de Stage 7                                   | **Bloqueante**                      | Fail-closed por diseño (change `cd-stage9-waiver-expiry`)                                                                                                                           |
-| SoD: aprobador == autor ⇒ existe excepción registrada                      | **Bloqueante** (solo verificación)  | El gate comprueba que la excepción existe; no la decide (eso es governance). Verificación por script → sin dependencia de plan GitHub                                               |
-| Rechazo: record "rejected" conservado y bloqueando                         | **Bloqueante**                      | Un rechazo no puede degradarse en silencio                                                                                                                                          |
-| Hotfix: gate no se salta; checklist reducido + post-revisión               | **Bloqueante**                      | El camino reducido es variante del mismo gate (§71.5), no una exención del gate                                                                                                     |
-| Aprobación humana del deploy (clic → entorno)                              | **Fuera de esta caja** (GOVERNANCE) | En privado+Free no hay required reviewers → `cd-stage9-approval-workflow-dispatch` (workflow_dispatch con allowlist); ver §71.6                                                     |
-| Resultados de rendimiento (load/spike/soak)                                | **Fuera de esta caja** (GOVERNANCE) | Decidido en la caja PERFORMANCE/GOVERNANCE de Stage 9                                                                                                                               |
-
-> **Razón de fondo (blocking desde el día 1):** todos los sub-gates de ESTA caja son verificaciones
-> deterministas por script (`scripts/ci/*`) — no necesitan Environments, required reviewers ni secrets por
-> entorno. Por tanto **la restricción Free+privado no fuerza advisory aquí**; solo afecta a la caja GOVERNANCE
-> (aprobación humana, §71.6). Advisory queda reservado a gates con baseline externo desconocido (p. ej. Prowler
-> en Stage 7/9 SECURITY), que no pertenecen a esta caja.
-
-**¿Cómo Stage 9 conoce el run-id de Stage 7? (resolución del "Sin verificar")**
-
-- **Hoy (repo actual): Stage 7 y Stage 9 están en el MISMO workflow** (`deploy.yml`, "CD Deploy Pipeline"):
-  `governance-acceptance-record` y `governance-release-readiness-report` (Stage 7) y `deploy-production`
-  (Stage 9) comparten run; el run-id es `github.run_id` y el encadenamiento es `needs:`. La descarga actual ya
-  está implementada con `actions/download-artifact` **sin** `run-id` explícito (mismo run) + permiso
-  `actions: read` en el job (`deploy.yml`, pasos "Download Stage 7 acceptance record/release readiness report",
-  ~L1118–1146). No hace falta `workflow_dispatch` input ni `workflow_run`.
-- **Si algún día se separan en workflows distintos**, en orden de preferencia:
-  1. `workflow_run` (automático): `run-id: ${{ github.event.workflow_run.id }}` + `github-token:
-${{ github.token }}` + `permissions: actions: read`. El trigger corre sobre el SHA del default branch —
-     hay que hacer `checkout` con `ref: ${{ github.event.workflow_run.head_sha }}`.
-  2. `workflow_dispatch` con input `run-id` (explícito y auditable, pero manual).
-  3. Descubrimiento `gh run list -w <workflow> --limit 1 --json databaseId` + `gh run download <run_id> -n
-<artifact>` (frágil: "último run completado" puede no ser el del candidato).
-  - `artifact-ids` (input de `actions/download-artifact`) permite apuntar al ID exacto del artifact y así
-    evitar colisiones de nombre entre runs; `upload-artifact@v4+` es inmutable por nombre dentro de un run
-    (no se puede sobrescribir).
-- **Preferencia de diseño:** mantener Stage 7 → Stage 9 en el mismo run (desaparece el token cross-run y el
-  descubrimiento frágil). El mecanismo cross-run queda documentado como contingencia.
-
-### 71.2 Cambios en otros stages (alcance de esta re-verificación)
-
-- **Stage 7 GOVERNANCE (productor)** — el manifiesto/record debe incluir los campos que esta caja verifica:
-  SHA-256 por archivo, commit SHA, digest del manifiesto, aprobador nombrado, criterios con IDs de requisito
-  del PRD, estado del checklist y excepción SoD registrada. Ampliación in-place de
-  `ci-stage7-acceptance-record` / `ci-stage7-release-readiness-report` si algún campo falta.
-- **Stage 10 (consumidor del veredicto)** — el candidato a desplegar debe llevar el mismo commit SHA + digest
-  (mismo artefacto, sin rebuild); el PASS/FAIL de Stage 9 es precondición de `deploy-production`.
-- **Stage 11 / archive** — el export a almacén de 7 años (SOC2/ISO 27001) sigue siendo responsabilidad de
-  Stage 11/infraestructura; esta caja solo exige que la copia duradera (Stage 9 archive) exista antes de
-  bloquear por disponibilidad.
-
-### 71.3 Mapeo OpenSpec (changes necesarios)
-
-| Change                                                                                                                                                                   | Tipo           | Veredicto                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------------------------ |
-| `cd-stage9-aggregator-topology` (NUEVO) — crea los modos `stage9-*` en `scripts/ci/stage-aggregator-verdict.mjs` + jobs agregadores de Stage 9                           | New capability | Bloqueante (primero)     |
-| `cd-stage9-acceptance-verification` (NUEVO) — gate de verificación de ESTA caja (integridad, disponibilidad, enlace exacto, vigencia, completitud, SoD, rechazo, hotfix) | New capability | Bloqueante               |
-| `cd-stage9-performance-verification` (NUEVO) — gate de verificación del record de performance (integridad, enlace, soak, baseline, veredicto)                            | New capability | Bloqueante               |
-| `cd-stage9-governance-gate` (NUEVO) — gate de gobernanza pre-producción (A→B→C, fail-closed): verificaciones automáticas, aprobación humana, sellado, ruta de emergencia | New capability | Bloqueante               |
-| `cd-stage9-evidence-archive` (ya abierto) — copia duradera + verificación de hashes SHA-256                                                                              | In-place       | Bloqueante (fail-closed) |
-| `cd-stage9-waiver-expiry` (ya abierto) — waiver vencido bloquea                                                                                                          | In-place       | Bloqueante (fail-closed) |
-| `ci-stage7-acceptance-record` (ya abierto; PRODUCTOR del record + manifiesto + excepción SoD)                                                                            | In-place       | Bloqueante               |
-| `cd-stage9-approval-workflow-dispatch` (ya abierto; GOVERNANCE — **fuera de esta caja**)                                                                                 | New capability | Bloqueante (gate humano) |
-
-> **Convención:** naming `cd-stage<NN>-<topic>` (stages CD 6–11). El wiring de cada job en el aggregator lo
-> hace cada change en sus propias tasks (precedente: `ci-stage7-acceptance-record` → `stage7-acceptance-complete`);
-> como **no existe todavía ningún modo `stage9-*`** en `stage-aggregator-verdict.mjs` (los changes de Stage 9
-> lo marcan como "a crear"), el primer cambio de la caja es la topología, siguiendo el precedente de
-> `ci-stage-aggregator-topology`. Orden: (1) `cd-stage9-aggregator-topology`; (2) en paralelo
-> `cd-stage9-evidence-archive` + `cd-stage9-waiver-expiry` + ampliación de `ci-stage7-acceptance-record`;
-> (3) `cd-stage9-acceptance-verification` y `cd-stage9-performance-verification` (dependen de 1 y 2);
-> (4) `cd-stage9-approval-workflow-dispatch` (independiente, GOVERNANCE). \*\*Total para esta caja: 4 changes nuevos
->
-> - 3 ya abiertos\*\* (más 1 ya abierto fuera de la caja).
-
-### 71.4 Claims verificados (con fuente)
-
-| Claim                                                                                                                                                                                                                                                                                                                                                                                                                                         | Estado                                                | Fuente                                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Descarga cross-run: `github-token` + `run-id` + permiso `actions: read`; sin token solo aplica al run actual                                                                                                                                                                                                                                                                                                                                  | ✅ Verificado                                         | [GitHub Blog: v4 artifacts](https://github.blog/news-insights/product-news/get-started-with-v4-of-github-actions-artifacts) · [actions/download-artifact README](https://github.com/actions/download-artifact) · [docs: Storing and sharing data](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow)            |
-| Retención: 90 d por defecto; repo y org configurables (Settings → Actions → General); pública 1–90 d; privada 1–400 d; `retention-days` por artifact en `upload-artifact`                                                                                                                                                                                                                                                                     | ✅ Verificado                                         | [docs: repo retention](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) · [docs: org retention](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) |
-| Configurar retención funciona en plan Free (la UI de repo/org no tiene gate por plan; el límite es visibilidad, no plan)                                                                                                                                                                                                                                                                                                                      | ✅ Verificado (por ausencia de restricción en docs)   | Mismas páginas de docs de GitHub (sin nota de plan)                                                                                                                                                                                                                                                                                                                                                  |
-| Desde 2026-10-01 la política de retención aplica también a checks, workflow runs y commit statuses (antes ≥400 d)                                                                                                                                                                                                                                                                                                                             | ✅ Verificado                                         | [docs (IMPORTANT)](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) · [GitHub changelog 2026-07-17](https://github.blog/changelog/2026-07-17-actions-retention-will-cover-checks-workflow-runs-and-statuses/)                                                        |
-| required reviewers y wait timer: solo repos **públicos** en Free/Pro/Team (en privado → Enterprise); environments + environment secrets en privado requieren Pro/Team; en Free+privado no se pueden configurar environments (y al pasar de público a privado se ignoran reglas y secrets)                                                                                                                                                     | ✅ Verificado                                         | [docs: Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) · [docs: Managing environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)                                                                                                                        |
-| "Allow administrators to bypass configured protection rules": bypass habilitado por defecto; puede desactivarse por entorno                                                                                                                                                                                                                                                                                                                   | ✅ Verificado                                         | [docs: Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)                                                                                                                                                                                                                                                                |
-| Un job pendiente de aprobación que no se aprueba en 30 días falla automáticamente                                                                                                                                                                                                                                                                                                                                                             | ✅ Verificado                                         | [docs: Deploying with GitHub Actions](https://docs.github.com/en/actions/use-cases-and-examples/deploying/deploying-with-github-actions)                                                                                                                                                                                                                                                             |
-| "La aprobación no se resetea con commits nuevos" **no es un requisito documentado** de GitHub ni de CC8.1/ISO 27002; los runs están anclados a un SHA (un push crea un run nuevo que exige aprobación nueva por construcción) → la invalidación del record ante un commit nuevo es **diseño propio**                                                                                                                                          | ⚠️ Confirmado como buena práctica (no como requisito) | Docs oficiales de GitHub: silencio al respecto (solo aprobación por run); fuente secundaria (blog): "approval attaches to the run, not to the commit" — [Modern Git Academy](https://moderngitacademy.com/github-actions/advanced/deployment-approvals) (marcada como no oficial)                                                                                                                    |
-| Texto oficial CC8.1 (Change Management): "The entity authorizes, designs, develops or acquires, configures, documents, tests, approves, and implements changes…" + points of focus (Approves System Changes, Tests System Changes, Deploys System Changes con segregación de responsabilidades)                                                                                                                                               | ✅ Verificado                                         | [AICPA: 2017 Trust Services Criteria with Revised Points of Focus — 2022 (PDF oficial)](https://aicpa.org/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022) · [PDF en CDN de AICPA](https://assets.ctfassets.net/rb9cdnjh59cm/5jT1narHNQNzt4JGlkd1gr/248661d08e42531329d147782a6f8854/Trust-services-criteria.pdf)                                                  |
-| ISO/IEC 27002:2022 **8.32 Change management** — Control: "Changes to information processing facilities and information systems should be subject to change management procedures."; Purpose: "To preserve information security when executing changes."; Guidance exige 9 puntos incl. **b) authorization**, **d) tests and acceptance of tests (see 8.29)**, **f) emergency/contingency + fall-back**, **g) maintaining records of changes** | ✅ Verificado                                         | [ISO catálogo ISO/IEC 27002:2022](https://www.iso.org/standard/70636.html) (texto completo de la norma es de pago; verificado en copia íntegra alojada por Anatel: [ISO/IEC 27002 (PDF)](https://sistemas.anatel.gov.br/anexar-api/publico/anexos/download/1562bd82f9ce0e535d35a8a84655b9ab))                                                                                                        |
-| ISO/IEC 27002:2022 **8.29 Security testing in development and acceptance** — Control: "Security testing processes should be defined and implemented in the development life cycle."; Purpose: "To validate if information security requirements are met when applications or code are deployed to the production environment." (relación 8.32 d) → 8.29: la aceptación de tests del cambio se rige por 8.29)                                  | ✅ Verificado                                         | Mismas fuentes que 8.32                                                                                                                                                                                                                                                                                                                                                                              |
-
-### 71.5 Decisiones de diseño (propuestas — sin fuente normativa)
-
-| Decisión                   | Valor propuesto                                                                                                                                                          | Sustento                                                                                                                                                                                                                                                                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Edad máxima del record** | **30 días** (`vars.STAGE9_RECORD_MAX_AGE_DAYS`, default `30`)                                                                                                            | (1) Precedente de plataforma: GitHub expira a los 30 días un job pendiente de aprobación. (2) Holgura 3× dentro de la retención por defecto de artifacts (90 d) para reintentos/encadenamientos. (3) Cadencia de release semanal/quincenal: un record de >30 d describe un candidato ya no vigente. Ni ISO 27002 8.32 ni CC8.1 fijan edad → **criterio propio**, configurable |
-| **Hotfix: gate reducido**  | El gate **nunca** se salta. Checklist reducido = integridad SHA-256 + enlace exacto + completitud del registro + aprobación de emergencia nombrada + registro de waivers | ISO 27002 8.32 f) exige procedimientos de emergencia/contingencia con fall-back para cambios; CC8.1 exige **aprobar Y probar antes** de implementar → la post-revisión no sustituye la pre-aprobación, por eso el gate corre siempre                                                                                                                                          |
-| **Hotfix: post-revisión**  | **≤5 días hábiles** tras el deploy: checklist completo + revisión del uso del camino reducido, registrada en el audit trail                                              | Sin plazo → el camino reducido se degrada en bypass. 5 días hábiles = criterio propio (ventana típica de post-implementation review; sin fuente normativa exacta). Incumplimiento → waiver con vencimiento (bloquea vía `cd-stage9-waiver-expiry`) o bloqueo del siguiente release                                                                                            |
-| **Digest del manifiesto**  | SHA-256 del propio manifiesto, calculado al generarlo (Stage 7) y re-en Stage 9                                                                                          | Evita que un manifiesto sustituido pero "formalmente válido" pase la verificación; complementa el enlace commit SHA + digest                                                                                                                                                                                                                                                  |
-
-### 71.6 Datos que dependen de la operación (no verificables desde aquí)
-
-| Dato                                                           | Regla de decisión                                                                                                                                                           | Estado                                                                      |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| ¿Repo público o privado? (¿plan Free?)                         | Público → environments con required reviewers disponibles; privado+Free → sin environments: gate `workflow_dispatch` con allowlist (`cd-stage9-approval-workflow-dispatch`) | **Pendiente (ops) — sigue siendo el dato decisivo para la caja GOVERNANCE** |
-| ¿Stage 7 y Stage 9 siguen en el mismo workflow (`deploy.yml`)? | Mismo run → `github.run_id` + `needs:` (mecanismo actual); si se separan → `workflow_run` o input `run-id` + `actions: read` (§71.1)                                        | Regla de diseño                                                             |
-| Retención configurada (repo y org)                             | Confirmar Settings → Actions → General → Artifact and log retention (hasta 400 d en privado)                                                                                | Pendiente (ops)                                                             |
-| ¿Se implementa el evidence archive ANTES que el gate?          | El fail-closed de disponibilidad exige que la copia duradera exista; si no, un artifact vencido bloquea sin recuperación                                                    | Orden de cambios (§71.3)                                                    |
-| Allowlist de aprobadores (`vars.STAGE9_APPROVER_ALLOWLIST`)    | Pertenecen a la caja GOVERNANCE, fuera de esta caja                                                                                                                         | Pendiente (ops)                                                             |
-
-### 71.7 Fuentes de esta sección
-
-1. [GitHub Blog — Get started with v4 of GitHub Actions Artifacts (cross-run downloads: `github-token`, `run-id`, `actions:read`)](https://github.blog/news-insights/product-news/get-started-with-v4-of-github-actions-artifacts)
-2. [actions/download-artifact — README (inputs `run-id`, `github-token`, `artifact-ids`)](https://github.com/actions/download-artifact)
-3. [GitHub Docs — Storing and sharing data from a workflow (retención, `retention-days`)](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow)
-4. [GitHub Docs — Managing GitHub Actions settings for a repository (retención checks/runs/statuses/artifacts/logs; aviso 2026-10-01)](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)
-5. [GitHub Docs — Configuring the retention period… in your organization](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization)
-6. [GitHub Changelog — Actions retention will cover checks, workflow runs, and statuses (2026-07-17)](https://github.blog/changelog/2026-07-17-actions-retention-will-cover-checks-workflow-runs-and-statuses/)
-7. [GitHub Docs — Deployments and environments (required reviewers solo público en Free/Pro/Team; environment secrets; allow administrators to bypass)](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
-8. [GitHub Docs — Managing environments for deployment (disponibilidad por plan y visibilidad)](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
-9. [GitHub Docs — Deploying with GitHub Actions (aprobación pendiente expira a 30 días)](https://docs.github.com/en/actions/use-cases-and-examples/deploying/deploying-with-github-actions)
-10. [GitHub Docs — Reviewing deployments (aprobar/rechazar/bypass)](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/reviewing-deployments)
-11. [GitHub Docs — OpenID Connect reference (claims `sub` para trust policy: `repo:…:ref:refs/heads/…`, `environment:…`; claims inmutables desde 2026-07-15)](https://docs.github.com/en/actions/reference/security/oidc)
-12. [GitHub Docs — Configuring OpenID Connect in Amazon AWS (condición `sub` en la trust policy)](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
-13. [AICPA — 2017 Trust Services Criteria with Revised Points of Focus — 2022 (CC8.1, PDF oficial)](https://aicpa.org/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022)
-14. [ISO — ISO/IEC 27002:2022 (catálogo oficial; texto completo de pago)](https://www.iso.org/standard/70636.html)
-15. [ISO/IEC 27002:2022 — texto completo (copia alojada por Anatel, Brasil)](https://sistemas.anatel.gov.br/anexar-api/publico/anexos/download/1562bd82f9ce0e535d35a8a84655b9ab)
-16. [Modern Git Academy — GitHub Actions Deployment Approvals (secundaria, marcada: aprobación por run)](https://moderngitacademy.com/github-actions/advanced/deployment-approvals)
-
-### 71.8 Hallazgos de la revisión de diseño/arquitectura (@reviewer, 2026-12-17)
-
-Veredicto inicial: **NEEDS CHANGES**. Items requeridos (C1, M1, M2, M3, M4, M5, M6, M7) aplicados en los
-changes OpenSpec y en este doc. Items pendientes (suggestions, no bloqueantes): m1, m2, m5, m6, m8, m9, m10 y
-los nits. Detalle completo en `openspec/changes/cd-stage9-aggregator-topology/design.md` y
-`openspec/changes/cd-stage9-acceptance-verification/design.md` (sección "Review findings").
-
----
-
-## 73. Stage 9 — Governance (Caja verificada)
-
-> **Origen:** re-verificación de la caja Stage 9 GOVERNANCE (gate pre-producción), verificada contra fuentes
-> oficiales el 2026-12-17. Claims factuales citados con URL; items marcados **Diseño propio** son criterio del equipo.
-> Esta caja es el gate A→B→C que corre sobre `main`, después del merge, antes del deploy a producción.
-
-### 73.1 Caja final — GOVERNANCE (Stage 9)
-
-Ver caja en §23.3 (Stage 9 GOVERNANCE) — orden A (automático, fail-closed) → B (humano) → C (sellado).
-Un FAIL en A no llega a B. Ruta de emergencia: mismo gate, checklist reducido + post-revisión.
-
-### 73.2 Blocking vs advisory (por ítem)
-
-| Ítem de la caja                                                                  | Veredicto                    | Justificación                                                             |
-| -------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------- |
-| Integridad y enlace (SHA-256 + commit/digest == candidato)                       | **Bloqueante** (fail-closed) | Determinista, coste cero; evidencia exigida por CC8.1 e ISO 27002 8.32 g) |
-| Quality: registro de Stage 4 (analysisId + alert_status + commit)                | **Bloqueante**               | Lectura de registro, no API viva; determinista                            |
-| Security: sección de seguridad del readiness.json de Stage 7                     | **Bloqueante**               | Lectura de registro; DAST sin High/Critical nuevos sin waiver             |
-| Release Notes + CHANGELOG == versión del candidato                               | **Bloqueante**               | Lectura de registro; determinista                                         |
-| Policy-as-code (Conftest) sobre plan/task-def/WAF                                | **Bloqueante**               | Verificación determinista antes de aplicar                                |
-| Rollback gate (digest prod, digest anterior, attestation, migraciones)           | **Bloqueante**               | Verificación determinista; fail-closed                                    |
-| Code freeze check                                                                | **Bloqueante**               | Verificación determinista                                                 |
-| Waivers y SoD                                                                    | **Bloqueante**               | Lectura de registro; fail-closed                                          |
-| Clasificación de riesgo (rutas/labels)                                           | **Bloqueante** (automático)  | Determinista por paths/labels                                             |
-| Environment approval (prevent self-review, digest+commit pinned, caducidad ≤7 d) | **Bloqueante** (gate humano) | Gate de Environment Protection Rules o workflow_dispatch (privado+Free)   |
-| Security Review Board (solo si riesgo alto)                                      | **Bloqueante** (gate humano) | Solo se solicita si la clasificación automática marca alto riesgo         |
-| Change Request (Issue con plantilla)                                             | **Bloqueante**               | Evidencia de auditoría; ID de cambio autorizado                           |
-| Release evidence bundle (adjunto a release en borrador)                          | **Bloqueante** (sellado)     | Cierra el hueco de "copia duradera" de Stage 11                           |
-| Rechazo (conservado y bloqueante)                                                | **Bloqueante**               | Un rechazo no puede degradarse en silencio                                |
-| Ruta de emergencia (checklist reducido + post-revisión)                          | **Bloqueante**               | Variante del mismo gate, no exención                                      |
-| Prowler advisory (Stage 7/9 SECURITY)                                            | **Advisory**                 | Baseline externo desconocido; ya advisory en Stage 7                      |
-
-> **Razón de fondo (blocking desde el día 1):** todos los sub-gates de ESTA caja son verificaciones
-> deterministas por script o gates de aprobación humana con reglas claras. Advisory queda reservado a gates con
-> baseline externo desconocido (Prowler), que no pertenecen a esta caja.
-
-### 73.3 Mapeo OpenSpec (changes necesarios)
-
-| Change                                                                                       | Tipo           | Veredicto                |
-| -------------------------------------------------------------------------------------------- | -------------- | ------------------------ |
-| `cd-stage9-aggregator-topology`                                                              | New capability | Bloqueante (primero)     |
-| `cd-stage9-governance-gate` (NUEVO) — gate de gobernanza pre-producción (A→B→C, fail-closed) | New capability | Bloqueante               |
-| `cd-stage9-evidence-archive` (ya abierto) — copia duradera + verificación de hashes          | In-place       | Bloqueante (fail-closed) |
-| `cd-stage9-waiver-expiry` (ya abierto) — waiver vencido bloquea                              | In-place       | Bloqueante (fail-closed) |
-| `cd-stage9-approval-workflow-dispatch` (ya abierto; GOVERNANCE — humano)                     | New capability | Bloqueante (gate humano) |
-| `ci-stage7-acceptance-record` (ya abierto; PRODUCTOR del record)                             | In-place       | Bloqueante               |
-| `cd-stage9-acceptance-verification` (ya abierto)                                             | New capability | Bloqueante               |
-| `cd-stage9-performance-verification` (ya abierto)                                            | New capability | Bloqueante               |
-
-> **Total para esta caja: 1 change nuevo** (`cd-stage9-governance-gate`) + 7 ya abiertos/in-place.
-
-### 73.4 Claims verificados (con fuente)
-
-| Claim                                                                                                                                                   | Estado                                              | Fuente                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub Environments: required reviewers y wait timers solo en repos públicos (Free/Pro/Team); en privado → Enterprise                                   | ✅ Verificado                                       | [docs: Deployments and environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)     |
-| Un job pendiente de aprobación que no se aprueba en 30 días falla automáticamente                                                                       | ✅ Verificado                                       | [docs: Deploying with GitHub Actions](https://docs.github.com/en/actions/use-cases-and-examples/deploying/deploying-with-github-actions)  |
-| `@semantic-release/github` tiene `draftRelease` (default false) → crea borrador en vez de publicar                                                      | ✅ Verificado                                       | [semantic-release/github](https://github.com/semantic-release/github)                                                                     |
-| Releases inmutables disponibles para todos los repositorios                                                                                             | ✅ Verificado                                       | [GitHub Docs: Immutable releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) |
-| DORA no halló que la revisión externa formal se asocie con menos fallos                                                                                 | ✅ Verificado (corrección)                          | [DORA: Continuous Delivery](https://dora.dev/capabilities/continuous-delivery/)                                                           |
-| SonarQube: PR analyses se borran tras 30 días sin análisis; detalle completo por `analysisId`                                                           | ⚠️ Parcial (hilo de comunidad; Cloud puede diferir) | [Sonar Community](https://community.sonarsource.com/)                                                                                     |
-| Conftest sobre plan de Terraform: `resource_arn` queda sin resolver si el ALB no existe → leer `configuration.expressions.references` + prueba negativa | ✅ Verificado (corrección)                          | [Conftest](https://www.conftest.dev/) · [Terraform plan JSON](https://developer.hashicorp.com/terraform/internals/json-format)            |
-| SOC 2 CC8.1 y ISO 27002 8.32 (ver §71.4)                                                                                                                | ✅ Verificado                                       | AICPA TSC 2017 (PDF) · ISO 27002:2022 (catálogo + copia Anatel)                                                                           |
-
-### 73.5 Decisiones de diseño (propuestas — sin fuente normativa)
-
-| Decisión                                                   | Valor propuesto                                               | Sustento                                                                                                                         |
-| ---------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Caducidad de la aprobación**                             | **≤7 días** (`vars.STAGE9_APPROVAL_EXPIRY_DAYS`, default `7`) | Tope nativo de GitHub = 30 días. 7 d = criterio propio (ventana típica de aprobación; sin fuente normativa exacta). Configurable |
-| **Clasificación de riesgo (rutas/labels)**                 | estándar \| alto                                              | Diseño propio; disparadores: auth, pagos, IAM/IaC, migraciones destructivas, ingress público                                     |
-| **Migraciones destructivas**                               | Exige waiver (sin herramienta elegida para clasificarlas)     | Diseño propio; sin fuente normativa                                                                                              |
-| **Verificación de aprobador ≠ autor en workflow_dispatch** | Control implementado por nosotros (lista autorizada)          | Diseño propio; GitHub no lo documenta para privado+Free                                                                          |
-| **Draft release (Stage 5)**                                | `draftRelease=true` en semantic-release                       | Disponible en `@semantic-release/github`; releases inmutables disponibles para todos los repos                                   |
-
-### 73.6 Datos que dependen de la operación (no verificables desde aquí)
-
-| Dato                                                        | Regla de decisión                                                                             | Estado                                                 |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| ¿Repo público o privado? (¿plan Free?)                      | Público → environments con required reviewers; privado+Free → workflow_dispatch con allowlist | **Pendiente (ops) — dato decisivo para la variante B** |
-| ¿Stage 5 publica en borrador o directamente?                | Si publica directamente, el bundle ya no puede adjuntarse                                     | Pendiente (ops)                                        |
-| Allowlist de aprobadores (`vars.STAGE9_APPROVER_ALLOWLIST`) | Pertenecen a la caja GOVERNANCE                                                               | Pendiente (ops)                                        |
-
-### 73.7 Fuentes de esta sección
-
-Ver §71.7 (16 fuentes) + §72.4 (13 fuentes). Adicionales:
-
-1. [DORA — Continuous Delivery](https://dora.dev/capabilities/continuous-delivery/)
-2. [semantic-release/github (draftRelease)](https://github.com/semantic-release/github)
-3. [GitHub Docs — Immutable releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
-4. [Sonar Community — PR analysis retention](https://community.sonarsource.com/)
-5. [Conftest](https://www.conftest.dev/)
-6. [Terraform plan JSON format](https://developer.hashicorp.com/terraform/internals/json-format)
-
----
+## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
-> **Origen:** re-verificación de la caja Stage 8 PERFORMANCE (k6), verificada contra la documentación oficial de
-> k6 el 2026-12-17. Claims factuales citados con URL; items marcados **Diseño propio** son criterio del equipo.
-> Esta caja **verifica** el record de performance producido en Stage 8; no re-ejecuta las pruebas.
-
-### 72.1 Caja final — PERFORMANCE (Stage 8)
-
-```
-PERFORMANCE (Stage 8)
-├─ Precondiciones (sin gate): después de Stage 7; concurrency group staging; paridad con prod documentada;
-│   cada corrida registra digest/commit/runner/fecha; CPU k6 ≤80%; AWS tráfico legítimo; EKS confirmación
-│   escrita; terceros en stub; datos sembrados/limpiados.
-├─ Load Testing k6 — GATE por RC: perf smoke previo; constant-arrival-rate; thresholds p95+error+
-│   dropped_iterations; contador propio 429; abortOnFail+delayAbortEval; umbrales PRD/NFR o warn-only ≤3
-│   corridas; salida summary.json + baseline.json (consumen 9/10/11). QUITADO Locust.
-├─ Spike Testing k6 — GATE ~7 min: escenarios etiquetados por fase (base/burst/recovery); p95/error a
-│   banda base ±10% calculado post-run (NO es threshold de k6: las expresiones son estáticas).
-├─ Veredicto: scripts/ci/perf-verdict.mjs (post-proceso, determinista, con pruebas unitarias) — lee
-│   summary.json + umbrales + baseline.json (+ modo warn-only/vinculante) → perf-verdict.json:
-│   load, spike, 429 inesperados, Lighthouse*, autoscaling* → PASS | FAIL | WARN-ONLY | N/A (declarado).
-│   Corrida abortada o sin summary → FAIL (fail-closed). k6 exit code no es el contrato (99 = diagnóstico).
-├─ Registro de corrida (perf-run-record.json, UNO por corrida, incl. soak y stress): tipo, digest, commit,
-│   línea de versión, entorno, runner, fecha, veredicto, SHA-256 de cada archivo, SHA-256 de baseline.json usado.
-├─ CPU del generador: muestreo pidstat en segundo plano (o proxy dropped_iterations); AWS: límite de CPU del
-│   arnés invalida resultados.
-├─ baseline.json versionado en el repo; cambios solo por PR (CODEOWNERS).
-├─ Stress Testing k6 — INFORMATIVO + supervivencia; breakpoint solo workflow_dispatch, sin gate.
-├─ Soak Testing k6 — SEMANAL/MENSUAL o pre-release ≤6h/job (típico 2–8h): gate pendiente de memoria
-│   (working set) tras calentamiento; derivas p95/error; Stage 9 exige soak reciente misma línea de versión.
-├─ Resource Usage — observación, sin gate: CPU/mem por pod (metrics-server); I/O/pools/FDs solo si Prometheus.
-├─ Performance Budget (Lighthouse CI) — CONDICIONAL solo frontend: assert por métrica, mediana 3–5 runs,
-│   upload filesystem.
-└─ Auto-scaling Validation — CONDICIONAL solo si prod tiene HPA: idéntico con behavior explícito; mide
-    escalar→Ready→p95 recuperado; scale-in; si no escala nodos: registrar "nivel nodo NO validado".
-```
-
-### 72.2 Blocking vs advisory (por sección del veredicto)
-
-| Sección               | Veredicto por defecto               | Justificación                                                         |
-| --------------------- | ----------------------------------- | --------------------------------------------------------------------- |
-| load                  | **BLOCKING** (FAIL)                 | Gate por RC; thresholds PRD/NFR. k6 thresholds son pass/fail nativos. |
-| spike                 | **BLOCKING** (FAIL)                 | Gate ~7 min; comparación post-run vs banda base ±10%.                 |
-| 429 inesperados       | **BLOCKING** (FAIL)                 | Contador propio de 429 inesperados; `count==0` threshold.             |
-| Lighthouse\*          | CONDICIONAL (FAIL solo si frontend) | Budget por métrica; mediana 3-5 runs.                                 |
-| autoscaling\*         | CONDICIONAL (FAIL solo si HPA)      | Solo si prod tiene HPA.                                               |
-| soak                  | N/A fuera de cadencia               | Semanal/mensual; Stage 9 verifica soak reciente de la misma línea.    |
-| stress                | N/A (informativo)                   | Supervivencia; breakpoint solo workflow_dispatch.                     |
-| Resource Usage        | N/A (observación)                   | Sin gate.                                                             |
-| warn-only ≤3 corridas | WARN-ONLY (configurable)            | Implementado en el script de veredicto, no en k6.                     |
-
-### 72.3 Mapeo OpenSpec (changes necesarios)
-
-Convención: `ci-stage8-*` (CI gates). El agregador `stage8-performance`/`stage8-complete` lo posee
-`ci-stage8-performance-preconditions`. Los items nuevos se añaden **in-place** a los changes existentes, más un
-change nuevo para el veredicto y el run record:
-
-| Change                                    | Estado    | Alcance                                                                                                           |
-| ----------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
-| `ci-stage8-performance-preconditions`     | existente | agregador `stage8-performance`/`stage8-complete` (ya existe).                                                     |
-| `ci-stage8-load-test-gate`                | existente | load gate; añadir `summary.json` + thresholds + abortOnFail.                                                      |
-| `ci-stage8-spike-test-gate`               | existente | spike gate; añadir escenarios etiquetados por fase + comparación post-run.                                        |
-| `ci-stage8-soak-schedule`                 | existente | soak programado; añadir `perf-run-record.json` por corrida.                                                       |
-| `ci-stage8-stress-breakpoint`             | existente | stress/breakpoint; añadir `perf-run-record.json`.                                                                 |
-| `ci-stage8-performance-budget-lighthouse` | existente | Lighthouse budget (sección Lighthouse\* del veredicto).                                                           |
-| `ci-stage8-autoscaling-validation`        | existente | autoscaling (sección autoscaling\* del veredicto).                                                                |
-| `ci-stage8-resource-usage-observation`    | existente | resource usage (observación, sin gate).                                                                           |
-| `ci-stage8-security-rate-limit-load`      | existente | 429 inesperados (contador propio, por identidad).                                                                 |
-| **`ci-stage8-performance-verdict`**       | **NUEVO** | `scripts/ci/perf-verdict.mjs` + `perf-run-record.json` schema + pruebas unitarias + integración con el agregador. |
-
-Orden: `ci-stage8-performance-preconditions` (topología) → (`ci-stage8-load-test-gate` ∥ `ci-stage8-spike-test-gate` ∥
-`ci-stage8-security-rate-limit-load`) → `ci-stage8-performance-verdict` (consume summary + baseline + run records)
-→ `ci-stage8-soak-schedule`/`ci-stage8-stress-breakpoint` (añaden run records) → `ci-stage8-performance-budget-lighthouse`/
-`ci-stage8-autoscaling-validation` (secciones condicionales). `ci-stage8-resource-usage-observation` independiente.
-
-### 72.4 Claims verificados (con fuente)
-
-1. [k6 — Thresholds (pass/fail, non-zero exit code on failure; `abortOnFail`, `delayAbortEval`)](https://grafana.com/docs/k6/latest/using-k6/thresholds.md)
-2. [k6 — exit codes (99 = ThresholdsHaveFailed; 105 = ExternalAbort; 108 = ScriptAborted; 110 = MarkedAsFailed)](https://github.com/grafana/k6/blob/master/errext/exitcodes/codes.go)
-3. [Grafana learning path — handle exit code (0 = all thresholds passed)](https://grafana.com/docs/learning-paths/automate-k6-cicd/handle-exit-code.md)
-4. [k6 — Scenarios (tags, `startTime` para fases; `iterations{scenario:…}`)](https://grafana.com/docs/k6/latest/using-k6/scenarios/)
-5. [k6 — Dropped iterations (`dropped_iterations` usable en thresholds)](https://grafana.com/docs/k6/latest/using-k6/scenarios/concepts/dropped-iterations.md)
-6. [k6 — handleSummary (JSON con `thresholds.{expr}.ok`; timeout 120 s)](https://grafana.com/docs/k6/latest/results-output/end-of-test/custom-summary/)
-7. [k6 — `--new-machine-readable-summary` (v1.5.0+, default en v2)](https://grafana.com/docs/k6/latest/results-output/end-of-test/machine-readable-summaries/)
-8. [AWS Prescriptive Guidance — Load testing: foundation (CPU/bandwidth del generador)](https://docs.aws.amazon.com/prescriptive-guidance/latest/load-testing/foundation)
-9. [AWS DevOps Guidance — DL.CD.3 Integrate quality assurance into deployments](https://docs.aws.amazon.com/devops-guidance/latest/implementation-guide/dl.cd.3-integrate-quality-assurance-into-deployments.html)
-10. [k6 source — threshold engine (`abortOnFail` → `AbortedByThreshold`, exit 99; defers de summary)](https://github.com/grafana/k6/blob/master/internal/metrics/engine/engine.go)
-11. [k6 source — threshold parser (expresiones estáticas; operadores > >= <= < == === !=)](https://github.com/grafana/k6/blob/master/metrics/thresholds_parser.go)
-12. [CODEOWNERS — baseline files protegidos (devops-team); last-match-wins](.github/CODEOWNERS)
-13. ISO/IEC 27002:2022 §8.32 d)/g) y AICPA CC8.1 (ver §71.4, items 13-14).
-
-### 72.5 Decisiones de diseño (propuestas — sin fuente normativa)
-
-- **Veredicto fuera de k6.** `handleSummary` recibe resultados pero no decide el exit code; el veredicto se calcula
-  en `perf-verdict.mjs` (precedente: `scripts/ci/render-task-definition.mjs`). Corrida abortada o sin summary → FAIL.
-- **Spike ±10% post-run.** Los thresholds de k6 son expresiones estáticas (BNF: agregación operador float); no pueden
-  comparar fases ni contra baseline.json. Escenarios etiquetados por fase (base/burst/recovery vía `startTime`) y
-  comparación calculada después.
-- **CPU del generador.** k6 no expone métrica de CPU nativa (builtins: vus/iterations/dropped*iterations/http*\_/data\_\_/checks/ws/grpc).
-  Muestreo con `pidstat` (o proxy `dropped_iterations`) registrado en el run record. Límite de CPU del arnés invalida resultados.
-- **Warn-only ≤3 corridas.** No es feature de k6; se implementa en el script de veredicto con modo configurable →
-  veredicto `WARN-ONLY`.
-- **Counter sin incrementar.** Los metrics con threshold se marcan observados aunque no tengan samples (engine.go), por
-  lo que `count==0` pasa aunque el counter no se haya incrementado. `.add(0)` por iteración es explícito pero no estricto.
-- **handleSummary en abort.** Se registra como `defer` → corre en abortOnFail (exit 99) con thresholds finales; NO corre
-  en hard abort (2º Ctrl+C, SIGKILL, panic, fallo de init). Por eso missing-summary → FAIL (fail-closed).
-- **dropped_iterations.** Usable en thresholds (doc confirmado). Verificar en dry-run.
-- **`grafana/k6-action@v0.3.1` está ARCHIVADO.** Migrar a `grafana/setup-k6-action` + `grafana/run-k6-action`
-  (referencias en §23.3 L1951 y L6912).
-
-### 72.6 Datos que dependen de la operación
-
-| Dato                                                     | Regla de decisión                                                                  | Estado           |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------- |
-| ¿Stage 8 corre en `deploy.yml` o en `ci.yml`?            | Define qué jobs puede agregar `stage8-performance` (cross-workflow no permitido).  | Pendiente (ops)  |
-| Retención de artifacts (perf-run-record.json)            | Hasta 400 d en privado; confirmar Settings → Actions → General.                    | Pendiente (ops)  |
-| Allowlist de aprobadores / CODEOWNERS para baseline.json | Añadir entrada `baseline.json` al final de `.github/CODEOWNERS` (last-match-wins). | Pendiente (ops)  |
-| Pin de versión de k6                                     | Confirmar versión y disponibilidad de `--new-machine-readable-summary`.            | Pendiente (impl) |
-
-### 72.7 Fuentes
-
-Ver §72.4 (13 fuentes). Adicionales: §71.7 (retención, environments, CC8.1/8.32).
-
----
+## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 

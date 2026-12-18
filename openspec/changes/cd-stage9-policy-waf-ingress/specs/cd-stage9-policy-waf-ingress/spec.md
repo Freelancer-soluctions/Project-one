@@ -16,11 +16,12 @@ Todo Ingress con ingressClassName: alb (publico) DEBE declarar la anotacion alb.
 - WHEN an Ingress with class alb declares wafv2-acl-arn
 - THEN the policy gate passes.
 
-### Requirement: Policy as code en Stage 9 (obligatorio) con duplicado opcional en Stage 6
+### Requirement: Policy as code en Stage 6/9
 
-La regla MUST ejecutarse en el pipeline de Stage 9 (approval/governance) sobre el manifest renderizado (obligatorio). Stage 6 (deploy) PUEDE ejecutar el mismo check como duplicado opcional. No solo en el cluster.
+La regla MUST ejecutarse en el pipeline (Stage 6 deploy o Stage 9 approval) sobre el manifest renderizado, no solo en el cluster.
 
 #### Scenario: Manifest renderizado validado
 
 - WHEN the manifest is rendered
 - THEN the policy check runs before apply.
+  """

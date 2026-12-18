@@ -18,12 +18,6 @@
 
 - ADR: Rate-limit bajo carga legítima (caja Stage 8 SECURITY re-verificación).
 
-## Threat model
-
-- **Leaked exemption header**: the secret header used in the staging scope-down must be stored in GitHub Secrets/Vault, never in code or logs; if leaked, an attacker could bypass the rate-limit in staging only (never production).
-- **IP spoofing**: IP-based limits on login/OTP are vulnerable to spoofing; mitigation: offered rate < limit and single-IP generator, plus WAF scope-down by header where possible.
-- **Evidence-chain tampering**: the 429 expected/unexpected counter and summary are part of the evidence manifest (SHA-256) consumed by Stage 9; tampering would break the hash check.
-
 ## Agregador
 
 - Registrado en `stage8-performance`/`stage8-complete` como job condicional con authorized skip.
@@ -31,3 +25,4 @@
 ## Veredicto
 
 - **Bloqueante, CONDICIONAL**.
+  """

@@ -42,3 +42,4 @@ El AWS Load Balancer Controller crea el ALB cuando el Ingress lleva la clase `al
 ## Veredicto blocking/advisory
 
 - Bloqueante (sin ella, un ALB queda sin WAF silenciosamente).
+  """

@@ -2,13 +2,9 @@
 
 ## Decisiones
 
-- **Herramienta**: Conftest (policy-as-code sobre manifests renderizados). Stage 9 = obligatorio; Stage 6 = check duplicado opcional (según §70.2).
 - **Regla**: todo Ingress con `ingressClassName: alb` (público) DEBE declarar la anotación `alb.ingress.kubernetes.io/wafv2-acl-arn`.
+- **Herramienta**: Conftest/Kyverno/OPA sobre el manifest renderizado (Stage 6/9).
 - **Fail-closed**: si la anotación falta → el deploy se bloquea.
-
-## Agregador
-
-- Registrado en el pipeline de Stage 9 (approval/governance) como job bloqueante. Stage 6 puede ejecutar el mismo check como duplicado opcional.
 
 ## Alternativas consideradas
 
@@ -26,3 +22,4 @@
 ## Veredicto
 
 - **Bloqueante**.
+  """
