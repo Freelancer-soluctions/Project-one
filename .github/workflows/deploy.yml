@@ -1082,7 +1082,7 @@ jobs:
   # ============================================================
   deploy-production:
     name: Deploy to Production
-    needs: [deploy-staging, governance-acceptance-record]
+    needs: [deploy-staging, governance-acceptance-record, governance-release-readiness-report]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -1130,6 +1130,19 @@ jobs:
             exit 1
           fi
           node scripts/ci/acceptance-record.mjs --verify "${RECORD}"
+
+      # Stage 9 consume el Release Readiness Report de Stage 7 (fail-closed).
+      - name: Download Stage 7 release readiness report (Stage 9)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: readiness-input
+
+      - name: Verify Stage 7 release readiness (fail-closed)
+        run: |
+          set -euo pipefail
+          node scripts/ci/release-readiness-report.mjs --verify-readiness \
+            --input readiness-input
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
@@ -1981,12 +1994,108 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/stage-aggregator-verdict.mjs stage7-security
 
+  quality-a11y-audit:
+    name: 'Stage 7: Accessibility Audit (WCAG 2.1 AA)'
+    needs: [stage7-testing-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Run a11y audit
+        run: |
+          npx playwright test --config=e2e/playwright.stage7-a11y.config.js
+          node scripts/ci/a11y-baseline.mjs --baseline=e2e/a11y-baseline.json --reports-dir=e2e/a11y-reports/stage7/violations
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-quality-a11y-audit-${{ github.run_id }}
+          path: e2e/a11y-reports/stage7/violations
+          retention-days: 30
+          if-no-files-found: warn
+
+  stage7-quality-complete:
+    name: Stage 7 Quality Complete
+    needs: [quality-a11y-audit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 7 quality verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage7-quality
+
+  governance-release-readiness-report:
+    name: Governance Release Readiness Report
+    needs: [stage7-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Run release readiness report
+        run: |
+          node scripts/ci/release-readiness-report.mjs \
+            --jobs stage7-jobs.json \
+            --verify-readiness \
+            --verify-manifest
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: |
+            acceptance-record-${{ github.run_id }}
+            evidence-*-${{ github.run_id }}
+          retention-days: 90
+          if-no-files-found: warn
+
   stage7-complete:
     name: Stage 7 Complete
     needs:
       - stage7-testing-complete
       - stage7-acceptance-complete
       - stage7-security-complete
+      - stage7-quality-complete
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
