@@ -1,7 +1,7 @@
 import Joi from 'joi';
 
 export const permissionFiltersSchema = Joi.object({
-  employeeId: Joi.number().integer().min(1).max(100000).optional(),
+  employeeId: Joi.number().integer().min(1).max(2147483647).optional(),
   type: Joi.string()
     .valid('SICK', 'PERSONAL', 'MATERNITY', 'PATERNITY', 'OTHER')
     .optional()
@@ -18,7 +18,7 @@ export const permissionFiltersSchema = Joi.object({
 // approvedBy/approvedAt/rejectedBy/rejectedAt NO se aceptan del cliente: Joi (unknown
 // keys desactivado) responde 400 si llegan, y el service los asigna por transición (RN-VP-003).
 export const permissionCreateSchema = Joi.object({
-  employeeId: Joi.number().integer().min(1).max(100000).required(),
+  employeeId: Joi.number().integer().min(1).max(2147483647).required(),
   type: Joi.string()
     .valid('SICK', 'PERSONAL', 'MATERNITY', 'PATERNITY', 'OTHER')
     .required(),
@@ -33,7 +33,7 @@ export const permissionCreateSchema = Joi.object({
 });
 
 export const permissionUpdateSchema = Joi.object({
-  employeeId: Joi.number().integer().min(1).max(100000).optional().min(1),
+  employeeId: Joi.number().integer().min(1).max(2147483647).optional().min(1),
   type: Joi.string()
     .valid('SICK', 'PERSONAL', 'MATERNITY', 'PATERNITY', 'OTHER')
     .optional()

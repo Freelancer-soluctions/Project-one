@@ -2,8 +2,8 @@ import Joi from 'joi';
 
 // Inventory Movement Schemas
 export const inventoryMovementFiltersSchema = Joi.object({
-  productId: Joi.number().integer().positive().max(100000).optional(),
-  warehouseId: Joi.number().integer().positive().max(100000).optional(),
+  productId: Joi.number().integer().positive().max(2147483647).optional(),
+  warehouseId: Joi.number().integer().positive().max(2147483647).optional(),
   type: Joi.string()
     .valid('ENTRY', 'EXIT', 'TRANSFERENCE', 'ADJUSTMENT')
     .optional(),
@@ -14,25 +14,25 @@ export const inventoryMovementFiltersSchema = Joi.object({
 });
 
 export const inventoryMovementCreateSchema = Joi.object({
-  productId: Joi.number().integer().positive().max(100000).required(),
-  warehouseId: Joi.number().integer().positive().max(100000).required(),
-  quantity: Joi.number().integer().positive().max(100000).required(),
+  productId: Joi.number().integer().positive().max(2147483647).required(),
+  warehouseId: Joi.number().integer().positive().max(2147483647).required(),
+  quantity: Joi.number().integer().positive().max(2147483647).required(),
   type: Joi.string()
     .valid('ENTRY', 'EXIT', 'TRANSFERENCE', 'ADJUSTMENT')
     .required(),
   reason: Joi.string().max(200).optional(),
-  purchaseId: Joi.number().integer().positive().max(100000).optional(),
-  saleId: Joi.number().integer().positive().max(100000).optional(),
+  purchaseId: Joi.number().integer().positive().max(2147483647).optional(),
+  saleId: Joi.number().integer().positive().max(2147483647).optional(),
 });
 
 export const inventoryMovementUpdateSchema = Joi.object({
-  productId: Joi.number().integer().positive().max(100000).optional(),
-  warehouseId: Joi.number().integer().positive().max(100000).optional(),
-  quantity: Joi.number().integer().positive().max(100000).optional(),
+  productId: Joi.number().integer().positive().max(2147483647).optional(),
+  warehouseId: Joi.number().integer().positive().max(2147483647).optional(),
+  quantity: Joi.number().integer().positive().max(2147483647).optional(),
   type: Joi.string()
     .valid('ENTRY', 'EXIT', 'TRANSFERENCE', 'ADJUSTMENT')
     .optional(),
   reason: Joi.string().max(200).optional(),
-  purchaseId: Joi.number().integer().positive().max(100000).optional(),
-  saleId: Joi.number().integer().positive().max(100000).optional(),
+  purchaseId: Joi.number().integer().positive().max(2147483647).optional(),
+  saleId: Joi.number().integer().positive().max(2147483647).optional(),
 });

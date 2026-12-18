@@ -4,7 +4,7 @@ const PAYMENT_METHODS = ['CASH', 'CARD', 'TRANSFER', 'OTHER'] as const;
 const PURCHASE_STATUSES = ['PENDING', 'RECEIVED', 'PAID', 'CANCELLED'] as const;
 
 export const purchaseCreateSchema = Joi.object({
-  providerId: Joi.number().integer().min(1).max(100000).required(),
+  providerId: Joi.number().integer().min(1).max(2147483647).required(),
   total: Joi.number().min(0).required(),
   // `status` is intentionally absent: every new purchase starts PENDING and
   // only advances through `PATCH /purchases/:id/status`.
@@ -16,7 +16,7 @@ export const purchaseCreateSchema = Joi.object({
   details: Joi.array()
     .items(
       Joi.object({
-        productId: Joi.number().integer().min(1).max(100000).required(),
+        productId: Joi.number().integer().min(1).max(2147483647).required(),
         quantity: Joi.number().integer().min(1).required(),
         price: Joi.number().min(0).required(),
       })
@@ -26,7 +26,7 @@ export const purchaseCreateSchema = Joi.object({
 });
 
 export const purchaseUpdateSchema = Joi.object({
-  providerId: Joi.number().integer().min(1).max(100000).optional(),
+  providerId: Joi.number().integer().min(1).max(2147483647).optional(),
   total: Joi.number().min(0).optional(),
   paymentMethod: Joi.string()
     .valid(...PAYMENT_METHODS)
@@ -36,7 +36,7 @@ export const purchaseUpdateSchema = Joi.object({
   details: Joi.array()
     .items(
       Joi.object({
-        productId: Joi.number().integer().min(1).max(100000).optional(),
+        productId: Joi.number().integer().min(1).max(2147483647).optional(),
         quantity: Joi.number().integer().min(1).optional(),
         price: Joi.number().min(0).optional(),
       })
@@ -46,7 +46,12 @@ export const purchaseUpdateSchema = Joi.object({
 });
 
 export const purchaseFiltersSchema = Joi.object({
-  providerId: Joi.number().integer().min(1).max(100000).optional().allow(''),
+  providerId: Joi.number()
+    .integer()
+    .min(1)
+    .max(2147483647)
+    .optional()
+    .allow(''),
   status: Joi.string()
     .valid(...PURCHASE_STATUSES)
     .optional()

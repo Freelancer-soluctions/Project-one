@@ -2,21 +2,21 @@ import Joi from 'joi';
 
 export const News = Joi.object({
   description: Joi.string().min(1).max(400).required(),
-  statusId: Joi.number().integer().min(1).max(100000).required(),
+  statusId: Joi.number().integer().min(1).max(2147483647).required(),
   statusCode: Joi.string().max(3).required(),
   document: Joi.string().allow(''),
 });
 
 export const NewsCreateSchema = Joi.object({
   description: Joi.string().min(1).max(400).required(),
-  statusId: Joi.number().integer().min(1).max(100000).required(),
+  statusId: Joi.number().integer().min(1).max(2147483647).required(),
   statusCode: Joi.string().max(3).required(),
   document: Joi.string().allow(''),
 });
 
 export const NewsUpdate = Joi.object({
   description: Joi.string().min(1).max(400).optional(),
-  statusId: Joi.number().integer().min(1).max(100000).optional(),
+  statusId: Joi.number().integer().min(1).max(2147483647).optional(),
   statusCode: Joi.string().max(3).optional(),
   document: Joi.string().allow('').optional(),
 });

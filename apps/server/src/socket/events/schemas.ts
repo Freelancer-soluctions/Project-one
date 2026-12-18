@@ -34,11 +34,15 @@ const noHtml = Joi.string()
 // Schema para mención en nota
 export const mentionNewSchema = Joi.object({
   // ID de la nota donde ocurrió la mención
-  noteId: Joi.number().integer().positive().max(100000).required(),
+  noteId: Joi.number().integer().positive().max(2147483647).required(),
   // ID del usuario que mencionó
-  mentionedByUserId: Joi.number().integer().positive().max(100000).required(),
+  mentionedByUserId: Joi.number()
+    .integer()
+    .positive()
+    .max(2147483647)
+    .required(),
   // ID del usuario mencionado
-  mentionedUserId: Joi.number().integer().positive().max(100000).required(),
+  mentionedUserId: Joi.number().integer().positive().max(2147483647).required(),
   // Extracto del contenido donde aparece la mención (máx 200 chars, sin HTML)
   excerpt: noHtml.max(200).required(),
   // Título de la nota para mostrar en notificación (sin HTML)
@@ -56,7 +60,7 @@ export const mentionBatchSchema = Joi.object({
 // mentionIds opcional: si se omite, se marcan TODAS como leídas
 export const mentionReadSchema = Joi.object({
   mentionIds: Joi.array()
-    .items(Joi.number().integer().positive().max(100000))
+    .items(Joi.number().integer().positive().max(2147483647))
     .min(1)
     .optional(),
 });

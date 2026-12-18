@@ -29,7 +29,7 @@ export const NotesFilters = Joi.object({
 export const NoteCreate = Joi.object({
   title: Joi.string().max(50).required(),
   content: Joi.string().max(2000).required(),
-  columnId: Joi.number().integer().min(1).max(100000).required(),
+  columnId: Joi.number().integer().min(1).max(2147483647).required(),
   hashtagIds: Joi.array().items(Joi.number().integer()).max(20).optional(),
   isFavorite: Joi.boolean().optional(),
 });
@@ -41,7 +41,7 @@ export const NoteCreate = Joi.object({
 export const NoteUpdate = Joi.object({
   title: Joi.string().max(50).optional(),
   content: Joi.string().max(2000).optional(),
-  columnId: Joi.number().integer().min(1).max(100000).optional(),
+  columnId: Joi.number().integer().min(1).max(2147483647).optional(),
   hashtagIds: Joi.array().items(Joi.number().integer()).max(20).optional(),
   isFavorite: Joi.boolean().optional(),
 }).min(1);
@@ -54,7 +54,7 @@ export const NoteUpdate = Joi.object({
  */
 export const NoteColumnUpdate = Joi.object({
   id: Joi.number().required(),
-  columnId: Joi.number().integer().min(1).max(100000).required(),
+  columnId: Joi.number().integer().min(1).max(2147483647).required(),
 });
 
 /**

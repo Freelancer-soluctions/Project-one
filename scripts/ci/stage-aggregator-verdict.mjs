@@ -51,7 +51,8 @@
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
 //          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance |
-//          stage7-testing | stage7-acceptance | stage7-security | stage7-complete
+//          stage7-testing | stage7-acceptance | stage7-security | stage7-complete |
+//          stage9-testing | stage9-performance | stage9-governance | stage9-security | stage9-complete
 //
 // `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
 // solo añaden jobs a su `needs`. Ningún skip está autorizado.
@@ -86,6 +87,11 @@ const DISABLED_JOBS = {
   'stage7-acceptance': new Set(),
   'stage7-security': new Set(),
   'stage7-complete': new Set(),
+  'stage9-testing': new Set(),
+  'stage9-performance': new Set(),
+  'stage9-governance': new Set(),
+  'stage9-security': new Set(),
+  'stage9-complete': new Set(),
 };
 
 /**
@@ -155,6 +161,11 @@ const MODE_LABELS = {
   'stage7-acceptance': 'STAGE 7 ACCEPTANCE',
   'stage7-security': 'STAGE 7 SECURITY',
   'stage7-complete': 'STAGE 7 COMPLETE',
+  'stage9-testing': 'STAGE 9 TESTING',
+  'stage9-performance': 'STAGE 9 PERFORMANCE',
+  'stage9-governance': 'STAGE 9 GOVERNANCE',
+  'stage9-security': 'STAGE 9 SECURITY',
+  'stage9-complete': 'STAGE 9 COMPLETE',
 };
 
 /**
@@ -232,7 +243,7 @@ function isSkipAuthorized(
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-complete'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)

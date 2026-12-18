@@ -36,7 +36,7 @@ export const expenseFiltersSchema = Joi.object({
   providerId: Joi.number()
     .integer()
     .positive()
-    .max(100000)
+    .max(2147483647)
     .allow('')
     .optional(),
   // Optional date filters
@@ -68,7 +68,7 @@ export const expenseCreateSchema = Joi.object({
   providerId: Joi.number()
     .integer()
     .positive()
-    .max(100000)
+    .max(2147483647)
     .allow(null)
     .optional(),
   receiptUrl: receiptUrlSchema.allow('', null).optional(),
@@ -83,7 +83,7 @@ export const expenseUpdateSchema = Joi.object({
   paymentMethod: Joi.string()
     .valid(...paymentMethodEnumValues)
     .allow(null),
-  providerId: Joi.number().integer().positive().max(100000).allow(null),
+  providerId: Joi.number().integer().positive().max(2147483647).allow(null),
   receiptUrl: receiptUrlSchema.allow('', null),
 }).min(1);
 // {{ Expense Schemas END }}

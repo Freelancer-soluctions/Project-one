@@ -9,7 +9,7 @@ export const attendanceFiltersSchema = Joi.object({
 });
 
 export const attendanceCreateSchema = Joi.object({
-  employeeId: Joi.number().integer().min(1).max(100000).required(),
+  employeeId: Joi.number().integer().min(1).max(2147483647).required(),
   date: Joi.date().required(),
   entryTime: Joi.string().max(5).required(),
   exitTime: Joi.string().max(5).required(),
@@ -18,7 +18,7 @@ export const attendanceCreateSchema = Joi.object({
 
 // Partial update schema for PATCH requests
 export const attendanceUpdateSchema = Joi.object({
-  employeeId: Joi.number().integer().min(1).max(100000).optional(),
+  employeeId: Joi.number().integer().min(1).max(2147483647).optional(),
   date: Joi.date().optional(),
   entryTime: Joi.string().max(5).optional(),
   exitTime: Joi.string().max(5).optional(),

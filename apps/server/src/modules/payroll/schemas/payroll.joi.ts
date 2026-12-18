@@ -22,7 +22,7 @@ const extraMonetaryFields = {
 };
 
 export const payrollCreateSchema = Joi.object({
-  employeeId: Joi.number().integer().min(1).max(100000).required(),
+  employeeId: Joi.number().integer().min(1).max(2147483647).required(),
   month: Joi.number().integer().min(1).max(12).required(),
   year: Joi.number().integer().min(1900).max(2100).required(),
   baseSalary: Joi.number().precision(2).positive().required(),

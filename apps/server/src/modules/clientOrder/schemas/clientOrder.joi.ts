@@ -3,7 +3,7 @@ import { ORDER_STATUSES } from '../../orders/orderLifecycle.js';
 import { money } from '../../orders/money.joi.js';
 
 const clientOrderDetailSchema = Joi.object({
-  productId: Joi.number().integer().positive().max(100000).required(),
+  productId: Joi.number().integer().positive().max(2147483647).required(),
   quantity: Joi.number().integer().min(1).required(),
   unitPrice: money.required(),
 });
@@ -16,7 +16,7 @@ const orderStatus = Joi.string().valid(...ORDER_STATUSES);
  * sale link, so a client sending it is rejected by the strict whitelist.
  */
 export const clientOrderCreateSchema = Joi.object({
-  clientId: Joi.number().integer().positive().max(100000).required(),
+  clientId: Joi.number().integer().positive().max(2147483647).required(),
   status: orderStatus.optional(),
   notes: Joi.string().max(500).allow('', null).optional(),
   expectedDeliveryDate: deliveryDate.optional(),
@@ -25,7 +25,7 @@ export const clientOrderCreateSchema = Joi.object({
 });
 
 export const clientOrderUpdateSchema = Joi.object({
-  clientId: Joi.number().integer().positive().max(100000).optional(),
+  clientId: Joi.number().integer().positive().max(2147483647).optional(),
   status: orderStatus.optional(),
   notes: Joi.string().max(500).allow('', null).optional(),
   expectedDeliveryDate: deliveryDate.optional(),
@@ -34,7 +34,12 @@ export const clientOrderUpdateSchema = Joi.object({
 });
 
 export const clientOrderFiltersSchema = Joi.object({
-  clientId: Joi.number().integer().positive().max(100000).allow('').optional(),
+  clientId: Joi.number()
+    .integer()
+    .positive()
+    .max(2147483647)
+    .allow('')
+    .optional(),
   status: orderStatus.allow('').optional(),
   limit: Joi.number().integer().min(1).max(100).optional(),
   page: Joi.number().integer().min(1).max(1000).optional(),
