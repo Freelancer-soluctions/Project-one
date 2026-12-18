@@ -91,7 +91,8 @@
 67. [Stage 7 — Security (Caja verificada)](#67-stage-7--security-caja-verificada)
 68. [Stage 7 — Quality (Caja verificada)](#68-stage-7--quality-caja-verificada)
 69. [Stage 7 — Governance (Caja verificada)](#69-stage-7--governance-caja-verificada)
-70. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
+70. [Stage 8 — Security (Caja verificada)](#70-stage-8--security-caja-verificada)
+71. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
 
 ---
 
@@ -4006,7 +4007,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │    · Credenciales: rol ProwlerScan SOLO LECTURA (SecurityAudit +          │  │
 │  │  │      ViewOnlyAccess + prowler-additions-policy.json), OIDC + External ID   │  │
 │  │  │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con          │  │
-│  │  │      --services                                                            │  │
+│  │  │      --services (si staging usa WAF: + elbv2 wafv2)                        │  │
 │  │  │    · Código de salida: 3 con checks fallidos → -z o continue-on-error;    │  │
 │  │  │      informe (-M csv,html -o) como artifact → Stage 9                      │  │
 │  │  │    # QUITADO: ScoutSuite (redundante con Prowler)                         │  │
@@ -4161,11 +4162,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
 │  │  └─ Rate-limit bajo carga legítima — CONDICIONAL: solo si staging tiene        │  │
-│  │     rate-limit activo. Dueño de "el funciona": St.7 SECURITY (ráfaga           │  │
-│  │     mínima); aquí NO se repite. Verifica que la carga legítima NO              │  │
-│  │     dispare 429/503 inesperados (dentro de load y spike, sin job               │  │
-│  │     aparte): contador propio de 429 esperados vs inesperados, por              │  │
-│  │     identidad de prueba (usuario/token).                                       │  │
+│  │     rate-limit activo. Dueño de "el rate-limit funciona": St.7                 │  │
+│  │     SECURITY (ráfaga mínima); aquí NO se repite. Verifica que                  │  │
+│  │     la carga legítima NO dispare 429/503 inesperados (dentro de                │  │
+│  │     load y spike, sin job aparte): contador propio de 429                      │  │
+│  │     esperados vs inesperados, por identidad de prueba (usuario/token).         │  │
 │  │     · Endpoints con identidad (API): límite por identidad                      │  │
 │  │       (cabecera/cookie) → k6 con varias identidades                            │  │
 │  │     · Endpoints sin identidad (login/OTP): límite por IP → tasa                │  │
@@ -4223,6 +4224,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  │   waiver con fecha vencida BLOQUEA                                           │  │
   │  │  ├─ Change record/ticket linkage (viene del Paso 6; aquí o Stage 10)          │  │
   │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
+  │  │  │   · Regla: Ingress público (class alb) DEBE declarar wafv2-acl-arn          │  │
   │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
   │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
   │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
@@ -12690,6 +12692,9 @@ SECURITY
 │        threshold (p. ej. count>=1); salida no-cero documentada si falla
 │      - NO usar http_req_failed para esto (la doc no dice si 429 cuenta)
 │      - Cuenta/IP aislada y ejecución al FINAL del stage
+│      - Si el límite lo impone WAF: la ráfaga mínima es ≥100 peticiones por
+│        ventana (mínimo del rate-based rule de AWS WAF); mantener UNA sola
+│        fuente, corta, y dejar la confirmación de AWS Support (pendiente)
 # QUITADO: Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)
 #   Motivo: sin hosts propios (EKS gestionado). Nessus Essentials: 5 IPs, 30 días,
 #   no comercial; Inspector: de pago; trivy vm: experimental, no escanea hosts vivos.
@@ -12703,6 +12708,8 @@ SECURITY
 │      job-function/ViewOnlyAccess + prowler-additions-policy.json), asumido por
 │      OIDC con External ID; leer el JSON antes de adoptarlo
 │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con --services
+│      (si staging tiene WAF: incluir elbv2 y wafv2 → checks elbv2_waf_acl_attached
+│      y wafv2_webacl_with_rules; sin --services el alcance es toda la cuenta)
 │    · Código de salida: por defecto 3 con checks fallidos → usar -z (o
 │      continue-on-error); informe (-M csv,html -o) como artifact → Stage 9
 │    # QUITADO: ScoutSuite: redundante con Prowler; última versión 5.14.0
@@ -12750,15 +12757,21 @@ SECURITY
 
 #### Cloud Posture — Prowler
 
-| Claim                                                                                      | Estado                                                            | Fuente                                                                                              |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Prowler: "the world's most widely used open-source cloud security platform"                | ✅ Verificado                                                     | [Prowler](https://prowler.com/)                                                                     |
-| Exit code 3 por defecto con checks fallidos; `-z/--ignore-exit-code-3`                     | ✅ Verificado (doc oficial)                                       | [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)                 |
-| OIDC + External ID: `-R/--role`, `-I/--external-id`                                        | ✅ Verificado (doc de role assumption + plantilla CloudFormation) | [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)     |
-| Official GitHub Action `prowler-cloud/prowler@5.25` con `fail-on-findings` (default false) | ✅ Verificado                                                     | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
-| SARIF upload a Code Scanning requiere licencia GitHub Code Security                        | ✅ Verificado (en repos privados)                                 | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
-| ScoutSuite redundante (última versión 5.14.0, mayo 2024)                                   | ✅ Verificado                                                     | Investigación propia                                                                                |
-| Prisma Cloud por créditos (~$9.000–$18.000/100 créditos/año, no oficial)                   | ✅ (tercero, no oficial)                                          | [Redress Compliance](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)     |
+| Claim                                                                                                                                  | Estado                                                            | Fuente                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prowler: "the world's most widely used open-source cloud security platform"                                                            | ✅ Verificado                                                     | [Prowler](https://prowler.com/)                                                                                                                                                                                                               |
+| Exit code 3 por defecto con checks fallidos; `-z/--ignore-exit-code-3`                                                                 | ✅ Verificado (doc oficial)                                       | [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)                                                                                                                                                           |
+| OIDC + External ID: `-R/--role`, `-I/--external-id`                                                                                    | ✅ Verificado (doc de role assumption + plantilla CloudFormation) | [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)                                                                                                                                               |
+| Official GitHub Action `prowler-cloud/prowler@5.25` con `fail-on-findings` (default false)                                             | ✅ Verificado                                                     | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md)                                                                                                                                           |
+| Checks `elbv2_waf_acl_attached` (ALB sin web ACL) y `wafv2_webacl_with_rules` existen                                                  | ✅ Verificado (checks reales del catálogo de Prowler)             | [Prowler Hub: elbv2_waf_acl_attached](https://hub.prowler.com/check/elbv2_waf_acl_attached) · [check-mapping-reference](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md) |
+| Rate-based rule de AWS WAF: mínimo 100 peticiones/ventana de 5 min; hasta 5 claves de agregación personalizadas + scope-down statement | ✅ Verificado (API RateBasedStatement: Array Members máx. 5)      | [RateBasedStatement](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html) · [Rate-based rules](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html)                     |
+| Precio AWS WAF cambia 2027-02-01: $0.01/h por recurso protegido + $0.60/M peticiones; se eliminan fees por ACL ($5) y regla ($1)       | ✅ Verificado (página de precios AWS)                             | [AWS WAF Pricing](https://aws.amazon.com/waf/pricing)                                                                                                                                                                                         |
+| GitHub-hosted runners con IP dinámica (Meta API `actions`); IP estática = larger runners en Enterprise Cloud                           | ✅ Verificado                                                     | [GitHub: About GitHub's IP addresses](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses) · [Larger runners](https://docs.github.com/en/actions/reference/runners/larger-runners)      |
+| AWS Load Balancer Controller: anotación `alb.ingress.kubernetes.io/wafv2-acl-arn` (solo WAFv2 regional)                                | ✅ Verificado                                                     | [Ingress annotations](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/)                                                                                                                         |
+| Ingress sin anotación → el controller DESASOCIA la web ACL del ALB (advisory GHSA)                                                     | ✅ Verificado                                                     | [GHSA-rjfv-pjvx-mjgv](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv)                                                                                                                |
+| SARIF upload a Code Scanning requiere licencia GitHub Code Security                                                                    | ✅ Verificado (en repos privados)                                 | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md)                                                                                                                                           |
+| ScoutSuite redundante (última versión 5.14.0, mayo 2024)                                                                               | ✅ Verificado                                                     | Investigación propia                                                                                                                                                                                                                          |
+| Prisma Cloud por créditos (~$9.000–$18.000/100 créditos/año, no oficial)                                                               | ✅ (tercero, no oficial)                                          | [Redress Compliance](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)                                                                                                                                               |
 
 ### 67.4 Datos que dependen de la operación (no verificables desde aquí)
 
@@ -12787,6 +12800,15 @@ SECURITY
 12. [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)
 13. [42Crunch Pricing](https://42crunch.com/pricing/)
 14. [Redress Compliance — Prisma Cloud](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)
+15. [Prowler Hub — elbv2_waf_acl_attached](https://hub.prowler.com/check/elbv2_waf_acl_attached)
+16. [Prowler check mapping reference (wafv2_webacl_with_rules)](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md)
+17. [AWS WAF — RateBasedStatement (mín. 100, máx. 5 custom keys, scope-down)](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)
+18. [AWS WAF — Using rate-based rule statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html)
+19. [AWS WAF Pricing (cambio 2027-02-01)](https://aws.amazon.com/waf/pricing)
+20. [GitHub — About GitHub's IP addresses (runners con IP dinámica)](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses)
+21. [GitHub — Larger runners (IP estática = Enterprise Cloud)](https://docs.github.com/en/actions/reference/runners/larger-runners)
+22. [AWS Load Balancer Controller — Ingress annotations (wafv2-acl-arn)](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/)
+23. [AWS Load Balancer Controller GHSA-rjfv-pjvx-mjgv (desasociación de web ACL)](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv)
 
 ---
 
@@ -13047,6 +13069,106 @@ GOVERNANCE (Paso 6 del ciclo — post-deploy)
 8. [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)
 9. [SOC 2 CC8.1](https://truvocyber.com/blog/soc-2-cc8-1-change-management)
 10. [GitHub Actions job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary)
+
+---
+
+## 70. Stage 8 — Security (Caja verificada)
+
+> **Origen:** re-verificación de la caja Stage 8 SECURITY (rate-limit bajo carga legítima), verificada contra
+> fuentes oficiales el 2026-12-17 (ver @researcher verification report). Los claims factuales se citan con URL;
+> los items marcados como **Decisión de diseño** son criterio propio del equipo, no fuente citable.
+
+### 70.1 Caja final — SECURITY (Stage 8: PERFORMANCE, corre tras Stage 7)
+
+```
+SECURITY
+└─ Rate-limit bajo carga legítima — CONDICIONAL: solo si staging tiene rate-limit activo
+    ├─ Dueño de "el rate-limit funciona": Stage 7 SECURITY (ráfaga mínima). Aquí NO se repite.
+    ├─ Verifica que la carga legítima NO dispare 429/503 inesperados (dentro de load y spike, sin job aparte)
+    ├─ Contador propio: 429 esperados vs inesperados, por identidad de prueba (usuario/token)
+    ├─ Endpoints con identidad (API): límite por identidad (cabecera/cookie) → k6 con varias identidades
+    ├─ Endpoints sin identidad (login/OTP): límite por IP → tasa ofrecida < límite; el generador usa 1 IP
+    ├─ Exención solo por cabecera secreta en un scope-down de STAGING, registrada en el manifiesto;
+    │   NUNCA por IP (los runners no tienen IP estable) y NUNCA en producción
+    └─ Resultado: parte del summary de load/spike → Stage 9
+
+# QUITADO: DDoS resilience (simulación solo con socio APN + Shield Advanced, 3.000 USD/mes y 1 año;
+#   DoS/DDoS y request flooding prohibidos al cliente)
+# NO AQUÍ: protección configurada → postura (Stage 7 Prowler: elbv2_waf_acl_attached, wafv2_webacl_with_rules)
+#   e IaC (anotación wafv2-acl-arn verificada con política en Stage 6/9)
+# NO AQUÍ: capacidad ante picos → Stress/Spike/Auto-scaling (misma caja de Stage 8)
+```
+
+**Veredicto blocking/advisory (por ítem):**
+
+| Ítem                                                                 | Veredicto                                                                         | Justificación                                                                                                                                               |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 429/503 inesperados bajo carga legítima (contador por identidad)     | **Bloqueante** (CONDICIONAL: skip autorizado solo si staging NO tiene rate-limit) | Es un gate de regresión del rate-limit ya desplegado; el skip debe declararse en el aggregator `stage8-*`                                                   |
+| Exención por cabecera secreta solo en scope-down de staging          | **Bloqueante** (política)                                                         | Una exención por IP en prod o en staging sin registrar rompe la cadena de evidencia; regla fail-closed                                                      |
+| Tasa ofrecida < límite en endpoints por IP (login/OTP)               | **Bloqueante** (precondición del job)                                             | Sin esto el test mide el generador, no el límite; inválido por diseño                                                                                       |
+| Prowler `--services` + `elbv2 wafv2`                                 | **Advisory** (Prowler ya es ADVISORY en Stage 7)                                  | Baseline de cuenta desconocido; los checks de WAF son de postura, no de comportamiento — no bloquear aún                                                    |
+| Regla policy-as-code "Ingress público con wafv2-acl-arn" (Stage 6/9) | **Bloqueante** (IaC/manifest gate)                                                | Verificación determinista antes de aplicar; sin ella el ALB queda sin WAF silenciosamente (el controller desasocia)                                         |
+| Costo WAF post-2027-02-01                                            | **Advisory / nota de costo**                                                      | No es gate; es insumo para decidir si staging lleva WAF                                                                                                     |
+| AWS load testing policy (tráfico moderado + confirmación escrita)    | **Bloqueante externo** (pendiente)                                                | Cubierto por `ci-stage7-aws-approval-guard` + precondición EKS de `ci-stage8-performance-preconditions`; unresolved hasta tener confirmación de AWS Support |
+
+### 70.2 Cambios en otros stages (alcance de esta re-verificación)
+
+- **Stage 7 SECURITY (Prowler)** — añadir `elbv2` y `wafv2` al alcance si se usa `--services`
+  (`elbv2_waf_acl_attached`, `wafv2_webacl_with_rules`). ADVISORY, como todo Prowler en Stage 7.
+- **Stage 7 (rate-limit burst shape)** — si el límite lo impone WAF, la ráfaga mínima supera 100 peticiones
+  (mínimo del rate-based rule de AWS WAF por ventana de 5 min). Mantener UNA sola fuente, corta, y dejar la
+  confirmación de AWS Support (→ `ci-stage7-aws-approval-guard`).
+- **Stage 6 o 9 (policy-as-code)** — regla "Ingress público (class alb) DEBE declarar wafv2-acl-arn".
+  Aplicada en Stage 9 (validación OPA/Conftest/Kyverno); Stage 6 puede duplicarla como check de plan/manifest.
+
+### 70.3 Mapeo OpenSpec (changes necesarios)
+
+| Change                                                         | Tipo                                              | Veredicto                 |
+| -------------------------------------------------------------- | ------------------------------------------------- | ------------------------- |
+| `ci-stage8-security-rate-limit-load` (NUEVO)                   | New capability                                    | Bloqueante                |
+| `ci-stage7-cloud-posture-prowler`                              | In-place (alcance `--services` + `elbv2`/`wafv2`) | Advisory (ya existente)   |
+| `ci-stage7-rate-limit-burst-shape`                             | In-place (nota WAF ≥100 peticiones)               | Bloqueante (ya existente) |
+| `cd-stage9-policy-waf-ingress` (NUEVO) — regla `wafv2-acl-arn` | New capability                                    | Bloqueante                |
+
+> Nota: `stage8-performance`/`stage8-complete` los crea `ci-stage8-performance-preconditions` (aún no implementado);
+> el nuevo change de Stage 8 SECURITY se registra ahí como job condicional con skip autorizado cuando staging
+> no tiene rate-limit. Naming: `ci-stage<NN>-<topic>` (CI gates) / `cd-stage<NN>-<topic>` (CD stages 6-11).
+
+### 70.4 Claims verificados (con fuente)
+
+| Claim                                                                                                                       | Estado                                                       | Fuente                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rate-based rule: mínimo 100 peticiones/ventana de 5 min                                                                     | ✅ Verificado                                                | [AWS WAF quotas](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html) · [RateBasedStatement](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)                                |
+| Hasta 5 claves de agregación personalizadas (custom keys) + scope-down statement                                            | ✅ Verificado (Array Members máx. 5)                         | [RateBasedStatement](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)                                                                                                                                                  |
+| Precio WAF post-2027-02-01: $0.01/h por recurso protegido + $0.60/M peticiones; fees por ACL/regla eliminados               | ✅ Verificado                                                | [AWS WAF Pricing](https://aws.amazon.com/waf/pricing)                                                                                                                                                                                                  |
+| GitHub-hosted runners con IP dinámica; IP estática = larger runners con Enterprise Cloud                                    | ✅ Verificado                                                | [GitHub IP addresses](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses) · [Larger runners](https://docs.github.com/en/actions/reference/runners/larger-runners)                               |
+| Checks Prowler `elbv2_waf_acl_attached` y `wafv2_webacl_with_rules` existen                                                 | ✅ Verificado                                                | [Prowler Hub](https://hub.prowler.com/check/elbv2_waf_acl_attached) · [check mapping](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md)                                            |
+| Anotación `alb.ingress.kubernetes.io/wafv2-acl-arn` (solo WAFv2 regional); sin anotación el controller desasocia la web ACL | ✅ Verificado                                                | [Ingress annotations](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/) · [GHSA-rjfv-pjvx-mjgv](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv) |
+| AWS load testing: tráfico moderado sin degradar + EKS fuera de la lista de servicios permitidos sin aprobación              | ⚠️ Parcial (política de AWS; confirmación escrita pendiente) | [AWS Penetration Testing](https://aws.amazon.com/security/penetration-testing)                                                                                                                                                                         |
+
+### 70.5 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                     | Regla de decisión                                                           | Estado          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------- | --------------- |
+| ¿staging tiene rate-limit activo (y quién lo impone)     | Precondición CONDICIONAL del gate; si no hay rate-limit, skip autorizado    | Pendiente (ops) |
+| Confirmación escrita de AWS Support (load testing EKS)   | Guard `vars.AWS_PENTEST_APPROVAL_REF` (Stage 7); sin ella, solo smoke level | Pendiente (ops) |
+| Identidades de prueba disponibles para k6 multi-identity | Cuentas/token dedicados de staging, sembrados y limpiados                   | Regla operativa |
+| Secret header de exención registrado en el manifiesto    | Debe constar en el manifest de staging; nunca en prod                       | Regla de diseño |
+| Si el límite lo impone WAF o la app                      | Determina el floor de 100 peticiones en la ráfaga de Stage 7                | Pendiente (ops) |
+
+### 70.6 Fuentes de esta sección
+
+1. [AWS WAF — Using rate-based rule statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html)
+2. [AWS WAF — RateBasedStatement API (5 custom keys máx., scope-down)](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)
+3. [AWS WAF Pricing (cambio 2027-02-01)](https://aws.amazon.com/waf/pricing)
+4. [GitHub — About GitHub's IP addresses](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses)
+5. [GitHub — Larger runners (IP estática, Enterprise Cloud)](https://docs.github.com/en/actions/reference/runners/larger-runners)
+6. [Prowler Hub — elbv2_waf_acl_attached](https://hub.prowler.com/check/elbv2_waf_acl_attached)
+7. [Prowler check mapping reference](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md)
+8. [AWS Load Balancer Controller — Ingress annotations (wafv2-acl-arn)](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/)
+9. [AWS Load Balancer Controller GHSA-rjfv-pjvx-mjgv](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv)
+10. [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing)
+11. [AWS DDoS resiliency — WAF rate-based rules](https://docs.aws.amazon.com/whitepapers/latest/aws-best-practices-ddos-resiliency/aws-waf-rate-based-rules.html)
 
 ---
 
