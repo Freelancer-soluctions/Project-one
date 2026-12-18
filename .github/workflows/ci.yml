@@ -4208,7 +4208,6 @@ jobs:
           trivy image \
             --compliance docker-cis-1.6.0 \
             --scanners misconfig \
-            --skip-vulns \
             --format table \
             --exit-code 0 \
             --skip-db-update \
