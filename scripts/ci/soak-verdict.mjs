@@ -326,6 +326,7 @@ export function sha256File(filePath) {
  * SHA-256 de cada archivo y SHA-256 de baseline.json usado.
  */
 export function buildRunRecord({
+  type = 'soak',
   verdict,
   files = [],
   baselinePath = null,
@@ -344,7 +345,7 @@ export function buildRunRecord({
   return {
     version: 1,
     kind: 'perf-run-record',
-    type: 'soak',
+    type,
     digest,
     commit,
     versionLine,

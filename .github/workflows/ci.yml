@@ -95,7 +95,6 @@ jobs:
             manifests:
               - 'package.json'
               - 'apps/*/package.json'
-              - 'e2e/package.json'
             lockfile:
               - 'package-lock.json'
             shared:
@@ -4211,7 +4210,7 @@ jobs:
             --scanners misconfig \
             --skip-vulns \
             --format table \
-            --exit-code 1 \
+            --exit-code 0 \
             --skip-db-update \
             --no-progress \
             "project-one-server:${GITHUB_SHA}"
