@@ -29,7 +29,7 @@
 
 ## 3. Workflow
 
-- [ ] 3.1 Añadir job `cd-stage9-acceptance-verification` en `.github/workflows/deploy.yml` (Stage 9 TESTING), needs `cd-stage9-evidence-archive` (o paralelo con archive), if: always().
+- [ ] 3.1 Añadir job `cd-stage9-acceptance-verification` en `.github/workflows/deploy.yml` (Stage 9 TESTING), needs `governance-acceptance-record` (productor del artifact) + `cd-stage9-evidence-archive` (copia duradera, orden de change, no fallback del gate), if: always().
 - [ ] 3.2 Enganchar al agregador `stage9-testing`.
 - [ ] 3.3 Verificar con `actionlint`.
 

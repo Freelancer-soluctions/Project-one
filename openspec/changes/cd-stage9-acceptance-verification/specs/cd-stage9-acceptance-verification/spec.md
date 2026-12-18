@@ -97,12 +97,12 @@ emergency approval + waiver registry) and requires post-review within 5 business
 #### Scenario: hotfix reduced checklist passes
 
 - **WHEN** a hotfix runs the reduced checklist and all checks pass
-- **THEN** verdict is PASS pending post-review
+- **THEN** verdict is PASS and a post-review is scheduled (≤5 business days)
 
 #### Scenario: post-review overdue
 
 - **WHEN** post-review is not completed within 5 business days
-- **THEN** verdict becomes FAIL or a time-boxed waiver is required
+- **THEN** the next release is blocked until post-review completes or a time-boxed waiver is granted
 
 ### Requirement: output
 

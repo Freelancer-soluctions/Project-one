@@ -130,8 +130,14 @@ Change `cd-stage9-acceptance-verification` (topología `cd-stage9-aggregator-top
 - **SoD**: si `approvedBy == author`, debe existir la excepción registrada en el registro de Stage 7; el gate
   solo verifica su existencia.
 - **Hotfix**: el gate nunca se salta; checklist reducido + post-revisión ≤5 días hábiles (§71.5).
-- **Salida**: veredicto PASS/FAIL + referencia al record → aggregator `stage9-testing` (topología
-  `stage9-*` de `scripts/ci/stage-aggregator-verdict.mjs`, a crear).
+- **Completitud**: checklist firmado, aprobador nombrado, criterios de aceptación definidos ANTES (IDs de requisito
+  del PRD), sin ítems pendientes. Falta cualquiera → FAIL.
+- **Waivers**: ninguno vencido en el registro de Stage 7. Vencido → FAIL (lectura read-only; producción del registro
+  es de `cd-stage9-waiver-expiry`).
+- **Rechazo**: un record "rejected" se conserva y bloquea.
+- **Salida**: veredicto PASS/FAIL + referencia al record → GOVERNANCE de Stage 9 (consolidación de audit trail +
+  Compliance evidence archive); registrado en `stage9-testing`. Topología: `cd-stage9-aggregator-topology` (modos ya
+  añadidos al script; jobs en deploy.yml pendientes).
 
 ## 6. Alineación
 

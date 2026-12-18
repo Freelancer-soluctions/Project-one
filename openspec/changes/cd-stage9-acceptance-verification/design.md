@@ -15,10 +15,13 @@ Para cada archivo del artifact, recalcular SHA-256 y comparar con el valor del m
 archivo ausente → FAIL (fail-closed). El manifiesto ya trae SHA-256 por archivo (Stage 7), así que no se añade trabajo
 a Stage 7.
 
-### D3. Disponibilidad: fail-closed
+### D3. Disponibilidad: fail-closed (semántica de recuperación)
 
 Si el artifact o el run ya expiraron por retención (90 d por defecto; 1–400 d privado / 1–90 d público) → FAIL.
-La copia duradera la hace `cd-stage9-evidence-archive` (debe aterrizar antes o con este change).
+**No hay fallback automático a la copia duradera**: el gate falla cerrado y el release queda bloqueado hasta que
+el record se regenere en Stage 7 (un nuevo run produce un artifact nuevo). La copia duradera que hace
+`cd-stage9-evidence-archive` sirve para **auditoría y evidencia** (compliance archive), no para desbloquear el
+gate. La documentación §71.1/§71.6 refleja esto (sin palabra "recuperación").
 
 ### D4. Enlace exacto
 
@@ -37,9 +40,11 @@ quincenal.
 Checklist firmado, aprobador nombrado, criterios de aceptación definidos ANTES (IDs de requisito del PRD), sin ítems
 pendientes. Todos obligatorios; falta cualquiera → FAIL.
 
-### D7. Waivers
+### D7. Waivers (ownership)
 
-Ninguno vencido en el registro de Stage 7. Vencido → FAIL (delegado a `cd-stage9-waiver-expiry`).
+El gate **lee** el registro de waivers de Stage 7 y falla si alguno está vencido (FAIL). La producción y el
+mantenimiento del registro (campos owner/deadline/reason, expiración) son responsabilidad de
+`cd-stage9-waiver-expiry`. El gate no produce ni modifica el registro; solo lo consume (read-only).
 
 ### D8. SoD
 
@@ -55,12 +60,28 @@ Un record "rejected" se conserva y bloquea (no se sobrescribe ni se ignora).
 El gate no se salta. Checklist reducido (integridad + enlace exacto + completitud + aprobación de emergencia nombrada +
 registro de waivers) + post-revisión ≤5 días hábiles (checklist completo + revisión de la ruta reducida, al audit trail).
 Post-revisión vencida → time-boxed waiver o bloqueo del siguiente release. Justificado por ISO 27002 8.32 f) (emergencia
-y contingencia) y CC8.1 (aprobar y probar antes de implementar).
+y contingencia) y CC8.1 (aprobar y probar antes de implementar). El valor de **5 días hábiles es diseño propio**
+(criterio del equipo, sin fuente normativa; típico de ventana de post-incident review), sobreescribible.
 
 ### D11. Salida
 
 Veredicto PASS/FAIL + referencia al record → GOVERNANCE de Stage 9 (consolidación de audit trail + compliance evidence
 archive). Enganche a `stage9-testing`.
+
+## Review findings (2026-12-17, @reviewer, design/arch)
+
+Veredicto inicial: NEEDS CHANGES. Items requeridos aplicados en este archivo y en spec.md/tasks.md: M3 (semántica de
+recuperación fail-closed), M4 (task 3.1 con `needs: governance-acceptance-record`), M5 (ownership de waivers), M6
+(hotfix post-review determinista + 5 d flaggeado como diseño propio).
+
+Items pendientes (suggestions, no bloqueantes):
+
+- m4 (MINOR): §5.3 omitió Completitud/Waivers/Rechazo — **aplicado** en docs/quality/test-evidence-convention.md.
+- m7 (MINOR): D10 ahora flaggea los 5 días hábiles como diseño propio — **aplicado**.
+- m10 (MINOR): añadir escenario fail-closed cuando el productor (governance-acceptance-record) está ausente / artifact
+  nunca subido; y mecanismo de verificación de "criterios definidos ANTES" (timestamp del productor).
+- m8 (MINOR): nombre del job `cd-stage9-acceptance-verification` rompe la convención de Stage 7 (box-topic sin prefijo
+  de change); evaluar renombrar a `governance-acceptance-verification`.
 
 ## Archivos afectados
 

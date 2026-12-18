@@ -68,6 +68,63 @@
  * @openapi
  * components:
  *   schemas:
+ *     Forbidden:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: boolean
+ *           example: true
+ *         statusCode:
+ *           type: integer
+ *           example: 403
+ *         message:
+ *           type: string
+ *           example: "Forbidden"
+ *
+ */
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     Conflict:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: boolean
+ *           example: true
+ *         statusCode:
+ *           type: integer
+ *           example: 409
+ *         message:
+ *           type: string
+ *           example: "Conflict"
+ *
+ */
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     ValidationError:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: boolean
+ *           example: true
+ *         statusCode:
+ *           type: integer
+ *           example: 422
+ *         message:
+ *           type: string
+ *           example: "Validation failed"
+ *
+ */
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
  *     DeleteResponse:
  *       type: object
  *       description: Standard delete response

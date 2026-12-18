@@ -36,7 +36,11 @@
 //     (change `ci-stage5-publish-gate`); un skip solo puede venir de un fallo
 //     de un `needs` previo, y eso debe teñir el agregador (fail-closed).
 //   - stage7-testing / stage7-acceptance / stage7-complete: ningún skip es
-//     autorizado (change `ci-stage7-e2e-regression`). Los jobs de Stage 7
+//     autorizado (change `ci-stage7-e2e-regression`).
+//   - stage9-testing / stage9-performance / stage9-governance / stage9-security /
+//     stage9-complete: ningún skip es autorizado (change
+//     `cd-stage9-aggregator-topology`). Stage 9 es el gate final antes del deploy
+//     a producción; un skip tiñe el agregador.
 //     (`governance-ci-budget-check`, `monitoring-synthetic-probe`,
 //     `testing-test-data-fixture`, `testing-smoke-journeys`,
 //     `testing-e2e-regression`, `governance-acceptance-record`,

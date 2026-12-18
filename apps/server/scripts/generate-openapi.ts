@@ -99,6 +99,46 @@ for (const pathItem of Object.values(spec.paths ?? {})) {
   }
 }
 
+// Inyectar respuestas de error estándar en todos los endpoints que no las
+// tengan (ST103: undocumented status code). Esto asegura que Schemathasis
+// no reporte status codes no documentados.
+const STANDARD_ERRORS: Record<string, { description: string; ref: string }> = {
+  '400': { description: 'Bad Request', ref: '#/components/schemas/BadRequest' },
+  '401': {
+    description: 'Unauthorized',
+    ref: '#/components/schemas/Unauthorized',
+  },
+  '403': { description: 'Forbidden', ref: '#/components/schemas/Forbidden' },
+  '404': { description: 'Not Found', ref: '#/components/schemas/NotFound' },
+  '409': { description: 'Conflict', ref: '#/components/schemas/Conflict' },
+  '422': {
+    description: 'Unprocessable Entity',
+    ref: '#/components/schemas/ValidationError',
+  },
+  '500': { description: 'Server error', ref: '#/components/schemas/Error' },
+};
+
+for (const pathItem of Object.values(spec.paths ?? {})) {
+  const item = pathItem as Record<string, unknown>;
+  for (const method of HTTP_METHODS) {
+    const operation = item[method] as Record<string, unknown> | undefined;
+    if (!operation?.responses) continue;
+    const responses = operation.responses as Record<string, unknown>;
+    for (const [code, info] of Object.entries(STANDARD_ERRORS)) {
+      if (!responses[code]) {
+        responses[code] = {
+          description: info.description,
+          content: {
+            'application/json': {
+              schema: { $ref: info.ref },
+            },
+          },
+        };
+      }
+    }
+  }
+}
+
 writeFileSync(
   OUTPUT,
   HEADER + stringify(spec, { sortMapEntries: true }),

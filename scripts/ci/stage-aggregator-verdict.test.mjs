@@ -1325,3 +1325,55 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
     ).toEqual(['stage7-security-complete: failure']);
   });
 });
+
+describe('stage-aggregator-verdict (Stage 9)', () => {
+  const modes = [
+    'stage9-testing',
+    'stage9-performance',
+    'stage9-governance',
+    'stage9-security',
+    'stage9-complete',
+  ];
+
+  for (const mode of modes) {
+    it(`${mode}: passes when all jobs succeed`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': success },
+          event: 'push',
+        })
+      ).toEqual([]);
+    });
+
+    it(`${mode}: fails when a job fails`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'failure' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: failure']);
+    });
+
+    it(`${mode}: fails when a job is cancelled`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'cancelled' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: cancelled']);
+    });
+
+    it(`${mode}: fails when a job is skipped (no skip authorized)`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': skipped },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: skipped']);
+    });
+  }
+});

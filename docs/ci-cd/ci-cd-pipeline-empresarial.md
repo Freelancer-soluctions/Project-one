@@ -13385,6 +13385,13 @@ ${{ github.token }}` + `permissions: actions: read`. El trigger corre sobre el S
 15. [ISO/IEC 27002:2022 — texto completo (copia alojada por Anatel, Brasil)](https://sistemas.anatel.gov.br/anexar-api/publico/anexos/download/1562bd82f9ce0e535d35a8a84655b9ab)
 16. [Modern Git Academy — GitHub Actions Deployment Approvals (secundaria, marcada: aprobación por run)](https://moderngitacademy.com/github-actions/advanced/deployment-approvals)
 
+### 71.8 Hallazgos de la revisión de diseño/arquitectura (@reviewer, 2026-12-17)
+
+Veredicto inicial: **NEEDS CHANGES**. Items requeridos (C1, M1, M2, M3, M4, M5, M6, M7) aplicados en los
+changes OpenSpec y en este doc. Items pendientes (suggestions, no bloqueantes): m1, m2, m5, m6, m8, m9, m10 y
+los nits. Detalle completo en `openspec/changes/cd-stage9-aggregator-topology/design.md` y
+`openspec/changes/cd-stage9-acceptance-verification/design.md` (sección "Review findings").
+
 ---
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)

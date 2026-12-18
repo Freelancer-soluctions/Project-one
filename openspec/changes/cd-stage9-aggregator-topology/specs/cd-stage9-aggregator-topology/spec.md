@@ -27,7 +27,7 @@ set.
 #### Scenario: no skip authorized
 
 - **WHEN** a job in any stage9 aggregator reports `skipped`
-- **THEN** the verdict is still computed from `failure`/`cancelled` only, and the allowed-skip set for every stage9 mode is empty
+- **THEN** the skipped job is reported as problematic and the mode exits 1 (allowed-skip set is empty)
 
 ### Requirement: aggregator jobs in deploy.yml
 
