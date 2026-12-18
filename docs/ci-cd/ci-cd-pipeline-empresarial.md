@@ -4159,29 +4159,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │      si no escala nodos: registrar "nivel nodo NO validado"                   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-│  │  SECURITY — Rate-limit bajo carga legítima — CONDICIONAL: solo si staging     │  │
-│  │  │   tiene rate-limit activo                                                  │  │
-│  │  ├─ Dueño de 'el rate-limit funciona': Stage 7 SECURITY (ráfaga mínima).      │  │
-│  │  │   Aquí NO se repite.                                                       │  │
-│  │  ├─ Verifica que la carga legítima NO dispare 429/503 inesperados (dentro de │  │
-│  │  │   load y spike, sin job aparte)                                            │  │
-│  │  ├─ Contador propio: 429 esperados vs inesperados, por identidad de prueba    │  │
-│  │  │   (usuario/token)                                                          │  │
-│  │  ├─ Endpoints con identidad (API): límite por identidad (cabecera/cookie) →   │  │
-│  │  │   k6 con varias identidades                                                │  │
-│  │  ├─ Endpoints sin identidad (login/OTP): límite por IP → tasa ofrecida <     │  │
-│  │  │   límite; el generador usa 1 IP                                            │  │
-│  │  ├─ Exención solo por cabecera secreta en un scope-down de STAGING,           │  │
-│  │  │   registrada en el manifiesto; NUNCA por IP (runners sin IP estable) y     │  │
-│  │  │   NUNCA en producción                                                     │  │
-│  │  └─ Resultado: parte del summary de load/spike → Stage 9                      │  │
+│  │  SECURITY                                                                      │  │
+│  │  └─ Rate-limit bajo carga legítima: vigilar 429/503 inesperados (dueño St.7)   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
-│  # QUITADO: DDoS resilience (simulación solo con socio APN + Shield Advanced,     │
-│  #   3.000 USD/mes y 1 año; DoS/DDoS y request flooding prohibidos al cliente)     │
-│  # NO AQUÍ: protección configurada → postura (Stage 7 Prowler:                    │
-│  #   elbv2_waf_acl_attached, wafv2_webacl_with_rules) e IaC (anotación            │
-│  #   wafv2-acl-arn verificada con política en Stage 6/9)                            │
-│  # NO AQUÍ: capacidad ante picos → Stress/Spike/Auto-scaling (misma caja St.8)     │
+│  # QUITADO: DDoS resilience (Shield Advanced 3.000 USD/mes; simulación solo APN;   │
+│  #   DoS/DDoS y request flooding prohibidos por AWS)                                 │
 │  # MOVIDO a Stage 11: Web Vitals de campo (RUM)                                     │
 │  # NO AQUÍ: canary/auto-rollback (Stage 10), SLO/error budgets (Stage 11)          │
 └──────────────────────────────────────────────────────────────────────────────────────┘
@@ -4218,8 +4200,6 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  │   waiver con fecha vencida BLOQUEA                                           │  │
   │  │  ├─ Change record/ticket linkage (viene del Paso 6; aquí o Stage 10)          │  │
   │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
-  │  │  │   (regla propuesta: Ingress público debe llevar anotación
-  │  │  │    alb.ingress.kubernetes.io/wafv2-acl-arn)
   │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
   │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
   │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
@@ -12700,8 +12680,6 @@ SECURITY
 │      job-function/ViewOnlyAccess + prowler-additions-policy.json), asumido por
 │      OIDC con External ID; leer el JSON antes de adoptarlo
 │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con --services
-│    · Si se usa WAF: añadir elbv2 y wafv2 al alcance (--services) para que
-│      Prowler verifique elbv2_waf_acl_attached y wafv2_webacl_with_rules
 │    · Código de salida: por defecto 3 con checks fallidos → usar -z (o
 │      continue-on-error); informe (-M csv,html -o) como artifact → Stage 9
 │    # QUITADO: ScoutSuite: redundante con Prowler; última versión 5.14.0
