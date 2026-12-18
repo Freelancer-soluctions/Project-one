@@ -3169,6 +3169,123 @@ jobs:
         run: node scripts/ci/stage-aggregator-verdict.mjs stage8-complete
 
   # ============================================================
+  # STAGE 9 TESTING: ACCEPTANCE VERIFICATION
+  # (change `cd-stage9-acceptance-verification`)
+  # Verifica el Acceptance record de Stage 7 SIN repetir UAT: integridad
+  # SHA-256 vs manifiesto, disponibilidad (fail-closed: artifact/run vencido
+  # → FAIL, sin fallback), enlace exacto (commit + digest del candidato),
+  # vigencia 30 d, completitud, waivers, SoD, rechazo y ruta hotfix.
+  # Gate bloqueante: un skip no está autorizado en `stage9-testing`.
+  # `cd-stage9-evidence-archive` (copia duradera, change pendiente) se añade
+  # a `needs` cuando aterrice: la copia es para auditoría, NO es fallback del
+  # gate ni desbloquea un artifact vencido.
+  # ============================================================
+  cd-stage9-acceptance-verification:
+    name: 'Stage 9: Acceptance Verification (UAT record, fail-closed)'
+    needs: [deploy-staging, governance-acceptance-record]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 acceptance record (Stage 9)
+        id: download-record
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: acceptance-input
+
+      - name: Download Stage 7 release readiness evidence (manifest + waiver register)
+        id: download-readiness
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: readiness-input
+
+      - name: Verify acceptance record (Stage 9 gate, fail-closed)
+        env:
+          ARTIFACT_AVAILABLE: ${{ steps.download-record.outcome == 'success' && steps.download-readiness.outcome == 'success' }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          STAGE9_RECORD_MAX_AGE_DAYS: ${{ vars.STAGE9_RECORD_MAX_AGE_DAYS || '30' }}
+          STAGE9_HOTFIX_MODE: ${{ vars.STAGE9_HOTFIX_MODE || 'false' }}
+          STAGE9_DEPLOY_DATE: ${{ vars.STAGE9_DEPLOY_DATE }}
+          STAGE9_POST_REVIEW_COMPLETED_AT: ${{ vars.STAGE9_POST_REVIEW_COMPLETED_AT }}
+          STAGE9_POST_REVIEW_WAIVER_DEADLINE: ${{ vars.STAGE9_POST_REVIEW_WAIVER_DEADLINE }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find acceptance-input -name 'acceptance-record.json' -type f 2>/dev/null | head -n 1 || true)"
+          MANIFEST="$(find readiness-input -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          WAIVERS="$(find readiness-input -name 'waiver-register.json' -type f 2>/dev/null | head -n 1 || true)"
+          ARGS=(
+            --record "${RECORD:-acceptance-input/acceptance-record.json}"
+            --manifest "${MANIFEST:-readiness-input/evidence-manifest.json}"
+            --candidate-commit "${CANDIDATE_COMMIT}"
+            --candidate-digest "${CANDIDATE_DIGEST}"
+            --max-age-days "${STAGE9_RECORD_MAX_AGE_DAYS}"
+            --artifact-available "${ARTIFACT_AVAILABLE}"
+            --out stage9-reports/acceptance-verification.json
+          )
+          if [ -n "${WAIVERS}" ]; then ARGS+=(--waivers "${WAIVERS}"); fi
+          if [ "${STAGE9_HOTFIX_MODE}" = "true" ]; then ARGS+=(--hotfix); fi
+          if [ -n "${STAGE9_DEPLOY_DATE}" ]; then ARGS+=(--deploy-date "${STAGE9_DEPLOY_DATE}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_COMPLETED_AT}" ]; then ARGS+=(--post-review-completed-at "${STAGE9_POST_REVIEW_COMPLETED_AT}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}" ]; then ARGS+=(--post-review-waiver-deadline "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}"); fi
+          node scripts/ci/stage9-acceptance-verification.mjs "${ARGS[@]}"
+
+      - name: Upload Stage 9 acceptance verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-acceptance-verification-${{ github.run_id }}
+          path: stage9-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 AGGREGATOR: TESTING (change `cd-stage9-aggregator-topology`,
+  # registrado por `cd-stage9-acceptance-verification`).
+  # Ningún skip está autorizado: Stage 9 es el gate final antes de producción.
+  # ============================================================
+  stage9-testing:
+    name: Stage 9 Testing Complete
+    needs: [cd-stage9-acceptance-verification]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 9 testing verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage9-testing
+
+  # ============================================================
   # JOBS DE REPORTE: skipped jobs cuando falta AWS_ROLE_ARN
   # Estos jobs corren siempre y reportan "skipped" con razón visible
   # ============================================================
