@@ -100,22 +100,34 @@ for (const pathItem of Object.values(spec.paths ?? {})) {
 }
 
 // Inyectar respuestas de error estándar en todos los endpoints que no las
-// tengan (ST103: undocumented status code). Esto asegura que Schemathasis
-// no reporte status codes no documentados.
+// tengan (ST103: undocumented status code). El formato coincide con el que
+// devuelve el servidor (success, statusCode, code, message).
 const STANDARD_ERRORS: Record<string, { description: string; ref: string }> = {
-  '400': { description: 'Bad Request', ref: '#/components/schemas/BadRequest' },
+  '400': {
+    description: 'Bad Request',
+    ref: '#/components/schemas/ErrorResponse',
+  },
   '401': {
     description: 'Unauthorized',
-    ref: '#/components/schemas/Unauthorized',
+    ref: '#/components/schemas/ErrorResponse',
   },
-  '403': { description: 'Forbidden', ref: '#/components/schemas/Forbidden' },
-  '404': { description: 'Not Found', ref: '#/components/schemas/NotFound' },
-  '409': { description: 'Conflict', ref: '#/components/schemas/Conflict' },
+  '403': {
+    description: 'Forbidden',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+  '404': {
+    description: 'Not Found',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+  '409': { description: 'Conflict', ref: '#/components/schemas/ErrorResponse' },
   '422': {
     description: 'Unprocessable Entity',
-    ref: '#/components/schemas/ValidationError',
+    ref: '#/components/schemas/ErrorResponse',
   },
-  '500': { description: 'Server error', ref: '#/components/schemas/Error' },
+  '500': {
+    description: 'Server error',
+    ref: '#/components/schemas/ErrorResponse',
+  },
 };
 
 for (const pathItem of Object.values(spec.paths ?? {})) {

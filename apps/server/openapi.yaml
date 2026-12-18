@@ -1399,6 +1399,18 @@ components:
           example: 500
           type: number
       type: object
+    ErrorResponse:
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        statusCode:
+          type: integer
+        success:
+          example: false
+          type: boolean
+      type: object
     EventsUpdateSchema:
       description: "PATCH: todos los campos son opcionales. `meetingUrl` es
         obligatorio para ONLINE/HYBRID y prohibido para IN_PERSON; `location` al
@@ -4567,7 +4579,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -4579,25 +4591,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -4637,7 +4649,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -4649,25 +4661,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -4700,7 +4712,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -4712,25 +4724,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -4777,7 +4789,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -4789,25 +4801,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -4885,19 +4897,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -4950,19 +4962,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5012,7 +5024,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5030,7 +5042,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5093,13 +5105,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5159,7 +5171,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5206,7 +5218,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5218,25 +5230,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5276,7 +5288,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5288,25 +5300,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5339,7 +5351,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5351,25 +5363,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5428,25 +5440,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5493,7 +5505,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5505,25 +5517,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5571,13 +5583,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
@@ -5589,13 +5601,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -5633,7 +5645,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5645,31 +5657,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -5698,7 +5710,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5710,13 +5722,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
@@ -5728,7 +5740,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5783,7 +5795,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
@@ -5801,13 +5813,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -5848,7 +5860,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5860,25 +5872,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -5918,7 +5930,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -5930,25 +5942,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -6002,7 +6014,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6020,25 +6032,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -6069,7 +6081,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6081,7 +6093,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
@@ -6093,19 +6105,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -6132,7 +6144,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6144,25 +6156,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -6221,25 +6233,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -6312,7 +6324,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6342,13 +6354,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -6384,7 +6396,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6408,19 +6420,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -6468,7 +6480,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6498,13 +6510,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -6618,7 +6630,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6630,31 +6642,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -6699,7 +6711,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6711,31 +6723,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -6776,43 +6788,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -6845,7 +6857,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6857,31 +6869,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -6933,7 +6945,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -6945,31 +6957,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -7016,7 +7028,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7028,25 +7040,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -7086,7 +7098,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7098,25 +7110,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -7149,7 +7161,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7161,25 +7173,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -7241,25 +7253,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -7306,7 +7318,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7318,25 +7330,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -7379,7 +7391,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7391,25 +7403,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -7442,7 +7454,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7454,25 +7466,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -7521,7 +7533,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7533,31 +7545,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -7602,7 +7614,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7614,31 +7626,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -7679,43 +7691,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -7748,7 +7760,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7760,31 +7772,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -7836,7 +7848,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -7848,31 +7860,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -7960,43 +7972,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8046,43 +8058,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8105,43 +8117,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8169,43 +8181,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8244,13 +8256,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           description: Nómina no encontrada
@@ -8258,19 +8270,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8311,43 +8323,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8384,43 +8396,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8459,43 +8471,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8539,43 +8551,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -8643,7 +8655,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           description: Unauthorized - Invalid or missing token
@@ -8651,25 +8663,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           description: Internal server error
@@ -8707,25 +8719,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           description: Internal server error
@@ -8764,7 +8776,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           description: Unauthorized - Invalid or missing token
@@ -8772,7 +8784,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           description: Permission not found
@@ -8780,13 +8792,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           description: Internal server error
@@ -8831,7 +8843,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           description: Permission not found
@@ -8839,13 +8851,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           description: Internal server error
@@ -8888,7 +8900,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -8900,25 +8912,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -8966,13 +8978,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
@@ -8984,13 +8996,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -9028,7 +9040,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9040,31 +9052,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -9093,7 +9105,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9105,13 +9117,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
@@ -9123,7 +9135,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -9178,7 +9190,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
@@ -9196,13 +9208,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -9231,7 +9243,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9243,31 +9255,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -9346,19 +9358,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -9412,19 +9424,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -9474,7 +9486,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9492,7 +9504,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -9555,13 +9567,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -9621,7 +9633,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -9669,7 +9681,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9681,31 +9693,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -9750,7 +9762,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9762,31 +9774,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -9839,7 +9851,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9851,31 +9863,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -9958,7 +9970,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -9970,25 +9982,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10028,7 +10040,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10040,25 +10052,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10087,7 +10099,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10099,25 +10111,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10164,7 +10176,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10176,25 +10188,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10250,7 +10262,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           description: Purchase not found
@@ -10258,13 +10270,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10313,7 +10325,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10325,25 +10337,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10379,7 +10391,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10391,25 +10403,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10442,7 +10454,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10454,25 +10466,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10527,25 +10539,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10601,7 +10613,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           description: Sale not found
@@ -10609,13 +10621,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -10662,7 +10674,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10674,31 +10686,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -10744,7 +10756,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10756,31 +10768,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -10829,7 +10841,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10841,31 +10853,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -10910,7 +10922,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10922,31 +10934,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -10981,7 +10993,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -10993,31 +11005,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -11069,7 +11081,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11081,31 +11093,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -11152,7 +11164,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11164,31 +11176,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -11252,7 +11264,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
@@ -11264,19 +11276,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
         5XX:
           content:
@@ -11323,7 +11335,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11335,25 +11347,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11396,7 +11408,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11408,25 +11420,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11466,7 +11478,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11478,25 +11490,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11529,7 +11541,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11541,25 +11553,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11604,7 +11616,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11616,25 +11628,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11684,7 +11696,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11696,25 +11708,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11761,7 +11773,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11773,25 +11785,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11831,7 +11843,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11843,25 +11855,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11908,7 +11920,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11920,7 +11932,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
@@ -11932,13 +11944,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -11971,7 +11983,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -11983,25 +11995,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -12048,7 +12060,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -12060,25 +12072,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -12165,43 +12177,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -12266,43 +12278,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -12318,13 +12330,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           description: Solo ADMIN
@@ -12332,25 +12344,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -12366,43 +12378,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -12429,43 +12441,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -12501,43 +12513,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -12592,43 +12604,43 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Unauthorized"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unauthorized
         "403":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Server error
       security:
         - bearerAuth: []
@@ -12669,7 +12681,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -12681,25 +12693,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -12742,7 +12754,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -12754,25 +12766,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -12805,7 +12817,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BadRequest"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Bad Request
         "401":
           content:
@@ -12817,25 +12829,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:
@@ -12897,25 +12909,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Forbidden"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Forbidden
         "404":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotFound"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Not Found
         "409":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Conflict"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Conflict
         "422":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationError"
+                $ref: "#/components/schemas/ErrorResponse"
           description: Unprocessable Entity
         "500":
           content:

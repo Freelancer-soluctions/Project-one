@@ -125,6 +125,25 @@
  * @openapi
  * components:
  *   schemas:
+ *     ErrorResponse:
+ *       type: object
+ *       properties:
+ *         success:
+ *           type: boolean
+ *           example: false
+ *         statusCode:
+ *           type: integer
+ *         code:
+ *           type: string
+ *         message:
+ *           type: string
+ *
+ */
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
  *     DeleteResponse:
  *       type: object
  *       description: Standard delete response
