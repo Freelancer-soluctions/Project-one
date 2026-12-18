@@ -15,7 +15,7 @@ headers = { Authorization = "Bearer ${SCHEMATHESIS_TOKEN}", "CSRF-Token" = "${SC
 # Excluir checks de conformidad que requieren alinear OpenAPI spec con código.
 # Se mantienen los checks críticos (not_a_server_error = ST101, status_code_conformance = ST103)
 # para detectar 500 reales y status codes no documentados.
-checks = "not_a_server_error,status_code_conformance"
+checks = ["not_a_server_error", "status_code_conformance"]
 
 [reports]
 directory = "schemathesis-report"
