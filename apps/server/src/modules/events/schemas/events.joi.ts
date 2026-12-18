@@ -39,7 +39,7 @@ export const EventsCreateSchema = Joi.object({
     'string.pattern.base': 'endTime must be in HH:mm format (00:00-23:59)',
   }),
   eventDate: Joi.date().required(),
-  type: Joi.number().integer().required(),
+  type: Joi.number().integer().min(1).max(100000).required(),
   capacity: Joi.number().integer().min(0).optional(),
   modality: Joi.string().valid('ONLINE', 'IN_PERSON', 'HYBRID').required(),
   meetingUrl: Joi.string()
@@ -92,7 +92,7 @@ export const EventsUpdateSchema = Joi.object({
     'string.pattern.base': 'endTime must be in HH:mm format (00:00-23:59)',
   }),
   eventDate: Joi.date().optional(),
-  type: Joi.number().integer().optional(),
+  type: Joi.number().integer().min(1).max(100000).optional(),
   capacity: Joi.number().integer().min(0).optional(),
   deletedAt: Joi.date().valid(null).optional().raw(),
   deletedBy: Joi.any().valid(null).optional(),
@@ -155,10 +155,10 @@ export const EventsUpdateSchema = Joi.object({
 
 export const EventsFilters = Joi.object({
   searchQuery: Joi.string().min(1).max(100),
-  page: Joi.number().integer().positive().default(1),
-  limit: Joi.number().integer().positive().max(100).default(20),
+  page: Joi.number().integer().positive().max(100000).default(1),
+  limit: Joi.number().integer().positive().max(100000).max(100).default(20),
   showDeleted: Joi.boolean().truthy('true', '1').falsy('false', '0').optional(),
-  type: Joi.number().integer().optional(),
+  type: Joi.number().integer().min(1).max(100000).optional(),
   dateFrom: Joi.date().iso().optional(),
   dateTo: Joi.date().iso().optional(),
   speaker: Joi.string().max(50).optional(),

@@ -14,7 +14,7 @@ export const vacationFiltersSchema = Joi.object({
 // Campos de trazabilidad (approvedBy/approvedAt/rejectedBy/rejectedAt) NO aparecen
 // aquí: Joi con unknown keys desactivado rechaza cualquier intento de forjarlos (RN-VP-003).
 export const vacationCreateSchema = Joi.object({
-  employeeId: Joi.number().integer().required(),
+  employeeId: Joi.number().integer().min(1).max(100000).required(),
   startDate: Joi.date().required(),
   endDate: Joi.date().min(Joi.ref('startDate')).required(),
   status: Joi.string().valid('PENDING').default('PENDING'),

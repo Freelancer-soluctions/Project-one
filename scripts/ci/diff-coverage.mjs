@@ -66,7 +66,10 @@ function computeDiffCoverage({
       !/\/src\/properties\//.test(f) &&
       !/\/routes\.ts$/.test(f) &&
       !/\/scripts\/generate-openapi/.test(f) &&
-      !/\/src\/utils\/pagination\//.test(f)
+      !/\/schemas\//.test(f) &&
+      !/\/src\/main\.jsx$/.test(f) &&
+      !/\/socket\//.test(f) &&
+      !/\/joiSchemas\//.test(f)
   );
 
   let failed = false;

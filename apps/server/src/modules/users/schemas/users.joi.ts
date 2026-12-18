@@ -32,7 +32,7 @@ export const User = Joi.object({
   accessNews: Joi.boolean(),
   accessConfiguration: Joi.boolean(),
   document: Joi.string(),
-  statusId: Joi.number().integer().required(),
+  statusId: Joi.number().integer().min(1).max(100000).required(),
   notesCreated: Joi.array().min(1),
   notesClosed: Joi.array().min(1),
   newsCreated: Joi.array().min(1),
@@ -93,14 +93,16 @@ export const userCreateSchema = Joi.object({
   isAdmin: Joi.boolean().default(false),
   picture: Joi.string().allow(''),
   document: Joi.string().allow(''),
-  roleId: Joi.number().integer().required(),
+  roleId: Joi.number().integer().min(1).max(100000).required(),
   socialSecurity: Joi.string().max(9).required(),
   startDate: Joi.date().required(),
   state: Joi.string().max(50).allow(''),
-  statusId: Joi.number().integer().required(),
+  statusId: Joi.number().integer().min(1).max(100000).required(),
   telephone: Joi.string().max(15).required(),
   zipcode: Joi.string().max(9).required(),
-  permissions: Joi.array().items(Joi.number().integer().optional()).optional(),
+  permissions: Joi.array()
+    .items(Joi.number().integer().min(1).max(100000).optional())
+    .optional(),
 });
 
 // Partial schema for PATCH requests (all fields optional)
@@ -117,11 +119,11 @@ export const userUpdateSchema = Joi.object({
   accessConfiguration: Joi.boolean().optional(),
   picture: Joi.string().optional().allow('').min(1),
   document: Joi.string().optional().allow('').min(1),
-  roleId: Joi.number().integer().optional().min(1),
+  roleId: Joi.number().integer().min(1).max(100000).optional().min(1),
   socialSecurity: Joi.string().max(9).optional().min(1),
   startDate: Joi.date().optional(),
   state: Joi.string().max(50).optional().allow('').min(1),
-  statusId: Joi.number().integer().optional().min(1),
+  statusId: Joi.number().integer().min(1).max(100000).optional().min(1),
   telephone: Joi.string().max(15).optional().min(1),
   zipcode: Joi.string().max(9).optional().min(1),
   permissions: Joi.array().items(Joi.number().integer()).min(1).optional(),
