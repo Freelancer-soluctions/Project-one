@@ -110,6 +110,29 @@ Changes `ci-stage7-dast-active-scan`, `ci-stage7-api-security-testing` y
   programado de `scheduled-security.yml`. No sustituyen al `acceptance-record-<run_id>`
   (§5.1), que es el gate de aprobación de UAT.
 
+### 5.3 Verificación del record en Stage 9 (UAT / Acceptance gate)
+
+Change `cd-stage9-acceptance-verification` (topología `cd-stage9-aggregator-topology`); caja verificada en
+`docs/ci-cd/ci-cd-pipeline-empresarial.md` §71. Stage 9 **verifica**, no repite UAT:
+
+- **Descarga**: mismo run (Stage 7 y Stage 9 en `deploy.yml`) vía `github.run_id` + `needs:` +
+  `actions/download-artifact` con `permissions: actions: read`. Si se separaran workflows: `run-id` +
+  `github-token: ${{ github.token }}` (o `gh run download <run_id> -n <artifact>`; `artifact-ids` evita
+  colisiones de nombre).
+- **Integridad**: recalcula SHA-256 de cada archivo del artifact y lo compara con el manifiesto de Stage 7;
+  falta o distinto → FAIL (fail-closed).
+- **Disponibilidad**: artifact/run vencido por retención → FAIL (fail-closed); la copia duradera la hace
+  `cd-stage9-evidence-archive` (verificar hashes contra el manifiesto antes de bloquear).
+- **Enlace exacto**: commit SHA + digest SHA-256 del manifiesto == candidato que Stage 10 desplegará (mismo
+  digest, sin rebuild); difiere → FAIL.
+- **Vigencia**: edad máxima del record = 30 d (`vars.STAGE9_RECORD_MAX_AGE_DAYS`); commit nuevo o digest
+  distinto invalida el record (diseño propio, §71.5).
+- **SoD**: si `approvedBy == author`, debe existir la excepción registrada en el registro de Stage 7; el gate
+  solo verifica su existencia.
+- **Hotfix**: el gate nunca se salta; checklist reducido + post-revisión ≤5 días hábiles (§71.5).
+- **Salida**: veredicto PASS/FAIL + referencia al record → aggregator `stage9-testing` (topología
+  `stage9-*` de `scripts/ci/stage-aggregator-verdict.mjs`, a crear).
+
 ## 6. Alineación
 
 - Misma convención que `ci-build-scan-evidence` en principios (fail-closed, contenido mínimo, insumo de Stage 9).
