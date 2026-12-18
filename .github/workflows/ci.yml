@@ -4209,7 +4209,6 @@ jobs:
           trivy image \
             --compliance docker-cis-1.6.0 \
             --scanners misconfig \
-            --severity HIGH,CRITICAL \
             --format table \
             --exit-code 1 \
             --skip-db-update \
