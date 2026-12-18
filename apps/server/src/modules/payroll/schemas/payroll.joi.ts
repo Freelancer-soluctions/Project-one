@@ -6,8 +6,8 @@ export const payrollFiltersSchema = Joi.object({
   month: Joi.number().integer().min(1).max(12).allow(''),
   year: Joi.number().integer().min(1900).max(2100).allow(''),
   paymentStatus: Joi.string().valid('DRAFT', 'PAID', 'CANCELLED').allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 const monetary = () => Joi.number().precision(2).min(0);

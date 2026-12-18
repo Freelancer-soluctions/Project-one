@@ -15,8 +15,8 @@ export const saleFiltersSchema = Joi.object({
   maxTotal: Joi.number().min(0).optional().allow(''),
   // La lista es paginada: el cliente siempre envía page/limit y el middleware
   // de query usa `allowUnknown: false`, así que deben declararse aquí.
-  page: Joi.number().integer(),
-  limit: Joi.number().integer(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
 });
 
 export const saleCreateSchema = Joi.object({

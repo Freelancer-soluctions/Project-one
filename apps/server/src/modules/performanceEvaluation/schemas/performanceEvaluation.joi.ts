@@ -4,8 +4,8 @@ export const performanceEvaluationFiltersSchema = Joi.object({
   employeeId: Joi.number().integer().optional(),
   fromDate: Joi.date().allow(''),
   toDate: Joi.date().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const performanceEvaluationCreateSchema = Joi.object({

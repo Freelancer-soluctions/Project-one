@@ -26,6 +26,6 @@ export const NewsFilters = Joi.object({
   statusCode: Joi.string().min(3).max(3).allow(''),
   toDate: Joi.date().allow(''),
   fromDate: Joi.date().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });

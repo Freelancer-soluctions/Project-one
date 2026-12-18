@@ -11,8 +11,8 @@ export const permissionFiltersSchema = Joi.object({
     .optional(),
   fromDate: Joi.date().iso().optional(),
   toDate: Joi.date().iso().min(Joi.ref('fromDate')).optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 // approvedBy/approvedAt/rejectedBy/rejectedAt NO se aceptan del cliente: Joi (unknown

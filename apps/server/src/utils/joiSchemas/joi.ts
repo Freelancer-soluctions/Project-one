@@ -69,7 +69,7 @@ export const UserUpdate = Joi.object({
   accessNews: Joi.boolean(),
   accessConfiguration: Joi.boolean(),
   document: Joi.string(),
-  statusId: Joi.number().integer(),
+  statusId: Joi.number().integer().min(1).max(100000).optional(),
   notesCreated: Joi.array().min(1),
   notesClosed: Joi.array().min(1),
   newsCreated: Joi.array().min(1),
@@ -122,8 +122,8 @@ export const NewsFilters = Joi.object({
   statusCode: Joi.string().min(3).max(3).allow(''),
   toDate: Joi.date().allow(''),
   fromDate: Joi.date().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const NewsUpdate = Joi.object({
@@ -183,8 +183,8 @@ export const ProductsFilters = Joi.object({
   statusCode: Joi.string().min(3).max(3).allow(''),
   productProviderCode: Joi.string().min(3).max(3).allow(''),
   productCategoryCode: Joi.string().min(3).max(3).allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const ProductsUpdate = Joi.object({
@@ -211,8 +211,8 @@ export const ProductAttributes = Joi.array().items(
 export const ProvidersFilters = Joi.object({
   name: Joi.string().min(1).max(80).allow(''),
   status: Joi.boolean().allow(null),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const Providers = Joi.object({
@@ -238,15 +238,15 @@ export const SettingsProductCategoryUpdate = Joi.object({
 export const SettingsProductCategoryFilters = Joi.object({
   description: Joi.string().max(50).allow(''),
   code: Joi.string().max(3).allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const warehouseFiltersSchema = Joi.object({
   name: Joi.string().max(50).allow(''),
   status: Joi.string().valid('ACTIVE', 'INACTIVE', 'MAINTENANCE').allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const warehouseCreateUpdateSchema = Joi.object({
@@ -290,8 +290,8 @@ export const inventoryMovementFiltersSchema = Joi.object({
     .optional(),
   startDate: Joi.date().iso().optional(),
   endDate: Joi.date().iso().min(Joi.ref('startDate')).optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const inventoryMovementCreateUpdateSchema = Joi.object({
@@ -309,8 +309,8 @@ export const inventoryMovementCreateUpdateSchema = Joi.object({
 export const clientFiltersSchema = Joi.object({
   name: Joi.string().max(100).allow(''),
   email: Joi.string().email().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const clientCreateUpdateSchema = Joi.object({
@@ -350,8 +350,8 @@ export const employeeFiltersSchema = Joi.object({
   email: Joi.string().email().allow(''),
   department: Joi.string().max(100).allow(''),
   position: Joi.string().max(100).allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const employeeCreateUpdateSchema = Joi.object({
@@ -371,8 +371,8 @@ export const attendanceFiltersSchema = Joi.object({
   employeeId: Joi.number().integer().allow(''),
   fromDate: Joi.date().allow(''),
   toDate: Joi.date().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const attendanceCreateUpdateSchema = Joi.object({
@@ -387,8 +387,8 @@ export const payrollFiltersSchema = Joi.object({
   employeeId: Joi.number().integer().allow(''),
   month: Joi.number().integer().min(1).max(12).allow(''),
   year: Joi.number().integer().min(1900).max(2100).allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const payrollCreateUpdateSchema = Joi.object({
@@ -406,8 +406,8 @@ export const vacationFiltersSchema = Joi.object({
   status: Joi.string().valid('PENDING', 'APPROVED', 'REJECTED').allow(''),
   fromDate: Joi.date().allow(''),
   toDate: Joi.date().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const vacationCreateUpdateSchema = Joi.object({
@@ -428,8 +428,8 @@ export const permissionFiltersSchema = Joi.object({
   status: Joi.string().valid('PENDING', 'APPROVED', 'REJECTED').optional(),
   fromDate: Joi.date().iso().optional(),
   toDate: Joi.date().iso().min(Joi.ref('fromDate')).optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const permissionCreateUpdateSchema = Joi.object({
@@ -485,8 +485,8 @@ export const expenseFiltersSchema = Joi.object({
       otherwise: Joi.number().min(0),
     })
     .optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const expenseCreateUpdateSchema = Joi.object({
@@ -502,8 +502,8 @@ export const userFiltersSchema = Joi.object({
   name: Joi.string().max(100).allow(''),
   email: Joi.string().email().allow(''),
   status: Joi.string().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const userCreateUpdateSchema = Joi.object({
@@ -550,16 +550,16 @@ export const purchaseFiltersSchema = Joi.object({
   endDate: Joi.date().iso().optional(),
   minTotal: Joi.number().min(0).optional(),
   maxTotal: Joi.number().min(0).optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const performanceEvaluationFiltersSchema = Joi.object({
   employeeId: Joi.number().integer().optional(),
   fromDate: Joi.date().allow(''),
   toDate: Joi.date().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 export const performanceEvaluationCreateUpdateSchema = Joi.object({
   employeeId: Joi.number().integer().required(),

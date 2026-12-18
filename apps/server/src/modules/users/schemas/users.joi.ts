@@ -57,7 +57,7 @@ export const UserUpdate = Joi.object({
   accessNews: Joi.boolean(),
   accessConfiguration: Joi.boolean(),
   document: Joi.string(),
-  statusId: Joi.number().integer(),
+  statusId: Joi.number().integer().min(1).max(100000).optional(),
   notesCreated: Joi.array().min(1),
   notesClosed: Joi.array().min(1),
   newsCreated: Joi.array().min(1),
@@ -80,8 +80,8 @@ export const userFiltersSchema = Joi.object({
   name: Joi.string().max(100).allow(''),
   email: Joi.string().email().allow(''),
   status: Joi.string().allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const userCreateSchema = Joi.object({

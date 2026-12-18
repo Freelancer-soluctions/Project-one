@@ -55,8 +55,8 @@ export const purchaseFiltersSchema = Joi.object({
   endDate: Joi.date().iso().optional().allow(''),
   minTotal: Joi.number().min(0).optional(),
   maxTotal: Joi.number().min(0).optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 // Lifecycle transition body for `PATCH /purchases/:id/status`.

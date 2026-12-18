@@ -9,7 +9,7 @@ export const ProductOfferCreate = Joi.object({
 }).unknown(false);
 
 export const ProductOfferUpdate = Joi.object({
-  providerId: Joi.number().integer(),
+  providerId: Joi.number().integer().min(1).max(100000).optional(),
   price: Joi.number().precision(2).positive(),
   cost: Joi.number().precision(2).positive(),
   minOrderQuantity: Joi.number().integer().min(0).allow(null),
@@ -26,7 +26,7 @@ export const ProductsCreate = Joi.object({
   sku: Joi.string().max(16).required(),
   name: Joi.string().max(80).required(),
   productCategoryId: Joi.number().integer().required(),
-  productProviderId: Joi.number().integer(),
+  productProviderId: Joi.number().integer().min(1).max(100000).optional(),
   price: Joi.number().precision(2).positive().required(),
   cost: Joi.number().precision(2).positive().required(),
   description: Joi.string().max(2000).allow(null, ''),
@@ -46,8 +46,8 @@ export const ProductsFilters = Joi.object({
   statusCode: Joi.string().min(3).max(3).allow(''),
   productProviderCode: Joi.string().min(3).max(3).allow(''),
   productCategoryCode: Joi.string().min(3).max(3).allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const ProductsUpdate = Joi.object({

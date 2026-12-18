@@ -36,6 +36,6 @@ export const providerOrderUpdateSchema = Joi.object({
 export const providerOrderFiltersSchema = Joi.object({
   supplierId: Joi.number().integer().positive().allow('').optional(),
   status: orderStatus.allow('').optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });

@@ -9,8 +9,8 @@ export const employeeFiltersSchema = Joi.object({
   positionId: Joi.number().integer().positive(),
   // true = con cuenta vinculada, false = sin cuenta (employee-user-linkage).
   hasAccount: Joi.boolean(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const employeeCreateSchema = Joi.object({

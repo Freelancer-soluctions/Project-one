@@ -46,8 +46,8 @@ export const expenseFiltersSchema = Joi.object({
       otherwise: Joi.number().min(0),
     })
     .optional(),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const expenseCreateSchema = Joi.object({
