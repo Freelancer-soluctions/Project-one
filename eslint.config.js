@@ -656,6 +656,9 @@ export default defineConfig([
       globals: {
         ...globals.node,
         ...globals.browser,
+        __ENV: 'readonly',
+        __ITER: 'readonly',
+        __VU: 'readonly',
       },
     },
   },

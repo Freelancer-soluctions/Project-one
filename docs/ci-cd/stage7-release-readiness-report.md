@@ -52,12 +52,23 @@ Cubre el change `ci-stage7-release-readiness-report`. Complementa
   registra la excepción con owner, deadline (+90 días) y reason (AC-5; solo
   obligatoria si el cliente/auditor la exige).
 
-## 4. Consumo en Stage 9
+## 4. Consumo en Stage 9 y security gate
 
 `deploy-production` depende de `governance-release-readiness-report`, descarga
 `evidence-release-readiness-<run_id>` y ejecuta
 `node scripts/ci/release-readiness-report.mjs --verify-readiness ... --verify-manifest ...`:
 exige verdict PASS y re-calcula SHA-256 del manifest (fail-closed).
+
+- **Security gate de Stage 9**: `deploy-production` también consume el
+  veredicto de seguridad a través de la cadena
+  `deploy-production → governance-release-readiness-report → stage7-complete →
+stage7-security-complete` (DAST, API authz A/B, rate-limit burst). El
+  `readiness.json` solo es PASS si `stage7-complete` es `success` y la categoría
+  **Security** es PASS. Por tanto un fallo de DAST o BOLA/BFLA en Stage 7 hace
+  FAIL el reporte, `--verify-readiness` sale con código 1 y
+  `deploy-production` no se ejecuta (fail-closed, sin promoción a producción).
+- El job `deploy-production` no re-ejecuta DAST/BOLA ni repite el UAT: consume
+  los artefactos producidos en Stage 7 (`evidence-*` y `acceptance-record-*`).
 
 ## 5. Pruebas
 

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "kind": "stage8-parity",
+  "note": "Documenta paridad staging↔producción para Stage 8. Si difiere, los resultados son comparativos (regresión) y no capacity. Actualizar por PR cuando cambie la infraestructura.",
+  "fields": ["replicas", "requestsLimits", "hpa", "rateLimit", "dataVolume"],
+  "staging": {
+    "replicas": "2-6 (HPA cpu 60%)",
+    "requestsLimits": "250m/500m CPU, 256Mi/512Mi memoria",
+    "hpa": "api minReplicas=2 maxReplicas=6 behavior explícito",
+    "rateLimit": "loginLimiter + API limiter activos",
+    "dataVolume": "dataset sintético sembrado por prisma-seed (upsert)"
+  },
+  "production": {
+    "replicas": "2-6 (HPA cpu 60%)",
+    "requestsLimits": "250m/500m CPU, 256Mi/512Mi memoria",
+    "hpa": "api minReplicas=2 maxReplicas=6 behavior explícito",
+    "rateLimit": "loginLimiter + API limiter activos",
+    "dataVolume": "dataset sintético sembrado por prisma-seed (upsert)"
+  }
+}

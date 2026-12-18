@@ -1140,6 +1140,7 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
     ['stage7-testing', 'STAGE 7 TESTING'],
     ['stage7-acceptance', 'STAGE 7 ACCEPTANCE'],
     ['stage7-security', 'STAGE 7 SECURITY'],
+    ['stage7-quality', 'STAGE 7 QUALITY'],
     ['stage7-complete', 'STAGE 7 COMPLETE'],
   ])('CLI: %s exits 0 with a green needs', (mode, label) => {
     const { status, stdout } = runCliResult({
@@ -1287,6 +1288,32 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
     ).toEqual(['security-api-authz-ab: skipped']);
   });
 
+  it('stage7-quality: passes only when the a11y audit succeeds (no skips)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-quality',
+        needs: { 'quality-a11y-audit': success },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-quality',
+        needs: { 'quality-a11y-audit': { result: 'failure' } },
+        event: 'push',
+      })
+    ).toEqual(['quality-a11y-audit: failure']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-quality',
+        needs: { 'quality-a11y-audit': skipped },
+        event: 'push',
+      })
+    ).toEqual(['quality-a11y-audit: skipped']);
+  });
+
   it('stage7-complete: fails closed if any stage 7 aggregator fails', () => {
     expect(
       evaluateStageAggregator({
@@ -1295,6 +1322,7 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
           'stage7-testing-complete': success,
           'stage7-acceptance-complete': success,
           'stage7-security-complete': success,
+          'stage7-quality-complete': success,
         },
         event: 'push',
       })
@@ -1307,6 +1335,7 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
           'stage7-testing-complete': skipped,
           'stage7-acceptance-complete': success,
           'stage7-security-complete': success,
+          'stage7-quality-complete': success,
         },
         event: 'push',
       })
@@ -1319,10 +1348,24 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
           'stage7-testing-complete': success,
           'stage7-acceptance-complete': success,
           'stage7-security-complete': { result: 'failure' },
+          'stage7-quality-complete': success,
         },
         event: 'push',
       })
     ).toEqual(['stage7-security-complete: failure']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-complete',
+        needs: {
+          'stage7-testing-complete': success,
+          'stage7-acceptance-complete': success,
+          'stage7-security-complete': success,
+          'stage7-quality-complete': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['stage7-quality-complete: failure']);
   });
 });
 

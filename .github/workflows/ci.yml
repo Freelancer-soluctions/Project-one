@@ -4769,6 +4769,7 @@ jobs:
           base-url: http://localhost:3000
           version: '4.35.3'
           config-file: schemathesis.toml
+          args: '--exclude-checks response_schema_conformance,negative_data_rejection,positive_data_acceptance,unsupported_method'
           coverage: 'true'
           coverage-pr-comment: 'true'
 
@@ -5338,7 +5339,8 @@ jobs:
 
   # ═══════════════════════════════════════════════════════════════
   # STAGE 8: PERFORMANCE (stability + performance gated)
-  # Sin workflow asignado — placeholder informativo §23.3.
+  # Los jobs Stage 8 viven en deploy.yml (p. ej. `performance-autoscaling-validation`,
+  # change `ci-stage8-autoscaling-validation`).
   # ═══════════════════════════════════════════════════════════════
 
   # ═══════════════════════════════════════════════════════════════

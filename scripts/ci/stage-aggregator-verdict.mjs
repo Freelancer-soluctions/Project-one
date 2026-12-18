@@ -35,8 +35,19 @@
 //     `self-check`) y sus agregadores corren siempre que el workflow corre
 //     (change `ci-stage5-publish-gate`); un skip solo puede venir de un fallo
 //     de un `needs` previo, y eso debe teñir el agregador (fail-closed).
-//   - stage7-testing / stage7-acceptance / stage7-complete: ningún skip es
-//     autorizado (change `ci-stage7-e2e-regression`).
+//   - stage7-testing / stage7-acceptance / stage7-quality / stage7-complete:
+//     ningún skip es autorizado (changes `ci-stage7-e2e-regression` y
+//     `ci-stage7-a11y-audit`).
+//   - stage8-performance: skips autorizados solo para jobs condicionales:
+//     `performance-autoscaling-validation` cuando `PROD_HPA_ENABLED != 'true'`
+//     (N/A declarado: prod no tiene HPA; change `ci-stage8-autoscaling-validation`)
+//     y `performance-lighthouse-budget` cuando `FRONTEND_ENABLED != 'true'`
+//     (N/A declarado: sin frontend; change `ci-stage8-performance-budget-lighthouse`)
+//     y `performance-rate-limit-load` cuando `RATE_LIMIT_LOAD_ACTIVE != 'true'`
+//     (N/A declarado: staging sin rate-limit activo; change
+//     `ci-stage8-security-rate-limit-load`).
+//     Cualquier otro skip o un skip con la condición declarada activa tiñe el
+//     agregador. `stage8-complete` no autoriza skips.
 //   - stage9-testing / stage9-performance / stage9-governance / stage9-security /
 //     stage9-complete: ningún skip es autorizado (change
 //     `cd-stage9-aggregator-topology`). Stage 9 es el gate final antes del deploy
@@ -55,7 +66,8 @@
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
 //          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance |
-//          stage7-testing | stage7-acceptance | stage7-security | stage7-complete |
+//          stage7-testing | stage7-acceptance | stage7-security | stage7-quality | stage7-complete |
+//          stage8-performance | stage8-complete |
 //          stage9-testing | stage9-performance | stage9-governance | stage9-security | stage9-complete
 //
 // `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
@@ -90,7 +102,10 @@ const DISABLED_JOBS = {
   'stage7-testing': new Set(),
   'stage7-acceptance': new Set(),
   'stage7-security': new Set(),
+  'stage7-quality': new Set(),
   'stage7-complete': new Set(),
+  'stage8-performance': new Set(),
+  'stage8-complete': new Set(),
   'stage9-testing': new Set(),
   'stage9-performance': new Set(),
   'stage9-governance': new Set(),
@@ -146,6 +161,29 @@ const SCOPED_ANALYSIS_JOBS = new Map([
   ['server-sonarqube', 'server'],
 ]);
 
+/**
+ * Skips condicionales autorizados por flags (Stage 8). `stage8-performance`:
+ * `performance-autoscaling-validation` solo existe si producción tiene HPA
+ * (`PROD_HPA_ENABLED == 'true'`); sin HPA el job se salta y el agregador lo
+ * acepta como N/A declarado.
+ */
+const CONDITIONAL_SKIP_FLAGS = {
+  'stage8-performance': new Map([
+    [
+      'performance-autoscaling-validation',
+      (flags) => flags.prodHpaEnabled !== 'true',
+    ],
+    [
+      'performance-lighthouse-budget',
+      (flags) => flags.frontendEnabled !== 'true',
+    ],
+    [
+      'performance-rate-limit-load',
+      (flags) => flags.rateLimitActive !== 'true',
+    ],
+  ]),
+};
+
 const MODE_LABELS = {
   'postbuild-tests': 'POSTBUILD TESTS',
   'postbuild-security': 'POSTBUILD SECURITY',
@@ -164,7 +202,10 @@ const MODE_LABELS = {
   'stage7-testing': 'STAGE 7 TESTING',
   'stage7-acceptance': 'STAGE 7 ACCEPTANCE',
   'stage7-security': 'STAGE 7 SECURITY',
+  'stage7-quality': 'STAGE 7 QUALITY',
   'stage7-complete': 'STAGE 7 COMPLETE',
+  'stage8-performance': 'STAGE 8 PERFORMANCE',
+  'stage8-complete': 'STAGE 8 COMPLETE',
   'stage9-testing': 'STAGE 9 TESTING',
   'stage9-performance': 'STAGE 9 PERFORMANCE',
   'stage9-governance': 'STAGE 9 GOVERNANCE',
@@ -204,6 +245,8 @@ function isSkipAuthorized(
 ) {
   const disabled = DISABLED_JOBS[mode];
   if (disabled?.has(job)) return true;
+  const conditional = CONDITIONAL_SKIP_FLAGS[mode]?.get(job);
+  if (conditional && conditional(flags)) return true;
   // Si build-complete (o build) falló/se saltó, los postbuild jobs que dependen
   // de él se salten (no fallan) — el skip es consecuencia de la dependencia.
   const buildCompleteFailed =
@@ -247,11 +290,14 @@ function isSkipAuthorized(
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-quality'|'stage7-complete'|'stage8-performance'|'stage8-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)
  * @param {string} [input.forkPr] `pull_request.head.repo.fork` (postbuild-analysis)
+ * @param {string} [input.prodHpaEnabled] `vars.PROD_HPA_ENABLED` (stage8-performance)
+ * @param {string} [input.frontendEnabled] `vars.FRONTEND_ENABLED` (stage8-performance)
+ * @param {string} [input.rateLimitActive] `vars.RATE_LIMIT_LOAD_ACTIVE` (stage8-performance)
  * @returns {string[]} entradas problemáticas (`<job>: <result>`)
  */
 export function evaluateStageAggregator({
@@ -260,6 +306,9 @@ export function evaluateStageAggregator({
   event = '',
   sonarEnabled = '',
   forkPr = '',
+  prodHpaEnabled = '',
+  frontendEnabled = '',
+  rateLimitActive = '',
 }) {
   const areas = needs?.['repo-discovery']?.outputs ?? {};
 
@@ -268,7 +317,20 @@ export function evaluateStageAggregator({
     if (result === 'success') return [];
     if (
       result === 'skipped' &&
-      isSkipAuthorized(mode, job, areas, event, { sonarEnabled, forkPr }, needs)
+      isSkipAuthorized(
+        mode,
+        job,
+        areas,
+        event,
+        {
+          sonarEnabled,
+          forkPr,
+          prodHpaEnabled,
+          frontendEnabled,
+          rateLimitActive,
+        },
+        needs
+      )
     )
       return [];
     return [`${job}: ${result ?? 'missing'}`];
@@ -299,6 +361,9 @@ function main() {
     event: process.env.EVENT_NAME ?? '',
     sonarEnabled: process.env.SONAR_ENABLED ?? '',
     forkPr: process.env.FORK_PR ?? '',
+    prodHpaEnabled: process.env.PROD_HPA_ENABLED ?? '',
+    frontendEnabled: process.env.FRONTEND_ENABLED ?? '',
+    rateLimitActive: process.env.RATE_LIMIT_LOAD_ACTIVE ?? '',
   });
 
   if (problematic.length > 0) {

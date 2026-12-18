@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "kind": "stage8-waf-scope-down-manifest",
+  "note": "Exenciones de rate-limit registradas. Solo cabecera secreta en STAGING (scope-down); nunca por IP (los runners no tienen IP estable) y nunca en producción. El secreto vive en GitHub Secrets/Vault, nunca en este archivo.",
+  "exemptions": [
+    {
+      "id": "staging-scope-down-header",
+      "environment": "staging",
+      "type": "header",
+      "headerName": "X-Stage8-Scope-Down",
+      "secretRef": "RATE_LIMIT_EXEMPTION_SECRET"
+    }
+  ]
+}

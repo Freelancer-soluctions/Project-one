@@ -13,6 +13,7 @@
   "scripts": {
     "test": "playwright test",
     "test:a11y": "playwright test --config=playwright.a11y.config.js",
+    "test:stage7-visual": "playwright test --config=playwright.stage7-visual.config.js",
     "test:visual": "playwright test --config=playwright.visual.config.js",
     "test:critical": "playwright test --config=playwright.critical.config.js",
     "test:smoke": "playwright test --grep @smoke",

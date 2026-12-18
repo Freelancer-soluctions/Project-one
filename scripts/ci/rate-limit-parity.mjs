@@ -12,6 +12,7 @@
 // Entrada: STAGING_RATE_LIMIT_CONFIG y PROD_RATE_LIMIT_CONFIG (JSON).
 // ============================================================================
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -107,7 +108,44 @@ export function compareRateLimitParity({ stagingRaw, prodRaw }) {
   }
 }
 
+/**
+ * Límite de login para alimentar la ráfaga (fuente única: config de staging
+ * ya validada por la paridad).
+ *
+ * @param {object} config config normalizada de `normalizeAuthLimiters`
+ * @returns {{rateLimit: number, loginLimiter: object}}
+ */
+export function extractBurstLimit(config) {
+  const max = config?.loginLimiter?.max;
+  if (!Number.isFinite(max) || max <= 0) {
+    throw new Error('loginLimiter.max inválido para la ráfaga (fail-closed)');
+  }
+  return { rateLimit: max, loginLimiter: config.loginLimiter };
+}
+
+function parseCliArgs(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token.startsWith('--')) continue;
+    const eq = token.indexOf('=');
+    if (eq > 2) {
+      args[token.slice(2, eq)] = token.slice(eq + 1);
+      continue;
+    }
+    const value = argv[i + 1];
+    if (value !== undefined && !value.startsWith('--')) {
+      args[token.slice(2)] = value;
+      i += 1;
+    } else {
+      args[token.slice(2)] = 'true';
+    }
+  }
+  return args;
+}
+
 function main() {
+  const args = parseCliArgs(process.argv.slice(2));
   const result = compareRateLimitParity({
     stagingRaw: process.env.STAGING_RATE_LIMIT_CONFIG,
     prodRaw: process.env.PROD_RATE_LIMIT_CONFIG,
@@ -120,6 +158,29 @@ function main() {
     }
     process.exit(1);
   }
+
+  let burst = null;
+  try {
+    burst = extractBurstLimit(result.config);
+  } catch (error) {
+    console.error(
+      `❌ Rate-limit config parity (fail-closed): ${error instanceof Error ? error.message : String(error)}`
+    );
+    process.exit(1);
+  }
+
+  if (args.out) {
+    const outPath = path.resolve(args.out);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(
+      outPath,
+      `${JSON.stringify({ version: 1, ...burst }, null, 2)}\n`
+    );
+    console.log(
+      `✅ Límite de ráfaga escrito en ${outPath} (rateLimit=${burst.rateLimit})`
+    );
+  }
+
   console.log(
     `✅ Rate-limit config parity OK (${AUTH_LIMITER_KEYS.join(', ')})`
   );

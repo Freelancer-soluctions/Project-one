@@ -184,11 +184,19 @@ app.use((req, res) => {
     return false;
   });
   if (pathExists) {
-    res
-      .status(405)
-      .json({ error: 'Method Not Allowed', path: req.originalUrl });
+    res.status(405).json({
+      success: false,
+      statusCode: 405,
+      code: 'METHOD_NOT_ALLOWED',
+      message: 'Method Not Allowed',
+    });
   } else {
-    res.status(404).json({ error: 'Not Found', path: req.originalUrl });
+    res.status(404).json({
+      success: false,
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Not Found',
+    });
   }
 });
 

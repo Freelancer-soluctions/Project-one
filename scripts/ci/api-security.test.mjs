@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import {
   buildJunit,
@@ -155,5 +156,91 @@ describe('Stage 7 rate-limit burst k6 script', () => {
     expect(burstScript).toContain('/api/v1/auth/forgot-password');
     expect(burstScript).toContain('/api/v1/auth/change-password');
     expect(burstScript).toContain('RATE_LIMIT_TEST_EMAIL');
+  });
+});
+
+describe('Stage 7 rate-limit burst shape (limit + margin, few seconds, single source)', () => {
+  const deploy = parse(
+    readFileSync(
+      new URL('../../.github/workflows/deploy.yml', import.meta.url),
+      'utf8'
+    )
+  );
+  const burstJobText = JSON.stringify(
+    deploy.jobs['security-api-rate-limit-burst']
+  );
+
+  it('uses constant-arrival-rate with RATE_LIMIT + RATE_LIMIT_MARGIN and caps duration at 10s', () => {
+    expect(burstScript).toContain("executor: 'constant-arrival-rate'");
+    expect(burstScript).toContain('const RATE_LIMIT = Number(__ENV.RATE_LIMIT');
+    expect(burstScript).toContain(
+      "const MARGIN = Number(__ENV.RATE_LIMIT_MARGIN || '2')"
+    );
+    expect(burstScript).toContain('const BURST_RATE = RATE_LIMIT + MARGIN');
+    expect(burstScript).toContain("timeUnit: '1s'");
+    expect(burstScript).toMatch(/Math\.min\([\s\S]*,\s*10\s*\)/);
+    expect(burstScript).not.toContain('http_req_failed');
+  });
+
+  it('takes RATE_LIMIT from rate-limit-parity (single source) and removes hardcoded BURST_REQUESTS', () => {
+    expect(burstJobText).not.toContain('BURST_REQUESTS');
+    expect(burstJobText).toContain(
+      '--out e2e/reports/security-rate-limit/rate-limit-parity.json'
+    );
+    expect(burstJobText).toContain('p.rateLimit');
+    expect(burstJobText).toContain('export RATE_LIMIT');
+    expect(burstJobText).toContain('RATE_LIMIT_MARGIN');
+    expect(burstJobText).toContain('BURST_DURATION');
+  });
+
+  it('modifies the existing burst test file and adds no parallel burst script', () => {
+    const files = readdirSync(
+      new URL('../../e2e/security', import.meta.url)
+    ).filter((name) => /burst/i.test(name));
+    expect(files).toEqual(['rate-limit-burst.js']);
+  });
+});
+
+describe('Stage 7 API security workflow fail-closed wiring', () => {
+  const deploy = parse(
+    readFileSync(
+      new URL('../../.github/workflows/deploy.yml', import.meta.url),
+      'utf8'
+    )
+  );
+  const authzJob = deploy.jobs['security-api-authz-ab'];
+  const burstJob = deploy.jobs['security-api-rate-limit-burst'];
+  const authzText = JSON.stringify(authzJob);
+  const burstText = JSON.stringify(burstJob);
+
+  it('authz job passes staging/prod URLs and A/B accounts and cannot be skipped or softened', () => {
+    expect(authzJob.if).toBeUndefined();
+    expect(authzText).toContain('STAGING_URL');
+    expect(authzText).toContain('PROD_URL');
+    expect(authzText).toContain('E2E_SECURITY_USER_A_EMAIL');
+    expect(authzText).toContain('E2E_SECURITY_USER_B_EMAIL');
+    expect(authzText).toContain('authz-ab.mjs');
+    expect(authzText).not.toContain('continue-on-error');
+  });
+
+  it('rate-limit job checks parity and required secrets before k6 and fails closed', () => {
+    const steps = burstJob.steps;
+    const parityIndex = steps.findIndex((step) =>
+      JSON.stringify(step).includes('rate-limit-parity.mjs')
+    );
+    const requireIndex = steps.findIndex((step) =>
+      JSON.stringify(step).includes('RATE_LIMIT_TEST_EMAIL')
+    );
+    const k6Index = steps.findIndex((step) =>
+      JSON.stringify(step).includes('k6 run')
+    );
+    expect(parityIndex).toBeGreaterThanOrEqual(0);
+    expect(requireIndex).toBeGreaterThan(parityIndex);
+    expect(k6Index).toBeGreaterThan(requireIndex);
+    expect(burstText).toContain('STAGING_RATE_LIMIT_CONFIG');
+    expect(burstText).toContain('PROD_RATE_LIMIT_CONFIG');
+    expect(burstText).not.toContain('continue-on-error');
+    expect(authzJob.needs).toContain('security-dast-active-scan');
+    expect(burstJob.needs).toContain('security-api-authz-ab');
   });
 });

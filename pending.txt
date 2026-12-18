@@ -218,40 +218,7 @@ Dev Containers / Nix / Mise / Homebrew: Se define un único archivo de configura
 • Versionado estricto (Pinning): Nunca se usa :latest ni ramas main en CI o hooks; se fijan versiones exactas (ej. v1.7.12) y se actualizan automáticamente mediante Renovate o Dependabot.
 • Configuración centralizada: Se mantienen archivos .hadolint.yaml y configuraciones de actionlint estandarizadas para toda la organización (por ejemplo, prohibiendo imágenes base no autorizadas o exigiendo permisos mínimos en GITHUB_TOKEN).
 
-ci-build-runtime-verification
 
-- ci-build-runtime-verification (Stage 5)
-- ci-eslint-v10-upgrade (Stage 5)
-- ci-gaps-priority-1-2 (Stage 5)
-- ci-scheduled-trivy (Stage 5)
-- ci-stage5-runtime-verification (Stage 5)
-- ci-stage7-* (Stage 7)
-- ci-testcontainers (Stage 5)
-
-
-ci-build-docker-cache-and-vuln-fix
-ci-aggregator-skip-authorization
-ci-schemathasis-blackbox
-ci-e2e-ephemeral-critical
-ci-stage4-sonar-quality-gate
-
-ci-stage5-runtime-verification
-cd-stage6-runtime-activation
-
-ci-stage7-e2e-regression
-ci-stage7-test-data-isolation
-ci-stage7-smoke-journeys
-ci-stage7-acceptance-record
-ci-stage7-ci-budget-guard
-ci-stage7-synthetic-monitoring
-
-ci-stage7-dast-active-scan
-ci-stage7-api-security-testing
-ci-stage7-cloud-posture-prowler
-
-ci-stage7-a11y-audit
-ci-stage7-release-readiness-report
-ci-stage7-acceptance-record
 
 
 Investigar si cada ves que se hace push se debe de correr la suite de test completa aun si no se cambiaron esos archivos porque en ci se usa pasth scope y se hace skip

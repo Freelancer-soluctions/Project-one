@@ -65,9 +65,8 @@ post-deploy; Stage 4 mantiene su gate por PR sobre `client-dist` con datos de pr
   JSON de Playwright, JUnit `junit-a11y-audit.xml` y summary del ratchet), `if: always()`, retención
   30 días. Los resultados también se adjuntan con `testInfo.attach` por página.
 - **Agregador `stage7-quality-complete`**: estricto (sin skips autorizados), modo `stage7-quality` en
-  `scripts/ci/stage-aggregator-verdict.mjs`, `needs: [quality-a11y-audit]`. `quality-visual-regression`
-  se añade a sus `needs` cuando se implemente el change `ci-stage7-visual-regression` (aún no existe
-  en `deploy.yml`; añadirlo ahora invalidaría el workflow).
+  `scripts/ci/stage-aggregator-verdict.mjs`, `needs: [quality-a11y-audit, quality-visual-regression]`.
+  La regresión visual de staging es advisory en fase 1 (`docs/ci-cd/stage7-visual-regression.md`).
 - `stage7-complete` incluye `stage7-quality-complete` (además de testing, acceptance y security).
 - **Pruebas**: `scripts/ci/a11y-stage7-audit.test.mjs` (`npm run test:scripts`).
 

@@ -339,6 +339,47 @@ describe('Stage 7 release readiness workflow wiring', () => {
     expect(JSON.stringify(production)).toContain('--verify-readiness');
   });
 
+  it('consumes the security gate through the readiness chain (DAST/BOLA failure blocks production)', () => {
+    // Cadena workflow: deploy-production -> readiness -> stage7-complete -> stage7-security-complete.
+    expect(deploy.jobs['deploy-production'].needs).toContain(
+      'governance-release-readiness-report'
+    );
+    expect(deploy.jobs['governance-release-readiness-report'].needs).toContain(
+      'stage7-complete'
+    );
+    expect(deploy.jobs['stage7-complete'].needs).toContain(
+      'stage7-security-complete'
+    );
+    expect(deploy.jobs['stage7-security-complete'].needs).toEqual(
+      expect.arrayContaining([
+        'security-dast-active-scan',
+        'security-api-authz-ab',
+      ])
+    );
+
+    // Un fallo de DAST o BOLA/BFLA en Stage 7 hace FAIL el veredicto de readiness.
+    const dastFailed = successJobs.map((job) =>
+      job.name === 'Stage 7: DAST Active Scan (ZAP AF)'
+        ? { ...job, conclusion: 'failure' }
+        : job
+    );
+    const report = evaluateReadiness({
+      jobs: dastFailed,
+      needs: { 'stage7-complete': { result: 'failure' } },
+      metadata,
+    });
+    expect(report.verdict).toBe('FAIL');
+    expect(report.categories.security.result).toBe('FAIL');
+
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'readiness-block-'));
+    const readinessPath = path.join(outDir, 'readiness.json');
+    fs.writeFileSync(readinessPath, JSON.stringify(report, null, 2));
+    expect(verifyReadinessFile(readinessPath).join(' ')).toContain(
+      'verdict es FAIL'
+    );
+    fs.rmSync(outDir, { recursive: true, force: true });
+  });
+
   it('ships docs/quality/waivers.json with the waiver schema file', () => {
     const waivers = JSON.parse(
       readFileSync(

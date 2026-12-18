@@ -12,13 +12,15 @@ max-time = 180
 # login real contra el contenedor del Stage 3 (nunca se hardcodean aquí).
 headers = { Authorization = "Bearer ${SCHEMATHESIS_TOKEN}", "CSRF-Token" = "${SCHEMATHESIS_CSRF}", Cookie = "csrfToken=${SCHEMATHESIS_CSRF}" }
 
-# Desactivar checks de conformidad que requieren alinear OpenAPI spec con código.
-# Se mantiene not_a_server_error (ST101) para detectar 500 reales.
-[checks]
-response_schema_conformance.enabled = false
-negative_data_rejection.enabled = false
-positive_data_acceptance.enabled = false
-unsupported_method.enabled = false
+# Fail-closed sobre warnings (D3): un 401/403/429/404 mayoritario no puede
+# pasar como verde silencioso.
+[warnings]
+fail-on = [
+  "missing_auth",
+  "rate_limited",
+  "missing_test_data",
+  "validation_mismatch",
+]
 
 [reports]
 directory = "schemathesis-report"

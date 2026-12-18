@@ -1,7 +1,4 @@
 // ============================================================================
-// rate-limit-burst.js — k6 burst test on sensitive auth endpoints (Stage 7).
-// Change `ci-stage7-api-security-testing` + `ci-stage7-rate-limit-burst-shape`.
-// ============================================================================
 // Forma de la ráfaga (caja): "límite + margen" durante POCOS segundos y desde
 // una SOLA fuente (una sola IP/cuenta). NO request flooding (AWS lo prohíbe).
 // El límite se toma de UNA fuente: env var RATE_LIMIT (config del servidor,
@@ -12,7 +9,7 @@
 // `RATE_LIMIT_TEST_EMAIL` y runner efímero (el job corre al final del stage,
 // tras authz).
 // ============================================================================
-/* global __ENV */
+
 import http from 'k6/http';
 import { Counter } from 'k6/metrics';
 
@@ -22,10 +19,30 @@ const BASE_URL = (__ENV.BASE_URL || __ENV.STAGING_URL || '').replace(
   ''
 );
 const EMAIL = __ENV.RATE_LIMIT_TEST_EMAIL || '';
+// RATE_LIMIT viene de una sola fuente: `scripts/ci/rate-limit-parity.mjs`
+// (loginLimiter.max de staging validado contra producción). No hardcodear.
 const RATE_LIMIT = Number(__ENV.RATE_LIMIT || '10');
 const MARGIN = Number(__ENV.RATE_LIMIT_MARGIN || '2');
 const BURST_RATE = RATE_LIMIT + MARGIN;
-const DURATION = __ENV.BURST_DURATION || '5s';
+
+/** Duración de la ráfaga en segundos, acotada a <= 10 s (nunca flooding). */
+function parseDurationSeconds(raw) {
+  const match = String(raw || '')
+    .trim()
+    .match(/^(\d+(?:\.\d+)?)(ms|s|m)?$/);
+  if (!match) return 5;
+  const value = Number(match[1]);
+  const unit = match[2] || 's';
+  if (unit === 'ms') return value / 1000;
+  if (unit === 'm') return value * 60;
+  return value;
+}
+
+const DURATION_SECONDS = Math.min(
+  Math.max(parseDurationSeconds(__ENV.BURST_DURATION || '5s'), 1),
+  10
+);
+const DURATION = `${DURATION_SECONDS}s`;
 
 export const options = {
   scenarios: {

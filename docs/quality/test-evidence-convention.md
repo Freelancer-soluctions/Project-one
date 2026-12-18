@@ -78,8 +78,14 @@ Change `ci-stage7-acceptance-record`: Stage 9 consume el Acceptance record de St
 - **Naming**: `acceptance-record-<run_id>` (producido por `governance-acceptance-record`), retención **90 días**.
 - **Contenido**: `acceptance-record.json` (formato `kind: "stage7-acceptance-record"`, `version: 1`, `complete`,
   `automated.requirements[]` con `{id, description, covered, passed, tests}`, `manual` con
-  `{approvedBy, approvedAt, checklist[]}`, `missing[]`, `generatedAt`), más el checklist firmado
+  `{approvedBy, approvedAt, checklist[], approver, approver_actor, timestamp}`, `author`,
+  `sodException` (o `null`), `missing[]`, `generatedAt`), más el checklist firmado
   `docs/quality/uat-signoff.json` y el manifiesto `e2e/uat/uat-requirements.json`.
+- **SoD**: si el aprobador coincide con el autor del cambio, `acceptance-record.json` trae
+  `sodException` con formato waiver register (`id`, `type: "sod-exception"`, `description`, `owner`,
+  `deadline` = fecha de aprobación + 90 días, `reason` AC-5, `created`, `approver`,
+  `approver_actor`, `timestamp`, `mandatory`). Stage 9 lo recibe en el mismo artifact y
+  `--verify` falla cerrado si falta cuando aprobador = autor o si falta `owner`/`deadline`/`reason`.
 - **Generación fail-closed**: `scripts/ci/acceptance-record.mjs` exige que cada requisito del manifiesto tenga al
   menos un test Playwright etiquetado `@RN-xxx` pasado en `evidence-e2e-regression-<run_id>` (sin fallos/skips) y que
   el checklist manual esté firmado (`approvedBy`, `approvedAt` ISO y todos los ítems `checked=true`). El job usa el

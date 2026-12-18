@@ -18,7 +18,7 @@
 
 - [x] 3.1 Document Prowler setup (IAM role, OIDC, External ID) in docs/ci-cd/stage7-security.md
 - [x] 3.2 Document escalation path (advisory → blocking after 2–4 weeks clean baseline) in docs/ci-cd/stage7-security.md
-- [ ] 3.4 Define advisory→blocking promotion: owner (security lead) + deadline (2027-01-15); blocking = job programado en rojo (cross-workflow needs imposible); documentar en docs/ci-cd/stage7-security.md §4
+- [x] 3.4 Define advisory→blocking promotion: owner (security lead) + deadline (2027-01-15); blocking = job programado en rojo (cross-workflow needs imposible); documentar en docs/ci-cd/stage7-security.md §4
 - [x] 3.3 Document toolchain: Prowler runs via uv/pip pinned (`prowler==5.55.0`); k6 via mise exec (aqua:grafana/k6 2.4.0); ZAP runs via Docker image (exception to mise-only rule)
 
 ## 4. Verification
