@@ -4160,12 +4160,35 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
-│  │  └─ Rate-limit bajo carga legítima: vigilar 429/503 inesperados (dueño St.7)   │  │
+│  │  └─ Rate-limit bajo carga legítima — CONDICIONAL: solo si staging tiene        │  │
+│  │     rate-limit activo. Dueño de "el funciona": St.7 SECURITY (ráfaga           │  │
+│  │     mínima); aquí NO se repite. Verifica que la carga legítima NO              │  │
+│  │     dispare 429/503 inesperados (dentro de load y spike, sin job               │  │
+│  │     aparte): contador propio de 429 esperados vs inesperados, por              │  │
+│  │     identidad de prueba (usuario/token).                                       │  │
+│  │     · Endpoints con identidad (API): límite por identidad                      │  │
+│  │       (cabecera/cookie) → k6 con varias identidades                            │  │
+│  │     · Endpoints sin identidad (login/OTP): límite por IP → tasa                │  │
+│  │       ofrecida < límite; el generador usa 1 IP                                 │  │
+│  │     · Exención solo por cabecera secreta en un scope-down de                   │  │
+│  │       STAGING, registrada en el manifiesto; NUNCA por IP (runners              │  │
+│  │       sin IP estable, multi-cloud; IP estática = Enterprise) y                 │  │
+│  │       NUNCA en producción                                                      │  │
+│  │     · Resultado: parte del summary de load/spike → Stage 9                     │  │
+│  │     # QUITADO: DDoS resilience (solo socio APN + Shield Advanced:              │  │
+│  │     #   3.000 USD/mes y 1 año; DoS/DDoS y request flooding                     │  │
+│  │     #   prohibidos al cliente)                                                 │  │
+│  │     # NO AQUÍ: protección configurada → postura (Stage 7 Prowler:              │  │
+│  │     #   elbv2_waf_acl_attached, wafv2_webacl_with_rules) e IaC                 │  │
+│  │     #   (anotación wafv2-acl-arn con regla policy-as-code en                   │  │
+│  │     #   Stage 6/9)                                                             │  │
+│  │     # NO AQUÍ: capacidad ante picos → Stress/Spike/Auto-scaling                │  │
+│  │     #   (misma caja de Stage 8)                                                │  │
+│  │     # COSTO WAF (post 2027-02-01): $0.01/h por recurso protegido               │  │
+│  │     #   + $0.60/M req (rule fees $5/ACL y $1/regla eliminados)                 │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
-│  # QUITADO: DDoS resilience (Shield Advanced 3.000 USD/mes; simulación solo APN;   │
-│  #   DoS/DDoS y request flooding prohibidos por AWS)                                 │
-│  # MOVIDO a Stage 11: Web Vitals de campo (RUM)                                     │
-│  # NO AQUÍ: canary/auto-rollback (Stage 10), SLO/error budgets (Stage 11)          │
+│  # MOVIDO a Stage 11: Web Vitals de campo (RUM)                                      │
+│  # NO AQUÍ: canary/auto-rollback (Stage 10), SLO/error budgets (Stage 11)            │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼
