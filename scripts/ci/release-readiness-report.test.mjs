@@ -8,6 +8,7 @@ import {
   buildAcceptanceSummary,
   buildWaiverRegister,
   evaluateReadiness,
+  evaluateWaiverExpiry,
   loadWaivers,
   sha256,
   verifyManifestFile,
@@ -388,5 +389,101 @@ describe('Stage 7 release readiness workflow wiring', () => {
       )
     );
     expect(Array.isArray(waivers.waivers)).toBe(true);
+  });
+});
+
+describe('cd-stage9-waiver-expiry: waiver vencido bloquea (fail-closed)', () => {
+  const waiver = (deadline) => ({
+    id: 'W-1',
+    type: 'dast-finding',
+    description: 'Accepted finding',
+    owner: 'security-team',
+    deadline,
+    reason: 'Risk accepted',
+    created: '2026-11-01',
+  });
+
+  it('evaluateWaiverExpiry: expired waiver fails; valid waiver passes; deadline == today is valid', () => {
+    const expired = evaluateWaiverExpiry([waiver('2026-12-01')], {
+      today: '2026-12-18',
+    });
+    expect(expired.ok).toBe(false);
+    expect(expired.expired).toEqual([
+      { id: 'W-1', deadline: '2026-12-01', daysExpired: 17 },
+    ]);
+    expect(expired.errors.join(' ')).toContain('vencido');
+
+    const valid = evaluateWaiverExpiry([waiver('2027-01-31')], {
+      today: '2026-12-18',
+    });
+    expect(valid.ok).toBe(true);
+    expect(valid.expired).toEqual([]);
+    expect(valid.valid).toEqual([{ id: 'W-1', deadline: '2027-01-31' }]);
+
+    const today = evaluateWaiverExpiry([waiver('2026-12-18')], {
+      today: '2026-12-18',
+    });
+    expect(today.ok).toBe(true);
+  });
+
+  it('evaluateWaiverExpiry fails closed on missing/invalid deadline or invalid today', () => {
+    const missing = evaluateWaiverExpiry([{ id: 'W-2' }], {
+      today: '2026-12-18',
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.errors.join(' ')).toContain('deadline');
+    expect(
+      evaluateWaiverExpiry([], { today: '18/12/2026' }).errors.join(' ')
+    ).toContain('fecha de referencia inválida');
+  });
+
+  it('writeReadinessEvidence: expired waiver flips readiness verdict to FAIL and is recorded', () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'readiness-expired-'));
+    const result = writeReadinessEvidence({
+      jobs: successJobs,
+      needs: { 'stage7-complete': { result: 'success' } },
+      waivers: [waiver('2026-12-01')],
+      outDir,
+      metadata,
+      generatedAt: '2026-12-18T10:00:00.000Z',
+    });
+    expect(result.report.verdict).toBe('FAIL');
+    expect(result.report.reasons.join(' ')).toContain('vencido');
+    expect(result.report.waiversExpiry.ok).toBe(false);
+    expect(result.register.expiry.ok).toBe(false);
+    const readiness = JSON.parse(fs.readFileSync(result.readinessPath, 'utf8'));
+    expect(readiness.verdict).toBe('FAIL');
+    expect(readiness.waiversExpiry.expired).toHaveLength(1);
+    expect(result.summary).toContain('vencido');
+    expect(
+      verifyReadinessFile(result.readinessPath, { today: '2026-12-18' }).join(
+        ' '
+      )
+    ).toContain('vencido');
+    fs.rmSync(outDir, { recursive: true, force: true });
+  });
+
+  it('writeReadinessEvidence: valid waiver stays PASS and verify checks the register against today', () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'readiness-valid-'));
+    const result = writeReadinessEvidence({
+      jobs: successJobs,
+      needs: { 'stage7-complete': { result: 'success' } },
+      waivers: [waiver('2027-01-31')],
+      outDir,
+      metadata,
+      generatedAt: '2026-12-18T10:00:00.000Z',
+    });
+    expect(result.report.verdict).toBe('PASS');
+    expect(result.report.waiversExpiry.ok).toBe(true);
+    expect(
+      verifyReadinessFile(result.readinessPath, { today: '2026-12-18' })
+    ).toEqual([]);
+    // El mismo register, verificado tras su deadline, bloquea (fail-closed).
+    expect(
+      verifyReadinessFile(result.readinessPath, { today: '2027-02-01' }).join(
+        ' '
+      )
+    ).toContain('vencido');
+    fs.rmSync(outDir, { recursive: true, force: true });
   });
 });

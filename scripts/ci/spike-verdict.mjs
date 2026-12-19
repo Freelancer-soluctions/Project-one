@@ -116,6 +116,7 @@ export function evaluateSpike({ summary, bandPct } = {}) {
     p95: null,
     error: null,
     droppedIterations: null,
+    rateLimit: null,
   });
 
   if (
@@ -203,6 +204,44 @@ export function evaluateSpike({ summary, bandPct } = {}) {
     );
   }
 
+  // Rate-limit bajo carga legítima (condicional): solo bloquea con rate-limit
+  // activo y contadores inesperados > 0. Sin rate-limit queda N/A.
+  const rl = summary.rateLimit;
+  const rlActive = rl?.active === true;
+  const rlUnexpected429 = num(rl?.unexpected429);
+  const rlUnexpected503 = num(rl?.unexpected503);
+  const rlExpected429 = num(rl?.expected429);
+  const rateLimit = rlActive
+    ? {
+        active: true,
+        status:
+          (rlUnexpected429 ?? 0) > 0 || (rlUnexpected503 ?? 0) > 0
+            ? 'FAIL'
+            : 'PASS',
+        expected429: rlExpected429 ?? 0,
+        unexpected429: rlUnexpected429 ?? 0,
+        unexpected503: rlUnexpected503 ?? 0,
+      }
+    : {
+        active: false,
+        status: 'N/A',
+        expected429: 0,
+        unexpected429: 0,
+        unexpected503: 0,
+      };
+  if (rlActive) {
+    if ((rlUnexpected429 ?? 0) > 0) {
+      errors.push(
+        `429 inesperados bajo carga legítima en spike: ${rlUnexpected429} — FAIL`
+      );
+    }
+    if ((rlUnexpected503 ?? 0) > 0) {
+      errors.push(
+        `503 inesperados bajo carga legítima en spike: ${rlUnexpected503} — FAIL`
+      );
+    }
+  }
+
   return {
     status: errors.length > 0 ? 'FAIL' : 'PASS',
     errors,
@@ -212,6 +251,7 @@ export function evaluateSpike({ summary, bandPct } = {}) {
     p95,
     error,
     droppedIterations,
+    rateLimit,
   };
 }
 

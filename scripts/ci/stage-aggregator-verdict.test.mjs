@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { evaluateStageAggregator } from './stage-aggregator-verdict.mjs';
 
@@ -1419,4 +1421,124 @@ describe('stage-aggregator-verdict (Stage 9)', () => {
       ).toEqual(['gate-b: skipped']);
     });
   }
+});
+
+describe('stage-aggregator-verdict (Stage 9 topology en deploy.yml)', () => {
+  const deploySource = readFileSync(
+    new URL('../../.github/workflows/deploy.yml', import.meta.url),
+    'utf8'
+  );
+  const deploy = parse(deploySource);
+  const aggregatorModes = [
+    ['stage9-testing', 'stage9-testing'],
+    ['stage9-performance', 'stage9-performance'],
+    ['stage9-governance', 'stage9-governance'],
+    ['stage9-security', 'stage9-security'],
+    ['stage9-complete', 'stage9-complete'],
+  ];
+
+  it('defines the five aggregator jobs in a STAGE 9 AGGREGATORS region with always(), timeout 5 and the verdict step', () => {
+    expect(deploySource).toContain('STAGE 9 AGGREGATORS');
+    for (const [jobId, mode] of aggregatorModes) {
+      const job = deploy.jobs[jobId];
+      expect(job, jobId).toBeTruthy();
+      expect(String(job.if)).toContain('always()');
+      expect(job['timeout-minutes']).toBe(5);
+      const verdictStep = job.steps.find((step) =>
+        String(step.run ?? '').includes(`stage-aggregator-verdict.mjs ${mode}`)
+      );
+      expect(verdictStep, jobId).toBeTruthy();
+    }
+  });
+
+  it('wires stage9-complete to the four sub-aggregators and stage9-testing to the UAT gate', () => {
+    expect(deploy.jobs['stage9-testing'].needs).toEqual([
+      'cd-stage9-acceptance-verification',
+    ]);
+    expect(deploy.jobs['stage9-governance'].needs).toEqual([
+      'cd-stage9-evidence-archive',
+      'cd-stage9-governance-gate',
+    ]);
+    expect(deploy.jobs['stage9-security'].needs).toEqual([
+      'cd-stage9-policy-waf-ingress',
+      'cd-stage9-security-gate',
+      'cd-stage9-pentest-verification',
+    ]);
+    expect(deploy.jobs['stage9-performance'].needs).toEqual([
+      'cd-stage9-performance-verification',
+    ]);
+    expect(deploy.jobs['stage9-complete'].needs).toEqual([
+      'stage9-testing',
+      'stage9-performance',
+      'stage9-governance',
+      'stage9-security',
+    ]);
+  });
+
+  it('engages stage9-complete into deploy-production.needs without a cycle', () => {
+    expect(deploy.jobs['deploy-production'].needs).toContain('stage9-complete');
+    const visited = new Set();
+    const stack = ['stage9-complete'];
+    while (stack.length > 0) {
+      const current = stack.pop();
+      expect(current).not.toBe('deploy-production');
+      if (visited.has(current)) continue;
+      visited.add(current);
+      const deps = deploy.jobs[current]?.needs ?? [];
+      for (const dep of Array.isArray(deps) ? deps : [deps]) {
+        stack.push(dep);
+      }
+    }
+  });
+
+  it('stage9-testing aggregates the acceptance gate and blocks on failure', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage9-testing',
+        needs: { 'cd-stage9-acceptance-verification': success },
+        event: 'push',
+      })
+    ).toEqual([]);
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage9-testing',
+        needs: { 'cd-stage9-acceptance-verification': { result: 'failure' } },
+        event: 'push',
+      })
+    ).toEqual(['cd-stage9-acceptance-verification: failure']);
+  });
+
+  it('stage9-complete blocks when any sub-aggregator fails', () => {
+    const base = {
+      'stage9-testing': success,
+      'stage9-performance': success,
+      'stage9-governance': success,
+      'stage9-security': success,
+    };
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage9-complete',
+        needs: base,
+        event: 'push',
+      })
+    ).toEqual([]);
+    for (const key of Object.keys(base)) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'stage9-complete',
+          needs: { ...base, [key]: { result: 'failure' } },
+          event: 'push',
+        })
+      ).toEqual([`${key}: failure`]);
+    }
+  });
+
+  it('CLI mode stage9-testing exits 0 with a valid needs payload', () => {
+    const result = runCliResult({
+      mode: 'stage9-testing',
+      needs: { 'cd-stage9-acceptance-verification': success },
+      event: 'push',
+    });
+    expect(result.status).toBe(0);
+  });
 });

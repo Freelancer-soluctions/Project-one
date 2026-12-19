@@ -18,6 +18,7 @@ import {
   validateManifest,
 } from './rate-limit-exemption.mjs';
 import { evaluateLoadGate } from './load-gate-verdict.mjs';
+import { evaluateSpike } from './spike-verdict.mjs';
 import { evaluateStageAggregator } from './stage-aggregator-verdict.mjs';
 
 const EXEMPTION_CLI = fileURLToPath(
@@ -31,6 +32,10 @@ const deploy = parse(
 );
 const loadScript = readFileSync(
   new URL('../../e2e/performance/load-test.js', import.meta.url),
+  'utf8'
+);
+const spikeScript = readFileSync(
+  new URL('../../e2e/performance/spike-test.js', import.meta.url),
   'utf8'
 );
 const manifest = JSON.parse(
@@ -433,5 +438,92 @@ describe('workflow wiring and aggregator', () => {
         needs: { 'stage8-performance-complete': { result: 'success' } },
       })
     ).toEqual([]);
+  });
+
+  it('spike job passes rate-limit variables and spike script owns the counters', () => {
+    const spikeJob = deploy.jobs['performance-spike-test'];
+    const jobText = JSON.stringify(spikeJob);
+    expect(jobText).toContain('RATE_LIMIT_LOAD_ACTIVE');
+    expect(jobText).toContain('secrets.RATE_LIMIT_LOAD_IDENTITIES');
+    expect(jobText).toContain('secrets.RATE_LIMIT_EXEMPTION_SECRET');
+    expect(jobText).toContain('RATE_LIMIT_ANON_PATH');
+    expect(spikeScript).toContain("Counter('rate_limit_expected_429')");
+    expect(spikeScript).toContain("Counter('rate_limit_unexpected_429')");
+    expect(spikeScript).toContain("Counter('rate_limit_unexpected_503')");
+    expect(spikeScript).toContain('parseIdentities');
+    expect(spikeScript).toContain('classifyStatus');
+    expect(spikeScript).toContain('rateLimit');
+  });
+
+  it('spike verdict fails on unexpected 429/503 only when rate-limit is active', () => {
+    const baseSummary = {
+      version: 1,
+      kind: 'stage8-spike-summary',
+      scenario: {
+        baseRate: 10,
+        burstRate: 50,
+        baseSeconds: 120,
+        burstSeconds: 60,
+        recoverySeconds: 240,
+      },
+      bandPct: 10,
+      phases: {
+        base: { p95Ms: 100, errorRate: 0.01, requests: 1200 },
+        burst: { p95Ms: 400, errorRate: 0.03, requests: 3000 },
+        recovery: { p95Ms: 105, errorRate: 0.0105, requests: 2400 },
+      },
+      metrics: { dropped_iterations: { values: { count: 0 } } },
+    };
+    const pass = evaluateSpike({
+      summary: {
+        ...baseSummary,
+        rateLimit: {
+          active: true,
+          expected429: 3,
+          unexpected429: 0,
+          unexpected503: 0,
+        },
+      },
+    });
+    expect(pass.status).toBe('PASS');
+    expect(pass.rateLimit.status).toBe('PASS');
+
+    const unexpected429 = evaluateSpike({
+      summary: {
+        ...baseSummary,
+        rateLimit: {
+          active: true,
+          expected429: 0,
+          unexpected429: 2,
+          unexpected503: 0,
+        },
+      },
+    });
+    expect(unexpected429.status).toBe('FAIL');
+    expect(unexpected429.errors.join(' ')).toContain('429 inesperados');
+
+    const unexpected503 = evaluateSpike({
+      summary: {
+        ...baseSummary,
+        rateLimit: {
+          active: true,
+          expected429: 0,
+          unexpected429: 0,
+          unexpected503: 1,
+        },
+      },
+    });
+    expect(unexpected503.status).toBe('FAIL');
+    expect(unexpected503.errors.join(' ')).toContain('503 inesperados');
+
+    const inactive = evaluateSpike({ summary: baseSummary });
+    expect(inactive.status).toBe('PASS');
+    expect(inactive.rateLimit).toEqual({
+      active: false,
+      status: 'N/A',
+      expected429: 0,
+      unexpected429: 0,
+      unexpected503: 0,
+    });
   });
 });

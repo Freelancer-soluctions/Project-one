@@ -195,6 +195,65 @@ export function validateWaiverEntries(entries) {
   return errors;
 }
 
+/**
+ * Chequeo de expiración de waivers (change `cd-stage9-waiver-expiry`).
+ * Compara `deadline` (YYYY-MM-DD) contra la fecha de referencia (hoy por
+ * defecto, `Date.now()`). Un waiver con deadline en el pasado bloquea
+ * (fail-closed). Deadline == hoy sigue siendo válido.
+ *
+ * @param {Array<object>} entries
+ * @param {{today?: string}} [options]
+ * @returns {{ok: boolean, today: string, expired: Array<object>, valid: Array<object>, errors: string[]}}
+ */
+export function evaluateWaiverExpiry(
+  entries,
+  { today = new Date().toISOString().slice(0, 10) } = {}
+) {
+  const errors = [];
+  const expired = [];
+  const valid = [];
+  if (!isDateOnly(today)) {
+    errors.push(
+      `fecha de referencia inválida: "${today}" (se espera YYYY-MM-DD)`
+    );
+    return { ok: false, today, expired, valid, errors };
+  }
+  if (!Array.isArray(entries)) {
+    errors.push('waivers debe ser una lista');
+    return { ok: false, today, expired, valid, errors };
+  }
+  const todayMs = new Date(`${today}T00:00:00Z`).getTime();
+  entries.forEach((entry, index) => {
+    const id =
+      entry && typeof entry.id === 'string' && entry.id.trim()
+        ? entry.id
+        : `waiver-${index + 1}`;
+    const label =
+      entry && typeof entry.id === 'string' && entry.id.trim()
+        ? `waiver ${entry.id}`
+        : `waiver #${index + 1}`;
+    const deadline =
+      entry && typeof entry.deadline === 'string' ? entry.deadline : '';
+    if (!isDateOnly(deadline)) {
+      errors.push(
+        `${label}: \`deadline\` inválido o ausente (fail-closed; se espera YYYY-MM-DD)`
+      );
+      return;
+    }
+    const deadlineMs = new Date(`${deadline}T00:00:00Z`).getTime();
+    if (deadlineMs < todayMs) {
+      const daysExpired = Math.round((todayMs - deadlineMs) / DAY_MS);
+      expired.push({ id, deadline, daysExpired });
+      errors.push(
+        `${label}: vencido (deadline ${deadline} < hoy ${today}, ${daysExpired} día(s)) — bloquea (fail-closed)`
+      );
+      return;
+    }
+    valid.push({ id, deadline });
+  });
+  return { ok: errors.length === 0, today, expired, valid, errors };
+}
+
 export function loadWaivers(doc) {
   const entries = Array.isArray(doc)
     ? doc
@@ -646,6 +705,7 @@ export function writeReadinessEvidence({
   outDir = 'release-readiness',
   metadata = {},
   generatedAt = new Date().toISOString(),
+  today = generatedAt.slice(0, 10),
 }) {
   const meta = { generatedAt, ...metadata };
   const report = evaluateReadiness({ jobs, needs, metadata: meta });
@@ -664,6 +724,14 @@ export function writeReadinessEvidence({
     generatedAt,
     author: meta.author ?? '',
   });
+  // Change `cd-stage9-waiver-expiry`: waiver vencido bloquea (fail-closed).
+  const waiverExpiry = evaluateWaiverExpiry(register.entries, { today });
+  report.waiversExpiry = waiverExpiry;
+  register.expiry = waiverExpiry;
+  if (!waiverExpiry.ok) {
+    report.verdict = 'FAIL';
+    report.reasons = [...(report.reasons ?? []), ...waiverExpiry.errors];
+  }
   const summary = renderSummaryMarkdown(report, register);
 
   fs.mkdirSync(outDir, { recursive: true });
@@ -731,7 +799,10 @@ export function verifyManifestFile(manifestPath) {
   return errors;
 }
 
-export function verifyReadinessFile(readinessPath) {
+export function verifyReadinessFile(
+  readinessPath,
+  { today = new Date().toISOString().slice(0, 10) } = {}
+) {
   const report = readJsonIfExists(readinessPath, null);
   if (!report || typeof report !== 'object') {
     return [`readiness.json ausente o inválido: ${readinessPath}`];
@@ -743,6 +814,28 @@ export function verifyReadinessFile(readinessPath) {
   for (const key of ['functional', 'security', 'quality']) {
     if (!report.categories?.[key]) {
       errors.push(`categoría ausente en readiness.json: ${key}`);
+    }
+  }
+  // Change `cd-stage9-waiver-expiry`: re-verifica expiración del waiver
+  // register hermano contra la fecha actual (fail-closed).
+  if (readinessPath && typeof readinessPath === 'string') {
+    const registerPath = path.join(
+      path.dirname(readinessPath),
+      'waiver-register.json'
+    );
+    const register = readJsonIfExists(registerPath, null);
+    if (register && typeof register === 'object') {
+      const expiry = evaluateWaiverExpiry(register.entries, { today });
+      errors.push(...expiry.errors);
+    } else if (report.waiversExpiry && report.waiversExpiry.ok === false) {
+      const stored = Array.isArray(report.waiversExpiry.errors)
+        ? report.waiversExpiry.errors
+        : [];
+      errors.push(
+        ...(stored.length > 0
+          ? stored
+          : ['waivers vencidos en readiness.json (fail-closed)'])
+      );
     }
   }
   return errors;
@@ -778,7 +871,11 @@ function runCli(argv) {
   if (args['verify-manifest'] || args['verify-readiness']) {
     const errors = [];
     if (args['verify-readiness']) {
-      errors.push(...verifyReadinessFile(args['verify-readiness']));
+      errors.push(
+        ...verifyReadinessFile(args['verify-readiness'], {
+          today: args.today || new Date().toISOString().slice(0, 10),
+        })
+      );
     }
     if (args['verify-manifest']) {
       errors.push(...verifyManifestFile(args['verify-manifest']));
@@ -840,6 +937,7 @@ function runCli(argv) {
       acceptanceRecord,
       outDir,
       metadata: metadataFromEnv(process.env),
+      today: args.today || new Date().toISOString().slice(0, 10),
     });
 
     if (process.env.GITHUB_STEP_SUMMARY) {
