@@ -52,7 +52,9 @@ export const getAllExpenses = async (
     if (filters.providerId === null) {
       whereClauses.push(Prisma.sql`e."providerId" IS NULL`);
     } else {
-      whereClauses.push(Prisma.sql`e."providerId" = ${filters.providerId}`);
+      whereClauses.push(
+        Prisma.sql`e."providerId" = ${Number(filters.providerId)}`
+      );
     }
   }
 

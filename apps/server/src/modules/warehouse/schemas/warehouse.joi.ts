@@ -3,8 +3,8 @@ import Joi from 'joi';
 export const warehouseFiltersSchema = Joi.object({
   name: Joi.string().max(50).allow(''),
   status: Joi.string().valid('ACTIVE', 'INACTIVE', 'MAINTENANCE').allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const warehouseCreateSchema = Joi.object({

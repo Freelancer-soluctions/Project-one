@@ -24,6 +24,15 @@ module.exports = {
   // hacen merge con las de la base y sus atributos ganan.
   extends: ['dependency-cruiser/configs/recommended'],
   forbidden: [
+    // ─── k6 runtime modules (e2e/security): externos al monorepo, provistos por k6 ───
+    {
+      name: 'not-to-unresolvable',
+      severity: 'warn',
+      comment:
+        'Los módulos k6/* son provistos por el runtime de k6, no por npm; no son resolubles por depcruise por diseño.',
+      from: { path: '^e2e/security/' },
+      to: { path: '^k6/' },
+    },
     // ─── Ciclos: deuda controlada en client (warn), prohibición en server (error) ───
     {
       // Override del `no-circular` de `recommended` (merge por nombre):

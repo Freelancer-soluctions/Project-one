@@ -9,6 +9,7 @@ List all root sessions and let the user pick which one to resume.
 ## Workflow
 
 1. **Fetch all root sessions**:
+
    ```bash
    opencode session list --format json -n 100
    ```
@@ -22,10 +23,11 @@ List all root sessions and let the user pick which one to resume.
 3. **Present the list** to the user with a clear prompt asking which session number they want to resume.
 
 4. **When the user picks a number**, extract the session ID and display the exact command to run:
+
    ```bash
    opencode -s <session-id>
    ```
-   
+
    Tell the user: "Run this command in your terminal to resume that session."
 
 5. If there are no root sessions, inform the user.

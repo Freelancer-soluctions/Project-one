@@ -30,11 +30,15 @@ See proposal.md — Why. Stage 7 needs visual regression post-deploy (solo front
   already the E2E framework. No additional cost.
 - **Alternative:** Chromatic — rejected (free tier only Chrome, ToS unclear on private repos, retention not published).
 
-### Decision 2: Advisory in phase 1
+### Decision 2: Advisory in phase 1 (via continue-on-error, not skip)
 
-- **Choice:** Report differences but don't block until maxDiffPixels is calibrated.
-- **Rationale:** maxDiffPixels requires calibration. A flaky gate gets removed. Kill-switch if staging can't be deterministic.
+- **Choice:** Report differences but don't block until maxDiffPixels is calibrated. The job always runs (no skip);
+  if precondition is not met, it reports ADVISORY via `continue-on-error: true` and does not fail the aggregator.
+  The result is visible in the job summary.
+- **Rationale:** maxDiffPixels requires calibration. A flaky gate gets removed. Kill-switch if staging can't be
+  deterministic. Skipping the job would tiñe the strict aggregator (stage7-quality-complete has no authorized skips).
 - **Alternative:** Blocking from day 1 — rejected (risk of permanent red, gate gets removed).
+- **Alternative:** Skip the job — rejected (contradicts "strict, no skips" in stage7-quality-complete).
 
 ### Decision 3: Single renderer (Docker image)
 

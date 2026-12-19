@@ -1,12 +1,12 @@
 import Joi from 'joi';
 
 export const SettingsLanguage = Joi.object({
-  id: Joi.number().integer().optional(),
+  id: Joi.number().integer().min(1).max(2147483647).optional(),
   language: Joi.string().valid('es', 'en').required(),
 });
 
 export const SettingsDisplay = Joi.object({
-  id: Joi.number().integer().optional(),
+  id: Joi.number().integer().min(1).max(2147483647).optional(),
   displayOptions: Joi.object({
     displayEvents: Joi.boolean().required(),
     displayNotes: Joi.boolean().required(),
@@ -27,18 +27,18 @@ export const SettingsProductCategoryCreate = Joi.object({
 export const SettingsProductCategoryFilters = Joi.object({
   description: Joi.string().max(50).allow(''),
   code: Joi.string().max(3).allow(''),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 // Partial schemas for PATCH (all optional + string min(1))
 export const SettingsLanguagePartial = Joi.object({
-  id: Joi.number().integer().optional(),
+  id: Joi.number().integer().min(1).max(2147483647).optional(),
   language: Joi.string().valid('es', 'en').optional().min(1),
 });
 
 export const SettingsDisplayPartial = Joi.object({
-  id: Joi.number().integer().optional(),
+  id: Joi.number().integer().min(1).max(2147483647).optional(),
   displayOptions: Joi.object({
     displayEvents: Joi.boolean().optional(),
     displayNotes: Joi.boolean().optional(),
@@ -64,8 +64,8 @@ export const SettingsProductCategoryUpdateSchema = Joi.object({
 export const SettingsProductCategoryFiltersPartial = Joi.object({
   description: Joi.string().max(50).optional().min(1),
   code: Joi.string().max(3).optional().min(1),
-  limit: Joi.number().integer().optional(),
-  page: Joi.number().integer().optional(),
+  limit: Joi.number().integer().min(1).max(2147483647).optional(),
+  page: Joi.number().integer().min(1).max(2147483647).optional(),
 });
 
 // Schema for PATCH /:id (settings by userId)

@@ -17,8 +17,28 @@ Cubre los changes `ci-stage7-dast-active-scan`, `ci-stage7-api-security-testing`
   Modo `stage7-security` registrado en `scripts/ci/stage-aggregator-verdict.mjs`.
 - `stage7-complete` incluye `stage7-testing-complete`, `stage7-acceptance-complete`
   y `stage7-security-complete`.
+- **Precondición AWS (bloqueante externo)**: `security-dast-active-scan` y
+  `security-api-rate-limit-burst` tienen `if: vars.AWS_PENTEST_APPROVAL_REF != ''`.
+  Si la variable está vacía, ambos jobs se saltan y `stage7-security-complete`
+  (estricto, sin skips autorizados) queda rojo. La variable guarda la referencia
+  de la confirmación escrita de AWS Support o del formulario Simulated Events
+  (presentado con ≥2 semanas de antelación); EKS no figura en la lista de
+  servicios permitidos sin aprobación y el request flooding de login/API está
+  prohibido por AWS. Ver `docs/ci-cd/ci-cd-pipeline-empresarial.md` §66.2 y §67.1.
 - **Prowler queda fuera de `stage7-security-complete`**: corre en cron/cambios IaC
   en `scheduled-security.yml` y es advisory; su reporte lo consume Stage 9 directamente.
+
+### Variables requeridas (Stage 7 SECURITY)
+
+| Variable / secreto                        | Uso                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `vars.AWS_PENTEST_APPROVAL_REF`           | Precondición AWS de DAST activo y ráfaga (vacía → skip fail-closed) |
+| `vars.STAGING_RATE_LIMIT_CONFIG`          | Config auth-specific de staging para la paridad                     |
+| `vars.PROD_RATE_LIMIT_CONFIG`             | Config auth-specific de producción para la paridad                  |
+| `secrets.STAGING_URL`, `secrets.PROD_URL` | Objetivo staging y guard anti-producción                            |
+| `secrets.DAST_USER_EMAIL/PASSWORD`        | Cuenta dedicada de DAST                                             |
+| `secrets.E2E_SECURITY_USER_A/B_*`         | Cuentas A/B de la matriz BOLA/BFLA                                  |
+| `secrets.RATE_LIMIT_TEST_EMAIL`           | Cuenta aislada de la ráfaga de rate-limit                           |
 
 ## 2. DAST Active Scan auth-aware (OWASP ZAP Automation Framework)
 
@@ -97,7 +117,16 @@ Cubre los changes `ci-stage7-dast-active-scan`, `ci-stage7-api-security-testing`
     `windowMs`, `max`, `skipSuccessfulRequests`). Ignora
     `RATE_LIMIT_GLOBAL_MAX`/`RATE_LIMIT_GLOBAL_WINDOW_MS` (van después de
     `verifyToken`). Si falta config, es inválida o difiere, el job falla antes de
-    correr k6.
+    correr k6. Con `--out` escribe `rate-limit-parity.json` con
+    `rateLimit = loginLimiter.max`, que es la **fuente única** de la variable
+    `RATE_LIMIT` (change `ci-stage7-rate-limit-burst-shape`; ya no hay
+    `BURST_REQUESTS` hardcodeado).
+  - **Forma de la ráfaga** (`ci-stage7-rate-limit-burst-shape`): executor
+    `constant-arrival-rate`, `rate = RATE_LIMIT + RATE_LIMIT_MARGIN` (margen
+    default `2`, override `vars.RATE_LIMIT_MARGIN`), `timeUnit: 1s` y duración
+    acotada a **≤ 10 s** (default `5s`, override `vars.RATE_LIMIT_BURST_DURATION`).
+    Es una ráfaga `límite + margen` durante pocos segundos desde una sola fuente,
+    no request flooding.
   - **Cuenta/IP aislada y último del stage**: usa
     `secrets.RATE_LIMIT_TEST_EMAIL` (cuenta dedicada) y el runner efímero de
     GitHub como IP aislada; `needs: [security-api-authz-ab]` lo deja al final.
@@ -145,6 +174,20 @@ Cubre los changes `ci-stage7-dast-active-scan`, `ci-stage7-api-security-testing`
   findings aceptados, quitar `-z` (o usar `continue-on-error: false`), mover el
   job a `deploy.yml`/agregador o añadir required check del workflow programado.
   Hasta entonces el job reporta pero no bloquea.
+- **Promoción advisory → blocking (definida)**:
+  - **Owner**: security lead.
+  - **Deadline**: 2027-01-15.
+  - **Criterio de disparo**: ≥2–4 semanas de baseline limpio (o findings con
+    waiver en `docs/quality/waivers.json`) y rol `ProwlerScan` provisionado con
+    `vars.PROWLER_ROLE_ARN` + `vars.PROWLER_EXTERNAL_ID`.
+  - **Forma de blocking**: quitar `-z` del comando `prowler aws` (así el exit
+    code 3 de checks fallidos tiñe el job) y marcar el workflow programado como
+    required check / job en rojo; `needs` cross-workflow no es posible en GitHub
+    Actions, por eso Prowler no entra en `stage7-security-complete` y su bloqueo
+    es el job programado en rojo.
+  - **Si no se cumple en la fecha**: se revisa en el security lead con nueva
+    fecha o se mantiene advisory documentado; el change `cd-stage9-waiver-expiry`
+    consume los waivers.
 
 ## 5. Toolchain resumen
 

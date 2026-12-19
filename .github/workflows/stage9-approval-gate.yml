@@ -1,0 +1,36 @@
+name: Stage 9 Approval Gate (workflow_dispatch)
+
+# Gate humano de Stage 9 para repos privados en plan Free (donde required reviewers
+# no son exigibles). Sustituye `environment: production` (no-op). Dejar el original
+# como comentario # en deploy.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      approver:
+        description: 'Aprobador registrado (allowlist)'
+        required: true
+      change_record:
+        description: 'Change record / ticket linkage (Stage 9/10)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  stage9-approval:
+    name: 'Stage 9: human approval (workflow_dispatch)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate approver allowlist
+        env:
+          APPROVER: ${{ inputs.approver }}
+          CHANGE_RECORD: ${{ inputs.change_record }}
+        run: |
+          echo "Approver: $APPROVER"
+          # TODO: validar contra vars.STAGE9_APPROVER_ALLOWLIST
+      - name: Record approval
+        env:
+          APPROVER: ${{ inputs.approver }}
+          CHANGE_RECORD: ${{ inputs.change_record }}
+        run: echo "Approved by $APPROVER for change $CHANGE_RECORD"

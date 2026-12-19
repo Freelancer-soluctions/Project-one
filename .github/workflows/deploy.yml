@@ -1082,7 +1082,7 @@ jobs:
   # ============================================================
   deploy-production:
     name: Deploy to Production
-    needs: [deploy-staging, governance-acceptance-record]
+    needs: [deploy-staging, governance-acceptance-record, governance-release-readiness-report]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -1095,7 +1095,7 @@ jobs:
       contents: write
       # Descarga del artifact `acceptance-record-<run_id>` (Stage 7 → Stage 9).
       actions: read
-    environment: production
+     # environment: production  # NO-OP en repo privado+Free (required reviewers no exigibles); gate humano via workflow_dispatch: .github/workflows/stage9-approval-gate.yml
     env:
       SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
     if: ${{ vars.AWS_ROLE_ARN != '' }}
@@ -1130,6 +1130,19 @@ jobs:
             exit 1
           fi
           node scripts/ci/acceptance-record.mjs --verify "${RECORD}"
+
+      # Stage 9 consume el Release Readiness Report de Stage 7 (fail-closed).
+      - name: Download Stage 7 release readiness report (Stage 9)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: readiness-input
+
+      - name: Verify Stage 7 release readiness (fail-closed)
+        run: |
+          set -euo pipefail
+          node scripts/ci/release-readiness-report.mjs --verify-readiness \
+            --input readiness-input
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
@@ -1659,6 +1672,10 @@ jobs:
       - name: Generate acceptance record (fail-closed)
         env:
           JUNIT_INPUT: acceptance-input
+          ACTOR: ${{ github.actor }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.event.head_commit.author.name || github.actor }}
+          RUN_ID: ${{ github.run_id }}
+          SOD_AC5_REQUIRED: ${{ vars.SOD_AC5_REQUIRED || 'false' }}
         run: |
           set -euo pipefail
           JUNIT_FILE="$(find "${JUNIT_INPUT}" -name 'junit-e2e-regression.xml' -type f | head -n 1 || true)"
@@ -1666,10 +1683,18 @@ jobs:
             echo "::warning::JUnit de regresión ausente: el acceptance record fallará (fail-closed)"
             JUNIT_FILE="${JUNIT_INPUT}/junit-e2e-regression.xml"
           fi
+          SOD_FLAG=""
+          if [ "${SOD_AC5_REQUIRED:-false}" = "true" ]; then
+            SOD_FLAG="--sod-required"
+          fi
           node scripts/ci/acceptance-record.mjs \
             --requirements e2e/uat/uat-requirements.json \
             --junit "${JUNIT_FILE}" \
             --signoff docs/quality/uat-signoff.json \
+            --actor "${ACTOR:-}" \
+            --author "${AUTHOR:-}" \
+            --run-id "${RUN_ID:-local}" \
+            ${SOD_FLAG} \
             --out acceptance-record.json
 
       - name: Upload acceptance record artifact
@@ -1743,6 +1768,11 @@ jobs:
     name: 'Stage 7: DAST Active Scan (ZAP AF)'
     # Orden: TESTING primero; el DAST activo corre después para no mutar datos
     # durante E2E/UAT. SOLO staging (guard de host fail-closed).
+    # Precondición AWS (`ci-stage7-aws-approval-guard`): sin confirmación
+    # escrita de AWS Support o formulario Simulated Events (>=2 semanas) en
+    # `vars.AWS_PENTEST_APPROVAL_REF`, el job se salta y stage7-security queda
+    # rojo (agregador estricto, sin skips autorizados).
+    if: vars.AWS_PENTEST_APPROVAL_REF != ''
     needs: [stage7-testing-complete]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1878,6 +1908,10 @@ jobs:
   security-api-rate-limit-burst:
     name: 'Stage 7: API Rate-Limit Burst (k6)'
     # Último del stage: cuenta aislada + runner efímero + puede disparar 429.
+    # Precondición AWS (`ci-stage7-aws-approval-guard`): request flooding y
+    # load testing de EKS exigen aprobación previa; sin
+    # `vars.AWS_PENTEST_APPROVAL_REF` el job se salta (fail-closed).
+    if: vars.AWS_PENTEST_APPROVAL_REF != ''
     needs: [security-api-authz-ab]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1896,11 +1930,16 @@ jobs:
 
       # Precondición fail-closed: la config auth-specific de staging debe igualar
       # producción (vars.STAGING_RATE_LIMIT_CONFIG / PROD_RATE_LIMIT_CONFIG JSON).
+      # Escribe el límite de login (fuente única) para alimentar RATE_LIMIT.
       - name: Verify rate-limit config parity staging vs production
         env:
           STAGING_RATE_LIMIT_CONFIG: ${{ vars.STAGING_RATE_LIMIT_CONFIG }}
           PROD_RATE_LIMIT_CONFIG: ${{ vars.PROD_RATE_LIMIT_CONFIG }}
-        run: node scripts/ci/rate-limit-parity.mjs
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/reports/security-rate-limit
+          node scripts/ci/rate-limit-parity.mjs \
+            --out e2e/reports/security-rate-limit/rate-limit-parity.json
 
       - name: Require staging URL and isolated rate-limit account
         env:
@@ -1935,10 +1974,15 @@ jobs:
           BASE_URL: ${{ secrets.STAGING_URL }}
           STAGING_URL: ${{ secrets.STAGING_URL }}
           RATE_LIMIT_TEST_EMAIL: ${{ secrets.RATE_LIMIT_TEST_EMAIL }}
-          BURST_REQUESTS: '10'
+          RATE_LIMIT_MARGIN: ${{ vars.RATE_LIMIT_MARGIN || '2' }}
+          BURST_DURATION: ${{ vars.RATE_LIMIT_BURST_DURATION || '5s' }}
         run: |
           set -euo pipefail
           mkdir -p e2e/reports/security-rate-limit
+          # Fuente única del límite: el loginLimiter de staging ya validado por
+          # la paridad (sin conteo hardcodeado).
+          RATE_LIMIT="$(node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('e2e/reports/security-rate-limit/rate-limit-parity.json','utf8'));process.stdout.write(String(p.rateLimit))")"
+          export RATE_LIMIT
           mise exec -- k6 run \
             --summary-export=e2e/reports/security-rate-limit/k6-summary.json \
             e2e/security/rate-limit-burst.js 2>&1 | tee e2e/reports/security-rate-limit/k6-output.log
@@ -1981,12 +2025,266 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/stage-aggregator-verdict.mjs stage7-security
 
+  quality-a11y-audit:
+    name: 'Stage 7: Accessibility Audit (WCAG 2.1 AA)'
+    needs: [stage7-testing-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      # Precondición fail-closed: sin staging (o si PROD coincide con staging) o
+      # sin las cuentas de los tres roles no hay auditoría.
+      - name: Require staging URL and role accounts
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_SECURITY_USER_B_EMAIL: ${{ secrets.E2E_SECURITY_USER_B_EMAIL }}
+          E2E_SECURITY_USER_B_PASSWORD: ${{ secrets.E2E_SECURITY_USER_B_PASSWORD }}
+          E2E_MANAGER_EMAIL: ${{ secrets.E2E_MANAGER_EMAIL }}
+          E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in STAGING_URL E2E_ADMIN_EMAIL E2E_ADMIN_PASSWORD E2E_SECURITY_USER_B_EMAIL E2E_SECURITY_USER_B_PASSWORD E2E_MANAGER_EMAIL E2E_MANAGER_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} no configurado: la auditoría a11y de Stage 7 no puede ejecutar (fail-closed)"
+              exit 1
+            fi
+          done
+          if [ -n "${PROD_URL}" ] && [ "${PROD_URL}" = "${STAGING_URL}" ]; then
+            echo "::error::PROD_URL coincide con STAGING_URL: la auditoría a11y no puede apuntar a producción (fail-closed)"
+            exit 1
+          fi
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      # Un solo job recorre todos los roles y páginas clave (sin matriz). El
+      # baseline-ratchet es el MISMO de Stage 4 (`e2e/a11y-baseline.json`).
+      - name: Run a11y audit
+        working-directory: e2e
+        env:
+          CI: 'true'
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_SECURITY_USER_B_EMAIL: ${{ secrets.E2E_SECURITY_USER_B_EMAIL }}
+          E2E_SECURITY_USER_B_PASSWORD: ${{ secrets.E2E_SECURITY_USER_B_PASSWORD }}
+          E2E_MANAGER_EMAIL: ${{ secrets.E2E_MANAGER_EMAIL }}
+          E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
+        run: npx playwright test --config=playwright.stage7-a11y.config.js
+
+      - name: Evaluate a11y baseline ratchet (fail-closed)
+        run: |
+          node scripts/ci/a11y-baseline.mjs \
+            --baseline=e2e/a11y-baseline.json \
+            --reports-dir=e2e/a11y-reports/stage7/violations \
+            --json-out=e2e/a11y-reports/stage7/a11y-summary.json
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-quality-a11y-audit-${{ github.run_id }}
+          path: e2e/a11y-reports/stage7
+          retention-days: 30
+          if-no-files-found: warn
+
+  quality-visual-regression:
+    name: 'Stage 7: Visual Regression (advisory)'
+    # Advisory fase 1 (calibración de maxDiffPixels). Corre siempre (sin skip)
+    # para no teñir stage7-quality-complete: el step de Playwright usa
+    # `continue-on-error` y el resultado queda visible en el job summary.
+    # Baseline PROPIA de staging (`e2e/visual-baseline-staging/`), separada de
+    # Stage 4. Renderer único: contenedor Playwright pineado.
+    needs: [stage7-testing-complete]
+    if: always()
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # La imagen ya trae Node, Chromium y fuentes del entorno de baseline.
+      - name: Install dependencies
+        run: npm ci
+        shell: bash
+
+      - name: Verify pinned Playwright matches the baseline environment
+        run: |
+          set -euo pipefail
+          ACTUAL=$(node -e "const p=require('path'); const fs=require('fs'); let v=''; for(const d of [process.cwd(), p.join(process.cwd(),'..')]) { try { v=require(p.join(d,'node_modules/@playwright/test/package.json')).version; break; } catch(e){} } if(!v){ try { v=require('@playwright/test/package.json').version; } catch(e){} } console.log(v);")
+          if [ "$ACTUAL" != "1.65.1" ]; then
+            echo "::error::@playwright/test $ACTUAL no coincide con el contenedor mcr.microsoft.com/playwright:v1.65.1-noble — la baseline no es comparable"
+            exit 1
+          fi
+        shell: bash
+        working-directory: e2e
+
+      # Precondición determinista (advisory): seed idempotente (upsert) con
+      # `prisma db seed`. Si falta STAGING_DATABASE_URL se omite y se reporta.
+      - name: Seed staging data (idempotent upsert, advisory)
+        id: seed
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::notice::STAGING_DATABASE_URL no configurado: seed omitido (advisory, fase 1)"
+            exit 1
+          fi
+          npm --prefix apps/server run prisma-seed
+        shell: bash
+
+      - name: Check deterministic precondition (seed + clock + mask, advisory)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+          SEED_OUTCOME: ${{ steps.seed.outcome }}
+        run: node scripts/ci/stage7-visual-preconditions.mjs --out e2e/visual-reports/stage7/preconditions.json
+        shell: bash
+
+      - name: Run visual regression (advisory, continue-on-error)
+        id: visual
+        continue-on-error: true
+        working-directory: e2e
+        env:
+          CI: 'true'
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          VISUAL_MAX_DIFF_PIXELS: ${{ vars.VISUAL_MAX_DIFF_PIXELS || '0.2' }}
+        run: npx playwright test --config=playwright.stage7-visual.config.js
+        shell: bash
+
+      - name: Upload visual diff evidence
+        if: ${{ steps.visual.outcome == 'failure' || failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-visual-regression-staging-${{ github.run_id }}
+          path: e2e/visual-reports/stage7
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Report visual regression outcome (advisory, non-blocking)
+        if: always()
+        env:
+          VISUAL_OUTCOME: ${{ steps.visual.outcome }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Stage 7 Visual Regression — ADVISORY (fase 1)"
+            echo ""
+            echo "- Resultado del step visual: ${VISUAL_OUTCOME:-unknown} (advisory, no bloquea)"
+            echo "- Precondición: $(tr '\n' ' ' < e2e/visual-reports/stage7/preconditions.json 2>/dev/null || echo 'sin reporte')"
+            echo "- Baseline de staging: \`e2e/visual-baseline-staging/\` (separada de Stage 4)"
+            echo "- maxDiffPixels: default 0.2 (\`vars.VISUAL_MAX_DIFF_PIXELS\`)"
+            echo "- Kill-switch: si staging no logra determinismo, eliminar este job y conservar Stage 4."
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  stage7-quality-complete:
+    name: Stage 7 Quality Complete
+    needs: [quality-a11y-audit, quality-visual-regression]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 7 quality verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage7-quality
+
+  governance-release-readiness-report:
+    name: Governance Release Readiness Report
+    needs: [stage7-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Run release readiness report
+        run: |
+          node scripts/ci/release-readiness-report.mjs \
+            --jobs stage7-jobs.json \
+            --verify-readiness \
+            --verify-manifest
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: |
+            acceptance-record-${{ github.run_id }}
+            evidence-*-${{ github.run_id }}
+          retention-days: 90
+          if-no-files-found: warn
+
   stage7-complete:
     name: Stage 7 Complete
     needs:
       - stage7-testing-complete
       - stage7-acceptance-complete
       - stage7-security-complete
+      - stage7-quality-complete
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -2007,6 +2305,985 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/stage-aggregator-verdict.mjs stage7-complete
+
+  # ============================================================
+  # STAGE 8: PERFORMANCE PRECONDITIONS (change `ci-stage8-performance-preconditions`)
+  # Sin gate: registra paridad staging↔producción, registro por corrida
+  # (digest/commit/runner/fecha), política de volumen AWS y flags de terceros
+  # stub + datos sembrados/limpiados. Stage 8 corre SOLO tras Stage 7 en success
+  # y serializado en el concurrency group `deploy-staging`.
+  # ============================================================
+  stage8-preconditions:
+    name: 'Stage 8: Preconditions (parity, registry, AWS, CPU)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 8 preconditions
+        env:
+          STAGE7_RESULT: ${{ needs.stage7-complete.result }}
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          AWS_PENTEST_APPROVAL_REF: ${{ vars.AWS_PENTEST_APPROVAL_REF }}
+          AWS_EKS_CONFIRMATION_REF: ${{ vars.AWS_EKS_CONFIRMATION_REF }}
+          AWS_SIMULATED_EVENTS_WEEKS: ${{ vars.AWS_SIMULATED_EVENTS_WEEKS || '0' }}
+          THIRD_PARTIES_STUBBED: ${{ vars.STAGE8_THIRD_PARTIES_STUBBED || 'false' }}
+          STAGE8_DATA_SEEDED: ${{ vars.STAGE8_DATA_SEEDED || 'false' }}
+          STAGE8_DATA_CLEANED: ${{ vars.STAGE8_DATA_CLEANED || 'false' }}
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/performance-reports
+          node scripts/ci/stage8-preconditions.mjs \
+            --parity-file docs/ci-cd/stage8-parity.json \
+            --out e2e/performance-reports/stage8-preconditions.json
+
+      - name: Upload Stage 8 preconditions evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-preconditions-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: RESOURCE USAGE OBSERVATION (change `ci-stage8-resource-usage-observation`)
+  # Observación pura, SIN GATE ni threshold (advisory por diseño): muestrea
+  # CPU/memoria por pod con metrics-server (`kubectl top pods`) durante las
+  # corridas y sube el artifact. I/O, pools y FDs solo si staging tiene
+  # Prometheus (`secrets.PROM_URL`); si no, quedan como "no disponible".
+  # ============================================================
+  performance-resource-usage-observation:
+    name: 'Stage 8: Resource Usage Observation (no gate)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    environment: staging
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-resource-usage-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Connect to staging EKS
+        env:
+          STAGING_CLUSTER: ${{ vars.STAGING_EKS_CLUSTER }}
+          REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_CLUSTER}" ]; then
+            echo "::error::vars.STAGING_EKS_CLUSTER ausente: resource usage no puede muestrear (fail-closed)"
+            exit 1
+          fi
+          aws eks update-kubeconfig --name "${STAGING_CLUSTER}" --region "${REGION}"
+
+      # Muestreo CPU/mem por pod (metrics-server). Sin gate: si kubectl top falla
+      # en una iteración se registra el aviso y se continúa.
+      - name: Sample pod CPU/memory via metrics-server
+        env:
+          NAMESPACE: ${{ vars.EKS_NAMESPACE || 'default' }}
+          OBSERVE_SECONDS: ${{ vars.RESOURCE_USAGE_SECONDS || '300' }}
+          POLL_INTERVAL_SECONDS: ${{ vars.RESOURCE_USAGE_POLL_SECONDS || '15' }}
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/performance-reports/resource-samples
+          END=$(( $(date +%s) + OBSERVE_SECONDS ))
+          I=0
+          while [ "$(date +%s)" -lt "${END}" ]; do
+            I=$((I + 1))
+            OUT="e2e/performance-reports/resource-samples/top-$(printf '%03d' "${I}").txt"
+            if ! kubectl top pods -n "${NAMESPACE}" --no-headers > "${OUT}" 2>/dev/null; then
+              echo "::warning::kubectl top falló en la muestra ${I} (observación, sin gate)"
+              rm -f "${OUT}"
+            fi
+            sleep "${POLL_INTERVAL_SECONDS}"
+          done
+
+      # I/O, pools y FDs: solo si staging tiene Prometheus; si no, el script
+      # registra "no disponible" (non-blocking).
+      - name: Query optional Prometheus metrics (I/O, pools, FDs)
+        env:
+          PROM_URL: ${{ secrets.PROM_URL }}
+          PROM_IO_QUERY: ${{ vars.PROM_IO_QUERY }}
+          PROM_POOLS_QUERY: ${{ vars.PROM_POOLS_QUERY }}
+          PROM_FDS_QUERY: ${{ vars.PROM_FDS_QUERY }}
+        run: |
+          set -euo pipefail
+          OUT="e2e/performance-reports/prometheus-resources.json"
+          if [ -z "${PROM_URL}" ]; then
+            echo "::notice::Sin Prometheus en staging: I/O, pools y FDs quedan como 'no disponible'"
+            exit 0
+          fi
+          query() {
+            local query="$1"
+            if [ -z "${query}" ]; then echo "null"; return; fi
+            curl -fsS "${PROM_URL%/}/api/v1/query?query=$(node -e "process.stdout.write(encodeURIComponent(process.argv[1]))" "${query}")" \
+              | jq -r '.data.result[0].value[1] // empty' 2>/dev/null || echo "null"
+          }
+          IO="$(query "${PROM_IO_QUERY}")"
+          POOLS="$(query "${PROM_POOLS_QUERY}")"
+          FDS="$(query "${PROM_FDS_QUERY}")"
+          jq -n --argjson io "${IO:-null}" --argjson pools "${POOLS:-null}" --argjson fds "${FDS:-null}" \
+            '{available: true, io: $io, pools: $pools, fds: $fds}' > "${OUT}"
+
+      - name: Build resource usage observation
+        run: |
+          set -euo pipefail
+          ARGS=(--samples-dir e2e/performance-reports/resource-samples --out e2e/performance-reports/resource-usage.json)
+          if [ -f e2e/performance-reports/prometheus-resources.json ]; then
+            ARGS+=(--prometheus e2e/performance-reports/prometheus-resources.json)
+          fi
+          node scripts/ci/resource-usage.mjs "${ARGS[@]}"
+
+      - name: Upload resource usage artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-resource-usage-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: PERFORMANCE BUDGET LIGHTHOUSE (change `ci-stage8-performance-budget-lighthouse`)
+  # Condicional solo frontend (`vars.FRONTEND_ENABLED == 'true'`). Sin frontend
+  # el job se salta y `stage8-performance` autoriza el skip como N/A.
+  # Assert por métrica (LCP/TBT/total-byte-weight), mediana de 3 runs, upload a
+  # filesystem, categoría accessibility OFF (la cubre axe en Stage 7), sin score
+  # gate. Warn hasta medir dispersión (spread <= 10% en 3–5 runs del mismo build).
+  # ============================================================
+  performance-lighthouse-budget:
+    name: 'Stage 8: Performance Budget (Lighthouse, conditional frontend)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' && vars.FRONTEND_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup monorepo
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Build client
+        run: npm run build --workspace=apps/client
+
+      # Assertions en nivel `warn`: LHCI sale 0 y el veredicto decide warn-only
+      # vs blocking según la dispersión medida (3 runs repetidos del build).
+      - name: Run Lighthouse CI (assert por métrica, mediana 3 runs, filesystem)
+        working-directory: apps/client
+        env:
+          CI: 'true'
+        run: npx lhci autorun --config=.lighthouserc.stage8.json
+
+      - name: Evaluate Lighthouse budget verdict (warn until dispersion measured)
+        working-directory: apps/client
+        env:
+          LCP_MS: ${{ vars.LIGHTHOUSE_LCP_MS || '2500' }}
+          TBT_MS: ${{ vars.LIGHTHOUSE_TBT_MS || '1000' }}
+          MAX_BYTES: ${{ vars.LIGHTHOUSE_MAX_BYTES || '400000' }}
+          DISPERSION_MAX: ${{ vars.LIGHTHOUSE_DISPERSION_MAX || '0.10' }}
+          DISPERSION_MEASURED: ${{ vars.LIGHTHOUSE_DISPERSION_MEASURED || 'false' }}
+        run: |
+          set -euo pipefail
+          node ../../scripts/ci/lighthouse-verdict.mjs \
+            --runs-dir ../../e2e/performance-reports/lighthouse \
+            --out ../../e2e/performance-reports/lighthouse-verdict.json \
+            --lcp-ms "${LCP_MS}" \
+            --tbt-ms "${TBT_MS}" \
+            --max-bytes "${MAX_BYTES}" \
+            --dispersion-max "${DISPERSION_MAX}" \
+            --dispersion-measured "${DISPERSION_MEASURED}"
+
+      - name: Upload Lighthouse reports and verdict
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-lighthouse-budget-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: LOAD TEST GATE (change `ci-stage8-load-test-gate`)
+  # 1) perf smoke (script válido + carga mínima) en cada deploy a staging;
+  # 2) load gate k6 constant-arrival-rate 5–60 min, umbrales p95 + error rate +
+  #    dropped_iterations (si no se sostuvo la tasa → corrida INVÁLIDA), Counter
+  #    propio de 429, abortOnFail + delayAbortEval, ratchet warn-only ≤3 corridas;
+  # 3) salidas summary.json + load-verdict.json + baseline.json (Stages 9/10/11).
+  # Si el perf smoke falla, el load gate se salta y `stage8-performance` falla
+  # (no se promueve).
+  # ============================================================
+  performance-perf-smoke:
+    name: 'Stage 8: Perf Smoke (staging)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Validate perf scripts syntax
+        run: |
+          set -euo pipefail
+          node --check e2e/performance/perf-smoke.js
+          node --check e2e/performance/load-test.js
+
+      - name: Run perf smoke (minimal load)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          LOAD_PATH: ${{ vars.AUTOSCALING_LOAD_PATH }}
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${LOAD_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.AUTOSCALING_LOAD_PATH ausente: perf smoke no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          mkdir -p e2e/performance-reports
+          mise exec -- k6 run e2e/performance/perf-smoke.js 2>&1 | tee e2e/performance-reports/perf-smoke.log
+
+      - name: Upload perf smoke evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-perf-smoke-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  performance-load-test-gate:
+    name: 'Stage 8: Load Test Gate (k6)'
+    needs: [performance-perf-smoke, deploy-staging]
+    if: ${{ needs.performance-perf-smoke.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      # El exit code de k6 (99) es diagnóstico: el contrato es el summary.json +
+      # load-gate-verdict.mjs (fail-closed si falta summary).
+      - name: Run k6 load test (constant-arrival-rate)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          LOAD_PATH: ${{ vars.AUTOSCALING_LOAD_PATH }}
+          LOAD_RATE: ${{ vars.LOAD_TEST_RATE || '20' }}
+          LOAD_DURATION_SECONDS: ${{ vars.LOAD_TEST_DURATION_SECONDS || '300' }}
+          LOAD_P95_MS: ${{ vars.LOAD_TEST_P95_MS || '500' }}
+          LOAD_ERROR_RATE: ${{ vars.LOAD_TEST_ERROR_RATE || '0.05' }}
+          LOAD_VUS: ${{ vars.LOAD_TEST_VUS || '30' }}
+          LOAD_MAX_VUS: ${{ vars.LOAD_TEST_MAX_VUS || '100' }}
+          RATE_LIMIT_LOAD_ACTIVE: ${{ vars.RATE_LIMIT_LOAD_ACTIVE || 'false' }}
+          RATE_LIMIT_IDENTITIES: ${{ secrets.RATE_LIMIT_LOAD_IDENTITIES }}
+          RATE_LIMIT_IDENTITY_LIMIT: ${{ vars.RATE_LIMIT_LOAD_IDENTITY_LIMIT || '100' }}
+          RATE_LIMIT_ANON_LIMIT: ${{ vars.RATE_LIMIT_LOAD_ANON_LIMIT || '20' }}
+          RATE_LIMIT_WINDOW_SECONDS: ${{ vars.RATE_LIMIT_LOAD_WINDOW_SECONDS || '60' }}
+          RATE_LIMIT_ANON_PATH: ${{ vars.RATE_LIMIT_ANON_PATH }}
+          RATE_LIMIT_EXEMPTION_HEADER: ${{ vars.RATE_LIMIT_EXEMPTION_HEADER }}
+          RATE_LIMIT_EXEMPTION_SECRET: ${{ secrets.RATE_LIMIT_EXEMPTION_SECRET }}
+          RUN_ENV: staging
+          AWS_PENTEST_APPROVAL_REF: ${{ vars.AWS_PENTEST_APPROVAL_REF }}
+          AWS_EKS_CONFIRMATION_REF: ${{ vars.AWS_EKS_CONFIRMATION_REF }}
+          AWS_SIMULATED_EVENTS_WEEKS: ${{ vars.AWS_SIMULATED_EVENTS_WEEKS || '0' }}
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          PERF_SUMMARY_PATH: e2e/performance-reports/summary.json
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${LOAD_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.AUTOSCALING_LOAD_PATH ausente: load gate no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          # Volumen AWS: sin aprobación + confirmación EKS (o Simulated Events >= 2
+          # semanas), el volumen queda en nivel smoke (no se sube).
+          if [ -z "${AWS_PENTEST_APPROVAL_REF}" ] || { [ -z "${AWS_EKS_CONFIRMATION_REF}" ] && [ "${AWS_SIMULATED_EVENTS_WEEKS:-0}" -lt 2 ]; }; then
+            echo "::notice::Sin aprobación AWS/EKS: volumen en nivel smoke (rate=2, duration=300s)"
+            export LOAD_RATE=2
+            export LOAD_DURATION_SECONDS=300
+          fi
+          mkdir -p e2e/performance-reports
+          CPU_SAMPLES="e2e/performance-reports/k6-cpu-samples.txt"
+          : > "${CPU_SAMPLES}"
+          set +e
+          mise exec -- k6 run e2e/performance/load-test.js > e2e/performance-reports/k6-output.log 2>&1 &
+          K6_PID=$!
+          while kill -0 "${K6_PID}" 2>/dev/null; do
+            CPU="$(ps -p "${K6_PID}" -o %cpu= 2>/dev/null | tr -d ' ' || true)"
+            [ -n "${CPU}" ] && echo "${CPU}" >> "${CPU_SAMPLES}"
+            sleep 5
+          done
+          wait "${K6_PID}"
+          K6_RC=$?
+          set -e
+          tail -n 50 e2e/performance-reports/k6-output.log || true
+          MAX_CPU="$(awk 'BEGIN{m=0} {if($1+0>m)m=$1+0} END{printf "%d", m}' "${CPU_SAMPLES}" 2>/dev/null || echo 0)"
+          echo "${MAX_CPU}" > e2e/performance-reports/k6-cpu-pct.txt
+          echo "k6 exit code (diagnóstico): ${K6_RC}; CPU max aprox: ${MAX_CPU}%"
+          if [ ! -f e2e/performance-reports/summary.json ]; then
+            echo "::error::summary.json ausente tras la corrida (fail-closed)"
+            exit 1
+          fi
+
+      - name: Evaluate load gate verdict (ratchet warn-only <=3 corridas)
+        env:
+          P95_MS: ${{ vars.LOAD_TEST_P95_MS || '500' }}
+          ERROR_RATE: ${{ vars.LOAD_TEST_ERROR_RATE || '0.05' }}
+          PRIOR_RUNS: ${{ vars.LOAD_GATE_PRIOR_RUNS || '0' }}
+          RATE_LIMIT_LOAD_ACTIVE: ${{ vars.RATE_LIMIT_LOAD_ACTIVE || 'false' }}
+        run: |
+          set -euo pipefail
+          K6_CPU_PCT="$(cat e2e/performance-reports/k6-cpu-pct.txt 2>/dev/null || true)"
+          EXTRA_ARGS=()
+          if [ -n "${K6_CPU_PCT}" ]; then EXTRA_ARGS+=(--k6-cpu-pct "${K6_CPU_PCT}"); fi
+          node scripts/ci/load-gate-verdict.mjs \
+            --summary e2e/performance-reports/summary.json \
+            --out-verdict e2e/performance-reports/load-verdict.json \
+            --out-baseline e2e/performance-reports/baseline.json \
+            --p95-ms "${P95_MS}" \
+            --error-rate "${ERROR_RATE}" \
+            --prior-runs "${PRIOR_RUNS}" \
+            --rate-limit-active "${RATE_LIMIT_LOAD_ACTIVE}" \
+            --commit "${GITHUB_SHA}" \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Upload load gate artifacts (summary + verdict + baseline)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-load-gate-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: SPIKE TEST GATE (change `ci-stage8-spike-test-gate`)
+  # Gate bloqueante por release candidate: spike k6 ~7 min
+  # (base -> ráfaga corta -> recuperación). Escenarios etiquetados por fase
+  # (`phase: base|burst|recovery`); el veredicto post-run
+  # (`scripts/ci/spike-verdict.mjs`) exige que p95 y error rate de
+  # recuperación vuelvan a la banda de la base ±10% (heurística k6,
+  # calibrable con `SPIKE_BAND_PCT`). La comparación es post-run porque los
+  # thresholds de k6 son estáticos y no comparan fases.
+  # ============================================================
+  performance-spike-test:
+    name: 'Stage 8: Spike Test Gate (k6)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Validate spike scripts syntax
+        run: |
+          set -euo pipefail
+          node --check e2e/performance/spike-band.js
+          node --check e2e/performance/spike-test.js
+          node --check scripts/ci/spike-verdict.mjs
+
+      # El exit code de k6 (99) es diagnóstico: el contrato es spike-summary.json
+      # + spike-verdict.mjs (fail-closed si falta summary).
+      - name: Run k6 spike test (base -> burst -> recovery)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          SPIKE_PATH: ${{ vars.SPIKE_PATH || vars.AUTOSCALING_LOAD_PATH }}
+          SPIKE_BASE_RATE: ${{ vars.SPIKE_BASE_RATE || '10' }}
+          SPIKE_BURST_RATE: ${{ vars.SPIKE_BURST_RATE || '50' }}
+          SPIKE_BASE_SECONDS: ${{ vars.SPIKE_BASE_SECONDS || '120' }}
+          SPIKE_BURST_SECONDS: ${{ vars.SPIKE_BURST_SECONDS || '60' }}
+          SPIKE_RECOVERY_SECONDS: ${{ vars.SPIKE_RECOVERY_SECONDS || '240' }}
+          SPIKE_BAND_PCT: ${{ vars.SPIKE_BAND_PCT || '10' }}
+          SPIKE_P95_MS: ${{ vars.SPIKE_P95_MS || '500' }}
+          SPIKE_ERROR_RATE: ${{ vars.SPIKE_ERROR_RATE || '0.05' }}
+          SPIKE_VUS: ${{ vars.SPIKE_VUS || '20' }}
+          SPIKE_MAX_VUS: ${{ vars.SPIKE_MAX_VUS || '150' }}
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          SPIKE_SUMMARY_PATH: e2e/performance-reports/spike-summary.json
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${SPIKE_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.SPIKE_PATH/vars.AUTOSCALING_LOAD_PATH ausente: spike no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          mkdir -p e2e/performance-reports
+          set +e
+          mise exec -- k6 run e2e/performance/spike-test.js > e2e/performance-reports/spike-k6.log 2>&1
+          K6_RC=$?
+          set -e
+          tail -n 50 e2e/performance-reports/spike-k6.log || true
+          echo "k6 exit code (diagnóstico): ${K6_RC}"
+          if [ ! -f e2e/performance-reports/spike-summary.json ]; then
+            echo "::error::spike-summary.json ausente tras la corrida (fail-closed)"
+            exit 1
+          fi
+
+      - name: Evaluate spike verdict (recovery within base band ±10%)
+        env:
+          SPIKE_BAND_PCT: ${{ vars.SPIKE_BAND_PCT || '10' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/spike-verdict.mjs \
+            --summary e2e/performance-reports/spike-summary.json \
+            --out e2e/performance-reports/spike-verdict.json \
+            --band-pct "${SPIKE_BAND_PCT}"
+
+      - name: Upload spike test evidence (summary + verdict + log)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-spike-test-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: RATE-LIMIT UNDER LEGITIMATE LOAD (conditional; change
+  # `ci-stage8-security-rate-limit-load`)
+  # Sin job de carga aparte: los contadores viven en load-test.js (y en el
+  # futuro spike). Este job condicional solo evalúa el resultado del load gate
+  # (429 esperados vs inesperados por identidad, 503 inesperados) y valida la
+  # política de exención (solo cabecera secreta en STAGING, registrada en
+  # manifiesto; nunca por IP, nunca en producción). Si staging no tiene
+  # rate-limit activo el job se salta y `stage8-performance` lo acepta como N/A.
+  # ============================================================
+  performance-rate-limit-load:
+    name: 'Stage 8: Rate-limit under legitimate load (conditional)'
+    needs: [performance-load-test-gate]
+    if: ${{ needs.performance-load-test-gate.result == 'success' && vars.RATE_LIMIT_LOAD_ACTIVE == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download load gate artifacts
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-performance-load-gate-${{ github.run_id }}
+          path: e2e/performance-reports
+
+      - name: Validate rate-limit exemption policy (header only, staging)
+        env:
+          EXEMPTION_HEADER: ${{ vars.RATE_LIMIT_EXEMPTION_HEADER }}
+          EXEMPTION_IP: ${{ vars.RATE_LIMIT_EXEMPTION_IP }}
+          EXEMPTION_SECRET_SET: ${{ secrets.RATE_LIMIT_EXEMPTION_SECRET != '' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/rate-limit-exemption.mjs \
+            --manifest docs/ci-cd/stage8-waf-scope-down-manifest.json \
+            --environment staging \
+            --header "${EXEMPTION_HEADER}" \
+            --secret-set "${EXEMPTION_SECRET_SET}" \
+            --ip "${EXEMPTION_IP}" \
+            --out e2e/performance-reports/rate-limit-exemption.json
+
+      - name: Evaluate rate-limit counters from load summary
+        run: |
+          set -euo pipefail
+          node -e "
+            const fs = require('node:fs');
+            const summary = JSON.parse(fs.readFileSync('e2e/performance-reports/summary.json', 'utf8'));
+            const verdict = JSON.parse(fs.readFileSync('e2e/performance-reports/load-verdict.json', 'utf8'));
+            const report = {
+              version: 1,
+              kind: 'stage8-rate-limit-load',
+              generatedAt: new Date().toISOString(),
+              status: verdict.rateLimit?.status ?? 'N/A',
+              summary: summary.rateLimit ?? null,
+              verdict: verdict.rateLimit ?? null,
+            };
+            fs.writeFileSync('e2e/performance-reports/rate-limit-load.json', JSON.stringify(report, null, 2) + '\\n');
+            console.log('Rate-limit under load: ' + report.status + ' unexpected429=' + (report.summary?.unexpected429 ?? 0) + ' unexpected503=' + (report.summary?.unexpected503 ?? 0));
+            if (report.status === 'FAIL' || (report.summary?.unexpected429 ?? 0) > 0 || (report.summary?.unexpected503 ?? 0) > 0) {
+              process.exit(1);
+            }
+          "
+
+      - name: Upload rate-limit load evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-rate-limit-load-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: AUTOSCALING VALIDATION (change `ci-stage8-autoscaling-validation`)
+  # Condicional: solo si producción tiene HPA (`vars.PROD_HPA_ENABLED == 'true'`).
+  # Sin HPA el job se salta y `stage8-performance` autoriza el skip como N/A.
+  # Mide: HPA staging == prod con behavior explícito → decisión de escalar →
+  # réplicas Ready → p95 recuperado → scale-in. Si staging no escala nodos
+  # como producción, registra "nivel nodo NO validado" (no falla por nodo).
+  # ============================================================
+  performance-autoscaling-validation:
+    name: 'Stage 8: Auto-scaling Validation (conditional HPA)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' && vars.PROD_HPA_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    environment: staging
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-autoscaling-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Capture HPA manifests (staging and production)
+        env:
+          STAGING_CLUSTER: ${{ vars.STAGING_EKS_CLUSTER }}
+          PROD_CLUSTER: ${{ vars.PROD_EKS_CLUSTER }}
+          NAMESPACE: ${{ vars.EKS_NAMESPACE || 'default' }}
+          HPA_NAME: ${{ vars.AUTOSCALING_HPA_NAME || 'api' }}
+          REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/autoscaling"
+          if [ -z "${STAGING_CLUSTER}" ] || [ -z "${PROD_CLUSTER}" ]; then
+            echo "::error::STAGING_EKS_CLUSTER y PROD_EKS_CLUSTER son obligatorios para la validación de auto-scaling"
+            exit 1
+          fi
+          aws eks update-kubeconfig --name "${STAGING_CLUSTER}" --region "${REGION}"
+          kubectl get hpa "${HPA_NAME}" -n "${NAMESPACE}" -o json > "$RUNNER_TEMP/autoscaling/staging-hpa.json"
+          aws eks update-kubeconfig --name "${PROD_CLUSTER}" --region "${REGION}"
+          kubectl get hpa "${HPA_NAME}" -n "${NAMESPACE}" -o json > "$RUNNER_TEMP/autoscaling/prod-hpa.json"
+          aws eks update-kubeconfig --name "${STAGING_CLUSTER}" --region "${REGION}"
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      # Observación en segundo plano (réplicas HPA/Ready + p95 Prometheus) y
+      # carga k6 en primer plano. Duraciones por variables para acotar el job.
+      - name: Run autoscaling load and collect observations
+        working-directory: e2e
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          AUTOSCALING_LOAD_PATH: ${{ vars.AUTOSCALING_LOAD_PATH }}
+          LOAD_RATE: ${{ vars.AUTOSCALING_LOAD_RATE || '20' }}
+          LOAD_UP_SECONDS: ${{ vars.AUTOSCALING_LOAD_UP_SECONDS || '60' }}
+          LOAD_HOLD_SECONDS: ${{ vars.AUTOSCALING_LOAD_HOLD_SECONDS || '120' }}
+          LOAD_DOWN_SECONDS: ${{ vars.AUTOSCALING_LOAD_DOWN_SECONDS || '60' }}
+          OBSERVE_DURATION_SECONDS: ${{ vars.AUTOSCALING_OBSERVE_SECONDS || '300' }}
+          LOAD_START_OFFSET_SECONDS: '5'
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          HPA_NAME: ${{ vars.AUTOSCALING_HPA_NAME || 'api' }}
+          KUBE_NAMESPACE: ${{ vars.EKS_NAMESPACE || 'default' }}
+          PROM_URL: ${{ secrets.PROM_URL }}
+          PROM_P95_QUERY: ${{ secrets.PROM_P95_QUERY }}
+          NODE_LEVEL_EXPECTED: ${{ vars.PROD_NODE_AUTOSCALING_ENABLED || 'false' }}
+          NODE_LEVEL_SCALED: ${{ vars.STAGING_NODE_AUTOSCALING_ENABLED || 'false' }}
+          OUT: "$RUNNER_TEMP/autoscaling/observations.json"
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          node ../scripts/ci/autoscaling-observe.mjs &
+          OBS_PID=$!
+          set +e
+          mise exec -- k6 run autoscaling-load.js
+          K6_RC=$?
+          set -e
+          wait "${OBS_PID}"
+          if [ "${K6_RC}" -ne 0 ]; then
+            echo "::error::k6 load falló (exit ${K6_RC}); la evidencia de observación se conserva para diagnóstico"
+            exit 1
+          fi
+
+      - name: Evaluate HPA parity and scaling metrics
+        env:
+          TARGET_P95_MS: ${{ vars.AUTOSCALING_TARGET_P95_MS }}
+          WINDOW_SECONDS: ${{ vars.AUTOSCALING_WINDOW_SECONDS || '300' }}
+        run: |
+          set -euo pipefail
+          ARGS=(--staging-hpa "$RUNNER_TEMP/autoscaling/staging-hpa.json" --prod-hpa "$RUNNER_TEMP/autoscaling/prod-hpa.json" --observations "$RUNNER_TEMP/autoscaling/observations.json" --out "$RUNNER_TEMP/autoscaling/autoscaling-validation.json" --window-seconds "${WINDOW_SECONDS}")
+          if [ -n "${TARGET_P95_MS}" ]; then ARGS+=(--target-p95-ms "${TARGET_P95_MS}"); fi
+          node scripts/ci/autoscaling-validation.mjs "${ARGS[@]}"
+
+      - name: Publish node-level note in job summary
+        if: always()
+        run: |
+          set -euo pipefail
+          REPORT="$RUNNER_TEMP/autoscaling/autoscaling-validation.json"
+          if [ -f "${REPORT}" ]; then
+            NOTE="$(jq -r '.nodeLevelNote' "${REPORT}")"
+          else
+            NOTE="nivel nodo NO validado (sin reporte: ejecución incompleta)"
+          fi
+          echo "## Stage 8 Auto-scaling Validation" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Nivel nodo: ${NOTE}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload autoscaling validation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-autoscaling-validation-${{ github.run_id }}
+          path: ${{ runner.temp }}/autoscaling
+          retention-days: 30
+          if-no-files-found: warn
+
+  stage8-performance-complete:
+    name: Stage 8 Performance Complete
+    needs:
+      - performance-lighthouse-budget
+      - performance-perf-smoke
+      - performance-load-test-gate
+      - performance-spike-test
+      - performance-rate-limit-load
+      - performance-autoscaling-validation
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 8 performance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          PROD_HPA_ENABLED: ${{ vars.PROD_HPA_ENABLED }}
+          FRONTEND_ENABLED: ${{ vars.FRONTEND_ENABLED }}
+          RATE_LIMIT_LOAD_ACTIVE: ${{ vars.RATE_LIMIT_LOAD_ACTIVE }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage8-performance
+
+  stage8-complete:
+    name: Stage 8 Complete
+    needs: [stage8-performance-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 8 global verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage8-complete
+
+  # ============================================================
+  # STAGE 9 TESTING: ACCEPTANCE VERIFICATION
+  # (change `cd-stage9-acceptance-verification`)
+  # Verifica el Acceptance record de Stage 7 SIN repetir UAT: integridad
+  # SHA-256 vs manifiesto, disponibilidad (fail-closed: artifact/run vencido
+  # → FAIL, sin fallback), enlace exacto (commit + digest del candidato),
+  # vigencia 30 d, completitud, waivers, SoD, rechazo y ruta hotfix.
+  # Gate bloqueante: un skip no está autorizado en `stage9-testing`.
+  # `cd-stage9-evidence-archive` (copia duradera, change pendiente) se añade
+  # a `needs` cuando aterrice: la copia es para auditoría, NO es fallback del
+  # gate ni desbloquea un artifact vencido.
+  # ============================================================
+  cd-stage9-acceptance-verification:
+    name: 'Stage 9: Acceptance Verification (UAT record, fail-closed)'
+    needs: [deploy-staging, governance-acceptance-record]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 acceptance record (Stage 9)
+        id: download-record
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: acceptance-input
+
+      - name: Download Stage 7 release readiness evidence (manifest + waiver register)
+        id: download-readiness
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: readiness-input
+
+      - name: Verify acceptance record (Stage 9 gate, fail-closed)
+        env:
+          ARTIFACT_AVAILABLE: ${{ steps.download-record.outcome == 'success' && steps.download-readiness.outcome == 'success' }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          STAGE9_RECORD_MAX_AGE_DAYS: ${{ vars.STAGE9_RECORD_MAX_AGE_DAYS || '30' }}
+          STAGE9_HOTFIX_MODE: ${{ vars.STAGE9_HOTFIX_MODE || 'false' }}
+          STAGE9_DEPLOY_DATE: ${{ vars.STAGE9_DEPLOY_DATE }}
+          STAGE9_POST_REVIEW_COMPLETED_AT: ${{ vars.STAGE9_POST_REVIEW_COMPLETED_AT }}
+          STAGE9_POST_REVIEW_WAIVER_DEADLINE: ${{ vars.STAGE9_POST_REVIEW_WAIVER_DEADLINE }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find acceptance-input -name 'acceptance-record.json' -type f 2>/dev/null | head -n 1 || true)"
+          MANIFEST="$(find readiness-input -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          WAIVERS="$(find readiness-input -name 'waiver-register.json' -type f 2>/dev/null | head -n 1 || true)"
+          ARGS=(
+            --record "${RECORD:-acceptance-input/acceptance-record.json}"
+            --manifest "${MANIFEST:-readiness-input/evidence-manifest.json}"
+            --candidate-commit "${CANDIDATE_COMMIT}"
+            --candidate-digest "${CANDIDATE_DIGEST}"
+            --max-age-days "${STAGE9_RECORD_MAX_AGE_DAYS}"
+            --artifact-available "${ARTIFACT_AVAILABLE}"
+            --out stage9-reports/acceptance-verification.json
+          )
+          if [ -n "${WAIVERS}" ]; then ARGS+=(--waivers "${WAIVERS}"); fi
+          if [ "${STAGE9_HOTFIX_MODE}" = "true" ]; then ARGS+=(--hotfix); fi
+          if [ -n "${STAGE9_DEPLOY_DATE}" ]; then ARGS+=(--deploy-date "${STAGE9_DEPLOY_DATE}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_COMPLETED_AT}" ]; then ARGS+=(--post-review-completed-at "${STAGE9_POST_REVIEW_COMPLETED_AT}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}" ]; then ARGS+=(--post-review-waiver-deadline "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}"); fi
+          node scripts/ci/stage9-acceptance-verification.mjs "${ARGS[@]}"
+
+      - name: Upload Stage 9 acceptance verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-acceptance-verification-${{ github.run_id }}
+          path: stage9-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 AGGREGATOR: TESTING (change `cd-stage9-aggregator-topology`,
+  # registrado por `cd-stage9-acceptance-verification`).
+  # Ningún skip está autorizado: Stage 9 es el gate final antes de producción.
+  # ============================================================
+  stage9-testing:
+    name: Stage 9 Testing Complete
+    needs: [cd-stage9-acceptance-verification]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 9 testing verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage9-testing
 
   # ============================================================
   # JOBS DE REPORTE: skipped jobs cuando falta AWS_ROLE_ARN

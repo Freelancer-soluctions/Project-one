@@ -21,8 +21,8 @@ export const stockCreateSchema = Joi.object({
     .valid('PIECES', 'KILOGRAMS', 'LITERS', 'METERS')
     .required(),
   expirationDate: Joi.date().allow(null),
-  productId: Joi.number().integer().required(),
-  warehouseId: Joi.number().integer().required(),
+  productId: Joi.number().integer().min(1).max(2147483647).required(),
+  warehouseId: Joi.number().integer().min(1).max(2147483647).required(),
   unitCost: Joi.number().precision(2).min(0).allow(null).optional(),
 });
 
@@ -35,7 +35,7 @@ export const stockUpdateSchema = Joi.object({
     .valid('PIECES', 'KILOGRAMS', 'LITERS', 'METERS')
     .optional(),
   expirationDate: Joi.date().allow(null).optional(),
-  productId: Joi.number().integer().optional(),
-  warehouseId: Joi.number().integer().optional(),
+  productId: Joi.number().integer().min(1).max(2147483647).optional(),
+  warehouseId: Joi.number().integer().min(1).max(2147483647).optional(),
   unitCost: Joi.number().precision(2).min(0).allow(null).optional(),
 }).min(1);

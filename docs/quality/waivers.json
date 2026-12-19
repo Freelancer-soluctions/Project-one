@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "notes": "Registro de excepciones aceptadas (waivers) consumido por governance-release-readiness-report. Cada entrada requiere id, type, description, owner, deadline (YYYY-MM-DD), reason y created (YYYY-MM-DD). Tipos: a11y-fingerprint, dast-finding, quarantined-test, sod-exception. Los waivers requieren juicio humano (owner, deadline, reason) y se versionan en git. Los fingerprints a11y, hallazgos DAST y tests en cuarentena se referencian además por run ID en el waiver register generado.",
+  "waivers": []
+}

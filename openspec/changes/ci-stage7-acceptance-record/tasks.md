@@ -28,13 +28,13 @@
 
 ## 6. SoD exception logging (añadido por GOVERNANCE box Stage 7)
 
-- [ ] 6.1 Record approver name + actor from run in Acceptance record (fields: approver, approver_actor, timestamp)
-- [ ] 6.2 If approver = author of change: register as SoD exception (only if client/auditor requires AC-5 or equivalent)
-- [ ] 6.3 SoD exception includes: owner, deadline, reason (waiver register format)
-- [ ] 6.4 Deliver record + manifest to Stage 9 (consume: UAT gate, Compliance evidence archive, Audit trail consolidation)
+- [x] 6.1 Record approver name + actor from run in Acceptance record (fields: approver, approver_actor, timestamp)
+- [x] 6.2 If approver = author of change: register as SoD exception (only if client/auditor requires AC-5 or equivalent)
+- [x] 6.3 SoD exception includes: owner, deadline, reason (waiver register format)
+- [x] 6.4 Deliver record + manifest to Stage 9 (consume: UAT gate, Compliance evidence archive, Audit trail consolidation)
 
 ## 7. Verification (SoD)
 
-- [ ] 7.1 Verify SoD exception is recorded when approver = author
-- [ ] 7.2 Verify SoD exception includes owner + deadline + reason
-- [ ] 7.3 Verify Stage 9 receives the SoD exception in the Acceptance record
+- [x] 7.1 Verify SoD exception is recorded when approver = author
+- [x] 7.2 Verify SoD exception includes owner + deadline + reason
+- [x] 7.3 Verify Stage 9 receives the SoD exception in the Acceptance record

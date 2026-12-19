@@ -11,13 +11,13 @@ name: Synthetic Monitoring (Stage 11 activation)
 # (`monitoring-synthetic-probe` job en deploy.yml); no activa cron productivo.
 on:
   workflow_dispatch:
-  # Stage 11 — descomentar para activar cron productivo (cada 6 horas):
-  # schedule:
-  #   - cron: '0 */6 * * *'
+  # Stage 11 — cron productivo activado (cada 6 horas):
+  schedule:
+    - cron: '0 */6 * * *'
 permissions:
   contents: read
 jobs:
-  synthetic-monitoring:
+  monitoring-synthetic-scan:
     name: 'Synthetic Monitoring: @smoke against production'
     # Gate de activación: sin variable = job no ejecuta (scaffolding disabled).
     if: vars.SYNTHETIC_MONITORING_ENABLED == 'true'

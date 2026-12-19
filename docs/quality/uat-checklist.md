@@ -42,7 +42,13 @@ vacío. Ver `docs/quality/test-evidence-convention.md` §5.1.
 - Artifact `acceptance-record-<run_id>` (retención 90 días): `acceptance-record.json`,
   `uat-signoff.json` firmado y `uat-requirements.json`.
 - `acceptance-record.json` incluye: `complete`, `automated.requirements[]` (covered/passed/tests),
-  `manual` (approvedBy/approvedAt/checklist), `missing[]` y `generatedAt`.
+  `manual` (approvedBy/approvedAt/checklist/approver/approver_actor/timestamp), `author`,
+  `sodException` (o `null`), `missing[]` y `generatedAt`.
+- **SoD**: si el aprobador coincide con el autor del cambio, el record registra
+  `sodException` con `owner`, `deadline` (aprobación + 90 días), `reason` (AC-5) y
+  `created`, en formato de waiver register. Solo es obligatoria si un cliente o auditor
+  exige AC-5 o equivalente (`vars.SOD_AC5_REQUIRED=true` la marca `mandatory: true`).
 - Stage 9 (`deploy-production`) descarga `acceptance-record-<run_id>` y ejecuta
   `node scripts/ci/acceptance-record.mjs --verify <record>` antes de desplegar; no
-  re-ejecuta UAT.
+  re-ejecuta UAT. La verificación falla cerrado si aprobador = autor y falta la
+  excepción SoD, o si falta `owner`/`deadline`/`reason`.

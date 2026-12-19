@@ -99,6 +99,63 @@ for (const pathItem of Object.values(spec.paths ?? {})) {
   }
 }
 
+// Inyectar respuestas de error estándar en todos los endpoints que no las
+// tengan (ST103: undocumented status code). El formato coincide con el que
+// devuelve el servidor (success, statusCode, code, message).
+const STANDARD_ERRORS: Record<string, { description: string; ref: string }> = {
+  '204': { description: 'No Content', ref: '' },
+  '400': {
+    description: 'Bad Request',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+  '401': {
+    description: 'Unauthorized',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+  '403': {
+    description: 'Forbidden',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+  '404': {
+    description: 'Not Found',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+  '409': { description: 'Conflict', ref: '#/components/schemas/ErrorResponse' },
+  '422': {
+    description: 'Unprocessable Entity',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+  '500': {
+    description: 'Server error',
+    ref: '#/components/schemas/ErrorResponse',
+  },
+};
+
+for (const pathItem of Object.values(spec.paths ?? {})) {
+  const item = pathItem as Record<string, unknown>;
+  for (const method of HTTP_METHODS) {
+    const operation = item[method] as Record<string, unknown> | undefined;
+    if (!operation?.responses) continue;
+    const responses = operation.responses as Record<string, unknown>;
+    for (const [code, info] of Object.entries(STANDARD_ERRORS)) {
+      if (!responses[code]) {
+        if (code === '204') {
+          responses[code] = { description: info.description };
+        } else {
+          responses[code] = {
+            description: info.description,
+            content: {
+              'application/json': {
+                schema: { $ref: info.ref },
+              },
+            },
+          };
+        }
+      }
+    }
+  }
+}
+
 writeFileSync(
   OUTPUT,
   HEADER + stringify(spec, { sortMapEntries: true }),

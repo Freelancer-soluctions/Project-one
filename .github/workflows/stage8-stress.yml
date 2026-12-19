@@ -1,0 +1,295 @@
+# ============================================================
+# Stage 8 — Stress / Breakpoint Testing (scheduled / manual; change
+# `ci-stage8-stress-breakpoint`)
+# ============================================================
+# Advisory por diseño (SIN GATE): capacity/breakpoint discovery no tiene
+# pass/fail estable; un fallo de supervivencia se registra como evidencia
+# informativa y nunca bloquea. No se registra en el agregador bloqueante
+# `stage8-performance` porque no corre por merge/RC.
+#
+# - `performance-stress`: semanal (cron domingo 04:00 UTC) o manual
+#   (`workflow_dispatch` mode=stress). Carga > promedio durante 5–60 min;
+#   criterio informativo: sobrevive y se recupera. Emite `perf-run-record.json`
+#   (tipo stress) para Stage 9.
+# - `performance-breakpoint`: SOLO `workflow_dispatch` (mode=breakpoint),
+#   sin gate. Rampa escalonada de capacidad y estimación informativa del
+#   breakpoint.
+#
+# Vive en workflow aparte para no añadir `schedule:` a deploy.yml (dispararía
+# deploys nocturnos).
+# ============================================================
+
+name: Stage 8 Stress/Breakpoint Testing (scheduled/manual)
+
+on:
+  schedule:
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'stress (supervivencia, advisory) o breakpoint (capacidad, solo manual)'
+        required: false
+        default: 'stress'
+        type: choice
+        options:
+          - stress
+          - breakpoint
+      duration_seconds:
+        description: 'Duración del stress en segundos (300-3600 = 5-60 min)'
+        required: false
+        default: ''
+      rate:
+        description: 'Tasa de stress (req/s); debe superar STRESS_AVERAGE_RATE'
+        required: false
+        default: ''
+      breakpoint_max_rate:
+        description: 'Tasa máxima del breakpoint (req/s)'
+        required: false
+        default: ''
+      version_line:
+        description: 'Línea de versión (major.minor); por defecto package.json'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  performance-stress:
+    name: 'Stage 8: Stress Testing (informative survival)'
+    if: ${{ github.event_name == 'schedule' || inputs.mode != 'breakpoint' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Validate stress scripts syntax
+        run: |
+          set -euo pipefail
+          node --check e2e/performance/stress-plan.js
+          node --check e2e/performance/stress-test.js
+          node --check scripts/ci/stress-verdict.mjs
+
+      # Carga > promedio en primer plano. El exit code de k6 es diagnóstico:
+      # la supervivencia se registra como evidencia informativa (sin gate).
+      - name: Run k6 stress test (load > average, 5-60 min)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          STRESS_PATH: ${{ vars.STRESS_PATH || vars.AUTOSCALING_LOAD_PATH }}
+          STRESS_AVERAGE_RATE: ${{ vars.STRESS_AVERAGE_RATE || '20' }}
+          STRESS_RATE: ${{ inputs.rate || vars.STRESS_RATE || '40' }}
+          STRESS_DURATION_SECONDS: ${{ inputs.duration_seconds || vars.STRESS_DURATION_SECONDS || '600' }}
+          STRESS_BASE_SECONDS: ${{ vars.STRESS_BASE_SECONDS || '60' }}
+          STRESS_RECOVERY_SECONDS: ${{ vars.STRESS_RECOVERY_SECONDS || '60' }}
+          STRESS_P95_MS: ${{ vars.STRESS_P95_MS || '1000' }}
+          STRESS_ERROR_RATE: ${{ vars.STRESS_ERROR_RATE || '0.10' }}
+          STRESS_VUS: ${{ vars.STRESS_VUS || '40' }}
+          STRESS_MAX_VUS: ${{ vars.STRESS_MAX_VUS || '200' }}
+          RUN_DIGEST: ${{ github.sha }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          STRESS_SUMMARY_PATH: e2e/performance-reports/stress-summary.json
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${STRESS_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.STRESS_PATH/vars.AUTOSCALING_LOAD_PATH ausente: stress no puede ejecutar"
+            exit 1
+          fi
+          if [ "${STRESS_DURATION_SECONDS}" -lt 300 ] || [ "${STRESS_DURATION_SECONDS}" -gt 3600 ]; then
+            echo "::error::STRESS_DURATION_SECONDS=${STRESS_DURATION_SECONDS}: el stress debe durar 5-60 min (300-3600 s)"
+            exit 1
+          fi
+          mkdir -p e2e/performance-reports
+          set +e
+          mise exec -- k6 run e2e/performance/stress-test.js > e2e/performance-reports/stress-k6.log 2>&1
+          K6_RC=$?
+          set -e
+          tail -n 30 e2e/performance-reports/stress-k6.log || true
+          echo "k6 exit code (diagnóstico, advisory): ${K6_RC}"
+          if [ ! -f e2e/performance-reports/stress-summary.json ]; then
+            echo "::error::stress-summary.json ausente tras la corrida: evidencia incompleta"
+            exit 1
+          fi
+
+      - name: Evaluate stress survival evidence (advisory, no gate)
+        env:
+          STRESS_SURVIVAL_ERROR_RATE: ${{ vars.STRESS_SURVIVAL_ERROR_RATE || '0.10' }}
+          STRESS_RECOVERY_BAND_PCT: ${{ vars.STRESS_RECOVERY_BAND_PCT || '25' }}
+          RUN_DIGEST: ${{ github.sha }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          INPUT_VERSION_LINE: ${{ inputs.version_line }}
+          VAR_VERSION_LINE: ${{ vars.VERSION_LINE }}
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          VERSION_LINE="${INPUT_VERSION_LINE:-${VAR_VERSION_LINE:-$(node -p "const v=JSON.parse(require('fs').readFileSync('package.json','utf8')).version.split('.'); v[0]+'.'+v[1]")}}"
+          node scripts/ci/stress-verdict.mjs \
+            --summary e2e/performance-reports/stress-summary.json \
+            --out e2e/performance-reports/stress-verdict.json \
+            --run-record e2e/performance-reports/perf-run-record.json \
+            --survival-error-rate "${STRESS_SURVIVAL_ERROR_RATE}" \
+            --recovery-band-pct "${STRESS_RECOVERY_BAND_PCT}" \
+            --commit "${RUN_COMMIT}" \
+            --digest "${RUN_DIGEST}" \
+            --version-line "${VERSION_LINE}" \
+            --environment staging \
+            --runner "${RUN_RUNNER}" \
+            --date "${RUN_DATE}"
+
+      - name: Upload stress evidence (summary + verdict + run record + log)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-stress-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  performance-breakpoint:
+    name: 'Stage 8: Breakpoint Capacity (workflow_dispatch only, no gate)'
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'breakpoint' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Validate breakpoint scripts syntax
+        run: |
+          set -euo pipefail
+          node --check e2e/performance/breakpoint-plan.js
+          node --check e2e/performance/breakpoint-test.js
+          node --check scripts/ci/breakpoint-verdict.mjs
+
+      # Capacidad (breakpoint): solo manual, sin gate. El exit code de k6 es
+      # diagnóstico; la estimación de capacidad es informativa.
+      - name: Run k6 breakpoint test (capacity, no gate)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          BREAKPOINT_PATH: ${{ vars.BREAKPOINT_PATH || vars.AUTOSCALING_LOAD_PATH }}
+          BREAKPOINT_START_RATE: ${{ vars.BREAKPOINT_START_RATE || '10' }}
+          BREAKPOINT_MAX_RATE: ${{ inputs.breakpoint_max_rate || vars.BREAKPOINT_MAX_RATE || '200' }}
+          BREAKPOINT_STEPS: ${{ vars.BREAKPOINT_STEPS || '10' }}
+          BREAKPOINT_STEP_SECONDS: ${{ vars.BREAKPOINT_STEP_SECONDS || '60' }}
+          BREAKPOINT_P95_MS: ${{ vars.BREAKPOINT_P95_MS || '500' }}
+          BREAKPOINT_ERROR_RATE: ${{ vars.BREAKPOINT_ERROR_RATE || '0.05' }}
+          BREAKPOINT_VUS: ${{ vars.BREAKPOINT_VUS || '30' }}
+          BREAKPOINT_MAX_VUS: ${{ vars.BREAKPOINT_MAX_VUS || '400' }}
+          RUN_DIGEST: ${{ github.sha }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          BREAKPOINT_SUMMARY_PATH: e2e/performance-reports/breakpoint-summary.json
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${BREAKPOINT_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.BREAKPOINT_PATH/vars.AUTOSCALING_LOAD_PATH ausente: breakpoint no puede ejecutar"
+            exit 1
+          fi
+          mkdir -p e2e/performance-reports
+          set +e
+          mise exec -- k6 run e2e/performance/breakpoint-test.js > e2e/performance-reports/breakpoint-k6.log 2>&1
+          K6_RC=$?
+          set -e
+          tail -n 30 e2e/performance-reports/breakpoint-k6.log || true
+          echo "k6 exit code (diagnóstico, sin gate): ${K6_RC}"
+          if [ ! -f e2e/performance-reports/breakpoint-summary.json ]; then
+            echo "::error::breakpoint-summary.json ausente tras la corrida: evidencia incompleta"
+            exit 1
+          fi
+
+      - name: Evaluate breakpoint capacity evidence (advisory, no gate)
+        env:
+          BREAKPOINT_P95_MS: ${{ vars.BREAKPOINT_P95_MS || '500' }}
+          BREAKPOINT_ERROR_RATE: ${{ vars.BREAKPOINT_ERROR_RATE || '0.05' }}
+          RUN_DIGEST: ${{ github.sha }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          INPUT_VERSION_LINE: ${{ inputs.version_line }}
+          VAR_VERSION_LINE: ${{ vars.VERSION_LINE }}
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          VERSION_LINE="${INPUT_VERSION_LINE:-${VAR_VERSION_LINE:-$(node -p "const v=JSON.parse(require('fs').readFileSync('package.json','utf8')).version.split('.'); v[0]+'.'+v[1]")}}"
+          node scripts/ci/breakpoint-verdict.mjs \
+            --summary e2e/performance-reports/breakpoint-summary.json \
+            --out e2e/performance-reports/breakpoint-verdict.json \
+            --run-record e2e/performance-reports/perf-run-record.json \
+            --p95-ms "${BREAKPOINT_P95_MS}" \
+            --error-rate "${BREAKPOINT_ERROR_RATE}" \
+            --commit "${RUN_COMMIT}" \
+            --digest "${RUN_DIGEST}" \
+            --version-line "${VERSION_LINE}" \
+            --environment staging \
+            --runner "${RUN_RUNNER}" \
+            --date "${RUN_DATE}"
+
+      - name: Upload breakpoint evidence (summary + verdict + run record + log)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-breakpoint-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 90
+          if-no-files-found: warn

@@ -44,6 +44,15 @@ export default defineConfig({
     // así el navegador nunca los pide. Se suben al sistema de errores y no se
     // publican en el servidor estático — ver docs/frontend/frontend-sourcemaps-y-cache.md.
     sourcemap: 'hidden',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-redux': ['react-redux', '@reduxjs/toolkit', 'redux-persist'],
+          'vendor-sentry': ['@sentry/react'],
+        },
+      },
+    },
   },
   server: {
     host: true,

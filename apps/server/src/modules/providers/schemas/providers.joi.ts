@@ -3,8 +3,8 @@ import Joi from 'joi';
 export const ProvidersFilters = Joi.object({
   name: Joi.string().min(1).max(80).allow(''),
   status: Joi.boolean().allow(null),
-  limit: Joi.number().integer(),
-  page: Joi.number().integer(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
 });
 
 export const Providers = Joi.object({

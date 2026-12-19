@@ -51,11 +51,15 @@ const buildEmployeeWhereClauses = (
   }
 
   if (filters.departmentId) {
-    whereClauses.push(Prisma.sql`e."departmentId" = ${filters.departmentId}`);
+    whereClauses.push(
+      Prisma.sql`e."departmentId" = ${Number(filters.departmentId)}`
+    );
   }
 
   if (filters.positionId) {
-    whereClauses.push(Prisma.sql`e."positionId" = ${filters.positionId}`);
+    whereClauses.push(
+      Prisma.sql`e."positionId" = ${Number(filters.positionId)}`
+    );
   }
 
   if (filters.hasAccount === true) {

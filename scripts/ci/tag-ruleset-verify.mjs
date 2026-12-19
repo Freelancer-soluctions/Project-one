@@ -435,6 +435,11 @@ export async function main(
         `No se pudo listar los rulesets (HTTP ${list.status}). El token no tiene permiso de administración.`,
       ]);
     }
+    if (list.status >= 500) {
+      return finish('unknown', [
+        `Error transitorio de la API de GitHub al listar rulesets (HTTP ${list.status}). Se reintentará en el próximo run.`,
+      ]);
+    }
     if (list.status !== 200) {
       return failWith(
         `Respuesta inesperada al listar rulesets: HTTP ${list.status}.`
@@ -464,6 +469,11 @@ export async function main(
     if (detail.status === 404) {
       return finish('absent', [
         `El ruleset ${match.id} desapareció entre la LIST y el GET by-id (HTTP 404).`,
+      ]);
+    }
+    if (detail.status >= 500) {
+      return finish('unknown', [
+        `Error transitorio de la API de GitHub al leer el ruleset ${match.id} (HTTP ${detail.status}). Se reintentará en el próximo run.`,
       ]);
     }
     if (detail.status !== 200) {

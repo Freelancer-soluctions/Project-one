@@ -24,7 +24,7 @@ extiende la auditoría a entorno desplegado con roles completos y datos reales.
   Si un cliente es ente público o está en la UE → endurecer.
 - Accessibility Insights for Web cubre WCAG 2.1 AA; el checklist 2.2 es propio.
 - Evidencia: resultados adjuntos con testInfo.attach → Acceptance record.
-- Anfitrión de `stage7-quality-complete` aggregator (strict, no skips).
+- Anfitrión de `stage7-quality-complete` aggregator (strict, no skips): este change lo crea con `needs: [quality-a11y-audit]`; `ci-stage7-visual-regression` se añade a sí mismo (patrón host, igual que security: DAST crea, API-sec añade).
 
 ## Capabilities
 
@@ -44,7 +44,7 @@ extiende la auditoría a entorno desplegado con roles completos y datos reales.
 - Affected workflows: `.github/workflows/deploy.yml` (Stage 7), nuevo job `quality-a11y-audit`.
 - New spec: `openspec/specs/ci-stage7-a11y-audit/spec.md`.
 - Modified spec: `openspec/specs/ci-a11y-gate/spec.md`.
-- Agregador: `stage7-quality-complete` (strict, no skips) — este change es el anfitrión.
+- Agregador: `stage7-quality-complete` (strict, no skips) — este change es el anfitrión (crea con needs: [quality-a11y-audit]); ci-stage7-visual-regression se añade a sí mismo.
 
 ## Non-goals
 

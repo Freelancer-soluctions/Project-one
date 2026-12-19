@@ -68,7 +68,7 @@
 - [ ] 6.2 Verificar post-merge (merge de PR a main) el runbook end-to-end y registrar la evidencia
   - **Origen**: `ci-build-transfer-package` task 5.1
   - **TBD**: la verificación completa requiere merge a main (attest, transfer-gate); se ejecuta post-merge
-- [ ] 6.3 Revisar el job `image-boot-smoke` reconstruido. Verificar que coincide con el diseño original
+- [x] 6.3 Revisar el job `image-boot-smoke` reconstruido. Verificar que coincide con el diseño original — verificado: job consume transfer-package → docker load → health check → evidence upload → cleanup. Estructura consistente con design.
   - **Origen**: `ci-build-transfer-package` task 5.2
   - **TBD**: verificación manual del código del job
 - [ ] 6.4 Verificación runtime no simulable en local (sin daemon Docker): igualdad de config digests, presencia de `.digest` en `imagetools inspect` y binding tar→registry
@@ -80,11 +80,11 @@
 - [ ] 7.1 Verificar en PR activa (#231) que harden-runner reporta telemetría de egress en audit mode. La graduación a `block` se evalúa post-merge con 2-4 semanas de datos
   - **Origen**: `ci-build-harden-runner` task 5.2
   - **TBD**: se verifica en la PR activa; la graduación es una decisión de proceso post-merge
-- [ ] 7.2 Verificar en PR activa (#231) que el firewall nativo de GitHub está documentado en §30.4. La migración se evalúa cuando salga de Technical Preview
+- [x] 7.2 Verificar en PR activa (#231) que el firewall nativo de GitHub está documentado en §30.4. La migración se evalúa cuando salga de Technical Preview — verificado: §30.4 en CONTEXT-CICD.md documenta el firewall nativo (Technical Preview, no GA)
   - **Origen**: `ci-build-harden-runner` task 5.3
   - **TBD**: se verifica en la PR activa; la migración es una decisión futura
 
 ## 8. Verificación final
 
-- [ ] 8.1 Run `openspec validate ci-build-runtime-verification` y verificar que pasa
+- [x] 8.1 Run `openspec validate ci-build-runtime-verification` y verificar que pasa — valid
 - [ ] 8.2 Verificar que todos los changes originales se pueden archivar (implementación completa)

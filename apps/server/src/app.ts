@@ -160,9 +160,44 @@ app.use('/api/v1', csrfConditional, routes);
 // CSP por defecto (`default-src 'none'`) y descarta las cabeceras de helmet,
 // lo que dispara los hallazgos ZAP 10049/10055/10063 en rutas inexistentes.
 // `Cache-Control: no-store` evita cachear respuestas de error (10049).
+// 405 para métodos no declarados: si el path existe pero el método no, se
+// devuelve 405 (Method Not Allowed) en lugar de 404, para que Schemathasis
+// no reporte ST204 (Wrong response to undeclared method).
 app.use((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.status(404).json({ error: 'Not Found', path: req.originalUrl });
+  // Verificar si el path existe con otro método (405 vs 404)
+  const router = (
+    app as {
+      _router?: {
+        stack?: Array<{
+          route?: { path: string; methods: Record<string, boolean> };
+        }>;
+      };
+    }
+  )._router;
+  const pathExists = router?.stack?.some((layer) => {
+    if (layer.route) {
+      const path = layer.route.path;
+      const methods = Object.keys(layer.route.methods);
+      return path === req.path && !methods.includes(req.method.toLowerCase());
+    }
+    return false;
+  });
+  if (pathExists) {
+    res.status(405).json({
+      success: false,
+      statusCode: 405,
+      code: 'METHOD_NOT_ALLOWED',
+      message: 'Method Not Allowed',
+    });
+  } else {
+    res.status(404).json({
+      success: false,
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Not Found',
+    });
+  }
 });
 
 // Error tracking (change `cd-observability-sentry`): captura ANTES del handler

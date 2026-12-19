@@ -8,33 +8,33 @@ Updates a card by parsing `$ARGUMENTS` as `key:"value"` pairs. Uses `.opencode/t
 
 ## Arguments
 
-| Key | Required | Description |
-|-----|----------|-------------|
-| `card` | ✅ | Card name or shortLink (e.g. "abc123") |
-| `list` | - | Move to list (resolved by name → ID) |
-| `name` | - | New title |
-| `desc` | - | New description |
-| `due` | - | New due date (ISO 8601) |
-| `pos` | - | "top", "bottom", or number |
-| `labels` | - | Comma-separated label names (replaces all) |
-| `members` | - | Comma-separated usernames (replaces all) |
-| `closed` | - | "true" to archive, "false" to unarchive |
+| Key       | Required | Description                                |
+| --------- | -------- | ------------------------------------------ |
+| `card`    | ✅       | Card name or shortLink (e.g. "abc123")     |
+| `list`    | -        | Move to list (resolved by name → ID)       |
+| `name`    | -        | New title                                  |
+| `desc`    | -        | New description                            |
+| `due`     | -        | New due date (ISO 8601)                    |
+| `pos`     | -        | "top", "bottom", or number                 |
+| `labels`  | -        | Comma-separated label names (replaces all) |
+| `members` | -        | Comma-separated usernames (replaces all)   |
+| `closed`  | -        | "true" to archive, "false" to unarchive    |
 
 > **Note:** Omitted fields keep their current value. Use `labels` or `members` only when you want to REPLACE all existing ones.
 
 ## Tool: TRELLO_UPDATE_CARDS_BY_ID_CARD
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `idCard` | string | ✅ | Card ID or shortLink |
-| `idList` | string | No | Move to list |
-| `name` | string | No | New title |
-| `desc` | string | No | New description |
-| `due` | string | No | ISO 8601 date |
-| `pos` | string | No | "top", "bottom", or float |
-| `idLabels` | string | No | Comma-separated label IDs |
-| `idMembers` | string | No | Comma-separated member IDs |
-| `closed` | string | No | "true" or "false" |
+| Parameter   | Type   | Required | Description                |
+| ----------- | ------ | -------- | -------------------------- |
+| `idCard`    | string | ✅       | Card ID or shortLink       |
+| `idList`    | string | No       | Move to list               |
+| `name`      | string | No       | New title                  |
+| `desc`      | string | No       | New description            |
+| `due`       | string | No       | ISO 8601 date              |
+| `pos`       | string | No       | "top", "bottom", or float  |
+| `idLabels`  | string | No       | Comma-separated label IDs  |
+| `idMembers` | string | No       | Comma-separated member IDs |
+| `closed`    | string | No       | "true" or "false"          |
 
 ## Flow
 

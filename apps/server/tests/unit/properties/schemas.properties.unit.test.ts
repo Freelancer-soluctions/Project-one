@@ -27,8 +27,8 @@ describe('Joi schema properties', () => {
               .map((ts) => new Date(ts)),
             { nil: null }
           ),
-          productId: fc.integer(),
-          warehouseId: fc.integer(),
+          productId: fc.integer({ min: 1, max: 100000 }),
+          warehouseId: fc.integer({ min: 1, max: 100000 }),
         }),
         (cand): boolean => {
           const { value } = stockCreateSchema.validate(cand, {
@@ -63,8 +63,12 @@ describe('Joi schema properties', () => {
               .map((ts) => new Date(ts)),
             { nil: null }
           ),
-          productId: fc.option(fc.integer(), { nil: undefined }),
-          warehouseId: fc.option(fc.integer(), { nil: undefined }),
+          productId: fc.option(fc.integer({ min: 1, max: 100000 }), {
+            nil: undefined,
+          }),
+          warehouseId: fc.option(fc.integer({ min: 1, max: 100000 }), {
+            nil: undefined,
+          }),
         }),
         (cand): boolean => {
           const filtered = Object.fromEntries(
@@ -90,7 +94,7 @@ describe('Joi schema properties', () => {
     fc.assert(
       fc.property(
         fc.record({
-          employeeId: fc.integer(),
+          employeeId: fc.integer({ min: 1, max: 100000 }),
           date: fc.date({
             min: new Date(0),
             max: new Date('2100-01-01'),

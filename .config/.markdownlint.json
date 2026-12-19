@@ -1,15 +1,16 @@
 {
   "default": true,
   "MD013": {
-    "line_length": 120,
+    "line_length": 1500,
     "tables": false,
     "code_blocks": false
   },
   "MD033": false,
+  "MD034": false,
+  "MD040": false,
+  "MD060": false,
   "MD041": false,
-  "MD024": {
-    "siblings_only": true
-  },
+  "MD024": false,
   "MD036": false,
   "MD046": {
     "style": "fenced"

@@ -91,7 +91,11 @@
 67. [Stage 7 — Security (Caja verificada)](#67-stage-7--security-caja-verificada)
 68. [Stage 7 — Quality (Caja verificada)](#68-stage-7--quality-caja-verificada)
 69. [Stage 7 — Governance (Caja verificada)](#69-stage-7--governance-caja-verificada)
-70. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
+70. [Stage 8 — Security (Caja verificada)](#70-stage-8--security-caja-verificada)
+71. [Stage 9 — UAT / Acceptance gate (Caja verificada)](#71-stage-9--uat--acceptance-gate-caja-verificada)
+72. [Stage 9 — Performance (Caja verificada)](#72-stage-9--performance-caja-verificada)
+73. [Stage 9 — Security / Penetration Testing approval (Caja verificada)](#73-stage-9--security--penetration-testing-approval-caja-verificada)
+74. [Apéndice A: Temas NICE-TO-HAVE (fuera de alcance)](#apéndice-a-temas-nice-to-have-fuera-de-alcance-para-nodeexpress--react-monorepo)
 
 ---
 
@@ -3307,11 +3311,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
         │  │     ├─ SÍ a todo → botón "Merge" habilitado                             │
         │  │     ├─ NO a alguno → botón bloqueado, muestra qué falta                 │
         │  │     └─ GATE PRE-DEPLOY (job de verificación, antes del Stage 6):        │
-        │  │          cosign verify + verify-attestation (identidad+issuer fijados), │
+        │  │          gh attestation verify + verify-attestation (identidad+issuer fijados), │
         │  │          SBOM + provenance del digest a desplegar; falla → NO despliega │
         │  │                                                                         │
         │  │  6. POST-DEPLOY GOVERNANCE (stages 6-7)  (No hecho)                     │
-        │  │     ├─ Change record/ticket linkage (ServiceNow/Jira)                   │
+        │  │     ├─ # MOVIDO a Stage 9/10: Change record/ticket linkage (ServiceNow/Jira)      │
         │  │     ├─ Release readiness dashboard + sign-off evidence                  │
         │  │     └─ Acceptance record (who approved what, evidence archive)          │
         │  │                                                                         │
@@ -3533,7 +3537,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │      wcag2a/aa + wcag21a/aa; manual + criterios WCAG 2.2 (solo 1 regla     │  │
 │  │  │      automática en axe, deshabilitada por defecto) → Stage 7                │  │
 │  │  │      (nota: si se apunta a EN 301 549 V4.1.1, los criterios 2.2 nuevos     │  │
-│  │  │      quedan 100% manuales)                                                   │  │
+│  │  │      quedan manuales EXCEPTO 2.5.8 target-size, que axe automatiza en      │  │
+│  │  │      modo advisory por defecto — no es 100% manual)                         │  │
 │  │  ├─ Migraciones: DB vacía (migrate deploy + prisma diff --exit-code) + suite   │  │
 │  │  │    post-migrate; upgrade con copia ENMASCARADA → Stage 6                    │  │
 │  │  ├─ Seguridad funcional → ver caja SECURITY (mismo stage, un solo dueño)       │  │
@@ -3777,10 +3782,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  `gh attestation verify`, `can-i-deploy`) → DEPLOY → TESTING (smoke) →            │  │
 │  │  GOVERNANCE (`record-deployment`, change record).                                  │  │
 │  │                                                                                   │  │
-│  │  Pendiente de tu decisión: elegir A (push) o B (pull/GitOps) en "Manifest render │  │
-│  │  + apply". Si eliges B, el gate de Stage 6 se escribe antes del commit al repo de │  │
-│  │  config, y el Policy Controller (Kyverno/OPA Gatekeeper) queda como respaldo en  │  │
-│  │  el cluster.                                                                       │  │
+│  │  Decisión tomada: A (push). Manifest render + apply se ejecuta en push al repo de  │
+│  │  config (Stage 6); Policy Controller (Kyverno/OPA Gatekeeper) queda como respaldo │
+│  │  en el cluster.                                                                    │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  TESTING (verifica el despliegue de staging; corre DESPUÉS de DEPLOY)          │  │
@@ -4006,7 +4010,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │    · Credenciales: rol ProwlerScan SOLO LECTURA (SecurityAudit +          │  │
 │  │  │      ViewOnlyAccess + prowler-additions-policy.json), OIDC + External ID   │  │
 │  │  │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con          │  │
-│  │  │      --services                                                            │  │
+│  │  │      --services (si staging usa WAF: + elbv2 wafv2)                        │  │
 │  │  │    · Código de salida: 3 con checks fallidos → -z o continue-on-error;    │  │
 │  │  │      informe (-M csv,html -o) como artifact → Stage 9                      │  │
 │  │  │    # QUITADO: ScoutSuite (redundante con Prowler)                         │  │
@@ -4122,8 +4126,10 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  └────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                      │
 │  QUALITY / SECURITY / GOVERNANCE: regla DAST en §66.2; claims verificados en §67/§68 │
-│                                                                                      ││                                                                                      │
-│  Todos PARALELOS (todos requieren la app corriendo).                                 │
+│                                                                                      ││ │
+│  Orden de ejecución (seguro): TESTING → DAST de SECURITY (comparten staging/datos) →
+│  QUALITY (puede ir en paralelo con SECURITY si no comparten datos) → GOVERNANCE al final
+│  (agrega resultados de las tres anteriores).                                          │
 │                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -4133,50 +4139,208 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │                                                                                      │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  PERFORMANCE                                                                   │  │
-│  │  ├─ Load Testing k6/Locust (p95 latency, throughput, error rate)               │  │
-│  │  ├─ Stress Testing / Soak (extended duration under load)                       │  │
-│  │  ├─ Spike Testing (burst traffic patterns)                                     │  │
-│  │  ├─ Performance Budget Enforcement (Lighthouse CI / Web Vitals)                │  │
-│  │  ├─ Resource Usage Profiling (CPU, memory, I/O under load)                     │  │
-│  │  └─ Auto-scaling Validation (HPA trigger, cold-start time)                     │  │
+│  │  ├─ Precondiciones: después de Stage 7; concurrency group staging; paridad    │  │
+│  │  │   con prod documentada; cada corrida registra digest/commit/runner/fecha;   │  │
+│  │  │   CPU k6 ≤80%; AWS tráfico legítimo; EKS confirmación escrita; terceros   │  │
+│  │  │   en stub; datos sembrados/limpiados                                        │  │
+│  │  ├─ Load Testing k6 — GATE por RC: perf smoke previo; constant-arrival-rate;   │  │
+│  │  │   thresholds p95+error+dropped_iterations; contador propio 429;             │  │
+│  │  │   abortOnFail+delayAbortEval; umbrales PRD/NFR o warn-only ≤3 corridas;    │  │
+│  │  │   salida summary JSON + baseline.json (consumen 9/10/11). QUITADO Locust   │  │
+│  │  ├─ Spike Testing k6 — GATE ~7 min: base→ráfaga→recuperación; p95/error a     │  │
+│  │  │   banda base ±10%                                                          │  │
+│  │  ├─ Stress Testing k6 — INFORMATIVO + supervivencia; breakpoint solo          │  │
+│  │  │   workflow_dispatch, sin gate                                              │  │
+│  │  ├─ Soak Testing k6 — SEMANAL/MENSUAL o pre-release ≤6h/job (típico 2–8h):    │  │
+│  │  │   gate pendiente de memoria (working set) tras calentamiento; derivas      │  │
+│  │  │   p95/error; Stage 9 exige soak reciente misma línea de versión            │  │
+│  │  ├─ Resource Usage — observación, sin gate: CPU/mem por pod (metrics-server);  │  │
+│  │  │   I/O/pools/FDs solo si Prometheus                                        │  │
+│  │  ├─ Performance Budget (Lighthouse CI) — CONDICIONAL solo frontend: assert     │  │
+│  │  │   por métrica, mediana 3–5 runs, upload filesystem                         │  │
+│  │  └─ Auto-scaling Validation — CONDICIONAL solo si prod tiene HPA: idéntico    │  │
+│  │      con behavior explícito; mide escalar→Ready→p95 recuperado; scale-in;     │  │
+│  │      si no escala nodos: registrar "nivel nodo NO validado"                   │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
 │  │  SECURITY                                                                      │  │
-│  │  └─ DDoS resilience / rate-limit validation under load                         │  │
+│  │  └─ Rate-limit bajo carga legítima — CONDICIONAL: solo si staging tiene        │  │
+│  │     rate-limit activo. Dueño de "el rate-limit funciona": St.7                 │  │
+│  │     SECURITY (ráfaga mínima); aquí NO se repite. Verifica que                  │  │
+│  │     la carga legítima NO dispare 429/503 inesperados (dentro de                │  │
+│  │     load y spike, sin job aparte): contador propio de 429                      │  │
+│  │     esperados vs inesperados, por identidad de prueba (usuario/token).         │  │
+│  │     · Endpoints con identidad (API): límite por identidad                      │  │
+│  │       (cabecera/cookie) → k6 con varias identidades                            │  │
+│  │     · Endpoints sin identidad (login/OTP): límite por IP → tasa                │  │
+│  │       ofrecida < límite; el generador usa 1 IP                                 │  │
+│  │     · Exención solo por cabecera secreta en un scope-down de                   │  │
+│  │       STAGING, registrada en el manifiesto; NUNCA por IP (runners              │  │
+│  │       sin IP estable, multi-cloud; IP estática = Enterprise) y                 │  │
+│  │       NUNCA en producción                                                      │  │
+│  │     · Resultado: parte del summary de load/spike → Stage 9                     │  │
+│  │     # QUITADO: DDoS resilience (solo socio APN + Shield Advanced:              │  │
+│  │     #   3.000 USD/mes y 1 año; DoS/DDoS y request flooding                     │  │
+│  │     #   prohibidos al cliente)                                                 │  │
+│  │     # NO AQUÍ: protección configurada → postura (Stage 7 Prowler:              │  │
+│  │     #   elbv2_waf_acl_attached, wafv2_webacl_with_rules) e IaC                 │  │
+│  │     #   (anotación wafv2-acl-arn con regla policy-as-code en                   │  │
+│  │     #   Stage 6/9)                                                             │  │
+│  │     # NO AQUÍ: capacidad ante picos → Stress/Spike/Auto-scaling                │  │
+│  │     #   (misma caja de Stage 8)                                                │  │
+│  │     # COSTO WAF (post 2027-02-01): $0.01/h por recurso protegido               │  │
+│  │     #   + $0.60/M req (rule fees $5/ACL y $1/regla eliminados)                 │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
+│  # MOVIDO a Stage 11: Web Vitals de campo (RUM)                                      │
+│  # NO AQUÍ: canary/auto-rollback (Stage 10), SLO/error budgets (Stage 11)            │
 └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        ▼
  ┌──────────────────────────────────────────────────────────────────────────────────────┐
  │  STAGE 9: APPROVAL & GOVERNANCE (human gate + compliance)                            │
  │                                                                                      │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  TESTING                                                                       │  │
- │  │  └─ UAT / Acceptance gate (manual QA sign-off)                                 │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  GOVERNANCE (Paso 5 del ciclo — Branch Protection lee esto)                    │  │
- │  │  ├─ Manual/Environment Protection Rules (GitHub environment approval)          │  │
- │  │  ├─ Security Review Board approval (for high-risk changes)                     │  │
- │  │  ├─ Quality gate (SonarQube quality gate pass)                                 │  │
- │  │  ├─ Security gate (vulnerability severity threshold)                           │  │
- │  │  ├─ Release Notes + CHANGELOG verification                                     │  │
- │  │  ├─ Compliance evidence archive (SOC2/ISO 27001/artifact trail)                │  │
- │  │  ├─ (MOVIDO/CONSUMO desde Stage 4) Audit trail consolidation — evidencia      │  │
- │  │  │    producida en Stage 4 (JUnit + traces/capturas) se archiva aquí          │  │
- │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
- │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
- │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
- │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
-│  │     schema es backward-compatible; migration-down solo aplica a cambios      │  │
-│  │     destructivos no-expandibles (ver docs/ci-cd/stage-6-deploy-staging-adjusted.md) │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  SECURITY                                                                      │  │
- │  │  └─ Penetration Testing approval (scheduled/third-party for critical)          │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │                                                                                      │
- │  Sequential: testing → security → governance approval chain.                         │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  TESTING                                                                       │  │
+  │  │  └─ UAT / Acceptance gate — VERIFICA el record; NO ejecuta ni repite UAT       │  │
+  │  │     (ejecución y firma: Stage 7 TESTING; record y manifiesto: Stage 7           │  │
+  │  │     GOVERNANCE)                                                                │  │
+  │  │     ├─ Entrada: Acceptance record + evidence manifest de Stage 7 GOVERNANCE.    │  │
+  │  │     │   Stage 7 publica artifact-id + artifact-digest como salidas del job;     │  │
+  │  │     │   el gate descarga por ese ID (run-id + token actions:read si es otro    │  │
+  │  │     │   workflow)                                                                 │  │
+  │  │     ├─ Integridad: digest del artifact == el publicado por Stage 7, y SHA-256  │  │
+  │  │     │   de cada archivo == manifiesto. Distinto o ausente → FALLA             │  │
+  │  │     ├─ Disponibilidad: si el artifact/run ya expiró (retención) → FALLA         │  │
+  │  │     │   (falla cerrado); la copia duradera la hace Compliance evidence archive  │  │
+  │  │     │   de este stage                                                           │  │
+  │  │     ├─ Vínculo exacto: commit SHA + digest de imagen del manifiesto ==         │  │
+  │  │     │   candidato que Stage 10 desplegará (mismo digest, sin reconstruir).     │  │
+  │  │     │   Si difiere → FALLA                                                      │  │
+  │  │     ├─ Vigencia: un commit nuevo o un digest distinto invalida el record        │  │
+  │  │     │   (buena práctica de diseño); antigüedad máxima = 30 d [diseño propio]    │  │
+  │  │     ├─ Completitud: checklist firmado, aprobador nombrado, criterios de         │  │
+  │  │     │   aceptación definidos ANTES (IDs de requisito del PRD), sin ítems        │  │
+  │  │     │   pendientes                                                               │  │
+  │  │     ├─ Waivers: ninguno vencido en el registro de Stage 7. Vencido → FALLA     │  │
+  │  │     ├─ SoD: si aprobador = autor, existe la excepción registrada (el gate no   │  │
+  │  │     │   la decide)                                                              │  │
+  │  │     ├─ Rechazo: un record "rechazado" se conserva y bloquea                   │  │
+  │  │     ├─ Hotfix: el gate no se salta; checklist reducido + revisión posterior    │  │
+  │  │     │   [diseño propio]                                                        │  │
+  │  │     └─ Salida: veredicto PASS/FAIL + referencia al record → GOVERNANCE de       │  │
+  │  │        Stage 9 (Audit trail consolidation, Compliance evidence archive)        │  │
+  │  │     # QUITADO: "manual QA sign-off" como acto de este stage. La firma manual   │  │
+  │  │     #   ocurre en Stage 7; aquí solo se verifica                               │  │
+  │  │     # NO AQUÍ: clic humano de aprobar el despliegue → Manual/Environment       │  │
+  │  │     #   Protection Rules (GOVERNANCE, Stage 9)                                  │  │
+  │  │     # NO AQUÍ: resultados de performance → ítem "Performance gate" en          │  │
+  │  │     #   GOVERNANCE de Stage 9                                                  │  │
+  │  │     # NO AQUÍ: aceptación operativa (backup/monitoreo/rollback) → Rollback     │  │
+  │  │     #   Plan/Gate de Stage 9 y Stage 10/11. Aceptación contractual/regulatoria:│  │
+  │  │     #   solo si el contrato la exige; se registra en el Acceptance record de   │  │
+  │  │     #   Stage 7                                                               │  │
+  │  │     # LÍMITE: la integridad protege contra reemplazos accidentales, no contra │  │
+  │  │     #   un administrador del repo (mismo repo, mismo token)                    │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  PERFORMANCE (categoría propia — consume Stage 8; NO ejecuta pruebas)          │  │
+  │  │  └─ Performance gate — VERIFICA el resultado de Stage 8                        │  │
+  │  │     ├─ Entrada: summary de load + spike del RC. Stage 8 publica artifact-id +  │  │
+  │  │     │   artifact-digest como salidas del job; el gate descarga por ese ID y    │  │
+  │  │     │   compara el digest (mismo mecanismo que el UAT gate)                   │  │
+  │  │     ├─ Vínculo: digest/commit del resultado == candidato de Stage 10. Si       │  │
+  │  │     │   difiere → FALLA                                                       │  │
+  │  │     ├─ Veredicto: conclusión del job de Stage 8 (umbrales k6; salida ≠ 0 si    │  │
+  │  │     │   fallan). Una sola fuente de verdad; Stage 9 no re-evalúa con otros     │  │
+  │  │     │   números                                                               │  │
+  │  │     ├─ Validez: el summary incluye el umbral de dropped_iterations (presupuesto│  │
+  │  │     │   de error definido en Stage 8) y pasó; summary ausente o expirado →     │  │
+  │  │     │   FALLA                                                                 │  │
+  │  │     ├─ Paridad: si Stage 8 marcó "solo comparativo" → no es PASS absoluto;     │  │
+  │  │     │   requiere excepción registrada                                          │  │
+  │  │     ├─ Regresión vs baseline.json: tolerancia relativa calibrada con la        │  │
+  │  │     │   dispersión de 3 corridas (Stage 8) [valor a definir]                  │  │
+  │  │     │   · baseline = último release aprobado, versionado en el repo            │  │
+  │  │     │   · el candidato NUNCA lo actualiza; promoción explícita tras release    │  │
+  │  │     │     exitoso                                                             │  │
+  │  │     ├─ Soak (diseño propio como condición de bloqueo): el candidato necesita  │  │
+  │  │     │   soak propio si el cambio toca caché, pools, sesiones o jobs en 2º     │  │
+  │  │     │   plano, o si cambió la infra (BD, límites memoria/disco). Si no, el    │  │
+  │  │     │   último soak no supera N días [N propio; ref: mensual o antes de        │  │
+  │  │     │   releases mayores]                                                      │  │
+  │  │     ├─ Stress: INFORMATIVO (fecha y resultado en el reporte), no bloquea      │  │
+  │  │     ├─ Waivers: un umbral roto solo pasa con excepción del registro de Stage 7│  │
+  │  │     └─ Salida: PASS/FAIL + referencias → Audit trail / Evidence archive        │  │
+  │  │     # NO AQUÍ: ejecutar o re-medir performance → Stage 8                      │  │
+  │  │     # NO AQUÍ: análisis canary y rollback por latencia/errores → Stage 10     │  │
+  │  │     # NO AQUÍ: SLO y error budgets en producción → Stage 11                  │  │
+  │  │     # LÍMITE: soak como condición de bloqueo es diseño propio (la fuente      │  │
+  │  │     #   respalda cuándo ejecutarlo, no que bloquee un release)                │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  GOVERNANCE (Paso 5 del ciclo — Branch Protection lee esto)                    │  │
+  │  │  ├─ Manual/Environment Protection Rules (GitHub environment approval)          │  │
+  │  │  │   (si repo privado+Free: sustituir por gate workflow_dispatch con aprobador │  │
+  │  │  │    registrado; dejar el original como comentario #)                          │  │
+  │  │  ├─ Security Review Board approval (for high-risk changes)                     │  │
+  │  │  ├─ Quality gate (SonarQube quality gate pass)                                 │  │
+  │  │  ├─ Security gate: consume artifacts Stage 7 SECURITY (DAST + Prowler)         │  │
+  │  │  ├─ Release Notes + CHANGELOG verification                                     │  │
+  │  │  ├─ Compliance evidence archive (SOC2/ISO 27001): copia duradera aquí de       │  │
+  │  │  │   evidencia Stage 7 + manifiesto + resúmenes Stage 8, antes de vencer el    │  │
+  │  │  │   artifact (90 d); verificar hashes SHA-256 contra el manifiesto            │  │
+  │  │  ├─ (MOVIDO/CONSUMO desde Stage 4/7/8) Audit trail consolidation — evidencia  │  │
+  │  │  │   de Stage 4/7/8 + waiver register + excepciones de separación de funciones;│  │
+  │  │  │   waiver con fecha vencida BLOQUEA                                           │  │
+  │  │  ├─ Change record/ticket linkage (viene del Paso 6; aquí o Stage 10)          │  │
+  │  │  ├─ Policy-as-code validation (OPA/Conftest/Kyverno)                           │  │
+  │  │  │   · Regla: Ingress público (class alb) DEBE declarar wafv2-acl-arn          │  │
+  │  │  ├─ Code Freeze Check (freeze windows)                                         │  │
+  │  │  ├─ Rollback Plan + Backout procedure documented                               │  │
+  │  │  └─ Rollback Gate: app rollback (revertir código) — con expand/contract el   │  │
+  │  │     schema es backward-compatible; migration-down solo aplica a cambios      │  │
+  │  │     destructivos no-expandibles (ver docs/ci-cd/stage-6-deploy-staging-adjusted.md) │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  SECURITY                                                                      │  │
+  │  │  └─ Penetration Testing approval — CONDICIONAL y por EVIDENCIA (no por release)│  │
+  │  │     (el pentest NO corre en el pipeline; el gate VERIFICA que la evidencia     │  │
+  │  │     vigente exista)                                                            │  │
+  │  │     ├─ Cuándo se exige: (a) contrato/cliente/norma (p. ej. PCI DSS si hay      │  │
+  │  │     │   datos de tarjeta); (b) cambio significativo desde el último pentest;   │  │
+  │  │     │   (c) piso de 12 meses. Si no se exige → "N/A" registrado con motivo    │  │
+  │  │     ├─ Cambio significativo [definición propia, a acordar con cliente/auditor]: │  │
+  │  │     │   nuevo auth/authz, nueva clase de endpoint público, cambio de           │  │
+  │  │     │   arquitectura o modelo multi-tenant, nuevo flujo con datos sensibles,  │  │
+  │  │     │   cambio mayor de plataforma                                             │  │
+  │  │     ├─ Vigencia: fecha del informe ≥ último cambio significativo y ≤ 12 meses. │  │
+  │  │     │   Release marcado "significativo" sin pentest vigente → FALLA           │  │
+  │  │     ├─ Contenido verificado: alcance cubre la arquitectura actual; metodología │  │
+  │  │     │   y reglas de enganche documentadas (NIST SP 800-115 / OWASP WSTG);     │  │
+  │  │     │   tester independiente; críticos y altos corregidos y REPROBADOS        │  │
+  │  │     ├─ Hallazgos restantes: registro de waivers de Stage 7 (dueño + vencimiento │  │
+  │  │     │   + motivo)                                                             │  │
+  │  │     ├─ Entorno: SOLO staging. Producción solo como excepción escrita (reglas de │  │
+  │  │     │   enganche firmadas + decisión registrada); nunca desde el pipeline      │  │
+  │  │     ├─ Precondiciones AWS: solo recursos de tu cuenta; servicios permitidos   │  │
+  │  │     │   sin aprobación (EC2, WAF, NAT, ELB, RDS, CloudFront, Aurora, API     │  │
+  │  │     │   Gateway, AppSync, Lambda, Lightsail, EB, ECS, Fargate, OpenSearch,    │  │
+  │  │     │   FSx, Transit GW, Bedrock AgentCore, Global Accelerator); EKS u otros  │  │
+  │  │     │   no listados → AWS Support por escrito; C2 con aprobación previa;      │  │
+  │  │     │   DoS/flooding prohibidos                                               │  │
+  │  │     ├─ Aviso de vencimiento: workflow programado abre issue 30 días antes     │  │
+  │  │     │   [diseño propio]                                                        │  │
+  │  │     └─ Salida: PASS / FAIL / N/A justificado → Security gate, Audit trail,     │  │
+  │  │        Compliance evidence archive (retención del informe ≥ 12 meses)          │  │
+  │  │     # LIMITE: pentest independiente no disponible → auto-evaluación ADVISORY   │  │
+  │  │     #   (no cumple independencia SOC 2/PCI). Documentar la brecha.             │  │
+  │  │     # QUITADO: "approval" como aprobación por release (pentest no es por release)│  │
+  │  │     # NO AQUÍ: DAST y BOLA/BFLA automatizados → Stage 7 SECURITY (continuos)  │  │
+  │  │     # NO AQUÍ: umbral de severidad → Security gate (GOVERNANCE, Stage 9)      │  │
+  │  │     # NO AQUÍ: aprobación de cambios de alto riesgo → SRB (GOVERNANCE)        │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │                                                                                      │
+  │  Sequential: testing → performance → security → governance approval chain.          │
  │  Branch Protection (Paso 5 del ciclo) lee todos estos resultados passivamente.       │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
@@ -4199,7 +4363,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  TESTING                                                                       │  │
  │  │  ├─ Production Smoke Tests (critical path health checks)                       │  │
- │  │  └─ Synthetic Monitoring activation (Checkly/Datadog)                          │  │
+  │  │  └─ # MOVIDO a Stage 11: Synthetic Monitoring activation (Playwright @smoke, cron 6h, ~600 min/mes; Checkly Hobby no sirve para prod) │  │
  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
  │  │  GOVERNANCE (Paso 7 del ciclo — post-merge)                                    │  │
@@ -4221,44 +4385,65 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  │  STAGE 11: MONITOR & CLEANUP (observability + limpieza)                              │
  │                                                                                      │
  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  MONITORING                                                                    │  │
- │  │  ├─ Observability (metrics/logs/traces — OpenTelemetry/Grafana/Prometheus)     │  │
- │  │  ├─ SLO monitoring + error budgets (burn-rate alerts)                          │  │
- │  │  ├─ Business KPI monitoring (conversion, revenue, adoption)                    │  │
- │  │  ├─ Runtime security monitoring (Falco/Sysdig/Amazon GuardDuty)                │  │
- │  │  ├─ Anomaly Detection (ML-driven, Datadog/Dynatrace)                           │  │
- │  │  ├─ Uptime SLA reporting (99.9% target tracking)                               │  │
- │  │  ├─ Time-to-first-feedback (commit → primer test < 5 min) [FB]                 │  │
- │  │  └─ Threat Intelligence Feed Integration (Sigma rules)                         │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  RESPONSE                                                                      │  │
- │  │  ├─ Incident Response automation (PagerDuty/Opsgenie + Slack)                  │  │
- │  │  ├─ Auto-remediation (self-healing, auto-restart, auto-revert)                 │  │
- │  │  ├─ Blameless Postmortems (template + 5-whys + timeline)                       │  │
- │  │  └─ Feature flag kill-switch (LaunchDarkly kill-switch)                        │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
-  │  │  ├─ (NUEVO, desde Stage 5) Re-scan programado de los digests desplegados (Trivy,     │  │
-  │  │  │    cron en pipeline separado) — detecta CVEs publicados DESPUÉS del release            │  │
-  │  │  │    · consume minutos de Actions: una pasada diaria por digest vigente                │  │
-  │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                       │  │
- │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
- │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
- │  │  ├─ Container registry cleanup (old digests, solo NO referenciados)               │  │
-│  │  │    · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
-│  │  │      el bundle de attestation de imagenes conservadas                          │  │
-│  │  │    · Borrar solo digests completos fuera de retencion, junto con su            │  │
-│  │  │      attestation (GitHub sugiere automatizar ese borrado)                       │  │
-│  │  │    # Probar en un paquete de prueba antes de activar                             │  │
- │  │  ├─ Artifact retention policy (rotate/archive/expire)                          │  │
- │  │  ├─ Build artifact purge (old caches, temp files)                              │  │
- │  │  ├─ Vault secrets rotation audit                                               │  │
- │  │  ├─ SBOM/Provenance archival (immutable store)                                 │  │
- │  │  ├─ DORA Metrics export (AI/ML/LLM projects only if applicable)                │  │
- │  │  └─ Audit trail export (immutable, compliance-ready)                           │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  MONITORING                                                                    │  │
+  │  │  ├─ Observability (metrics/logs/traces — OpenTelemetry/Grafana/Prometheus)     │  │
+  │  │  ├─ SLO monitoring + error budgets (burn-rate alerts): umbrales iniciales de  │  │
+  │  │  │   baseline.json de Stage 8                                                 │  │
+  │  │  ├─ Business KPI monitoring (conversion, revenue, adoption)                    │  │
+  │  │  ├─ Runtime security monitoring (Falco ÚNICA opción): kernel ≥5.8, BPF ring   │  │
+  │  │  │   buffer y BTF; capabilities requeridas; driver de kernel no viable en       │  │
+  │  │  │   Fargate; GuardDuty y Sysdig como # de pago; verificar BTF en nodo real    │  │
+  │  │  ├─ Anomaly Detection (ML-driven, Datadog/Dynatrace)                           │  │
+  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
+  │  │  ├─ Uptime SLA reporting (99.9% target tracking)                               │  │
+  │  │  ├─ Time-to-first-feedback (commit → primer test < 5 min) [FB]                 │  │
+  │  │  ├─ Threat Intelligence Feed Integration (Sigma rules)                         │  │
+  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
+  │  │  ├─ Synthetic Monitoring (dueño Stage 11): workflow programado Playwright @smoke │  │
+  │  │  │   cada 6 h (~600 min/mes); Checkly Hobby no sirve para producción            │  │
+  │  │  └─ RUM de Core Web Vitals (viene de Stage 8): herramienta gratuita pendiente │  │
+  │  │      de investigación (zero-budget)                                             │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  RESPONSE                                                                      │  │
+  │  │  ├─ Incident Response automation (PagerDuty/Opsgenie + Slack)                  │  │
+  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
+  │  │  ├─ Auto-remediation (self-healing, auto-restart, auto-revert)                 │  │
+  │  │  ├─ Blameless Postmortems (template + 5-whys + timeline)                       │  │
+  │  │  └─ Feature flag kill-switch (LaunchDarkly kill-switch)                        │  │
+  │  │      # de pago — fuera de alcance (presupuesto cero)                            │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+  │  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
+  │  │  ├─ (NUEVO, desde Stage 5) Re-scan programado de los digests desplegados (Trivy,│  │
+  │  │  │    cron en pipeline separado) — detecta CVEs publicados DESPUÉS del release  │  │
+  │  │  │    · consume minutos de Actions: una pasada diaria por digest vigente        │  │
+  │  │  │    (~5 min/día ≈ 150 min/mes); contar en presupuesto                        │  │
+  │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                  │  │
+  │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
+  │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
+  │  │  ├─ Container registry cleanup (old digests, solo NO referenciados)             │  │
+  │  │  │    · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
+  │  │  │      el bundle de attestation de imagenes conservadas                          │  │
+  │  │  │    · Borrar solo digests completos fuera de retencion, junto con su            │  │
+  │  │  │      attestation (GitHub sugiere automatizar ese borrado)                       │  │
+  │  │  │    # Probar en un paquete de prueba antes de activar                             │  │
+  │  │  ├─ Artifact retention policy (rotate/archive/expire)                          │  │
+  │  │  │   # PENDIENTE: hueco abierto — no hay almacenamiento inmutable gratuito       │  │
+  │  │  │   verificado; GitHub immutable releases protege tag/assets (Free, GA), pero  │  │
+  │  │  │   WORM para artifacts sigue abierto                                          │  │
+  │  │  ├─ Build artifact purge (old caches, temp files)                              │  │
+  │  │  ├─ Vault secrets rotation audit                                               │  │
+  │  │  ├─ SBOM/Provenance archival (immutable store)                                 │  │
+  │  │  │   # PENDIENTE: mismo hueco que artifact retention                           │  │
+  │  │  ├─ Vigencia de AMI de los nodos: managed node groups → tú despliegas la AMI   │  │
+  │  │  │   parcheada; EKS Auto Mode la reemplaza/parchea en ≤21 días                │  │
+  │  │  ├─ DORA Metrics export: cinco métricas vigentes (change lead time,            │  │
+  │  │  │   deployment frequency, failed deployment recovery time, change fail rate,  │  │
+  │  │  │   deployment rework rate) — quitar nota "AI/ML/LLM only"                   │  │
+  │  │  └─ Audit trail export (immutable, compliance-ready)                           │  │
+  │  └────────────────────────────────────────────────────────────────────────────────┘  │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        │  ═══════════════════════════════════════════════════════════════════════════════
@@ -12466,6 +12651,8 @@ TESTING
 
 ### 66.2 Regla de ejecución DAST (footer del Stage 7)
 
+> **Orden de ejecución seguro del stage (no todos paralelos): TESTING → DAST activo de SECURITY (comparten staging y datos) → QUALITY (puede ir en paralelo con SECURITY si no comparten datos) → GOVERNANCE al final (agrega resultados de las otras tres).**
+> **DAST activo y la ráfaga de rate-limit solo con confirmación escrita de AWS Support o formulario Simulated Events (≥2 semanas de antelación): EKS NO figura en la lista de servicios permitidos sin aprobación; request flooding de login/API está PROHIBIDO por AWS.**
 > **TESTING primero, DAST activo después, con Network > Rate Limit; si no hay orden posible, tenant de datos separado.**
 
 ### 66.3 Claims verificados (con fuente)
@@ -12565,6 +12752,12 @@ ejecuciones/mes (~$35/mes anual), antes de añadir hosts o APM.
 
 ```
 SECURITY
+├─ Precondición AWS (bloqueante externo): EKS NO figura entre los servicios
+│    permitidos sin aprobación; obtener confirmación escrita de AWS Support o
+│    presentar el formulario Simulated Events con ≥2 semanas de antelación.
+│    Aplica al DAST activo y a la ráfaga. Request flooding de login/API está
+│    PROHIBIDO por AWS. Verificado: aws.amazon.com/security/penetration-testing
+│    y console.aws.amazon.com/support/contacts#/simulated-events.
 ├─ DAST Active Scan auth-aware (OWASP ZAP, Automation Framework) — [GitLab DAST]
 │    · SOLO staging: guard con lista blanca del host objetivo; NUNCA producción
 │      (GitLab: "Do not run DAST scans against a production server")
@@ -12595,12 +12788,17 @@ SECURITY
 │    #   pruebas de autorización entre usuarios
 │    · Rate-limit: prueba de ráfaga propia en endpoints sensibles (login, OTP,
 │      restablecer contraseña) [OWASP API4:2023]
+│      - Forma de la ráfaga (caja): "límite + margen" durante POCOS segundos y
+│        desde una SOLA fuente (una sola IP/cuenta); NO request flooding.
 │      - Precondición: la config de rate-limit de staging debe igualar la de
 │        producción (diff de configuración); si difiere, la prueba FALLA
 │      - Motor: k6 con métrica propia (Counter) que cuenta respuestas 429 y
 │        threshold (p. ej. count>=1); salida no-cero documentada si falla
 │      - NO usar http_req_failed para esto (la doc no dice si 429 cuenta)
 │      - Cuenta/IP aislada y ejecución al FINAL del stage
+│      - Si el límite lo impone WAF: la ráfaga mínima es ≥100 peticiones por
+│        ventana (mínimo del rate-based rule de AWS WAF); mantener UNA sola
+│        fuente, corta, y dejar la confirmación de AWS Support (pendiente)
 # QUITADO: Infrastructure Vuln Scan (Nessus/Trivy infra/AWS Inspector)
 #   Motivo: sin hosts propios (EKS gestionado). Nessus Essentials: 5 IPs, 30 días,
 #   no comercial; Inspector: de pago; trivy vm: experimental, no escanea hosts vivos.
@@ -12614,6 +12812,8 @@ SECURITY
 │      job-function/ViewOnlyAccess + prowler-additions-policy.json), asumido por
 │      OIDC con External ID; leer el JSON antes de adoptarlo
 │    · Ejecución: nocturna (cron) + cuando cambie IaC; limitar con --services
+│      (si staging tiene WAF: incluir elbv2 y wafv2 → checks elbv2_waf_acl_attached
+│      y wafv2_webacl_with_rules; sin --services el alcance es toda la cuenta)
 │    · Código de salida: por defecto 3 con checks fallidos → usar -z (o
 │      continue-on-error); informe (-M csv,html -o) como artifact → Stage 9
 │    # QUITADO: ScoutSuite: redundante con Prowler; última versión 5.14.0
@@ -12661,15 +12861,21 @@ SECURITY
 
 #### Cloud Posture — Prowler
 
-| Claim                                                                                      | Estado                                                            | Fuente                                                                                              |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Prowler: "the world's most widely used open-source cloud security platform"                | ✅ Verificado                                                     | [Prowler](https://prowler.com/)                                                                     |
-| Exit code 3 por defecto con checks fallidos; `-z/--ignore-exit-code-3`                     | ✅ Verificado (doc oficial)                                       | [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)                 |
-| OIDC + External ID: `-R/--role`, `-I/--external-id`                                        | ✅ Verificado (doc de role assumption + plantilla CloudFormation) | [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)     |
-| Official GitHub Action `prowler-cloud/prowler@5.25` con `fail-on-findings` (default false) | ✅ Verificado                                                     | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
-| SARIF upload a Code Scanning requiere licencia GitHub Code Security                        | ✅ Verificado (en repos privados)                                 | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md) |
-| ScoutSuite redundante (última versión 5.14.0, mayo 2024)                                   | ✅ Verificado                                                     | Investigación propia                                                                                |
-| Prisma Cloud por créditos (~$9.000–$18.000/100 créditos/año, no oficial)                   | ✅ (tercero, no oficial)                                          | [Redress Compliance](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)     |
+| Claim                                                                                                                                  | Estado                                                            | Fuente                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prowler: "the world's most widely used open-source cloud security platform"                                                            | ✅ Verificado                                                     | [Prowler](https://prowler.com/)                                                                                                                                                                                                               |
+| Exit code 3 por defecto con checks fallidos; `-z/--ignore-exit-code-3`                                                                 | ✅ Verificado (doc oficial)                                       | [Prowler misc tutorials](https://docs.prowler.com/user-guide/cli/tutorials/misc.md)                                                                                                                                                           |
+| OIDC + External ID: `-R/--role`, `-I/--external-id`                                                                                    | ✅ Verificado (doc de role assumption + plantilla CloudFormation) | [Prowler role assumption](https://docs.prowler.com/user-guide/providers/aws/role-assumption.md)                                                                                                                                               |
+| Official GitHub Action `prowler-cloud/prowler@5.25` con `fail-on-findings` (default false)                                             | ✅ Verificado                                                     | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md)                                                                                                                                           |
+| Checks `elbv2_waf_acl_attached` (ALB sin web ACL) y `wafv2_webacl_with_rules` existen                                                  | ✅ Verificado (checks reales del catálogo de Prowler)             | [Prowler Hub: elbv2_waf_acl_attached](https://hub.prowler.com/check/elbv2_waf_acl_attached) · [check-mapping-reference](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md) |
+| Rate-based rule de AWS WAF: mínimo 100 peticiones/ventana de 5 min; hasta 5 claves de agregación personalizadas + scope-down statement | ✅ Verificado (API RateBasedStatement: Array Members máx. 5)      | [RateBasedStatement](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html) · [Rate-based rules](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html)                     |
+| Precio AWS WAF cambia 2027-02-01: $0.01/h por recurso protegido + $0.60/M peticiones; se eliminan fees por ACL ($5) y regla ($1)       | ✅ Verificado (página de precios AWS)                             | [AWS WAF Pricing](https://aws.amazon.com/waf/pricing)                                                                                                                                                                                         |
+| GitHub-hosted runners con IP dinámica (Meta API `actions`); IP estática = larger runners en Enterprise Cloud                           | ✅ Verificado                                                     | [GitHub: About GitHub's IP addresses](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses) · [Larger runners](https://docs.github.com/en/actions/reference/runners/larger-runners)      |
+| AWS Load Balancer Controller: anotación `alb.ingress.kubernetes.io/wafv2-acl-arn` (solo WAFv2 regional)                                | ✅ Verificado                                                     | [Ingress annotations](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/)                                                                                                                         |
+| Ingress sin anotación → el controller DESASOCIA la web ACL del ALB (advisory GHSA)                                                     | ✅ Verificado                                                     | [GHSA-rjfv-pjvx-mjgv](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv)                                                                                                                |
+| SARIF upload a Code Scanning requiere licencia GitHub Code Security                                                                    | ✅ Verificado (en repos privados)                                 | [Prowler GitHub Action](https://docs.prowler.com/user-guide/tutorials/prowler-app-github-action.md)                                                                                                                                           |
+| ScoutSuite redundante (última versión 5.14.0, mayo 2024)                                                                               | ✅ Verificado                                                     | Investigación propia                                                                                                                                                                                                                          |
+| Prisma Cloud por créditos (~$9.000–$18.000/100 créditos/año, no oficial)                                                               | ✅ (tercero, no oficial)                                          | [Redress Compliance](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)                                                                                                                                               |
 
 ### 67.4 Datos que dependen de la operación (no verificables desde aquí)
 
@@ -12698,6 +12904,15 @@ SECURITY
 12. [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)
 13. [42Crunch Pricing](https://42crunch.com/pricing/)
 14. [Redress Compliance — Prisma Cloud](https://redresscompliance.com/palo-alto-prisma-cloud-licensing-guide.html)
+15. [Prowler Hub — elbv2_waf_acl_attached](https://hub.prowler.com/check/elbv2_waf_acl_attached)
+16. [Prowler check mapping reference (wafv2_webacl_with_rules)](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md)
+17. [AWS WAF — RateBasedStatement (mín. 100, máx. 5 custom keys, scope-down)](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)
+18. [AWS WAF — Using rate-based rule statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html)
+19. [AWS WAF Pricing (cambio 2027-02-01)](https://aws.amazon.com/waf/pricing)
+20. [GitHub — About GitHub's IP addresses (runners con IP dinámica)](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses)
+21. [GitHub — Larger runners (IP estática = Enterprise Cloud)](https://docs.github.com/en/actions/reference/runners/larger-runners)
+22. [AWS Load Balancer Controller — Ingress annotations (wafv2-acl-arn)](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/)
+23. [AWS Load Balancer Controller GHSA-rjfv-pjvx-mjgv (desasociación de web ACL)](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv)
 
 ---
 
@@ -12961,6 +13176,506 @@ GOVERNANCE (Paso 6 del ciclo — post-deploy)
 
 ---
 
+## 70. Stage 8 — Security (Caja verificada)
+
+> **Origen:** re-verificación de la caja Stage 8 SECURITY (rate-limit bajo carga legítima), verificada contra
+> fuentes oficiales el 2026-12-17 (ver @researcher verification report). Los claims factuales se citan con URL;
+> los items marcados como **Decisión de diseño** son criterio propio del equipo, no fuente citable.
+
+### 70.1 Caja final — SECURITY (Stage 8: PERFORMANCE, corre tras Stage 7)
+
+```
+SECURITY
+└─ Rate-limit bajo carga legítima — CONDICIONAL: solo si staging tiene rate-limit activo
+    ├─ Dueño de "el rate-limit funciona": Stage 7 SECURITY (ráfaga mínima). Aquí NO se repite.
+    ├─ Verifica que la carga legítima NO dispare 429/503 inesperados (dentro de load y spike, sin job aparte)
+    ├─ Contador propio: 429 esperados vs inesperados, por identidad de prueba (usuario/token)
+    ├─ Endpoints con identidad (API): límite por identidad (cabecera/cookie) → k6 con varias identidades
+    ├─ Endpoints sin identidad (login/OTP): límite por IP → tasa ofrecida < límite; el generador usa 1 IP
+    ├─ Exención solo por cabecera secreta en un scope-down de STAGING, registrada en el manifiesto;
+    │   NUNCA por IP (los runners no tienen IP estable) y NUNCA en producción
+    └─ Resultado: parte del summary de load/spike → Stage 9
+
+# QUITADO: DDoS resilience (simulación solo con socio APN + Shield Advanced, 3.000 USD/mes y 1 año;
+#   DoS/DDoS y request flooding prohibidos al cliente)
+# NO AQUÍ: protección configurada → postura (Stage 7 Prowler: elbv2_waf_acl_attached, wafv2_webacl_with_rules)
+#   e IaC (anotación wafv2-acl-arn verificada con política en Stage 6/9)
+# NO AQUÍ: capacidad ante picos → Stress/Spike/Auto-scaling (misma caja de Stage 8)
+```
+
+**Veredicto blocking/advisory (por ítem):**
+
+| Ítem                                                                 | Veredicto                                                                         | Justificación                                                                                                                                               |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 429/503 inesperados bajo carga legítima (contador por identidad)     | **Bloqueante** (CONDICIONAL: skip autorizado solo si staging NO tiene rate-limit) | Es un gate de regresión del rate-limit ya desplegado; el skip debe declararse en el aggregator `stage8-*`                                                   |
+| Exención por cabecera secreta solo en scope-down de staging          | **Bloqueante** (política)                                                         | Una exención por IP en prod o en staging sin registrar rompe la cadena de evidencia; regla fail-closed                                                      |
+| Tasa ofrecida < límite en endpoints por IP (login/OTP)               | **Bloqueante** (precondición del job)                                             | Sin esto el test mide el generador, no el límite; inválido por diseño                                                                                       |
+| Prowler `--services` + `elbv2 wafv2`                                 | **Advisory** (Prowler ya es ADVISORY en Stage 7)                                  | Baseline de cuenta desconocido; los checks de WAF son de postura, no de comportamiento — no bloquear aún                                                    |
+| Regla policy-as-code "Ingress público con wafv2-acl-arn" (Stage 6/9) | **Bloqueante** (IaC/manifest gate)                                                | Verificación determinista antes de aplicar; sin ella el ALB queda sin WAF silenciosamente (el controller desasocia)                                         |
+| Costo WAF post-2027-02-01                                            | **Advisory / nota de costo**                                                      | No es gate; es insumo para decidir si staging lleva WAF                                                                                                     |
+| AWS load testing policy (tráfico moderado + confirmación escrita)    | **Bloqueante externo** (pendiente)                                                | Cubierto por `ci-stage7-aws-approval-guard` + precondición EKS de `ci-stage8-performance-preconditions`; unresolved hasta tener confirmación de AWS Support |
+
+### 70.2 Cambios en otros stages (alcance de esta re-verificación)
+
+- **Stage 7 SECURITY (Prowler)** — añadir `elbv2` y `wafv2` al alcance si se usa `--services`
+  (`elbv2_waf_acl_attached`, `wafv2_webacl_with_rules`). ADVISORY, como todo Prowler en Stage 7.
+- **Stage 7 (rate-limit burst shape)** — si el límite lo impone WAF, la ráfaga mínima supera 100 peticiones
+  (mínimo del rate-based rule de AWS WAF por ventana de 5 min). Mantener UNA sola fuente, corta, y dejar la
+  confirmación de AWS Support (→ `ci-stage7-aws-approval-guard`).
+- **Stage 6 o 9 (policy-as-code)** — regla "Ingress público (class alb) DEBE declarar wafv2-acl-arn".
+  Aplicada en Stage 9 (validación OPA/Conftest/Kyverno); Stage 6 puede duplicarla como check de plan/manifest.
+
+### 70.3 Mapeo OpenSpec (changes necesarios)
+
+| Change                                                         | Tipo                                              | Veredicto                 |
+| -------------------------------------------------------------- | ------------------------------------------------- | ------------------------- |
+| `ci-stage8-security-rate-limit-load` (NUEVO)                   | New capability                                    | Bloqueante                |
+| `ci-stage7-cloud-posture-prowler`                              | In-place (alcance `--services` + `elbv2`/`wafv2`) | Advisory (ya existente)   |
+| `ci-stage7-rate-limit-burst-shape`                             | In-place (nota WAF ≥100 peticiones)               | Bloqueante (ya existente) |
+| `cd-stage9-policy-waf-ingress` (NUEVO) — regla `wafv2-acl-arn` | New capability                                    | Bloqueante                |
+
+> Nota: `stage8-performance`/`stage8-complete` los crea `ci-stage8-performance-preconditions` (aún no implementado);
+> el nuevo change de Stage 8 SECURITY se registra ahí como job condicional con skip autorizado cuando staging
+> no tiene rate-limit. Naming: `ci-stage<NN>-<topic>` (CI gates) / `cd-stage<NN>-<topic>` (CD stages 6-11).
+
+### 70.4 Claims verificados (con fuente)
+
+| Claim                                                                                                                       | Estado                                                                                                                   | Fuente                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rate-based rule: mínimo 100 peticiones/ventana de 5 min                                                                     | ✅ Verificado                                                                                                            | [AWS WAF quotas](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html) · [RateBasedStatement](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)                                |
+| Hasta 5 claves de agregación personalizadas (custom keys) + scope-down statement                                            | ✅ Verificado (Array Members máx. 5)                                                                                     | [RateBasedStatement](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)                                                                                                                                                  |
+| Precio WAF post-2027-02-01: $0.01/h por recurso protegido + $0.60/M peticiones; fees por ACL/regla eliminados               | ✅ Verificado                                                                                                            | [AWS WAF Pricing](https://aws.amazon.com/waf/pricing)                                                                                                                                                                                                  |
+| GitHub-hosted runners con IP dinámica; IP estática = larger runners con Enterprise Cloud                                    | ✅ Verificado                                                                                                            | [GitHub IP addresses](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses) · [Larger runners](https://docs.github.com/en/actions/reference/runners/larger-runners)                               |
+| Checks Prowler `elbv2_waf_acl_attached` y `wafv2_webacl_with_rules` existen                                                 | ✅ Verificado                                                                                                            | [Prowler Hub](https://hub.prowler.com/check/elbv2_waf_acl_attached) · [check mapping](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md)                                            |
+| Anotación `alb.ingress.kubernetes.io/wafv2-acl-arn` (solo WAFv2 regional); sin anotación el controller desasocia la web ACL | ✅ Verificado                                                                                                            | [Ingress annotations](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/) · [GHSA-rjfv-pjvx-mjgv](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv) |
+| AWS load testing: tráfico moderado sin degradar + EKS fuera de la lista de servicios permitidos sin aprobación              | ✅ Verificado (EKS no está en permitted services; confirmación escrita de AWS Support sigue pendiente para tráfico real) | [AWS Penetration Testing](https://aws.amazon.com/security/penetration-testing)                                                                                                                                                                         |
+
+### 70.5 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                     | Regla de decisión                                                           | Estado          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------- | --------------- |
+| ¿staging tiene rate-limit activo (y quién lo impone)     | Precondición CONDICIONAL del gate; si no hay rate-limit, skip autorizado    | Pendiente (ops) |
+| Confirmación escrita de AWS Support (load testing EKS)   | Guard `vars.AWS_PENTEST_APPROVAL_REF` (Stage 7); sin ella, solo smoke level | Pendiente (ops) |
+| Identidades de prueba disponibles para k6 multi-identity | Cuentas/token dedicados de staging, sembrados y limpiados                   | Regla operativa |
+| Secret header de exención registrado en el manifiesto    | Debe constar en el manifest de staging; nunca en prod                       | Regla de diseño |
+| Si el límite lo impone WAF o la app                      | Determina el floor de 100 peticiones en la ráfaga de Stage 7                | Pendiente (ops) |
+
+### 70.6 Fuentes de esta sección
+
+1. [AWS WAF — Using rate-based rule statements](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html)
+2. [AWS WAF — RateBasedStatement API (5 custom keys máx., scope-down)](https://docs.aws.amazon.com/waf/latest/APIReference/API_RateBasedStatement.html)
+3. [AWS WAF Pricing (cambio 2027-02-01)](https://aws.amazon.com/waf/pricing)
+4. [GitHub — About GitHub's IP addresses](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses)
+5. [GitHub — Larger runners (IP estática, Enterprise Cloud)](https://docs.github.com/en/actions/reference/runners/larger-runners)
+6. [Prowler Hub — elbv2_waf_acl_attached](https://hub.prowler.com/check/elbv2_waf_acl_attached)
+7. [Prowler check mapping reference](https://github.com/prowler-cloud/prowler/blob/master/skills/prowler-compliance/references/check-mapping-reference.md)
+8. [AWS Load Balancer Controller — Ingress annotations (wafv2-acl-arn)](https://kubernetes-sigs.github.io/aws-load-balancer-controller/v2.2/guide/ingress/annotations/)
+9. [AWS Load Balancer Controller GHSA-rjfv-pjvx-mjgv](https://github.com/kubernetes-sigs/aws-load-balancer-controller/security/advisories/GHSA-rjfv-pjvx-mjgv)
+10. [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing)
+11. [AWS DDoS resiliency — WAF rate-based rules](https://docs.aws.amazon.com/whitepapers/latest/aws-best-practices-ddos-resiliency/aws-waf-rate-based-rules.html)
+
+---
+
+## 71. Stage 9 — UAT / Acceptance gate (Caja verificada)
+
+> **Origen:** re-verificación #2 de la caja Stage 9 TESTING (UAT / Acceptance gate), verificada contra
+> fuentes oficiales el 2026-12-17. Los claims factuales se citan con URL; los items marcados como
+> **Diseño propio** son criterio propio del equipo, no fuente citable.
+
+### 71.1 Caja final — TESTING (Stage 9: UAT / Acceptance gate)
+
+```
+TESTING
+└─ UAT / Acceptance gate — VERIFICA el record; NO ejecuta ni repite UAT
+    │  (ejecución y firma: Stage 7 TESTING; record y manifiesto: Stage 7 GOVERNANCE)
+    ├─ Entrada: Acceptance record + evidence manifest de Stage 7 GOVERNANCE.
+    │   Stage 7 publica artifact-id + artifact-digest como salidas del job; el gate
+    │   descarga por ese ID (run-id + token con actions:read si es otro workflow)
+    ├─ Integridad: digest del artifact == el publicado por Stage 7, y SHA-256 de cada
+    │   archivo == manifiesto. Distinto o ausente → FALLA
+    ├─ Disponibilidad: si el artifact/run ya expiró (retención) → FALLA (falla cerrado);
+    │   la copia duradera la hace el Compliance evidence archive de este stage
+    ├─ Vínculo exacto: commit SHA + digest de imagen del manifiesto == candidato que
+    │   Stage 10 desplegará (mismo digest, sin reconstruir). Si difiere → FALLA
+    ├─ Vigencia: un commit nuevo o un digest distinto invalida el record
+    │   (buena práctica de diseño); antigüedad máxima = 30 d [diseño propio]
+    ├─ Completitud: checklist firmado, aprobador nombrado, criterios de aceptación
+    │   definidos ANTES (IDs de requisito del PRD), sin ítems pendientes
+    ├─ Waivers: ninguno vencido en el registro de Stage 7. Vencido → FALLA
+    ├─ SoD: si aprobador = autor, existe la excepción registrada (el gate no la decide)
+    ├─ Rechazo: un record "rechazado" se conserva y bloquea
+    ├─ Hotfix: el gate no se salta; checklist reducido + revisión posterior [diseño propio]
+    └─ Salida: veredicto PASS/FAIL + referencia al record → GOVERNANCE de Stage 9
+        (Audit trail consolidation, Compliance evidence archive)
+
+# QUITADO: "manual QA sign-off" como acto de este stage. La firma manual ocurre en
+#   Stage 7; aquí solo se verifica (repetirla sería una segunda firma sin valor nuevo)
+# NO AQUÍ: clic humano de aprobar el despliegue → Manual/Environment Protection Rules
+#   (GOVERNANCE, Stage 9). En repo privado con plan Free no hay required reviewers
+# NO AQUÍ: resultados de performance → ítem "Performance gate" en GOVERNANCE de Stage 9
+# NO AQUÍ: aceptación operativa (backup/monitoreo/rollback) → Rollback Plan/Gate de
+#   Stage 9 y Stage 10/11. Aceptación contractual/regulatoria: solo si el contrato la
+#   exige; se registra en el Acceptance record de Stage 7
+# LÍMITE: la integridad protege contra reemplazos accidentales, no contra un
+#   administrador del repo (mismo repo, mismo token)
+```
+
+### 71.2 Blocking vs advisory (por ítem)
+
+| Ítem de la caja                                                                           | Veredicto                    | Justificación                                                                                       |
+| ----------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------- |
+| Integridad: digest del artifact == el publicado + SHA-256 por archivo == manifiesto       | **Bloqueante** (fail-closed) | Determinista; `download-artifact` valida digest contra servidor (`digest-mismatch` default `error`) |
+| Disponibilidad: artifact/run expirado → FAIL                                              | **Bloqueante** (fail-closed) | Determinista; fail-closed por diseño                                                                |
+| Vínculo exacto: commit SHA + digest == candidato Stage 10                                 | **Bloqueante** (fail-closed) | Determinista; evita deploy de un candidato distinto                                                 |
+| Vigencia: edad máxima 30 d; commit/digest nuevo invalida                                  | **Bloqueante** (fail-closed) | Determinista; diseño propio el umbral                                                               |
+| Completitud: checklist firmado, aprobador nombrado, criterios con IDs PRD, sin pendientes | **Bloqueante** (fail-closed) | Determinista; lectura de record                                                                     |
+| Waivers: ninguno vencido                                                                  | **Bloqueante** (fail-closed) | Determinista; lectura de registro                                                                   |
+| SoD: aprobador = autor → excepción registrada                                             | **Bloqueante** (fail-closed) | Determinista; lectura de registro                                                                   |
+| Rechazo: record "rejected" se conserva y bloquea                                          | **Bloqueante** (fail-closed) | Determinista; fail-closed                                                                           |
+| Hotfix: checklist reducido + revisión posterior                                           | **Bloqueante** (gate humano) | Variante del mismo gate, no exención                                                                |
+
+> **Razón de fondo (blocking desde el día 1):** todos los sub-gates de ESTA caja son verificaciones
+> deterministas por script (lectura de registros, hashes, enlaces) o gates humanos con reglas claras.
+> Advisory queda reservado a gates con baseline externo desconocido (Prowler), que no pertenecen a esta caja.
+
+### 71.3 Mapeo OpenSpec (changes necesarios)
+
+| Change                                                                                        | Tipo           | Veredicto                |
+| --------------------------------------------------------------------------------------------- | -------------- | ------------------------ |
+| `cd-stage9-aggregator-topology`                                                               | New capability | Bloqueante (primero)     |
+| `cd-stage9-acceptance-verification` (ya abierto) — gate de verificación del Acceptance record | In-place       | Bloqueante               |
+| `cd-stage9-evidence-archive` (ya abierto) — copia duradera + verificación de hashes           | In-place       | Bloqueante (fail-closed) |
+| `cd-stage9-waiver-expiry` (ya abierto) — waiver vencido bloquea                               | In-place       | Bloqueante (fail-closed) |
+| `ci-stage7-acceptance-record` (ya abierto; PRODUCTOR del record)                              | In-place       | Bloqueante               |
+
+> **Total para esta caja: 0 changes nuevos** (todos ya abiertos/in-place). El change `cd-stage9-acceptance-verification`
+> ya implementado con script + tests + job en deploy.yml + docs.
+
+### 71.4 Claims verificados (con fuente)
+
+| Claim                                                                                                                                                                                                                                                 | Estado                                     | Fuente                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `download-artifact`: `artifact-ids` acepta IDs separados por coma, no combinable con `name`                                                                                                                                                           | ✅ Verificado                              | [docs: Store and share data with workflow artifacts](https://docs.github.com/en/actions/advanced-guides/storing-workflow-data-as-artifacts) · [README download-artifact](https://github.com/actions/download-artifact/blob/main/README.md) |
+| `upload-artifact@v4` asegura que los artifacts sean inmutables                                                                                                                                                                                        | ✅ Verificado                              | [GitHub Docs: Storing workflow data](https://docs.github.com/en/actions/advanced-guides/storing-workflow-data-as-artifacts)                                                                                                                |
+| Artifacts v4 no pueden alterarse en jobs posteriores; si se eliminan y recrean, obtienen nuevo ID                                                                                                                                                     | ✅ Verificado                              | [README upload-artifact](https://github.com/actions/upload-artifact/blob/main/README.md)                                                                                                                                                   |
+| Si el gate descarga por el ID que Stage 7 registró, un artifact reemplazado se detecta (ID cambia)                                                                                                                                                    | ✅ Verificado (base real de la integridad) | [README upload-artifact](https://github.com/actions/upload-artifact/blob/main/README.md)                                                                                                                                                   |
+| `upload-artifact` expone salida `artifact-digest` (SHA-256 del artifact)                                                                                                                                                                              | ✅ Verificado                              | [GitHub Docs: Validating artifacts](https://docs.github.com/en/actions/advanced-guides/storing-workflow-data-as-artifacts)                                                                                                                 |
+| `download-artifact` valida el hash descargado contra el del servidor (`digest-mismatch` default `error`)                                                                                                                                              | ✅ Verificado                              | [GitHub Docs: Validating artifacts](https://docs.github.com/en/actions/advanced-guides/storing-workflow-data-as-artifacts)                                                                                                                 |
+| Descarga desde otro run requiere `github-token` con `actions:read` + `run-id` + `repository`                                                                                                                                                          | ✅ Verificado                              | [README download-artifact](https://github.com/actions/download-artifact/blob/main/README.md)                                                                                                                                               |
+| ISTQB: acceptance testing = pruebas formales respecto a necesidades del usuario, requisitos y procesos de negocio, para determinar si el sistema cumple criterios de aceptación y permitir al usuario/cliente/entidad autorizada decidir si lo acepta | ✅ Verificado                              | [ISTQB Glossary v1](https://glossary.istqb.org/en_US/term/acceptance-testing/1)                                                                                                                                                            |
+| ISTQB v4.0 (Foundation): acceptance testing = un nivel de prueba centrado en determinar si se acepta el sistema                                                                                                                                       | ✅ Verificado                              | [ISTQB Glossary v2](https://glossary.istqb.org/en_US/term/acceptance-testing)                                                                                                                                                              |
+| CTFL 4.0 distingue UAT, aceptación operativa, contractual/regulatoria y alfa/beta                                                                                                                                                                     | ⚠️ Terceros (material de estudio)          | [ISTQB](https://glossary.istqb.org/) (vía material de estudio)                                                                                                                                                                             |
+| SOC 2 CC8.1 y ISO 27002 8.32 (ver §71.4)                                                                                                                                                                                                              | ✅ Verificado                              | AICPA TSC 2017 (PDF) · ISO 27002:2022                                                                                                                                                                                                      |
+
+### 71.5 Corrección a afirmación anterior (re-verificación #2)
+
+> **Corrección:** en la verificación anterior se afirmó que se puede descargar por ID para evitar que un artifact
+> sea reemplazado por otro del mismo nombre, citándolo como parte de la documentación de `download-artifact`. Esa
+> mención venía de un índice de documentación de terceros. En la página oficial no aparece nada sobre TOCTOU ni
+> artifacts reemplazados. La página oficial solo dice que `artifact-ids` acepta IDs separados por coma, que no se
+> puede combinar con `name`, y que los IDs son útiles al trabajar con artifacts inmutables de `upload-artifact@v4+`.
+> **La conclusión se sostiene, pero con otra base:** la inmutabilidad de los artifacts v4 (punto 2 de claims).
+> Si Stage 7 y Stage 9 descargan por el ID registrado, un artifact reemplazado se detecta porque el ID cambia.
+
+### 71.6 Dos cambios a la caja (re-verificación #2)
+
+**1. Integridad más fuerte, con una advertencia honesta.**
+
+- El manifiesto vive dentro del artifact, así que no puede contener el ID ni el digest de su propio artifact.
+- Solución: Stage 7 publica `artifact-id` y `artifact-digest` como salidas del job. Si Stage 7 y Stage 9 son jobs del
+  mismo workflow, pasan por `needs`. Si son workflows separados, pasan como input del siguiente workflow.
+- El gate descarga por ese ID y compara el digest, además de recalcular el SHA-256 por archivo contra el manifiesto.
+- Límite: todo corre en el mismo repo y con el mismo token. Esto protege contra reemplazos accidentales o
+  inconsistentes, no contra alguien con permisos de administrador. Para un equipo de una persona es proporcionado.
+  No lo vendas a un auditor como no repudio.
+
+**2. Alcance de "aceptación".** La caja cubre solo UAT. Los otros tipos de aceptación no se pierden, pero no viven aquí:
+
+- Aceptación operativa (respaldos, monitoreo, rollback) → Rollback Plan y Rollback Gate de Stage 9, y Stage 10/11.
+- Aceptación contractual o regulatoria → solo si el contrato o la norma la exige. En ese caso se registra en el
+  Acceptance record de Stage 7.
+
+### 71.7 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                                   | Regla de decisión                                                                                  | Estado                                                               |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ¿Repo público o privado? (¿plan Free?)                                 | Público → environments con required reviewers; privado+Free → workflow_dispatch con allowlist      | **Pendiente (ops) — dato decisivo para la variante B de GOVERNANCE** |
+| ¿Stage 7 y Stage 9 son jobs del mismo workflow o workflows separados?  | Decide el mecanismo para pasar `artifact-id` y `artifact-digest` (via `needs` o input de workflow) | **Pendiente (ops) — dato de arquitectura**                           |
+| ¿Qué versión de `upload-artifact`/`download-artifact` se fija?         | Confirmar que `artifact-digest` existe en la versión elegida (visto en README de v5)               | **Pendiente (ops)**                                                  |
+| Antigüedad máxima del record (30 d) y ruta de hotfix (≤5 días hábiles) | Diseño propio, sin fuente normativa                                                                | **Diseño propio (configurable)**                                     |
+| Textos oficiales de AICPA CC8.1 e ISO 27002 8.32                       | Siguen leídos solo vía terceros                                                                    | **Pendiente (ops)**                                                  |
+
+### 71.8 Fuentes de esta sección
+
+1. [GitHub Docs — Store and share data with workflow artifacts](https://docs.github.com/en/actions/advanced-guides/storing-workflow-data-as-artifacts)
+2. [actions/download-artifact README](https://github.com/actions/download-artifact/blob/main/README.md)
+3. [actions/upload-artifact README](https://github.com/actions/upload-artifact/blob/main/README.md)
+4. [ISTQB Glossary — acceptance testing (v1)](https://glossary.istqb.org/en_US/term/acceptance-testing/1)
+5. [ISTQB Glossary — acceptance testing (v2)](https://glossary.istqb.org/en_US/term/acceptance-testing)
+6. AICPA TSC 2017 (PDF) · ISO 27002:2022 (catálogo + copia Anatel)
+
+---
+
+## 72. Stage 9 — Performance (Caja verificada)
+
+> **Origen:** re-verificación de la caja Stage 9 PERFORMANCE (consume Stage 8), verificada contra
+> fuentes oficiales el 2026-12-17. Los claims factuales se citan con URL; los items marcados como
+> **Diseño propio** son criterio propio del equipo, no fuente citable.
+
+### 72.1 Caja final — PERFORMANCE (Stage 9: Performance gate)
+
+```
+PERFORMANCE  (categoría propia en Stage 9 — consume Stage 8; NO ejecuta pruebas)
+└─ Performance gate — VERIFICA el resultado de Stage 8
+    ├─ Entrada: summary de load + spike del release candidate. Stage 8 publica
+    │   artifact-id + artifact-digest como salidas del job (mismo mecanismo que el
+    │   UAT gate); el gate descarga por ese ID y compara el digest
+    ├─ Vínculo: digest/commit del resultado == candidato de Stage 10. Si difiere → FALLA
+    ├─ Veredicto: la conclusión del job de Stage 8 (umbrales k6; salida ≠ 0 si fallan).
+    │   Una sola fuente de verdad; Stage 9 no re-evalúa con otros números
+    ├─ Validez: el summary incluye el umbral de dropped_iterations (presupuesto de
+    │   error definido en Stage 8) y pasó; summary ausente o expirado → FALLA
+    ├─ Paridad: si Stage 8 marcó "solo comparativo" → no es PASS absoluto;
+    │   requiere excepción registrada
+    ├─ Regresión vs baseline.json: tolerancia relativa calibrada con la dispersión
+    │   de 3 corridas (Stage 8) [valor a definir]
+    │   · baseline = último release aprobado, versionado en el repo (no solo artifact)
+    │   · el candidato NUNCA lo actualiza; promoción explícita tras release exitoso
+    ├─ Soak (diseño propio como condición de bloqueo): el candidato necesita soak
+    │   propio si el cambio toca caché, pools, sesiones o jobs en 2º plano, o si
+    │   cambió la infra (BD, límites memoria/disco). Si no, el último soak no
+    │   supera N días [N propio; ref: mensual o antes de releases mayores]
+    ├─ Stress: INFORMATIVO (fecha y resultado en el reporte), no bloquea
+    ├─ Waivers: un umbral roto solo pasa con excepción del registro de Stage 7
+    └─ Salida: PASS/FAIL + referencias → Audit trail consolidation / Evidence archive
+
+# NO AQUÍ: ejecutar o re-medir performance → Stage 8
+# NO AQUÍ: análisis canary y rollback por latencia/errores → Stage 10
+# NO AQUÍ: SLO y error budgets en producción → Stage 11
+# LÍMITE: soak como condición de bloqueo es diseño propio (la fuente respalda
+#   cuándo ejecutarlo, no que bloquee un release)
+```
+
+### 72.2 Blocking vs advisory (por ítem)
+
+| Ítem de la caja                                                       | Veredicto                      | Justificación                                                       |
+| --------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------- |
+| Vínculo: digest/commit del resultado == candidato Stage 10            | **Bloqueante** (fail-closed)   | Determinista; evita deploy de un candidato distinto                 |
+| Veredicto: conclusión del job de Stage 8 (salida ≠ 0 si umbral falla) | **Bloqueante** (fail-closed)   | Una sola fuente de verdad; no se re-evalúa                          |
+| Validez: summary incluye umbral de dropped_iterations y pasó          | **Bloqueante** (fail-closed)   | Determinista; lectura de summary                                    |
+| Paridad: "solo comparativo" → no es PASS absoluto                     | **Bloqueante** (fail-closed)   | Determinista; lectura de metadata                                   |
+| Regresión vs baseline.json (tolerancia relativa)                      | **Bloqueante** (fail-closed)   | Determinista; comparación numérica                                  |
+| Soak (condición de bloqueo)                                           | **Bloqueante** (diseño propio) | Diseño propio; la fuente respalda cuándo ejecutarlo, no que bloquee |
+| Stress                                                                | **Informativo**                | No bloquea; solo se reporta                                         |
+| Waivers                                                               | **Bloqueante** (fail-closed)   | Determinista; lectura de registro                                   |
+
+> **Razón de fondo (blocking desde el día 1):** todos los sub-gates de ESTA caja son verificaciones
+> deterministas (lectura de summary, comparación de digest/commit, regresión numérica) o gates
+> humanos con reglas claras. Advisory queda reservado a gates con baseline externo desconocido.
+
+### 72.3 Mapeo OpenSpec (changes necesarios)
+
+| Change                                                                                             | Tipo           | Veredicto                |
+| -------------------------------------------------------------------------------------------------- | -------------- | ------------------------ |
+| `cd-stage9-aggregator-topology`                                                                    | New capability | Bloqueante (primero)     |
+| `cd-stage9-performance-verification` (ya abierto) — gate de verificación del record de performance | In-place       | Bloqueante               |
+| `ci-stage8-performance-verdict` (ya abierto) — productor del summary                               | In-place       | Bloqueante               |
+| `cd-stage9-evidence-archive` (ya abierto) — copia duradera                                         | In-place       | Bloqueante (fail-closed) |
+| `cd-stage9-waiver-expiry` (ya abierto) — waiver vencido bloquea                                    | In-place       | Bloqueante (fail-closed) |
+
+> **Total para esta caja: 0 changes nuevos** (todos ya abiertos/in-place).
+
+### 72.4 Cambios necesarios en Stage 8
+
+Para que la línea de Validez funcione, la caja de Stage 8 debe declarar un umbral sobre
+`dropped_iterations` con un presupuesto de error y fijar `preAllocatedVUs` suficientes. Hoy dice
+"run INVALID" para cualquier iteración descartada. Cámbialo por "umbral de `dropped_iterations`
+con presupuesto definido".
+
+### 72.5 Claims verificados (con fuente)
+
+| Claim                                                                                                                                                                                                  | Estado                     | Fuente                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `dropped_iterations`: métrica que cuenta iteraciones no iniciadas por falta de VUs en ejecutores de tasa de llegada                                                                                    | ✅ Verificado              | [k6 docs: dropped_iterations](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/#dropped_iterations)                      |
+| `dropped_iterations` es un **presupuesto de error** que defines tú; se verifica con un umbral sobre la métrica                                                                                         | ✅ Verificado (corrección) | [k6 docs: thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/)                                                        |
+| La causa puede ser configuración o el sistema bajo prueba; si ocurre al inicio, asignar más VUs                                                                                                        | ✅ Verificado              | [k6 docs: dropped_iterations](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/#dropped_iterations)                      |
+| Umbral fallido → test termina con estado fallido y salida ≠ 0 (sin número de código concreto)                                                                                                          | ✅ Verificado              | [k6 docs: thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/)                                                        |
+| `abortOnFail` detiene el test al fallar el umbral; `delayAbortEval` retrasa la evaluación                                                                                                              | ✅ Verificado              | [k6 docs: thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/)                                                        |
+| Umbrales aplicables a métricas personalizadas y submétricas por etiqueta                                                                                                                               | ✅ Verificado              | [k6 docs: thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/)                                                        |
+| Soak tests: tres disparadores — cambios en gestión de recursos (caché, pools, sesiones, jobs en 2º plano), mensual o antes de releases mayores, cambios de infraestructura (BD, límites memoria/disco) | ✅ Verificado              | [Grafana k6: soak testing](https://grafana.com/docs/k6/latest/testing-guides/soak-testing/)                                           |
+| La guía de soak no menciona CI/CD ni soak como gate de release                                                                                                                                         | ✅ Verificado (límite)     | [Grafana k6: soak testing](https://grafana.com/docs/k6/latest/testing-guides/soak-testing/)                                           |
+| Paridad con producción: prueba en entorno reducido puede dar predicciones inexactas; antipatrones: entornos que no se parecen a producción, tratar load testing como actividad aislada                 | ✅ Verificado              | [AWS: Performance testing](https://docs.aws.amazon.com/wellarchitected/latest/performance-efficiency-pillar/performance-testing.html) |
+| Automatizar e integrar load testing en el pipeline para detectar regresiones temprano                                                                                                                  | ✅ Verificado              | [AWS: Performance testing](https://docs.aws.amazon.com/wellarchitected/latest/performance-efficiency-pillar/performance-testing.html) |
+
+### 72.6 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                                        | Regla de decisión                          | Estado                           |
+| --------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------- |
+| Tolerancia de regresión, N días (soak), presupuesto de `dropped_iterations` | Diseño propio, a calibrar con tus corridas | **Diseño propio (configurable)** |
+| Paridad de staging con producción                                           | Dato de tu infraestructura                 | **Pendiente (ops)**              |
+| Si el job puede escribir el baseline en el repo con protección de ramas     | Dato de tu configuración de ramas          | **Pendiente (ops)**              |
+| Fechas de las copias leídas (soak: 2026-11-27; umbrales y AWS sin fecha)    | Pueden haber cambiado                      | **Aviso**                        |
+
+### 72.7 Fuentes de esta sección
+
+1. [k6 docs — dropped_iterations metric](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/#dropped_iterations)
+2. [k6 docs — thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/)
+3. [Grafana k6 — soak testing](https://grafana.com/docs/k6/latest/testing-guides/soak-testing/)
+4. [AWS Well-Architected — Performance testing](https://docs.aws.amazon.com/wellarchitected/latest/performance-efficiency-pillar/performance-testing.html)
+
+---
+
+## 73. Stage 9 — Security / Penetration Testing approval (Caja verificada)
+
+> **Origen:** re-verificación de la caja Stage 9 SECURITY (Penetration Testing approval gate), verificada contra
+> fuentes oficiales el 2026-12-18. Los claims factuales se citan con URL; los items marcados como
+> **Diseño propio** son criterio propio del equipo, no fuente citable.
+
+### 73.1 Caja final — SECURITY (Stage 9: Penetration Testing approval gate)
+
+```
+SECURITY
+└─ Penetration Testing approval — CONDICIONAL y por EVIDENCIA (no por release)
+    │  El pentest NO corre en el pipeline: es una actividad programada, independiente
+    │  o de tercero. Este gate VERIFICA que la evidencia vigente exista
+    ├─ Cuándo se exige: (a) contrato, cliente o norma lo exigen (p. ej. PCI DSS si hay
+    │   datos de tarjeta); (b) cambio significativo desde el último pentest;
+    │   (c) piso de 12 meses. Si no se exige → "N/A" registrado con motivo
+    ├─ Cambio significativo [definición propia, a acordar con cliente/auditor]: nuevo
+    │   mecanismo de autenticación/autorización, nueva clase de endpoint público,
+    │   cambio de arquitectura o de modelo multi-tenant, nuevo flujo con datos
+    │   sensibles, cambio mayor de plataforma
+    ├─ Vigencia: fecha del informe ≥ último cambio significativo y ≤ 12 meses.
+    │   Release marcado "significativo" sin pentest vigente → FALLA
+    ├─ Contenido verificado: alcance cubre la arquitectura actual; metodología y
+    │   reglas de enganche documentadas (NIST SP 800-115 / OWASP WSTG como referencia);
+    │   tester independiente; críticos y altos corregidos y REPROBADOS
+    ├─ Hallazgos restantes: registro de waivers de Stage 7 (dueño + vencimiento + motivo)
+    ├─ Entorno: SOLO staging. Producción solo como excepción escrita (reglas de
+    │   enganche firmadas + decisión registrada); nunca desde el pipeline
+    ├─ Precondiciones AWS: solo recursos de tu cuenta; servicios permitidos sin
+    │   aprobación (EC2, WAF, NAT, ELB, RDS, CloudFront, Aurora, API Gateway, AppSync,
+    │   Lambda, Lightsail, Elastic Beanstalk, ECS, Fargate, OpenSearch, FSx, Transit
+    │   Gateway, Bedrock AgentCore, Global Accelerator); EKS u otros no listados →
+    │   AWS Support por escrito; C2 requiere aprobación previa; DoS/flooding prohibidos
+    ├─ Aviso de vencimiento: workflow programado abre issue 30 días antes [diseño propio]
+    └─ Salida: PASS / FAIL / N/A justificado → Security gate, Audit trail,
+        Compliance evidence archive (retención del informe ≥ 12 meses)
+
+# LIMITE (sin presupuesto): un pentest independiente de tercero no está disponible.
+#   La auto-evaluación del desarrollador es ADVISORY y no cumple independencia
+#   (SOC 2 / PCI). Documentar la brecha; cerrarla cuando un cliente lo financie o exija
+# QUITADO: "approval" como aprobación por release (el pentest no es por release)
+# NO AQUÍ: DAST y BOLA/BFLA automatizados → Stage 7 SECURITY (continuos)
+# NO AQUÍ: umbral de severidad de vulnerabilidades → Security gate (GOVERNANCE, Stage 9)
+# NO AQUÍ: aprobación de cambios de alto riesgo → Security Review Board (GOVERNANCE)
+```
+
+### 73.2 Blocking vs advisory (por ítem)
+
+| Ítem de la caja                                                                                                                             | Veredicto                                                                         | Justificación                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cuándo se exige (a/b/c) — determinación de si aplica                                                                                        | **Bloqueante** (fail-closed cuando aplica) / **N/A justificado** cuando no aplica | Lectura de contrato/norma + registro de "último cambio significativo" + fecha del último informe. Determinista                                                                       |
+| Vigencia: fecha del informe ≥ último cambio significativo y ≤ 12 meses                                                                      | **Bloqueante** (fail-closed) cuando el pentest es exigible                        | Comparación de fechas; fail-closed por diseño                                                                                                                                        |
+| Release marcado "significativo" sin pentest vigente → FAIL                                                                                  | **Bloqueante** (fail-closed)                                                      | Determinista; evita deploy de un candidato sin evidencia                                                                                                                             |
+| Contenido verificado: alcance cubre la arquitectura actual                                                                                  | **Bloqueante** (fail-closed)                                                      | Lectura del informe + checklist de alcance                                                                                                                                           |
+| Metodología y reglas de enganche documentadas (NIST SP 800-115 / OWASP WSTG)                                                                | **Bloqueante** (fail-closed)                                                      | Lectura del documento de metodología                                                                                                                                                 |
+| Tester independiente (SOC 2 / PCI)                                                                                                          | **Advisory** (honest limit)                                                       | No hay pentest de tercero disponible; la auto-evaluación del desarrollador NO cumple independencia. Se documenta la brecha. Cuando exista un tester independiente, pasa a Bloqueante |
+| Críticos y altos corregidos y REPROBADOS                                                                                                    | **Bloqueante** (fail-closed)                                                      | Lectura del registro de hallazgos + retest                                                                                                                                           |
+| Hallazgos restantes: registro de waivers de Stage 7 (dueño + vencimiento + motivo)                                                          | **Bloqueante** (fail-closed)                                                      | Lectura del registro; waiver vencido bloquea                                                                                                                                         |
+| Entorno: SOLO staging; producción solo como excepción escrita                                                                               | **Bloqueante** (fail-closed)                                                      | Lectura de las reglas de enganche + decisión registrada                                                                                                                              |
+| Precondiciones AWS (solo recursos de tu cuenta; servicios permitidos; EKS → AWS Support; C2 con aprobación previa; DoS/flooding prohibidos) | **Bloqueante** (fail-closed) externo                                              | Guard `vars.AWS_PENTEST_APPROVAL_REF` (Stage 7); sin confirmación escrita, solo smoke level                                                                                          |
+| Aviso de vencimiento: workflow programado abre issue 30 días antes                                                                          | **Informativo**                                                                   | No bloquea; solo notifica                                                                                                                                                            |
+| Salida N/A justificado (cuando el pentest no es exigible)                                                                                   | **N/A justificado** (no es fallo)                                                 | Registro del motivo; trazabilidad                                                                                                                                                    |
+
+> **Razón de fondo (blocking desde el día 1, con una excepción honesta):** todos los sub-gates de ESTA caja son
+> verificaciones deterministas (lectura de informe, comparación de fechas, lectura de registros, hashes) o gates
+> humanos con reglas claras, EXCEPTO el ítem "tester independiente", que es ADVISORY porque no hay pentest de tercero
+> disponible (ver LIMITE). Advisory también queda reservado a gates con baseline externo desconocido.
+
+### 73.3 Mapeo OpenSpec (changes necesarios)
+
+| Change                                                                                  | Tipo           | Veredicto                |
+| --------------------------------------------------------------------------------------- | -------------- | ------------------------ |
+| `cd-stage9-aggregator-topology`                                                         | New capability | Bloqueante (primero)     |
+| `cd-stage9-pentest-verification` (NUEVO) — gate de verificación de evidencia de pentest | New capability | Bloqueante               |
+| `cd-stage9-evidence-archive` (ya abierto) — copia duradera + verificación de hashes     | In-place       | Bloqueante (fail-closed) |
+| `cd-stage9-waiver-expiry` (ya abierto) — waiver vencido bloquea                         | In-place       | Bloqueante (fail-closed) |
+| `ci-stage7-aws-approval-guard` (ya abierto) — precondición AWS EKS                      | In-place       | Bloqueante externo       |
+
+> **Total para esta caja: 1 change nuevo** (`cd-stage9-pentest-verification`), más los ya abiertos/in-place.
+> Orden sugerido: aggregator-topology → pentest-verification → evidence-archive → waiver-expiry (paralelos entre sí tras el primero) + aws-approval-guard (precondición externa).
+
+### 73.4 Claims verificados (con fuente)
+
+| Claim                                                                                                                                                                                                                                                                                                                                                      | Estado                                       | Fuente                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AWS: servicios permitidos sin aprobación (EC2, WAF, NAT Gateway, ELB, RDS, CloudFront, Aurora, API Gateway, AppSync, Lambda/Lambda@Edge, Lightsail, Elastic Beanstalk, ECS, Fargate, OpenSearch, FSx, Transit Gateway, Bedrock AgentCore, Global Accelerator)                                                                                              | ✅ Verificado                                | [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing/)                                                                                                                                                                            |
+| AWS: EKS NO aparece en la lista de servicios permitidos sin aprobación → AWS Support por escrito                                                                                                                                                                                                                                                           | ✅ Verificado                                | [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing/)                                                                                                                                                                            |
+| AWS: C2 (Command and Control) requiere aprobación previa (Simulated Events form)                                                                                                                                                                                                                                                                           | ✅ Verificado                                | [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing/)                                                                                                                                                                            |
+| AWS: DoS/DDoS, flooding (port/protocol/request), DNS hijacking/pharming/zone walking, S3 bucket takeover, subdomain takeover PROHIBIDOS                                                                                                                                                                                                                    | ✅ Verificado                                | [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing/)                                                                                                                                                                            |
+| AWS: Simulated Events requieren envío ≥ 2 semanas antes                                                                                                                                                                                                                                                                                                    | ✅ Verificado                                | [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing/)                                                                                                                                                                            |
+| PCI DSS 11.4.1: metodología documentada + alcance CDE + inside/outside + segmentación + app-layer + network-layer + amenazas últimos 12 meses + approach de remediación + retención ≥ 12 meses                                                                                                                                                             | ✅ Verificado                                | [PCI DSS v4.0.1 (PDF, PCI SSC)](https://www.pcisecuritystandards.org/) · [PCI DSS 11.4.1](https://www.pcicompliancehub.com/docs/pci-dss/requirements/11-4-1)                                                                                                      |
+| PCI DSS 11.4.2/11.4.3: al menos cada 12 meses + después de cambio significativo + tester cualificado + independencia organizativa del tester                                                                                                                                                                                                               | ✅ Verificado                                | [PCI DSS v4.0.1 Requirement 11.4.2](https://withpci.com/requirements/11/11.4/11.4.2) · [11.4.3](https://withpci.com/requirements/11/11.4/11.4.3)                                                                                                                  |
+| PCI DSS: "significant change" — cambios con impacto potencial sobre el CDE (hardware/software nuevo, reemplazo/major upgrade, flujo/almacenamiento de datos de tarjeta, frontera del CDE, infraestructura soporte, terceros)                                                                                                                               | ✅ Verificado                                | [PCI DSS v4.0.1 Table 4 "Significant change"](https://www.middlebury.edu/sites/default/files/2025-01/PCI-DSS-v4_0_1.pdf)                                                                                                                                          |
+| SOC 2: NO requiere pentest por criterio; CC4.1 (separate evaluations), CC7.1 (detection/monitoring), CC8.1 (change management) son donde se adjunta evidencia; la independencia es evaluada contra la descripción del sistema                                                                                                                              | ✅ Verificado                                | [TCSA: SOC 2 and Penetration Testing](https://www.tcsa.in/learn/soc-2-and-penetration-testing) · [Stingrai: SOC 2 pentest 2026](https://www.stingrai.io/blog/soc-2-penetration-testing-2026) · [Raptoric](https://raptoric.com/en/blog/soc-2-penetration-testing) |
+| ISO/IEC 27001:2022 A.8.29 (Security testing in development and acceptance): NO nombra pentest como requisito; ISO 27002:2022 lista penetration testing como consideración (junto a code review y vulnerability scanning); A.8.8 (technical vulnerabilities) menciona pen tests planificados/documentados/repetibles por personas competentes y autorizadas | ✅ Verificado                                | [ISMS.online: 8.29](https://www.isms.online/iso-27001/annex-a-2022/8-29-security-testing-in-development-acceptance-2022/) · [Workstreet: Is pen testing required for ISO 27001?](https://www.workstreet.com/blog/is-penetration-testing-required-for-iso-27001)   |
+| NIST SP 800-115: guía técnica de testing/assessment de seguridad (planificación → ejecución → post-ejecución); metodología repetible y documentada; combinación de técnicas                                                                                                                                                                                | ✅ Verificado                                | [NIST CSRC SP 800-115](https://csrc.nist.gov/pubs/sp/800/115/final) · [PDF](https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-115.pdf)                                                                                                        |
+| OWASP WSTG: framework de testing web; dynamic & penetration testing como actividad; metodología black-box; cadencia programada + disparada                                                                                                                                                                                                                 | ✅ Verificado                                | [OWASP WSTG: Web Security Testing Framework](https://wstg.owasp.org/latest/03-The_OWASP_Testing_Framework/0-The_Web_Security_Testing_Framework/) · [Introduction & Objectives](https://wstg.owasp.org/latest/04-Introduction_and_Objectives/)                     |
+| Retención de resultados de pentest ≥ 12 meses (PCI DSS 11.4.1 explícito; SOC 2/ISO difieren al ISMS/counsel)                                                                                                                                                                                                                                               | ✅ Verificado (PCI) / ⚠️ Parcial (SOC 2/ISO) | [PCI DSS 11.4.1](https://www.pcicompliancehub.com/docs/pci-dss/requirements/11-4-1) · [ShipReady Metrics: retention](https://shipreadymetrics.com/docs/security-testing/penetration-test-evidence-retention)                                                      |
+| Independencia del tester: PCI exige independencia organizativa; SOC 2 evalúa independencia contra la descripción del sistema (firma externa o equipo interno que reporte fuera de la función que construye/opera)                                                                                                                                          | ✅ Verificado                                | [PCI DSS 11.4.2/11.4.3](https://withpci.com/requirements/11/11.4/11.4.2) · [TCSA](https://www.tcsa.in/learn/soc-2-and-penetration-testing) · [Stingrai](https://www.stingrai.io/blog/soc-2-penetration-testing-2026)                                              |
+| Existencia de opciones gratuitas/bajo costo de pentest independiente: plataformas de bug bounty (Open Bug Bounty, patchli.st, OpenHunt, HackerOne, Bugcrowd)                                                                                                                                                                                               | ✅ Verificado (existencia)                   | [Open Bug Bounty](https://www.openbugbounty.org/) · [patchli.st](https://www.patchli.st/) · [OpenHunt](https://www.openhunt.io/)                                                                                                                                  |
+
+### 73.5 Corrección a afirmaciones anteriores (re-verificación)
+
+> **Corrección 1 (AWS EKS):** la política de AWS NO lista EKS entre los servicios permitidos sin aprobación.
+> Confirmado en la página oficial (inglés). Requiere contacto con AWS Support por escrito o formulario de
+> Simulated Events (≥ 2 semanas). El cambio `ci-stage7-aws-approval-guard` ya documenta esta precondición.
+>
+> **Corrección 2 (PCI DSS retention):** la retención ≥ 12 meses está EXPLÍCITA en PCI DSS 11.4.1
+> ("Retention of penetration testing results and remediation activities results for at least 12 months"),
+> a diferencia de v3.2.1. Aplica solo si hay datos de tarjeta.
+>
+> **Corrección 3 (SOC 2 / ISO):** ni SOC 2 ni ISO 27001 exigen pentest por nombre. El requisito (si existe)
+> viene de la descripción del sistema (SOC 2) o del plan de tratamiento de riesgos/procedimientos/contrato (ISO).
+> La auto-evaluación del desarrollador es ADVISORY y NO cumple independencia.
+
+### 73.6 Datos que dependen de la operación (no verificables desde aquí)
+
+| Dato                                                                  | Regla de decisión                                               | Estado                                 |
+| --------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------- |
+| ¿Manejas datos de tarjeta o algún cliente exige pentest por contrato? | Decide si el pentest es exigible (caso a)                       | **Dato del usuario** (no investigable) |
+| Definición de "cambio significativo" (lista propia)                   | Acordar con cliente/auditor; base PCI DSS Table 4               | **Diseño propio (a acordar)**          |
+| Antigüedad máxima del informe (12 meses) y aviso de 30 días           | Diseño propio, sin fuente normativa para el aviso               | **Diseño propio (configurable)**       |
+| Costos y opciones gratuitas de pentest independiente                  | Confirmar existencia (bug bounty); no se recomienda ninguno     | **Existencia confirmada**              |
+| Textos oficiales de PCI DSS, SOC 2 e ISO 27001/27002                  | Leídos vía terceros/proveedores; verificar contra texto oficial | **Pendiente (ops)**                    |
+| Si existe tester independiente disponible (presupuesto)               | Sin presupuesto → auto-evaluación ADVISORY                      | **LIMITE (sin presupuesto)**           |
+
+### 73.7 Fuentes de esta sección
+
+1. [AWS Penetration Testing policy](https://aws.amazon.com/security/penetration-testing)
+2. [AWS re:Post — Best practices for running penetration testing workloads on AWS](https://repost.aws/articles/AR44N3FDJTSXG4kTf7-VSkaw/best-practices-for-running-penetration-testing-workloads-on-aws)
+3. [PCI DSS v4.0.1 (PCI SSC)](https://www.pcisecuritystandards.org/)
+4. [PCI DSS Requirement 11.4.1](https://www.pcicompliancehub.com/docs/pci-dss/requirements/11-4-1)
+5. [PCI DSS Requirement 11.4.2](https://withpci.com/requirements/11/11.4/11.4.2)
+6. [PCI DSS Requirement 11.4.3](https://withpci.com/requirements/11/11.4/11.4.3)
+7. [PCI DSS v4.0.1 PDF (significant change table)](https://www.middlebury.edu/sites/default/files/2025-01/PCI-DSS-v4_0_1.pdf)
+8. [TCSA: SOC 2 and Penetration Testing](https://www.tcsa.in/learn/soc-2-and-penetration-testing)
+9. [Cybersecly: SOC 2 Penetration Testing](https://cybersecly.com/resources/soc-2-penetration-testing)
+10. [Cloud Security Alliance: SOC 2 Reports and Penetration Tests](https://cloudsecurityalliance.org/blog/2024/02/02/soc-2-reports-and-penetration-tests)
+11. [Raptoric: SOC 2 Penetration Testing](https://raptoric.com/en/blog/soc-2-penetration-testing)
+12. [Stingrai: SOC 2 Penetration Testing 2026](https://www.stingrai.io/blog/soc-2-penetration-testing-2026)
+13. [ISMS.online: ISO 27001:2022 Annex A 8.29](https://www.isms.online/iso-27001/annex-a-2022/8-29-security-testing-in-development-acceptance-2022/)
+14. [Workstreet: Is Penetration Testing Required for ISO 27001?](https://www.workstreet.com/blog/is-penetration-testing-required-for-iso-27001)
+15. [NIST SP 800-115 (CSRC)](https://csrc.nist.gov/pubs/sp/800/115/final)
+16. [NIST SP 800-115 (PDF)](https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-115.pdf)
+17. [OWASP WSTG: Web Security Testing Framework](https://wstg.owasp.org/latest/03-The_OWASP_Testing_Framework/0-The_Web_Security_Testing_Framework/)
+18. [OWASP WSTG: Introduction and Objectives](https://wstg.owasp.org/latest/04-Introduction_and_Objectives/)
+19. [ShipReady Metrics: pentest evidence retention](https://shipreadymetrics.com/docs/security-testing/penetration-test-evidence-retention)
+20. [Open Bug Bounty](https://www.openbugbounty.org/)
+21. [patchli.st](https://www.patchli.st/)
+22. [OpenHunt](https://www.openhunt.io/)
+
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
 
 ## Apéndice A: Temas NICE-TO-HAVE (fuera de alcance para Node/Express + React monorepo)
@@ -13162,3 +13877,4 @@ de la imagen base (digest pin, non-root UID 1001, Alpine) y los ajustes verifica
 SBOM, secret scan de capas propias) están en [`docs/CONTEXT-CICD.md`
 §29](../CONTEXT-CICD.md#29-escaneo-de-imagen-de-contenedor-trivy--sbom-change-ci-build-workflow--ci-slsa-declaration).
 La caja SECURITY (build-time) del diagrama refleja esta sección.
+| DAST activo y ráfaga requieren aprobación AWS |

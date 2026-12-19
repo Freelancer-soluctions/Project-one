@@ -61,3 +61,9 @@ threadPerHost, delayInMs (rate limit), Monitor Job Test como corte de emergencia
 ## Consumidores
 
 - Stage 9: Consume el artifact de resultados DAST para el security gate.
+
+## Deltas consolidados (caja)
+
+- Precondición AWS: EKS no permitido sin aprobación; confirmación escrita o Simulated Events ≥2 semanas.
+- DAST activo solo después de TESTING; Network > Rate Limit.
+- ZAP sin cifra de duración documentada: calibrar con tope y timeout.

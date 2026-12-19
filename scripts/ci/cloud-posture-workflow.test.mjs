@@ -84,4 +84,15 @@ describe('Prowler scheduled cloud posture job', () => {
       "github.event_name != 'push'"
     );
   });
+
+  it('documents the advisory to blocking promotion with owner and deadline', () => {
+    const doc = readFileSync(
+      new URL('../../docs/ci-cd/stage7-security.md', import.meta.url),
+      'utf8'
+    );
+    expect(doc).toContain('Promoción advisory → blocking');
+    expect(doc).toContain('security lead');
+    expect(doc).toContain('2027-01-15');
+    expect(doc).toContain('cross-workflow');
+  });
 });

@@ -49,7 +49,8 @@ before running visual regression.
 #### Scenario: Precondition not met
 
 - **WHEN** the precondition is NOT met
-- **THEN** the job is skipped (no false failures)
+- **THEN** the job still runs but reports ADVISORY (continue-on-error: true) — no false failures
+- **AND** the result is visible in the job summary but does not fail the aggregator
 
 ### Requirement: Playwright toHaveScreenshot (no third-party)
 

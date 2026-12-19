@@ -75,11 +75,44 @@ export function parseJunit(xml) {
  * @param {string} [input.generatedAt]
  * @returns {{complete: boolean, missing: string[], record: object}}
  */
+function addDays(dateStr, days) {
+  const base = new Date(`${dateStr}T00:00:00.000Z`);
+  if (Number.isNaN(base.getTime())) return '';
+  base.setUTCDate(base.getUTCDate() + days);
+  return base.toISOString().slice(0, 10);
+}
+
+const sameActor = (a, b) => {
+  const left = String(a ?? '').trim();
+  const right = String(b ?? '').trim();
+  return (
+    left !== '' && right !== '' && left.toLowerCase() === right.toLowerCase()
+  );
+};
+
+/**
+ * Evalúa el registro a partir de requisitos, JUnit y sign-off manual.
+ *
+ * @param {object} input
+ * @param {Array<{id: string, description?: string}>|{requirements: Array<{id: string, description?: string}>}} input.requirements
+ * @param {string} input.junitXml
+ * @param {object|null|undefined} input.signoff
+ * @param {string} [input.generatedAt]
+ * @param {string} [input.actor] actor del run que aprueba (`github.actor`)
+ * @param {string} [input.author] autor del cambio
+ * @param {string} [input.runId]
+ * @param {boolean} [input.sodRequired] AC-5 exigido por cliente/auditor
+ * @returns {{complete: boolean, missing: string[], record: object}}
+ */
 export function evaluateAcceptanceRecord({
   requirements,
   junitXml,
   signoff,
   generatedAt = new Date().toISOString(),
+  actor = '',
+  author = '',
+  runId = '',
+  sodRequired = false,
 }) {
   const list = Array.isArray(requirements)
     ? requirements
@@ -146,6 +179,36 @@ export function evaluateAcceptanceRecord({
   }
   missing.push(...manualErrors);
 
+  const approvedBy = String(signoff?.approvedBy || '').trim();
+  const approvedAt = String(signoff?.approvedAt || '').trim();
+  const approver = String(signoff?.approverName || approvedBy).trim();
+  const approverActor = String(actor ?? '').trim();
+  const changeAuthor = String(author ?? '').trim();
+  const approverIsAuthor =
+    sameActor(approver, changeAuthor) || sameActor(approverActor, changeAuthor);
+  const baseDate =
+    approvedAt && !Number.isNaN(Date.parse(approvedAt))
+      ? approvedAt.slice(0, 10)
+      : generatedAt.slice(0, 10);
+  let sodException = null;
+  if (approverIsAuthor) {
+    sodException = {
+      id: `sod-${String(runId || 'local').trim() || 'local'}`,
+      type: 'sod-exception',
+      description:
+        'Approver equals the author of the change (separation of functions)',
+      owner: approver || approverActor || changeAuthor,
+      deadline: addDays(baseDate, 90),
+      reason:
+        'Approver equals change author (AC-5 separation-of-functions exception; only mandatory if a client/auditor requires AC-5 or equivalent)',
+      created: baseDate,
+      approver,
+      approver_actor: approverActor,
+      timestamp: approvedAt,
+      mandatory: Boolean(sodRequired),
+    };
+  }
+
   const record = {
     version: 1,
     kind: 'stage7-acceptance-record',
@@ -156,10 +219,15 @@ export function evaluateAcceptanceRecord({
       requirements: automatedRequirements,
     },
     manual: {
-      approvedBy: String(signoff?.approvedBy || '').trim(),
-      approvedAt: String(signoff?.approvedAt || '').trim(),
+      approvedBy,
+      approvedAt,
       checklist,
+      approver,
+      approver_actor: approverActor,
+      timestamp: approvedAt,
     },
+    author: changeAuthor,
+    sodException,
     missing,
   };
 
@@ -206,6 +274,26 @@ export function verifyAcceptanceRecord(record) {
   if (checklist.some((item) => item?.checked !== true)) {
     errors.push('checklist con ítems sin marcar');
   }
+  const approver = String(manual?.approver || manual?.approvedBy || '').trim();
+  const approverActor = String(manual?.approver_actor || '').trim();
+  const author = String(record.author || '').trim();
+  if (
+    (sameActor(approver, author) || sameActor(approverActor, author)) &&
+    !record.sodException
+  ) {
+    errors.push('aprobador coincide con el autor sin excepción SoD');
+  }
+  if (record.sodException) {
+    const sod = record.sodException;
+    for (const field of ['owner', 'deadline', 'reason']) {
+      if (!String(sod[field] || '').trim()) {
+        errors.push(`excepción SoD sin campo obligatorio ${field}`);
+      }
+    }
+    if (sod.deadline && !/^\d{4}-\d{2}-\d{2}$/.test(String(sod.deadline))) {
+      errors.push('excepción SoD con deadline inválido');
+    }
+  }
   return errors;
 }
 
@@ -251,6 +339,11 @@ function runCli(argv) {
       for (const error of errors) console.error(`   ${error}`);
       return 1;
     }
+    if (record.sodException) {
+      console.log(
+        `ℹ️ SoD exception registrada: owner=${record.sodException.owner} deadline=${record.sodException.deadline}`
+      );
+    }
     console.log('✅ Acceptance record completo y verificado');
     return 0;
   }
@@ -270,6 +363,12 @@ function runCli(argv) {
     requirements,
     junitXml,
     signoff,
+    actor: args.actor || process.env.GITHUB_ACTOR || '',
+    author: args.author || process.env.CHANGE_AUTHOR || '',
+    runId: args['run-id'] || process.env.GITHUB_RUN_ID || '',
+    sodRequired:
+      args['sod-required'] === 'true' ||
+      process.env.SOD_AC5_REQUIRED === 'true',
   });
 
   fs.writeFileSync(outPath, `${JSON.stringify(result.record, null, 2)}\n`);

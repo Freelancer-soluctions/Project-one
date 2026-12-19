@@ -60,3 +60,8 @@ deterministas, se elimina y queda Stage 4.
 
 - `ci-stage7-a11y-audit`: El agregador `stage7-quality-complete` debe existir (hosted by a11y-audit change).
 - `ci-stage7-test-data-isolation`: Los datos de prueba deben ser deterministas (siembra + reloj fijo).
+
+## Deltas consolidados (caja)
+
+- Se añade a sí mismo al aggregator stage7-quality-complete (host pattern).
+- Artefactos consumidos por Stage 9 compliance archive.

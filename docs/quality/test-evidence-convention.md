@@ -78,8 +78,14 @@ Change `ci-stage7-acceptance-record`: Stage 9 consume el Acceptance record de St
 - **Naming**: `acceptance-record-<run_id>` (producido por `governance-acceptance-record`), retención **90 días**.
 - **Contenido**: `acceptance-record.json` (formato `kind: "stage7-acceptance-record"`, `version: 1`, `complete`,
   `automated.requirements[]` con `{id, description, covered, passed, tests}`, `manual` con
-  `{approvedBy, approvedAt, checklist[]}`, `missing[]`, `generatedAt`), más el checklist firmado
+  `{approvedBy, approvedAt, checklist[], approver, approver_actor, timestamp}`, `author`,
+  `sodException` (o `null`), `missing[]`, `generatedAt`), más el checklist firmado
   `docs/quality/uat-signoff.json` y el manifiesto `e2e/uat/uat-requirements.json`.
+- **SoD**: si el aprobador coincide con el autor del cambio, `acceptance-record.json` trae
+  `sodException` con formato waiver register (`id`, `type: "sod-exception"`, `description`, `owner`,
+  `deadline` = fecha de aprobación + 90 días, `reason` AC-5, `created`, `approver`,
+  `approver_actor`, `timestamp`, `mandatory`). Stage 9 lo recibe en el mismo artifact y
+  `--verify` falla cerrado si falta cuando aprobador = autor o si falta `owner`/`deadline`/`reason`.
 - **Generación fail-closed**: `scripts/ci/acceptance-record.mjs` exige que cada requisito del manifiesto tenga al
   menos un test Playwright etiquetado `@RN-xxx` pasado en `evidence-e2e-regression-<run_id>` (sin fallos/skips) y que
   el checklist manual esté firmado (`approvedBy`, `approvedAt` ISO y todos los ítems `checked=true`). El job usa el
@@ -109,6 +115,35 @@ Changes `ci-stage7-dast-active-scan`, `ci-stage7-api-security-testing` y
   Stage 9 lee estos artifacts directamente; Prowler corresponde al último run
   programado de `scheduled-security.yml`. No sustituyen al `acceptance-record-<run_id>`
   (§5.1), que es el gate de aprobación de UAT.
+
+### 5.3 Verificación del record en Stage 9 (UAT / Acceptance gate)
+
+Change `cd-stage9-acceptance-verification` (topología `cd-stage9-aggregator-topology`); caja verificada en
+`docs/ci-cd/ci-cd-pipeline-empresarial.md` §71. Stage 9 **verifica**, no repite UAT:
+
+- **Descarga**: mismo run (Stage 7 y Stage 9 en `deploy.yml`) vía `github.run_id` + `needs:` +
+  `actions/download-artifact` con `permissions: actions: read`. Si se separaran workflows: `run-id` +
+  `github-token: ${{ github.token }}` (o `gh run download <run_id> -n <artifact>`; `artifact-ids` evita
+  colisiones de nombre).
+- **Integridad**: recalcula SHA-256 de cada archivo del artifact y lo compara con el manifiesto de Stage 7;
+  falta o distinto → FAIL (fail-closed).
+- **Disponibilidad**: artifact/run vencido por retención → FAIL (fail-closed); la copia duradera la hace
+  `cd-stage9-evidence-archive` (verificar hashes contra el manifiesto antes de bloquear).
+- **Enlace exacto**: commit SHA + digest SHA-256 del manifiesto == candidato que Stage 10 desplegará (mismo
+  digest, sin rebuild); difiere → FAIL.
+- **Vigencia**: edad máxima del record = 30 d (`vars.STAGE9_RECORD_MAX_AGE_DAYS`); commit nuevo o digest
+  distinto invalida el record (diseño propio, §71.5).
+- **SoD**: si `approvedBy == author`, debe existir la excepción registrada en el registro de Stage 7; el gate
+  solo verifica su existencia.
+- **Hotfix**: el gate nunca se salta; checklist reducido + post-revisión ≤5 días hábiles (§71.5).
+- **Completitud**: checklist firmado, aprobador nombrado, criterios de aceptación definidos ANTES (IDs de requisito
+  del PRD), sin ítems pendientes. Falta cualquiera → FAIL.
+- **Waivers**: ninguno vencido en el registro de Stage 7. Vencido → FAIL (lectura read-only; producción del registro
+  es de `cd-stage9-waiver-expiry`).
+- **Rechazo**: un record "rejected" se conserva y bloquea.
+- **Salida**: veredicto PASS/FAIL + referencia al record → GOVERNANCE de Stage 9 (consolidación de audit trail +
+  Compliance evidence archive); registrado en `stage9-testing`. Topología: `cd-stage9-aggregator-topology` (modos ya
+  añadidos al script; jobs en deploy.yml pendientes).
 
 ## 6. Alineación
 

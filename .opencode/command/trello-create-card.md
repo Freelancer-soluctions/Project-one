@@ -10,31 +10,31 @@ Creates a card by parsing `$ARGUMENTS` as `key:"value"` pairs. Uses `.opencode/t
 
 Parse as `key:"value"` pairs:
 
-| Key | Required | Default | Description |
-|-----|----------|---------|-------------|
-| `name` | ✅ | - | Card title |
-| `list` | - | "Backlog" | Target list name |
-| `board` | - | `defaultBoard` from context | Board alias in context file |
-| `desc` | - | - | Description (0-16384 chars) |
-| `due` | - | - | ISO 8601 date (e.g. "2026-06-01T23:59:59.999Z") |
-| `pos` | - | "bottom" | Position: "top", "bottom", or number |
-| `labels` | - | - | Comma-separated label names |
-| `members` | - | - | Comma-separated usernames |
+| Key       | Required | Default                     | Description                                     |
+| --------- | -------- | --------------------------- | ----------------------------------------------- |
+| `name`    | ✅       | -                           | Card title                                      |
+| `list`    | -        | "Backlog"                   | Target list name                                |
+| `board`   | -        | `defaultBoard` from context | Board alias in context file                     |
+| `desc`    | -        | -                           | Description (0-16384 chars)                     |
+| `due`     | -        | -                           | ISO 8601 date (e.g. "2026-06-01T23:59:59.999Z") |
+| `pos`     | -        | "bottom"                    | Position: "top", "bottom", or number            |
+| `labels`  | -        | -                           | Comma-separated label names                     |
+| `members` | -        | -                           | Comma-separated usernames                       |
 
 ## Tool: TRELLO_ADD_CARDS
 
 Creates the card. Parameters:
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `idList` | string | ✅ | List ID (24-char hex) |
-| `name` | string | Recommended | Card title |
-| `desc` | string | No | Description |
-| `due` | string | No | ISO 8601 date |
-| `pos` | string | No | "top", "bottom", or float |
-| `idLabels` | string | No | Comma-separated label IDs |
-| `idMembers` | string | No | Comma-separated member IDs |
-| `subscribed` | string | No | "true" to subscribe creator |
+| Parameter    | Type   | Required    | Description                 |
+| ------------ | ------ | ----------- | --------------------------- |
+| `idList`     | string | ✅          | List ID (24-char hex)       |
+| `name`       | string | Recommended | Card title                  |
+| `desc`       | string | No          | Description                 |
+| `due`        | string | No          | ISO 8601 date               |
+| `pos`        | string | No          | "top", "bottom", or float   |
+| `idLabels`   | string | No          | Comma-separated label IDs   |
+| `idMembers`  | string | No          | Comma-separated member IDs  |
+| `subscribed` | string | No          | "true" to subscribe creator |
 
 ## Flow
 

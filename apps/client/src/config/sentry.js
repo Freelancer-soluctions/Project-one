@@ -8,11 +8,13 @@
 //      render).
 //   3. `beforeSend` recorta PII: método/path/status únicamente; fuera headers,
 //      cookies, query string, body y usuario.
-//   4. `release` = `VITE_SENTRY_RELEASE` (SHA inyectado en build);
-//      `environment` = `import.meta.env.MODE`.
-// ============================================================================
+//   5. `init` se difiere a `requestIdleCallback` (con fallback `setTimeout`) en
+//      `main.jsx` para no bloquear el TBT. Los errores que ocurran antes de la
+//      init (early-boot) NO se capturan — ventana sin cobertura documentada.
+//      `requestIdleCallback(cb, { timeout: 2000 })` garantiza que la init se
+//      ejecute antes de 2 s aunque el main thread esté ocupado.
 
-import * as Sentry from '@sentry/react';
+import { init as sentryInit } from '@sentry/react';
 
 export const DEFAULT_TRACES_SAMPLE_RATE = 0.1;
 
@@ -92,7 +94,7 @@ export function scrubEvent(event) {
  * @param {{ sdk?: { init: (options: Record<string, unknown>) => void }, logger?: Pick<Console, 'info' | 'warn'> }} [options]
  */
 export function createSentryClient(options = {}) {
-  const sdk = options.sdk ?? Sentry;
+  const sdk = options.sdk ?? { init: sentryInit };
   const logger = options.logger ?? console;
   let enabled = false;
 
