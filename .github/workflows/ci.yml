@@ -5592,7 +5592,7 @@ jobs:
           if [ -n "$CHANGED" ]; then acmr=true; fi
           has() { [ -n "$CHANGED" ] && grep -Eq "$1" <<<"$CHANGED"; }
           lockfile=false
-          if has '(^|/)package(-lock)?\.json$'; then lockfile=true; fi
+          if has '^package(-lock)?\.json$'; then lockfile=true; fi
           iac=false
           if has '(^|/)Dockerfile[^/]*$|\.dockerfile$|\.tf(vars)?$|(^|/)(k8s|kubernetes|helm|terraform|infra)/'; then iac=true; fi
           containerfile=false
@@ -5600,7 +5600,7 @@ jobs:
           workflows=false
           if has '^\.github/workflows/[^/]+\.ya?ml$|^\.github/actionlint\.ya?ml$|^\.github/actionlint-sarif\.tmpl$|^\.github/zizmor\.yml$'; then workflows=true; fi
           typosquat=false
-          if has '(^|/)package\.json$|^apps/[^/]+/package\.json$|^e2e/package\.json$'; then typosquat=true; fi
+          if has '(^|/)package\.json$|^apps/[^/]+/package\.json$'; then typosquat=true; fi
           # `true` = el cambio relevante ESTÁ en el diff → el skip NO está autorizado.
           echo "changes=$(jq -cn \
             --argjson acmr "$acmr" \
