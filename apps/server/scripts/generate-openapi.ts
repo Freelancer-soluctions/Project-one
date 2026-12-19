@@ -103,6 +103,7 @@ for (const pathItem of Object.values(spec.paths ?? {})) {
 // tengan (ST103: undocumented status code). El formato coincide con el que
 // devuelve el servidor (success, statusCode, code, message).
 const STANDARD_ERRORS: Record<string, { description: string; ref: string }> = {
+  '204': { description: 'No Content', ref: '' },
   '400': {
     description: 'Bad Request',
     ref: '#/components/schemas/ErrorResponse',
@@ -138,14 +139,18 @@ for (const pathItem of Object.values(spec.paths ?? {})) {
     const responses = operation.responses as Record<string, unknown>;
     for (const [code, info] of Object.entries(STANDARD_ERRORS)) {
       if (!responses[code]) {
-        responses[code] = {
-          description: info.description,
-          content: {
-            'application/json': {
-              schema: { $ref: info.ref },
+        if (code === '204') {
+          responses[code] = { description: info.description };
+        } else {
+          responses[code] = {
+            description: info.description,
+            content: {
+              'application/json': {
+                schema: { $ref: info.ref },
+              },
             },
-          },
-        };
+          };
+        }
       }
     }
   }

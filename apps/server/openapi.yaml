@@ -4575,6 +4575,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -4645,6 +4647,8 @@ paths:
                     type: integer
                 type: object
           description: Attendance record created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -4708,6 +4712,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Attendance record deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -4785,6 +4791,8 @@ paths:
                     type: integer
                 type: object
           description: Attendance record updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -4883,6 +4891,8 @@ paths:
                     type: boolean
                 type: object
           description: Paginated client orders
+        "204":
+          description: No Content
         "400":
           description: Invalid query parameters
         "401":
@@ -4948,6 +4958,8 @@ paths:
                     type: boolean
                 type: object
           description: Client order created
+        "204":
+          description: No Content
         "400":
           description: Validation failed (empty details, >2 decimals, unknown saleId, ...)
         "401":
@@ -5020,6 +5032,8 @@ paths:
                     type: boolean
                 type: object
           description: Client order deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5089,6 +5103,8 @@ paths:
                     type: boolean
                 type: object
           description: Client order updated
+        "204":
+          description: No Content
         "400":
           description: Validation failed or invalid status transition (RN-ORD-011)
         "401":
@@ -5153,6 +5169,8 @@ paths:
                     type: boolean
                 type: object
           description: Client order converted; the response carries the new saleId
+        "204":
+          description: No Content
         "400":
           description: The order is cancelled and cannot be converted
         "401":
@@ -5214,6 +5232,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5284,6 +5304,8 @@ paths:
                     type: integer
                 type: object
           description: Client created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5347,6 +5369,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Client deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5424,6 +5448,8 @@ paths:
                     type: integer
                 type: object
           description: Client updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5501,6 +5527,8 @@ paths:
                     type: object
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5567,6 +5595,8 @@ paths:
                     $ref: "#/components/schemas/Department"
                 type: object
           description: Department created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5641,6 +5671,8 @@ paths:
                     type: object
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5706,6 +5738,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Department deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5779,6 +5813,8 @@ paths:
                     $ref: "#/components/schemas/Department"
                 type: object
           description: Department updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5856,6 +5892,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -5926,6 +5964,8 @@ paths:
                     type: integer
                 type: object
           description: Employee created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6010,6 +6050,8 @@ paths:
                     type: integer
                 type: object
           description: Account options
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6077,6 +6119,8 @@ paths:
                     type: integer
                 type: object
           description: Own employee record
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6140,6 +6184,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Employee deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6217,6 +6263,8 @@ paths:
                     type: integer
                 type: object
           description: Employee updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6320,6 +6368,8 @@ paths:
                     type: integer
                 type: object
           description: Account created and linked
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6392,6 +6442,8 @@ paths:
                     type: integer
                 type: object
           description: Employee unlinked
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6476,6 +6528,8 @@ paths:
                     type: integer
                 type: object
           description: Employee linked
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6626,6 +6680,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6707,6 +6763,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6784,6 +6842,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6853,6 +6913,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -6941,6 +7003,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7024,6 +7088,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7094,6 +7160,8 @@ paths:
                     type: integer
                 type: object
           description: Expense created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7157,6 +7225,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Expense deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7237,6 +7307,8 @@ paths:
                     type: integer
                 type: object
           description: Expense updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7314,6 +7386,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7387,6 +7461,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7450,6 +7526,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Inventory Movement deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7529,6 +7607,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7610,6 +7690,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7687,6 +7769,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7756,6 +7840,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7844,6 +7930,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -7968,6 +8056,8 @@ paths:
                     type: string
                 type: object
           description: List of payroll records
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8054,6 +8144,8 @@ paths:
       responses:
         "201":
           description: Payroll record created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8113,6 +8205,8 @@ paths:
       responses:
         "200":
           description: Payroll record deleted successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8177,6 +8271,8 @@ paths:
       responses:
         "200":
           description: Payroll record partially updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8250,6 +8346,8 @@ paths:
       responses:
         "200":
           description: Nómina con el estado resultante (paymentDate al pasar a PAID)
+        "204":
+          description: No Content
         "400":
           description: Transición no permitida (PAID y CANCELLED son terminales)
         "401":
@@ -8319,6 +8417,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8392,6 +8492,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8467,6 +8569,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8547,6 +8651,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8651,6 +8757,8 @@ paths:
                     type: boolean
                 type: object
           description: List of permissions retrieved successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8711,6 +8819,8 @@ paths:
                     type: boolean
                 type: object
           description: Permission created successfully
+        "204":
+          description: No Content
         "400":
           description: Invalid request body
         "401":
@@ -8772,6 +8882,8 @@ paths:
                     type: boolean
                 type: object
           description: Permission deleted successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8835,6 +8947,8 @@ paths:
                     type: boolean
                 type: object
           description: Permission partially updated successfully
+        "204":
+          description: No Content
         "400":
           description: Invalid request body
         "401":
@@ -8896,6 +9010,8 @@ paths:
                     type: object
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -8962,6 +9078,8 @@ paths:
                     $ref: "#/components/schemas/Position"
                 type: object
           description: Position created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9036,6 +9154,8 @@ paths:
                     type: object
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9101,6 +9221,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Position deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9174,6 +9296,8 @@ paths:
                     $ref: "#/components/schemas/Position"
                 type: object
           description: Position updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9239,6 +9363,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9344,6 +9470,8 @@ paths:
                     type: boolean
                 type: object
           description: Paginated provider orders
+        "204":
+          description: No Content
         "400":
           description: Invalid query parameters
         "401":
@@ -9409,6 +9537,8 @@ paths:
                     type: boolean
                 type: object
           description: Provider order created
+        "204":
+          description: No Content
         "400":
           description: Validation failed (empty details, >2 decimals, unknown purchaseId,
             ...)
@@ -9482,6 +9612,8 @@ paths:
                     type: boolean
                 type: object
           description: Provider order deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9551,6 +9683,8 @@ paths:
                     type: boolean
                 type: object
           description: Provider order updated
+        "204":
+          description: No Content
         "400":
           description: Validation failed or invalid status transition (RN-ORD-011)
         "401":
@@ -9615,6 +9749,8 @@ paths:
                     type: boolean
                 type: object
           description: Provider order converted; the response carries the new purchaseId
+        "204":
+          description: No Content
         "400":
           description: The order is cancelled and cannot be converted
         "401":
@@ -9677,6 +9813,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9758,6 +9896,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9847,6 +9987,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -9966,6 +10108,8 @@ paths:
                     type: integer
                 type: object
           description: List of purchases retrieved successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10036,6 +10180,8 @@ paths:
                     type: integer
                 type: object
           description: Purchase created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10095,6 +10241,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/schemas/DeleteResponse"
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10172,6 +10320,8 @@ paths:
                     type: integer
                 type: object
           description: Purchase updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10250,6 +10400,8 @@ paths:
                     type: integer
                 type: object
           description: Purchase status updated
+        "204":
+          description: No Content
         "400":
           description: Invalid status transition
         "401":
@@ -10321,6 +10473,8 @@ paths:
                     type: boolean
                 type: object
           description: List of sales
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10387,6 +10541,8 @@ paths:
                     type: string
                 type: object
           description: Sale created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10450,6 +10606,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Sale deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10523,6 +10681,8 @@ paths:
                     type: string
                 type: object
           description: Sale updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10597,6 +10757,8 @@ paths:
                     type: string
                 type: object
           description: Sale status updated
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10670,6 +10832,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10752,6 +10916,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10837,6 +11003,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10918,6 +11086,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -10989,6 +11159,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11077,6 +11249,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11160,6 +11334,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11248,6 +11424,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11331,6 +11509,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11404,6 +11584,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11474,6 +11656,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11537,6 +11721,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Stock entry deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11612,6 +11798,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11692,6 +11880,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11769,6 +11959,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11839,6 +12031,8 @@ paths:
                     type: integer
                 type: object
           description: User created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11916,6 +12110,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -11979,6 +12175,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: User deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12056,6 +12254,8 @@ paths:
                     type: integer
                 type: object
           description: User updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12173,6 +12373,8 @@ paths:
                     type: boolean
                 type: object
           description: List of vacation records
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12274,6 +12476,8 @@ paths:
                     type: boolean
                 type: object
           description: Vacation record created successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12326,6 +12530,8 @@ paths:
       responses:
         "200":
           description: Devengo procesado
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12374,6 +12580,8 @@ paths:
       responses:
         "200":
           description: canApproveVacation / canApprovePermission (booleans)
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12437,6 +12645,8 @@ paths:
       responses:
         "200":
           description: accrued, used y remaining (días)
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12509,6 +12719,8 @@ paths:
                     type: boolean
                 type: object
           description: Vacation record deleted successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12600,6 +12812,8 @@ paths:
                     type: boolean
                 type: object
           description: Vacation record updated successfully
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12677,6 +12891,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12750,6 +12966,8 @@ paths:
                     type: integer
                 type: object
           description: Created
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12813,6 +13031,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
           description: Warehouse deleted
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
@@ -12893,6 +13113,8 @@ paths:
                     type: integer
                 type: object
           description: OK
+        "204":
+          description: No Content
         "400":
           content:
             application/json:
