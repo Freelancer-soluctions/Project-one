@@ -331,6 +331,18 @@ reported`, un mensaje que no sugiere en absoluto que la causa sea un nombre. Pre
 > ruleset. El `outputs.shared` que la nota original atribuía a `actionlint` hoy no gatea ningún job de lint de
 > workflows.
 
+**Agregadores de Stage 9 (`deploy.yml`, change `cd-stage9-aggregator-topology`):** región `STAGE 9 AGGREGATORS`;
+modos en `scripts/ci/stage-aggregator-verdict.mjs` con skip set vacío (ningún skip autorizado: Stage 9 es el gate
+final antes de producción). `if: always()`, `timeout-minutes: 5`.
+
+| Job (`deploy.yml`)   | name (exacto)                | needs                                                                                       | Modo                 | Estado actual                                                                                                                                                            |
+| -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stage9-testing`     | Stage 9 Testing Complete     | `cd-stage9-acceptance-verification`                                                         | `stage9-testing`     | Activo (`cd-stage9-acceptance-verification`); `cd-stage9-evidence-archive` vive en `stage9-governance` cuando aterrice (sin duplicar el archive)                         |
+| `stage9-performance` | Stage 9 Performance Complete | `cd-stage9-performance-verification`                                                        | `stage9-performance` | Activo: verificación del record de performance de Stage 8 (`cd-stage9-performance-verification`, fail-closed: integridad, enlace, soak, baseline, veredicto)             |
+| `stage9-governance`  | Stage 9 Governance Complete  | `cd-stage9-evidence-archive`, `cd-stage9-governance-gate`                                   | `stage9-governance`  | Activo: archive + governance gate A→B→C fail-closed (`cd-stage9-governance-gate`); el approval humano (`stage9-approval-gate.yml`, workflow_dispatch) alimenta la fase B |
+| `stage9-security`    | Stage 9 Security Complete    | `cd-stage9-policy-waf-ingress`, `cd-stage9-security-gate`, `cd-stage9-pentest-verification` | `stage9-security`    | Activo: policy WAF Ingress + security gate (DAST + Prowler) + pentest evidence verification (condicional, fail-closed)                                                   |
+| `stage9-complete`    | Stage 9 Complete             | `stage9-testing`, `stage9-performance`, `stage9-governance`, `stage9-security`              | `stage9-complete`    | Enganchado a `deploy-production.needs` (el deploy a producción no procede si un agregador de Stage 9 falla)                                                              |
+
 ### 3.3.1 Convención de nombres de job por bloque (change `ci-job-naming-normalization`, archivado 2026-10-03)
 
 El `name:` de un job es su interfaz humana: es lo que se lee en la pestaña Checks del PR. La convención del repo es

@@ -142,8 +142,8 @@ Change `cd-stage9-acceptance-verification` (topología `cd-stage9-aggregator-top
   es de `cd-stage9-waiver-expiry`).
 - **Rechazo**: un record "rejected" se conserva y bloquea.
 - **Salida**: veredicto PASS/FAIL + referencia al record → GOVERNANCE de Stage 9 (consolidación de audit trail +
-  Compliance evidence archive); registrado en `stage9-testing`. Topología: `cd-stage9-aggregator-topology` (modos ya
-  añadidos al script; jobs en deploy.yml pendientes).
+  Compliance evidence archive); registrado en `stage9-testing`. Topología: `cd-stage9-aggregator-topology` (modos en
+  el script; 5 jobs agregadores y `stage9-complete` → `deploy-production.needs` en `deploy.yml`; ver `docs/ci-cd/stage9-aggregator-topology.md`).
 
 ## 6. Alineación
 

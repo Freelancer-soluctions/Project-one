@@ -5,6 +5,11 @@ Cubre el change `cd-stage9-acceptance-verification`. **Bloqueante**
 repetir UAT. Contrato de consumo: `docs/quality/test-evidence-convention.md`
 §5.3.
 
+> **Consumidor downstream (Stage 10 DEPLOY box, §14.9):** el record PASS de Stage 9
+> debe estar **vigente para el digest a desplegar**. El DEPLOY box falla cerrado si el
+> record no está vigente o el digest difiere del aprobado en Stage 9 / desplegado en
+> staging. El deploy a producción no re-valida Stages 5–9: solo verifica precondiciones.
+
 ## 1. Script
 
 `scripts/ci/stage9-acceptance-verification.mjs`:

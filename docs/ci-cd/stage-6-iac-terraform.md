@@ -15,6 +15,12 @@ ECR, IAM OIDC, ACM y el backend de estado. También deja el carril de
 Fuera de alcance: producción (Stage 10), cron de drift (Stage 10), Infracost,
 creación de secretos de aplicación (C7), hosting de Unleash (C4) y EKS (C6).
 
+> **Producción (Stage 10 DEPLOY box, §14.9):** el apply de producción usa `terraform plan -out`
+> → `terraform show` del plan guardado (evidencia) → `apply` SOLO de ese binario. Aplicar un plan
+> guardado no pide confirmación: el gate es el record PASS de Stage 9, no el prompt. Si el plan
+> incluye destroy/replace, se detiene y exige confirmación explícita. Credenciales de plan y de
+> apply separadas.
+
 ```text
 infrastructure/
 ├── bootstrap/            # one-off: S3 state + DynamoDB locks (state local)

@@ -226,6 +226,12 @@ Smoke Suite de Stage 7 (`npm run test:smoke`), que sigue separada en el mismo jo
 `/health` (liveness) para no reiniciar tasks durante `migrate deploy`. El agregador `stage6-testing-complete` es
 estricto (ningún skip autorizado) y debe bindearse al ruleset `21227644` (acción manual).
 
+**Frontera Stage 6 vs Stage 10 TESTING**: el deployment smoke de Stage 6 (health/digest/migraciones/TLS) verifica que
+el deploy aterrizó. Los **Production Smoke Tests** de Stage 10 (`@smoke-prod`, solo lectura, ruta pública real)
+verifican el release YA promovido al 100% y aportan lo que solo existe en producción (DNS, certificado, CDN/ALB,
+configuración, secretos, integraciones reales). No se repiten: Stage 6 no ejecuta journeys de usuario y Stage 10 no
+re-verifica health/digest/migraciones. Ver `docs/ci-cd/ci-cd-pipeline-empresarial.md` §14.10.
+
 ## 9c. SECURITY — gates de Stage 6
 
 | Gate                     | Qué verifica                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Dónde                                                                             |

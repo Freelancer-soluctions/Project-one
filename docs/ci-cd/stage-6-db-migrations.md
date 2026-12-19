@@ -11,6 +11,11 @@ Stage 6 ejecuta la fase **expand** (aditiva) de las migraciones Prisma contra la
 y las migraciones de **producción** son Stage 10
 (`cd-stage10-contract-migrations`); Stage 6 no las toca.
 
+> **Producción:** la fase EXPAND se ejecuta en el DEPLOY box de Stage 10 (§14.9 del pipeline
+> empresarial) sobre la RDS de producción, con el mismo invariante expand-only. El CONTRACT
+> (destructivo) es un release posterior y separado (`cd-stage10-contract-migrations`), solo tras
+> rollout al 100%, ventana de rollback vencida y snapshot verificado.
+
 ## 2. Orden del deploy (por qué importa)
 
 ```text

@@ -11,8 +11,8 @@ dispare 429/503 inesperados.
 
 ## 1. Contador propio por identidad
 
-En `e2e/performance/load-test.js` (y el helper reutilizable
-`e2e/performance/rate-limit-load.js` para el spike cuando exista):
+En `e2e/performance/load-test.js` y `e2e/performance/spike-test.js` (ambos
+usan el helper reutilizable `e2e/performance/rate-limit-load.js`):
 
 - `http_429`: contador histórico (todos los 429), threshold `count==0`.
 - `rate_limit_expected_429`: 429 cuando la tasa ofrecida alcanza o supera el
@@ -63,16 +63,19 @@ belowLimit, expected429, unexpected429, unexpected503, exemption}` para
   `evidence-performance-rate-limit-load-<run_id>` (`if: always()`).
 - `stage8-performance-complete.needs` incluye `performance-rate-limit-load`.
   Skip autorizado solo cuando `RATE_LIMIT_LOAD_ACTIVE != 'true'`.
-- Spike: el helper `e2e/performance/rate-limit-load.js` queda listo para que
-  `ci-stage8-spike-test-gate` lo importe y añada los mismos contadores. El job
-  de spike todavía no existe en este change.
+- Spike (`performance-spike-test`): recibe las mismas variables
+  `RATE_LIMIT_*`; `spike-test.js` usa los contadores propios por identidad y
+  `spike-verdict.mjs` falla si hay 429/503 inesperados con rate-limit activo
+  (los 429 esperados por ráfaga fuera de límite no bloquean). Sin rate-limit
+  activo queda N/A. El `rateLimit` se emite en `spike-summary.json`.
 
 ## 5. Pruebas
 
 `scripts/ci/rate-limit-load.test.mjs`: identidades (cabecera/cookie), tasa
 segura por identidad y anónima 1 IP, clasificación 429 esperado vs inesperado y
 503, política de exención (IP/producción/cabecera/manifiesto/CLI), contrato de
-`load-test.js`, veredicto y wiring del workflow/agregador.
+`load-test.js` y `spike-test.js`, veredicto de load y de spike, y wiring del
+workflow/agregador (load y spike).
 
 ## 6. Pendiente externo
 
