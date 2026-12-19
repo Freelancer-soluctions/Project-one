@@ -1,0 +1,99 @@
+name: DORA Metrics Export (Stage 11)
+
+# ============================================================
+# Export de las cinco métricas DORA (change `cd-stage11-dora-export`)
+# ============================================================
+# Fuente: dora.dev. Reporte, NO gate de merge. Consume el deploy history de
+# producción (Stages 7-10) desde la API de GitHub (deployments + statuses +
+# fecha del commit) y publica `dora-metrics.json` + resumen markdown como
+# issue mensual y artifact (90 días). Si el export falla, el job falla y
+# notifica abriendo/comentando un issue.
+on:
+  schedule:
+    - cron: '0 5 * * 1' # lunes 05:00 UTC (semanal)
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Ventana de análisis en días (default 30)'
+        required: false
+        default: '30'
+
+permissions:
+  contents: read
+
+jobs:
+  dora-export:
+    name: 'Stage 11: DORA Metrics Export (5 metrics)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # issue mensual del reporte + notificación de fallo
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Export DORA metrics (5 metrics)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DORA_DAYS: ${{ inputs.days || vars.DORA_WINDOW_DAYS || '30' }}
+        run: |-
+          set -euo pipefail
+          node scripts/ci/dora-metrics-export.mjs \
+            --github \
+            --repo "${GITHUB_REPOSITORY}" \
+            --token "${GH_TOKEN}" \
+            --days "${DORA_DAYS}" \
+            --out-json dora-metrics/dora-metrics.json \
+            --out-md dora-metrics/dora-metrics-summary.md
+
+      - name: Open or update monthly DORA issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          MONTH="$(date -u +%Y-%m)"
+          TITLE="[dora-metrics] $MONTH"
+          BODY="dora-metrics/dora-metrics-summary.md"
+          NUMBER="$(gh issue list --state open --search "$TITLE in:title" --json number,title \
+            --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)"
+          if [ -n "${NUMBER}" ]; then
+            gh issue edit "${NUMBER}" --body-file "${BODY}"
+            echo "Issue #${NUMBER} actualizado."
+          else
+            gh issue create --title "${TITLE}" --body-file "${BODY}"
+          fi
+
+      - name: Upload DORA metrics evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-dora-metrics-${{ github.run_id }}
+          path: dora-metrics
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Notify export failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TITLE="[dora-metrics] export failed"
+          BODY="El export de métricas DORA falló en ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (change \`cd-stage11-dora-export\`)."
+          NUMBER="$(gh issue list --state open --search "$TITLE in:title" --json number,title \
+            --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)"
+          if [ -n "${NUMBER}" ]; then
+            gh issue comment "${NUMBER}" --body "${BODY}"
+          else
+            gh issue create --title "${TITLE}" --body "${BODY}"
+          fi

@@ -1,0 +1,62 @@
+name: Change Request (Stage 9 Governance Gate)
+description: Change request obligatorio para el gate de gobernanza de Stage 9 (aprobación humana B). Stage 9 autoriza el ID; Stage 10 registra el despliegue contra él.
+title: '[change-request] <resumen del cambio>'
+labels:
+  - change-request
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Este Issue es el **Change Request** (ID de cambio) que exige la fase B del
+        gate `cd-stage9-governance-gate`. Sin ID (y sin aprobador registrado en
+        `vars.STAGE9_APPROVER_ALLOWLIST`) la aprobación humana falla en cerrado.
+  - type: input
+    id: change-id
+    attributes:
+      label: ID de cambio
+      description: Identificador único del cambio (usado por Stage 9 y Stage 10).
+      placeholder: CR-2026-001
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Clasificación de riesgo
+      description: Clasificación automática (rutas auth/pagos/IAM/IaC/migraciones/ingress público o label risk:high) o estándar.
+      options:
+        - standard
+        - high
+    validations:
+      required: true
+  - type: input
+    id: rollback
+    attributes:
+      label: Enlace al plan/rollback
+      description: Referencia al rollback gate (digest anterior retenido + attestation verificada).
+      placeholder: docs/ci-cd/stage9-governance-gate.md#rollback
+    validations:
+      required: true
+  - type: input
+    id: freeze-exception
+    attributes:
+      label: Excepción de code freeze (si aplica)
+      description: Motivo y aprobador de la excepción acotada; vacío si no hay freeze activo.
+    validations:
+      required: false
+  - type: input
+    id: srb
+    attributes:
+      label: Security Review Board (SRB)
+      description: 'Solo si riesgo alto: referencia de la aprobación SRB.'
+    validations:
+      required: false
+  - type: dropdown
+    id: emergency
+    attributes:
+      label: Ruta de emergencia
+      description: Checklist reducido + post-revisión (mismo criterio que UAT).
+      options:
+        - 'no'
+        - 'yes'
+    validations:
+      required: true

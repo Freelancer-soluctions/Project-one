@@ -46,6 +46,7 @@ rules:
       - coverage-mutation-nightly.yml
       - coverage-ratchet-monthly.yml
       - deploy.yml
+      - dora-metrics.yml
       - nightly-full-suite.yml
       - order-dependence-audit.yml
       - pbt-nightly.yml

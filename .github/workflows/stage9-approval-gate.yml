@@ -1,17 +1,21 @@
 name: Stage 9 Approval Gate (workflow_dispatch)
 
-# Gate humano de Stage 9 para repos privados en plan Free (donde required reviewers
-# no son exigibles). Sustituye `environment: production` (no-op). Dejar el original
-# como comentario # en deploy.yml.
+# Gate humano de Stage 9 para repos privados en plan Free (donde required
+# reviewers no son exigibles). Sustituye `environment: production` (no-op;
+# queda comentado en deploy.yml). Valida el aprobador contra
+# `vars.STAGE9_APPROVER_ALLOWLIST` (fail-closed si está vacía) y registra la
+# aprobación como artifact auditable (`evidence-stage9-approval-<run_id>`).
 on:
   workflow_dispatch:
     inputs:
       approver:
         description: 'Aprobador registrado (allowlist)'
         required: true
+        type: string
       change_record:
         description: 'Change record / ticket linkage (Stage 9/10)'
         required: false
+        type: string
 
 permissions:
   contents: read
@@ -22,15 +26,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Validate approver allowlist
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Validate approver allowlist (fail-closed) and record approval
         env:
           APPROVER: ${{ inputs.approver }}
+          ALLOWLIST: ${{ vars.STAGE9_APPROVER_ALLOWLIST }}
           CHANGE_RECORD: ${{ inputs.change_record }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          REF: ${{ github.ref }}
         run: |
-          echo "Approver: $APPROVER"
-          # TODO: validar contra vars.STAGE9_APPROVER_ALLOWLIST
-      - name: Record approval
-        env:
-          APPROVER: ${{ inputs.approver }}
-          CHANGE_RECORD: ${{ inputs.change_record }}
-        run: echo "Approved by $APPROVER for change $CHANGE_RECORD"
+          set -euo pipefail
+          node scripts/ci/stage9-approval.mjs \
+            --approver "${APPROVER:-}" \
+            --allowlist "${ALLOWLIST:-}" \
+            --change-record "${CHANGE_RECORD:-}" \
+            --actor "${ACTOR:-}" \
+            --repository "${REPOSITORY:-}" \
+            --run-id "${RUN_ID:-}" \
+            --ref "${REF:-}" \
+            --out stage9-approval/approval-record.json
+
+      - name: Upload approval record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-approval-${{ github.run_id }}
+          path: stage9-approval
+          retention-days: 90
+          if-no-files-found: warn
