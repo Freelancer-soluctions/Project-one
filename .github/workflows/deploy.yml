@@ -13,6 +13,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm_destroy:
+        description: 'Confirmacion explicita destroy/replace en IaC prod (workflow_dispatch:<actor>:<motivo>)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -1088,11 +1094,20 @@ jobs:
         governance-acceptance-record,
         governance-release-readiness-report,
         stage9-complete,
+        stage10-deploy-preconditions,
+        stage10-deploy-iac,
+        stage10-deploy-db,
+        stage10-deploy-strategy,
+        stage10-deploy-analysis,
+        stage10-deploy-cdn,
+        stage10-deploy-testing,
+        stage10-deploy-governance,
       ]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
       group: deploy-production
+      cancel-in-progress: false
       queue: max
     permissions:
       id-token: write
@@ -3983,6 +3998,439 @@ jobs:
         run: node scripts/ci/stage-aggregator-verdict.mjs stage9-complete
 
   # ============================================================
+  # STAGE 10: DEPLOY PRECONDITIONS (fail-closed)
+  # (change `cd-stage10-deploy-preconditions`)
+  # Bloqueante, fail-closed (NO if: always()). Antes de aplicar verifica:
+  #   - digest candidato == record PASS de Stage 9 == digest de staging
+  #     (sin rebuild); record vigente (commit SHA + digest + edad maxima);
+  #   - gh attestation verify (provenance + SBOM SPDX + CycloneDX) con
+  #     issuer y signer workflow del build;
+  #   - probe OIDC (sub real validado; aud=sts.amazonaws.com; IDs inmutables
+  #     si el repo se creo despues de 2026-07-15);
+  #   - credenciales plan (read-only) y apply (mutacion) separadas; el rol
+  #     apply solo se asume tras el gate de Stage 9;
+  #   - concurrencia deploy-production: cancel-in-progress false, encolado.
+  # Reconciliacion (D7): deploy-production conserva sus checks de acceptance
+  # record, release readiness y pin de digest; este job no los duplica:
+  # consume el report PASS de cd-stage9-acceptance-verification y anade
+  # attestation, OIDC, separacion de creds y concurrencia.
+  # ============================================================
+  cd-stage10-deploy-preconditions:
+    name: 'Stage 10: Deploy Preconditions (fail-closed)'
+    needs: [cd-stage9-acceptance-verification]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 9 acceptance verification report
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage9-acceptance-verification-${{ github.run_id }}
+          path: preconditions-input/stage9
+
+      - name: Verify build attestations for the candidate digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find preconditions-input/stage9 -name 'acceptance-verification.json' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -z "${RECORD}" ]; then
+            echo "::error::acceptance-verification.json ausente: precondiciones no verificables (fail-closed)"
+            exit 1
+          fi
+          DIGEST="$(jq -r '.reference.digest // empty' "${RECORD}")"
+          if [ -z "${DIGEST}" ]; then
+            echo "::error::digest ausente en el report de Stage 9 (fail-closed)"
+            exit 1
+          fi
+          mkdir -p preconditions-input
+          RESULTS=preconditions-input/attestations.json
+          printf '{"digest":"%s","verifications":[' "${DIGEST}" > "${RESULTS}"
+          FIRST=1
+          for PT in '' 'https://spdx.dev/Document/v2.3' 'https://cyclonedx.org/bom/v1'; do
+            if [ "$FIRST" -eq 0 ]; then printf ',' >> "${RESULTS}"; fi
+            FIRST=0
+            if [ -z "$PT" ]; then PT_ARG=''; PT_JSON='null'; else PT_ARG="--predicate-type $PT"; PT_JSON="\"$PT\""; fi
+            set +e
+            gh attestation verify "oci://${REPO%%/*}/project-one-server@${DIGEST}" \
+              --repo "$REPO" \
+              --signer-workflow "$REPO/.github/workflows/build.yml" \
+              --source-ref refs/heads/main \
+              --deny-self-hosted-runners \
+              $PT_ARG > /tmp/attest-out.txt 2>&1
+            RC=$?
+            set -e
+            if [ "$RC" -eq 0 ]; then
+              printf '{"predicateType":%s,"conclusion":"success","status":"completed","issuer":"https://token.actions.githubusercontent.com","signerWorkflow":"%s"}' "$PT_JSON" "${REPO}/.github/workflows/build.yml" >> "${RESULTS}"
+            else
+              printf '{"predicateType":%s,"conclusion":"failure","status":"completed","issuer":"","signerWorkflow":""}' "$PT_JSON" >> "${RESULTS}"
+            fi
+          done
+          printf ']}' >> "${RESULTS}"
+
+      - name: Verify deploy preconditions (fail-closed)
+        env:
+          STAGE10_CANDIDATE_DIGEST: ${{ vars.STAGE10_CANDIDATE_DIGEST }}
+          STAGE10_STAGING_DIGEST: ${{ vars.STAGE10_STAGING_DIGEST }}
+          STAGE10_PLAN_ROLE_ARN: ${{ vars.STAGE10_PLAN_ROLE_ARN }}
+          STAGE10_APPLY_ROLE_ARN: ${{ vars.STAGE10_APPLY_ROLE_ARN }}
+          STAGE10_OIDC_SUB: ${{ vars.STAGE10_OIDC_SUB }}
+          STAGE10_OIDC_AUD: ${{ vars.STAGE10_OIDC_AUD || 'sts.amazonaws.com' }}
+          STAGE10_OIDC_PROBE_VERIFIED: ${{ vars.STAGE10_OIDC_PROBE_VERIFIED || 'false' }}
+          STAGE10_REPO_CREATED_AFTER_CUTOFF: ${{ vars.STAGE10_REPO_CREATED_AFTER_CUTOFF || 'false' }}
+          STAGE10_RECORD_MAX_AGE_DAYS: ${{ vars.STAGE10_RECORD_MAX_AGE_DAYS || '30' }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find preconditions-input/stage9 -name 'acceptance-verification.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/deploy-preconditions.mjs \
+            --record "${RECORD:-preconditions-input/stage9/acceptance-verification.json}" \
+            --attestation-results preconditions-input/attestations.json \
+            --expected-workflow "${GITHUB_REPOSITORY}/.github/workflows/build.yml" \
+            --workflow .github/workflows/deploy.yml \
+            --out stage10-reports/deploy-preconditions.json
+
+      - name: Upload deploy preconditions evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-deploy-preconditions-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10: PLACEHOLDERS DE MEMBER JOBS (orden/topologia)
+  # (change `cd-stage10-deploy-aggregator-topology`)
+  # Jobs reales los definen los changes pendientes: cd-stage10-roll-forward-hotfix,
+  # cd-stage10-immutable-release y cd-stage10-production-smoke
+  # (job testing-production-smoke). Existen para que los agregadores
+  # stage10-deploy-* puedan declarar needs y pasar actionlint. Reemplazar al
+  # aterrizar cada change.
+  # ============================================================
+  cd-stage10-roll-forward-hotfix:
+    name: 'Stage 10: Roll-forward / Hotfix-forward (placeholder — change cd-stage10-roll-forward-hotfix)'
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Report placeholder
+        run: |
+          echo "::notice title=Stage 10 Roll-forward / Hotfix::Placeholder de orden; lo reemplaza el change cd-stage10-roll-forward-hotfix."
+
+  # ============================================================
+  # STAGE 10 GOVERNANCE: DEPLOYMENT EVENT RECORD (if: always)
+  # (change `cd-stage10-deployment-event-record`)
+  # Bloqueante. Escribe SIEMPRE (if: always(), incluso fallo, aborto y
+  # rollback) el audit trail de produccion via Deployments API
+  # (required_contexts: [], auto_merge: false; in_progress -> success/failure;
+  # deploys previos con exito pasan a inactive). Campos completos (D4).
+  # Procedencia condicional: attestation solo en repo publico o Enterprise
+  # Cloud; si no, digest + SHA-256 del manifiesto (fail-closed). Copia durable
+  # a Stage 9 archive / Stage 11 export (GitHub conserva estados previos 90 d).
+  # needs: [testing-production-smoke, cd-stage10-immutable-release] (la tarea
+  # cita el change cd-stage10-production-smoke; su job en la topologia es
+  # testing-production-smoke).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-deployment-event-record:
+    name: 'Stage 10: Deployment Event Record (if: always)'
+    needs: [testing-production-smoke, cd-stage10-immutable-release]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: write
+      attestations: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 release readiness evidence (manifest)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: event-input/readiness
+
+      - name: Record deployment event (always)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          STAGE10_DEPLOY_STARTED_AT: ${{ vars.STAGE10_DEPLOY_STARTED_AT || '' }}
+          STAGE10_REPO_VISIBILITY: ${{ vars.STAGE10_REPO_VISIBILITY || 'private' }}
+          STAGE10_GH_PLAN: ${{ vars.STAGE10_GH_PLAN || 'free' }}
+          STAGE10_DEPLOY_OUTCOME: ${{ (needs.testing-production-smoke.result == 'success' && needs.cd-stage10-immutable-release.result == 'success') && 'success' || 'failure' }}
+          STAGE10_COMMIT_SHA: ${{ github.sha }}
+          STAGE10_PREVIOUS_DEPLOY_SHA: ${{ vars.STAGE10_PREVIOUS_DEPLOY_SHA || 'none' }}
+          STAGE10_DEPLOY_DIGEST: ${{ vars.STAGE10_CANDIDATE_DIGEST }}
+          STAGE10_ACTOR: ${{ github.actor }}
+          STAGE10_STRATEGY: ${{ vars.STAGE10_STRATEGY || 'canary' }}
+          STAGE10_STAGE9_RECORD_REF: ${{ vars.STAGE10_STAGE9_RECORD_REF || format('evidence-stage9-acceptance-verification-{0}', github.run_id) }}
+          STAGE10_CANARY_ANALYSIS_RUN: ${{ format('evidence-stage10-canary-analysis-rollback-{0}', github.run_id) }}
+          STAGE10_IAC_PLAN_REF: ${{ vars.STAGE10_IAC_PLAN_REF || 'N/A' }}
+          STAGE10_MIGRATION_EXPAND_REF: ${{ format('evidence-stage10-db-expand-{0}', github.run_id) }}
+          STAGE10_SMOKE_RESULT: ${{ needs.testing-production-smoke.result || 'skipped' }}
+          STAGE10_MARK: ${{ vars.STAGE10_DEPLOY_MARK || 'none' }}
+          STAGE10_CHANGE_ID: ${{ vars.STAGE10_CHANGE_ID || format('run:{0}', github.run_id) }}
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find event-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/stage10-deployment-event-record.mjs \
+            --repo "${GITHUB_REPOSITORY}" \
+            --manifest "${MANIFEST:-event-input/readiness/evidence-manifest.json}" \
+            --out stage10-reports/deployment-event-record.json \
+            --archive-out stage10-reports/deployment-event-record.durable.json
+
+      - name: Upload deployment event record (durable copy)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-deployment-event-record-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  cd-stage10-immutable-release:
+    name: 'Stage 10: Immutable Release (placeholder — change cd-stage10-immutable-release)'
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Report placeholder
+        run: |
+          echo "::notice title=Stage 10 Immutable Release::Placeholder de orden; lo reemplaza el change cd-stage10-immutable-release."
+
+  # ============================================================
+  # STAGE 10 GOVERNANCE: DORA CAPTURE (advisory, if: always)
+  # (change `cd-stage10-dora-capture`)
+  # Advisory desde dia 1: SOLO emite eventos DORA (frecuencia, lead time con
+  # SHA anterior, cambio fallido y retrabajo por marcas rollback/hotfix); NO
+  # calcula ni exporta (Stage 11). Job separado del record (D3), if: always(),
+  # best-effort: siempre exit 0; fallos como warning. Membership declarada
+  # aqui; el registro en `stage10-deploy-*` (needs) solo lo escribe
+  # `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-dora-capture:
+    name: 'Stage 10: DORA Capture (advisory, if: always)'
+    needs: [cd-stage10-deployment-event-record]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download deployment event record
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage10-deployment-event-record-${{ github.run_id }}
+          path: dora-input/record
+
+      - name: Emit DORA events (advisory, always exit 0)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          RECORD="$(find dora-input/record -name 'deployment-event-record.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/stage10-dora-capture.mjs \
+            --record "${RECORD:-dora-input/record/deployment-event-record.json}" \
+            --environment "${STAGE10_ENVIRONMENT:-production}" \
+            --out stage10-reports/dora-capture.json \
+            --events-out stage10-reports/dora-events.json
+
+      - name: Upload DORA events evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-dora-capture-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  testing-production-smoke:
+    name: 'Stage 10: Production Smoke Tests (placeholder — change cd-stage10-production-smoke)'
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Report placeholder
+        run: |
+          echo "::notice title=Stage 10 Production Smoke::Placeholder de orden; lo reemplaza el change cd-stage10-production-smoke."
+
+  # ============================================================
+  # STAGE 10 DEPLOY: IaC APPLY (produccion, fail-closed)
+  # (change `cd-stage10-iac-apply`)
+  # Bloqueante si hay cambio de infra; N/A si no (exit 0). Plan con rol
+  # read-only (STAGE10_PLAN_ROLE_ARN) -> plan -out=plan.tfplan -> show
+  # (evidencia legible + JSON) -> gate Stage 9 (preconditions PASS) +
+  # destroy/replace (PAUSA y exige confirmacion explicita via
+  # workflow_dispatch o environment) -> rol apply (STAGE10_APPLY_ROLE_ARN)
+  # solo tras el gate -> apply SOLO del plan guardado (nunca re-plan).
+  # Directorio: infrastructure/envs/prod (pendiente de crear en AWS/entorno
+  # prod; si falta -> FAIL fail-closed).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-iac-apply:
+    name: 'Stage 10: IaC Apply (produccion, fail-closed)'
+    needs: [cd-stage10-deploy-preconditions]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup Mise toolchain (locked)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          cache: false
+          install_args: --locked
+
+      - name: Download Stage 10 deploy preconditions report
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage10-deploy-preconditions-${{ github.run_id }}
+          path: preconditions-input
+
+      - name: Configure AWS credentials (plan role, read-only)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.STAGE10_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-iac-plan-${{ github.run_id }}
+
+      - name: Terraform plan guardado (plan -out=plan.tfplan)
+        working-directory: infrastructure/envs/prod
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../stage10-reports
+          mise exec -- node ../../../scripts/ci/iac-apply-prod.mjs plan-out \
+            --dir . \
+            --out-file plan.tfplan \
+            --out ../../../stage10-reports/iac-plan.json
+
+      - name: Terraform show del plan guardado (evidencia + JSON)
+        working-directory: infrastructure/envs/prod
+        run: |
+          set -euo pipefail
+          mise exec -- terraform show -no-color plan.tfplan > plan-show.txt
+          mise exec -- terraform show -json plan.tfplan > plan.json
+
+      - name: Evaluate Stage 10 IaC gate (fail-closed / destroy gate)
+        id: iac-gate
+        env:
+          STAGE10_PLAN_ROLE_ARN: ${{ vars.STAGE10_PLAN_ROLE_ARN }}
+          STAGE10_APPLY_ROLE_ARN: ${{ vars.STAGE10_APPLY_ROLE_ARN }}
+          STAGE10_IAC_DESTROY_CONFIRMATION: ${{ github.event.inputs.confirm_destroy || vars.STAGE10_IAC_DESTROY_CONFIRMATION }}
+        run: |
+          set -euo pipefail
+          PRECONDITIONS="$(find preconditions-input -name 'deploy-preconditions.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/iac-apply-prod.mjs gate \
+            --preconditions "${PRECONDITIONS:-preconditions-input/deploy-preconditions.json}" \
+            --plan-json infrastructure/envs/prod/plan.json \
+            --plan-file infrastructure/envs/prod/plan.tfplan \
+            --role plan \
+            --plan-role-arn "${STAGE10_PLAN_ROLE_ARN}" \
+            --apply-role-arn "${STAGE10_APPLY_ROLE_ARN}" \
+            --out stage10-reports/iac-apply.json \
+            --github-output
+
+      - name: Configure AWS credentials (apply role, mutation) after Stage 9 gate
+        if: steps.iac-gate.outputs.verdict == 'PASS'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.STAGE10_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-iac-apply-${{ github.run_id }}
+
+      - name: Apply saved plan (plan.tfplan only, never re-plan)
+        if: steps.iac-gate.outputs.verdict == 'PASS'
+        working-directory: infrastructure/envs/prod
+        run: |
+          set -euo pipefail
+          mise exec -- node ../../../scripts/ci/iac-apply-prod.mjs apply-saved \
+            --dir . \
+            --plan-file plan.tfplan \
+            --out ../../../stage10-reports/iac-apply-result.json
+
+      - name: Upload IaC apply evidence (plan.tfplan + show)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-iac-apply-${{ github.run_id }}
+          path: |
+            infrastructure/envs/prod/plan.tfplan
+            infrastructure/envs/prod/plan.json
+            infrastructure/envs/prod/plan-show.txt
+            stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
   # STAGE 10: CANARY ANALYSIS + AUTO-ROLLBACK (fail-closed)
   # (change `cd-stage10-canary-analysis-rollback`)
   # Bloqueante: valida los manifests de Argo Rollouts (`deploy/argo-rollouts`):
@@ -4055,6 +4503,346 @@ jobs:
           path: stage10-reports
           retention-days: 90
           if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10: DB MIGRATION EXPAND (produccion, fail-closed)
+  # (change `cd-stage10-db-expand`)
+  # Bloqueante: solo migraciones aditivas (reutiliza migration-expand-guard);
+  # DROP/RENAME/TRUNCATE (CONTRACT) se rechazan (diferido a
+  # cd-stage10-contract-migrations). Corre despues de IaC apply y antes del
+  # deploy de app (canary). Sin migraciones pendientes -> N/A (exit 0). Si
+  # `prisma migrate deploy` falla -> FAIL (fail-closed). Sin
+  # `secrets.PROD_DATABASE_URL` no se aplica y se registra N/A (no bloquea).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-db-expand:
+    name: 'Stage 10: DB Migration EXPAND (produccion, fail-closed)'
+    needs: [cd-stage10-iac-apply]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Run EXPAND migration (expand-only, fail-closed)
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          STAGE10_IAC_STATUS: ${{ vars.STAGE10_IAC_STATUS || 'PASS' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/cd-stage10-db-expand.mjs \
+            --migrations apps/server/prisma/migrations \
+            --out stage10-reports/db-expand.json
+
+      - name: Upload DB EXPAND evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-db-expand-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  cd-stage10-canary-strategy:
+    name: 'Stage 10: Canary Strategy (fail-closed)'
+    needs: [cd-stage10-db-expand]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Validate canary strategy and registry (fail-closed)
+        env:
+          STAGE10_ROUTER_STATUS: ${{ vars.STAGE10_ROUTER_STATUS }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-canary-strategy.mjs \
+            --manifests deploy/argo-rollouts \
+            --registry deploy/strategies/registry.json \
+            --out stage10-reports/canary-strategy.json
+
+      - name: Upload canary strategy evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-canary-strategy-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10: CDN INVALIDATION (CloudFront)
+  # (change `cd-stage10-cdn-invalidation`)
+  # Bloqueante si CloudFront en uso; no bloquea el release (advisory
+  # post-100%). Invalidacion SOLO de paths no versionados (assets con hash NO
+  # se invalidan), despues de llegar al 100% del rollout. Cuota de 1.000 paths
+  # gratis/mes de toda la cuenta AWS (un comodin cuenta como 1). Si no hay
+  # CloudFront configurado -> N/A (exit 0). Fallo de invalidacion -> advisory
+  # (exit 0 + warning), no bloquea el release ni salta el gate smoke.
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-cdn-invalidation:
+    name: 'Stage 10: CDN Invalidation (CloudFront, advisory post-100%)'
+    needs: [cd-stage10-canary-analysis-rollback]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Invalidate non-versioned CDN paths (advisory)
+        env:
+          STAGE10_CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.STAGE10_CLOUDFRONT_DISTRIBUTION_ID }}
+          STAGE10_ROLLOUT_WEIGHT: ${{ vars.STAGE10_ROLLOUT_WEIGHT || '100' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-cdn-invalidation.mjs \
+            --paths-file deploy/cdn/invalidation-paths.txt \
+            --quota-ledger stage10-reports/cdn-quota.json \
+            --out stage10-reports/cdn-invalidation.json
+
+      - name: Upload CDN invalidation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-cdn-invalidation-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 DEPLOY AGGREGATORS (fail-closed, sin skips autorizados)
+  # (change `cd-stage10-deploy-aggregator-topology`)
+  # 8 modos stage10-deploy-* en scripts/ci/stage-aggregator-verdict.mjs;
+  # cada uno agrega sus member jobs (STAGE10_TOPOLOGY). Un failure, cancelled
+  # o skipped (aunque sea por deploy sin AWS) tine el agregador; N/A via exit 0
+  # cuenta como success. deploy-production.needs engancha a los agregadores,
+  # no a jobs individuales. Patron: if: always(), timeout-minutes: 5.
+  # ============================================================
+  stage10-deploy-preconditions:
+    name: Stage 10 Deploy Preconditions Complete
+    needs: [cd-stage10-deploy-preconditions]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 preconditions verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-preconditions
+
+  stage10-deploy-iac:
+    name: Stage 10 Deploy IaC Complete
+    needs: [cd-stage10-iac-apply]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 IaC verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-iac
+
+  stage10-deploy-db:
+    name: Stage 10 Deploy DB Complete
+    needs: [cd-stage10-db-expand]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 DB verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-db
+
+  stage10-deploy-strategy:
+    name: Stage 10 Deploy Strategy Complete
+    needs: [cd-stage10-canary-strategy, cd-stage10-traffic-router]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 strategy verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-strategy
+
+  stage10-deploy-analysis:
+    name: Stage 10 Deploy Analysis Complete
+    needs: [cd-stage10-canary-analysis-rollback, cd-stage10-roll-forward-hotfix]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 analysis verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-analysis
+
+  stage10-deploy-cdn:
+    name: Stage 10 Deploy CDN Complete
+    needs: [cd-stage10-cdn-invalidation]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 CDN verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-cdn
+
+  stage10-deploy-testing:
+    name: Stage 10 Deploy Testing Complete
+    needs: [testing-production-smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 testing verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-testing
+
+  stage10-deploy-governance:
+    name: Stage 10 Deploy Governance Complete
+    needs: [cd-stage10-deployment-event-record, cd-stage10-immutable-release, cd-stage10-dora-capture]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 governance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-governance
 
   # ============================================================
   # JOBS DE REPORTE: skipped jobs cuando falta AWS_ROLE_ARN
