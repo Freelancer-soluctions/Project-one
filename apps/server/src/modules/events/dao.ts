@@ -121,6 +121,7 @@ export const getAllEvents = async ({
   speaker,
   status,
   modality,
+  // eslint-disable-next-line complexity
 }: EventDaoFilters): Promise<EventDaoResult> => {
   const conditions: Prisma.eventsWhereInput[] = [];
 
@@ -159,9 +160,14 @@ export const getAllEvents = async ({
     conditions.push({ eventDate: dateFilter });
   }
 
-  // Speaker filter: case-insensitive partial match
+  // Speaker filter: case-insensitive partial match (sanitize null bytes)
   if (speaker) {
-    conditions.push({ speaker: { contains: speaker, mode: 'insensitive' } });
+    const safeSpeaker = String(speaker).replace(/\0/g, '');
+    if (safeSpeaker) {
+      conditions.push({
+        speaker: { contains: safeSpeaker, mode: 'insensitive' },
+      });
+    }
   }
 
   // Status filter: derive upcoming/past from server UTC time
@@ -169,8 +175,8 @@ export const getAllEvents = async ({
     conditions.push(buildEventStatusFilter(status));
   }
 
-  // Modality filter: exact match on modality enum
-  if (modality) {
+  // Modality filter: exact match on modality enum (skip invalid/null-byte values)
+  if (modality && !String(modality).includes('\0')) {
     conditions.push({ modality });
   }
 

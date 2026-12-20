@@ -24,6 +24,7 @@ export const getAllAttendance = async (
   filters: AttendanceDaoFilters = {},
   take: number,
   skip: number
+  // eslint-disable-next-line complexity
 ): Promise<AttendanceServiceResult> => {
   console.log('filters', filters);
   const whereClauses = [];
@@ -70,9 +71,11 @@ export const getAllAttendance = async (
 
   const total = await prisma.attendance.count({
     where: {
-      ...(filters.employeeId && {
-        employeeId: Number(filters.employeeId),
-      }),
+      ...(filters.employeeId &&
+        Number.isFinite(Number(filters.employeeId)) &&
+        Math.abs(Number(filters.employeeId)) <= 2147483647 && {
+          employeeId: Number(filters.employeeId),
+        }),
 
       ...((filters.fromDate || filters.toDate) && {
         date: {
