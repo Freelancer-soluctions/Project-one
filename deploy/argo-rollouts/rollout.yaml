@@ -9,8 +9,9 @@
 #   bajada de replicas del canary tras el abort.
 # - Inconcluso -> el rollout se pausa en su paso hasta decision humana
 #   (resume/abort); no se auto-aprueba.
-# - Sin router de trafico los pesos son best-effort por replicas; el router
-#   real (ALB o Gateway API) lo define el change `cd-stage10-traffic-router`.
+# - Sin router de trafico los pesos son best-effort por replicas. El router
+#   real lo define `cd-stage10-traffic-router`: ALB bloqueante por defecto y
+#   Gateway API advisory (ADR-0001, docs/adr/ADR-0001-stage10-traffic-router.md).
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
