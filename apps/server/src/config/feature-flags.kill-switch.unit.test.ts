@@ -100,7 +100,10 @@ describe('LaunchDarkly / Unleash providers (unit)', () => {
     const snapshot = await provider.loadSnapshot();
     expect(snapshot).toEqual({ FEATURE_A: true });
     expect(calls[0]!.url).toBe('https://sdk.example.test/sdk/latest-all');
-    expect(calls[0]!.init.headers.Authorization).toBe('sdk-secret');
+    expect(
+      (calls[0]!.init as { headers?: { Authorization?: string } })?.headers
+        ?.Authorization
+    ).toBe('sdk-secret');
   });
 
   it('LaunchDarkly falla cerrado sin SDK key o con HTTP no-2xx', async () => {
@@ -139,14 +142,20 @@ describe('LaunchDarkly / Unleash providers (unit)', () => {
     expect(provider.name).toBe('unleash');
     await expect(provider.loadSnapshot()).resolves.toEqual({ FEATURE_A: true });
     expect(calls[0]!.url).toBe('http://unleash.local/api/client/features');
-    expect(calls[0]!.init.headers.Authorization).toBe('client-token');
+    expect(
+      (calls[0]!.init as { headers?: { Authorization?: string } })?.headers
+        ?.Authorization
+    ).toBe('client-token');
 
     const noToken = createUnleashProvider({
       url: 'http://unleash.local',
       fetchImpl,
     });
     await noToken.loadSnapshot();
-    expect(calls[1]!.init.headers.Authorization).toBeUndefined();
+    expect(
+      (calls[1]!.init as { headers?: { Authorization?: string } })?.headers
+        ?.Authorization
+    ).toBeUndefined();
   });
 
   it('Unleash falla cerrado sin URL', async () => {
@@ -381,7 +390,10 @@ describe('createFlagProviderFromEnv / initFeatureFlagsFromEnv (unit)', () => {
     expect(flags.isEnabled('FEATURE_CRITICAL')).toBe(true);
     expect(flags.isEnabled('FEATURE_OFF')).toBe(false);
     expect(calls[0]!.url).toContain('/sdk/latest-all');
-    expect(calls[0]!.init.headers.Authorization).toBe('sdk-key');
+    expect(
+      (calls[0]!.init as { headers?: { Authorization?: string } })?.headers
+        ?.Authorization
+    ).toBe('sdk-key');
     if ('stop' in flags && typeof flags.stop === 'function') flags.stop();
   });
 
@@ -410,7 +422,10 @@ describe('createFlagProviderFromEnv / initFeatureFlagsFromEnv (unit)', () => {
     expect(flags.provider).toBe('unleash');
     expect(flags.isEnabled('FEATURE_U')).toBe(true);
     expect(calls[0]!.url).toBe('http://unleash.local/api/client/features');
-    expect(calls[0]!.init.headers.Authorization).toBe('token');
+    expect(
+      (calls[0]!.init as { headers?: { Authorization?: string } })?.headers
+        ?.Authorization
+    ).toBe('token');
   });
 
   it('proveedor desconocido avisa y cae al snapshot por entorno', async () => {

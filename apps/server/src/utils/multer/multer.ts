@@ -15,6 +15,6 @@ const conditionalSingle = (fieldName: string) => {
 };
 
 export default {
-  single: conditionalSingle,
   ...upload,
+  single: conditionalSingle,
 };
