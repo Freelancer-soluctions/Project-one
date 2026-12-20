@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { evaluateStageAggregator } from './stage-aggregator-verdict.mjs';
+import {
+  STAGE10_TOPOLOGY,
+  evaluateStageAggregator,
+  validateStage10Topology,
+} from './stage-aggregator-verdict.mjs';
 
 const SCRIPT = fileURLToPath(
   new URL('./stage-aggregator-verdict.mjs', import.meta.url)
@@ -1540,5 +1544,201 @@ describe('stage-aggregator-verdict (Stage 9 topology en deploy.yml)', () => {
       event: 'push',
     });
     expect(result.status).toBe(0);
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 10 DEPLOY)', () => {
+  const modes = [
+    'stage10-deploy-preconditions',
+    'stage10-deploy-iac',
+    'stage10-deploy-db',
+    'stage10-deploy-strategy',
+    'stage10-deploy-analysis',
+    'stage10-deploy-cdn',
+    'stage10-deploy-testing',
+    'stage10-deploy-governance',
+  ];
+
+  it('defines the 8 stage10-deploy-* modes and their 12 member jobs', () => {
+    expect(Object.keys(STAGE10_TOPOLOGY)).toEqual(modes);
+    const members = Object.values(STAGE10_TOPOLOGY).flat();
+    expect(members).toHaveLength(12);
+    expect(new Set(members).size).toBe(12);
+    expect(members).toEqual(
+      expect.arrayContaining([
+        'cd-stage10-deploy-preconditions',
+        'cd-stage10-iac-apply',
+        'cd-stage10-db-expand',
+        'cd-stage10-canary-strategy',
+        'cd-stage10-traffic-router',
+        'cd-stage10-canary-analysis-rollback',
+        'cd-stage10-roll-forward-hotfix',
+        'cd-stage10-cdn-invalidation',
+        'testing-production-smoke',
+        'cd-stage10-deployment-event-record',
+        'cd-stage10-immutable-release',
+        'cd-stage10-dora-capture',
+      ])
+    );
+  });
+
+  for (const mode of modes) {
+    it(`${mode}: passes when all jobs succeed (including registered N/A via exit 0)`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': success },
+          event: 'push',
+        })
+      ).toEqual([]);
+    });
+
+    it(`${mode}: fails when a job fails`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'failure' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: failure']);
+    });
+
+    it(`${mode}: fails when a job is cancelled`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'cancelled' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: cancelled']);
+    });
+
+    it(`${mode}: fails when a job is skipped (no skip authorized)`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': skipped },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: skipped']);
+    });
+  }
+
+  it('CLI mode stage10-deploy-db exits 0 with a valid needs payload', () => {
+    const result = runCliResult({
+      mode: 'stage10-deploy-db',
+      needs: { 'cd-stage10-db-expand': success },
+      event: 'push',
+    });
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 10 topology en deploy.yml)', () => {
+  const deploySource = readFileSync(
+    new URL('../../.github/workflows/deploy.yml', import.meta.url),
+    'utf8'
+  );
+  const deploy = parse(deploySource);
+  const modes = Object.keys(STAGE10_TOPOLOGY);
+
+  it('defines the 8 aggregator jobs in a STAGE 10 DEPLOY AGGREGATORS region with always(), timeout 5 and the verdict step', () => {
+    expect(deploySource).toContain('STAGE 10 DEPLOY AGGREGATORS');
+    for (const mode of modes) {
+      const job = deploy.jobs[mode];
+      expect(job, mode).toBeTruthy();
+      expect(String(job.if)).toContain('always()');
+      expect(job['timeout-minutes']).toBe(5);
+      const verdictStep = job.steps.find((step) =>
+        String(step.run ?? '').includes(`stage-aggregator-verdict.mjs ${mode}`)
+      );
+      expect(verdictStep, mode).toBeTruthy();
+    }
+  });
+
+  it('maps all 12 stage10 member jobs to exactly one mode and wires each aggregator needs', () => {
+    for (const [mode, members] of Object.entries(STAGE10_TOPOLOGY)) {
+      expect(deploy.jobs[mode].needs).toEqual(members);
+      for (const member of members) {
+        expect(deploy.jobs[member], member).toBeTruthy();
+      }
+    }
+    expect(validateStage10Topology({ jobs: deploy.jobs })).toEqual([]);
+  });
+
+  it('engages deploy-production.needs to the aggregators only, without a cycle', () => {
+    const rootNeeds = deploy.jobs['deploy-production'].needs;
+    for (const mode of modes) {
+      expect(rootNeeds).toContain(mode);
+    }
+    for (const member of Object.values(STAGE10_TOPOLOGY).flat()) {
+      expect(rootNeeds).not.toContain(member);
+    }
+    expect(validateStage10Topology({ jobs: deploy.jobs })).toEqual([]);
+  });
+
+  it('fails the topology check when an unmapped stage10 job exists', () => {
+    const jobs = {
+      ...deploy.jobs,
+      'cd-stage10-unmapped': { needs: [] },
+    };
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('sin modo mapeado');
+    expect(errors.join(' ')).toContain('cd-stage10-unmapped');
+  });
+
+  it('fails the topology check when a member job is missing', () => {
+    const jobs = { ...deploy.jobs };
+    delete jobs['testing-production-smoke'];
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('testing-production-smoke');
+  });
+
+  it('fails the topology check on an aggregator needs mismatch', () => {
+    const jobs = {
+      ...deploy.jobs,
+      'stage10-deploy-cdn': {
+        ...deploy.jobs['stage10-deploy-cdn'],
+        needs: ['cd-stage10-canary-analysis-rollback'],
+      },
+    };
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('stage10-deploy-cdn: needs');
+  });
+
+  it('fails the topology check on a cycle back to deploy-production', () => {
+    const jobs = {
+      ...deploy.jobs,
+      'cd-stage10-dora-capture': {
+        ...deploy.jobs['cd-stage10-dora-capture'],
+        needs: ['deploy-production'],
+      },
+    };
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('ciclo detectado');
+  });
+
+  it('aggregates per-mode members and blocks on a member failure', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage10-deploy-strategy',
+        needs: {
+          'cd-stage10-canary-strategy': success,
+          'cd-stage10-traffic-router': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['cd-stage10-traffic-router: failure']);
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage10-deploy-governance',
+        needs: {
+          'cd-stage10-deployment-event-record': success,
+          'cd-stage10-immutable-release': success,
+          'cd-stage10-dora-capture': skipped,
+        },
+        event: 'push',
+      })
+    ).toEqual(['cd-stage10-dora-capture: skipped']);
   });
 });

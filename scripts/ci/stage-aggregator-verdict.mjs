@@ -58,6 +58,13 @@
 //     `security-dast-active-scan`, `security-api-authz-ab`,
 //     `security-api-rate-limit-burst`) y sus agregadores viven en `deploy.yml`.
 //     Un skip (incluido el de un deploy sin AWS) tiñe el agregador.
+//   - stage10-deploy-preconditions / stage10-deploy-iac / stage10-deploy-db /
+//     stage10-deploy-strategy / stage10-deploy-analysis / stage10-deploy-cdn /
+//     stage10-deploy-testing / stage10-deploy-governance: ningún skip es
+//     autorizado (change `cd-stage10-deploy-aggregator-topology`). N/A via
+//     exit 0 se cuenta como success; un skip (aunque sea de un deploy sin AWS)
+//     tiñe el agregador. `STAGE10_TOPOLOGY` define el mapeo job->modo y
+//     `validateStage10Topology` verifica mapeo, needs y ausencia de ciclos.
 //
 // Vive fuera del YAML para poder testear el veredicto sin ejecutar Actions
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
@@ -68,7 +75,9 @@
 //          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance |
 //          stage7-testing | stage7-acceptance | stage7-security | stage7-quality | stage7-complete |
 //          stage8-performance | stage8-complete |
-//          stage9-testing | stage9-performance | stage9-governance | stage9-security | stage9-complete
+//          stage9-testing | stage9-performance | stage9-governance | stage9-security | stage9-complete |
+//          stage10-deploy-preconditions | stage10-deploy-iac | stage10-deploy-db | stage10-deploy-strategy |
+//          stage10-deploy-analysis | stage10-deploy-cdn | stage10-deploy-testing | stage10-deploy-governance
 //
 // `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
 // solo añaden jobs a su `needs`. Ningún skip está autorizado.
@@ -111,7 +120,143 @@ const DISABLED_JOBS = {
   'stage9-governance': new Set(),
   'stage9-security': new Set(),
   'stage9-complete': new Set(),
+  'stage10-deploy-preconditions': new Set(),
+  'stage10-deploy-iac': new Set(),
+  'stage10-deploy-db': new Set(),
+  'stage10-deploy-strategy': new Set(),
+  'stage10-deploy-analysis': new Set(),
+  'stage10-deploy-cdn': new Set(),
+  'stage10-deploy-testing': new Set(),
+  'stage10-deploy-governance': new Set(),
 };
+
+/**
+ * Topologia Stage 10 DEPLOY: modo -> member jobs (change
+ * `cd-stage10-deploy-aggregator-topology`, D1/D2). Cada job Stage 10 se mapea
+ * a exactamente un modo. Los member jobs deben existir en el workflow (los
+ * changes pendientes usan placeholders hasta aterrizar).
+ */
+export const STAGE10_TOPOLOGY = {
+  'stage10-deploy-preconditions': ['cd-stage10-deploy-preconditions'],
+  'stage10-deploy-iac': ['cd-stage10-iac-apply'],
+  'stage10-deploy-db': ['cd-stage10-db-expand'],
+  'stage10-deploy-strategy': [
+    'cd-stage10-canary-strategy',
+    'cd-stage10-traffic-router',
+  ],
+  'stage10-deploy-analysis': [
+    'cd-stage10-canary-analysis-rollback',
+    'cd-stage10-roll-forward-hotfix',
+  ],
+  'stage10-deploy-cdn': ['cd-stage10-cdn-invalidation'],
+  'stage10-deploy-testing': ['testing-production-smoke'],
+  'stage10-deploy-governance': [
+    'cd-stage10-deployment-event-record',
+    'cd-stage10-immutable-release',
+    'cd-stage10-dora-capture',
+  ],
+};
+
+/** Patron de ids de jobs Stage 10 (member jobs, no agregadores). */
+const STAGE10_JOB_RE = /^(cd-stage10-|testing-production-smoke$)/;
+
+function asArray(value) {
+  if (value === undefined || value === null) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+/**
+ * Verifica la topologia Stage 10 sobre los jobs del workflow:
+ * - todos los modos definidos en `STAGE10_TOPOLOGY` existen en el script;
+ * - cada job Stage 10 del workflow esta mapeado a exactamente un modo;
+ * - cada member job del mapeo existe en el workflow;
+ * - cada agregador `stage10-deploy-*` declara `needs` igual a sus members;
+ * - `deploy-production.needs` incluye los 8 agregadores y ningun member job;
+ * - no hay ciclo hacia `deploy-production`.
+ *
+ * @param {{ jobs: Record<string, { needs?: string | string[] }> }} input
+ * @returns {string[]} errores de topologia (vacio = OK)
+ */
+export function validateStage10Topology({ jobs = {} } = {}) {
+  const errors = [];
+  const jobsMap = jobs ?? {};
+  const memberToMode = new Map();
+  for (const [mode, members] of Object.entries(STAGE10_TOPOLOGY)) {
+    if (!(mode in DISABLED_JOBS) || !(mode in MODE_LABELS)) {
+      errors.push(`${mode}: modo no definido en el agregador`);
+    }
+    if (!Array.isArray(members) || members.length === 0) {
+      errors.push(`${mode}: modo sin member jobs`);
+    }
+    for (const member of asArray(members)) {
+      if (memberToMode.has(member)) {
+        errors.push(
+          `${member}: mapeado a mas de un modo (${memberToMode.get(member)}, ${mode})`
+        );
+      } else {
+        memberToMode.set(member, mode);
+      }
+      if (!Object.prototype.hasOwnProperty.call(jobsMap, member)) {
+        errors.push(
+          `${mode}: member job inexistente en el workflow: ${member}`
+        );
+      }
+    }
+  }
+  for (const jobId of Object.keys(jobsMap)) {
+    if (!STAGE10_JOB_RE.test(jobId)) continue;
+    if (!memberToMode.has(jobId)) {
+      errors.push(`job Stage 10 sin modo mapeado: ${jobId}`);
+    }
+  }
+  for (const [mode, members] of Object.entries(STAGE10_TOPOLOGY)) {
+    const aggregator = jobsMap[mode];
+    if (!aggregator) continue;
+    const needs = asArray(aggregator.needs);
+    const expected = asArray(members);
+    if (
+      JSON.stringify([...needs].sort()) !== JSON.stringify([...expected].sort())
+    ) {
+      errors.push(
+        `${mode}: needs ${JSON.stringify(needs)} != members ${JSON.stringify(expected)}`
+      );
+    }
+  }
+  const root = jobsMap['deploy-production'];
+  if (root) {
+    const rootNeeds = asArray(root.needs);
+    for (const mode of Object.keys(STAGE10_TOPOLOGY)) {
+      if (!rootNeeds.includes(mode)) {
+        errors.push(`deploy-production.needs sin agregador ${mode}`);
+      }
+    }
+    for (const member of memberToMode.keys()) {
+      if (rootNeeds.includes(member)) {
+        errors.push(
+          `deploy-production.needs engancha job individual ${member} (debe enganchar solo agregadores)`
+        );
+      }
+    }
+    const visited = new Set();
+    const stack = asArray(root.needs).map((job) => [job, []]);
+    while (stack.length > 0) {
+      const [current, trail] = stack.pop();
+      if (current === 'deploy-production') {
+        errors.push(
+          `ciclo detectado hacia deploy-production: ${[...trail, current].join(' -> ')}`
+        );
+        continue;
+      }
+      if (visited.has(current)) continue;
+      visited.add(current);
+      const deps = asArray(jobsMap[current]?.needs);
+      for (const dep of deps) {
+        stack.push([dep, [...trail, current]]);
+      }
+    }
+  }
+  return errors;
+}
 
 /**
  * Skips que solo están autorizados para una lista de `github.event_name`.
@@ -211,6 +356,14 @@ const MODE_LABELS = {
   'stage9-governance': 'STAGE 9 GOVERNANCE',
   'stage9-security': 'STAGE 9 SECURITY',
   'stage9-complete': 'STAGE 9 COMPLETE',
+  'stage10-deploy-preconditions': 'STAGE 10 DEPLOY PRECONDITIONS',
+  'stage10-deploy-iac': 'STAGE 10 DEPLOY IAC',
+  'stage10-deploy-db': 'STAGE 10 DEPLOY DB',
+  'stage10-deploy-strategy': 'STAGE 10 DEPLOY STRATEGY',
+  'stage10-deploy-analysis': 'STAGE 10 DEPLOY ANALYSIS',
+  'stage10-deploy-cdn': 'STAGE 10 DEPLOY CDN',
+  'stage10-deploy-testing': 'STAGE 10 DEPLOY TESTING',
+  'stage10-deploy-governance': 'STAGE 10 DEPLOY GOVERNANCE',
 };
 
 /**
@@ -290,7 +443,7 @@ function isSkipAuthorized(
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-quality'|'stage7-complete'|'stage8-performance'|'stage8-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-quality'|'stage7-complete'|'stage8-performance'|'stage8-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'|'stage10-deploy-preconditions'|'stage10-deploy-iac'|'stage10-deploy-db'|'stage10-deploy-strategy'|'stage10-deploy-analysis'|'stage10-deploy-cdn'|'stage10-deploy-testing'|'stage10-deploy-governance'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)
