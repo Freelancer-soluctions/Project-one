@@ -2376,17 +2376,17 @@ DEPLOY (producción — EJECUTA el release aprobado en Stage 9; no re-valida Sta
 **OpenSpec changes propuestos para implementar esta caja** (agrupación atómica, convención
 `cd-stage10-*`, siguiendo el patrón `cd-stage9-aggregator-topology`):
 
-| #   | Change                                  | Alcance                                                                                                                                                    | Bloqueante desde día 1                                |
-| --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 1   | `cd-stage10-deploy-preconditions`       | Digest igualdad + attestation verify + record Stage 9 vigente + trust OIDC sub (con job de prueba) + credenciales plan/apply separadas + concurrency group | SÍ                                                    |
-| 2   | `cd-stage10-deploy-aggregator-topology` | Agregadores `stage10-deploy-*` + enganche a `deploy-production.needs` (patrón Stage 9)                                                                     | SÍ                                                    |
-| 3   | `cd-stage10-iac-apply`                  | `terraform plan -out` → `show` → `apply` del binario guardado; gate destroy/replace                                                                        | SÍ si hay cambio de infra; N/A si no                  |
-| 4   | `cd-stage10-db-expand`                  | Ejecución de migración EXPAND en prod (solo aditiva)                                                                                                       | SÍ                                                    |
-| 5   | `cd-stage10-canary-strategy`            | Argo Rollouts canary por defecto + blue-green/rolling registrados por servicio                                                                             | SÍ (canary); alternativas opt-in                      |
-| 6   | `cd-stage10-traffic-router`             | ALB (AWS LB Controller ≥ 1.1.5, IP mode) o Gateway API [decisión pendiente]                                                                                | SÍ para ALB; advisory para Gateway API hasta decisión |
-| 7   | `cd-stage10-canary-analysis-rollback`   | Análisis Prometheus (`len(result) > 0`), umbral mínimo de requests, pausa en inconcluso, auto-rollback [FF], traffic shifting 5→25→50→100%                 | SÍ                                                    |
-| 8   | `cd-stage10-roll-forward-hotfix`        | Regla de decisión roll-forward/hotfix-forward + checklist reducido de Stage 9                                                                              | SÍ (política)                                         |
-| 9   | `cd-stage10-cdn-invalidation`           | Invalidación CloudFront solo paths no versionados tras 100%                                                                                                | SÍ si CloudFront en uso; N/A si no                    |
+| #   | Change                                  | Alcance                                                                                                                                                                                          | Bloqueante desde día 1                                |
+| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| 1   | `cd-stage10-deploy-preconditions`       | Digest igualdad + attestation verify + record Stage 9 vigente + trust OIDC sub (con job de prueba) + credenciales plan/apply separadas + concurrency group                                       | SÍ                                                    |
+| 2   | `cd-stage10-deploy-aggregator-topology` | Agregadores `stage10-deploy-*` + enganche a `deploy-production.needs` (patrón Stage 9)                                                                                                           | SÍ                                                    |
+| 3   | `cd-stage10-iac-apply`                  | `terraform plan -out` → `show` → `apply` del binario guardado; gate destroy/replace                                                                                                              | SÍ si hay cambio de infra; N/A si no                  |
+| 4   | `cd-stage10-db-expand`                  | Ejecución de migración EXPAND en prod (solo aditiva)                                                                                                                                             | SÍ                                                    |
+| 5   | `cd-stage10-canary-strategy`            | Argo Rollouts canary por defecto + blue-green/rolling registrados por servicio                                                                                                                   | SÍ (canary); alternativas opt-in                      |
+| 6   | `cd-stage10-traffic-router`             | ALB (AWS LB Controller ≥ 1.1.5, IP mode, --aws-region, permisos ELB lectura) bloqueante; Gateway API advisory (ADR-0001 cierra la decisión a favor de ALB; sin router → best-effort por réplica) | SÍ para ALB; advisory para Gateway API hasta decisión |
+| 7   | `cd-stage10-canary-analysis-rollback`   | Análisis Prometheus (`len(result) > 0`), umbral mínimo de requests, pausa en inconcluso, auto-rollback [FF], traffic shifting 5→25→50→100%                                                       | SÍ                                                    |
+| 8   | `cd-stage10-roll-forward-hotfix`        | Regla de decisión roll-forward/hotfix-forward + checklist reducido de Stage 9                                                                                                                    | SÍ (política)                                         |
+| 9   | `cd-stage10-cdn-invalidation`           | Invalidación CloudFront solo paths no versionados tras 100%                                                                                                                                      | SÍ si CloudFront en uso; N/A si no                    |
 
 Fuera de alcance (diferido): `cd-stage10-contract-migrations` (CONTRACT, release posterior, con su propio record).
 
@@ -4641,11 +4641,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
    │  │  │   subset paises — Colombia=No en Free → usar push/email/Slack o JSM/PD).    │  │
    │  │  │   Voice solo Standard+ (JSM); phone calls NO en PagerDuty Free. Routing:     │  │
    │  │  │   Free = 1 regla/equipo (JSM); avanzado = Premium.                          │  │
-   │  │  │   → cd-stage11-incident-response-alerting [BLOCKING]                        │  │
+   │  │  │   → cd-stage11-incident-response-alerting [BLOCKING] (exists)               │  │
    │  │  ├─ Auto-remediation ECS (scheduler reemplaza unhealthy tasks; healthCheck en   │  │
    │  │  │   task def + ALB TG health check; crash-loop throttle built-in; desiredCount  │  │
    │  │  │   ≥2 + maximumPercent governs replacement; frozen task solo lo detecta ALB)  │  │
-   │  │  │   → cd-stage11-auto-remediation-ecs [BLOCKING, cond. skip no-AWS]          │  │
+   │  │  │   → cd-stage11-auto-remediation-ecs [BLOCKING, cond. skip no-AWS] (exists) │  │
    │  │  ├─ Blameless Postmortems (template + 5-whys + timeline; triggers SRE: downtime │  │
    │  │  │   /degradacion sobre umbral, data loss, on-call intervention, MTTR sobre     │  │
    │  │  │   umbral, monitoring failure; cualquiera puede pedirlo; sin PII de usuario;  │  │
@@ -4654,7 +4654,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
    │  │  ├─ Feature flag kill-switch (LaunchDarkly Developer free forever: 1 project,   │  │
    │  │  │   3 envs, 5 svc conns, sin tarjeta; o Unleash OSS self-host: 1 project, 2    │  │
    │  │  │   envs, 5k flags, sin seats; AGPL-3.0 v8 — revisar licencia si se modifica)  │  │
-   │  │  │   → cd-stage11-feature-flag-kill-switch [BLOCKING, cond. si flags en prod]   │  │
+   │  │  │   → cd-stage11-feature-flag-kill-switch [BLOCKING, flags prod] (exists)      │  │
    │  │  ├─ Kill-switch drill (mensual staging + trimestral game day prod low-risk;     │  │
    │  │  │   flip→time→verify off→verify no side effects→log→flip back→time)           │  │
    │  │  │   → cd-stage11-kill-switch-drill [ADVISORY]                                 │  │
@@ -4667,11 +4667,11 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
    │  │  │   por separado (no sustitutivos); vía RNBD si registrado o formulario SIC;  │  │
    │  │  │   notificacion a titulares caso a caso (sin plazo legal general).          │  │
    │  │  │   # si jurisdiccion != Colombia, mapear a DPA local (GDPR 72h, etc.)       │  │
-   │  │  │   → cd-stage11-data-breach-notification-sic [BLOCKING]                    │  │
+   │  │  │   → cd-stage11-data-breach-notification-sic [BLOCKING] (exists)           │  │
    │  │  ├─ Backups / restore drill (RPO/RTO): hueco abierto — sin servicio gratuito   │  │
    │  │  │   gestionado verificado; usar snapshots nativos AWS (costo storage) + drill  │  │
    │  │  │   de restore a env efimero + medicion RTO.                                   │  │
-   │  │  │   → cd-stage11-backup-restore-drill [ADVISORY, gap]                        │  │
+   │  │  │   → cd-stage11-backup-restore-drill [ADVISORY, gap] (exists)               │  │
    │  │  └─ (moved) JSM Free SMS quota 200/mo (100 US/CA + 100 otros) — verificar     │  │
    │  │      contra volumen de alertas; voice requiere Standard+ (pago).               │  │
    │  └────────────────────────────────────────────────────────────────────────────────┘  │
@@ -4703,7 +4703,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │   · B: release evidence 90 d → archive                                       │  │
 │  │  │   · C: compliance/audit → immutable (S3 Object Lock, sin cargo separado;     │  │
 │  │  │     costo = storage + requests + versiones retenidas; versioning auto)       │  │
-│  │  │   → cd-stage11-evidence-retention [BLOCKING] (new)                          │  │
+│  │  │   → cd-stage11-evidence-retention [BLOCKING] (exists)                       │  │
 │  │  ├─ Build artifact purge (old caches, temp files)                             │  │
 │  │  │   → ci-stage11-cache-hygiene [ADVISORY] (new)                              │  │
 │  │  ├─ Vault/secrets rotation audit (ECS)                                         │  │
@@ -4715,26 +4715,26 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Vigencia de AMI/nodos                                                     │  │
 │  │  │   · EKS Auto Mode: max 21 días (reducible), reemplazo automático           │  │
 │  │  │   · managed node groups: tú despliegas la AMI parcheada                    │  │
-│  │  │   → cd-stage11-compute-validity [BLOCKING] (new)                           │  │
+│  │  │   → cd-stage11-compute-validity [BLOCKING, N/A Fargate] (exists)          │  │
 │  │  ├─ Access review (periódico)                                                  │  │
 │  │  │   · SOC 2 sin cadencia universal; ISO 27001:2022 privilegiado ≥6 meses     │  │
 │  │  │     (fuente secundaria); incluir service accounts + roles OIDC con          │  │
 │  │  │     owner/propósito/permisos; cadencia interna (privilegiado trimestral)   │  │
-│  │  │   → cd-stage11-access-review [BLOCKING] (new)                              │  │
+│  │  │   → cd-stage11-access-review [BLOCKING] (exists)                           │  │
 │  │  ├─ GitHub immutable releases (tag quemado si se borra)                        │  │
 │  │  │   · publicar DESPUÉS del smoke prod; draft → assets → publish              │  │
 │  │  │   → cd-stage10-immutable-release [BLOCKING] (Stage 10, exists)             │  │
 │  │  ├─ GitHub audit log limits                                                   │  │
 │  │  │   · Free/Team: sin API/Git events, sin streaming; orgs Git events 7 días   │  │
 │  │  │   · export vía polling REST + bucket inmutable (Object Lock)               │  │
-│  │  │   → cd-stage11-audit-trail-export [BLOCKING] (new)                         │  │
+│  │  │   → cd-stage11-audit-trail-export [BLOCKING] (exists)                         │  │
 │  │  ├─ DORA Metrics export: 5 métricas vigentes                                   │  │
 │  │  │   (change lead time, deployment frequency, failed deployment recovery      │  │
 │  │  │   time, change fail rate, deployment rework rate)                           │  │
 │  │  │   → cd-stage11-dora-export [ADVISORY] (exists)                             │  │
 │  │  └─ Audit trail export (immutable, compliance-ready)                           │  │
 │  │      · manifiesto SHA-256; storage inmutable (S3 Object Lock)                 │  │
-│  │      → cd-stage11-audit-trail-export [BLOCKING] (new)                         │  │
+│  │      → cd-stage11-audit-trail-export [BLOCKING] (exists)                         │  │
 │  └────────────────────────────────────────────────────────────────────────────────┘  │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │

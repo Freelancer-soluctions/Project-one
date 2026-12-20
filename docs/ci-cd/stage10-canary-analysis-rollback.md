@@ -73,9 +73,9 @@ Checks (fail-closed):
   `e2e/performance/baseline.json` y `vars.STAGE10_CANARY_MIN_REQUESTS`
   (opcional) / `vars.STAGE10_LOW_TRAFFIC_POLICY` (default `extend`).
 - Sube `evidence-stage10-canary-analysis-rollback-<run_id>` (retencion 90 d).
-- `cd-stage10-traffic-router`: placeholder de orden (notice) hasta que
-  aterrice el change `cd-stage10-traffic-router`, que lo reemplaza. Existe
-  para satisfacer `needs: [cd-stage10-traffic-router]` y actionlint.
+- `cd-stage10-traffic-router`: job real del change homonimo (ALB bloqueante;
+  Gateway API advisory; sin router best-effort N/A). Ver
+  `docs/ci-cd/stage10-traffic-router.md`.
 - Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
   (`needs`) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
 

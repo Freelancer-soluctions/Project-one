@@ -40,7 +40,9 @@ autorizados).
   por la ruta pública real tras el 100% promovido + invalidación de CDN. Tag propio para que Stage 10 pueda
   seleccionarlos con `--grep @smoke-prod` sin tocar la suite de staging. Ver
   `docs/ci-cd/ci-cd-pipeline-empresarial.md` §14.10. Los specs `@smoke-prod` deben pasar el guard estático
-  no-write de Stage 10.
+  no-write de Stage 10. Config dedicada `e2e/playwright.smoke-prod.config.js` (retries 0, trace
+  `retain-on-failure`, reporter JUnit, fail-fast) y spec `e2e/tests/production-smoke.spec.js`; guion:
+  `docs/ci-cd/stage10-production-smoke.md`.
 - El paso 7 histórico de `deploy-staging` ejecuta `apps/server` `npm run test:smoke` (API smoke
   de contrato). Se mantiene separado y renombrado como API smoke, no es un journey de usuario.
 

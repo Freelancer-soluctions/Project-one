@@ -8,19 +8,19 @@ los 8 agregadores `stage10-deploy-*` en
 
 ## 1. Modos y mapeo job -> modo (D1, D2)
 
-`STAGE10_TOPOLOGY` define 8 modos y 12 member jobs. Cada job Stage 10 se mapea
+`STAGE10_TOPOLOGY` define 8 modos y 13 member jobs. Cada job Stage 10 se mapea
 a exactamente un modo:
 
-| Modo                           | Member jobs                                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `stage10-deploy-preconditions` | `cd-stage10-deploy-preconditions`                                                               |
-| `stage10-deploy-iac`           | `cd-stage10-iac-apply`                                                                          |
-| `stage10-deploy-db`            | `cd-stage10-db-expand`                                                                          |
-| `stage10-deploy-strategy`      | `cd-stage10-canary-strategy`, `cd-stage10-traffic-router`                                       |
-| `stage10-deploy-analysis`      | `cd-stage10-canary-analysis-rollback`, `cd-stage10-roll-forward-hotfix`                         |
-| `stage10-deploy-cdn`           | `cd-stage10-cdn-invalidation`                                                                   |
-| `stage10-deploy-testing`       | `testing-production-smoke`                                                                      |
-| `stage10-deploy-governance`    | `cd-stage10-deployment-event-record`, `cd-stage10-immutable-release`, `cd-stage10-dora-capture` |
+| Modo                           | Member jobs                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `stage10-deploy-preconditions` | `cd-stage10-deploy-preconditions`                                                                               |
+| `stage10-deploy-iac`           | `cd-stage10-iac-apply`                                                                                          |
+| `stage10-deploy-db`            | `cd-stage10-db-expand`                                                                                          |
+| `stage10-deploy-strategy`      | `cd-stage10-canary-strategy`, `cd-stage10-traffic-router`                                                       |
+| `stage10-deploy-analysis`      | `cd-stage10-canary-analysis-rollback`, `cd-stage10-roll-forward-hotfix`, `cd-stage10-roll-forward-policy-check` |
+| `stage10-deploy-cdn`           | `cd-stage10-cdn-invalidation`                                                                                   |
+| `stage10-deploy-testing`       | `testing-production-smoke`                                                                                      |
+| `stage10-deploy-governance`    | `cd-stage10-deployment-event-record`, `cd-stage10-immutable-release`, `cd-stage10-dora-capture`                 |
 
 Nota: el spec de requirements menciona 7 modos; el design (D1), tasks
 y review findings v2 fijan **8 modos** incluyendo `stage10-deploy-governance`
@@ -41,13 +41,10 @@ y review findings v2 fijan **8 modos** incluyendo `stage10-deploy-governance`
   checkout + step
   `node scripts/ci/stage-aggregator-verdict.mjs <modo>` con
   `NEEDS: ${{ toJSON(needs) }}`.
-- Region `STAGE 10: PLACEHOLDERS DE MEMBER JOBS`: jobs placeholder (notice)
-  para los member jobs de changes pendientes:
-  `cd-stage10-deploy-preconditions`, `cd-stage10-roll-forward-hotfix`,
-  `cd-stage10-deployment-event-record`, `cd-stage10-immutable-release`,
-  `cd-stage10-dora-capture`, `testing-production-smoke`. Existen para que los
-  agregadores puedan declarar `needs` y pasar actionlint. Cada change
-  consumidor los reemplaza por su job real.
+- Todos los member jobs de `STAGE10_TOPOLOGY` ya tienen job real en
+  `deploy.yml` (los placeholders de `cd-stage10-*` se reemplazaron al
+  aterrizar cada change; `cd-stage10-traffic-router` se reemplazo por el
+  router real).
 
 ## 4. Raiz y verificacion de ciclo (D5)
 
@@ -69,7 +66,7 @@ y review findings v2 fijan **8 modos** incluyendo `stage10-deploy-governance`
 `scripts/ci/stage-aggregator-verdict.test.mjs` (bloques Stage 10):
 8 modos × success/failure/cancelled/skipped; CLI `stage10-deploy-db` exit 0;
 los 8 jobs agregador en la region `STAGE 10 DEPLOY AGGREGATORS` con
-`always()`, timeout 5 y verdict step; mapeo de los 12 jobs y `needs`;
+`always()`, timeout 5 y verdict step; mapeo de los 13 jobs y `needs`;
 `deploy-production.needs` enganchado a los agregadores sin ciclo; fallos de
 topologia (job sin modo, member faltante, needs distinto, ciclo hacia
 `deploy-production`); agregacion por modo (strategy con traffic-router
@@ -79,8 +76,5 @@ failure, governance con dora-capture skipped).
 
 - No se ejecuto el workflow en GitHub Actions; la verificacion es estatica
   (parseo YAML en tests + actionlint) y unitaria.
-- 6 member jobs son placeholders hasta que aterricen sus changes
-  (`cd-stage10-deploy-preconditions`, `cd-stage10-roll-forward-hotfix`,
-  `cd-stage10-deployment-event-record`, `cd-stage10-immutable-release`,
-  `cd-stage10-dora-capture`, `cd-stage10-production-smoke`). Los agregadores
-  ya los agregan y fallaran si alguno falla o se salta.
+- Los 13 member jobs tienen job real; los agregadores fallaran si alguno
+  falla, se cancela o se salta.

@@ -95,6 +95,15 @@ expired`). `cd-stage9-evidence-archive` (copia duradera, change
   `if: always()`, `timeout-minutes: 5`, ejecuta
   `stage-aggregator-verdict.mjs stage9-testing`. Ningún skip está autorizado.
 
+## 4a. Reutilizacion en Stage 10 (ruta hotfix)
+
+El change `cd-stage10-roll-forward-hotfix` reutiliza esta ruta hotfix: el job
+manual `cd-stage10-roll-forward-hotfix` (workflow_dispatch) ejecuta
+`stage9-acceptance-verification.mjs --hotfix` cuando se solicita el hotfix y
+valida el checklist reducido (`tests`, `security-scan`,
+`roll-forward-decision`) + aprobacion de emergencia + post-revision. Ver
+`docs/ci-cd/stage10-roll-forward-hotfix.md`.
+
 ## 4b. Integridad reforzada (re-verificación #2)
 
 Stage 7 publica `artifact-id` y `artifact-digest` como salidas del job. El gate
