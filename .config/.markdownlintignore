@@ -34,3 +34,4 @@ docs/ci-cd/stage-6-deploy-staging-adjusted.md
 docs/ci-cd-pending-validation.md
 node_modules/**
 .opencode/**/node_modules/**
+.agents/skills/**

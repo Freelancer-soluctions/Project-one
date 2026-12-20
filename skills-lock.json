@@ -1,94 +1,101 @@
 {
-  "version": 1,
   "skills": {
     "caveman": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/productivity/caveman/SKILL.md",
-      "computedHash": "536908fcfcb232600a5875aa85f1fd50fd13305e9d67379bcd95f07c8c916f3f"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "clean-code": {
-      "source": "sickn33/antigravity-awesome-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/clean-code/SKILL.md",
-      "computedHash": "551e1ac1c416d9df11fce8bc613c3595794f1f5e634d20c5b3e257afded11ed7"
+      "source": "sickn33/antigravity-awesome-skills",
+      "sourceType": "github"
     },
     "grill-me": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/productivity/grill-me/SKILL.md",
-      "computedHash": "daf64ca15f4fa081a6747766db538e2dbd1131725ed4fcdd3d538dc62c7035ba"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "modern-javascript-patterns": {
+      "computedHash": "",
       "source": "wshobson/agents",
-      "sourceType": "github",
-      "computedHash": "35ec9acf08dabb77ca240330d10dd1a562ca869fe75e67ae12c4e472eb7fe498"
+      "sourceType": "github"
+    },
+    "modern-web-guidance": {
+      "commit": "f86bda736bdb4cf7391e097b74adb0c2c8b700d0",
+      "computedHash": "cea4e1fd92b904de76fde0c8509b57ee371872d132aedcf67ba343579371d5f9",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
     },
     "nodejs-backend-patterns": {
+      "computedHash": "",
       "source": "wshobson/agents",
-      "sourceType": "github",
-      "computedHash": "3d6cbc12f720d8f02e1936c3e7fab78245eaa69500edbceea93d493d4ece6094"
+      "sourceType": "github"
     },
     "owasp-security-check": {
+      "computedHash": "",
       "source": "sergiodxa/agent-skills",
-      "sourceType": "github",
-      "computedHash": "94875bfeb111a97687dc4f90b71c23de959ce36bfa9cab65c007116218f7413e"
+      "sourceType": "github"
     },
     "playwright-best-practices": {
+      "computedHash": "",
       "source": "currents-dev/playwright-best-practices-skill",
-      "sourceType": "github",
-      "computedHash": "6db654e753257e642d6507d59b4fc633a2382e93429748ba0fb6817c23ef5216"
+      "sourceType": "github"
     },
     "postgresql-table-design": {
+      "computedHash": "",
       "source": "wshobson/agents",
-      "sourceType": "github",
-      "computedHash": "d7d040ee506a300c08a64b9ef6de9aa677b6d7251e33c3c87e0608f821a9506d"
+      "sourceType": "github"
     },
     "prisma-postgres": {
+      "computedHash": "",
       "source": "prisma/skills",
-      "sourceType": "github",
-      "computedHash": "072f06690854c4db5dfc0e812105d83dadf2dfcbe2949a2e8af84d9174a018ea"
+      "sourceType": "github"
     },
     "react-testing-library": {
+      "computedHash": "",
       "source": "itechmeat/llm-code",
-      "sourceType": "github",
-      "computedHash": "f7c4e36e723a8e4de2eca947e94a81b65abda4217da5b92eaefbfd6a54d93a55"
+      "sourceType": "github"
     },
     "shadcn": {
+      "computedHash": "",
       "source": "vercel/vercel-plugin",
-      "sourceType": "github",
-      "computedHash": "c7b2f8e5f49a48042edd4a00ff8e9d6fc37dea9437d0230da64542f0c9226fb0"
+      "sourceType": "github"
     },
     "skill-creator": {
-      "source": "anthropics/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/skill-creator/SKILL.md",
-      "computedHash": "7e3c9cd74e9e2b4828527a857170e86310f2dab5ea8030a9043df2c7e6c88857"
+      "source": "anthropics/skills",
+      "sourceType": "github"
     },
     "storybook": {
+      "computedHash": "",
       "source": "dalestudy/skills",
-      "sourceType": "github",
-      "computedHash": "e387b1cf0c09f914d881475a49e3ec3ec34ea6ea913139a87187eaa016735771"
+      "sourceType": "github"
     },
     "tailwind-design-system": {
+      "computedHash": "",
       "source": "wshobson/agents",
-      "sourceType": "github",
-      "computedHash": "f54f39ce967af3a4bba1f662c3600f0253467508d5fbbc7c545c67e102da2253"
+      "sourceType": "github"
     },
     "test-driven-development": {
+      "computedHash": "369b5a744a14e2594789897e7d97d2575abd5c067fd9cd92c033a6dfc79376af",
       "source": "obra/superpowers",
-      "sourceType": "github",
-      "computedHash": "126f1ebf6ccd414f42544f6e83d8cc5adb089e1108eaffb7c400701e37eecd9f"
+      "sourceType": "github"
     },
     "vercel-react-best-practices": {
+      "computedHash": "",
       "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "computedHash": "9fb08ab39585f6f770d0c1c735f83e619aba2089d7ad50ba2a305eff715e08b9"
+      "sourceType": "github"
     },
     "vitest": {
+      "computedHash": "",
       "source": "onmax/nuxt-skills",
-      "sourceType": "github",
-      "computedHash": "4180d5256b0da05f5d39f15bc9a0850d67fe87e8bf7d7bd6ff28f0fb795dce5c"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
