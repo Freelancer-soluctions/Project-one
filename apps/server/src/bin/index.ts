@@ -2,7 +2,7 @@ import { createServer } from 'http';
 import app from '../app.js';
 import { swaggerDocs as V1SwaggerDocs } from '../docs/swagger.js';
 import dotenv from '../config/dotenv.js';
-import { initFeatureFlags } from '../config/feature-flags.js';
+import { initFeatureFlagsFromEnv } from '../config/feature-flags.js';
 import { sentry } from '../config/sentry.js';
 import { attachSocketServer } from '../socket/levels/level-02-server.js';
 
@@ -19,11 +19,13 @@ async function bootstrap() {
 
   const PORT = dotenv('PORT') || 3000;
 
-  // Feature flags (change `cd-stage6-feature-flags-init`): fail-closed y no
-  // bloqueante. Sin `FEATURE_FLAGS` (o con proveedor caído/timeout) todo queda
-  // OFF y el servidor arranca igual; `initFeatureFlags` nunca lanza. Política y
-  // ciclo de vida: docs/ci-cd/stage-6-feature-flags.md.
-  const featureFlags = await initFeatureFlags();
+  // Feature flags (changes `cd-stage6-feature-flags-init` y
+  // `cd-stage11-feature-flag-kill-switch`): fail-closed y no bloqueante. Con
+  // `FEATURE_FLAG_PROVIDER` usa proveedor live con polling (kill-switch sin
+  // redeploy); sin esa variable usa el snapshot `FEATURE_FLAGS`. Ante caída o
+  // timeout aplica fail-closed por defecto (o la política por flag declarada
+  // para flags críticos). Nunca lanza. Ver docs/ci-cd/stage11-feature-flag-kill-switch.md.
+  const featureFlags = await initFeatureFlagsFromEnv();
   app.set('featureFlags', featureFlags);
 
   // Crear un único HTTP server para Express + Socket.IO
