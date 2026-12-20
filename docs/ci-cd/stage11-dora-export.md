@@ -60,7 +60,18 @@ vars.DORA_WINDOW_DAYS || 30`).
 - Step `Notify export failure` (`if: failure()`): abre o comenta el issue
   `[dora-metrics] export failed`.
 
-## 4. Pruebas
+## 4. Contrato de eventos de Stage 10
+
+Los eventos de `cd-stage10-dora-capture` (contrato
+`docs/ci-cd/stage10-dora-capture.md` §3, `contractVersion: "1.0"`) son la
+fuente de this export: `dora.deploy.frequency`, `dora.deploy.lead_time`,
+`dora.deploy.failed_change` y `dora.deploy.rework`, con la proyeccion
+`deployHistoryEntry` (`id`, `environment`, `status`, `sha`, `ref`,
+`deployedAt`, `firstCommitAt`, `recoveredAt`, `rework`, `reworkOf`).
+`normalizeHistory` acepta ese formato sin cambios. Si faltan eventos, el
+export reporta con `sampleSize` bajo; el deploy sigue siendo valido.
+
+## 5. Pruebas
 
 `scripts/ci/dora-metrics-export.test.mjs`: las 5 métricas presentes con
 fixture (lead time, frecuencia, recovery, fail rate, rework rate); history

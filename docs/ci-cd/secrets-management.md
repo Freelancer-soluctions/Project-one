@@ -135,3 +135,48 @@ npx vitest run --config config/vitest/vitest.scripts.config.js \
 Pendiente de AWS (no verificable en el repo): crear los secretos en Secrets
 Manager, comprobar que el execution role solo lee sus ARNs, activar la rotación
 de 90 días y confirmar los eventos en CloudTrail.
+
+## 10. Producción (Stage 10 — change `cd-stage10-deploy-preconditions`)
+
+### 10.1 Probe OIDC (captura del sub real)
+
+El rol OIDC de producción (rol **apply**) se crea **solo** después de un job de
+prueba que captura el `sub` real emitido por GitHub Actions:
+
+1. Antes de crear el rol, ejecutar un job de prueba (p. ej. `workflow_dispatch`)
+   que haga `aws sts get-caller-identity` con un rol temporal de confianza
+   amplia y registre el valor de `sub` y `aud` que recibe AWS.
+2. El `aud` debe ser exactamente `sts.amazonaws.com`.
+3. El `sub` debe ser `repo:<owner>/<repo>:environment:production` (o
+   `ref:refs/heads/main`). Si el repo se creó **después de 2026-07-15**,
+   GitHub emite además IDs inmutables y el `sub` debe incluir
+   `repository_owner_id` y `repository_id`:
+   `repo:<owner>@<owner_id>/<repo>@<repo_id>:environment:production`.
+4. Fijar en GitHub repo variables:
+   - `STAGE10_OIDC_SUB`: sub capturado en el probe.
+   - `STAGE10_OIDC_AUD`: `sts.amazonaws.com`.
+   - `STAGE10_OIDC_PROBE_VERIFIED`: `true` (solo tras ejecutar el probe).
+   - `STAGE10_REPO_CREATED_AFTER_CUTOFF`: `true` si el repo se creó después
+     de 2026-07-15 (exige IDs inmutables).
+5. El gate `scripts/ci/deploy-preconditions.mjs` falla cerrado si
+   `STAGE10_OIDC_PROBE_VERIFIED != true`, si el `aud` no es
+   `sts.amazonaws.com` o si el `sub` no es válido / le faltan IDs inmutables
+   cuando aplica. Sin probe validado, el rol apply no se asume.
+
+### 10.2 Roles separados plan (read-only) y apply (mutación)
+
+- **Plan**: rol de solo lectura (p. ej. `AWS_PROD_PLAN_ROLE_ARN`), usado por
+  `terraform plan`/lectura. No puede mutar.
+- **Apply**: rol de mutación (p. ej. `AWS_PROD_APPLY_ROLE_ARN`), usado solo por
+  `terraform apply` y el deploy. Se asume **solo** después del gate de Stage 9
+  PASS (`cd-stage10-deploy-preconditions` corre con
+  `needs: [cd-stage9-acceptance-verification]`, `if: success()`).
+- En GitHub repo variables: `STAGE10_PLAN_ROLE_ARN` y
+  `STAGE10_APPLY_ROLE_ARN`. Deben ser **distintos**; el gate falla cerrado si
+  falta alguno o si es el mismo rol para ambos.
+- Los secretos de producción llevan prefijo `PROD_*` / ARNs propios
+  (`/project-one/production/*`); nunca se reutiliza un ARN de staging
+  (ver §6).
+- El job `cd-stage10-deploy-preconditions` no asume ninguno de los dos roles:
+  solo verifica que estén configurados, sean distintos y que el rol apply se
+  use tras el gate de Stage 9.

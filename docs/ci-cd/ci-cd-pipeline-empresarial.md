@@ -4589,88 +4589,197 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
  ┌──────────────────────────────────────────────────────────────────────────────────────┐
  │  STAGE 11: MONITOR & CLEANUP (observability + limpieza)                              │
  │                                                                                      │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
   │  │  MONITORING                                                                    │  │
   │  │  ├─ Observability (metrics/logs/traces — OpenTelemetry/Grafana/Prometheus)     │  │
-  │  │  ├─ SLO monitoring + error budgets (burn-rate alerts): umbrales iniciales de  │  │
-  │  │  │   baseline.json de Stage 8                                                 │  │
+  │  │  │   · retention.time ≥ SLO window (30d); retention.size = 80-85% disk safety  │  │
+  │  │  │   · formula: seconds × samples/s × 1-2 bytes/sample                         │  │
+  │  │  │   · Grafana Cloud Free: 10k series, 50GB logs/traces, 14d (CONSTRAINT:      │  │
+  │  │  │     14d < 30d SLO window → self-host or Pro; see unresolved #2)            │  │
+  │  │  │   → cd-stage11-observability-stack [BLOCKING]                              │  │
+  │  │  ├─ SLO monitoring + error budgets (burn-rate alerts): 99.9% → 14.4× (1h/5m,  │  │
+  │  │  │   2%), 6× (6h/30m, 5%), 1× (3d/6h, 10% ticket); thresholds from Stage 8   │  │
+  │  │  │   baseline.json. Error budget policy: freeze all except P0/security until   │  │
+  │  │  │   back within SLO; smoke/load/pentest traffic EXCLUDED from SLI.           │  │
+  │  │  │   Low-traffic: supplement burn-rate with absolute counts (unresolved #4)   │  │
+  │  │  │   → cd-stage11-slo-error-budget [BLOCKING]                                 │  │
   │  │  ├─ Business KPI monitoring (conversion, revenue, adoption)                    │  │
-  │  │  ├─ Runtime security monitoring (Falco ÚNICA opción): kernel ≥5.8, BPF ring   │  │
-  │  │  │   buffer y BTF; capabilities requeridas; driver de kernel no viable en       │  │
-  │  │  │   Fargate; GuardDuty y Sysdig como # de pago; verificar BTF en nodo real    │  │
-  │  │  ├─ Anomaly Detection (ML-driven, Datadog/Dynatrace)                           │  │
-  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
-  │  │  ├─ Uptime SLA reporting (99.9% target tracking)                               │  │
-  │  │  ├─ Time-to-first-feedback (commit → primer test < 5 min) [FB]                 │  │
-  │  │  ├─ Threat Intelligence Feed Integration (Sigma rules)                         │  │
-  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
-  │  │  ├─ Synthetic Monitoring (dueño Stage 11): workflow programado Playwright @smoke │  │
-  │  │  │   cada 6 h (~600 min/mes); Checkly Hobby no sirve para producción            │  │
-  │  │  └─ RUM de Core Web Vitals (viene de Stage 8): herramienta gratuita pendiente │  │
-  │  │      de investigación (zero-budget)                                             │  │
+  │  │  │   # dashboard/reporting only                                                │  │
+  │  │  │   → ci-stage11-business-kpi-monitoring [ADVISORY]                          │  │
+  │  │  ├─ Runtime security monitoring (Falco ÚNICA opción): modern eBPF, kernel ≥5.8,│  │
+  │  │  │   BTF + ring buffer; caps CAP_SYS_BPF/PERFMON/RESOURCE/PTRACE; verify with   │  │
+  │  │  │   bpftool + /sys/kernel/btf/vmlinux; driver de kernel NO viable en Fargate;│  │
+  │  │  │   GuardDuty/Sysdig = de pago → fuera de alcance. Conditional skip if BTF   │  │
+  │  │  │   ausente (unresolved #3)                                                   │  │
+  │  │  │   → cd-stage11-runtime-security-falco [BLOCKING, cond. skip BTF]           │  │
+  │  │  ├─ Anomaly Detection (ML-driven) # de pago — fuera de alcance (presupuesto 0) │  │
+  │  │  ├─ Uptime SLA reporting (99.9% target tracking) + watchdog externo            │  │
+  │  │  │   # UptimeRobot free: ToS contradictorio (personal-only vs commercial OK)  │  │
+  │  │  │   y NO incluye heartbeat → usar Healthchecks.io / Better Stack (unres. #1)│  │
+  │  │  │   → cd-stage11-uptime-sla-reporting [ADVISORY]                             │  │
+  │  │  ├─ Time-to-first-feedback (commit → primer test < 5 min) [FB] (métrica)     │  │
+  │  │  ├─ Threat Intelligence Feed (Sigma rules) # de pago — fuera de alcance       │  │
+  │  │  ├─ Synthetic Monitoring (dueño Stage 11): Playwright @smoke contra prod cada │  │
+  │  │  │   6 h (~600 min/mes); cron en minutos impares (evitar top-of-hour);        │  │
+  │  │  │   Checkly Hobby NO para prod. Delays 8-14h posibles bajo carga.            │  │
+  │  │  │   → cd-stage11-synthetic-activation [BLOCKING] (exists)                   │  │
+  │  │  ├─ RUM Core Web Vitals (de Stage 8): Grafana Faro (web-vitals) free 50k     │  │
+  │  │  │   sesiones; Faro sin PII por defecto, sin cookies; condicional            │  │
+  │  │  │   FRONTEND_ENABLED; consent requerido si se añade user meta.              │  │
+  │  │  │   → cd-stage11-rum-core-web-vitals [BLOCKING, cond. skip no-frontend]    │  │
+  │  │  ├─ CloudWatch alarms (10 free): ALB×5 (HealthyHost, UnHealthyHost,         │  │
+  │  │  │   TargetResponseTime, 5XX, RequestCount) + RDS×5 (CPU, FreeStorage,       │  │
+  │  │  │   Connections, ReadLatency, WriteLatency); basic 5-min; SNS notify.       │  │
+  │  │  │   → ci-stage11-cloudwatch-alarms [BLOCKING]                              │  │
+  │  │  └─ (moved) DORA export → cd-stage11-dora-export [ADVISORY] (reporting)     │  │
   │  └────────────────────────────────────────────────────────────────────────────────┘  │
-  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-  │  │  RESPONSE                                                                      │  │
-  │  │  ├─ Incident Response automation (PagerDuty/Opsgenie + Slack)                  │  │
-  │  │  │   # de pago — fuera de alcance (presupuesto cero)                           │  │
-  │  │  ├─ Auto-remediation (self-healing, auto-restart, auto-revert)                 │  │
-  │  │  ├─ Blameless Postmortems (template + 5-whys + timeline)                       │  │
-  │  │  └─ Feature flag kill-switch (LaunchDarkly kill-switch)                        │  │
-  │  │      # de pago — fuera de alcance (presupuesto cero)                            │  │
-  │  └────────────────────────────────────────────────────────────────────────────────┘  │
-  │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
-  │  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
-  │  │  ├─ (NUEVO, desde Stage 5) Re-scan programado de los digests desplegados (Trivy,│  │
-  │  │  │    cron en pipeline separado) — detecta CVEs publicados DESPUÉS del release  │  │
-  │  │  │    · consume minutos de Actions: una pasada diaria por digest vigente        │  │
-  │  │  │    (~5 min/día ≈ 150 min/mes); contar en presupuesto                        │  │
-  │  │  │    # ECR/Inspector y GuardDuty: de pago → fuera de alcance                  │  │
-  │  │  ├─ Stale branch cleanup (gh, >30 days)                                        │  │
-  │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                              │  │
-  │  │  ├─ Container registry cleanup (old digests, solo NO referenciados)             │  │
-  │  │  │    · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
-  │  │  │      el bundle de attestation de imagenes conservadas                          │  │
-  │  │  │    · Borrar solo digests completos fuera de retencion, junto con su            │  │
-  │  │  │      attestation (GitHub sugiere automatizar ese borrado)                       │  │
-  │  │  │    # Probar en un paquete de prueba antes de activar                             │  │
-  │  │  ├─ Artifact retention policy (rotate/archive/expire)                          │  │
-  │  │  │   # PENDIENTE: hueco abierto — no hay almacenamiento inmutable gratuito       │  │
-  │  │  │   verificado; GitHub immutable releases protege tag/assets (Free, GA), pero  │  │
-  │  │  │   WORM para artifacts sigue abierto                                          │  │
-  │  │  ├─ Build artifact purge (old caches, temp files)                              │  │
-  │  │  ├─ Vault secrets rotation audit                                               │  │
-  │  │  ├─ SBOM/Provenance archival (immutable store)                                 │  │
-  │  │  │   # PENDIENTE: mismo hueco que artifact retention                           │  │
-  │  │  ├─ Vigencia de AMI de los nodos: managed node groups → tú despliegas la AMI   │  │
-  │  │  │   parcheada; EKS Auto Mode la reemplaza/parchea en ≤21 días                │  │
-  │  │  ├─ DORA Metrics export: cinco métricas vigentes (change lead time,            │  │
-  │  │  │   deployment frequency, failed deployment recovery time, change fail rate,  │  │
-  │  │  │   deployment rework rate) — `cd-stage11-dora-export` (reporte)             │  │
-  │  │  └─ Audit trail export (immutable, compliance-ready)                           │  │
-  │  └────────────────────────────────────────────────────────────────────────────────┘  │
+   │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+   │  │  RESPONSE                                                                      │  │
+   │  │  ├─ Incident Response (free tier): JSM Free (3 agents, 200 SMS/mo) OR           │  │
+   │  │  │   PagerDuty Free (5 users, 100 SMS+phone/mo, 1 sched, 1 esc) OR Grafana IRM  │  │
+   │  │  │   Free (3 users; push/email/Slack/Teams/Telegram worldwide; SMS/phone solo  │  │
+   │  │  │   subset paises — Colombia=No en Free → usar push/email/Slack o JSM/PD).    │  │
+   │  │  │   Voice solo Standard+ (JSM); phone calls NO en PagerDuty Free. Routing:     │  │
+   │  │  │   Free = 1 regla/equipo (JSM); avanzado = Premium.                          │  │
+   │  │  │   → cd-stage11-incident-response-alerting [BLOCKING]                        │  │
+   │  │  ├─ Auto-remediation ECS (scheduler reemplaza unhealthy tasks; healthCheck en   │  │
+   │  │  │   task def + ALB TG health check; crash-loop throttle built-in; desiredCount  │  │
+   │  │  │   ≥2 + maximumPercent governs replacement; frozen task solo lo detecta ALB)  │  │
+   │  │  │   → cd-stage11-auto-remediation-ecs [BLOCKING, cond. skip no-AWS]          │  │
+   │  │  ├─ Blameless Postmortems (template + 5-whys + timeline; triggers SRE: downtime │  │
+   │  │  │   /degradacion sobre umbral, data loss, on-call intervention, MTTR sobre     │  │
+   │  │  │   umbral, monitoring failure; cualquiera puede pedirlo; sin PII de usuario;  │  │
+   │  │  │   review obligatorio antes de cerrar)                                       │  │
+   │  │  │   → cd-stage11-postmortem-process [ADVISORY]                                │  │
+   │  │  ├─ Feature flag kill-switch (LaunchDarkly Developer free forever: 1 project,   │  │
+   │  │  │   3 envs, 5 svc conns, sin tarjeta; o Unleash OSS self-host: 1 project, 2    │  │
+   │  │  │   envs, 5k flags, sin seats; AGPL-3.0 v8 — revisar licencia si se modifica)  │  │
+   │  │  │   → cd-stage11-feature-flag-kill-switch [BLOCKING, cond. si flags en prod]   │  │
+   │  │  ├─ Kill-switch drill (mensual staging + trimestral game day prod low-risk;     │  │
+   │  │  │   flip→time→verify off→verify no side effects→log→flip back→time)           │  │
+   │  │  │   → cd-stage11-kill-switch-drill [ADVISORY]                                 │  │
+   │  │  ├─ Status page (free, self-host): Uptime Kuma (MIT) / OpenStatus (AGPL) /    │  │
+   │  │  │   Upptime (GitHub Pages+Actions, hosting 0) / Kener / Gatus. Eleccion       │  │
+   │  │  │   pendiente (unresolved).                                                   │  │
+   │  │  │   → cd-stage11-status-page [ADVISORY]                                      │  │
+   │  │  ├─ Data breach notification (SIC/RNBD, Colombia): 15 dias habiles desde        │  │
+   │  │  │   deteccion+aviso al equipo responsable; Responsable y Encargado reportan   │  │
+   │  │  │   por separado (no sustitutivos); vía RNBD si registrado o formulario SIC;  │  │
+   │  │  │   notificacion a titulares caso a caso (sin plazo legal general).          │  │
+   │  │  │   # si jurisdiccion != Colombia, mapear a DPA local (GDPR 72h, etc.)       │  │
+   │  │  │   → cd-stage11-data-breach-notification-sic [BLOCKING]                    │  │
+   │  │  ├─ Backups / restore drill (RPO/RTO): hueco abierto — sin servicio gratuito   │  │
+   │  │  │   gestionado verificado; usar snapshots nativos AWS (costo storage) + drill  │  │
+   │  │  │   de restore a env efimero + medicion RTO.                                   │  │
+   │  │  │   → cd-stage11-backup-restore-drill [ADVISORY, gap]                        │  │
+   │  │  └─ (moved) JSM Free SMS quota 200/mo (100 US/CA + 100 otros) — verificar     │  │
+   │  │      contra volumen de alertas; voice requiere Standard+ (pago).               │  │
+   │  └────────────────────────────────────────────────────────────────────────────────┘  │
+│  ┌────────────────────────────────────────────────────────────────────────────────┐  │
+│  │  CLEANUP + GOVERNANCE (Paso 7 del ciclo — post-merge)                          │  │
+│  │  ├─ Re-scan programado de digests desplegados (Trivy, cron separado)           │  │
+│  │  │   · cron diario ~5 min/día ≈ 150 min/mes; contar en presupuesto             │  │
+│  │  │   · detecta CVEs publicados DESPUÉS del release                              │  │
+│  │  │   # ECR/Inspector/GuardDuty: de pago → fuera de alcance                     │  │
+│  │  │   → ci-stage11-digest-rescan-daily [BLOCKING] (exists)                     │  │
+│  │  ├─ Dead-man's switch (heartbeat)                                             │  │
+│  │  │   · Healthchecks.io 20 checks free / Better Stack 10 / Cronitor 5           │  │
+│  │  │   · alerta si un job programado deja de pingear (cron weekly/monthly)        │  │
+│  │  │   # max grace/timeout en free: verificar en cuenta (unresolved)             │  │
+│  │  │   → ci-stage11-dead-man-switch [BLOCKING] (new)                            │  │
+│  │  ├─ Stale branch cleanup (gh, >30 días)                                       │  │
+│  │  │   → ci-stage11-stale-branch-cleanup [ADVISORY] (new)                       │  │
+│  │  │   # Auto-delete head branches puede estar bloqueado por rulesets (verificar)│  │
+│  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                             │  │
+│  │  │   → cubierto por spec ci-preview-cleanup (no nuevo change)                 │  │
+│  │  ├─ Container registry cleanup (old digests)                                   │  │
+│  │  │   · NO borrar "untagged" a ciegas: incluyen manifests por plataforma y      │  │
+│  │  │     el bundle de attestation de imágenes conservadas                         │  │
+│  │  │   · borrar solo digests completos fuera de retención + su attestation       │  │
+│  │  │   # probar en paquete de prueba antes de activar                            │  │
+│  │  │   → ci-stage11-registry-cleanup [BLOCKING] (new)                           │  │
+│  │  ├─ Artifact retention policy (rotate/archive/expire) — clases A/B/C          │  │
+│  │  │   · A: CI artifacts 7–30 d (Actions default)                                │  │
+│  │  │   · B: release evidence 90 d → archive                                       │  │
+│  │  │   · C: compliance/audit → immutable (S3 Object Lock, sin cargo separado;     │  │
+│  │  │     costo = storage + requests + versiones retenidas; versioning auto)       │  │
+│  │  │   → cd-stage11-evidence-retention [BLOCKING] (new)                          │  │
+│  │  ├─ Build artifact purge (old caches, temp files)                             │  │
+│  │  │   → ci-stage11-cache-hygiene [ADVISORY] (new)                              │  │
+│  │  ├─ Vault/secrets rotation audit (ECS)                                         │  │
+│  │  │   · secrets inyectados al arranque del contenedor; requiere nueva task tras │  │
+│  │  │     rotación; verificar tasks iniciadas después de la última rotación      │  │
+│  │  │   → cd-stage11-secret-rotation-audit [BLOCKING] (new)                      │  │
+│  │  ├─ SBOM/Provenance archival (immutable store)                                 │  │
+│  │  │   # mismo hueco que artifact retention → cubierto por evidence-retention    │  │
+│  │  ├─ Vigencia de AMI/nodos                                                     │  │
+│  │  │   · EKS Auto Mode: max 21 días (reducible), reemplazo automático           │  │
+│  │  │   · managed node groups: tú despliegas la AMI parcheada                    │  │
+│  │  │   → cd-stage11-compute-validity [BLOCKING] (new)                           │  │
+│  │  ├─ Access review (periódico)                                                  │  │
+│  │  │   · SOC 2 sin cadencia universal; ISO 27001:2022 privilegiado ≥6 meses     │  │
+│  │  │     (fuente secundaria); incluir service accounts + roles OIDC con          │  │
+│  │  │     owner/propósito/permisos; cadencia interna (privilegiado trimestral)   │  │
+│  │  │   → cd-stage11-access-review [BLOCKING] (new)                              │  │
+│  │  ├─ GitHub immutable releases (tag quemado si se borra)                        │  │
+│  │  │   · publicar DESPUÉS del smoke prod; draft → assets → publish              │  │
+│  │  │   → cd-stage10-immutable-release [BLOCKING] (Stage 10, exists)             │  │
+│  │  ├─ GitHub audit log limits                                                   │  │
+│  │  │   · Free/Team: sin API/Git events, sin streaming; orgs Git events 7 días   │  │
+│  │  │   · export vía polling REST + bucket inmutable (Object Lock)               │  │
+│  │  │   → cd-stage11-audit-trail-export [BLOCKING] (new)                         │  │
+│  │  ├─ DORA Metrics export: 5 métricas vigentes                                   │  │
+│  │  │   (change lead time, deployment frequency, failed deployment recovery      │  │
+│  │  │   time, change fail rate, deployment rework rate)                           │  │
+│  │  │   → cd-stage11-dora-export [ADVISORY] (exists)                             │  │
+│  │  └─ Audit trail export (immutable, compliance-ready)                           │  │
+│  │      · manifiesto SHA-256; storage inmutable (S3 Object Lock)                 │  │
+│  │      → cd-stage11-audit-trail-export [BLOCKING] (new)                         │  │
+│  └────────────────────────────────────────────────────────────────────────────────┘  │
  └──────────────────────────────────────────────────────────────────────────────────────┘
        │
        │  ═══════════════════════════════════════════════════════════════════════════════
        │
- ┌──────────────────────────────────────────────────────────────────────────────────────┐
- │  PIPELINE SEPARADO — SIN GATE DE MERGE (nightly / on-demand)                         │
- │                                                                                      │
- │  ┌────────────────────────────────────────────────────────────────────────────────┐  │
- │  │  MUTATION TESTING (Stryker — full sweep, non-blocking)                         │  │
- │  │  ├─ Schedule: nightly cron (e.g. 02:00 UTC) sobre main                         │  │
- │  │  ├─ On-demand: workflow_dispatch antes de releases                             │  │
- │  │  ├─ Mode: --incremental con baseline stryker-incremental.json cacheado         │  │
- │  │  ├─ Full --force periódico (weekly) para evitar drift del reporte              │  │
- │  │  ├─ Thresholds: --break-at como SEÑAL, NO required check                       │  │
- │  │  ├─ Reporte: HTML + badge + scoreboard de tendencia semanal                    │  │
- │  │  └─ Opcional: PR incremental diff-scoped (--since) advisory, jamás full gate   │  │
- │  └────────────────────────────────────────────────────────────────────────────────┘  │
- │                                                                                      │
- │  WHY SEPARATE: full sweep = mutants × suite duration (10-40x unit tests).            │
- │  ~8k mutantes → 4+ horas. PR pipeline agotaría 3k min/mes de GitHub Team en días.    │
- │  Ver §36.3 item 5 para análisis completo y fuentes (StrykerJS, CircleCI, Pitest).    │
- └──────────────────────────────────────────────────────────────────────────────────────┘
++-----------------------------------------------------------------------------+
+|  PIPELINE SEPARADO — SIN GATE DE MERGE (nightly / on-demand)                 |
+|                                                                             |
+|  +-----------------------------------------------------------------------+  |
+|  |  MUTATION TESTING (Stryker — full sweep, non-blocking for merge)        |  |
+|  |  |- Schedule: nightly cron sobre main, MINUTO NO REDONDO (02:17 UTC)    |  |
+|  |  |- On-demand: workflow_dispatch antes de releases / cambio de config   |  |
+|  |  |- Mode: --incremental, baseline stryker-incremental.json cacheado     |  |
+|  |  |- Full --force semanal (domingo) para evitar drift del reporte incr.  |  |
+|  |  |- Force full run si cambian: lockfile, stryker config, vitest config, |  |
+|  |  |   version Stryker/Vitest, quarantine list Stage 4                  |  |
+|  |  |- Scope mutate: paths criticos; excluir generado (OpenAPI/Prisma),   |  |
+|  |  |   tests, config, noisy mutants (mutator.excludedMutations)          |  |
+|  |  |- Thresholds en config: {high:80, low:60, break:null}; --break-at NO  |  |
+|  |  |   es flag. break=null -> nunca falla por score absoluto; bloqueo =  |  |
+|  |  |   regresion vs stryker-baseline.json (tolerancia 0.5pp)            |  |
+|  |  |- PR diff-scoped (ADVISORY): --mutate file:lines del diff +          |  |
+|  |  |   --incremental --force, 3-8 min, nunca full sweep en PR           |  |
+|  |  |- Runner Vitest: coverageAnalysis perTest (forzado) + bail on first  |  |
+|  |  |   failure -> solo tests que cubren el mutante corren                |  |
+|  |  |- Determinismo: dry run obligatorio; quarantine Stage 4 no contamina|  |
+|  |  |- Disable comments con razon: // Stryker disable next-line M: reason |  |
+|  |  |   -> waivers; contar por release (script)                          |  |
+|  |  |- Reporte: HTML + JSON + badge (dashboard stryker o artifact local)  |  |
+|  |  |- Tendencia: artifact 14-30 d; storage 500 MB Free; badge third-party|  |
+|  |  |- Alerting: tool-failure (timeout/runner) != score-drop; triage      |  |
+|  |  |   survivors en modulos criticos con owner                          |  |
+|  |  |- Skip si no hay commits nuevos desde ultimo run                    |  |
+|  |  |- Dead-man's switch (ci-stage11-dead-man-switch) vigila el cron     |  |
+|  |  +- Veredicto: BLOCKING por regresion de baseline; nunca merge gate   |  |
+|  +-----------------------------------------------------------------------+  |
+|                                                                             |
+|  WHY SEPARATE: full sweep = mutants x suite duration. ~8k mutantes -> medir  |
+|  con piloto (no asumir 4+ h). PR pipeline agotaria budget. Public repo =    |
+|  standard minutes gratis; privado Free $12/2000 min, Team $18/3000 min       |
+|  (dollar pool desde Oct 2026). Contabilizar resto del CI (~1500 min est. =   |
+|  75% Free). Cron min 5 min; delays en top of hour -> minuto no redondo.      |
+|  Public repos: cron auto-disabled tras 60 dias sin actividad. Ver section     |
+|  36.3 item 5.                                                               |
++-----------------------------------------------------------------------------+
 ```
 
 **Implementación vigente de STAGE 5 (change `ci-stage5-publish-gate`)** — workflow ACTIVO
