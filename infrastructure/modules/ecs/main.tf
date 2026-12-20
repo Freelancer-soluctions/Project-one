@@ -156,7 +156,9 @@ resource "aws_ecs_service" "api" {
   desired_count   = var.desired_count
   launch_type     = "FARGATE"
 
-  deployment_minimum_healthy_percent = 50
+  # Paridad con deploy.yml (change cd-stage11-auto-remediation-ecs): con
+  # desiredCount >= 2, min 100% / max 200% reemplaza tasks sin perder capacidad.
+  deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
 
   # Debe coincidir con el workflow de deploy (`deploy.yml`): el circuit breaker

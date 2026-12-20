@@ -40,9 +40,9 @@ variable "app_port" {
 }
 
 variable "ecs_desired_count" {
-  description = "Tasks deseadas. 0 en el primer apply: el pipeline de deploy las levanta."
+  description = "Tasks deseadas (>=2 en staging: el reemplazo de ECS mantiene capacidad; el pipeline de deploy usa --desired-count 2)."
   type        = number
-  default     = 0
+  default     = 2
 }
 
 variable "container_environment" {
@@ -123,6 +123,65 @@ variable "lock_table" {
   description = "Tabla DynamoDB de locks (debe coincidir con backend.tf)."
   type        = string
   default     = "project-one-terraform-locks"
+}
+
+variable "evidence_class_b_bucket_name" {
+  description = "Bucket S3 de archivo clase B (evidencia de release; lifecycle expire 365 d)."
+  type        = string
+  default     = "project-one-staging-evidence-class-b"
+}
+
+variable "evidence_class_c_bucket_name" {
+  description = "Bucket S3 Object Lock clase C (compliance/auditoria; change cd-stage11-evidence-retention)."
+  type        = string
+  default     = "project-one-staging-evidence-class-c"
+}
+
+variable "evidence_object_lock_mode" {
+  description = "Modo Object Lock clase C (GOVERNANCE por defecto; COMPLIANCE si auditor/cliente lo exige)."
+  type        = string
+  default     = "GOVERNANCE"
+
+  validation {
+    condition     = contains(["GOVERNANCE", "COMPLIANCE"], var.evidence_object_lock_mode)
+    error_message = "evidence_object_lock_mode debe ser GOVERNANCE o COMPLIANCE."
+  }
+}
+
+variable "evidence_class_c_retention_days" {
+  description = "Retencion clase C en dias (2555 = 7 anos)."
+  type        = number
+  default     = 2555
+}
+
+variable "evidence_class_b_archive_retention_days" {
+  description = "Retencion del archivo clase B en dias antes de expire (365 = 1 ano)."
+  type        = number
+  default     = 365
+}
+
+variable "incident_response_topic_name" {
+  description = "Topic SNS de alertas de incident response (ADR-002; change cd-stage11-incident-response-alerting)."
+  type        = string
+  default     = "project-one-staging-alerts"
+}
+
+variable "incident_response_oncall_protocol" {
+  description = "Protocolo de la suscripcion on-call (email o https)."
+  type        = string
+  default     = "email"
+
+  validation {
+    condition     = contains(["email", "https"], var.incident_response_oncall_protocol)
+    error_message = "incident_response_oncall_protocol debe ser email o https."
+  }
+}
+
+variable "incident_response_oncall_endpoint" {
+  description = "Endpoint de la suscripcion on-call (email JSM/PagerDuty o URL HTTPS). Vacio = sin suscripcion hasta provisionar; se pasa via TF_VAR_incident_response_oncall_endpoint."
+  type        = string
+  default     = ""
+  sensitive   = true
 }
 
 variable "terraform_apply_policy_arns" {

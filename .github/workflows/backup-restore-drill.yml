@@ -1,0 +1,147 @@
+name: Backup & Restore Drill (Stage 11)
+
+# ============================================================
+# Drill mensual de backup/restore (change `cd-stage11-backup-restore-drill`)
+# ============================================================
+# ADVISORY (gap): reporta evidencia, NO es gate de merge ni bloquea Stage 11.
+# Flujo AWS-native: ultimo snapshot automatizado de RDS -> restaura a una
+# instancia efimera -> verifica que este available -> mide RTO/RPO -> teardown
+# obligatorio -> evidencia con `backup-restore-drill.mjs measure` y artifact.
+# Gateado por `vars.BACKUP_RESTORE_DRILL_ENABLED == 'true'`; requiere
+# `vars.AWS_ROLE_ARN` y `vars.BACKUP_RESTORE_DRILL_DB_INSTANCE`.
+on:
+  schedule:
+    - cron: '0 4 1 * *' # dia 1 de cada mes, 04:00 UTC (mensual)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-restore-drill:
+    name: 'Stage 11: Backup & restore drill (RDS snapshot -> ephemeral -> RTO)'
+    if: vars.BACKUP_RESTORE_DRILL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require AWS role and drill target DB (fail-closed)
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          DRILL_DB_INSTANCE: ${{ vars.BACKUP_RESTORE_DRILL_DB_INSTANCE }}
+        run: |-
+          set -euo pipefail
+          if [ -z "${AWS_ROLE_ARN}" ]; then
+            echo "::error::vars.AWS_ROLE_ARN no configurado (fail-closed)"
+            exit 1
+          fi
+          if [ -z "${DRILL_DB_INSTANCE}" ]; then
+            echo "::error::vars.BACKUP_RESTORE_DRILL_DB_INSTANCE no configurado (fail-closed)"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: backup-restore-drill-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Run restore drill in ephemeral instance and measure RTO
+        env:
+          DRILL_DB_INSTANCE: ${{ vars.BACKUP_RESTORE_DRILL_DB_INSTANCE }}
+          DRILL_INSTANCE_CLASS: ${{ vars.BACKUP_RESTORE_DRILL_INSTANCE_CLASS || 'db.t3.micro' }}
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          EPHEMERAL_ID="project-one-restore-drill-${GITHUB_RUN_ID}"
+          cleanup() {
+            if [ "${CREATED:-0}" = "1" ]; then
+              aws rds delete-db-instance \
+                --db-instance-identifier "${EPHEMERAL_ID}" \
+                --skip-final-snapshot \
+                --delete-automated-backups >/dev/null 2>&1 || true
+            fi
+          }
+          trap cleanup EXIT
+          CREATED=0
+          STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          SNAPSHOT_ID="$(aws rds describe-db-snapshots \
+            --db-instance-identifier "${DRILL_DB_INSTANCE}" \
+            --snapshot-type automated \
+            --query 'reverse(sort_by(DBsnapshots, &SnapshotCreateTime))[0].DBSnapshotIdentifier' \
+            --output text)"
+          if [ -z "${SNAPSHOT_ID}" ] || [ "${SNAPSHOT_ID}" = "None" ]; then
+            echo "::error::No hay snapshot automatizado para ${DRILL_DB_INSTANCE}"
+            exit 1
+          fi
+          SNAPSHOT_AT="$(aws rds describe-db-snapshots \
+            --db-snapshot-identifier "${SNAPSHOT_ID}" \
+            --query 'DBsnapshots[0].SnapshotCreateTime' --output text)"
+          SNAPSHOT_AT_ISO="$(date -u -d "${SNAPSHOT_AT}" +%Y-%m-%dT%H:%M:%SZ)"
+          RESTORE_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          aws rds restore-db-instance-from-db-snapshot \
+            --db-instance-identifier "${EPHEMERAL_ID}" \
+            --db-snapshot-identifier "${SNAPSHOT_ID}" \
+            --db-instance-class "${DRILL_INSTANCE_CLASS}" \
+            --no-publicly-accessible \
+            --no-multi-az >/dev/null
+          CREATED=1
+          aws rds wait db-instance-available --db-instance-identifier "${EPHEMERAL_ID}"
+          RESTORE_COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          STATUS="$(aws rds describe-db-instances \
+            --db-instance-identifier "${EPHEMERAL_ID}" \
+            --query 'DBInstances[0].DBInstanceStatus' --output text)"
+          if [ "${STATUS}" != "available" ]; then
+            echo "::error::Instancia efimera no available (${STATUS})"
+            exit 1
+          fi
+          VERIFIED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          aws rds delete-db-instance \
+            --db-instance-identifier "${EPHEMERAL_ID}" \
+            --skip-final-snapshot \
+            --delete-automated-backups >/dev/null
+          aws rds wait db-instance-deleted --db-instance-identifier "${EPHEMERAL_ID}"
+          CREATED=0
+          TORN_DOWN_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          jq -n \
+            --arg drillId "backup-restore-${GITHUB_RUN_ID}" \
+            --arg environment "staging" \
+            --arg ephemeralIdentifier "${EPHEMERAL_ID}" \
+            --arg snapshotIdentifier "${SNAPSHOT_ID}" \
+            --arg startedAt "${STARTED_AT}" \
+            --arg snapshotAt "${SNAPSHOT_AT_ISO}" \
+            --arg restoreStartedAt "${RESTORE_STARTED_AT}" \
+            --arg restoreCompletedAt "${RESTORE_COMPLETED_AT}" \
+            --arg verifiedAt "${VERIFIED_AT}" \
+            --arg tornDownAt "${TORN_DOWN_AT}" \
+            '{drillId: $drillId, environment: $environment, ephemeralIdentifier: $ephemeralIdentifier, snapshotIdentifier: $snapshotIdentifier, startedAt: $startedAt, snapshotAt: $snapshotAt, restoreStartedAt: $restoreStartedAt, restoreCompletedAt: $restoreCompletedAt, verifiedAt: $verifiedAt, tornDownAt: $tornDownAt}' \
+            > stage11-reports/backup-restore-drill.json
+          node scripts/ci/backup-restore-drill.mjs measure \
+            --drill stage11-reports/backup-restore-drill.json \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out stage11-reports/backup-restore-evidence.json
+
+      - name: Upload backup restore drill evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-backup-restore-drill-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn

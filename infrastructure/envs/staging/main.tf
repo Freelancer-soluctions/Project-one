@@ -98,6 +98,28 @@ module "ecs" {
   container_environment = var.container_environment
 }
 
+module "evidence_retention" {
+  source = "../../modules/evidence-retention"
+
+  project_name                  = var.project_name
+  environment                   = var.environment
+  class_b_bucket_name           = var.evidence_class_b_bucket_name
+  class_c_bucket_name           = var.evidence_class_c_bucket_name
+  object_lock_mode              = var.evidence_object_lock_mode
+  class_c_retention_days        = var.evidence_class_c_retention_days
+  class_b_archive_retention_days = var.evidence_class_b_archive_retention_days
+}
+
+module "incident_response_alerting" {
+  source = "../../modules/incident-response-alerting"
+
+  project_name    = var.project_name
+  environment     = var.environment
+  topic_name      = var.incident_response_topic_name
+  oncall_protocol = var.incident_response_oncall_protocol
+  oncall_endpoint = var.incident_response_oncall_endpoint
+}
+
 module "iam_oidc" {
   source = "../../modules/iam-oidc"
 

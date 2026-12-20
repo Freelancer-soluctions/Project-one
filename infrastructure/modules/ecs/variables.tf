@@ -31,9 +31,9 @@ variable "memory" {
 }
 
 variable "desired_count" {
-  description = "Tasks deseadas."
+  description = "Tasks deseadas (>=2 para que el reemplazo de ECS no pierda capacidad; change cd-stage11-auto-remediation-ecs)."
   type        = number
-  default     = 1
+  default     = 2
 }
 
 variable "private_subnet_ids" {

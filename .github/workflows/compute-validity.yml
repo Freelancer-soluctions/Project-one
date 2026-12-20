@@ -1,0 +1,137 @@
+name: Compute Validity (Stage 11)
+
+# ============================================================
+# Validez de computo (change `cd-stage11-compute-validity`)
+# ============================================================
+# Plataforma actual: ECS Fargate. Sin nodos EKS/managed el chequeo de
+# node/AMI es N/A explicito (conditional-ADVISORY); el resto es condicional
+# a la plataforma. Verifica:
+#   - tasks standalone: lifetime <= 24h
+#   - reemplazo de tasks de servicio: task def vieja drenada <= 60 min
+#   - tareas huerfanas de servicio inexistente/inactivo
+#   - eventos de task retirement (AWS Health, service ECS) -> alerta
+# Gateado por `vars.COMPUTE_VALIDITY_ENABLED == 'true'`.
+# Requiere `vars.AWS_ROLE_ARN`, `vars.COMPUTE_VALIDITY_ECS_CLUSTER` y,
+# opcionalmente, `vars.COMPUTE_VALIDITY_PLATFORM` (default ecs-fargate).
+# Excluido del agregador Stage 11 (`stage11-monitoring` / `stage11-complete`):
+# BLOCKING se aplica por checklist de release-readiness + gate manual.
+on:
+  schedule:
+    - cron: '0 5 * * *' # diario 05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compute-validity:
+    name: 'Stage 11: Compute validity (nodes/AMI, task retirement, standalone lifetime)'
+    if: vars.COMPUTE_VALIDITY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require AWS role and ECS cluster (fail-closed)
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          ECS_CLUSTER: ${{ vars.COMPUTE_VALIDITY_ECS_CLUSTER }}
+        run: |-
+          set -euo pipefail
+          if [ -z "${AWS_ROLE_ARN}" ]; then
+            echo "::error::vars.AWS_ROLE_ARN no configurado (fail-closed)"
+            exit 1
+          fi
+          if [ -z "${ECS_CLUSTER}" ]; then
+            echo "::error::vars.COMPUTE_VALIDITY_ECS_CLUSTER no configurado (fail-closed)"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: compute-validity-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Collect ECS state and AWS Health retirement events
+        env:
+          ECS_CLUSTER: ${{ vars.COMPUTE_VALIDITY_ECS_CLUSTER }}
+          PLATFORM: ${{ vars.COMPUTE_VALIDITY_PLATFORM || 'ecs-fargate' }}
+          DEPLOY_ENV: ${{ vars.COMPUTE_VALIDITY_ENVIRONMENT || 'staging' }}
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          SERVICE_ARNS="$(aws ecs list-services --cluster "${ECS_CLUSTER}" --query 'serviceArns[]' --output text)"
+          if [ -n "${SERVICE_ARNS}" ] && [ "${SERVICE_ARNS}" != "None" ]; then
+            # shellcheck disable=SC2086
+            aws ecs describe-services --cluster "${ECS_CLUSTER}" --services ${SERVICE_ARNS} --query 'services[]' --output json > stage11-reports/services.json
+          else
+            echo '[]' > stage11-reports/services.json
+          fi
+          TASK_ARNS="$(aws ecs list-tasks --cluster "${ECS_CLUSTER}" --desired-status RUNNING --query 'taskArns[]' --output text)"
+          if [ -n "${TASK_ARNS}" ] && [ "${TASK_ARNS}" != "None" ]; then
+            # shellcheck disable=SC2086
+            aws ecs describe-tasks --cluster "${ECS_CLUSTER}" --tasks ${TASK_ARNS} --query 'tasks[]' --output json > stage11-reports/tasks-raw.json
+          else
+            echo '[]' > stage11-reports/tasks-raw.json
+          fi
+          HEALTH_OK=true
+          HEALTH_ERR=""
+          if aws health describe-events --filter "services=ECS,eventTypeCategories=scheduledChange" --max-results 100 --output json > stage11-reports/health-raw.json 2> stage11-reports/health-err.txt; then
+            jq '.events // []' stage11-reports/health-raw.json > stage11-reports/health-events.json
+          else
+            HEALTH_OK=false
+            HEALTH_ERR="$(cat stage11-reports/health-err.txt 2>/dev/null || true)"
+            echo '[]' > stage11-reports/health-events.json
+            echo "::warning::AWS Health API unavailable (gap: support plan); task retirement alert not evaluated"
+          fi
+          jq -n \
+            --arg env "${DEPLOY_ENV}" \
+            --arg platform "${PLATFORM}" \
+            --slurpfile services stage11-reports/services.json \
+            --slurpfile tasksraw stage11-reports/tasks-raw.json \
+            --slurpfile events stage11-reports/health-events.json \
+            --argjson healthOk "${HEALTH_OK}" \
+            --arg healthErr "${HEALTH_ERR}" \
+            '{
+              environment: $env,
+              platform: $platform,
+              nodes: [],
+              services: ($services[0] | map({name: .serviceName, status: .status, desiredCount: .desiredCount, runningCount: .runningCount, taskDefinition: .taskDefinition})),
+              tasks: ($tasksraw[0] | map({taskArn: .taskArn, group: .group, taskDefinitionArn: .taskDefinitionArn, lastStatus: .lastStatus, startedAt: .startedAt, stoppedReason: .stoppedReason})),
+              healthEvents: $events[0],
+              healthEventsAvailable: $healthOk,
+              healthEventsError: (if $healthOk then "" else $healthErr end)
+            }' > stage11-reports/compute-input.json
+
+      - name: Evaluate compute validity
+        run: |-
+          set -euo pipefail
+          node scripts/ci/compute-validity.mjs check \
+            --input stage11-reports/compute-input.json \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out stage11-reports/compute-validity-report.json
+
+      - name: Upload compute validity evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-compute-validity-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn

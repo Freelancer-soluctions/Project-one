@@ -1,0 +1,117 @@
+name: Feature Flag Kill-Switch (Stage 11)
+
+# ============================================================
+# Kill-switch de feature flags (change `cd-stage11-feature-flag-kill-switch`)
+# ============================================================
+# Solo workflow_dispatch (operador humano). Registra auditoria propia
+# (actor, timestamp, reason, flag, environment) y, con LaunchDarkly Developer
+# (ADR-001), aplica el toggle via REST API sin redeploy: el servidor sondea el
+# proveedor cada 30 s (FEATURE_FLAG_PROVIDER=launchdarkly) y evalua el flag con
+# fail-closed por defecto. Con Unleash OSS (fallback), el toggle se hace en su
+# UI y este run conserva la auditoria.
+# Requiere `vars.FEATURE_FLAG_KILL_SWITCH_ENABLED == 'true'`.
+# El environment de GitHub (staging/production) debe tener revisores para
+# produccion; el toggle depende de la aprobacion manual (BLOCKING condicional,
+# fuera del agregador Stage 11).
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Entorno de destino del toggle'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      flag:
+        description: 'Flag FEATURE_<NAME> (clave exacta en el registro)'
+        required: true
+        type: string
+      enabled:
+        description: 'true = encender; false = apagar (kill-switch)'
+        required: true
+        type: boolean
+      reason:
+        description: 'Motivo del toggle (auditoria)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  feature-flag-toggle:
+    name: 'Stage 11: Audited feature flag toggle (no redeploy)'
+    if: vars.FEATURE_FLAG_KILL_SWITCH_ENABLED == 'true'
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Validate request and write audit entry
+        env:
+          FLAG: ${{ inputs.flag }}
+          ENABLED: ${{ inputs.enabled }}
+          TARGET_ENV: ${{ inputs.environment }}
+          REASON: ${{ inputs.reason }}
+          PROVIDER: ${{ vars.FEATURE_FLAG_PROVIDER || 'launchdarkly' }}
+          ACTOR: ${{ github.actor }}
+          RUN_ID: ${{ github.run_id }}
+        run: |-
+          set -euo pipefail
+          node scripts/ci/feature-flag-kill-switch.mjs audit \
+            --flag "${FLAG}" \
+            --enabled "${ENABLED}" \
+            --environment "${TARGET_ENV}" \
+            --actor "${ACTOR}" \
+            --reason "${REASON}" \
+            --provider "${PROVIDER}" \
+            --run-id "${RUN_ID}" \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out stage11-reports/feature-flag-toggle-audit.json
+
+      - name: Apply kill-switch toggle (LaunchDarkly REST API, no redeploy)
+        env:
+          PROVIDER: ${{ vars.FEATURE_FLAG_PROVIDER || 'launchdarkly' }}
+          LD_API_TOKEN: ${{ secrets.LAUNCHDARKLY_API_TOKEN }}
+          LD_PROJECT_KEY: ${{ vars.LAUNCHDARKLY_PROJECT_KEY }}
+          FLAG: ${{ inputs.flag }}
+          TARGET_ENV: ${{ inputs.environment }}
+          ENABLED: ${{ inputs.enabled }}
+        run: |-
+          set -euo pipefail
+          if [ "${PROVIDER}" != "launchdarkly" ]; then
+            echo "Proveedor ${PROVIDER} (fallback): togglear ${FLAG} en la UI de ${PROVIDER} para ${TARGET_ENV}; este run conserva la auditoria (actor/motivo/flag/entorno)."
+            exit 0
+          fi
+          if [ -z "${LD_API_TOKEN}" ] || [ -z "${LD_PROJECT_KEY}" ]; then
+            echo "::error::Faltan secrets.LAUNCHDARKLY_API_TOKEN o vars.LAUNCHDARKLY_PROJECT_KEY (fail-closed)"
+            exit 1
+          fi
+          curl -fsS -X PATCH \
+            "https://app.launchdarkly.com/api/v2/flags/${LD_PROJECT_KEY}/${FLAG}" \
+            -H "Authorization: ${LD_API_TOKEN}" \
+            -H 'Content-Type: application/json' \
+            -d "{\"patch\":[{\"op\":\"replace\",\"path\":\"/environments/${TARGET_ENV}/on\",\"value\":${ENABLED}}]}"
+
+      - name: Upload feature flag toggle audit evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-feature-flag-toggle-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn

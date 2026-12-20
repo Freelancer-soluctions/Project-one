@@ -1,0 +1,156 @@
+name: Audit Trail Export (Stage 11)
+
+# ============================================================
+# Export del audit trail a almacén inmutable (change `cd-stage11-audit-trail-export`)
+# ============================================================
+# Polling REST diario (sin streaming en Free/Team): Actions runs + logs por
+# API de GitHub, audit log solo en Enterprise (en Free/Team queda un gap
+# documentado), más evidencia de git history, approvals/waivers, deployment
+# events, incidents y CloudTrail. Cada export escribe un manifiesto SHA-256
+# por archivo y lo sube al bucket S3 Object Lock de `cd-stage11-evidence-retention`
+# (este workflow NO crea el bucket). Un segundo job verifica hashes y prueba
+# la restauración (prueba de recuperación periódica).
+# Gateado por `vars.AUDIT_TRAIL_ENABLED == 'true'`; requiere bucket y rol AWS.
+on:
+  schedule:
+    - cron: '0 3 * * *' # diario 03:00 UTC (polling REST)
+  workflow_dispatch:
+    inputs:
+      enterprise:
+        description: 'Incluir audit log de GitHub Enterprise'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  audit-trail-export:
+    name: 'Stage 11: Audit trail export (immutable + SHA-256 manifest)'
+    if: vars.AUDIT_TRAIL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # Actions runs + logs por REST API
+      id-token: write # OIDC para S3 Object Lock
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require immutable bucket and AWS role (fail-closed)
+        env:
+          AUDIT_TRAIL_BUCKET: ${{ vars.AUDIT_TRAIL_BUCKET }}
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |-
+          set -euo pipefail
+          if [ -z "${AUDIT_TRAIL_BUCKET}" ]; then
+            echo "::error::vars.AUDIT_TRAIL_BUCKET no configurado (bucket de cd-stage11-evidence-retention, fail-closed)"
+            exit 1
+          fi
+          if [ -z "${AWS_ROLE_ARN}" ]; then
+            echo "::error::vars.AWS_ROLE_ARN no configurado (fail-closed)"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: audit-trail-export-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Export audit trail with SHA-256 manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIT_TRAIL_BUCKET: ${{ vars.AUDIT_TRAIL_BUCKET }}
+          AUDIT_TRAIL_OBJECT_LOCK_MODE: ${{ vars.AUDIT_TRAIL_OBJECT_LOCK_MODE || 'GOVERNANCE' }}
+          AUDIT_TRAIL_RETENTION_DAYS: ${{ vars.AUDIT_TRAIL_RETENTION_DAYS || '2555' }}
+          ENTERPRISE: ${{ inputs.enterprise || false }}
+        run: |-
+          set -euo pipefail
+          RETAIN_UNTIL="$(date -u -d "+${AUDIT_TRAIL_RETENTION_DAYS} days" +%Y-%m-%dT%H:%M:%SZ)"
+          PREFIX="audit-trail/$(date -u +%Y/%m/%d)/${GITHUB_RUN_ID}"
+          ENTERPRISE_ARG=""
+          if [ "${ENTERPRISE}" = "true" ]; then
+            ENTERPRISE_ARG="--enterprise"
+          fi
+          # shellcheck disable=SC2086
+          node scripts/ci/audit-trail-export.mjs \
+            --github \
+            --repo "${GITHUB_REPOSITORY}" \
+            --token "${GH_TOKEN}" \
+            --org "${GITHUB_REPOSITORY_OWNER}" \
+            ${ENTERPRISE_ARG} \
+            --out-dir audit-trail/export \
+            --out audit-trail/audit-trail-report.json \
+            --bucket "${AUDIT_TRAIL_BUCKET}" \
+            --prefix "${PREFIX}" \
+            --object-lock-mode "${AUDIT_TRAIL_OBJECT_LOCK_MODE}" \
+            --retain-until "${RETAIN_UNTIL}" \
+            --upload
+
+      - name: Upload audit trail evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-audit-trail-${{ github.run_id }}
+          path: audit-trail
+          retention-days: 90
+          if-no-files-found: warn
+
+  audit-trail-recovery:
+    name: 'Stage 11: Audit trail recovery test (hash verification)'
+    needs: audit-trail-export
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Download audit trail export
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-audit-trail-${{ github.run_id }}
+          path: audit-trail
+
+      - name: Verify hashes and restore audit trail
+        run: |-
+          set -euo pipefail
+          node scripts/ci/audit-trail-recovery.mjs \
+            --dir audit-trail/export \
+            --restore-dir audit-trail/restore \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out audit-trail-recovery/recovery-report.json
+
+      - name: Upload recovery evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-audit-trail-recovery-${{ github.run_id }}
+          path: audit-trail-recovery
+          retention-days: 90
+          if-no-files-found: warn

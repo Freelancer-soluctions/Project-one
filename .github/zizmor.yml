@@ -42,7 +42,12 @@ rules:
         '*': hash-pin
   self-repository:
     ignore:
+      - audit-trail-export.yml
+      - backup-restore-drill.yml
       - ci.yml
+      - compute-validity.yml
+      - evidence-retention.yml
+      - feature-flag-kill-switch.yml
       - coverage-mutation-nightly.yml
       - coverage-ratchet-monthly.yml
       - deploy.yml
