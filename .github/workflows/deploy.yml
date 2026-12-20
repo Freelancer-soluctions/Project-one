@@ -4219,17 +4219,107 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
+  # ============================================================
+  # STAGE 10 GOVERNANCE: IMMUTABLE RELEASE (bloqueante)
+  # (change `cd-stage10-immutable-release`)
+  # Publica el release SOLO tras smoke PASS (gate = resultado del smoke, no
+  # el record). Flujo: `gh release create --draft` (tag del commit) -> adjuntar
+  # notas de version, SBOM y manifiesto -> publicar (`gh release edit
+  # --draft=false`) -> `gh release verify TAG` + `gh release verify-asset TAG
+  # ARCHIVO`; el resultado va al record/artefacto (el deployment event record
+  # ya esta escrito; no se reabre). Precondicion Stage 5: semantic-release usa
+  # `draftRelease: true` en `release.config.mjs` y no publica antes de aprobar.
+  # Reglas: assets publicados no se corrigen (nueva version); titulo y notas
+  # si pueden editarse; tag usado y borrado no se reutiliza (burned tags).
+  # needs: [testing-production-smoke] (la tarea cita el change
+  # cd-stage10-production-smoke; su job en la topologia es
+  # testing-production-smoke).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
   cd-stage10-immutable-release:
-    name: 'Stage 10: Immutable Release (placeholder — change cd-stage10-immutable-release)'
-    if: success()
+    name: 'Stage 10: Immutable Release (after smoke PASS)'
+    needs: [testing-production-smoke]
+    if: needs.testing-production-smoke.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
-      contents: read
+      contents: write
     steps:
-      - name: Report placeholder
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 release readiness evidence (manifest)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: release-input/readiness
+
+      - name: Build release assets (notes, SBOM, manifest)
+        id: release-tag
+        env:
+          RELEASE_TAG: ${{ vars.STAGE10_RELEASE_TAG }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
-          echo "::notice title=Stage 10 Immutable Release::Placeholder de orden; lo reemplaza el change cd-stage10-immutable-release."
+          set -euo pipefail
+          mkdir -p release-input
+          TAG="${RELEASE_TAG:-$(git tag --points-at HEAD --list 'v*.*.*' | sort -V | tail -1)}"
+          {
+            echo "## ${TAG:-(sin tag)}"; echo; echo "Commit: ${GITHUB_SHA}"; echo
+            git log -1 --format='%h %s' "${GITHUB_SHA}"
+          } > "release-input/release-notes.md"
+          MANIFEST="$(find release-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "${MANIFEST}" ]; then cp "${MANIFEST}" release-input/evidence-manifest.json; fi
+          SBOM="$(find release-input/readiness -name 'sbom*.json' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "${SBOM}" ]; then cp "${SBOM}" release-input/sbom.cdx.json; fi
+          if [ -z "${TAG}" ]; then
+            echo "::error::No hay tag vX.Y.Z en el commit ${GITHUB_SHA}: no se puede publicar el release"
+            exit 1
+          fi
+          if [ -z "${MANIFEST}" ] || [ -z "${SBOM}" ]; then
+            echo "::error::Faltan assets obligatorios (manifiesto/SBOM) en evidence-release-readiness-${GITHUB_RUN_ID} (fail-closed)"
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft, attach assets, publish and verify release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          STAGE10_SMOKE_RESULT: ${{ needs.testing-production-smoke.result }}
+          STAGE10_RELEASE_TAG: ${{ steps.release-tag.outputs.tag }}
+          STAGE10_BURNED_TAGS: ${{ vars.STAGE10_BURNED_TAGS || '' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-immutable-release.mjs \
+            --repo "${GITHUB_REPOSITORY}" \
+            --tag "${STAGE10_RELEASE_TAG}" \
+            --commit "${GITHUB_SHA}" \
+            --smoke-result "${STAGE10_SMOKE_RESULT}" \
+            --notes release-input/release-notes.md \
+            --sbom release-input/sbom.cdx.json \
+            --manifest release-input/evidence-manifest.json \
+            --out stage10-reports/immutable-release.json \
+            --record-out stage10-reports/release-verify-record.json
+
+      - name: Upload immutable release evidence (verify result for record)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-immutable-release-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
 
   # ============================================================
   # STAGE 10 GOVERNANCE: DORA CAPTURE (advisory, if: always)
