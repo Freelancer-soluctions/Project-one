@@ -62,6 +62,32 @@ export function adminCredentials(env = process.env) {
 }
 
 /**
+ * Dedicated read-only identity for Stage 10 Production Smoke Tests
+ * (change `cd-stage10-production-smoke`). Never uses the admin or customer
+ * account: credentials come from repo secrets SMOKE_PROD_EMAIL /
+ * SMOKE_PROD_PASSWORD. Missing credentials fail closed.
+ *
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {{email: string, password: string}}
+ */
+export function smokeProdCredentials(env = process.env) {
+  const email = (env.SMOKE_PROD_EMAIL || '').trim();
+  const password = (env.SMOKE_PROD_PASSWORD || '').trim();
+  if (!email || !password) {
+    throw new Error(
+      'SMOKE_PROD_EMAIL/SMOKE_PROD_PASSWORD ausentes: el smoke de produccion exige identidad dedicada de solo lectura (fail-closed)'
+    );
+  }
+  const adminEmail = (env.E2E_ADMIN_EMAIL || '').trim().toLowerCase();
+  if (adminEmail && email.toLowerCase() === adminEmail) {
+    throw new Error(
+      'SMOKE_PROD_EMAIL coincide con E2E_ADMIN_EMAIL: el smoke de produccion nunca usa la cuenta admin/cliente (fail-closed)'
+    );
+  }
+  return { email, password };
+}
+
+/**
  * API base URL used by data fixtures. Prefer E2E_API_URL (staging API), then
  * BASE_URL, then the local backend port.
  *
