@@ -1,0 +1,55 @@
+{
+  "change": "cd-stage11-evidence-retention",
+  "classes": {
+    "A": {
+      "name": "CI artifacts",
+      "description": "Reportes de tests, cobertura, lint, logs efimeros y adjuntos de CI.",
+      "minRetentionDays": 7,
+      "maxRetentionDays": 30,
+      "defaultRetentionDays": 30,
+      "store": "github-artifact",
+      "operation": "expire"
+    },
+    "B": {
+      "name": "Release evidence",
+      "description": "Evidencia de release y despliegue (release readiness, smoke, acceptance, archivos Stage 9/10).",
+      "githubRetentionDays": 90,
+      "archiveLeadDays": 7,
+      "archiveRetentionDays": 365,
+      "store": "s3-archive",
+      "operation": "archive-then-expire"
+    },
+    "C": {
+      "name": "Compliance/audit evidence",
+      "description": "Auditoria y cumplimiento (audit trail, access review, brechas, backups, DORA, postmortem).",
+      "store": "s3-object-lock",
+      "operation": "immutable-retain",
+      "objectLockMode": "GOVERNANCE",
+      "minimumRetentionDays": 2555,
+      "retentionDays": 2555
+    }
+  },
+  "objectLock": {
+    "mode": "GOVERNANCE",
+    "retentionDays": 2555,
+    "allowedModes": ["GOVERNANCE", "COMPLIANCE"],
+    "decision": "Decision (task 1.2): GOVERNANCE por defecto, alineado con audit-trail-export (vars.AUDIT_TRAIL_OBJECT_LOCK_MODE default GOVERNANCE); retencion 2555 dias (7 anos). Cambiar a COMPLIANCE con var.evidence_object_lock_mode si el auditor/cliente lo exige; confirmar modo y duracion exacta con auditor/cliente (pregunta abierta).",
+    "costNote": "S3 Object Lock no tiene cargo separado; el costo es storage + requests + versiones retenidas (versionado automatico habilitado)."
+  },
+  "github": {
+    "classBPatterns": ["^evidence-", "^acceptance-record-"],
+    "classCTransportPatterns": [
+      "^evidence-audit-trail-",
+      "^evidence-access-review-",
+      "^evidence-breach-",
+      "^evidence-backup-restore-drill-",
+      "^evidence-compute-validity-"
+    ],
+    "note": "Los artifacts de transporte de clase C (copia GitHub de 90 d) se excluyen del archivo clase B: su copia durable ya vive en S3 Object Lock."
+  },
+  "githubImmutableReleases": {
+    "publishAfterProdSmoke": true,
+    "owner": "cd-stage10-immutable-release",
+    "note": "Publish-after-smoke es propiedad de Stage 10 (ADR-003); GitHub immutable releases protegen tag/assets pero siguen siendo borrables por admin (tag quemado si se borra)."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "_comment": "Fixture de ejemplo (no es una atestacion real de provisionamiento). Copiar al secret ONCALL_ATTESTATION_JSON solo despues de provisionar JSM/PagerDuty.",
+  "kind": "stage11-oncall-provisioning-attestation",
+  "provider": "jira-service-management",
+  "plan": "Free",
+  "active": true,
+  "schedule": {
+    "id": "SCHEDULE-SAMPLE-1",
+    "name": "platform-oncall",
+    "timezone": "America/Bogota"
+  },
+  "escalationPolicy": {
+    "id": "ESCALATION-SAMPLE-1",
+    "name": "platform-escalation"
+  },
+  "routingRule": {
+    "id": "ROUTING-SAMPLE-1",
+    "name": "cloudwatch-alarms-to-oncall"
+  },
+  "verifiedAt": "2026-12-20T00:00:00Z",
+  "verifiedBy": "platform-lead",
+  "evidenceUrl": "https://example.invalid/oncall-provisioning-evidence",
+  "notificationTest": {
+    "passed": true,
+    "testedAt": "2026-12-20T00:00:00Z"
+  }
+}

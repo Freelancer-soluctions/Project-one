@@ -1,0 +1,27 @@
+{
+  "incidentId": "SIC-BREACH-EXAMPLE-001",
+  "jurisdiction": "CO",
+  "detectedAt": "2026-12-01T10:00:00Z",
+  "notifiedResponsibleAt": "2026-12-01T11:00:00Z",
+  "roles": {
+    "controller": {
+      "name": "Project One (Responsable del tratamiento)",
+      "reports": true,
+      "reportedAt": "2026-12-10T15:00:00Z"
+    },
+    "processor": {
+      "name": "Proveedor de nube (Encargado del tratamiento)",
+      "reports": true,
+      "reportedAt": "2026-12-11T15:00:00Z"
+    }
+  },
+  "route": "sic_form",
+  "rnbdRegistered": false,
+  "dataSubjectNotification": {
+    "decision": "notify",
+    "reasoning": "Ejemplo: los datos afectados incluyen credenciales de acceso; se evalua riesgo alto y se notifica a los titulares caso a caso, sin plazo legal general.",
+    "decidedAt": "2026-12-02T09:00:00Z",
+    "notifiedAt": "2026-12-03T09:00:00Z"
+  },
+  "notes": "Registro de ejemplo para validar el script; reemplazar con datos reales del incidente y confirmar con counsel."
+}

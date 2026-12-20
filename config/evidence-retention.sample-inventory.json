@@ -1,0 +1,49 @@
+{
+  "environment": "staging",
+  "artifacts": [
+    {
+      "id": "artifact:1001",
+      "sourceId": "1001",
+      "name": "coverage-report",
+      "class": "A",
+      "store": "github-artifact",
+      "createdAt": "2026-12-15T00:00:00Z",
+      "retentionDays": 14
+    },
+    {
+      "id": "artifact:1002",
+      "sourceId": "1002",
+      "name": "old-logs",
+      "class": "A",
+      "store": "github-artifact",
+      "createdAt": "2026-11-15T00:00:00Z",
+      "retentionDays": 14
+    },
+    {
+      "id": "artifact:2001",
+      "sourceId": "2001",
+      "name": "evidence-release-readiness-1",
+      "class": "B",
+      "store": "github-artifact",
+      "createdAt": "2026-09-25T00:00:00Z"
+    },
+    {
+      "id": "s3:class-b/2025/01/evidence-release-readiness-0.zip",
+      "name": "class-b/2025/01/evidence-release-readiness-0.zip",
+      "class": "B",
+      "store": "s3-archive",
+      "createdAt": "2024-12-01T00:00:00Z",
+      "archivedAt": "2025-01-01T00:00:00Z"
+    },
+    {
+      "id": "s3:audit-trail/2026/12/01/run/manifest.json",
+      "name": "audit-trail/2026/12/01/run/manifest.json",
+      "class": "C",
+      "store": "s3-object-lock",
+      "createdAt": "2026-12-01T00:00:00Z",
+      "objectLockMode": "GOVERNANCE",
+      "retainUntil": "2033-12-15T00:00:00Z"
+    }
+  ],
+  "notes": "Inventario de ejemplo (no son artifacts reales); reemplazar con datos reales y confirmar modo/duracion de retencion con auditor/cliente."
+}

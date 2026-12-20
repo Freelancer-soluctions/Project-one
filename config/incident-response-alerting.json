@@ -1,0 +1,225 @@
+{
+  "change": "cd-stage11-incident-response-alerting",
+  "provider": {
+    "selected": "jira-service-management",
+    "plan": "Free",
+    "fallback": "pagerduty",
+    "fallbackPlan": "Free",
+    "excluded": "grafana-irm",
+    "excludedPlan": "Free",
+    "decision": "ADR-001 (task 1.1): JSM Free es el proveedor por defecto (3 agentes, 200 SMS/mes, 1 regla de routing por equipo, voz solo Standard+). PagerDuty Free es el fallback (5 usuarios, 100 SMS+llamadas/mes, 1 schedule, 1 escalation policy; sin llamadas de voz en Free). Grafana IRM Free (3 usuarios, push/email/Slack/Teams/Telegram) queda excluido para paging por SMS porque no incluye SMS en Colombia en Free.",
+    "limits": {
+      "jiraServiceManagementFree": {
+        "agents": 3,
+        "smsPerMonth": 200,
+        "routingRulesPerTeam": 1,
+        "voice": "Standard+ only"
+      },
+      "pagerdutyFree": {
+        "users": 5,
+        "smsAndPhonePerMonth": 100,
+        "schedules": 1,
+        "escalationPolicies": 1,
+        "phoneCalls": false
+      },
+      "grafanaIrmFree": {
+        "users": 3,
+        "channels": ["push", "email", "slack", "teams", "telegram"],
+        "smsColombia": false
+      }
+    },
+    "openQuestion": "Confirmar JSM Free vs PagerDuty Free como proveedor final para Colombia; ambos son aceptables segun cuota SMS (JSM 200 SMS/mes con 3 agentes; PagerDuty 100 SMS+phone/mes con 5 usuarios)."
+  },
+  "smsColombia": {
+    "decision": "Usar JSM Free (200 SMS/mes) como canal primario de paging en Colombia; PagerDuty Free (100 SMS+phone/mes) como fallback si se agota la cuota o se cambia de proveedor. Grafana IRM Free no se usa para SMS porque excluye Colombia en Free; push/email/Slack quedan como canales de respaldo sin coste.",
+    "primaryChannel": "sms",
+    "fallbackChannels": ["email", "push", "slack"],
+    "grafanaSmsColombiaAvailable": false,
+    "smsQuotaMonitoring": true,
+    "note": "Monitorear el consumo mensual de SMS; al acercarse a la cuota, escalar a PagerDuty Free o canales push/email/Slack. Voz/llamadas fuera del plan Free no se usan."
+  },
+  "onCall": {
+    "schedule": {
+      "name": "platform-oncall",
+      "timezone": "America/Bogota",
+      "rotation": "weekly",
+      "coverage": "24x7",
+      "handoff": "monday 09:00",
+      "participants": ["primary-oncall", "secondary-oncall"]
+    },
+    "escalationPolicy": {
+      "name": "platform-escalation",
+      "levels": [
+        {
+          "level": 1,
+          "target": "primary-oncall",
+          "timeoutMinutes": 5,
+          "channels": ["sms", "push", "email"]
+        },
+        {
+          "level": 2,
+          "target": "secondary-oncall",
+          "timeoutMinutes": 10,
+          "channels": ["sms", "phone", "email"]
+        },
+        {
+          "level": 3,
+          "target": "engineering-manager",
+          "timeoutMinutes": 15,
+          "channels": ["sms", "email"]
+        }
+      ]
+    },
+    "routingRule": {
+      "name": "cloudwatch-alarms-to-oncall",
+      "source": "sns:project-one-alerts",
+      "match": "CloudWatch alarm state ALARM",
+      "targetSchedule": "platform-oncall",
+      "escalationPolicy": "platform-escalation",
+      "severityMapping": {
+        "CRITICAL": "SEV1",
+        "ERROR": "SEV2",
+        "WARNING": "SEV3",
+        "INFO": "SEV4"
+      }
+    },
+    "provisioning": {
+      "mechanism": "attestation+sns-health-check",
+      "attestationKind": "stage11-oncall-provisioning-attestation",
+      "maxAgeDays": 30,
+      "requiredFields": [
+        "provider",
+        "plan",
+        "active",
+        "schedule",
+        "escalationPolicy",
+        "routingRule",
+        "verifiedAt",
+        "verifiedBy",
+        "notificationTest"
+      ],
+      "note": "Task 1.2/1.8: el provisionamiento externo (schedule, escalation policy, routing rule) se verifica con una atestacion firmada por el responsable mas el chequeo real de SNS en el job de deploy. Sin atestacion valida el job falla cerrado."
+    }
+  },
+  "sns": {
+    "topicNamePattern": "project-one-{environment}-alerts",
+    "region": "us-east-1",
+    "protocol": "email",
+    "endpointEnv": "INCIDENT_RESPONSE_ONCALL_ENDPOINT",
+    "alarmsSource": "ci-stage11-cloudwatch-alarms",
+    "alarmActions": "module.incident_response_alerting.topic_arn",
+    "cloudwatchPrincipal": "cloudwatch.amazonaws.com",
+    "singleNotificationTarget": true,
+    "note": "ADR-002: SNS es el unico destino de notificacion de CloudWatch. El modulo Terraform crea el topic con policy que solo permite publicar a cloudwatch.amazonaws.com (SourceAccount propia) y la suscripcion del on-call. Las alarmas de ci-stage11-cloudwatch-alarms deben usar alarm_actions = [module.incident_response_alerting.topic_arn]."
+  },
+  "severities": {
+    "SEV1": {
+      "impact": "Caida total o perdida de datos; usuarios no pueden usar la aplicacion o violacion de seguridad/privacidad.",
+      "criteria": {
+        "users": "todos o la mayoria de usuarios afectados",
+        "data": "perdida o corrupcion de datos o exposicion de datos personales",
+        "slo": "error budget agotado o disponibilidad < objetivo SLO"
+      },
+      "responseTargetMinutes": 15,
+      "updateIntervalMinutes": 30,
+      "postmortemRequired": true
+    },
+    "SEV2": {
+      "impact": "Degradacion grave de una funcion principal sin workaround.",
+      "criteria": {
+        "users": "grupo significativo de usuarios afectado",
+        "data": "sin perdida de datos; riesgo de integridad",
+        "slo": "burn-rate alto o riesgo de agotar el error budget"
+      },
+      "responseTargetMinutes": 60,
+      "updateIntervalMinutes": 60,
+      "postmortemRequired": true
+    },
+    "SEV3": {
+      "impact": "Degradacion menor o funcion secundaria con workaround.",
+      "criteria": {
+        "users": "grupo pequeno o funcion no critica",
+        "data": "sin perdida de datos",
+        "slo": "burn-rate moderado"
+      },
+      "responseTargetMinutes": 240,
+      "updateIntervalMinutes": 120,
+      "postmortemRequired": false
+    },
+    "SEV4": {
+      "impact": "Aviso o cosmético sin impacto material en usuarios o SLO.",
+      "criteria": {
+        "users": "ninguno o caso aislado",
+        "data": "sin impacto en datos",
+        "slo": "sin impacto"
+      },
+      "responseTargetMinutes": 480,
+      "updateIntervalMinutes": 480,
+      "postmortemRequired": false
+    }
+  },
+  "roles": {
+    "incidentCommander": {
+      "name": "Incident Commander (IC)",
+      "responsibilities": "Declara severidad, coordina la respuesta, asigna roles, decide escalado y cierre; no ejecuta fixes salvo necesidad.",
+      "assignedBy": "on-call primary o engineering manager"
+    },
+    "communications": {
+      "name": "Comunicaciones",
+      "responsibilities": "Actualiza status page, comunica a stakeholders y clientes con la cadencia de la severidad; sin PII.",
+      "assignedBy": "incident commander"
+    },
+    "operations": {
+      "name": "Operaciones",
+      "responsibilities": "Diagnostica, ejecuta mitigacion/rollback/kill-switch y documenta la linea de tiempo tecnica.",
+      "assignedBy": "incident commander"
+    }
+  },
+  "runbooks": [
+    {
+      "alert": "burn-rate",
+      "file": "docs/runbooks/incidents/burn-rate.md",
+      "trigger": "Alerta de SLO burn-rate (error budget)",
+      "severityDefault": "SEV2"
+    },
+    {
+      "alert": "falco",
+      "file": "docs/runbooks/incidents/falco.md",
+      "trigger": "Alerta de runtime security Falco",
+      "severityDefault": "SEV1"
+    },
+    {
+      "alert": "uptime",
+      "file": "docs/runbooks/incidents/uptime.md",
+      "trigger": "Alerta de uptime / disponibilidad",
+      "severityDefault": "SEV1"
+    },
+    {
+      "alert": "crash-loop",
+      "file": "docs/runbooks/incidents/crash-loop.md",
+      "trigger": "Alerta de crash-loop de tasks ECS",
+      "severityDefault": "SEV2"
+    }
+  ],
+  "verification": {
+    "mechanism": "attestation+sns-health-check",
+    "workflow": ".github/workflows/deploy.yml",
+    "job": "cd-stage11-incident-response-alerting",
+    "artifact": "evidence-stage11-incident-response-alerting-<run_id>",
+    "requiresAttestation": true,
+    "snsCheck": true,
+    "requiredSecrets": ["ONCALL_ATTESTATION_JSON"],
+    "requiredVars": ["AWS_ROLE_ARN", "INCIDENT_RESPONSE_SNS_TOPIC_ARN"],
+    "note": "Task 1.8: el job verifica el provisionamiento on-call con atestacion (freshness <= 30 d) y el estado real de SNS (topic existe y suscripcion confirmada). Sin secrets/vars falla cerrado; con AWS_ROLE_ARN vacio el job se salta (skip condicional no-AWS)."
+  },
+  "aggregatorRegistration": {
+    "mode": "stage11-monitoring",
+    "root": "stage11-complete",
+    "job": "cd-stage11-incident-response-alerting",
+    "conditionalSkip": {
+      "flag": "AWS_ROLE_ARN",
+      "activeWhen": "vars.AWS_ROLE_ARN == ''",
+      "owner": "ci-stage11-aggregator-topology"
+    }
+  }
+}

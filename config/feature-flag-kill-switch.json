@@ -1,0 +1,91 @@
+{
+  "change": "cd-stage11-feature-flag-kill-switch",
+  "provider": {
+    "selected": "launchdarkly",
+    "plan": "Developer",
+    "fallback": "unleash-oss",
+    "decision": "ADR-001 (task 1.1): LaunchDarkly Developer es el proveedor por defecto (SaaS sin infraestructura, 1 proyecto, 3 entornos, 5 conexiones de servicio, 1k MAU cliente, flags ilimitados). Unleash OSS es el fallback self-hosted (1 proyecto, 2 entornos, 5000 flags, AGPL-3.0 v8+, revision de licencia si se modifica o sirve). Pregunta abierta: confirmar proveedor final y aceptabilidad SaaS.",
+    "environments": ["development", "staging", "production"],
+    "pollIntervalMs": 30000,
+    "limits": {
+      "projects": 1,
+      "environments": 3,
+      "serviceConnections": 5,
+      "clientMau": 1000,
+      "flags": "unlimited",
+      "dataRetentionDays": 14
+    },
+    "upgrade": {
+      "plan": "Foundation",
+      "note": "Al superar 5 conexiones de servicio o 1k MAU cliente, actualizar a Foundation (pago por uso; 5 conexiones incluidas, ~$10/conexion/mes y ~$8.33/1k MAU/mes anual) o migrar a Unleash OSS. Developer no permite pago por uso; al superar el limite queda en modo lectura."
+    },
+    "unleashFallback": {
+      "license": "AGPL-3.0",
+      "version": "v8+",
+      "licenseReviewRequired": true,
+      "environments": 2,
+      "flags": 5000,
+      "note": "Solo si se exige on-prem. 2 entornos (produccion requiere PAYG o licencia); hosting en ECS (coste de computo); revisar AGPL-3.0 si se modifica o se sirve."
+    },
+    "secrets": {
+      "serverSdkKey": "LAUNCHDARKLY_SDK_KEY (secret solo servidor; nunca VITE_* ni cliente)",
+      "apiToken": "LAUNCHDARKLY_API_TOKEN (secret solo workflow de toggle)",
+      "clientId": "publico; nunca un secreto",
+      "serverSdkKeyNeverClient": true
+    },
+    "permissions": {
+      "defaultRole": "Reader",
+      "allowedToggleRoles": ["Owner", "Admin", "Writer"],
+      "operatorGroup": "platform-operators",
+      "leastPrivilege": true,
+      "approvalsAvailableOnPlan": false,
+      "note": "Developer incluye roles integrados (Reader/Writer/Admin/Owner); aprobaciones y roles custom son Enterprise. Restringir quien puede togglear flags a platform-operators (Writer); el resto Reader. El toggle en produccion pasa por GitHub Environment con revisores (workflow) o por el procedimiento manual documentado."
+    },
+    "audit": {
+      "providerChangeHistory": {
+        "available": true,
+        "retentionDays": 30,
+        "verifiedAt": "2026-12-20",
+        "sources": [
+          "https://launchdarkly.com/pricing",
+          "https://launchdarkly.com/docs/home/releases/change-history"
+        ],
+        "note": "LaunchDarkly change history (antes audit log) esta disponible en Developer con retencion de 30 dias; Foundation 30 dias; Enterprise ilimitado. Verificado 2026-12-20 (task 1.6)."
+      },
+      "fallback": {
+        "workflow": ".github/workflows/feature-flag-kill-switch.yml",
+        "artifact": "evidence-feature-flag-toggle-<run_id>",
+        "retentionDays": 90,
+        "fields": [
+          "actor",
+          "timestamp",
+          "reason",
+          "flag",
+          "environment",
+          "enabled",
+          "provider"
+        ],
+        "note": "Auditoria propia via workflow_dispatch + script audit: conserva actor/motivo/flag/entorno mas alla de los 30 dias del proveedor."
+      }
+    }
+  },
+  "gating": {
+    "failClosedDefault": true,
+    "pollIntervalMs": 30000,
+    "criticalFlagsRule": "ADR-002: fail-closed por defecto (OFF) si el proveedor no responde; los flags de ruta critica (booking/payment) DEBEN declarar fallback explicito fail-open o cached-last-known-good por flag en config/feature-flags.registry.json y evaluar el blast radius de una caida del servicio de flags.",
+    "serverEntrypoint": "apps/server/src/config/feature-flags.ts (initFeatureFlagsFromEnv)",
+    "envVars": {
+      "provider": "FEATURE_FLAG_PROVIDER (launchdarkly | unleash)",
+      "fallbackPolicies": "FEATURE_FLAG_FALLBACK_POLICIES (JSON por flag)",
+      "pollInterval": "FEATURE_FLAG_POLL_INTERVAL_MS (default 30000)",
+      "snapshotFallback": "FEATURE_FLAGS (snapshot por entorno, Stage 6)"
+    }
+  },
+  "blockingEnforcement": {
+    "verdict": "BLOCKING (condicional si hay flags en produccion)",
+    "path": "release-readiness checklist + manual gate",
+    "aggregator": "excluded from stage11-monitoring and stage11-complete",
+    "noMergeGate": true,
+    "note": "Design: el veredicto BLOCKING se aplica por la checklist de release-readiness + gate manual; sin job en deploy.yml ni membresia en el agregador."
+  }
+}
