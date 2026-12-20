@@ -64,8 +64,8 @@ export const getAllAttendance = async (
    LEFT JOIN "users" uu ON a."updatedBy" = uu.id
    ${whereSql}
    ORDER BY a."date" DESC, a."entryTime" DESC
-   LIMIT ${take || 10}
-   OFFSET ${skip || 0}
+   LIMIT ${Number(take) || 10}
+   OFFSET ${Number(skip) || 0}
  `;
 
   const total = await prisma.attendance.count({

@@ -48,8 +48,8 @@ export const getAllClients = async (
    LEFT JOIN "users" uu ON c."updatedBy" = uu.id
    ${whereSql}
    ORDER BY c."createdOn" DESC
-   LIMIT ${take}
-   OFFSET ${skip}
+   LIMIT ${Number(take) || 10}
+   OFFSET ${Number(skip) || 0}
   `;
 
   const total = await prisma.clients.count({
