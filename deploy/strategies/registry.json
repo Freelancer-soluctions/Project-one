@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "defaultStrategy": "canary",
+  "services": {
+    "project-one-api": {
+      "strategy": "canary"
+    }
+  }
+}
