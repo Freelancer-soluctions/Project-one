@@ -147,6 +147,7 @@ export const STAGE10_TOPOLOGY = {
   'stage10-deploy-analysis': [
     'cd-stage10-canary-analysis-rollback',
     'cd-stage10-roll-forward-hotfix',
+    'cd-stage10-roll-forward-policy-check',
   ],
   'stage10-deploy-cdn': ['cd-stage10-cdn-invalidation'],
   'stage10-deploy-testing': ['testing-production-smoke'],

@@ -1559,11 +1559,11 @@ describe('stage-aggregator-verdict (Stage 10 DEPLOY)', () => {
     'stage10-deploy-governance',
   ];
 
-  it('defines the 8 stage10-deploy-* modes and their 12 member jobs', () => {
+  it('defines the 8 stage10-deploy-* modes and their 13 member jobs', () => {
     expect(Object.keys(STAGE10_TOPOLOGY)).toEqual(modes);
     const members = Object.values(STAGE10_TOPOLOGY).flat();
-    expect(members).toHaveLength(12);
-    expect(new Set(members).size).toBe(12);
+    expect(members).toHaveLength(13);
+    expect(new Set(members).size).toBe(13);
     expect(members).toEqual(
       expect.arrayContaining([
         'cd-stage10-deploy-preconditions',
@@ -1573,6 +1573,7 @@ describe('stage-aggregator-verdict (Stage 10 DEPLOY)', () => {
         'cd-stage10-traffic-router',
         'cd-stage10-canary-analysis-rollback',
         'cd-stage10-roll-forward-hotfix',
+        'cd-stage10-roll-forward-policy-check',
         'cd-stage10-cdn-invalidation',
         'testing-production-smoke',
         'cd-stage10-deployment-event-record',

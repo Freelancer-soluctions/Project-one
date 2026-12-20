@@ -735,6 +735,9 @@ function runCli(argv) {
       'STAGE10_MIGRATION_EXPAND_REF',
     ]),
     smokeResult: pick(args, 'smoke-result', ['STAGE10_SMOKE_RESULT']),
+    smokeEvidenceRef: pick(args, 'smoke-evidence-ref', [
+      'STAGE10_SMOKE_EVIDENCE_REF',
+    ]),
     mark: pick(args, 'mark', ['STAGE10_MARK'], 'none'),
     changeId: pick(args, 'change-id', ['STAGE10_CHANGE_ID']),
     stage11ExportRef: pick(args, 'stage11-export-ref', [
