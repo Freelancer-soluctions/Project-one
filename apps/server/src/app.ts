@@ -6,6 +6,7 @@ import routes from './routes/v1/index.js';
 import cookieParser from 'cookie-parser';
 import { errorHandler } from './middleware/index.js';
 import { sentry } from './config/sentry.js';
+import { telemetry } from './config/telemetry.js';
 import { csrfConditional } from './middleware/verifyCsrf.js';
 import { register } from './socket/monitor/metrics.js';
 import { secretsClient } from './config/aws/secret-manager.client.js';
@@ -43,6 +44,10 @@ app.use(
 app.use(cookieParser());
 
 app.use(cors(corsOptions));
+
+// Telemetria HTTP/métricas/trazas (change `cd-stage11-observability-stack`):
+// no-op sin `OTEL_EXPORTER_OTLP_ENDPOINT`; registra método/path/status/duración.
+app.use(telemetry.middleware);
 
 // Health check endpoint (para validación de preview/CI)
 // Checks DB connectivity via Prisma; returns 200 if healthy, 503 if degraded

@@ -22,6 +22,7 @@ const MentionCountProvider = lazy(() =>
 import './config/zod-i18n';
 import { initFeatureFlags } from './config/feature-flags';
 import { sentry } from './config/sentry';
+import { telemetry } from './config/telemetry';
 
 // Feature flags (change `cd-stage6-feature-flags-init`): fail-closed. Sin
 // `VITE_FEATURE_FLAGS` (o con JSON roto) todo queda OFF y el render continúa;
@@ -41,10 +42,30 @@ const initSentry = () => {
   });
 };
 
+// Telemetria web (change `cd-stage11-observability-stack`): fail-closed sin
+// `VITE_OTEL_EXPORTER_OTLP_ENDPOINT`; no bloquea el render.
+const initTelemetry = () => {
+  telemetry.init({
+    endpoint: import.meta.env.VITE_OTEL_EXPORTER_OTLP_ENDPOINT,
+    serviceName: import.meta.env.VITE_OTEL_SERVICE_NAME,
+    tracesSampleRate: import.meta.env.VITE_OTEL_TRACES_SAMPLER_ARG,
+  });
+  void telemetry.recordPageLoad({
+    path: typeof window !== 'undefined' ? window.location.pathname : '/',
+    durationMs: 0,
+    statusCode: 200,
+  });
+};
+
+const initObservability = () => {
+  initSentry();
+  initTelemetry();
+};
+
 if (typeof requestIdleCallback === 'function') {
-  requestIdleCallback(initSentry, { timeout: 2000 });
+  requestIdleCallback(initObservability, { timeout: 2000 });
 } else {
-  setTimeout(initSentry, 1);
+  setTimeout(initObservability, 1);
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

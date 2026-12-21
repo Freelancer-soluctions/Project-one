@@ -4,9 +4,14 @@ import { swaggerDocs as V1SwaggerDocs } from '../docs/swagger.js';
 import dotenv from '../config/dotenv.js';
 import { initFeatureFlagsFromEnv } from '../config/feature-flags.js';
 import { sentry } from '../config/sentry.js';
+import { initTelemetryFromEnv } from '../config/telemetry.js';
 import { attachSocketServer } from '../socket/levels/level-02-server.js';
 
 async function bootstrap() {
+  // Telemetria (change `cd-stage11-observability-stack`): sin
+  // `OTEL_EXPORTER_OTLP_ENDPOINT` es no-op; nunca lanza ni bloquea el boot.
+  initTelemetryFromEnv();
+
   // Error tracking (change `cd-observability-sentry`): no-op sin `SENTRY_DSN`
   // (tests y dev sin red); un init fallido se loguea y el boot continúa. El
   // `release` lo inyecta el deploy con el SHA (`SENTRY_RELEASE`).
