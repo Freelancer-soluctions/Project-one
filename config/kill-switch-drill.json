@@ -1,0 +1,64 @@
+{
+  "change": "cd-stage11-kill-switch-drill",
+  "verdict": "ADVISORY",
+  "dependsOn": "cd-stage11-feature-flag-kill-switch",
+  "adr": {
+    "cadence": "ADR-001: drill mensual en staging (schedule) + game day trimestral en produccion (workflow_dispatch con aprobacion de environment, sin cron)",
+    "attestation": "ADR-002: la atestacion se guarda como artifact del workflow (90 dias)"
+  },
+  "cadence": {
+    "staging": {
+      "mode": "schedule",
+      "frequency": "monthly",
+      "cron": "0 3 1 * *"
+    },
+    "production": {
+      "mode": "workflow_dispatch",
+      "frequency": "quarterly",
+      "environment": "production",
+      "environmentApproval": true,
+      "scheduled": false
+    }
+  },
+  "drill": {
+    "steps": [
+      "flip",
+      "time",
+      "verify-off",
+      "verify-no-side-effects",
+      "log",
+      "flip-back",
+      "time"
+    ],
+    "maxTimeToOffSeconds": 90,
+    "maxRestoreSeconds": 90,
+    "environments": ["staging", "production"]
+  },
+  "gameDay": {
+    "environment": "production",
+    "cadence": "quarterly",
+    "lowRiskFeatureOnly": true,
+    "requiresStopCondition": true,
+    "minStopConditionLength": 10,
+    "stopConditionExample": "Restaurar el flag ON y abortar si /health devuelve != 200 o error rate > 1%",
+    "artifact": "evidence-kill-switch-game-day"
+  },
+  "attestation": {
+    "artifactPrefix": "evidence-kill-switch-drill",
+    "retentionDays": 90,
+    "dir": "stage11-reports",
+    "file": "kill-switch-drill-attestation.json"
+  },
+  "workflows": {
+    "drill": ".github/workflows/kill-switch-drill.yml",
+    "gameDay": ".github/workflows/kill-switch-game-day.yml"
+  },
+  "provider": {
+    "selected": "launchdarkly",
+    "fallback": "unleash-oss"
+  },
+  "nonGoals": [
+    "automated kill-switch (human-triggered only)",
+    "blocking deploy gate (ADVISORY)"
+  ]
+}
