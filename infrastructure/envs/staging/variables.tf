@@ -184,6 +184,35 @@ variable "incident_response_oncall_endpoint" {
   sensitive   = true
 }
 
+variable "observability_prometheus_retention_time" {
+  description = "Retencion temporal de Prometheus (>= 30d, ventana SLO; change cd-stage11-observability-stack)."
+  type        = string
+  default     = "30d"
+}
+
+variable "observability_prometheus_retention_size_percent" {
+  description = "Porcentaje del disco de TSDB reservado como safety net (rango 80-85)."
+  type        = number
+  default     = 80
+
+  validation {
+    condition     = var.observability_prometheus_retention_size_percent >= 80 && var.observability_prometheus_retention_size_percent <= 85
+    error_message = "observability_prometheus_retention_size_percent debe estar entre 80 y 85."
+  }
+}
+
+variable "observability_tsdb_size_gb" {
+  description = "Tamano asignado a la TSDB de Prometheus en GB."
+  type        = number
+  default     = 20
+}
+
+variable "observability_enable_retention_flags" {
+  description = "Si es false, retira los flags de retencion (rollback a defaults de Prometheus)."
+  type        = bool
+  default     = true
+}
+
 variable "terraform_apply_policy_arns" {
   description = "Políticas gestionadas acotadas que usa el rol de terraform apply."
   type        = list(string)

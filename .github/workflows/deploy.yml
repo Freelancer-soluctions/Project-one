@@ -5468,6 +5468,53 @@ jobs:
           if-no-files-found: warn
 
   # ============================================================
+  # STAGE 11: OBSERVABILITY STACK (Prometheus + OTel + Grafana)
+  # (change `cd-stage11-observability-stack`, BLOCKING desde dia 1)
+  # Verifica la configuracion del stack self-host con retencion >= 30d y
+  # 80-85% de disco, sizing, dashboards/alertas del baseline Stage 8,
+  # instrumentacion fail-closed server/client, rollback y cableado Terraform.
+  # No requiere AWS: es verificacion estatica + evidencia. El registro en el
+  # mapa de topologia lo hace `ci-stage11-aggregator-topology` (pendiente;
+  # contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # ============================================================
+  cd-stage11-observability-stack:
+    name: 'Stage 11: Observability stack (Prometheus + OTel + Grafana)'
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify observability stack (fail-closed)
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          node scripts/ci/observability-stack.mjs verify \
+            --config config/observability-stack.json \
+            --out stage11-reports/observability-stack.json
+
+      - name: Upload observability stack evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-observability-stack-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
   # STAGE 11: ASSISTED ACTIONS (workflow_dispatch + audit only)
   # (change `cd-stage11-auto-remediation-ecs`)
   # ADR-002: las acciones asistidas (rollback, flag-off, force-scale) solo se

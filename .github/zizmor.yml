@@ -48,6 +48,8 @@ rules:
       - compute-validity.yml
       - evidence-retention.yml
       - feature-flag-kill-switch.yml
+      - kill-switch-drill.yml
+      - kill-switch-game-day.yml
       - coverage-mutation-nightly.yml
       - coverage-ratchet-monthly.yml
       - deploy.yml
