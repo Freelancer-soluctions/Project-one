@@ -4596,7 +4596,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  │   · formula: seconds × samples/s × 1-2 bytes/sample                         │  │
   │  │  │   · Grafana Cloud Free: 10k series, 50GB logs/traces, 14d (CONSTRAINT:      │  │
   │  │  │     14d < 30d SLO window → self-host or Pro; see unresolved #2)            │  │
-  │  │  │   → cd-stage11-observability-stack [BLOCKING]                              │  │
+  │  │  │   → cd-stage11-observability-stack [BLOCKING] (exists)                     │  │
   │  │  ├─ SLO monitoring + error budgets (burn-rate alerts): 99.9% → 14.4× (1h/5m,  │  │
   │  │  │   2%), 6× (6h/30m, 5%), 1× (3d/6h, 10% ticket); thresholds from Stage 8   │  │
   │  │  │   baseline.json. Error budget policy: freeze all except P0/security until   │  │
@@ -4657,7 +4657,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
    │  │  │   → cd-stage11-feature-flag-kill-switch [BLOCKING, flags prod] (exists)      │  │
    │  │  ├─ Kill-switch drill (mensual staging + trimestral game day prod low-risk;     │  │
    │  │  │   flip→time→verify off→verify no side effects→log→flip back→time)           │  │
-   │  │  │   → cd-stage11-kill-switch-drill [ADVISORY]                                 │  │
+   │  │  │   → cd-stage11-kill-switch-drill [ADVISORY] (exists)               │  │
    │  │  ├─ Status page (free, self-host): Uptime Kuma (MIT) / OpenStatus (AGPL) /    │  │
    │  │  │   Upptime (GitHub Pages+Actions, hosting 0) / Kener / Gatus. Eleccion       │  │
    │  │  │   pendiente (unresolved).                                                   │  │
