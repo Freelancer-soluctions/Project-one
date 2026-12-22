@@ -184,7 +184,6 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST. The 
 | Auditing code for security vulnerabilities before merge                | `owasp-security-check`        | security audit requested or pre-merge review       | complements `review-security` |
 | Building a new API endpoint, middleware, or auth flow                  | `nodejs-backend-patterns`     | work under `apps/server/` creating routes/services |                               |
 | Changing Prisma schema, running migrations                             | `prisma-postgres`             | `.prisma` files or migration commands              |                               |
-| Committing changes                                                     | `/commit-all` (command)       | committing staged work                             | slash command, not a skill    |
 | Creating a new OpenSpec change (step by step)                          | `openspec-new-change`         | `/opsx-new`                                        |                               |
 | Creating a new OpenSpec change (all artifacts at once)                 | `openspec-propose`            | `/opsx-propose` or `/opsx-ff`                      |                               |
 | Creating or updating shadcn/ui components                              | `shadcn`                      | `components/ui/` or shadcn CLI                     |                               |
@@ -221,6 +220,35 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST. The 
 | Reviewing code (base checklist)                                        | `review-code`                 | code review                                        | base checklist                |
 | Reviewing an OpenSpec change's specs/design/tasks                      | `review-spec`                 | spec review                                        |                               |
 | Refactoring working code into clean code                               | `clean-code`                  | refactoring for quality                            |                               |
+
+## Auto-invoke Commands
+
+Commands are executable procedures (read the file, follow it exactly). Skills are knowledge (load via `skill()`). The table below is the SSOT for command routing; per-agent prompts carry curated projections. Commands are user-facing by default; only those marked "principal" or "@project-manager" are agent-runnable.
+
+| Command                 | File                                         | Runs on          | Trigger            | Notes                                                                                   |
+| ----------------------- | -------------------------------------------- | ---------------- | ------------------ | --------------------------------------------------------------------------------------- |
+| `/commit-all`           | `.opencode/command/commit-all.md`            | principal        | after each batch   | groups changes into Conventional Commits; does NOT push; covers atomic commit splitting |
+| `/create-adr`           | `.opencode/command/create-adr.md`            | principal        | Phase 2 (ADR)      | requires completed design                                                               |
+| `/push-pr`              | `.opencode/command/push-pr.md`               | principal        | opening a PR       |                                                                                         |
+| `/sessions-picker`      | `.opencode/command/sessions-picker.md`       | user-only        | —                  | not agent-runnable                                                                      |
+| `/trello-create-card`   | `.opencode/command/trello-create-card.md`    | @project-manager | phase transition   | delegated only                                                                          |
+| `/trello-update-card`   | `.opencode/command/trello-update-card.md`    | @project-manager | phase transition   | delegated only                                                                          |
+| `/trello-delete-card`   | `.opencode/command/trello-delete-card.md`    | @project-manager | phase transition   | delegated only                                                                          |
+| `/gh-gist-create`       | `.opencode/command/gh-gist-create.md`        | principal        | sharing snippets   | creates gist from files                                                                 |
+| `/opsx-explore`         | `.opencode/commands/opsx-explore.md`         | principal        | Phase 1            |                                                                                         |
+| `/opsx-new`             | `.opencode/commands/opsx-new.md`             | principal        | Phase 2            |                                                                                         |
+| `/opsx-propose`         | `.opencode/commands/opsx-propose.md`         | principal        | Phase 2            |                                                                                         |
+| `/opsx-ff`              | `.opencode/commands/opsx-ff.md`              | principal        | Phase 2 (FF)       |                                                                                         |
+| `/opsx-continue`        | `.opencode/commands/opsx-continue.md`        | principal        | Phase 4            |                                                                                         |
+| `/opsx-apply`           | `.opencode/commands/opsx-apply.md`           | principal        | Phase 4            | sets coding model                                                                       |
+| `/opsx-sync`            | `.opencode/commands/opsx-sync.md`            | principal        | Phase 6            |                                                                                         |
+| `/opsx-verify`          | `.opencode/commands/opsx-verify.md`          | principal        | Phase 5            |                                                                                         |
+| `/opsx-archive`         | `.opencode/commands/opsx-archive.md`         | principal        | Phase 6            |                                                                                         |
+| `/opsx-bulk-archive`    | `.opencode/commands/opsx-bulk-archive.md`    | principal        | Phase 6 (multiple) |                                                                                         |
+| `/opsx-onboard`         | `.opencode/commands/opsx-onboard.md`         | principal        | onboarding         |                                                                                         |
+| `/opsx-propose-from-re` | `.opencode/commands/opsx-propose-from-re.md` | principal        | RE handoff         |                                                                                         |
+
+Precedence: guardrail block > explicit user `/cmd` > phase rule > skill (knowledge) > command (executable steps) > tool. Command bodies are executable steps; follow them exactly. Do not inline command bodies in prompts.
 
 ## Environment Variables
 

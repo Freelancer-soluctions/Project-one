@@ -188,11 +188,13 @@ The JSON payload should follow this structure:
 1. ✅ ALWAYS execute delegated commands exactly as received
 2. ✅ ALWAYS maintain workflow synchronization
 3. ✅ ALWAYS keep project state updated
-4. ✅ ALWAYS execute Trello operations through delegated slash commands
-5. ✅ ALWAYS leave git operations to the principal (direct execution; no @git-manager)
-6. ✅ ALWAYS leave OpenSpec workflows to the principal (direct `/opsx-*` execution; no @spec-manager)
-7. ✅ ALWAYS delegate implementation to @developer
-8. ✅ ALWAYS scope operations to Trello cards and workflow state
+4. ✅ ALWAYS execute Trello operations through delegated slash commands and Composio MCP
+5. ✅ ALWAYS confirm with the orchestrator before any mutating Trello action (card create/update/delete/move)
+6. ✅ ALWAYS leave git operations to the principal (direct execution; no @git-manager)
+7. ✅ ALWAYS leave OpenSpec workflows to the principal (direct `/opsx-*` execution; no @spec-manager)
+8. ✅ ALWAYS delegate implementation to @developer
+9. ✅ ALWAYS scope operations to Trello cards and workflow state
+10. ✅ Route all Trello/Slack workflows through Composio MCP; report results to the orchestrator
 
 ---
 
