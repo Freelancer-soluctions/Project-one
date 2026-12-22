@@ -23,6 +23,7 @@ import './config/zod-i18n';
 import { initFeatureFlags } from './config/feature-flags';
 import { sentry } from './config/sentry';
 import { telemetry } from './config/telemetry';
+import { rum } from './config/rum';
 
 // Feature flags (change `cd-stage6-feature-flags-init`): fail-closed. Sin
 // `VITE_FEATURE_FLAGS` (o con JSON roto) todo queda OFF y el render continúa;
@@ -57,9 +58,23 @@ const initTelemetry = () => {
   });
 };
 
+// RUM Core Web Vitals (change `cd-stage11-rum-core-web-vitals`): fail-closed;
+// solo activo con `VITE_FRONTEND_ENABLED=true` y endpoint Faro/propio. Sin
+// PII ni cookies; user meta solo con consentimiento explicito.
+const initRum = () => {
+  rum.init({
+    frontendEnabled: import.meta.env.VITE_FRONTEND_ENABLED,
+    faroEndpoint: import.meta.env.VITE_FARO_ENDPOINT,
+    ownEndpoint: import.meta.env.VITE_RUM_ENDPOINT,
+    appName: import.meta.env.VITE_RUM_APP_NAME,
+    consent: import.meta.env.VITE_RUM_CONSENT,
+  });
+};
+
 const initObservability = () => {
   initSentry();
   initTelemetry();
+  initRum();
 };
 
 if (typeof requestIdleCallback === 'function') {
