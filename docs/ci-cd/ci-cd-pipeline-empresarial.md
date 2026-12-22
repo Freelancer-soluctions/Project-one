@@ -4602,8 +4602,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  │   baseline.json. Error budget policy: freeze all except P0/security until   │  │
   │  │  │   back within SLO; smoke/load/pentest traffic EXCLUDED from SLI.           │  │
   │  │  │   Low-traffic: supplement burn-rate with absolute counts (unresolved #4)   │  │
-  │  │  │   → cd-stage11-slo-error-budget [BLOCKING]                                 │  │
-  │  │  ├─ Business KPI monitoring (conversion, revenue, adoption)                    │  │
+  │  │  │   → cd-stage11-slo-error-budget [BLOCKING] (exists)                        │  │
+  │  │  ├─ Business KPI monitoring (ERP process-health counters, no PII)              │  │
   │  │  │   # dashboard/reporting only                                                │  │
   │  │  │   → ci-stage11-business-kpi-monitoring [ADVISORY]                          │  │
   │  │  ├─ Runtime security monitoring (Falco ÚNICA opción): modern eBPF, kernel ≥5.8,│  │
@@ -4616,7 +4616,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  ├─ Uptime SLA reporting (99.9% target tracking) + watchdog externo            │  │
   │  │  │   # UptimeRobot free: ToS contradictorio (personal-only vs commercial OK)  │  │
   │  │  │   y NO incluye heartbeat → usar Healthchecks.io / Better Stack (unres. #1)│  │
-  │  │  │   → cd-stage11-uptime-sla-reporting [ADVISORY]                             │  │
+  │  │  │   → cd-stage11-uptime-sla-reporting [ADVISORY] (exists)                    │  │
   │  │  ├─ Time-to-first-feedback (commit → primer test < 5 min) [FB] (métrica)     │  │
   │  │  ├─ Threat Intelligence Feed (Sigma rules) # de pago — fuera de alcance       │  │
   │  │  ├─ Synthetic Monitoring (dueño Stage 11): Playwright @smoke contra prod cada │  │
@@ -4661,7 +4661,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
    │  │  ├─ Status page (free, self-host): Uptime Kuma (MIT) / OpenStatus (AGPL) /    │  │
    │  │  │   Upptime (GitHub Pages+Actions, hosting 0) / Kener / Gatus. Eleccion       │  │
    │  │  │   pendiente (unresolved).                                                   │  │
-   │  │  │   → cd-stage11-status-page [ADVISORY]                                      │  │
+   │  │  │   → cd-stage11-status-page [ADVISORY] (exists)                             │  │
    │  │  ├─ Data breach notification (SIC/RNBD, Colombia): 15 dias habiles desde        │  │
    │  │  │   deteccion+aviso al equipo responsable; Responsable y Encargado reportan   │  │
    │  │  │   por separado (no sustitutivos); vía RNBD si registrado o formulario SIC;  │  │
@@ -4709,7 +4709,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  ├─ Vault/secrets rotation audit (ECS)                                         │  │
 │  │  │   · secrets inyectados al arranque del contenedor; requiere nueva task tras │  │
 │  │  │     rotación; verificar tasks iniciadas después de la última rotación      │  │
-│  │  │   → cd-stage11-secret-rotation-audit [BLOCKING] (new)                      │  │
+│  │  │   → cd-stage11-secret-rotation-audit [BLOCKING] (exists)                   │  │
 │  │  ├─ SBOM/Provenance archival (immutable store)                                 │  │
 │  │  │   # mismo hueco que artifact retention → cubierto por evidence-retention    │  │
 │  │  ├─ Vigencia de AMI/nodos                                                     │  │
