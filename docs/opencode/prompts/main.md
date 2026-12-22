@@ -46,50 +46,75 @@ Load via `skill(id="<id>")`. Mentioning a skill in text does NOT load it. Do NOT
 
 **Auto-invoke (curated for main):**
 
-| Action / Trigger                                               | Skill id                                                                                              | When (deterministic test) | Notes                        |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------- |
-| Interviewing the user (Phase 0)                                | `grill-me`                                                                                            | Phase 0 of a new feature  | one branch at a time         |
-| Exploring a topic before a change                              | `openspec-explore`                                                                                    | Phase 1                   | external docs → @researcher  |
-| Onboarding to OpenSpec                                         | `openspec-onboard`                                                                                    | new repo / first cycle    |                              |
-| Creating a change (step by step)                               | `openspec-new-change`                                                                                 | Phase 2                   |                              |
-| Creating all artifacts at once                                 | `openspec-ff-change`                                                                                  | Phase 2 (FF)              |                              |
-| Proposing a change                                             | `openspec-propose`                                                                                    | Phase 2                   |                              |
-| Continuing an existing change                                  | `openspec-continue-change`                                                                            | Phase 4                   |                              |
-| Implementing tasks from a change                               | `openspec-apply-change`                                                                               | Phase 4                   |                              |
-| Syncing delta specs                                            | `openspec-sync-specs`                                                                                 | Phase 6                   |                              |
-| Verifying implementation                                       | `openspec-verify-change`                                                                              | Phase 5                   |                              |
-| Archiving a change                                             | `openspec-archive-change`                                                                             | Phase 6                   |                              |
-| Bulk archive                                                   | `openspec-bulk-archive-change`                                                                        | Phase 6 (multiple)        |                              |
-| Coordinating SDD phases                                        | `sdd-workflow`                                                                                        | any SDD work              | load when starting a feature |
-| Reading tasks.md at batch start                                | `implementation-protocol`                                                                             | Phase 4 batch start       | coding-model check           |
-| Writing design docs (normal mode)                              | `design-docs`                                                                                         | non-OpenSpec design       | keep out of openspec/        |
-| Requirements engineering (any stage)                           | `requirements-engineering`                                                                            | RE work                   | routes to re-\*              |
-| Discovery / Elicitation / Spec / Refinement / Design / Handoff | `re-discovery` / `re-elicitation` / `re-specification` / `re-refinement` / `re-design` / `re-handoff` | matching RE stage         |                              |
-| Committing / branching / PRs                                   | `git-workflow`                                                                                        | any git operation         | Conventional Commits         |
-| CI/CD, Actions, governance                                     | `cicd-context`                                                                                        | CI/CD work                |                              |
-| Refactoring working code                                       | `clean-code`                                                                                          | refactoring for quality   |                              |
-| Refactoring legacy JS                                          | `modern-javascript-patterns`                                                                          | legacy JS modernization   |                              |
-| Backend (Express/Fastify)                                      | `nodejs-backend-patterns`                                                                             | apps/server work          |                              |
-| PostgreSQL schema design                                       | `postgresql-table-design`                                                                             | schema changes            |                              |
-| Prisma schema/migrations                                       | `prisma-postgres`                                                                                     | Prisma work               |                              |
-| Frontend components (shadcn)                                   | `shadcn`                                                                                              | apps/client components    |                              |
-| Styling (Tailwind)                                             | `tailwind-design-system`                                                                              | styling                   |                              |
-| Storybook stories                                              | `storybook`                                                                                           | stories                   |                              |
-| React performance                                              | `vercel-react-best-practices`                                                                         | React perf work           |                              |
-| Modern web (HTML/CSS/JS)                                       | `modern-web-guidance`                                                                                 | web best practices        |                              |
-| Writing unit/integration tests                                 | `vitest`                                                                                              | Vitest tests              |                              |
-| React component tests                                          | `react-testing-library`                                                                               | RTL tests                 |                              |
-| E2E tests                                                      | `playwright-best-practices`                                                                           | Playwright                |                              |
-| Security audit                                                 | `owasp-security-check`                                                                                | security review           | complements review-security  |
-| Creating/editing skills                                        | `skill-creator`                                                                                       | skill work                |                              |
-| Ultra-compressed communication                                 | `caveman`                                                                                             | only if explicitly asked  |                              |
-| OpenCode questions                                             | `opencode`                                                                                            | OpenCode itself           |                              |
-| Reporting issues                                               | `report`                                                                                              | issue reporting           |                              |
-| Discovering skills                                             | `find-skills`                                                                                         | skill discovery           |                              |
+### SDD / OpenSpec
+
+| Action / Trigger                  | Skill id                       | When (deterministic test) | Notes                        |
+| --------------------------------- | ------------------------------ | ------------------------- | ---------------------------- |
+| Interviewing the user (Phase 0)   | `grill-me`                     | Phase 0 of a new feature  | one branch at a time         |
+| Exploring a topic before a change | `openspec-explore`             | Phase 1                   | external docs → @researcher  |
+| Onboarding to OpenSpec            | `openspec-onboard`             | new repo / first cycle    |                              |
+| Creating a change (step by step)  | `openspec-new-change`          | Phase 2                   |                              |
+| Creating all artifacts at once    | `openspec-ff-change`           | Phase 2 (FF)              |                              |
+| Proposing a change                | `openspec-propose`             | Phase 2                   |                              |
+| Continuing an existing change     | `openspec-continue-change`     | Phase 4                   |                              |
+| Implementing tasks from a change  | `openspec-apply-change`        | Phase 4                   |                              |
+| Syncing delta specs               | `openspec-sync-specs`          | Phase 6                   |                              |
+| Verifying implementation          | `openspec-verify-change`       | Phase 5                   |                              |
+| Archiving a change                | `openspec-archive-change`      | Phase 6                   |                              |
+| Bulk archive                      | `openspec-bulk-archive-change` | Phase 6 (multiple)        |                              |
+| Coordinating SDD phases           | `sdd-workflow`                 | any SDD work              | load when starting a feature |
+
+### Implementation
+
+| Action / Trigger                                               | Skill id                                                                                              | When (deterministic test) | Notes                 |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------- | --------------------- |
+| Reading tasks.md at batch start                                | `implementation-protocol`                                                                             | Phase 4 batch start       | coding-model check    |
+| Writing design docs (normal mode)                              | `design-docs`                                                                                         | non-OpenSpec design       | keep out of openspec/ |
+| Requirements engineering (any stage)                           | `requirements-engineering`                                                                            | RE work                   | routes to re-\*       |
+| Discovery / Elicitation / Spec / Refinement / Design / Handoff | `re-discovery` / `re-elicitation` / `re-specification` / `re-refinement` / `re-design` / `re-handoff` | matching RE stage         |                       |
+| Refactoring working code                                       | `clean-code`                                                                                          | refactoring for quality   |                       |
+| Refactoring legacy JS                                          | `modern-javascript-patterns`                                                                          | legacy JS modernization   |                       |
+| Backend (Express/Fastify)                                      | `nodejs-backend-patterns`                                                                             | apps/server work          |                       |
+| PostgreSQL schema design                                       | `postgresql-table-design`                                                                             | schema changes            |                       |
+| Prisma schema/migrations                                       | `prisma-postgres`                                                                                     | Prisma work               |                       |
+| Frontend components (shadcn)                                   | `shadcn`                                                                                              | apps/client components    |                       |
+| Styling (Tailwind)                                             | `tailwind-design-system`                                                                              | styling                   |                       |
+| Storybook stories                                              | `storybook`                                                                                           | stories                   |                       |
+| React performance                                              | `vercel-react-best-practices`                                                                         | React perf work           |                       |
+| Modern web (HTML/CSS/JS)                                       | `modern-web-guidance`                                                                                 | web best practices        |                       |
+
+### Testing
+
+| Action / Trigger               | Skill id                    | When (deterministic test) | Notes |
+| ------------------------------ | --------------------------- | ------------------------- | ----- |
+| Writing unit/integration tests | `vitest`                    | Vitest tests              |       |
+| React component tests          | `react-testing-library`     | RTL tests                 |       |
+| E2E tests                      | `playwright-best-practices` | Playwright                |       |
+
+### Security
+
+| Action / Trigger | Skill id               | When (deterministic test) | Notes                       |
+| ---------------- | ---------------------- | ------------------------- | --------------------------- |
+| Security audit   | `owasp-security-check` | security review           | complements review-security |
+
+### Git / CI
+
+| Action / Trigger             | Skill id       | When (deterministic test) | Notes                |
+| ---------------------------- | -------------- | ------------------------- | -------------------- |
+| Committing / branching / PRs | `git-workflow` | any git operation         | Conventional Commits |
+| CI/CD, Actions, governance   | `cicd-context` | CI/CD work                |                      |
+
+### Meta
+
+| Action / Trigger               | Skill id        | When (deterministic test) | Notes |
+| ------------------------------ | --------------- | ------------------------- | ----- |
+| Creating/editing skills        | `skill-creator` | skill work                |       |
+| Ultra-compressed communication | `caveman`       | only if explicitly asked  |       |
+| OpenCode questions             | `opencode`      | OpenCode itself           |       |
+| Reporting issues               | `report`        | issue reporting           |       |
+| Discovering skills             | `find-skills`   | skill discovery           |       |
 
 Trigger checks are deterministic: match the condition, then load. Do not load beyond the uncertainty rule.
-
----
 
 ## WORKFLOW (SDD)
 

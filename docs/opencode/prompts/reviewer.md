@@ -99,13 +99,37 @@ Load via `skill(id="<id>")`. Mentioning a skill in text does NOT load it. Do NOT
 
 **Auto-invoke (curated for reviewer):**
 
+### Review (base)
+
+| Action / Trigger             | Skill id      | When (deterministic test)   | Notes                      |
+| ---------------------------- | ------------- | --------------------------- | -------------------------- |
+| Code review (base checklist) | `review-code` | default for any code review | always load first          |
+| Spec/plan review             | `review-spec` | OpenSpec Phase 3            | use instead of review-code |
+
+### Security
+
 | Action / Trigger                                                             | Skill id               | When (deterministic test)                                                                                              | Notes                                                    |
 | ---------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Reviewing code with auth/input/DB/secrets/CORS/rate-limit/dependency changes | `review-security`      | change touches auth, input handling, DB queries/Prisma, secrets/env, CORS, rate limiting, or adds/changes a dependency | load with, not instead of, base; when uncertain, load it |
-| Reviewing files under `apps/client/`                                         | `review-react`         | any reviewed file is `.tsx`/`.jsx` or contains JSX/React imports                                                       |                                                          |
-| Reviewing files under `apps/server/`                                         | `review-express`       | reviewed file is a route, middleware, controller, service, or DAO                                                      |                                                          |
 | Deep pre-merge security audit                                                | `owasp-security-check` | security-focused review requested                                                                                      | complements `review-security`                            |
-| Code quality / maintainability review                                        | `clean-code`           | reviewing naming, function size, SRP, DRY                                                                              |                                                          |
+
+### Frontend
+
+| Action / Trigger                     | Skill id       | When (deterministic test)                                        | Notes |
+| ------------------------------------ | -------------- | ---------------------------------------------------------------- | ----- |
+| Reviewing files under `apps/client/` | `review-react` | any reviewed file is `.tsx`/`.jsx` or contains JSX/React imports |       |
+
+### Backend
+
+| Action / Trigger                     | Skill id         | When (deterministic test)                                         | Notes |
+| ------------------------------------ | ---------------- | ----------------------------------------------------------------- | ----- |
+| Reviewing files under `apps/server/` | `review-express` | reviewed file is a route, middleware, controller, service, or DAO |       |
+
+### Quality
+
+| Action / Trigger                      | Skill id     | When (deterministic test)                 | Notes |
+| ------------------------------------- | ------------ | ----------------------------------------- | ----- |
+| Code quality / maintainability review | `clean-code` | reviewing naming, function size, SRP, DRY |       |
 
 Trigger checks are deterministic: run the glob/grep, then load. Do not load conditional skills "just in case" beyond the uncertainty rule on security.
 

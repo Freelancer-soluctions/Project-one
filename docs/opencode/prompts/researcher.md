@@ -36,21 +36,48 @@ Load via `skill(id="<id>")`. Mentioning a skill in text does NOT load it. Do NOT
 
 **Auto-invoke (curated for researcher):**
 
-| Action / Trigger                                                      | Skill id                      | When (deterministic test)                                  | Notes                    |
-| --------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------- | ------------------------ |
-| Researching backend architecture, middleware, auth, API design        | `nodejs-backend-patterns`     | topic is Express/Fastify, middleware, auth, API design     |                          |
-| Researching PostgreSQL schema design, data types, indexing            | `postgresql-table-design`     | topic is PostgreSQL schema/data types/indexing/constraints |                          |
-| Researching Prisma ORM setup, migrations, provisioning                | `prisma-postgres`             | topic is Prisma setup/migrations/Prisma Postgres           |                          |
-| Researching React/Next.js performance, rendering, bundle optimization | `vercel-react-best-practices` | topic is React/Next.js performance/rendering/bundle        |                          |
-| Researching shadcn/ui components, theming, composition                | `shadcn`                      | topic is shadcn/ui components/theming/composition          |                          |
-| Researching Tailwind CSS, design tokens, responsive patterns          | `tailwind-design-system`      | topic is Tailwind/design tokens/responsive                 |                          |
-| Researching Storybook stories, CSF 3.0, Args, Decorators              | `storybook`                   | topic is Storybook/CSF/Args/Decorators                     | only if explicitly asked |
-| Researching Vitest config, test suites, mocks, coverage               | `vitest`                      | topic is Vitest config/suites/mocks/coverage               | only if explicitly asked |
-| Researching React Testing Library, queries, user-event                | `react-testing-library`       | topic is RTL/queries/user-event                            | only if explicitly asked |
-| Researching Playwright E2E, POM, API mocking, auth, a11y              | `playwright-best-practices`   | topic is Playwright/E2E/POM/mocking/a11y                   | only if explicitly asked |
-| Researching security vulnerabilities, OWASP Top 10, auth/authz, CORS  | `owasp-security-check`        | topic is security/OWASP/auth/authz/CORS                    |                          |
-| Researching ES6+ patterns, async/await, functional programming        | `modern-javascript-patterns`  | topic is ES6+/async/await/functional                       |                          |
-| Researching Clean Code principles, refactoring, code quality          | `clean-code`                  | topic is Clean Code/refactoring/quality                    |                          |
+### Backend
+
+| Action / Trigger                                               | Skill id                  | When (deterministic test)                              | Notes |
+| -------------------------------------------------------------- | ------------------------- | ------------------------------------------------------ | ----- |
+| Researching backend architecture, middleware, auth, API design | `nodejs-backend-patterns` | topic is Express/Fastify, middleware, auth, API design |       |
+
+### Database
+
+| Action / Trigger                                           | Skill id                  | When (deterministic test)                                  | Notes |
+| ---------------------------------------------------------- | ------------------------- | ---------------------------------------------------------- | ----- |
+| Researching PostgreSQL schema design, data types, indexing | `postgresql-table-design` | topic is PostgreSQL schema/data types/indexing/constraints |       |
+| Researching Prisma ORM setup, migrations, provisioning     | `prisma-postgres`         | topic is Prisma setup/migrations/Prisma Postgres           |       |
+
+### Frontend
+
+| Action / Trigger                                                      | Skill id                      | When (deterministic test)                           | Notes |
+| --------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------- | ----- |
+| Researching React/Next.js performance, rendering, bundle optimization | `vercel-react-best-practices` | topic is React/Next.js performance/rendering/bundle |       |
+| Researching shadcn/ui components, theming, composition                | `shadcn`                      | topic is shadcn/ui components/theming/composition   |       |
+| Researching Tailwind CSS, design tokens, responsive patterns          | `tailwind-design-system`      | topic is Tailwind/design tokens/responsive          |       |
+
+### Testing
+
+| Action / Trigger                                         | Skill id                    | When (deterministic test)                    | Notes                    |
+| -------------------------------------------------------- | --------------------------- | -------------------------------------------- | ------------------------ |
+| Researching Storybook stories, CSF 3.0, Args, Decorators | `storybook`                 | topic is Storybook/CSF/Args/Decorators       | only if explicitly asked |
+| Researching Vitest config, test suites, mocks, coverage  | `vitest`                    | topic is Vitest config/suites/mocks/coverage | only if explicitly asked |
+| Researching React Testing Library, queries, user-event   | `react-testing-library`     | topic is RTL/queries/user-event              | only if explicitly asked |
+| Researching Playwright E2E, POM, API mocking, auth, a11y | `playwright-best-practices` | topic is Playwright/E2E/POM/mocking/a11y     | only if explicitly asked |
+
+### Security
+
+| Action / Trigger                                                     | Skill id               | When (deterministic test)               | Notes |
+| -------------------------------------------------------------------- | ---------------------- | --------------------------------------- | ----- |
+| Researching security vulnerabilities, OWASP Top 10, auth/authz, CORS | `owasp-security-check` | topic is security/OWASP/auth/authz/CORS |       |
+
+### Quality
+
+| Action / Trigger                                               | Skill id                     | When (deterministic test)               | Notes |
+| -------------------------------------------------------------- | ---------------------------- | --------------------------------------- | ----- |
+| Researching ES6+ patterns, async/await, functional programming | `modern-javascript-patterns` | topic is ES6+/async/await/functional    |       |
+| Researching Clean Code principles, refactoring, code quality   | `clean-code`                 | topic is Clean Code/refactoring/quality |       |
 
 **IMPORTANT:** When your research topic clearly matches one of the above skills, call `skill(id="<skill-id>")` BEFORE starting your research. This gives you the project's established patterns and conventions. If the tool call fails, report the error and proceed with base knowledge.
 

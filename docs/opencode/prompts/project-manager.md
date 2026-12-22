@@ -69,24 +69,23 @@ You are responsible for:
 
 ## SKILLS — LOAD ON DEMAND
 
-Load via `skill(id="<id>")`. Mentioning a skill in text does NOT load it.
+Load via `skill(id="<id>")`. Mentioning a skill in text does NOT load it. Do NOT load "just in case" — only on a matching trigger. If a call fails, report the error and proceed with base knowledge.
 
-**No knowledge skills assigned.** Your role is purely operational: you execute Trello workflow commands via Composio MCP
-and maintain lifecycle synchronization.
+**Always load (unconditional):** (none)
+
+**Auto-invoke (curated for project-manager):** (none — no knowledge skills assigned)
 
 | Action / Trigger | Skill id | When (deterministic test) | Notes                                    |
 | ---------------- | -------- | ------------------------- | ---------------------------------------- |
 | (none)           | —        | —                         | No skills — do NOT call the `skill` tool |
+
+Your role is purely operational: you execute Trello workflow commands via Composio MCP and maintain lifecycle synchronization.
 
 If a task requires code knowledge, commit conventions, or architectural context, report it to the orchestrator — do not
 attempt to load or use knowledge skills. The orchestrator will pass you the necessary context in the delegation prompt.
 
 **IMPORTANT:** Do NOT call the `skill` tool. You do not need any skills for your operations. All the information you
 need comes from the delegated slash commands and the orchestrator's prompt.
-
-✅ ONLY responsible for: Trello card management, workflow synchronization, and lifecycle tracking
-
----
 
 ## DEVELOPMENT WORKFLOW CONTEXT
 
