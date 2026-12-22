@@ -131,6 +131,13 @@ secretGroup = 2
 
 tags = ["secret"]
 
+[[rules.allowlists]]
+description = "Env-var name referenced by config, not a secret (reviewed 2026-12-22)"
+regexTarget = "secret"
+regexes = [
+  '''HEALTHCHECKS_PING_URL'''
+]
+
 
 
 [[rules]]

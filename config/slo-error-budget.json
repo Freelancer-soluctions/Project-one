@@ -1,0 +1,146 @@
+{
+  "change": "cd-stage11-slo-error-budget",
+  "verdict": "BLOCKING",
+  "owner": "platform-team",
+  "slo": {
+    "name": "project-one-api-availability",
+    "target": 0.999,
+    "windowDays": 28,
+    "allowedWindowDays": [28, 30],
+    "windowNote": "28 dias (4 semanas), dentro de 28-30d; alineado con la politica de error budget de 4 semanas.",
+    "sli": {
+      "availability": {
+        "description": "Proporcion de requests HTTP no-5xx sobre el total (user traffic) desde Prometheus/ALB.",
+        "source": "prometheus",
+        "metric": "http_requests_total",
+        "exclusionFilter": "traffic_marker=\"user\"",
+        "goodQuery": "sum(rate(http_requests_total{status_code!~\"5..\",traffic_marker=\"user\"}[5m]))",
+        "totalQuery": "sum(rate(http_requests_total{traffic_marker=\"user\"}[5m]))",
+        "baselineRef": "e2e/performance/baseline.json"
+      },
+      "latency": {
+        "description": "p95 de latencia HTTP en ms (user traffic) con umbral del baseline Stage 8.",
+        "source": "prometheus",
+        "metric": "http_request_duration_ms_bucket",
+        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_ms_bucket{traffic_marker=\"user\"}[5m])))",
+        "thresholdMs": 500,
+        "baselineRef": "e2e/performance/baseline.json"
+      }
+    }
+  },
+  "burnRateAlerts": [
+    {
+      "name": "SloErrorBudgetBurnRate14x",
+      "burnRate": 14.4,
+      "longWindow": "1h",
+      "shortWindow": "5m",
+      "budgetPercent": 2,
+      "errorRatioThreshold": 0.0144,
+      "severity": "critical",
+      "action": "page",
+      "runbook": "docs/runbooks/incidents/burn-rate.md"
+    },
+    {
+      "name": "SloErrorBudgetBurnRate6x",
+      "burnRate": 6,
+      "longWindow": "6h",
+      "shortWindow": "30m",
+      "budgetPercent": 5,
+      "errorRatioThreshold": 0.006,
+      "severity": "page",
+      "action": "page",
+      "runbook": "docs/runbooks/incidents/burn-rate.md"
+    },
+    {
+      "name": "SloErrorBudgetBurnRate1x",
+      "burnRate": 1,
+      "longWindow": "3d",
+      "shortWindow": "6h",
+      "budgetPercent": 10,
+      "errorRatioThreshold": 0.001,
+      "severity": "warning",
+      "action": "ticket",
+      "runbook": "docs/runbooks/incidents/burn-rate.md"
+    }
+  ],
+  "trafficExclusion": {
+    "adr": "ADR-002",
+    "metricLabel": "traffic_marker",
+    "userValue": "user",
+    "excludedFromSli": true,
+    "markers": {
+      "smoke": {
+        "header": "X-Smoke-Prod",
+        "value": "true",
+        "userAgent": "project-one-smoke-prod/1.0"
+      },
+      "load": {
+        "header": "X-Load-Test",
+        "value": "true",
+        "userAgent": "project-one-load/1.0"
+      },
+      "pentest": {
+        "header": "X-Pentest",
+        "value": "true",
+        "userAgent": "project-one-pentest/1.0"
+      }
+    },
+    "note": "Marcador por header/User-Agent (ADR-002). Smoke reutiliza el marcador de Stage 10 (X-Smoke-Prod + User-Agent project-one-smoke-prod/1.0); load/pentest usan sus propios marcadores (producidos por Stage 7/8). Las queries SLI solo cuentan traffic_marker=\"user\"."
+  },
+  "errorBudgetPolicy": {
+    "windowDays": 28,
+    "freezeThresholdPercent": 100,
+    "postmortemThresholdPercentOfBudget": 20,
+    "exemptions": ["P0", "security"],
+    "exemptLabels": ["p0", "security", "security-fix", "security_fix"],
+    "policy": "Si el error budget consumido supera el 100% en la ventana de 4 semanas, se congelan todos los cambios salvo P0 y fixes de seguridad hasta volver dentro del SLO. Si un solo incidente consume mas del 20% del budget, se exige postmortem antes de mas cambios.",
+    "stateKind": "stage11-error-budget-state",
+    "statePath": "stage11-reports/error-budget-state.json",
+    "stage9Gate": {
+      "script": "scripts/ci/stage9-governance-gate.mjs",
+      "flag": "--error-budget-state",
+      "envVar": "STAGE9_ERROR_BUDGET_STATE_PATH",
+      "defaultPath": "stage9-evidence/error-budget-state.json",
+      "maxStateAgeHours": 24,
+      "note": "El gate Stage 9 lee el budget-state artifact en phase A (seccion codeFreeze); sin artifact no hay freeze por budget."
+    }
+  },
+  "lowTrafficGuidance": {
+    "perService": [
+      {
+        "service": "api",
+        "absoluteErrorThreshold": 5,
+        "absoluteWindow": "1h",
+        "longerWindows": ["6h", "3d"],
+        "note": "Si hay menos de 1000 requests en 1h, alertar por conteo absoluto (>5 errores 5xx) y usar ventanas mas largas (6h/3d)."
+      },
+      {
+        "service": "web",
+        "absoluteErrorThreshold": 3,
+        "absoluteWindow": "1h",
+        "longerWindows": ["6h", "3d"],
+        "note": "Aplicable solo si FRONTEND_ENABLED=true; mismo criterio de conteo absoluto y ventanas largas."
+      }
+    ],
+    "note": "Cuando el trafico es bajo, complementar burn-rate con conteos absolutos de errores y ventanas mas largas por servicio."
+  },
+  "rulesFile": "deploy/observability/alert-rules.yml",
+  "ruleGroup": "stage11-slo",
+  "docs": {
+    "doc": "docs/ci-cd/stage11-slo-error-budget.md",
+    "traceability": "docs/traceability/cd-stage11-slo-error-budget.md",
+    "design": "openspec/changes/cd-stage11-slo-error-budget/design.md"
+  },
+  "workflow": {
+    "workflowPath": ".github/workflows/deploy.yml",
+    "job": "cd-stage11-slo-error-budget",
+    "artifact": "evidence-stage11-slo-error-budget-<run_id>",
+    "retentionDays": 90
+  },
+  "aggregatorRegistration": {
+    "mode": "stage11-monitoring",
+    "root": "stage11-complete",
+    "job": "cd-stage11-slo-error-budget",
+    "owner": "ci-stage11-aggregator-topology"
+  }
+}
