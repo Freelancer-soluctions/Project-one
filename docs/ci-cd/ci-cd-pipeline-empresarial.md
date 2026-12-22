@@ -4611,7 +4611,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  │   bpftool + /sys/kernel/btf/vmlinux; driver de kernel NO viable en Fargate;│  │
   │  │  │   GuardDuty/Sysdig = de pago → fuera de alcance. Conditional skip if BTF   │  │
   │  │  │   ausente (unresolved #3)                                                   │  │
-  │  │  │   → cd-stage11-runtime-security-falco [BLOCKING, cond. skip BTF]           │  │
+  │  │  │   → cd-stage11-runtime-security-falco [ADVISORY, N/A Fargate] (exists)     │  │
   │  │  ├─ Anomaly Detection (ML-driven) # de pago — fuera de alcance (presupuesto 0) │  │
   │  │  ├─ Uptime SLA reporting (99.9% target tracking) + watchdog externo            │  │
   │  │  │   # UptimeRobot free: ToS contradictorio (personal-only vs commercial OK)  │  │
@@ -4626,7 +4626,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
   │  │  ├─ RUM Core Web Vitals (de Stage 8): Grafana Faro (web-vitals) free 50k     │  │
   │  │  │   sesiones; Faro sin PII por defecto, sin cookies; condicional            │  │
   │  │  │   FRONTEND_ENABLED; consent requerido si se añade user meta.              │  │
-  │  │  │   → cd-stage11-rum-core-web-vitals [BLOCKING, cond. skip no-frontend]    │  │
+  │  │  │   → cd-stage11-rum-core-web-vitals [BLOCKING, cond. skip no-frontend] (exists) │  │
   │  │  ├─ CloudWatch alarms (10 free): ALB×5 (HealthyHost, UnHealthyHost,         │  │
   │  │  │   TargetResponseTime, 5XX, RequestCount) + RDS×5 (CPU, FreeStorage,       │  │
   │  │  │   Connections, ReadLatency, WriteLatency); basic 5-min; SNS notify.       │  │
@@ -4650,7 +4650,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
    │  │  │   /degradacion sobre umbral, data loss, on-call intervention, MTTR sobre     │  │
    │  │  │   umbral, monitoring failure; cualquiera puede pedirlo; sin PII de usuario;  │  │
    │  │  │   review obligatorio antes de cerrar)                                       │  │
-   │  │  │   → cd-stage11-postmortem-process [ADVISORY]                                │  │
+   │  │  │   → cd-stage11-postmortem-process [ADVISORY] (exists)                       │  │
    │  │  ├─ Feature flag kill-switch (LaunchDarkly Developer free forever: 1 project,   │  │
    │  │  │   3 envs, 5 svc conns, sin tarjeta; o Unleash OSS self-host: 1 project, 2    │  │
    │  │  │   envs, 5k flags, sin seats; AGPL-3.0 v8 — revisar licencia si se modifica)  │  │
