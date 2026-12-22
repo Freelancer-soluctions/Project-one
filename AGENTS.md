@@ -225,28 +225,50 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST. The 
 
 Commands are executable procedures (read the file, follow it exactly). Skills are knowledge (load via `skill()`). The table below is the SSOT for command routing; per-agent prompts carry curated projections. Commands are user-facing by default; only those marked "principal" or "@project-manager" are agent-runnable.
 
-| Command                 | File                                         | Runs on          | Trigger            | Notes                                                                                   |
-| ----------------------- | -------------------------------------------- | ---------------- | ------------------ | --------------------------------------------------------------------------------------- |
-| `/commit-all`           | `.opencode/command/commit-all.md`            | principal        | after each batch   | groups changes into Conventional Commits; does NOT push; covers atomic commit splitting |
-| `/create-adr`           | `.opencode/command/create-adr.md`            | principal        | Phase 2 (ADR)      | requires completed design                                                               |
-| `/push-pr`              | `.opencode/command/push-pr.md`               | principal        | opening a PR       |                                                                                         |
-| `/sessions-picker`      | `.opencode/command/sessions-picker.md`       | user-only        | —                  | not agent-runnable                                                                      |
-| `/trello-create-card`   | `.opencode/command/trello-create-card.md`    | @project-manager | phase transition   | delegated only                                                                          |
-| `/trello-update-card`   | `.opencode/command/trello-update-card.md`    | @project-manager | phase transition   | delegated only                                                                          |
-| `/trello-delete-card`   | `.opencode/command/trello-delete-card.md`    | @project-manager | phase transition   | delegated only                                                                          |
-| `/gh-gist-create`       | `.opencode/command/gh-gist-create.md`        | principal        | sharing snippets   | creates gist from files                                                                 |
-| `/opsx-explore`         | `.opencode/commands/opsx-explore.md`         | principal        | Phase 1            |                                                                                         |
-| `/opsx-new`             | `.opencode/commands/opsx-new.md`             | principal        | Phase 2            |                                                                                         |
-| `/opsx-propose`         | `.opencode/commands/opsx-propose.md`         | principal        | Phase 2            |                                                                                         |
-| `/opsx-ff`              | `.opencode/commands/opsx-ff.md`              | principal        | Phase 2 (FF)       |                                                                                         |
-| `/opsx-continue`        | `.opencode/commands/opsx-continue.md`        | principal        | Phase 4            |                                                                                         |
-| `/opsx-apply`           | `.opencode/commands/opsx-apply.md`           | principal        | Phase 4            | sets coding model                                                                       |
-| `/opsx-sync`            | `.opencode/commands/opsx-sync.md`            | principal        | Phase 6            |                                                                                         |
-| `/opsx-verify`          | `.opencode/commands/opsx-verify.md`          | principal        | Phase 5            |                                                                                         |
-| `/opsx-archive`         | `.opencode/commands/opsx-archive.md`         | principal        | Phase 6            |                                                                                         |
-| `/opsx-bulk-archive`    | `.opencode/commands/opsx-bulk-archive.md`    | principal        | Phase 6 (multiple) |                                                                                         |
-| `/opsx-onboard`         | `.opencode/commands/opsx-onboard.md`         | principal        | onboarding         |                                                                                         |
-| `/opsx-propose-from-re` | `.opencode/commands/opsx-propose-from-re.md` | principal        | RE handoff         |                                                                                         |
+### Git / Source control
+
+| Command           | File                                  | Runs on   | Trigger          | Notes                                                                                   |
+| ----------------- | ------------------------------------- | --------- | ---------------- | --------------------------------------------------------------------------------------- |
+| `/commit-all`     | `.opencode/command/commit-all.md`     | principal | after each batch | groups changes into Conventional Commits; does NOT push; covers atomic commit splitting |
+| `/push-pr`        | `.opencode/command/push-pr.md`        | principal | opening a PR     |                                                                                         |
+| `/gh-gist-create` | `.opencode/command/gh-gist-create.md` | principal | sharing snippets | creates gist from files                                                                 |
+
+### SDD / OpenSpec
+
+| Command                 | File                                         | Runs on   | Trigger            | Notes             |
+| ----------------------- | -------------------------------------------- | --------- | ------------------ | ----------------- |
+| `/opsx-explore`         | `.opencode/commands/opsx-explore.md`         | principal | Phase 1            |                   |
+| `/opsx-new`             | `.opencode/commands/opsx-new.md`             | principal | Phase 2            |                   |
+| `/opsx-propose`         | `.opencode/commands/opsx-propose.md`         | principal | Phase 2            |                   |
+| `/opsx-ff`              | `.opencode/commands/opsx-ff.md`              | principal | Phase 2 (FF)       |                   |
+| `/opsx-continue`        | `.opencode/commands/opsx-continue.md`        | principal | Phase 4            |                   |
+| `/opsx-apply`           | `.opencode/commands/opsx-apply.md`           | principal | Phase 4            | sets coding model |
+| `/opsx-sync`            | `.opencode/commands/opsx-sync.md`            | principal | Phase 6            |                   |
+| `/opsx-verify`          | `.opencode/commands/opsx-verify.md`          | principal | Phase 5            |                   |
+| `/opsx-archive`         | `.opencode/commands/opsx-archive.md`         | principal | Phase 6            |                   |
+| `/opsx-bulk-archive`    | `.opencode/commands/opsx-bulk-archive.md`    | principal | Phase 6 (multiple) |                   |
+| `/opsx-onboard`         | `.opencode/commands/opsx-onboard.md`         | principal | onboarding         |                   |
+| `/opsx-propose-from-re` | `.opencode/commands/opsx-propose-from-re.md` | principal | RE handoff         |                   |
+
+### ADR / Architecture
+
+| Command       | File                              | Runs on   | Trigger       | Notes                     |
+| ------------- | --------------------------------- | --------- | ------------- | ------------------------- |
+| `/create-adr` | `.opencode/command/create-adr.md` | principal | Phase 2 (ADR) | requires completed design |
+
+### Trello / Project Management
+
+| Command               | File                                      | Runs on          | Trigger          | Notes          |
+| --------------------- | ----------------------------------------- | ---------------- | ---------------- | -------------- |
+| `/trello-create-card` | `.opencode/command/trello-create-card.md` | @project-manager | phase transition | delegated only |
+| `/trello-update-card` | `.opencode/command/trello-update-card.md` | @project-manager | phase transition | delegated only |
+| `/trello-delete-card` | `.opencode/command/trello-delete-card.md` | @project-manager | phase transition | delegated only |
+
+### Utility
+
+| Command            | File                                   | Runs on   | Trigger | Notes              |
+| ------------------ | -------------------------------------- | --------- | ------- | ------------------ |
+| `/sessions-picker` | `.opencode/command/sessions-picker.md` | user-only | —       | not agent-runnable |
 
 Precedence: guardrail block > explicit user `/cmd` > phase rule > skill (knowledge) > command (executable steps) > tool. Command bodies are executable steps; follow them exactly. Do not inline command bodies in prompts.
 
