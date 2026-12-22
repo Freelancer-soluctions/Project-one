@@ -120,6 +120,7 @@ Skills for the specification-driven development lifecycle, run directly by the p
 | `tailwind-design-system`      | Tailwind CSS v4: design tokens, component libraries, responsive patterns               | [SKILL.md](.agents/skills/tailwind-design-system/SKILL.md)      |
 | `storybook`                   | Storybook stories, CSF 3.0, Args, Decorators, Parameters                               | [SKILL.md](.agents/skills/storybook/SKILL.md)                   |
 | `modern-javascript-patterns`  | ES6+ patterns: async/await, destructuring, functional programming, modules             | [SKILL.md](.agents/skills/modern-javascript-patterns/SKILL.md)  |
+| `modern-web-guidance`         | Modern web best practices: HTML/CSS, client JS, accessibility, performance, security   | [SKILL.md](.agents/skills/modern-web-guidance/SKILL.md)         |
 
 ### Testing Skills
 
@@ -184,13 +185,13 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | Building a new API endpoint, middleware, or auth flow             | `nodejs-backend-patterns`     |
 | Changing Prisma schema, running migrations                        | `prisma-postgres`             |
 | Committing changes                                                | `/commit-all` (command)       |
-| Creating a new OpenSpec change (step by step)                     | `openspec-new`                |
+| Creating a new OpenSpec change (step by step)                     | `openspec-new-change`         |
 | Creating a new OpenSpec change (all artifacts at once)            | `openspec-propose`            |
 | Creating or updating shadcn/ui components                         | `shadcn`                      |
 | Designing or reviewing PostgreSQL table schemas                   | `postgresql-table-design`     |
 | Escribir o modificar historias Storybook                          | `storybook`                   |
 | Exploring a topic before starting a change                        | `openspec-explore`            |
-| Fast-forwarding through all artifacts                             | `openspec-ff`                 |
+| Fast-forwarding through all artifacts                             | `openspec-ff-change`          |
 | Fixing a bug or implementing a feature                            | `test-driven-development`     |
 | Starting a new feature (Discovery)                                | `re-discovery`                |
 | Eliciting requirements from stakeholders                          | `re-elicitation`              |
@@ -199,14 +200,15 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | Creating ADR, API design, or rollback plan                        | `re-design`                   |
 | Handoff from RE to OpenSpec change creation                       | `re-handoff`                  |
 | Starting requirements engineering (any stage)                     | `requirements-engineering`    |
-| Implementing tasks from an OpenSpec change                        | `openspec-apply`              |
+| Implementing tasks from an OpenSpec change                        | `openspec-apply-change`       |
 | Interviewing the user about a plan or design (Phase 0)            | `grill-me`                    |
 | Optimizing React component rendering performance                  | `vercel-react-best-practices` |
 | Refactoring legacy code to modern JavaScript patterns             | `modern-javascript-patterns`  |
 | Starting caveman mode for ultra-compressed communication          | `caveman`                     |
 | Styling components with Tailwind CSS classes                      | `tailwind-design-system`      |
-| Syncing delta specs to main specs                                 | `openspec-sync`               |
-| Verifying implementation matches change artifacts                 | `openspec-verify`             |
+| Modern web best practices (HTML/CSS/JS, accessibility, perf)      | `modern-web-guidance`         |
+| Syncing delta specs to main specs                                 | `openspec-sync-specs`         |
+| Verifying implementation matches change artifacts                 | `openspec-verify-change`      |
 | Writing E2E tests with Playwright                                 | `playwright-best-practices`   |
 | Writing React component tests with Testing Library                | `react-testing-library`       |
 | Writing unit/integration tests with Vitest                        | `vitest`                      |
