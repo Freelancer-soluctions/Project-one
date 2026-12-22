@@ -1,0 +1,108 @@
+{
+  "change": "cd-stage11-postmortem-process",
+  "verdict": "ADVISORY",
+  "services": ["api", "web", "database"],
+  "triggers": [
+    {
+      "id": "downtime-degradation",
+      "name": "Downtime or degradation above threshold",
+      "thresholds": {
+        "api": {
+          "errorRatePercent": 5,
+          "p95Ms": 500,
+          "windowMinutes": 15
+        },
+        "web": {
+          "errorRatePercent": 5,
+          "p95Ms": 500,
+          "windowMinutes": 15
+        },
+        "database": {
+          "availabilityPercentBelow": 99.9,
+          "windowMinutes": 15
+        }
+      }
+    },
+    {
+      "id": "data-loss",
+      "name": "Data loss",
+      "thresholds": {
+        "api": { "maxLostRecords": 0 },
+        "web": { "maxLostRecords": 0 },
+        "database": { "maxLostRecords": 0 }
+      }
+    },
+    {
+      "id": "on-call-intervention",
+      "name": "On-call intervention",
+      "thresholds": {
+        "api": { "minInterventions": 1 },
+        "web": { "minInterventions": 1 },
+        "database": { "minInterventions": 1 }
+      }
+    },
+    {
+      "id": "resolution-time",
+      "name": "Resolution time above threshold",
+      "thresholds": {
+        "api": { "maxResolutionMinutes": 60 },
+        "web": { "maxResolutionMinutes": 60 },
+        "database": { "maxResolutionMinutes": 120 }
+      }
+    },
+    {
+      "id": "monitoring-failure",
+      "name": "Monitoring failure",
+      "thresholds": {
+        "api": { "maxMonitoringGapMinutes": 10 },
+        "web": { "maxMonitoringGapMinutes": 10 },
+        "database": { "maxMonitoringGapMinutes": 15 }
+      }
+    }
+  ],
+  "template": {
+    "path": "docs/postmortems/TEMPLATE.md",
+    "requiredSections": ["impact", "timeline", "cause", "fiveWhys", "delays"],
+    "sectionHeadings": {
+      "impact": "## Impacto",
+      "timeline": "## Línea de tiempo",
+      "cause": "## Causa raíz",
+      "fiveWhys": "## 5 porqués",
+      "delays": "## Qué retrasó la detección y la recuperación"
+    }
+  },
+  "anyoneCanRequest": {
+    "allowed": true,
+    "justificationRequired": false,
+    "note": "Cualquier persona (interna o externa al equipo) puede solicitar un postmortem. La solicitud se registra sin justificación obligatoria."
+  },
+  "reviewGate": {
+    "owner": "engineering-manager",
+    "requiredBeforeClose": true,
+    "timelineDays": 5,
+    "closeTimelineDays": 10,
+    "note": "El engineering manager revisa el postmortem en <= 5 dias desde que se abre. El postmortem no se cierra sin revision y se cierra en <= 10 dias."
+  },
+  "actionItems": {
+    "requiredFields": ["owner", "dueDate", "measurableCriteria"],
+    "dueDateMaxDays": 30,
+    "note": "Cada accion correctiva debe tener owner, fecha limite y criterio medible."
+  },
+  "noPII": {
+    "required": true,
+    "note": "Sin datos que identifiquen usuarios (PII): sin nombres, emails, telefonos, direcciones ni IDs de usuario."
+  },
+  "sampleIncident": {
+    "json": "config/postmortem-process.sample-incident.json",
+    "markdown": "docs/postmortems/sample-incident.md"
+  },
+  "documentation": {
+    "doc": "docs/ci-cd/stage11-postmortem-process.md",
+    "traceability": "docs/traceability/cd-stage11-postmortem-process.md"
+  },
+  "verification": {
+    "script": "scripts/ci/postmortem-process.mjs",
+    "test": "scripts/ci/postmortem-process.test.mjs",
+    "deployGate": false
+  }
+}
