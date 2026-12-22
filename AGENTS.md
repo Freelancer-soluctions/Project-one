@@ -177,50 +177,50 @@ Skills for the specification-driven development lifecycle, run directly by the p
 
 ## Auto-invoke Skills
 
-When performing these actions, ALWAYS invoke the corresponding skill FIRST:
+When performing these actions, ALWAYS invoke the corresponding skill FIRST. The table below is the SSOT for action->skill mapping; per-agent prompts carry curated projections of it.
 
-| Action                                                            | Skill                         |
-| ----------------------------------------------------------------- | ----------------------------- |
-| Auditing code for security vulnerabilities before merge           | `owasp-security-check`        |
-| Building a new API endpoint, middleware, or auth flow             | `nodejs-backend-patterns`     |
-| Changing Prisma schema, running migrations                        | `prisma-postgres`             |
-| Committing changes                                                | `/commit-all` (command)       |
-| Creating a new OpenSpec change (step by step)                     | `openspec-new-change`         |
-| Creating a new OpenSpec change (all artifacts at once)            | `openspec-propose`            |
-| Creating or updating shadcn/ui components                         | `shadcn`                      |
-| Designing or reviewing PostgreSQL table schemas                   | `postgresql-table-design`     |
-| Escribir o modificar historias Storybook                          | `storybook`                   |
-| Exploring a topic before starting a change                        | `openspec-explore`            |
-| Fast-forwarding through all artifacts                             | `openspec-ff-change`          |
-| Fixing a bug or implementing a feature                            | `test-driven-development`     |
-| Starting a new feature (Discovery)                                | `re-discovery`                |
-| Eliciting requirements from stakeholders                          | `re-elicitation`              |
-| Writing user stories, business rules, or DoR                      | `re-specification`            |
-| Prioritizing or estimating backlog items                          | `re-refinement`               |
-| Creating ADR, API design, or rollback plan                        | `re-design`                   |
-| Handoff from RE to OpenSpec change creation                       | `re-handoff`                  |
-| Starting requirements engineering (any stage)                     | `requirements-engineering`    |
-| Implementing tasks from an OpenSpec change                        | `openspec-apply-change`       |
-| Interviewing the user about a plan or design (Phase 0)            | `grill-me`                    |
-| Optimizing React component rendering performance                  | `vercel-react-best-practices` |
-| Refactoring legacy code to modern JavaScript patterns             | `modern-javascript-patterns`  |
-| Starting caveman mode for ultra-compressed communication          | `caveman`                     |
-| Styling components with Tailwind CSS classes                      | `tailwind-design-system`      |
-| Modern web best practices (HTML/CSS/JS, accessibility, perf)      | `modern-web-guidance`         |
-| Syncing delta specs to main specs                                 | `openspec-sync-specs`         |
-| Verifying implementation matches change artifacts                 | `openspec-verify-change`      |
-| Writing E2E tests with Playwright                                 | `playwright-best-practices`   |
-| Writing React component tests with Testing Library                | `react-testing-library`       |
-| Writing unit/integration tests with Vitest                        | `vitest`                      |
-| Creating or editing skills                                        | `skill-creator`               |
-| Creating commits, branches, or PRs                                | `git-workflow`                |
-| Working on CI/CD, GitHub Actions, or repository governance        | `cicd-context`                |
-| Implementing tasks from a tasks.md file                           | `implementation-protocol`     |
-| Coordinating SDD phases (explore→spec→review→impl→verify→archive) | `sdd-workflow`                |
-| Writing design docs outside openspec/                             | `design-docs`                 |
-| Reviewing code (base checklist)                                   | `review-code`                 |
-| Reviewing an OpenSpec change's specs/design/tasks                 | `review-spec`                 |
-| Refactoring working code into clean code                          | `clean-code`                  |
+| Action / Trigger                                                       | Skill                         | When (deterministic test)                          | Notes                         |
+| ---------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------- | ----------------------------- |
+| Auditing code for security vulnerabilities before merge                | `owasp-security-check`        | security audit requested or pre-merge review       | complements `review-security` |
+| Building a new API endpoint, middleware, or auth flow                  | `nodejs-backend-patterns`     | work under `apps/server/` creating routes/services |                               |
+| Changing Prisma schema, running migrations                             | `prisma-postgres`             | `.prisma` files or migration commands              |                               |
+| Committing changes                                                     | `/commit-all` (command)       | committing staged work                             | slash command, not a skill    |
+| Creating a new OpenSpec change (step by step)                          | `openspec-new-change`         | `/opsx-new`                                        |                               |
+| Creating a new OpenSpec change (all artifacts at once)                 | `openspec-propose`            | `/opsx-propose` or `/opsx-ff`                      |                               |
+| Creating or updating shadcn/ui components                              | `shadcn`                      | `components/ui/` or shadcn CLI                     |                               |
+| Designing or reviewing PostgreSQL table schemas                        | `postgresql-table-design`     | schema/DDL work                                    |                               |
+| Escribir o modificar historias Storybook                               | `storybook`                   | `.stories.*` files                                 |                               |
+| Exploring a topic before starting a change                             | `openspec-explore`            | `/opsx-explore`                                    |                               |
+| Fast-forwarding through all artifacts                                  | `openspec-ff-change`          | `/opsx-ff`                                         |                               |
+| Fixing a bug or implementing a feature                                 | `test-driven-development`     | before writing implementation code                 | TDD: test first               |
+| Starting a new feature (Discovery)                                     | `re-discovery`                | RE stage 1                                         |                               |
+| Eliciting requirements from stakeholders                               | `re-elicitation`              | RE stage 2                                         |                               |
+| Writing user stories, business rules, or DoR                           | `re-specification`            | RE stage 3                                         |                               |
+| Prioritizing or estimating backlog items                               | `re-refinement`               | RE stage 4                                         |                               |
+| Creating ADR, API design, or rollback plan                             | `re-design`                   | RE stage 5                                         |                               |
+| Handoff from RE to OpenSpec change creation                            | `re-handoff`                  | RE -> OpenSpec                                     |                               |
+| Starting requirements engineering (any stage)                          | `requirements-engineering`    | RE entry point                                     | routes to re-\*               |
+| Implementing tasks from an OpenSpec change                             | `openspec-apply-change`       | `/opsx-apply`                                      |                               |
+| Interviewing the user about a plan or design (Phase 0)                 | `grill-me`                    | Phase 0                                            | one branch at a time          |
+| Optimizing React component rendering performance                       | `vercel-react-best-practices` | React perf work                                    |                               |
+| Refactoring legacy code to modern JavaScript patterns                  | `modern-javascript-patterns`  | legacy JS modernization                            |                               |
+| Starting caveman mode for ultra-compressed communication               | `caveman`                     | only if explicitly asked                           |                               |
+| Styling components with Tailwind CSS classes                           | `tailwind-design-system`      | styling/Tailwind work                              |                               |
+| Modern web best practices (HTML/CSS/JS, accessibility, perf)           | `modern-web-guidance`         | web best practices                                 |                               |
+| Syncing delta specs to main specs                                      | `openspec-sync-specs`         | `/opsx-sync`                                       |                               |
+| Verifying implementation matches change artifacts                      | `openspec-verify-change`      | `/opsx-verify`                                     |                               |
+| Writing E2E tests with Playwright                                      | `playwright-best-practices`   | Playwright tests                                   |                               |
+| Writing React component tests with Testing Library                     | `react-testing-library`       | RTL tests                                          |                               |
+| Writing unit/integration tests with Vitest                             | `vitest`                      | Vitest tests                                       |                               |
+| Creating or editing skills                                             | `skill-creator`               | skill work                                         |                               |
+| Creating commits, branches, or PRs                                     | `git-workflow`                | any git operation                                  | Conventional Commits          |
+| Working on CI/CD, GitHub Actions, or repository governance             | `cicd-context`                | CI/CD work                                         |                               |
+| Implementing tasks from a tasks.md file                                | `implementation-protocol`     | batch execution                                    | coding-model check            |
+| Coordinating SDD phases (explore->spec->review->impl->verify->archive) | `sdd-workflow`                | any SDD work                                       |                               |
+| Writing design docs outside openspec/                                  | `design-docs`                 | non-OpenSpec design                                |                               |
+| Reviewing code (base checklist)                                        | `review-code`                 | code review                                        | base checklist                |
+| Reviewing an OpenSpec change's specs/design/tasks                      | `review-spec`                 | spec review                                        |                               |
+| Refactoring working code into clean code                               | `clean-code`                  | refactoring for quality                            |                               |
 
 ## Environment Variables
 

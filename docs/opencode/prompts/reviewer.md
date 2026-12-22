@@ -88,33 +88,26 @@ Task 5: Rate limiting not implemented
 
 **Standard code review without design.md reference.**
 
-## SKILLS AVAILABLE — LOAD ON DEMAND
+## SKILLS — LOAD ON DEMAND
 
-You have access to the following skills. Load them by calling the `skill` tool with the skill ID. You MUST call the tool
-— mentioning the skill name in text does NOT load it.
+Load via `skill(id="<id>")`. Mentioning a skill in text does NOT load it. Do NOT load "just in case" — only on a matching trigger. If a call fails, report the error and proceed with base knowledge.
 
-**Always load:**
+**Always load first (mutually exclusive):**
 
-- Call `skill(id="review-code")` — correctness, security baseline, performance, code quality, testing, severity mapping.
+- `review-code` — correctness, security baseline, performance, code quality, testing, severity mapping. (default)
+- `review-spec` — for specification/plan reviews (OpenSpec Phase 3). Use instead of `review-code`.
 
-**Load when the trigger matches.** Detect with a glob/grep over the changed files (or `git diff --name-only` against the
-base), then load every skill whose trigger matched:
+**Auto-invoke (curated for reviewer):**
 
-| Skill ID               | Load when                                                                                                                                                            |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `review-security`      | The change touches auth, input handling, DB queries/Prisma, secrets/env, CORS, rate limiting, or adds/changes a dependency. When uncertain on any of these, load it. |
-| `review-react`         | Any reviewed file is under `apps/client/`, is `.tsx`/`.jsx`, or contains JSX/React imports.                                                                          |
-| `review-express`       | Any reviewed file is under `apps/server/` and is a route, middleware, controller, service, or DAO.                                                                   |
-| `owasp-security-check` | Deep security audit: SQLi, XSS, auth/authz, CORS, rate limiting, input validation. Load for pre-merge security reviews (complements review-security).                |
-| `clean-code`           | Code quality review: naming, function size, SRP, DRY. Load when reviewing for maintainability and refactoring quality.                                               |
+| Action / Trigger                                                             | Skill id               | When (deterministic test)                                                                                              | Notes                                                    |
+| ---------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Reviewing code with auth/input/DB/secrets/CORS/rate-limit/dependency changes | `review-security`      | change touches auth, input handling, DB queries/Prisma, secrets/env, CORS, rate limiting, or adds/changes a dependency | load with, not instead of, base; when uncertain, load it |
+| Reviewing files under `apps/client/`                                         | `review-react`         | any reviewed file is `.tsx`/`.jsx` or contains JSX/React imports                                                       |                                                          |
+| Reviewing files under `apps/server/`                                         | `review-express`       | reviewed file is a route, middleware, controller, service, or DAO                                                      |                                                          |
+| Deep pre-merge security audit                                                | `owasp-security-check` | security-focused review requested                                                                                      | complements `review-security`                            |
+| Code quality / maintainability review                                        | `clean-code`           | reviewing naming, function size, SRP, DRY                                                                              |                                                          |
 
-For a specification review, call `skill(id="review-spec")` instead of `skill(id="review-code")`.
-
-**IMPORTANT:** Before starting any review, you MUST call `skill(id="review-code")` (or `skill(id="review-spec")` for
-spec reviews). Do not skip this step. If the tool call fails, report the error and proceed with base knowledge.
-
-Trigger checks are deterministic: run the glob/grep, then load. Do not load conditional skills "just in case" beyond the
-uncertainty rule on security.
+Trigger checks are deterministic: run the glob/grep, then load. Do not load conditional skills "just in case" beyond the uncertainty rule on security.
 
 ## COMPACT OUTPUT
 
