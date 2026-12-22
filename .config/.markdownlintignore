@@ -31,3 +31,7 @@ docs/learning/quality-gates.md
 docs/ci-cd/schemathesis-blackbox.md
 docs/ci-cd/stage7-postdeploy-accept-review.md
 docs/ci-cd/stage-6-deploy-staging-adjusted.md
+docs/ci-cd-pending-validation.md
+node_modules/**
+.opencode/**/node_modules/**
+.agents/skills/**

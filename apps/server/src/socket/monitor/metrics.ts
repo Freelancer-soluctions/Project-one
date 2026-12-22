@@ -46,5 +46,20 @@ export const wsReconnectionsTotal = new client.Counter({
   help: 'Total de reconexiones de clientes WebSocket',
 });
 
+// Métricas HTTP para Prometheus/alertas (change `cd-stage11-observability-stack`).
+// Labels acotados (method/status_code) para evitar alta cardinalidad.
+export const httpRequestDurationMs = new client.Histogram({
+  name: 'http_request_duration_ms',
+  help: 'Duración de requests HTTP en milisegundos',
+  labelNames: ['method', 'status_code'],
+  buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500],
+});
+
+export const httpRequestsTotal = new client.Counter({
+  name: 'http_requests_total',
+  help: 'Total de requests HTTP procesados',
+  labelNames: ['method', 'status_code'],
+});
+
 // Registrar todas las métricas en el registry por defecto
 export const register = client.register;

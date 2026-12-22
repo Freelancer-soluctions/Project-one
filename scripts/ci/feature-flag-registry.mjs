@@ -42,6 +42,11 @@ const FLAG_NAME = /^FEATURE_[A-Z0-9_]+$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const FLAG_TYPES = new Set(['release', 'experiment', 'ops', 'permission']);
 const EXPIRING_TYPES = new Set(['release', 'experiment']);
+const FALLBACK_MODES = new Set([
+  'fail-closed',
+  'fail-open',
+  'cached-last-known-good',
+]);
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function parseDateOnly(value) {
@@ -124,6 +129,31 @@ export function validateRegistry(registry, options) {
     }
     if (!nonEmptyString(flag['description'])) {
       errors.push(`${where}: \`description\` es obligatoria`);
+    }
+
+    // Stage 11 (ADR-002): fallback explicito por flag. Por defecto
+    // fail-closed; un flag critico DEBE declarar fail-open o
+    // cached-last-known-good y quedar documentado en el registro.
+    if (
+      flag['critical'] !== undefined &&
+      typeof flag['critical'] !== 'boolean'
+    ) {
+      errors.push(`${where}: \`critical\` debe ser booleano`);
+    }
+    const fallback = flag['fallback'];
+    if (fallback !== undefined && fallback !== null) {
+      if (!FALLBACK_MODES.has(String(fallback))) {
+        errors.push(
+          `${where}: \`fallback\` debe ser fail-closed|fail-open|cached-last-known-good (recibido: ${JSON.stringify(fallback)})`
+        );
+      }
+    }
+    if (flag['critical'] === true) {
+      if (fallback !== 'fail-open' && fallback !== 'cached-last-known-good') {
+        errors.push(
+          `${where}: un flag critico debe declarar \`fallback\` fail-open o cached-last-known-good (ADR-002)`
+        );
+      }
     }
 
     const createdAt = flag['createdAt'];

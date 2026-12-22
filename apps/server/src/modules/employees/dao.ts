@@ -51,11 +51,15 @@ const buildEmployeeWhereClauses = (
   }
 
   if (filters.departmentId) {
-    whereClauses.push(Prisma.sql`e."departmentId" = ${filters.departmentId}`);
+    whereClauses.push(
+      Prisma.sql`e."departmentId" = ${Number(filters.departmentId)}`
+    );
   }
 
   if (filters.positionId) {
-    whereClauses.push(Prisma.sql`e."positionId" = ${filters.positionId}`);
+    whereClauses.push(
+      Prisma.sql`e."positionId" = ${Number(filters.positionId)}`
+    );
   }
 
   if (filters.hasAccount === true) {
@@ -129,8 +133,8 @@ export const getAllEmployees = async (
    LEFT JOIN "users" uacc ON e."userId" = uacc.id
    ${whereSql}
    ORDER BY e."createdOn" DESC
-   LIMIT ${take}
-   OFFSET ${skip}
+   LIMIT ${Number(take) || 10}
+   OFFSET ${Number(skip) || 0}
  `;
 
   // A02 cryptographid failures (cifrado de datos sensibles)

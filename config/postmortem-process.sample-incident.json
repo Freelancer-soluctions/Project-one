@@ -1,0 +1,64 @@
+{
+  "postmortemId": "PM-2026-12-01",
+  "incidentId": "INC-2026-12-01",
+  "title": "Latencia p95 elevada en la API tras un despliegue",
+  "severity": "SEV2",
+  "services": ["api"],
+  "triggers": ["downtime-degradation", "resolution-time"],
+  "requestedBy": "support-agent",
+  "openedAt": "2026-12-18T15:00:00Z",
+  "impact": "La API supero el umbral de p95 (500 ms) durante 25 minutos. Afecto a usuarios de creacion de pedidos; no hubo perdida de datos.",
+  "timeline": [
+    {
+      "at": "2026-12-18T14:35:00Z",
+      "event": "Despliegue de la version nueva de la API."
+    },
+    {
+      "at": "2026-12-18T14:40:00Z",
+      "event": "La latencia p95 supera 500 ms y se dispara la alerta de SLO."
+    },
+    {
+      "at": "2026-12-18T14:55:00Z",
+      "event": "On-call confirma el incidente y aplica rollback."
+    },
+    {
+      "at": "2026-12-18T15:05:00Z",
+      "event": "Latencia estable; se cierra el incidente."
+    }
+  ],
+  "cause": "Una consulta nueva sin indice en la tabla de pedidos aumento la latencia bajo carga.",
+  "fiveWhys": [
+    "La API estuvo lenta porque una consulta nueva hacia un scan completo de la tabla.",
+    "La consulta no tenia indice porque la migracion no se reviso en el plan de base de datos.",
+    "El revisor no detecto el scan porque no habia una prueba de latencia para esa consulta.",
+    "La prueba no existia porque el checklist de revision de migraciones no incluye planes de consulta.",
+    "El checklist no estaba actualizado porque no tenia un owner de mantenimiento."
+  ],
+  "delays": {
+    "detection": "La alerta de p95 tardo 5 minutos porque la ventana de evaluacion es de 15 minutos.",
+    "recovery": "El rollback tardo 5 minutos por falta de un paso documentado para revertir la migracion."
+  },
+  "actionItems": [
+    {
+      "id": "AI-1",
+      "description": "Agregar indice a la tabla de pedidos.",
+      "owner": "platform-team",
+      "dueDate": "2026-12-28",
+      "measurableCriteria": "El plan de consulta usa index scan y p95 < 500 ms en dos despliegues seguidos."
+    },
+    {
+      "id": "AI-2",
+      "description": "Incluir planes de consulta en el checklist de migraciones.",
+      "owner": "engineering-manager",
+      "dueDate": "2026-12-31",
+      "measurableCriteria": "El checklist tiene el campo de plan de consulta y se aplica en toda migracion durante un mes."
+    }
+  ],
+  "review": {
+    "required": true,
+    "reviewer": "engineering-manager",
+    "reviewedAt": "2026-12-19T16:00:00Z",
+    "closedAt": "2026-12-19T17:00:00Z"
+  },
+  "personalData": []
+}

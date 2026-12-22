@@ -391,13 +391,13 @@ describe('main() orchestration', () => {
     expect(readFileSync(failingOutput, 'utf8')).toContain('verdict=unknown');
   });
 
-  it('records verdict=error on an unexpected HTTP status', async () => {
+  it('records verdict=unknown on an unexpected HTTP 500 status (transient API error)', async () => {
     const output = makeOutputFile();
     const env = { ...MAIN_ENV, GITHUB_OUTPUT: output };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}, 500));
 
-    expect(await main(['--check'], env, fetchImpl)).toBe(1);
-    expect(readFileSync(output, 'utf8')).toContain('verdict=error');
+    expect(await main(['--check'], env, fetchImpl)).toBe(0);
+    expect(readFileSync(output, 'utf8')).toContain('verdict=unknown');
   });
 
   it('reports a ruleset deleted between LIST and by-id as absent', async () => {

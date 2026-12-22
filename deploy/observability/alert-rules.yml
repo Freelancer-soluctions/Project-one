@@ -1,0 +1,22 @@
+groups:
+  - name: stage11-baseline
+    rules:
+      - alert: Stage8HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_ms_bucket[5m]))) > 500
+        for: 5m
+        labels:
+          severity: warning
+          baseline: stage8
+        annotations:
+          summary: 'p95 latency > 500 ms (Stage 8 baseline.json)'
+          runbook: docs/runbooks/incidents/burn-rate.md
+
+      - alert: Stage8HighErrorRate
+        expr: (sum(rate(http_requests_total{status_code=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          baseline: stage8
+        annotations:
+          summary: 'Error rate > 5% (Stage 8 baseline.json)'
+          runbook: docs/runbooks/incidents/burn-rate.md

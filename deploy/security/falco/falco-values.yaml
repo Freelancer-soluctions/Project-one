@@ -1,0 +1,73 @@
+# Falco Helm values — Stage 11 runtime security (conditional)
+# Change `cd-stage11-runtime-security-falco`.
+#
+# Spike decision (task 1.1, ADR-003): the current platform is ECS Fargate.
+# Fargate does not expose the host kernel, BTF or capabilities, so Falco
+# modern eBPF is N/A there (conditional-ADVISORY). These values are prepared
+# for a future EKS / EC2 node group; do NOT apply them on ECS Fargate.
+#
+# Task 1.2: verify BTF on a real node with `deploy/security/falco/check-btf.sh`
+# (bpftool feature probe kernel + /sys/kernel/btf/vmlinux). Only set
+# `vars.BTF_AVAILABLE=true` after the check passes.
+#
+# Chart: falcosecurity/falco (DaemonSet, one pod per node).
+
+driver:
+  # ADR-001: modern eBPF only (kernel >= 5.8, BTF + BPF ring buffer).
+  # Legacy kernel module driver is NOT used (not viable on Fargate).
+  kind: modern_ebpf
+  modernEbpf:
+    leastPrivileged: true
+
+controller:
+  kind: daemonset
+
+# Explicit least-privileged context (takes precedence over chart defaults):
+# falco modern eBPF needs CAP_SYS_BPF, CAP_SYS_PERFMON, CAP_SYS_RESOURCE and
+# CAP_SYS_PTRACE. Kubernetes capability names drop the CAP_ prefix.
+containerSecurityContext:
+  privileged: false
+  capabilities:
+    add:
+      - BPF
+      - PERFMON
+      - SYS_RESOURCE
+      - SYS_PTRACE
+
+falco:
+  json_output: true
+  # Task 1.4: drop debug/informational alerts to reduce noise.
+  priority: notice
+
+# Task 1.4: tuned noisy rules. Overrides are applied on top of the default
+# Falco ruleset.
+customRules:
+  tuned-rules.yaml: |-
+    - rule: Read sensitive file untrusted
+      override:
+        condition: and not proc.name in (bash, sh, node, systemd)
+    - rule: Write below etc
+      override:
+        condition: and not container
+    - rule: Run shell untrusted
+      override:
+        enabled: false
+    - rule: Create Hardlink to Sensitive File
+      override:
+        enabled: false
+
+# Task 1.5 (ADR-004): route Falco alerts to the RESPONSE channel.
+# Falcosidekick publishes to the incident-response SNS topic
+# (project-one-{environment}-alerts) handled by
+# `cd-stage11-incident-response-alerting`; on-call uses the Falco runbook
+# (docs/runbooks/incidents/falco.md, SEV1). Substitute the environment
+# variables before `helm install` (envsubst).
+falcosidekick:
+  enabled: true
+  config:
+    aws:
+      region: '${AWS_REGION}'
+      sns:
+        topicarn: '${INCIDENT_RESPONSE_SNS_TOPIC_ARN}'
+        rawjson: true
+        minimumpriority: 'warning'

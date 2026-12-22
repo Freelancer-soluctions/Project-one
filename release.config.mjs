@@ -21,6 +21,11 @@
 //
 // semantic-release core crea y pushea el tag de git; no depende de ningún
 // plugin para ello.
+//
+// `draftRelease: true` (change `cd-stage10-immutable-release`, D3): Stage 5
+// crea el release como BORRADOR y NO lo publica. Stage 10
+// (`cd-stage10-immutable-release`) adjunta los assets y publica el borrador
+// solo tras el smoke PASS de produccion.
 // ============================================================================
 
 export default {
@@ -29,6 +34,6 @@ export default {
   plugins: [
     '@semantic-release/commit-analyzer',
     '@semantic-release/release-notes-generator',
-    '@semantic-release/github',
+    ['@semantic-release/github', { draftRelease: true }],
   ],
 };

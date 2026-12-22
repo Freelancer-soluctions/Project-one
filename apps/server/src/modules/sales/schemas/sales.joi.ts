@@ -4,7 +4,7 @@ const PAYMENT_METHODS = ['CASH', 'CARD', 'TRANSFER', 'OTHER'] as const;
 const SALE_STATUSES = ['PENDING', 'PAID', 'CANCELLED', 'REFUNDED'] as const;
 
 export const saleFiltersSchema = Joi.object({
-  clientId: Joi.number().integer().optional().allow(''),
+  clientId: Joi.number().integer().min(1).max(2147483647).optional().allow(''),
   status: Joi.string()
     .valid(...SALE_STATUSES)
     .optional()
@@ -15,12 +15,12 @@ export const saleFiltersSchema = Joi.object({
   maxTotal: Joi.number().min(0).optional().allow(''),
   // La lista es paginada: el cliente siempre envía page/limit y el middleware
   // de query usa `allowUnknown: false`, así que deben declararse aquí.
-  page: Joi.number().integer(),
-  limit: Joi.number().integer(),
+  page: Joi.number().integer().min(1).max(1000).optional(),
+  limit: Joi.number().integer().min(1).max(100).optional(),
 });
 
 export const saleCreateSchema = Joi.object({
-  clientId: Joi.number().integer().required(),
+  clientId: Joi.number().integer().min(1).max(2147483647).required(),
   total: Joi.number().min(0).required(),
   // `status` is intentionally absent: every new sale starts PENDING and only
   // advances through `PATCH /sales/:id/status`.
@@ -32,7 +32,7 @@ export const saleCreateSchema = Joi.object({
   details: Joi.array()
     .items(
       Joi.object({
-        productId: Joi.number().integer().required(),
+        productId: Joi.number().integer().min(1).max(2147483647).required(),
         quantity: Joi.number().integer().min(1).required(),
         price: Joi.number().min(0).required(),
       })
@@ -43,7 +43,7 @@ export const saleCreateSchema = Joi.object({
 
 // Partial schema for PATCH requests (all fields optional)
 export const saleUpdateSchema = Joi.object({
-  clientId: Joi.number().integer().optional(),
+  clientId: Joi.number().integer().min(1).max(2147483647).optional(),
   total: Joi.number().min(0).optional(),
   paymentMethod: Joi.string()
     .valid(...PAYMENT_METHODS)
@@ -53,7 +53,7 @@ export const saleUpdateSchema = Joi.object({
   details: Joi.array()
     .items(
       Joi.object({
-        productId: Joi.number().integer().optional(),
+        productId: Joi.number().integer().min(1).max(2147483647).optional(),
         quantity: Joi.number().integer().min(1).optional(),
         price: Joi.number().min(0).optional(),
       })

@@ -1,0 +1,225 @@
+# ============================================================
+# Stage 8 — Soak Testing (weekly / pre-release; change `ci-stage8-soak-schedule`)
+# ============================================================
+# Semanal (cron domingo 03:00 UTC) o pre-release (`workflow_dispatch`).
+# Carga promedio sostenida con k6, <= 6 h por job (timeout 360 + guarda de
+# duración; si se pide > 6 h falla: dividir o fallar).
+# Gate: memoria (working set) tras calentamiento + derivas p95/error
+# (`scripts/ci/soak-verdict.mjs`, bloqueante). Emite `perf-run-record.json`
+# (tipo soak, línea de versión y fecha) que Stage 9 consume para exigir un
+# soak reciente de la misma línea de versión.
+# Vive en workflow aparte para no añadir `schedule:` a deploy.yml (dispararía
+# deploys nocturnos). Registrado en el agregador `stage8-performance`.
+# ============================================================
+
+name: Stage 8 Soak Testing (weekly/pre-release)
+
+on:
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: 'Duración del soak en segundos (máx 21600 = 6h)'
+        required: false
+        default: ''
+      rate:
+        description: 'Tasa promedio sostenida (req/s)'
+        required: false
+        default: ''
+      version_line:
+        description: 'Línea de versión (major.minor); por defecto package.json'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  performance-soak:
+    name: 'Stage 8: Soak Testing (memory working set + drift gate)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    environment: staging
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-soak-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Connect to staging EKS (metrics-server memory samples)
+        env:
+          STAGING_CLUSTER: ${{ vars.STAGING_EKS_CLUSTER }}
+          REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_CLUSTER}" ]; then
+            echo "::error::vars.STAGING_EKS_CLUSTER ausente: soak no puede muestrear memoria (fail-closed)"
+            exit 1
+          fi
+          aws eks update-kubeconfig --name "${STAGING_CLUSTER}" --region "${REGION}"
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Validate soak scripts syntax
+        run: |
+          set -euo pipefail
+          node --check e2e/performance/soak-test.js
+          node --check scripts/ci/soak-observe.mjs
+          node --check scripts/ci/soak-verdict.mjs
+
+      # Carga sostenida k6 en primer plano + observador de memoria/p95 en
+      # segundo plano. Exit code de k6 (99) es diagnóstico: decide el veredicto.
+      - name: Run soak load and collect memory observations
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          SOAK_PATH: ${{ vars.SOAK_PATH || vars.AUTOSCALING_LOAD_PATH }}
+          SOAK_RATE: ${{ inputs.rate || vars.SOAK_RATE || '10' }}
+          SOAK_DURATION_SECONDS: ${{ inputs.duration_seconds || vars.SOAK_DURATION_SECONDS || '7200' }}
+          SOAK_P95_MS: ${{ vars.SOAK_P95_MS || '500' }}
+          SOAK_ERROR_RATE: ${{ vars.SOAK_ERROR_RATE || '0.05' }}
+          SOAK_VUS: ${{ vars.SOAK_VUS || '20' }}
+          SOAK_MAX_VUS: ${{ vars.SOAK_MAX_VUS || '50' }}
+          SOAK_POLL_SECONDS: ${{ vars.SOAK_POLL_SECONDS || '60' }}
+          KUBE_NAMESPACE: ${{ vars.EKS_NAMESPACE || 'default' }}
+          SOAK_POD_PREFIX: ${{ vars.SOAK_POD_PREFIX }}
+          PROM_URL: ${{ secrets.PROM_URL }}
+          PROM_MEM_QUERY: ${{ vars.PROM_MEM_QUERY }}
+          PROM_P95_QUERY: ${{ secrets.PROM_P95_QUERY }}
+          RUN_DIGEST: ${{ github.sha }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          RUN_VERSION_LINE: ${{ inputs.version_line || vars.VERSION_LINE }}
+          SOAK_SUMMARY_PATH: e2e/performance-reports/soak-summary.json
+          OBSERVE_DURATION_SECONDS: ${{ inputs.duration_seconds || vars.SOAK_DURATION_SECONDS || '7200' }}
+          POLL_INTERVAL_SECONDS: ${{ vars.SOAK_POLL_SECONDS || '60' }}
+          OUT: e2e/performance-reports/soak-observations.json
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          RUN_VERSION_LINE="${RUN_VERSION_LINE:-$(node -p "const v=JSON.parse(require('fs').readFileSync('package.json','utf8')).version.split('.'); v[0]+'.'+v[1]")}"
+          export RUN_VERSION_LINE
+          if [ -z "${STAGING_URL}" ] || [ -z "${SOAK_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.SOAK_PATH/vars.AUTOSCALING_LOAD_PATH ausente: soak no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          if [ "${SOAK_DURATION_SECONDS}" -gt 21600 ] || [ "${SOAK_DURATION_SECONDS}" -le 0 ]; then
+            echo "::error::SOAK_DURATION_SECONDS=${SOAK_DURATION_SECONDS}: el soak debe durar <= 6h (21600s); dividir o fallar"
+            exit 1
+          fi
+          mkdir -p e2e/performance-reports
+          node scripts/ci/soak-observe.mjs > e2e/performance-reports/soak-observe.log 2>&1 &
+          OBS_PID=$!
+          set +e
+          mise exec -- k6 run e2e/performance/soak-test.js > e2e/performance-reports/soak-k6.log 2>&1
+          K6_RC=$?
+          wait "${OBS_PID}"
+          OBS_RC=$?
+          set -e
+          tail -n 30 e2e/performance-reports/soak-k6.log || true
+          echo "k6 exit code (diagnóstico): ${K6_RC}; observador exit: ${OBS_RC}"
+
+      - name: Evaluate soak gate (memory working set + p95/error drift)
+        env:
+          SOAK_VERSION_LINE: ${{ inputs.version_line || vars.VERSION_LINE }}
+          SOAK_WARMUP_SECONDS: ${{ vars.SOAK_WARMUP_SECONDS || '600' }}
+          SOAK_MEMORY_DRIFT_PCT: ${{ vars.SOAK_MEMORY_DRIFT_PCT || '20' }}
+          SOAK_P95_DRIFT_PCT: ${{ vars.SOAK_P95_DRIFT_PCT || '20' }}
+          SOAK_ERROR_DRIFT_ABS: ${{ vars.SOAK_ERROR_DRIFT_ABS || '0.01' }}
+          SOAK_P95_MS: ${{ vars.SOAK_P95_MS || '500' }}
+          SOAK_ERROR_RATE: ${{ vars.SOAK_ERROR_RATE || '0.05' }}
+          SOAK_BASELINE_PATH: ${{ vars.SOAK_BASELINE_PATH }}
+          RUN_DIGEST: ${{ github.sha }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          RUN_ENVIRONMENT: staging
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          VERSION_LINE="${SOAK_VERSION_LINE:-$(node -p "const v=JSON.parse(require('fs').readFileSync('package.json','utf8')).version.split('.'); v[0]+'.'+v[1]")}"
+          ARGS=(--summary e2e/performance-reports/soak-summary.json --observations e2e/performance-reports/soak-observations.json --out e2e/performance-reports/soak-verdict.json --run-record e2e/performance-reports/perf-run-record.json --warmup-seconds "${SOAK_WARMUP_SECONDS}" --memory-drift-pct "${SOAK_MEMORY_DRIFT_PCT}" --p95-drift-pct "${SOAK_P95_DRIFT_PCT}" --error-drift-abs "${SOAK_ERROR_DRIFT_ABS}" --p95-ms "${SOAK_P95_MS}" --error-rate "${SOAK_ERROR_RATE}" --commit "${RUN_COMMIT}" --digest "${RUN_DIGEST}" --version-line "${VERSION_LINE}" --environment staging --runner "${RUN_RUNNER}" --date "${RUN_DATE}")
+          if [ -n "${SOAK_BASELINE_PATH}" ] && [ -f "${SOAK_BASELINE_PATH}" ]; then
+            ARGS+=(--baseline "${SOAK_BASELINE_PATH}")
+          fi
+          node scripts/ci/soak-verdict.mjs "${ARGS[@]}"
+
+      - name: Publish soak note for Stage 9
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -f e2e/performance-reports/perf-run-record.json ]; then
+            {
+              echo "## Stage 8 Soak"
+              echo ""
+              echo "- Fecha: $(jq -r '.date' e2e/performance-reports/perf-run-record.json)"
+              echo "- Línea de versión: $(jq -r '.versionLine' e2e/performance-reports/perf-run-record.json)"
+              echo "- Veredicto: $(jq -r '.verdict' e2e/performance-reports/perf-run-record.json)"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload soak evidence (summary + observations + verdict + run record)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-soak-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  performance-soak-aggregate:
+    name: 'Stage 8: Soak Performance Aggregate'
+    needs: [performance-soak]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 8 performance verdict (soak)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage8-performance

@@ -1,0 +1,70 @@
+{
+  "change": "cd-stage11-rum-core-web-vitals",
+  "verdict": "BLOCKING",
+  "conditionalSkip": {
+    "flag": "FRONTEND_ENABLED",
+    "skipWhen": "FRONTEND_ENABLED != 'true'",
+    "owner": "ci-stage11-aggregator-topology",
+    "note": "Sin frontend, el job cd-stage11-rum-core-web-vitals se salta (skip condicional, no fallo)."
+  },
+  "provider": {
+    "selected": "grafana-faro",
+    "fallback": "own-endpoint",
+    "adr": "ADR-001",
+    "collectorPath": "/collect",
+    "note": "Grafana Faro (web-vitals) es el transporte por defecto; endpoint propio es el fallback."
+  },
+  "freeTier": {
+    "sessionsPerMonth": 50000,
+    "quotaStatus": "unverified-pending-confirmation",
+    "monitoringRequired": true,
+    "note": "Cota gratuita de Grafana Faro: 50k sesiones/mes; no verificada en la consola de Grafana Cloud en este entorno, pendiente de confirmar y monitorear."
+  },
+  "metrics": ["LCP", "INP", "CLS", "FCP", "TTFB"],
+  "webVitals": {
+    "package": "web-vitals",
+    "module": "apps/client/src/config/rum.js",
+    "unitTest": "apps/client/src/config/rum.unit.test.js",
+    "wiredIn": ["apps/client/src/main.jsx"],
+    "exports": ["onLCP", "onINP", "onCLS", "onFCP", "onTTFB"]
+  },
+  "endpoint": {
+    "faroEnv": "VITE_FARO_ENDPOINT",
+    "ownEndpointEnv": "VITE_RUM_ENDPOINT",
+    "appNameEnv": "VITE_RUM_APP_NAME",
+    "frontendEnabledEnv": "VITE_FRONTEND_ENABLED",
+    "failClosed": true,
+    "noCookies": true
+  },
+  "privacy": {
+    "noPII": true,
+    "noCookies": true,
+    "consentRequiredForUserMeta": true,
+    "userMetaEnabled": false,
+    "consentEnv": "VITE_RUM_CONSENT",
+    "allowedUserMetaKeys": ["role", "plan", "segment"],
+    "note": "Por defecto no se recopila PII ni cookies; user meta solo con consentimiento explicito y claves permitidas."
+  },
+  "verification": {
+    "script": "scripts/ci/rum-core-web-vitals.mjs",
+    "test": "scripts/ci/rum-core-web-vitals.test.mjs",
+    "deployJob": "cd-stage11-rum-core-web-vitals",
+    "artifact": "evidence-stage11-rum-core-web-vitals-<run_id>",
+    "workflow": ".github/workflows/deploy.yml"
+  },
+  "documentation": {
+    "doc": "docs/ci-cd/stage11-rum-core-web-vitals.md",
+    "traceability": "docs/traceability/cd-stage11-rum-core-web-vitals.md",
+    "design": "openspec/changes/cd-stage11-rum-core-web-vitals/design.md"
+  },
+  "aggregatorRegistration": {
+    "mode": "stage11-monitoring",
+    "root": "stage11-complete",
+    "job": "cd-stage11-rum-core-web-vitals",
+    "conditionalSkip": {
+      "flag": "FRONTEND_ENABLED",
+      "skipWhen": "FRONTEND_ENABLED != 'true'"
+    },
+    "owner": "ci-stage11-aggregator-topology"
+  }
+}

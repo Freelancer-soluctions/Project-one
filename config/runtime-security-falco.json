@@ -1,0 +1,105 @@
+{
+  "change": "cd-stage11-runtime-security-falco",
+  "verdict": "conditional-ADVISORY",
+  "platform": {
+    "current": "ecs-fargate",
+    "supportsEBPF": false,
+    "spikeDecision": "decided-1.1",
+    "decision": "reclassified-conditional-advisory",
+    "naRule": "ECS Fargate does not expose the host kernel, BTF or capabilities: Falco modern eBPF runtime monitoring is N/A on the current platform (conditional-ADVISORY).",
+    "adr": "ADR-003",
+    "futurePlatform": "eks-or-ec2-node-group",
+    "note": "Spike (task 1.1): la infraestructura actual es ECS Fargate (infrastructure/modules/ecs, sin EKS ni EC2). Fargate no expone kernel/BTF/capabilities; Falco modern eBPF no puede ejecutarse. Se reclasifica a conditional-ADVISORY con regla N/A explicita; los assets quedan listos para EKS/EC2 futuro."
+  },
+  "driver": {
+    "kind": "modern_ebpf",
+    "kernelMinVersion": "5.8",
+    "requires": ["BTF", "BPF ring buffer"],
+    "legacyKmod": false,
+    "adr": "ADR-001"
+  },
+  "capabilities": {
+    "required": [
+      "CAP_SYS_BPF",
+      "CAP_SYS_PERFMON",
+      "CAP_SYS_RESOURCE",
+      "CAP_SYS_PTRACE"
+    ],
+    "kubernetesNames": ["BPF", "PERFMON", "SYS_RESOURCE", "SYS_PTRACE"],
+    "leastPrivileged": true
+  },
+  "conditionalSkip": {
+    "flag": "BTF_AVAILABLE",
+    "skipWhen": "BTF_AVAILABLE != 'true'",
+    "owner": "ci-stage11-aggregator-topology",
+    "note": "Sin BTF (o en ECS Fargate) el job cd-stage11-runtime-security-falco se salta (skip condicional, no fallo)."
+  },
+  "btfVerification": {
+    "tool": "bpftool",
+    "command": "bpftool feature probe kernel",
+    "path": "/sys/kernel/btf/vmlinux",
+    "checks": ["BTF", "BPF ring buffer"],
+    "status": "unverified-pending-real-node",
+    "result": "not-run-on-fargate",
+    "script": "deploy/security/falco/check-btf.sh",
+    "note": "Task 1.2: la verificacion BTF con bpftool requiere un nodo real EKS/EC2; en ECS Fargate no hay nodo accesible, por lo que el resultado es N/A/no ejecutado en este entorno."
+  },
+  "deployment": {
+    "kind": "DaemonSet",
+    "chart": "falcosecurity/falco",
+    "values": "deploy/security/falco/falco-values.yaml",
+    "namespace": "security",
+    "applied": false,
+    "status": "prepared-not-applied",
+    "note": "Task 1.3: valores Helm con driver modern_ebpf, leastPrivileged y caps; no aplicado (sin cluster EKS/EC2 compatible; ECS Fargate es N/A)."
+  },
+  "tuning": {
+    "status": "unverified-pending-live-cluster",
+    "maxAlertsPerHour": 60,
+    "outputPriority": "notice",
+    "tunedRules": [
+      "Read sensitive file untrusted",
+      "Write below etc",
+      "Run shell untrusted",
+      "Create Hardlink to Sensitive File"
+    ],
+    "rateLimit": {
+      "maxPerMinute": 10,
+      "burst": 30
+    },
+    "note": "Task 1.4: reglas ruidosas desactivadas/ajustadas y limite de volumen; el volumen real de alertas no se verifico en cluster en vivo."
+  },
+  "alertRouting": {
+    "channel": "RESPONSE",
+    "target": "incident-response-alerting",
+    "provider": "falcosidekick",
+    "output": "aws-sns",
+    "snsTopicNamePattern": "project-one-{environment}-alerts",
+    "snsTopicArnEnv": "INCIDENT_RESPONSE_SNS_TOPIC_ARN",
+    "runbook": "docs/runbooks/incidents/falco.md",
+    "severityDefault": "SEV1",
+    "adr": "ADR-004",
+    "note": "Task 1.5: Falco alerts van al canal RESPONSE (topic SNS de incident-response-alerting) con runbook falco.md (SEV1)."
+  },
+  "verification": {
+    "script": "scripts/ci/runtime-security-falco.mjs",
+    "deployJob": "cd-stage11-runtime-security-falco",
+    "artifact": "evidence-stage11-runtime-security-falco-<run_id>",
+    "workflow": ".github/workflows/deploy.yml"
+  },
+  "documentation": {
+    "doc": "docs/ci-cd/stage11-runtime-security-falco.md",
+    "traceability": "docs/traceability/cd-stage11-runtime-security-falco.md",
+    "design": "openspec/changes/cd-stage11-runtime-security-falco/design.md"
+  },
+  "aggregatorRegistration": {
+    "mode": "stage11-monitoring",
+    "root": "stage11-complete",
+    "job": "cd-stage11-runtime-security-falco",
+    "conditionalSkip": {
+      "flag": "BTF_AVAILABLE",
+      "skipWhen": "BTF_AVAILABLE != 'true'"
+    },
+    "owner": "ci-stage11-aggregator-topology"
+  }
+}

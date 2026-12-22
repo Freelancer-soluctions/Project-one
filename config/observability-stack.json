@@ -1,0 +1,124 @@
+{
+  "change": "cd-stage11-observability-stack",
+  "verdict": "BLOCKING",
+  "hosting": {
+    "decision": "self-host",
+    "status": "recorded-in-design-md",
+    "computeTarget": "ecs-fargate-efs",
+    "ec2Fallback": "EC2 when higher IOPS is required (ADR-004)",
+    "grafanaCloudFree": {
+      "series": 10000,
+      "logsTracesGb": 50,
+      "retentionDays": 14,
+      "constraint": "14d < 30d SLO window",
+      "allowedOnlyIf": "SLO window shortened to <= 14d"
+    },
+    "grafanaCloudPro": {
+      "priceUsdMonth": 19,
+      "status": "deferred-pending-budget"
+    },
+    "openQuestion": "Confirmar presupuesto para Grafana Cloud Pro; self-host es la decision por defecto sin coste de licencia."
+  },
+  "sloWindowDays": 30,
+  "retention": {
+    "time": "30d",
+    "minTimeDays": 30,
+    "sizePercent": 80,
+    "minSizePercent": 80,
+    "maxSizePercent": 85,
+    "sizeSafetyNet": true,
+    "tsdbSizeGb": 20,
+    "flags": {
+      "time": "--storage.tsdb.retention.time",
+      "size": "--storage.tsdb.retention.size"
+    }
+  },
+  "sizing": {
+    "formula": "seconds × samples/s × 1-2 bytes/sample",
+    "minBytesPerSample": 1,
+    "maxBytesPerSample": 2
+  },
+  "dashboards": {
+    "path": "deploy/observability/grafana-dashboard.json",
+    "uid": "stage11-observability",
+    "panels": [
+      "HTTP p95 latency (ms)",
+      "HTTP error rate",
+      "HTTP request rate",
+      "WebSocket connections"
+    ]
+  },
+  "alerting": {
+    "baselinePath": "e2e/performance/baseline.json",
+    "rulesPath": "deploy/observability/alert-rules.yml",
+    "thresholds": {
+      "p95Ms": 500,
+      "errorRate": 0.05
+    },
+    "rules": ["Stage8HighLatencyP95", "Stage8HighErrorRate"],
+    "note": "Thresholds wired from Stage 8 baseline.json (p95Ms, errorRate)."
+  },
+  "instrumentation": {
+    "server": {
+      "module": "apps/server/src/config/telemetry.ts",
+      "test": "apps/server/src/config/telemetry.unit.test.ts",
+      "wiredIn": ["apps/server/src/bin/index.ts", "apps/server/src/app.ts"],
+      "metricsEndpoint": "/metrics",
+      "env": [
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_SERVICE_NAME",
+        "OTEL_TRACES_SAMPLER_ARG"
+      ],
+      "failClosed": true
+    },
+    "client": {
+      "module": "apps/client/src/config/telemetry.js",
+      "test": "apps/client/src/config/telemetry.unit.test.js",
+      "wiredIn": ["apps/client/src/main.jsx"],
+      "env": [
+        "VITE_OTEL_EXPORTER_OTLP_ENDPOINT",
+        "VITE_OTEL_SERVICE_NAME",
+        "VITE_OTEL_TRACES_SAMPLER_ARG"
+      ],
+      "failClosed": true
+    }
+  },
+  "provisioning": {
+    "module": "infrastructure/modules/observability",
+    "stagingMain": "infrastructure/envs/staging/main.tf",
+    "stagingVars": "infrastructure/envs/staging/variables.tf",
+    "files": [
+      "deploy/observability/prometheus.yml",
+      "deploy/observability/alert-rules.yml",
+      "deploy/observability/otel-collector.yml",
+      "deploy/observability/grafana-dashboard.json"
+    ]
+  },
+  "rollback": {
+    "action": "revert-retention-flags",
+    "terraformVariable": "observability_enable_retention_flags",
+    "flags": ["--storage.tsdb.retention.time", "--storage.tsdb.retention.size"],
+    "steps": [
+      "Aplicar en staging observability_enable_retention_flags=false (retira los flags de retencion y vuelve a los defaults de Prometheus).",
+      "Esperar a que el servicio Prometheus este estable y verificar /api/v1/status/flags.",
+      "Confirmar que las metricas del SLO se resuelven; reactivar 30d/80% cuando exista capacidad."
+    ]
+  },
+  "documentation": {
+    "doc": "docs/ci-cd/stage11-observability-stack.md",
+    "traceability": "docs/traceability/cd-stage11-observability-stack.md",
+    "design": "openspec/changes/cd-stage11-observability-stack/design.md"
+  },
+  "verification": {
+    "script": "scripts/ci/observability-stack.mjs",
+    "deployJob": "cd-stage11-observability-stack",
+    "artifact": "evidence-stage11-observability-stack-<run_id>",
+    "workflow": ".github/workflows/deploy.yml"
+  },
+  "aggregatorRegistration": {
+    "mode": "stage11-monitoring",
+    "root": "stage11-complete",
+    "job": "cd-stage11-observability-stack",
+    "owner": "ci-stage11-aggregator-topology"
+  }
+}

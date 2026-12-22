@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import {
   evaluateAcceptanceRecord,
@@ -128,5 +130,127 @@ describe('evaluateAcceptanceRecord', () => {
     });
     expect(result.complete).toBe(false);
     expect(result.missing.join(' ')).toContain('manifiesto');
+  });
+});
+
+describe('evaluateAcceptanceRecord (SoD)', () => {
+  it('records approver, approver_actor and timestamp in the acceptance record', () => {
+    const result = evaluateAcceptanceRecord({
+      requirements: REQUIREMENTS,
+      junitXml: JUNIT_OK,
+      signoff: SIGNED,
+      actor: 'release-bot',
+      author: 'dev-author',
+      runId: '12345',
+    });
+    expect(result.complete).toBe(true);
+    expect(result.record.manual).toMatchObject({
+      approver: SIGNED.approvedBy,
+      approver_actor: 'release-bot',
+      timestamp: SIGNED.approvedAt,
+    });
+    expect(result.record.sodException).toBeNull();
+    expect(verifyAcceptanceRecord(result.record)).toEqual([]);
+  });
+
+  it('records a SoD exception when the approver equals the author', () => {
+    const result = evaluateAcceptanceRecord({
+      requirements: REQUIREMENTS,
+      junitXml: JUNIT_OK,
+      signoff: { ...SIGNED, approvedBy: 'same-person' },
+      actor: 'same-person',
+      author: 'same-person',
+      runId: '12345',
+    });
+    expect(result.complete).toBe(true);
+    expect(result.record.sodException).toMatchObject({
+      id: 'sod-12345',
+      type: 'sod-exception',
+      owner: 'same-person',
+      deadline: '2027-03-15',
+      created: '2026-12-15',
+      approver: 'same-person',
+      approver_actor: 'same-person',
+      timestamp: SIGNED.approvedAt,
+      mandatory: false,
+    });
+    expect(result.record.sodException.reason).toContain('AC-5');
+    expect(verifyAcceptanceRecord(result.record)).toEqual([]);
+  });
+
+  it('marks the SoD exception as mandatory when AC-5 is required', () => {
+    const result = evaluateAcceptanceRecord({
+      requirements: REQUIREMENTS,
+      junitXml: JUNIT_OK,
+      signoff: { ...SIGNED, approvedBy: 'same-person' },
+      author: 'same-person',
+      runId: '12345',
+      sodRequired: true,
+    });
+    expect(result.record.sodException.mandatory).toBe(true);
+  });
+
+  it('fails verification when approver equals author without a SoD exception', () => {
+    const result = evaluateAcceptanceRecord({
+      requirements: REQUIREMENTS,
+      junitXml: JUNIT_OK,
+      signoff: SIGNED,
+      actor: 'author-user',
+      author: 'author-user',
+    });
+    const tampered = {
+      ...result.record,
+      sodException: null,
+    };
+    expect(verifyAcceptanceRecord(tampered).join(' ')).toContain('SoD');
+  });
+
+  it('fails verification when the SoD exception lacks owner, deadline or reason', () => {
+    const result = evaluateAcceptanceRecord({
+      requirements: REQUIREMENTS,
+      junitXml: JUNIT_OK,
+      signoff: SIGNED,
+      author: 'qa.stakeholder@example.com',
+    });
+    const tampered = {
+      ...result.record,
+      sodException: { ...result.record.sodException, owner: '', reason: '' },
+    };
+    const errors = verifyAcceptanceRecord(tampered).join(' ');
+    expect(errors).toContain('owner');
+    expect(errors).toContain('reason');
+
+    const badDeadline = {
+      ...result.record,
+      sodException: { ...result.record.sodException, deadline: 'tomorrow' },
+    };
+    expect(verifyAcceptanceRecord(badDeadline).join(' ')).toContain('deadline');
+  });
+});
+
+describe('acceptance record workflow wiring (SoD + Stage 9 delivery)', () => {
+  const deploy = parse(
+    readFileSync(
+      new URL('../../.github/workflows/deploy.yml', import.meta.url),
+      'utf8'
+    )
+  );
+  const jobText = JSON.stringify(deploy.jobs['governance-acceptance-record']);
+  const productionText = JSON.stringify(deploy.jobs['deploy-production']);
+
+  it('passes actor, author and run id to the acceptance record generator', () => {
+    expect(jobText).toContain('ACTOR');
+    expect(jobText).toContain('AUTHOR');
+    expect(jobText).toContain('--actor');
+    expect(jobText).toContain('--author');
+    expect(jobText).toContain('--run-id');
+    expect(jobText).toContain('SOD_AC5_REQUIRED');
+  });
+
+  it('delivers record + manifest to Stage 9 and verifies the SoD fields', () => {
+    expect(jobText).toContain('acceptance-record.json');
+    expect(jobText).toContain('uat-requirements.json');
+    expect(productionText).toContain('acceptance-record-');
+    expect(productionText).toContain('acceptance-record.mjs --verify');
   });
 });

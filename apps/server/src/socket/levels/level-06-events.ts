@@ -37,11 +37,15 @@ const envelopeSchema = Joi.object({
 // Schema para mención en nota
 const mentionNewSchema = Joi.object({
   // ID de la nota donde ocurrió la mención
-  noteId: Joi.number().integer().positive().required(),
+  noteId: Joi.number().integer().positive().max(2147483647).required(),
   // ID del usuario que mencionó
-  mentionedByUserId: Joi.number().integer().positive().required(),
+  mentionedByUserId: Joi.number()
+    .integer()
+    .positive()
+    .max(2147483647)
+    .required(),
   // ID del usuario mencionado
-  mentionedUserId: Joi.number().integer().positive().required(),
+  mentionedUserId: Joi.number().integer().positive().max(2147483647).required(),
   // Extracto del contenido donde aparece la mención (máx 200 chars)
   excerpt: Joi.string().max(200).required(),
   // Título de la nota para mostrar en notificación
@@ -51,7 +55,7 @@ const mentionNewSchema = Joi.object({
 // Schema para marcar menciones como leídas
 const mentionReadSchema = Joi.object({
   mentionIds: Joi.array()
-    .items(Joi.number().integer().positive())
+    .items(Joi.number().integer().positive().max(2147483647))
     .min(1)
     .required(),
 });

@@ -1,4 +1,4 @@
 {
-  "$comment": "SSOT de feature flags (change cd-stage6-feature-flags-init). Un flag SOLO existe si está aquí. `scripts/ci/feature-flag-registry.mjs` valida nombres, tipos, owners y expiración; ver docs/ci-cd/stage-6-feature-flags.md. Todo flag nace OFF: el valor por defecto es `false` para cualquier flag ausente del snapshot del entorno.",
+  "$comment": "SSOT de feature flags (changes cd-stage6-feature-flags-init y cd-stage11-feature-flag-kill-switch). Un flag SOLO existe si está aquí. `scripts/ci/feature-flag-registry.mjs` valida nombres, tipos, owners, expiración y fallback (ADR-002: `critical: true` exige `fallback` fail-open o cached-last-known-good; por defecto fail-closed); ver docs/ci-cd/stage-6-feature-flags.md y docs/ci-cd/stage11-feature-flag-kill-switch.md. Todo flag nace OFF: el valor por defecto es `false` para cualquier flag ausente del snapshot del entorno.",
   "flags": []
 }

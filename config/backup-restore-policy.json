@@ -1,0 +1,19 @@
+{
+  "change": "cd-stage11-backup-restore-drill",
+  "owner": "platform-team",
+  "cadence": "monthly",
+  "drillDayOfMonth": 1,
+  "criticalData": [
+    {
+      "name": "postgresql-primary",
+      "store": "rds",
+      "backup": "RDS automated snapshots (7-day retention en staging, 35 en produccion) + point-in-time recovery",
+      "rpoMinutes": 15,
+      "rtoMinutes": 120
+    }
+  ],
+  "defaultRpoMinutes": 15,
+  "defaultRtoMinutes": 120,
+  "drillMaxDurationMinutes": 240,
+  "costNote": "Cada drill crea una instancia RDS efimera (coste de computo y storage durante el drill) y la destruye al terminar. El almacenamiento de snapshots tiene coste. No hay servicio gestionado gratuito de prueba de backups verificado: anotado como gap."
+}

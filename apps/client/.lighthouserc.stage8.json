@@ -1,0 +1,27 @@
+{
+  "ci": {
+    "collect": {
+      "staticDistDir": "./dist",
+      "url": ["http://localhost/index.html"],
+      "numberOfRuns": 3,
+      "settings": {
+        "preset": "desktop",
+        "onlyCategories": ["performance", "best-practices", "seo"],
+        "skipAudits": ["accessibility"],
+        "chromeFlags": ["--no-sandbox", "--disable-dev-shm-usage"]
+      }
+    },
+    "assert": {
+      "aggregationMethod": "median-run",
+      "assertions": {
+        "largest-contentful-paint": ["warn", { "maxNumericValue": 2500 }],
+        "total-blocking-time": ["warn", { "maxNumericValue": 1000 }],
+        "total-byte-weight": ["warn", { "maxNumericValue": 400000 }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "../../e2e/performance-reports/lighthouse"
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "change": "cd-stage11-access-review",
+  "policy": {
+    "privilegedMaxDays": 90,
+    "standardMaxDays": 365,
+    "privilegedCadence": "quarterly",
+    "standardCadence": "annually",
+    "authority": "SOC 2 has no universal cadence; ISO 27001:2022 privileged >= 6 months (secondary source). Internal cadence: privileged quarterly, standard annually."
+  },
+  "scope": [
+    {
+      "category": "approvers",
+      "description": "Required reviewers of the production deploy environment (Stage 9).",
+      "source": "GitHub Environment deploy-production required reviewers"
+    },
+    {
+      "category": "rulesetBypass",
+      "description": "Actors and apps in the bypass list of the Main Branch Protection ruleset.",
+      "source": "Repository ruleset Main Branch Protection"
+    },
+    {
+      "category": "environmentReviewers",
+      "description": "Required reviewers of staging and production environments.",
+      "source": "GitHub Environments staging, deploy-production"
+    },
+    {
+      "category": "oidcRoles",
+      "description": "Cloud roles assumed with GitHub OIDC tokens (deploy, IaC apply).",
+      "source": "AWS IAM roles with trust policy token.actions.githubusercontent.com"
+    },
+    {
+      "category": "serviceAccounts",
+      "description": "Machine identities (bots, apps, tokens) with repository or cloud access.",
+      "source": "GitHub Apps, PATs, AWS service users"
+    },
+    {
+      "category": "emergencyAccounts",
+      "description": "Break-glass accounts used only in incidents; access logged and rotated.",
+      "source": "AWS root/break-glass, organization owner recovery"
+    }
+  ],
+  "serviceAccounts": [
+    {
+      "id": "github-actions-ci-bot",
+      "owner": "platform-team",
+      "purpose": "Run CI checks and publish evidence artifacts.",
+      "permissions": ["actions:write", "checks:write", "contents:read"],
+      "tier": "standard"
+    },
+    {
+      "id": "release-automation-bot",
+      "owner": "release-team",
+      "purpose": "Publish GitHub releases and tags after production smoke.",
+      "permissions": ["contents:write", "releases:write"],
+      "tier": "privileged"
+    },
+    {
+      "id": "dora-metrics-bot",
+      "owner": "platform-team",
+      "purpose": "Open and update DORA monthly issues.",
+      "permissions": ["issues:write", "contents:read"],
+      "tier": "standard"
+    }
+  ],
+  "oidcRoles": [
+    {
+      "id": "arn:aws:iam::000000000000:role/gha-deploy-production",
+      "owner": "platform-team",
+      "purpose": "Deploy production ECS service from main after canary and rollback checks.",
+      "permissions": [
+        "ecs:UpdateService",
+        "ecs:DescribeServices",
+        "elasticloadbalancing:DescribeTargetGroups",
+        "elasticloadbalancing:DescribeTargetHealth"
+      ],
+      "tier": "privileged"
+    },
+    {
+      "id": "arn:aws:iam::000000000000:role/gha-iac-apply-production",
+      "owner": "platform-team",
+      "purpose": "Apply reviewed Terraform changes to production infrastructure.",
+      "permissions": [
+        "ec2:Describe*",
+        "ecs:Describe*",
+        "iam:PassRole",
+        "s3:GetObject",
+        "dynamodb:GetItem"
+      ],
+      "tier": "privileged"
+    },
+    {
+      "id": "arn:aws:iam::000000000000:role/gha-read-only-evidence",
+      "owner": "platform-team",
+      "purpose": "Read-only access to collect evidence for Stage 11 reports.",
+      "permissions": ["s3:GetObject", "logs:GetQueryResults"],
+      "tier": "standard"
+    }
+  ],
+  "emergencyAccounts": [
+    {
+      "id": "break-glass-admin",
+      "owner": "security-lead",
+      "purpose": "Emergency access to AWS and GitHub when normal paths fail; use is logged and requires post-incident rotation.",
+      "permissions": ["AdministratorAccess"],
+      "tier": "privileged"
+    }
+  ],
+  "reviews": [
+    {
+      "id": "AR-2026-12-staging",
+      "completedAt": "2026-12-18T15:00:00Z",
+      "environment": "staging",
+      "reviewer": "security-lead",
+      "covers": ["standard"],
+      "changesApplied": ["No changes applied: staging scope matches inventory."]
+    },
+    {
+      "id": "AR-2026-12",
+      "completedAt": "2026-12-20T09:00:00Z",
+      "environment": "production",
+      "reviewer": "security-lead",
+      "covers": ["privileged", "standard"],
+      "changesApplied": [
+        "No changes applied: approvers, bypass list, environment reviewers, OIDC roles, service accounts and emergency accounts confirmed."
+      ]
+    }
+  ]
+}

@@ -36,13 +36,13 @@ Confirm the `proposal` and `design` artifacts both show `status: "done"`. If eit
 
 > "ADR requires a completed design before it can be created — run /opsx-propose first."
 
-3. **Confirm the schema supports ADRs**
+1. **Confirm the schema supports ADRs**
 
    Parse the `artifacts` array from step 2. If `adr` is not listed, halt and report:
 
    > "This project's schema doesn't define an ADR artifact. Switch to the spec-driven-with-adr schema in openspec/config.yaml."
 
-4. **Get ADR instructions**
+2. **Get ADR instructions**
 
 ```bash
    openspec instructions adr --change "<name>" --json
@@ -56,19 +56,19 @@ Parse:
 - `outputPath`: where to write it (outside `changes/`, under `openspec/adr/`)
 - `dependencies`: `proposal.md` and `design.md` — read these for context before writing
 
-5. **If `--supersedes <adr-id>` was provided**
+1. **If `--supersedes <adr-id>` was provided**
    - Read the referenced prior ADR at its existing path for context
    - Reference it in the new ADR's "Supersedes" section
    - Do NOT edit the prior ADR's content or status here — the actual status change on the prior ADR happens during `/opsx-verify`, when @reviewer accepts the new one
 
-6. **Create the ADR file**
+2. **Create the ADR file**
    - Use `template` as the structure — fill in its sections
    - Ground `Context` in the problem statement from `proposal.md`
    - Ground `Decision` and `Alternatives Considered` in the approach discussion from `design.md`
    - Set `Status: Proposed`
    - Show brief progress: `"Created adr"`
 
-7. **Show final status**
+3. **Show final status**
 
 ```bash
    openspec status --change "<name>"

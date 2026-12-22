@@ -63,3 +63,9 @@ con k6 Counter+Threshold, precondición de paridad de config staging=producción
   forgotPasswordLimiter, changePasswordLimiter, refreshTokenLimiter) que se verifican. La precondición de paridad
   compara los knobs/env de los limiters auth-specific + la config desplegada staging vs producción,
   NO RATE_LIMIT_GLOBAL_MAX (que va después de verifyToken y no aplica a requests sin JWT).
+
+## Deltas consolidados (caja)
+
+- Rate-limit burst: forma 'límite + margen' en pocos segundos, una sola fuente (ver change ci-stage7-rate-limit-burst-shape).
+- Precondición AWS: EKS no permitido sin aprobación; confirmación escrita o Simulated Events ≥2 semanas (ver ci-stage7-aws-approval-guard).
+- Orden del stage: TESTING → DAST SECURITY → QUALITY → GOVERNANCE (ver doc 66.2).

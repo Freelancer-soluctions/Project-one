@@ -5,13 +5,15 @@
       "startServerReadyPattern": "Local:",
       "startServerReadyTimeout": 30000,
       "url": ["http://localhost:4173/"],
-      "numberOfRuns": 1,
+      "numberOfRuns": 3,
       "settings": {
         "budgetsPath": "./budget.json",
-        "preset": "desktop"
+        "preset": "desktop",
+        "chromeFlags": ["--no-sandbox", "--disable-dev-shm-usage"]
       }
     },
     "assert": {
+      "aggregationMethod": "median-run",
       "assertions": {
         "largest-contentful-paint": [
           "error",

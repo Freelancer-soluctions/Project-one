@@ -1,0 +1,6 @@
+# Paths NO versionados a invalidar en CloudFront (Stage 10 DEPLOY).
+# Change: cd-stage10-cdn-invalidation.
+# Los assets con hash en el nombre NO se invalidan (el gate los filtra).
+# Un comodin (p. ej. /*) cuenta como 1 path contra la cuota de 1.000/mes.
+/
+/index.html

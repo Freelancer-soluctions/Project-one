@@ -88,6 +88,16 @@ synthetic monitoring en `.github/workflows/synthetic-monitoring.yml`.
 - **Integración agregador**: `stage7-acceptance-complete` tiene `needs:
 [stage7-testing-complete, governance-acceptance-record]` (estricto, sin skips);
   `stage7-complete` incluye ambos agregadores.
+- **SoD (separación de funciones)**: el job pasa `ACTOR` (`github.actor`), `AUTHOR`
+  (autor del PR/commit) y `RUN_ID`. El record guarda `manual.approver`,
+  `manual.approver_actor`, `manual.timestamp` y `author`. Si aprobador = autor, se
+  registra `sodException` (formato waiver register: `owner`, `deadline` = aprobación
+  - 90 días, `reason` AC-5, `created`, `mandatory`) en el mismo artifact. Es
+    obligatoria solo si un cliente/auditor exige AC-5 (`vars.SOD_AC5_REQUIRED=true`
+    la marca `mandatory: true`). Stage 9 (`--verify`) falla cerrado si aprobador = autor
+    y falta la excepción, o si falta `owner`/`deadline`/`reason`. El record + manifiesto
+    (`uat-requirements.json`) viajan en el artifact para UAT gate, Compliance evidence
+    archive y consolidación del audit trail.
 - **Consumo Stage 9**: `deploy-production` tiene `needs:
 [deploy-staging, governance-acceptance-record]` y antes de desplegar descarga el
   artifact `acceptance-record-<run_id>` y ejecuta

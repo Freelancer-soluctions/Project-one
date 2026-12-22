@@ -13,6 +13,80 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm_destroy:
+        description: 'Confirmacion explicita destroy/replace en IaC prod (workflow_dispatch:<actor>:<motivo>)'
+        required: false
+        default: ''
+        type: string
+      hotfix_forward:
+        description: 'Ejecutar roll-forward / hotfix-forward [F1] (solo si rollback ya no es seguro)'
+        required: false
+        default: false
+        type: boolean
+      hotfix_reason:
+        description: 'Motivo del hotfix-forward / roll-forward [F1]'
+        required: false
+        default: ''
+        type: string
+      hotfix_approved_by:
+        description: 'Aprobacion de emergencia nombrada (hotfix.emergencyApprovedBy)'
+        required: false
+        default: ''
+        type: string
+      hotfix_deployed_at:
+        description: 'Fecha base del hotfix (YYYY-MM-DD) para la post-revision'
+        required: false
+        default: ''
+        type: string
+      hotfix_checklist:
+        description: 'Checklist reducido de Stage 9 en JSON (tests, security-scan, roll-forward-decision)'
+        required: false
+        default: ''
+        type: string
+      assisted_action:
+        description: 'Accion asistida Stage 11 con auditoria (workflow_dispatch; no automatica)'
+        required: false
+        default: 'none'
+        type: choice
+        options:
+          - none
+          - rollback
+          - flag-off
+          - force-scale
+      assisted_target:
+        description: 'Entorno destino de la accion asistida'
+        required: false
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      assisted_reason:
+        description: 'Motivo de la accion asistida (queda en la auditoria)'
+        required: false
+        default: ''
+        type: string
+      assisted_approved_by:
+        description: 'Aprobador nombrado de la accion asistida (queda en la auditoria)'
+        required: false
+        default: ''
+        type: string
+      assisted_previous_task_definition:
+        description: 'Para rollback: ARN de la task definition estable previa'
+        required: false
+        default: ''
+        type: string
+      assisted_desired_count:
+        description: 'Para force-scale: desiredCount (entero >=2)'
+        required: false
+        default: '2'
+        type: string
+      assisted_flag:
+        description: 'Para flag-off: flag FEATURE_<NAME> o all (default: all)'
+        required: false
+        default: 'all'
+        type: string
 
 permissions:
   contents: read
@@ -894,8 +968,9 @@ jobs:
             --cluster project-one-staging \
             --service api \
             --task-definition "${TASK_DEF_ARN}" \
+            --desired-count 2 \
             --force-new-deployment \
-            --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true}"
+            --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true},maximumPercent=200,minimumHealthyPercent=100"
 
       # 4. Wait for service stability
       - name: Wait for service stability (staging)
@@ -1082,11 +1157,26 @@ jobs:
   # ============================================================
   deploy-production:
     name: Deploy to Production
-    needs: [deploy-staging, governance-acceptance-record]
+    needs:
+      [
+        deploy-staging,
+        governance-acceptance-record,
+        governance-release-readiness-report,
+        stage9-complete,
+        stage10-deploy-preconditions,
+        stage10-deploy-iac,
+        stage10-deploy-db,
+        stage10-deploy-strategy,
+        stage10-deploy-analysis,
+        stage10-deploy-cdn,
+        stage10-deploy-testing,
+        stage10-deploy-governance,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
       group: deploy-production
+      cancel-in-progress: false
       queue: max
     permissions:
       id-token: write
@@ -1095,7 +1185,7 @@ jobs:
       contents: write
       # Descarga del artifact `acceptance-record-<run_id>` (Stage 7 → Stage 9).
       actions: read
-    environment: production
+      # environment: production  # NO-OP en repo privado+Free (required reviewers no exigibles); gate humano via workflow_dispatch: .github/workflows/stage9-approval-gate.yml
     env:
       SENTRY_RELEASE_ENABLED: ${{ secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
     if: ${{ vars.AWS_ROLE_ARN != '' }}
@@ -1130,6 +1220,19 @@ jobs:
             exit 1
           fi
           node scripts/ci/acceptance-record.mjs --verify "${RECORD}"
+
+      # Stage 9 consume el Release Readiness Report de Stage 7 (fail-closed).
+      - name: Download Stage 7 release readiness report (Stage 9)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: readiness-input
+
+      - name: Verify Stage 7 release readiness (fail-closed)
+        run: |
+          set -euo pipefail
+          node scripts/ci/release-readiness-report.mjs --verify-readiness \
+            --input readiness-input
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
@@ -1231,8 +1334,9 @@ jobs:
             --cluster project-one-prod \
             --service api \
             --task-definition "${TASK_DEF_ARN}" \
+            --desired-count 2 \
             --force-new-deployment \
-            --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true}"
+            --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true},maximumPercent=200,minimumHealthyPercent=100"
 
       # 3. Wait for service stability
       - name: Wait for service stability (production)
@@ -1659,6 +1763,10 @@ jobs:
       - name: Generate acceptance record (fail-closed)
         env:
           JUNIT_INPUT: acceptance-input
+          ACTOR: ${{ github.actor }}
+          AUTHOR: ${{ github.event.pull_request.user.login || github.event.head_commit.author.name || github.actor }}
+          RUN_ID: ${{ github.run_id }}
+          SOD_AC5_REQUIRED: ${{ vars.SOD_AC5_REQUIRED || 'false' }}
         run: |
           set -euo pipefail
           JUNIT_FILE="$(find "${JUNIT_INPUT}" -name 'junit-e2e-regression.xml' -type f | head -n 1 || true)"
@@ -1666,10 +1774,18 @@ jobs:
             echo "::warning::JUnit de regresión ausente: el acceptance record fallará (fail-closed)"
             JUNIT_FILE="${JUNIT_INPUT}/junit-e2e-regression.xml"
           fi
+          SOD_FLAG=""
+          if [ "${SOD_AC5_REQUIRED:-false}" = "true" ]; then
+            SOD_FLAG="--sod-required"
+          fi
           node scripts/ci/acceptance-record.mjs \
             --requirements e2e/uat/uat-requirements.json \
             --junit "${JUNIT_FILE}" \
             --signoff docs/quality/uat-signoff.json \
+            --actor "${ACTOR:-}" \
+            --author "${AUTHOR:-}" \
+            --run-id "${RUN_ID:-local}" \
+            ${SOD_FLAG} \
             --out acceptance-record.json
 
       - name: Upload acceptance record artifact
@@ -1743,6 +1859,11 @@ jobs:
     name: 'Stage 7: DAST Active Scan (ZAP AF)'
     # Orden: TESTING primero; el DAST activo corre después para no mutar datos
     # durante E2E/UAT. SOLO staging (guard de host fail-closed).
+    # Precondición AWS (`ci-stage7-aws-approval-guard`): sin confirmación
+    # escrita de AWS Support o formulario Simulated Events (>=2 semanas) en
+    # `vars.AWS_PENTEST_APPROVAL_REF`, el job se salta y stage7-security queda
+    # rojo (agregador estricto, sin skips autorizados).
+    if: vars.AWS_PENTEST_APPROVAL_REF != ''
     needs: [stage7-testing-complete]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1878,6 +1999,10 @@ jobs:
   security-api-rate-limit-burst:
     name: 'Stage 7: API Rate-Limit Burst (k6)'
     # Último del stage: cuenta aislada + runner efímero + puede disparar 429.
+    # Precondición AWS (`ci-stage7-aws-approval-guard`): request flooding y
+    # load testing de EKS exigen aprobación previa; sin
+    # `vars.AWS_PENTEST_APPROVAL_REF` el job se salta (fail-closed).
+    if: vars.AWS_PENTEST_APPROVAL_REF != ''
     needs: [security-api-authz-ab]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1896,11 +2021,16 @@ jobs:
 
       # Precondición fail-closed: la config auth-specific de staging debe igualar
       # producción (vars.STAGING_RATE_LIMIT_CONFIG / PROD_RATE_LIMIT_CONFIG JSON).
+      # Escribe el límite de login (fuente única) para alimentar RATE_LIMIT.
       - name: Verify rate-limit config parity staging vs production
         env:
           STAGING_RATE_LIMIT_CONFIG: ${{ vars.STAGING_RATE_LIMIT_CONFIG }}
           PROD_RATE_LIMIT_CONFIG: ${{ vars.PROD_RATE_LIMIT_CONFIG }}
-        run: node scripts/ci/rate-limit-parity.mjs
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/reports/security-rate-limit
+          node scripts/ci/rate-limit-parity.mjs \
+            --out e2e/reports/security-rate-limit/rate-limit-parity.json
 
       - name: Require staging URL and isolated rate-limit account
         env:
@@ -1935,10 +2065,15 @@ jobs:
           BASE_URL: ${{ secrets.STAGING_URL }}
           STAGING_URL: ${{ secrets.STAGING_URL }}
           RATE_LIMIT_TEST_EMAIL: ${{ secrets.RATE_LIMIT_TEST_EMAIL }}
-          BURST_REQUESTS: '10'
+          RATE_LIMIT_MARGIN: ${{ vars.RATE_LIMIT_MARGIN || '2' }}
+          BURST_DURATION: ${{ vars.RATE_LIMIT_BURST_DURATION || '5s' }}
         run: |
           set -euo pipefail
           mkdir -p e2e/reports/security-rate-limit
+          # Fuente única del límite: el loginLimiter de staging ya validado por
+          # la paridad (sin conteo hardcodeado).
+          RATE_LIMIT="$(node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('e2e/reports/security-rate-limit/rate-limit-parity.json','utf8'));process.stdout.write(String(p.rateLimit))")"
+          export RATE_LIMIT
           mise exec -- k6 run \
             --summary-export=e2e/reports/security-rate-limit/k6-summary.json \
             e2e/security/rate-limit-burst.js 2>&1 | tee e2e/reports/security-rate-limit/k6-output.log
@@ -1981,12 +2116,266 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/stage-aggregator-verdict.mjs stage7-security
 
+  quality-a11y-audit:
+    name: 'Stage 7: Accessibility Audit (WCAG 2.1 AA)'
+    needs: [stage7-testing-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      # Precondición fail-closed: sin staging (o si PROD coincide con staging) o
+      # sin las cuentas de los tres roles no hay auditoría.
+      - name: Require staging URL and role accounts
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_SECURITY_USER_B_EMAIL: ${{ secrets.E2E_SECURITY_USER_B_EMAIL }}
+          E2E_SECURITY_USER_B_PASSWORD: ${{ secrets.E2E_SECURITY_USER_B_PASSWORD }}
+          E2E_MANAGER_EMAIL: ${{ secrets.E2E_MANAGER_EMAIL }}
+          E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in STAGING_URL E2E_ADMIN_EMAIL E2E_ADMIN_PASSWORD E2E_SECURITY_USER_B_EMAIL E2E_SECURITY_USER_B_PASSWORD E2E_MANAGER_EMAIL E2E_MANAGER_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} no configurado: la auditoría a11y de Stage 7 no puede ejecutar (fail-closed)"
+              exit 1
+            fi
+          done
+          if [ -n "${PROD_URL}" ] && [ "${PROD_URL}" = "${STAGING_URL}" ]; then
+            echo "::error::PROD_URL coincide con STAGING_URL: la auditoría a11y no puede apuntar a producción (fail-closed)"
+            exit 1
+          fi
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      # Un solo job recorre todos los roles y páginas clave (sin matriz). El
+      # baseline-ratchet es el MISMO de Stage 4 (`e2e/a11y-baseline.json`).
+      - name: Run a11y audit
+        working-directory: e2e
+        env:
+          CI: 'true'
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_SECURITY_USER_B_EMAIL: ${{ secrets.E2E_SECURITY_USER_B_EMAIL }}
+          E2E_SECURITY_USER_B_PASSWORD: ${{ secrets.E2E_SECURITY_USER_B_PASSWORD }}
+          E2E_MANAGER_EMAIL: ${{ secrets.E2E_MANAGER_EMAIL }}
+          E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
+        run: npx playwright test --config=playwright.stage7-a11y.config.js
+
+      - name: Evaluate a11y baseline ratchet (fail-closed)
+        run: |
+          node scripts/ci/a11y-baseline.mjs \
+            --baseline=e2e/a11y-baseline.json \
+            --reports-dir=e2e/a11y-reports/stage7/violations \
+            --json-out=e2e/a11y-reports/stage7/a11y-summary.json
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-quality-a11y-audit-${{ github.run_id }}
+          path: e2e/a11y-reports/stage7
+          retention-days: 30
+          if-no-files-found: warn
+
+  quality-visual-regression:
+    name: 'Stage 7: Visual Regression (advisory)'
+    # Advisory fase 1 (calibración de maxDiffPixels). Corre siempre (sin skip)
+    # para no teñir stage7-quality-complete: el step de Playwright usa
+    # `continue-on-error` y el resultado queda visible en el job summary.
+    # Baseline PROPIA de staging (`e2e/visual-baseline-staging/`), separada de
+    # Stage 4. Renderer único: contenedor Playwright pineado.
+    needs: [stage7-testing-complete]
+    if: always()
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # La imagen ya trae Node, Chromium y fuentes del entorno de baseline.
+      - name: Install dependencies
+        run: npm ci
+        shell: bash
+
+      - name: Verify pinned Playwright matches the baseline environment
+        run: |
+          set -euo pipefail
+          ACTUAL=$(node -e "const p=require('path'); const fs=require('fs'); let v=''; for(const d of [process.cwd(), p.join(process.cwd(),'..')]) { try { v=require(p.join(d,'node_modules/@playwright/test/package.json')).version; break; } catch(e){} } if(!v){ try { v=require('@playwright/test/package.json').version; } catch(e){} } console.log(v);")
+          if [ "$ACTUAL" != "1.65.1" ]; then
+            echo "::error::@playwright/test $ACTUAL no coincide con el contenedor mcr.microsoft.com/playwright:v1.65.1-noble — la baseline no es comparable"
+            exit 1
+          fi
+        shell: bash
+        working-directory: e2e
+
+      # Precondición determinista (advisory): seed idempotente (upsert) con
+      # `prisma db seed`. Si falta STAGING_DATABASE_URL se omite y se reporta.
+      - name: Seed staging data (idempotent upsert, advisory)
+        id: seed
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::notice::STAGING_DATABASE_URL no configurado: seed omitido (advisory, fase 1)"
+            exit 1
+          fi
+          npm --prefix apps/server run prisma-seed
+        shell: bash
+
+      - name: Check deterministic precondition (seed + clock + mask, advisory)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+          SEED_OUTCOME: ${{ steps.seed.outcome }}
+        run: node scripts/ci/stage7-visual-preconditions.mjs --out e2e/visual-reports/stage7/preconditions.json
+        shell: bash
+
+      - name: Run visual regression (advisory, continue-on-error)
+        id: visual
+        continue-on-error: true
+        working-directory: e2e
+        env:
+          CI: 'true'
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          VISUAL_MAX_DIFF_PIXELS: ${{ vars.VISUAL_MAX_DIFF_PIXELS || '0.2' }}
+        run: npx playwright test --config=playwright.stage7-visual.config.js
+        shell: bash
+
+      - name: Upload visual diff evidence
+        if: ${{ steps.visual.outcome == 'failure' || failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-visual-regression-staging-${{ github.run_id }}
+          path: e2e/visual-reports/stage7
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Report visual regression outcome (advisory, non-blocking)
+        if: always()
+        env:
+          VISUAL_OUTCOME: ${{ steps.visual.outcome }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Stage 7 Visual Regression — ADVISORY (fase 1)"
+            echo ""
+            echo "- Resultado del step visual: ${VISUAL_OUTCOME:-unknown} (advisory, no bloquea)"
+            echo "- Precondición: $(tr '\n' ' ' < e2e/visual-reports/stage7/preconditions.json 2>/dev/null || echo 'sin reporte')"
+            echo "- Baseline de staging: \`e2e/visual-baseline-staging/\` (separada de Stage 4)"
+            echo "- maxDiffPixels: default 0.2 (\`vars.VISUAL_MAX_DIFF_PIXELS\`)"
+            echo "- Kill-switch: si staging no logra determinismo, eliminar este job y conservar Stage 4."
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  stage7-quality-complete:
+    name: Stage 7 Quality Complete
+    needs: [quality-a11y-audit, quality-visual-regression]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 7 quality verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage7-quality
+
+  governance-release-readiness-report:
+    name: Governance Release Readiness Report
+    needs: [stage7-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Run release readiness report
+        run: |
+          node scripts/ci/release-readiness-report.mjs \
+            --jobs stage7-jobs.json \
+            --verify-readiness \
+            --verify-manifest
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: |
+            acceptance-record-${{ github.run_id }}
+            evidence-*-${{ github.run_id }}
+          retention-days: 90
+          if-no-files-found: warn
+
   stage7-complete:
     name: Stage 7 Complete
     needs:
       - stage7-testing-complete
       - stage7-acceptance-complete
       - stage7-security-complete
+      - stage7-quality-complete
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -2007,6 +2396,3379 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/stage-aggregator-verdict.mjs stage7-complete
+
+  # ============================================================
+  # STAGE 8: PERFORMANCE PRECONDITIONS (change `ci-stage8-performance-preconditions`)
+  # Sin gate: registra paridad staging↔producción, registro por corrida
+  # (digest/commit/runner/fecha), política de volumen AWS y flags de terceros
+  # stub + datos sembrados/limpiados. Stage 8 corre SOLO tras Stage 7 en success
+  # y serializado en el concurrency group `deploy-staging`.
+  # ============================================================
+  stage8-preconditions:
+    name: 'Stage 8: Preconditions (parity, registry, AWS, CPU)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 8 preconditions
+        env:
+          STAGE7_RESULT: ${{ needs.stage7-complete.result }}
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          AWS_PENTEST_APPROVAL_REF: ${{ vars.AWS_PENTEST_APPROVAL_REF }}
+          AWS_EKS_CONFIRMATION_REF: ${{ vars.AWS_EKS_CONFIRMATION_REF }}
+          AWS_SIMULATED_EVENTS_WEEKS: ${{ vars.AWS_SIMULATED_EVENTS_WEEKS || '0' }}
+          THIRD_PARTIES_STUBBED: ${{ vars.STAGE8_THIRD_PARTIES_STUBBED || 'false' }}
+          STAGE8_DATA_SEEDED: ${{ vars.STAGE8_DATA_SEEDED || 'false' }}
+          STAGE8_DATA_CLEANED: ${{ vars.STAGE8_DATA_CLEANED || 'false' }}
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/performance-reports
+          node scripts/ci/stage8-preconditions.mjs \
+            --parity-file docs/ci-cd/stage8-parity.json \
+            --out e2e/performance-reports/stage8-preconditions.json
+
+      - name: Upload Stage 8 preconditions evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-preconditions-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: RESOURCE USAGE OBSERVATION (change `ci-stage8-resource-usage-observation`)
+  # Observación pura, SIN GATE ni threshold (advisory por diseño): muestrea
+  # CPU/memoria por pod con metrics-server (`kubectl top pods`) durante las
+  # corridas y sube el artifact. I/O, pools y FDs solo si staging tiene
+  # Prometheus (`secrets.PROM_URL`); si no, quedan como "no disponible".
+  # ============================================================
+  performance-resource-usage-observation:
+    name: 'Stage 8: Resource Usage Observation (no gate)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    environment: staging
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-resource-usage-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Connect to staging EKS
+        env:
+          STAGING_CLUSTER: ${{ vars.STAGING_EKS_CLUSTER }}
+          REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_CLUSTER}" ]; then
+            echo "::error::vars.STAGING_EKS_CLUSTER ausente: resource usage no puede muestrear (fail-closed)"
+            exit 1
+          fi
+          aws eks update-kubeconfig --name "${STAGING_CLUSTER}" --region "${REGION}"
+
+      # Muestreo CPU/mem por pod (metrics-server). Sin gate: si kubectl top falla
+      # en una iteración se registra el aviso y se continúa.
+      - name: Sample pod CPU/memory via metrics-server
+        env:
+          NAMESPACE: ${{ vars.EKS_NAMESPACE || 'default' }}
+          OBSERVE_SECONDS: ${{ vars.RESOURCE_USAGE_SECONDS || '300' }}
+          POLL_INTERVAL_SECONDS: ${{ vars.RESOURCE_USAGE_POLL_SECONDS || '15' }}
+        run: |
+          set -euo pipefail
+          mkdir -p e2e/performance-reports/resource-samples
+          END=$(( $(date +%s) + OBSERVE_SECONDS ))
+          I=0
+          while [ "$(date +%s)" -lt "${END}" ]; do
+            I=$((I + 1))
+            OUT="e2e/performance-reports/resource-samples/top-$(printf '%03d' "${I}").txt"
+            if ! kubectl top pods -n "${NAMESPACE}" --no-headers > "${OUT}" 2>/dev/null; then
+              echo "::warning::kubectl top falló en la muestra ${I} (observación, sin gate)"
+              rm -f "${OUT}"
+            fi
+            sleep "${POLL_INTERVAL_SECONDS}"
+          done
+
+      # I/O, pools y FDs: solo si staging tiene Prometheus; si no, el script
+      # registra "no disponible" (non-blocking).
+      - name: Query optional Prometheus metrics (I/O, pools, FDs)
+        env:
+          PROM_URL: ${{ secrets.PROM_URL }}
+          PROM_IO_QUERY: ${{ vars.PROM_IO_QUERY }}
+          PROM_POOLS_QUERY: ${{ vars.PROM_POOLS_QUERY }}
+          PROM_FDS_QUERY: ${{ vars.PROM_FDS_QUERY }}
+        run: |
+          set -euo pipefail
+          OUT="e2e/performance-reports/prometheus-resources.json"
+          if [ -z "${PROM_URL}" ]; then
+            echo "::notice::Sin Prometheus en staging: I/O, pools y FDs quedan como 'no disponible'"
+            exit 0
+          fi
+          query() {
+            local query="$1"
+            if [ -z "${query}" ]; then echo "null"; return; fi
+            curl -fsS "${PROM_URL%/}/api/v1/query?query=$(node -e "process.stdout.write(encodeURIComponent(process.argv[1]))" "${query}")" \
+              | jq -r '.data.result[0].value[1] // empty' 2>/dev/null || echo "null"
+          }
+          IO="$(query "${PROM_IO_QUERY}")"
+          POOLS="$(query "${PROM_POOLS_QUERY}")"
+          FDS="$(query "${PROM_FDS_QUERY}")"
+          jq -n --argjson io "${IO:-null}" --argjson pools "${POOLS:-null}" --argjson fds "${FDS:-null}" \
+            '{available: true, io: $io, pools: $pools, fds: $fds}' > "${OUT}"
+
+      - name: Build resource usage observation
+        run: |
+          set -euo pipefail
+          ARGS=(--samples-dir e2e/performance-reports/resource-samples --out e2e/performance-reports/resource-usage.json)
+          if [ -f e2e/performance-reports/prometheus-resources.json ]; then
+            ARGS+=(--prometheus e2e/performance-reports/prometheus-resources.json)
+          fi
+          node scripts/ci/resource-usage.mjs "${ARGS[@]}"
+
+      - name: Upload resource usage artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-resource-usage-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: PERFORMANCE BUDGET LIGHTHOUSE (change `ci-stage8-performance-budget-lighthouse`)
+  # Condicional solo frontend (`vars.FRONTEND_ENABLED == 'true'`). Sin frontend
+  # el job se salta y `stage8-performance` autoriza el skip como N/A.
+  # Assert por métrica (LCP/TBT/total-byte-weight), mediana de 3 runs, upload a
+  # filesystem, categoría accessibility OFF (la cubre axe en Stage 7), sin score
+  # gate. Warn hasta medir dispersión (spread <= 10% en 3–5 runs del mismo build).
+  # ============================================================
+  performance-lighthouse-budget:
+    name: 'Stage 8: Performance Budget (Lighthouse, conditional frontend)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' && vars.FRONTEND_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup monorepo
+        uses: ./.github/actions/setup-monorepo
+
+      - name: Build client
+        run: npm run build --workspace=apps/client
+
+      # Assertions en nivel `warn`: LHCI sale 0 y el veredicto decide warn-only
+      # vs blocking según la dispersión medida (3 runs repetidos del build).
+      - name: Run Lighthouse CI (assert por métrica, mediana 3 runs, filesystem)
+        working-directory: apps/client
+        env:
+          CI: 'true'
+        run: npx lhci autorun --config=.lighthouserc.stage8.json
+
+      - name: Evaluate Lighthouse budget verdict (warn until dispersion measured)
+        working-directory: apps/client
+        env:
+          LCP_MS: ${{ vars.LIGHTHOUSE_LCP_MS || '2500' }}
+          TBT_MS: ${{ vars.LIGHTHOUSE_TBT_MS || '1000' }}
+          MAX_BYTES: ${{ vars.LIGHTHOUSE_MAX_BYTES || '400000' }}
+          DISPERSION_MAX: ${{ vars.LIGHTHOUSE_DISPERSION_MAX || '0.10' }}
+          DISPERSION_MEASURED: ${{ vars.LIGHTHOUSE_DISPERSION_MEASURED || 'false' }}
+        run: |
+          set -euo pipefail
+          node ../../scripts/ci/lighthouse-verdict.mjs \
+            --runs-dir ../../e2e/performance-reports/lighthouse \
+            --out ../../e2e/performance-reports/lighthouse-verdict.json \
+            --lcp-ms "${LCP_MS}" \
+            --tbt-ms "${TBT_MS}" \
+            --max-bytes "${MAX_BYTES}" \
+            --dispersion-max "${DISPERSION_MAX}" \
+            --dispersion-measured "${DISPERSION_MEASURED}"
+
+      - name: Upload Lighthouse reports and verdict
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-lighthouse-budget-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: LOAD TEST GATE (change `ci-stage8-load-test-gate`)
+  # 1) perf smoke (script válido + carga mínima) en cada deploy a staging;
+  # 2) load gate k6 constant-arrival-rate 5–60 min, umbrales p95 + error rate +
+  #    dropped_iterations (si no se sostuvo la tasa → corrida INVÁLIDA), Counter
+  #    propio de 429, abortOnFail + delayAbortEval, ratchet warn-only ≤3 corridas;
+  # 3) salidas summary.json + load-verdict.json + baseline.json (Stages 9/10/11).
+  # Si el perf smoke falla, el load gate se salta y `stage8-performance` falla
+  # (no se promueve).
+  # ============================================================
+  performance-perf-smoke:
+    name: 'Stage 8: Perf Smoke (staging)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Validate perf scripts syntax
+        run: |
+          set -euo pipefail
+          node --check e2e/performance/perf-smoke.js
+          node --check e2e/performance/load-test.js
+
+      - name: Run perf smoke (minimal load)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          LOAD_PATH: ${{ vars.AUTOSCALING_LOAD_PATH }}
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${LOAD_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.AUTOSCALING_LOAD_PATH ausente: perf smoke no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          mkdir -p e2e/performance-reports
+          mise exec -- k6 run e2e/performance/perf-smoke.js 2>&1 | tee e2e/performance-reports/perf-smoke.log
+
+      - name: Upload perf smoke evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-perf-smoke-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  performance-load-test-gate:
+    name: 'Stage 8: Load Test Gate (k6)'
+    needs: [performance-perf-smoke, deploy-staging]
+    if: ${{ needs.performance-perf-smoke.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      # El exit code de k6 (99) es diagnóstico: el contrato es el summary.json +
+      # load-gate-verdict.mjs (fail-closed si falta summary).
+      - name: Run k6 load test (constant-arrival-rate)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          LOAD_PATH: ${{ vars.AUTOSCALING_LOAD_PATH }}
+          LOAD_RATE: ${{ vars.LOAD_TEST_RATE || '20' }}
+          LOAD_DURATION_SECONDS: ${{ vars.LOAD_TEST_DURATION_SECONDS || '300' }}
+          LOAD_P95_MS: ${{ vars.LOAD_TEST_P95_MS || '500' }}
+          LOAD_ERROR_RATE: ${{ vars.LOAD_TEST_ERROR_RATE || '0.05' }}
+          LOAD_VUS: ${{ vars.LOAD_TEST_VUS || '30' }}
+          LOAD_MAX_VUS: ${{ vars.LOAD_TEST_MAX_VUS || '100' }}
+          RATE_LIMIT_LOAD_ACTIVE: ${{ vars.RATE_LIMIT_LOAD_ACTIVE || 'false' }}
+          RATE_LIMIT_IDENTITIES: ${{ secrets.RATE_LIMIT_LOAD_IDENTITIES }}
+          RATE_LIMIT_IDENTITY_LIMIT: ${{ vars.RATE_LIMIT_LOAD_IDENTITY_LIMIT || '100' }}
+          RATE_LIMIT_ANON_LIMIT: ${{ vars.RATE_LIMIT_LOAD_ANON_LIMIT || '20' }}
+          RATE_LIMIT_WINDOW_SECONDS: ${{ vars.RATE_LIMIT_LOAD_WINDOW_SECONDS || '60' }}
+          RATE_LIMIT_ANON_PATH: ${{ vars.RATE_LIMIT_ANON_PATH }}
+          RATE_LIMIT_EXEMPTION_HEADER: ${{ vars.RATE_LIMIT_EXEMPTION_HEADER }}
+          RATE_LIMIT_EXEMPTION_SECRET: ${{ secrets.RATE_LIMIT_EXEMPTION_SECRET }}
+          RUN_ENV: staging
+          AWS_PENTEST_APPROVAL_REF: ${{ vars.AWS_PENTEST_APPROVAL_REF }}
+          AWS_EKS_CONFIRMATION_REF: ${{ vars.AWS_EKS_CONFIRMATION_REF }}
+          AWS_SIMULATED_EVENTS_WEEKS: ${{ vars.AWS_SIMULATED_EVENTS_WEEKS || '0' }}
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          PERF_SUMMARY_PATH: e2e/performance-reports/summary.json
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${LOAD_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.AUTOSCALING_LOAD_PATH ausente: load gate no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          # Volumen AWS: sin aprobación + confirmación EKS (o Simulated Events >= 2
+          # semanas), el volumen queda en nivel smoke (no se sube).
+          if [ -z "${AWS_PENTEST_APPROVAL_REF}" ] || { [ -z "${AWS_EKS_CONFIRMATION_REF}" ] && [ "${AWS_SIMULATED_EVENTS_WEEKS:-0}" -lt 2 ]; }; then
+            echo "::notice::Sin aprobación AWS/EKS: volumen en nivel smoke (rate=2, duration=300s)"
+            export LOAD_RATE=2
+            export LOAD_DURATION_SECONDS=300
+          fi
+          mkdir -p e2e/performance-reports
+          CPU_SAMPLES="e2e/performance-reports/k6-cpu-samples.txt"
+          : > "${CPU_SAMPLES}"
+          set +e
+          mise exec -- k6 run e2e/performance/load-test.js > e2e/performance-reports/k6-output.log 2>&1 &
+          K6_PID=$!
+          while kill -0 "${K6_PID}" 2>/dev/null; do
+            CPU="$(ps -p "${K6_PID}" -o %cpu= 2>/dev/null | tr -d ' ' || true)"
+            [ -n "${CPU}" ] && echo "${CPU}" >> "${CPU_SAMPLES}"
+            sleep 5
+          done
+          wait "${K6_PID}"
+          K6_RC=$?
+          set -e
+          tail -n 50 e2e/performance-reports/k6-output.log || true
+          MAX_CPU="$(awk 'BEGIN{m=0} {if($1+0>m)m=$1+0} END{printf "%d", m}' "${CPU_SAMPLES}" 2>/dev/null || echo 0)"
+          echo "${MAX_CPU}" > e2e/performance-reports/k6-cpu-pct.txt
+          echo "k6 exit code (diagnóstico): ${K6_RC}; CPU max aprox: ${MAX_CPU}%"
+          if [ ! -f e2e/performance-reports/summary.json ]; then
+            echo "::error::summary.json ausente tras la corrida (fail-closed)"
+            exit 1
+          fi
+
+      - name: Evaluate load gate verdict (ratchet warn-only <=3 corridas)
+        env:
+          P95_MS: ${{ vars.LOAD_TEST_P95_MS || '500' }}
+          ERROR_RATE: ${{ vars.LOAD_TEST_ERROR_RATE || '0.05' }}
+          PRIOR_RUNS: ${{ vars.LOAD_GATE_PRIOR_RUNS || '0' }}
+          RATE_LIMIT_LOAD_ACTIVE: ${{ vars.RATE_LIMIT_LOAD_ACTIVE || 'false' }}
+        run: |
+          set -euo pipefail
+          K6_CPU_PCT="$(cat e2e/performance-reports/k6-cpu-pct.txt 2>/dev/null || true)"
+          EXTRA_ARGS=()
+          if [ -n "${K6_CPU_PCT}" ]; then EXTRA_ARGS+=(--k6-cpu-pct "${K6_CPU_PCT}"); fi
+          node scripts/ci/load-gate-verdict.mjs \
+            --summary e2e/performance-reports/summary.json \
+            --out-verdict e2e/performance-reports/load-verdict.json \
+            --out-baseline e2e/performance-reports/baseline.json \
+            --p95-ms "${P95_MS}" \
+            --error-rate "${ERROR_RATE}" \
+            --prior-runs "${PRIOR_RUNS}" \
+            --rate-limit-active "${RATE_LIMIT_LOAD_ACTIVE}" \
+            --commit "${GITHUB_SHA}" \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Upload load gate artifacts (summary + verdict + baseline)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-load-gate-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: SPIKE TEST GATE (change `ci-stage8-spike-test-gate`)
+  # Gate bloqueante por release candidate: spike k6 ~7 min
+  # (base -> ráfaga corta -> recuperación). Escenarios etiquetados por fase
+  # (`phase: base|burst|recovery`); el veredicto post-run
+  # (`scripts/ci/spike-verdict.mjs`) exige que p95 y error rate de
+  # recuperación vuelvan a la banda de la base ±10% (heurística k6,
+  # calibrable con `SPIKE_BAND_PCT`). La comparación es post-run porque los
+  # thresholds de k6 son estáticos y no comparan fases.
+  # ============================================================
+  performance-spike-test:
+    name: 'Stage 8: Spike Test Gate (k6)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      - name: Validate spike scripts syntax
+        run: |
+          set -euo pipefail
+          node --check e2e/performance/spike-band.js
+          node --check e2e/performance/rate-limit-load.js
+          node --check e2e/performance/spike-test.js
+          node --check scripts/ci/spike-verdict.mjs
+
+      # El exit code de k6 (99) es diagnóstico: el contrato es spike-summary.json
+      # + spike-verdict.mjs (fail-closed si falta summary).
+      - name: Run k6 spike test (base -> burst -> recovery)
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          SPIKE_PATH: ${{ vars.SPIKE_PATH || vars.AUTOSCALING_LOAD_PATH }}
+          SPIKE_BASE_RATE: ${{ vars.SPIKE_BASE_RATE || '10' }}
+          SPIKE_BURST_RATE: ${{ vars.SPIKE_BURST_RATE || '50' }}
+          SPIKE_BASE_SECONDS: ${{ vars.SPIKE_BASE_SECONDS || '120' }}
+          SPIKE_BURST_SECONDS: ${{ vars.SPIKE_BURST_SECONDS || '60' }}
+          SPIKE_RECOVERY_SECONDS: ${{ vars.SPIKE_RECOVERY_SECONDS || '240' }}
+          SPIKE_BAND_PCT: ${{ vars.SPIKE_BAND_PCT || '10' }}
+          SPIKE_P95_MS: ${{ vars.SPIKE_P95_MS || '500' }}
+          SPIKE_ERROR_RATE: ${{ vars.SPIKE_ERROR_RATE || '0.05' }}
+          SPIKE_VUS: ${{ vars.SPIKE_VUS || '20' }}
+          SPIKE_MAX_VUS: ${{ vars.SPIKE_MAX_VUS || '150' }}
+          RATE_LIMIT_LOAD_ACTIVE: ${{ vars.RATE_LIMIT_LOAD_ACTIVE || 'false' }}
+          RATE_LIMIT_IDENTITIES: ${{ secrets.RATE_LIMIT_LOAD_IDENTITIES }}
+          RATE_LIMIT_IDENTITY_LIMIT: ${{ vars.RATE_LIMIT_LOAD_IDENTITY_LIMIT || '100' }}
+          RATE_LIMIT_ANON_LIMIT: ${{ vars.RATE_LIMIT_LOAD_ANON_LIMIT || '20' }}
+          RATE_LIMIT_WINDOW_SECONDS: ${{ vars.RATE_LIMIT_LOAD_WINDOW_SECONDS || '60' }}
+          RATE_LIMIT_ANON_PATH: ${{ vars.RATE_LIMIT_ANON_PATH }}
+          RATE_LIMIT_EXEMPTION_HEADER: ${{ vars.RATE_LIMIT_EXEMPTION_HEADER }}
+          RATE_LIMIT_EXEMPTION_SECRET: ${{ secrets.RATE_LIMIT_EXEMPTION_SECRET }}
+          RUN_ENV: staging
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          SPIKE_SUMMARY_PATH: e2e/performance-reports/spike-summary.json
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          if [ -z "${STAGING_URL}" ] || [ -z "${SPIKE_PATH}" ]; then
+            echo "::error::STAGING_URL o vars.SPIKE_PATH/vars.AUTOSCALING_LOAD_PATH ausente: spike no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          mkdir -p e2e/performance-reports
+          set +e
+          mise exec -- k6 run e2e/performance/spike-test.js > e2e/performance-reports/spike-k6.log 2>&1
+          K6_RC=$?
+          set -e
+          tail -n 50 e2e/performance-reports/spike-k6.log || true
+          echo "k6 exit code (diagnóstico): ${K6_RC}"
+          if [ ! -f e2e/performance-reports/spike-summary.json ]; then
+            echo "::error::spike-summary.json ausente tras la corrida (fail-closed)"
+            exit 1
+          fi
+
+      - name: Evaluate spike verdict (recovery within base band ±10%)
+        env:
+          SPIKE_BAND_PCT: ${{ vars.SPIKE_BAND_PCT || '10' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/spike-verdict.mjs \
+            --summary e2e/performance-reports/spike-summary.json \
+            --out e2e/performance-reports/spike-verdict.json \
+            --band-pct "${SPIKE_BAND_PCT}"
+
+      - name: Upload spike test evidence (summary + verdict + log)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-spike-test-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: RATE-LIMIT UNDER LEGITIMATE LOAD (conditional; change
+  # `ci-stage8-security-rate-limit-load`)
+  # Sin job de carga aparte: los contadores viven en load-test.js (y en el
+  # futuro spike). Este job condicional solo evalúa el resultado del load gate
+  # (429 esperados vs inesperados por identidad, 503 inesperados) y valida la
+  # política de exención (solo cabecera secreta en STAGING, registrada en
+  # manifiesto; nunca por IP, nunca en producción). Si staging no tiene
+  # rate-limit activo el job se salta y `stage8-performance` lo acepta como N/A.
+  # ============================================================
+  performance-rate-limit-load:
+    name: 'Stage 8: Rate-limit under legitimate load (conditional)'
+    needs: [performance-load-test-gate]
+    if: ${{ needs.performance-load-test-gate.result == 'success' && vars.RATE_LIMIT_LOAD_ACTIVE == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download load gate artifacts
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-performance-load-gate-${{ github.run_id }}
+          path: e2e/performance-reports
+
+      - name: Validate rate-limit exemption policy (header only, staging)
+        env:
+          EXEMPTION_HEADER: ${{ vars.RATE_LIMIT_EXEMPTION_HEADER }}
+          EXEMPTION_IP: ${{ vars.RATE_LIMIT_EXEMPTION_IP }}
+          EXEMPTION_SECRET_SET: ${{ secrets.RATE_LIMIT_EXEMPTION_SECRET != '' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/rate-limit-exemption.mjs \
+            --manifest docs/ci-cd/stage8-waf-scope-down-manifest.json \
+            --environment staging \
+            --header "${EXEMPTION_HEADER}" \
+            --secret-set "${EXEMPTION_SECRET_SET}" \
+            --ip "${EXEMPTION_IP}" \
+            --out e2e/performance-reports/rate-limit-exemption.json
+
+      - name: Evaluate rate-limit counters from load summary
+        run: |
+          set -euo pipefail
+          node -e "
+            const fs = require('node:fs');
+            const summary = JSON.parse(fs.readFileSync('e2e/performance-reports/summary.json', 'utf8'));
+            const verdict = JSON.parse(fs.readFileSync('e2e/performance-reports/load-verdict.json', 'utf8'));
+            const report = {
+              version: 1,
+              kind: 'stage8-rate-limit-load',
+              generatedAt: new Date().toISOString(),
+              status: verdict.rateLimit?.status ?? 'N/A',
+              summary: summary.rateLimit ?? null,
+              verdict: verdict.rateLimit ?? null,
+            };
+            fs.writeFileSync('e2e/performance-reports/rate-limit-load.json', JSON.stringify(report, null, 2) + '\\n');
+            console.log('Rate-limit under load: ' + report.status + ' unexpected429=' + (report.summary?.unexpected429 ?? 0) + ' unexpected503=' + (report.summary?.unexpected503 ?? 0));
+            if (report.status === 'FAIL' || (report.summary?.unexpected429 ?? 0) > 0 || (report.summary?.unexpected503 ?? 0) > 0) {
+              process.exit(1);
+            }
+          "
+
+      - name: Upload rate-limit load evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-rate-limit-load-${{ github.run_id }}
+          path: e2e/performance-reports
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 8: AUTOSCALING VALIDATION (change `ci-stage8-autoscaling-validation`)
+  # Condicional: solo si producción tiene HPA (`vars.PROD_HPA_ENABLED == 'true'`).
+  # Sin HPA el job se salta y `stage8-performance` autoriza el skip como N/A.
+  # Mide: HPA staging == prod con behavior explícito → decisión de escalar →
+  # réplicas Ready → p95 recuperado → scale-in. Si staging no escala nodos
+  # como producción, registra "nivel nodo NO validado" (no falla por nodo).
+  # ============================================================
+  performance-autoscaling-validation:
+    name: 'Stage 8: Auto-scaling Validation (conditional HPA)'
+    needs: [stage7-complete, deploy-staging]
+    if: ${{ needs.stage7-complete.result == 'success' && vars.PROD_HPA_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    environment: staging
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-autoscaling-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Capture HPA manifests (staging and production)
+        env:
+          STAGING_CLUSTER: ${{ vars.STAGING_EKS_CLUSTER }}
+          PROD_CLUSTER: ${{ vars.PROD_EKS_CLUSTER }}
+          NAMESPACE: ${{ vars.EKS_NAMESPACE || 'default' }}
+          HPA_NAME: ${{ vars.AUTOSCALING_HPA_NAME || 'api' }}
+          REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/autoscaling"
+          if [ -z "${STAGING_CLUSTER}" ] || [ -z "${PROD_CLUSTER}" ]; then
+            echo "::error::STAGING_EKS_CLUSTER y PROD_EKS_CLUSTER son obligatorios para la validación de auto-scaling"
+            exit 1
+          fi
+          aws eks update-kubeconfig --name "${STAGING_CLUSTER}" --region "${REGION}"
+          kubectl get hpa "${HPA_NAME}" -n "${NAMESPACE}" -o json > "$RUNNER_TEMP/autoscaling/staging-hpa.json"
+          aws eks update-kubeconfig --name "${PROD_CLUSTER}" --region "${REGION}"
+          kubectl get hpa "${HPA_NAME}" -n "${NAMESPACE}" -o json > "$RUNNER_TEMP/autoscaling/prod-hpa.json"
+          aws eks update-kubeconfig --name "${STAGING_CLUSTER}" --region "${REGION}"
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup mise (k6 installed below)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          install: false
+          cache: false
+
+      - name: Install k6 via mise (locked)
+        run: mise install --locked "aqua:grafana/k6@2.4.0"
+
+      # Observación en segundo plano (réplicas HPA/Ready + p95 Prometheus) y
+      # carga k6 en primer plano. Duraciones por variables para acotar el job.
+      - name: Run autoscaling load and collect observations
+        working-directory: e2e
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          AUTOSCALING_LOAD_PATH: ${{ vars.AUTOSCALING_LOAD_PATH }}
+          LOAD_RATE: ${{ vars.AUTOSCALING_LOAD_RATE || '20' }}
+          LOAD_UP_SECONDS: ${{ vars.AUTOSCALING_LOAD_UP_SECONDS || '60' }}
+          LOAD_HOLD_SECONDS: ${{ vars.AUTOSCALING_LOAD_HOLD_SECONDS || '120' }}
+          LOAD_DOWN_SECONDS: ${{ vars.AUTOSCALING_LOAD_DOWN_SECONDS || '60' }}
+          OBSERVE_DURATION_SECONDS: ${{ vars.AUTOSCALING_OBSERVE_SECONDS || '300' }}
+          LOAD_START_OFFSET_SECONDS: '5'
+          RUN_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_RUNNER: ${{ runner.name }}
+          HPA_NAME: ${{ vars.AUTOSCALING_HPA_NAME || 'api' }}
+          KUBE_NAMESPACE: ${{ vars.EKS_NAMESPACE || 'default' }}
+          PROM_URL: ${{ secrets.PROM_URL }}
+          PROM_P95_QUERY: ${{ secrets.PROM_P95_QUERY }}
+          NODE_LEVEL_EXPECTED: ${{ vars.PROD_NODE_AUTOSCALING_ENABLED || 'false' }}
+          NODE_LEVEL_SCALED: ${{ vars.STAGING_NODE_AUTOSCALING_ENABLED || 'false' }}
+          OUT: '$RUNNER_TEMP/autoscaling/observations.json'
+        run: |
+          set -euo pipefail
+          RUN_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export RUN_DATE
+          node ../scripts/ci/autoscaling-observe.mjs &
+          OBS_PID=$!
+          set +e
+          mise exec -- k6 run autoscaling-load.js
+          K6_RC=$?
+          set -e
+          wait "${OBS_PID}"
+          if [ "${K6_RC}" -ne 0 ]; then
+            echo "::error::k6 load falló (exit ${K6_RC}); la evidencia de observación se conserva para diagnóstico"
+            exit 1
+          fi
+
+      - name: Evaluate HPA parity and scaling metrics
+        env:
+          TARGET_P95_MS: ${{ vars.AUTOSCALING_TARGET_P95_MS }}
+          WINDOW_SECONDS: ${{ vars.AUTOSCALING_WINDOW_SECONDS || '300' }}
+        run: |
+          set -euo pipefail
+          ARGS=(--staging-hpa "$RUNNER_TEMP/autoscaling/staging-hpa.json" --prod-hpa "$RUNNER_TEMP/autoscaling/prod-hpa.json" --observations "$RUNNER_TEMP/autoscaling/observations.json" --out "$RUNNER_TEMP/autoscaling/autoscaling-validation.json" --window-seconds "${WINDOW_SECONDS}")
+          if [ -n "${TARGET_P95_MS}" ]; then ARGS+=(--target-p95-ms "${TARGET_P95_MS}"); fi
+          node scripts/ci/autoscaling-validation.mjs "${ARGS[@]}"
+
+      - name: Publish node-level note in job summary
+        if: always()
+        run: |
+          set -euo pipefail
+          REPORT="$RUNNER_TEMP/autoscaling/autoscaling-validation.json"
+          if [ -f "${REPORT}" ]; then
+            NOTE="$(jq -r '.nodeLevelNote' "${REPORT}")"
+          else
+            NOTE="nivel nodo NO validado (sin reporte: ejecución incompleta)"
+          fi
+          echo "## Stage 8 Auto-scaling Validation" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Nivel nodo: ${NOTE}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload autoscaling validation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-performance-autoscaling-validation-${{ github.run_id }}
+          path: ${{ runner.temp }}/autoscaling
+          retention-days: 30
+          if-no-files-found: warn
+
+  stage8-performance-complete:
+    name: Stage 8 Performance Complete
+    needs:
+      - performance-lighthouse-budget
+      - performance-perf-smoke
+      - performance-load-test-gate
+      - performance-spike-test
+      - performance-rate-limit-load
+      - performance-autoscaling-validation
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 8 performance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          PROD_HPA_ENABLED: ${{ vars.PROD_HPA_ENABLED }}
+          FRONTEND_ENABLED: ${{ vars.FRONTEND_ENABLED }}
+          RATE_LIMIT_LOAD_ACTIVE: ${{ vars.RATE_LIMIT_LOAD_ACTIVE }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage8-performance
+
+  stage8-complete:
+    name: Stage 8 Complete
+    needs: [stage8-performance-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 8 global verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage8-complete
+
+  # ============================================================
+  # STAGE 9 GOVERNANCE: COMPLIANCE EVIDENCE ARCHIVE
+  # (change `cd-stage9-evidence-archive`)
+  # Copia duradera (antes del vencimiento de 90 d) de evidencia Stage 7 +
+  # manifiesto (`evidence-manifest.json` de
+  # `ci-stage7-release-readiness-report`) + resúmenes Stage 8. Verifica
+  # SHA-256 de cada archivo contra el manifiesto (fail-closed). Es para
+  # auditoría/compliance, NO es fallback del gate de aceptación.
+  # ============================================================
+  cd-stage9-evidence-archive:
+    name: 'Stage 9: Compliance Evidence Archive'
+    needs:
+      [
+        governance-acceptance-record,
+        governance-release-readiness-report,
+        stage8-complete,
+      ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 acceptance record
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: archive-input/acceptance
+
+      - name: Download Stage 7 release readiness evidence (manifest + waiver register)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: archive-input/readiness
+
+      - name: Download Stage 8 summaries
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: evidence-performance-*-${{ github.run_id }}
+          path: archive-input/stage8
+
+      - name: Verify SHA-256 and build compliance evidence archive (fail-closed)
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find archive-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/stage9-evidence-archive.mjs \
+            --manifest "${MANIFEST:-archive-input/readiness/evidence-manifest.json}" \
+            --input archive-input/readiness \
+            --input archive-input/acceptance \
+            --input archive-input/stage8 \
+            --out stage9-archive
+
+      - name: Upload compliance evidence archive
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-compliance-archive-${{ github.run_id }}
+          path: stage9-archive
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 TESTING: ACCEPTANCE VERIFICATION
+  # (change `cd-stage9-acceptance-verification`)
+  # Verifica el Acceptance record de Stage 7 SIN repetir UAT: integridad
+  # SHA-256 vs manifiesto, disponibilidad (fail-closed: artifact/run vencido
+  # → FAIL, sin fallback), enlace exacto (commit + digest del candidato),
+  # vigencia 30 d, completitud, waivers, SoD, rechazo y ruta hotfix.
+  # Gate bloqueante: un skip no está autorizado en `stage9-testing`.
+  # Necesita `cd-stage9-evidence-archive` por orden de change: la copia
+  # duradera es para auditoría, NO es fallback del gate ni desbloquea un
+  # artifact vencido.
+  # ============================================================
+  cd-stage9-acceptance-verification:
+    name: 'Stage 9: Acceptance Verification (UAT record, fail-closed)'
+    needs:
+      [deploy-staging, governance-acceptance-record, cd-stage9-evidence-archive]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 acceptance record (Stage 9)
+        id: download-record
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: acceptance-input
+
+      - name: Download Stage 7 release readiness evidence (manifest + waiver register)
+        id: download-readiness
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: readiness-input
+
+      - name: Verify acceptance record (Stage 9 gate, fail-closed)
+        env:
+          ARTIFACT_AVAILABLE: ${{ steps.download-record.outcome == 'success' && steps.download-readiness.outcome == 'success' }}
+          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          STAGE9_RECORD_MAX_AGE_DAYS: ${{ vars.STAGE9_RECORD_MAX_AGE_DAYS || '30' }}
+          STAGE9_HOTFIX_MODE: ${{ vars.STAGE9_HOTFIX_MODE || 'false' }}
+          STAGE9_DEPLOY_DATE: ${{ vars.STAGE9_DEPLOY_DATE }}
+          STAGE9_POST_REVIEW_COMPLETED_AT: ${{ vars.STAGE9_POST_REVIEW_COMPLETED_AT }}
+          STAGE9_POST_REVIEW_WAIVER_DEADLINE: ${{ vars.STAGE9_POST_REVIEW_WAIVER_DEADLINE }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find acceptance-input -name 'acceptance-record.json' -type f 2>/dev/null | head -n 1 || true)"
+          MANIFEST="$(find readiness-input -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          WAIVERS="$(find readiness-input -name 'waiver-register.json' -type f 2>/dev/null | head -n 1 || true)"
+          ARGS=(
+            --record "${RECORD:-acceptance-input/acceptance-record.json}"
+            --manifest "${MANIFEST:-readiness-input/evidence-manifest.json}"
+            --candidate-commit "${CANDIDATE_COMMIT}"
+            --candidate-digest "${CANDIDATE_DIGEST}"
+            --max-age-days "${STAGE9_RECORD_MAX_AGE_DAYS}"
+            --artifact-available "${ARTIFACT_AVAILABLE}"
+            --out stage9-reports/acceptance-verification.json
+          )
+          if [ -n "${WAIVERS}" ]; then ARGS+=(--waivers "${WAIVERS}"); fi
+          if [ "${STAGE9_HOTFIX_MODE}" = "true" ]; then ARGS+=(--hotfix); fi
+          if [ -n "${STAGE9_DEPLOY_DATE}" ]; then ARGS+=(--deploy-date "${STAGE9_DEPLOY_DATE}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_COMPLETED_AT}" ]; then ARGS+=(--post-review-completed-at "${STAGE9_POST_REVIEW_COMPLETED_AT}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}" ]; then ARGS+=(--post-review-waiver-deadline "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}"); fi
+          node scripts/ci/stage9-acceptance-verification.mjs "${ARGS[@]}"
+
+      - name: Upload Stage 9 acceptance verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-acceptance-verification-${{ github.run_id }}
+          path: stage9-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 SECURITY: POLICY-AS-CODE — INGRESS PÚBLICO CON wafv2-acl-arn
+  # (change `cd-stage9-policy-waf-ingress`)
+  # Bloqueante: todo Ingress con class `alb` (público) DEBE declarar la
+  # anotación `alb.ingress.kubernetes.io/wafv2-acl-arn`; sin ella el AWS
+  # Load Balancer Controller desasocia la web ACL. Evalúa manifests
+  # renderizados (YAML/JSON) antes del deploy; fail-closed.
+  # `vars.STAGE9_INGRESS_MANIFEST_PATH` apunta al directorio/archivo de
+  # manifests (default `deploy`; sin Ingress alb en el repo, 0 aplicables).
+  # ============================================================
+  cd-stage9-policy-waf-ingress:
+    name: 'Stage 9: Policy WAF Ingress (wafv2-acl-arn)'
+    needs: [deploy-staging]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Enforce wafv2-acl-arn on public ALB Ingress manifests (fail-closed)
+        env:
+          MANIFEST_INPUT: ${{ vars.STAGE9_INGRESS_MANIFEST_PATH || 'deploy' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/policy-waf-ingress.mjs \
+            --input "${MANIFEST_INPUT}" \
+            --out stage9-reports/policy-waf-ingress.json
+
+      - name: Upload policy WAF ingress evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-policy-waf-ingress-${{ github.run_id }}
+          path: stage9-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 SECURITY: SECURITY GATE (DAST + Prowler, fail-closed)
+  # (change `cd-stage9-security-gate`)
+  # Bloqueante: descarga los artifacts de Stage 7 SECURITY (DAST activo +
+  # Prowler) y emite veredicto por severidad. Artifact ausente, formato
+  # inválido o hallazgo sobre threshold → FAIL. Threshold configurable con
+  # `vars.STAGE9_SECURITY_MAX_CRITICAL` / `vars.STAGE9_SECURITY_MAX_HIGH`
+  # (default 0 críticos / 0 altos). Prowler vive en scheduled-security.yml
+  # (otro run): por defecto busca el artifact en este run; si se define
+  # `vars.STAGE9_PROWLER_RUN_ID`, lo descarga de ese run.
+  # ============================================================
+  cd-stage9-security-gate:
+    name: 'Stage 9: Security Gate (DAST + Prowler)'
+    needs: [security-dast-active-scan]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 DAST artifact
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-security-dast-active-scan-${{ github.run_id }}
+          path: stage9-evidence/dast
+
+      - name: Download Stage 7 Prowler artifact (same run)
+        if: vars.STAGE9_PROWLER_RUN_ID == ''
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: evidence-security-cloud-posture-prowler-*
+          path: stage9-evidence/prowler
+
+      - name: Download Stage 7 Prowler artifact (configured run)
+        if: vars.STAGE9_PROWLER_RUN_ID != ''
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: evidence-security-cloud-posture-prowler-*
+          run-id: ${{ vars.STAGE9_PROWLER_RUN_ID }}
+          github-token: ${{ github.token }}
+          path: stage9-evidence/prowler
+
+      - name: Evaluate Stage 9 security verdict (fail-closed)
+        env:
+          MAX_CRITICAL: ${{ vars.STAGE9_SECURITY_MAX_CRITICAL || '0' }}
+          MAX_HIGH: ${{ vars.STAGE9_SECURITY_MAX_HIGH || '0' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage9-security-gate.mjs \
+            --dast-dir stage9-evidence/dast \
+            --prowler-dir stage9-evidence/prowler \
+            --max-critical "${MAX_CRITICAL}" \
+            --max-high "${MAX_HIGH}" \
+            --out stage9-reports/security-gate.json
+
+      - name: Upload security gate evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-security-gate-${{ github.run_id }}
+          path: stage9-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 SECURITY: PENTEST EVIDENCE VERIFICATION (conditional, fail-closed)
+  # (change `cd-stage9-pentest-verification`)
+  # Gate CONDICIONAL y por EVIDENCIA (no ejecuta pentest). Exigible por:
+  #   (a) contrato/cliente/norma (`vars.STAGE9_PENTEST_CONTRACT_REQUIRED`),
+  #   (b) cambio significativo (registro `vars.STAGE9_PENTEST_SIGNIFICANT_CHANGES_PATH`
+  #       o `vars.STAGE9_PENTEST_RELEASE_SIGNIFICANT=true`),
+  #   (c) piso de 12 meses desde el último informe.
+  # Sin trigger → N/A justificado. Exigible → fail-closed: integridad SHA-256
+  # (digest del artifact o `vars.STAGE9_PENTEST_EVIDENCE_SHA256`) + vínculo
+  # commit/digest, contrato, vigencia, scope, metodología, tester (ADVISORY si
+  # no es independiente), críticos/altos + waivers Stage 7, entorno SOLO
+  # staging (producción con excepción escrita), precondiciones AWS.
+  # Evidencia: artifact por run-id (`vars.STAGE9_PENTEST_RUN_ID`, token con
+  # actions:read) o archivo commiteado `docs/ci-cd/pentest-evidence.json`.
+  # Aviso de vencimiento (30 días antes, informativo): workflow programado
+  # `.github/workflows/stage9-pentest-expiry.yml`.
+  # ============================================================
+  cd-stage9-pentest-verification:
+    name: 'Stage 9: Pentest Evidence Verification (conditional, fail-closed)'
+    needs: [deploy-staging, stage9-testing, stage9-performance]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 release readiness evidence (manifest + waiver register)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: pentest-input/readiness
+
+      - name: Evaluate Stage 9 pentest verification (fail-closed)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CANDIDATE_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          EVIDENCE_PATH: ${{ vars.STAGE9_PENTEST_EVIDENCE_PATH || 'docs/ci-cd/pentest-evidence.json' }}
+          PENTEST_RUN_ID: ${{ vars.STAGE9_PENTEST_RUN_ID }}
+          PENTEST_ARTIFACT_NAME: ${{ vars.STAGE9_PENTEST_ARTIFACT_NAME || 'pentest-evidence' }}
+          EVIDENCE_SHA256: ${{ vars.STAGE9_PENTEST_EVIDENCE_SHA256 }}
+          CONTRACT_REQUIRED: ${{ vars.STAGE9_PENTEST_CONTRACT_REQUIRED || 'false' }}
+          CONTRACT_REF: ${{ vars.STAGE9_PENTEST_CONTRACT_REF }}
+          SIGNIFICANT_CHANGES: ${{ vars.STAGE9_PENTEST_SIGNIFICANT_CHANGES_PATH || 'docs/ci-cd/pentest-significant-changes.json' }}
+          RELEASE_SIGNIFICANT: ${{ vars.STAGE9_PENTEST_RELEASE_SIGNIFICANT || 'false' }}
+          SIGNIFICANT_CHANGE_DATE: ${{ vars.STAGE9_PENTEST_SIGNIFICANT_CHANGE_DATE }}
+          ARCHITECTURE_COMPONENTS: ${{ vars.STAGE9_PENTEST_ARCHITECTURE_COMPONENTS }}
+          AWS_APPROVAL_REF: ${{ vars.AWS_PENTEST_APPROVAL_REF }}
+          CHANGE_REQUEST: ${{ vars.STAGE9_CHANGE_REQUEST_REF }}
+          MAX_AGE_MONTHS: ${{ vars.STAGE9_PENTEST_MAX_AGE_MONTHS || '12' }}
+          NOTICE_DAYS: ${{ vars.STAGE9_PENTEST_NOTICE_DAYS || '30' }}
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find pentest-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          WAIVERS="$(find pentest-input/readiness -name 'waiver-register.json' -type f 2>/dev/null | head -n 1 || true)"
+          ARGS=(
+            --out stage9-reports/pentest-verification.json
+            --contract-required "${CONTRACT_REQUIRED}"
+            --contract-ref "${CONTRACT_REF}"
+            --significant-changes "${SIGNIFICANT_CHANGES}"
+            --release-significant "${RELEASE_SIGNIFICANT}"
+            --architecture-components "${ARCHITECTURE_COMPONENTS}"
+            --max-age-months "${MAX_AGE_MONTHS}"
+            --notice-days "${NOTICE_DAYS}"
+            --aws-approval-ref "${AWS_APPROVAL_REF}"
+            --change-request "${CHANGE_REQUEST}"
+          )
+          if [ -n "${SIGNIFICANT_CHANGE_DATE}" ]; then ARGS+=(--significant-change-date "${SIGNIFICANT_CHANGE_DATE}"); fi
+          if [ -n "${EVIDENCE_SHA256}" ]; then ARGS+=(--evidence-sha256 "${EVIDENCE_SHA256}"); fi
+          if [ -n "${MANIFEST}" ]; then ARGS+=(--manifest "${MANIFEST}" --candidate-commit "${GITHUB_SHA}" --candidate-digest "${CANDIDATE_DIGEST}"); fi
+          if [ -n "${WAIVERS}" ]; then ARGS+=(--waiver-register "${WAIVERS}"); fi
+          if [ -n "${PENTEST_RUN_ID}" ]; then
+            ARGS+=(--artifact-run-id "${PENTEST_RUN_ID}" --artifact-name "${PENTEST_ARTIFACT_NAME}" --github-repository "${GITHUB_REPOSITORY}" --artifact-out stage9-evidence/pentest)
+          else
+            ARGS+=(--evidence "${EVIDENCE_PATH}")
+          fi
+          node scripts/ci/stage9-pentest-verification.mjs "${ARGS[@]}"
+
+      - name: Upload pentest verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-pentest-verification-${{ github.run_id }}
+          path: stage9-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 GOVERNANCE: GOVERNANCE GATE (A -> B -> C, fail-closed)
+  # (change `cd-stage9-governance-gate`)
+  # A (automático): integridad/enlace (manifiesto Stage 7 + run records
+  #   Stage 8), quality por registro Stage 4 (sin API viva), security por
+  #   readiness.json Stage 7, release notes/CHANGELOG, policy-as-code (plan
+  #   read-only, task definition por digest, WAF ALB + prueba negativa),
+  #   rollback gate, code freeze, waivers/SoD. Un FAIL en A no llega a B.
+  # B (humano): clasificación de riesgo, digest+commit fijados antes del job,
+  #   caducidad <=7 d, prevent self-review (SoD registrado), SRB solo si riesgo
+  #   alto, change request (Issue con plantilla). Approval record en
+  #   `vars.STAGE9_APPROVAL_RECORD_PATH` (producido por stage9-approval-gate).
+  # C (sellado): release evidence bundle adjunto a release en BORRADOR
+  #   (`draftRelease=true`); rechazo conservado y bloqueante.
+  # Ruta de emergencia: `vars.STAGE9_EMERGENCY=true` (checklist reducido +
+  #   post-revisión).
+  # ============================================================
+  cd-stage9-governance-gate:
+    name: 'Stage 9: Governance Gate (A -> B -> C, fail-closed)'
+    needs:
+      [deploy-staging, stage9-testing, stage9-performance, stage9-security]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 acceptance record
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: governance-input/acceptance
+
+      - name: Download Stage 7 release readiness evidence
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: governance-input/readiness
+
+      - name: Download Stage 8 load gate evidence (perf run record)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-performance-load-gate-${{ github.run_id }}
+          path: governance-input/stage8
+
+      - name: Download rendered task definition (staging)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: task-definition-staging-${{ github.sha }}
+          path: governance-input/task-definition
+
+      - name: Download Stage 9 testing evidence
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage9-acceptance-verification-${{ github.run_id }}
+          path: governance-input/stage9-testing
+
+      - name: Download Stage 9 security evidence
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage9-security-gate-${{ github.run_id }}
+          path: governance-input/stage9-security
+
+      - name: Download Stage 9 compliance evidence archive
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage9-compliance-archive-${{ github.run_id }}
+          path: governance-input/archive
+
+      - name: 'Phase A: automated governance checks (fail-closed)'
+        id: phase-a
+        env:
+          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          QUALITY_RECORD: ${{ vars.STAGE9_QUALITY_RECORD_PATH || 'stage9-evidence/quality-record.json' }}
+          PLAN_PATH: ${{ vars.STAGE9_TERRAFORM_PLAN_PATH || 'stage9-evidence/tfplan.json' }}
+          TASK_DEF_OVERRIDE: ${{ vars.STAGE9_TASK_DEFINITION_PATH }}
+          DEPLOYMENT_RECORD: ${{ vars.STAGE9_DEPLOYMENT_RECORD_PATH || 'stage9-evidence/deployment-record.json' }}
+          MIGRATIONS: ${{ vars.STAGE9_MIGRATIONS_PATH || 'stage9-evidence/migrations.json' }}
+          CODE_FREEZE: ${{ vars.STAGE9_CODE_FREEZE_PATH || 'config/code-freeze.json' }}
+          WAF_MANIFESTS: ${{ vars.STAGE9_INGRESS_MANIFEST_PATH || 'deploy' }}
+          VERSION: ${{ vars.STAGE9_CANDIDATE_VERSION }}
+          RELEASE_NOTES: ${{ vars.STAGE9_RELEASE_NOTES_PATH || 'stage9-evidence/RELEASE_NOTES.md' }}
+          CHANGELOG: ${{ vars.STAGE9_CHANGELOG_PATH || 'CHANGELOG.md' }}
+          CHANGED_PATHS: ${{ vars.STAGE9_CHANGED_PATHS }}
+          LABELS: ${{ vars.STAGE9_LABELS }}
+          AUTHOR: ${{ vars.STAGE9_CHANGE_AUTHOR || github.actor }}
+          APPROVER: ${{ vars.STAGE9_APPROVER || '' }}
+          EMERGENCY: ${{ vars.STAGE9_EMERGENCY || 'false' }}
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find governance-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          READINESS="$(find governance-input/readiness -name 'readiness.json' -type f 2>/dev/null | head -n 1 || true)"
+          WAIVERS="$(find governance-input/readiness -name 'waiver-register.json' -type f 2>/dev/null | head -n 1 || true)"
+          RUN_RECORD="$(find governance-input -name 'perf-run-record.json' -type f 2>/dev/null | head -n 1 || true)"
+          TASK_DEF="${TASK_DEF_OVERRIDE}"
+          if [ -z "${TASK_DEF}" ]; then
+            TASK_DEF="$(find governance-input/task-definition -name '*.json' -type f 2>/dev/null | head -n 1 || true)"
+          fi
+          ARGS=(
+            --phase a
+            --candidate-commit "${CANDIDATE_COMMIT}"
+            --candidate-digest "${CANDIDATE_DIGEST}"
+            --input governance-input
+            --quality-record "${QUALITY_RECORD}"
+            --plan "${PLAN_PATH}"
+            --deployment-record "${DEPLOYMENT_RECORD}"
+            --migrations "${MIGRATIONS}"
+            --code-freeze "${CODE_FREEZE}"
+            --version "${VERSION}"
+            --release-notes "${RELEASE_NOTES}"
+            --changelog "${CHANGELOG}"
+            --changed-paths "${CHANGED_PATHS}"
+            --labels "${LABELS}"
+            --author "${AUTHOR}"
+            --approver "${APPROVER}"
+            --emergency "${EMERGENCY}"
+            --out-dir stage9-governance
+          )
+          if [ -n "${MANIFEST}" ]; then ARGS+=(--manifest "${MANIFEST}"); fi
+          if [ -n "${READINESS}" ]; then ARGS+=(--readiness "${READINESS}"); fi
+          if [ -n "${WAIVERS}" ]; then ARGS+=(--waiver-register "${WAIVERS}"); fi
+          if [ -n "${RUN_RECORD}" ]; then ARGS+=(--run-record "${RUN_RECORD}"); fi
+          if [ -n "${TASK_DEF}" ]; then ARGS+=(--task-definition "${TASK_DEF}"); fi
+          if [ -e "${WAF_MANIFESTS}" ]; then ARGS+=(--waf-manifests "${WAF_MANIFESTS}"); fi
+          node scripts/ci/stage9-governance-gate.mjs "${ARGS[@]}"
+
+      - name: 'Phase B: human approval (only if A passed)'
+        id: phase-b
+        if: always()
+        env:
+          APPROVAL_RECORD: ${{ vars.STAGE9_APPROVAL_RECORD_PATH || 'stage9-evidence/approval-record.json' }}
+          AUTHOR: ${{ vars.STAGE9_CHANGE_AUTHOR || github.actor }}
+        run: |
+          set -euo pipefail
+          NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          node scripts/ci/stage9-governance-gate.mjs \
+            --phase b \
+            --phase-a stage9-governance/phase-a.json \
+            --approval-record "${APPROVAL_RECORD}" \
+            --author "${AUTHOR}" \
+            --now "${NOW}" \
+            --out-dir stage9-governance
+
+      - name: 'Phase C: sealing (release evidence bundle on draft release)'
+        id: phase-c
+        if: always()
+        env:
+          RELEASE_DRAFT: ${{ vars.STAGE9_RELEASE_DRAFT || 'false' }}
+          RELEASE_REF: ${{ vars.STAGE9_RELEASE_REF }}
+          VERSION: ${{ vars.STAGE9_CANDIDATE_VERSION }}
+        run: |
+          set -euo pipefail
+          NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          ARGS=(
+            --phase c
+            --phase-a stage9-governance/phase-a.json
+            --phase-b stage9-governance/phase-b.json
+            --draft-release "${RELEASE_DRAFT}"
+            --release-ref "${RELEASE_REF}"
+            --version "${VERSION}"
+            --now "${NOW}"
+            --out-dir stage9-governance
+          )
+          MANIFEST="$(find governance-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "${MANIFEST}" ]; then ARGS+=(--files "${MANIFEST}"); fi
+          node scripts/ci/stage9-governance-gate.mjs "${ARGS[@]}"
+
+      - name: Upload governance gate evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-governance-gate-${{ github.run_id }}
+          path: stage9-governance
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 PERFORMANCE: PERFORMANCE RECORD VERIFICATION (fail-closed)
+  # (change `cd-stage9-performance-verification`)
+  # Verifica el record de performance de Stage 8 SIN ejecutar pruebas de carga:
+  # integridad SHA-256 (archivos del run record + baseline.json), enlace
+  # exacto (commit + digest == candidato Stage 10), soak reciente (última
+  # corrida exitosa de `stage8-soak.yml`, misma línea de versión y edad <= N
+  # días vía API con actions:read), baseline no aflojado vs `main`
+  # (`e2e/performance/baseline.json`) y veredicto (`perf-verdict.json`: FAIL
+  # en load/spike/unexpected429 bloquea; WARN-ONLY según modo configurado).
+  # Artifact/run expirado → FAIL. Consume los artifacts
+  # `evidence-performance-*-<run_id>` del mismo run.
+  # ============================================================
+  cd-stage9-performance-verification:
+    name: 'Stage 9: Performance Record Verification (fail-closed)'
+    needs: [deploy-staging, stage8-complete]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 8 performance artifacts (same run)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: evidence-performance-*-${{ github.run_id }}
+          path: perf-input
+
+      - name: Verify Stage 8 performance record (fail-closed)
+        env:
+          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_DIGEST: ${{ needs.deploy-staging.outputs.digest }}
+          VERSION_LINE: ${{ vars.STAGE9_CANDIDATE_VERSION_LINE }}
+          SOAK_MAX_AGE_DAYS: ${{ vars.STAGE9_SOAK_MAX_AGE_DAYS || '30' }}
+          PERF_MODE: ${{ vars.STAGE9_PERF_VERDICT_MODE || 'auto' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            --input perf-input
+            --main-baseline e2e/performance/baseline.json
+            --candidate-commit "${CANDIDATE_COMMIT}"
+            --candidate-digest "${CANDIDATE_DIGEST}"
+            --mode "${PERF_MODE}"
+            --soak-max-age-days "${SOAK_MAX_AGE_DAYS}"
+            --github-repository "${GITHUB_REPOSITORY}"
+            --out stage9-reports/performance-verification.json
+          )
+          if [ -n "${VERSION_LINE}" ]; then ARGS+=(--version-line "${VERSION_LINE}"); fi
+          node scripts/ci/stage9-performance-verification.mjs "${ARGS[@]}"
+
+      - name: Upload performance verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage9-performance-verification-${{ github.run_id }}
+          path: stage9-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 9 AGGREGATORS (change `cd-stage9-aggregator-topology`)
+  # 5 agregadores con veredicto ESTRICTO: ningún skip está autorizado
+  # (`ALLOWED_SKIP`/`DISABLED_JOBS` vacíos para `stage9-*`). Stage 9 es el
+  # gate final antes del deploy a producción.
+  # `stage9-testing` lo registra `cd-stage9-acceptance-verification`.
+  # `stage9-performance` agrega `cd-stage9-performance-verification`
+  # (change `cd-stage9-performance-verification`).
+  # `stage9-security` agrega `cd-stage9-policy-waf-ingress`,
+  # `cd-stage9-security-gate` y `cd-stage9-pentest-verification`.
+  # `stage9-governance` agrega `cd-stage9-evidence-archive` y
+  # `cd-stage9-governance-gate` (A -> B -> C, fail-closed; el approval humano
+  # de `stage9-approval-gate.yml` alimenta la fase B).
+  # ============================================================
+  stage9-testing:
+    name: Stage 9 Testing Complete
+    needs: [cd-stage9-acceptance-verification]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 9 testing verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage9-testing
+
+  stage9-performance:
+    name: Stage 9 Performance Complete
+    needs: [cd-stage9-performance-verification]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 9 performance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage9-performance
+
+  stage9-governance:
+    name: Stage 9 Governance Complete
+    needs: [cd-stage9-evidence-archive, cd-stage9-governance-gate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 9 governance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage9-governance
+
+  stage9-security:
+    name: Stage 9 Security Complete
+    needs:
+      [
+        cd-stage9-policy-waf-ingress,
+        cd-stage9-security-gate,
+        cd-stage9-pentest-verification,
+      ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 9 security verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage9-security
+
+  stage9-complete:
+    name: Stage 9 Complete
+    needs:
+      - stage9-testing
+      - stage9-performance
+      - stage9-governance
+      - stage9-security
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 9 global verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage9-complete
+
+  # ============================================================
+  # STAGE 10: DEPLOY PRECONDITIONS (fail-closed)
+  # (change `cd-stage10-deploy-preconditions`)
+  # Bloqueante, fail-closed (NO if: always()). Antes de aplicar verifica:
+  #   - digest candidato == record PASS de Stage 9 == digest de staging
+  #     (sin rebuild); record vigente (commit SHA + digest + edad maxima);
+  #   - gh attestation verify (provenance + SBOM SPDX + CycloneDX) con
+  #     issuer y signer workflow del build;
+  #   - probe OIDC (sub real validado; aud=sts.amazonaws.com; IDs inmutables
+  #     si el repo se creo despues de 2026-07-15);
+  #   - credenciales plan (read-only) y apply (mutacion) separadas; el rol
+  #     apply solo se asume tras el gate de Stage 9;
+  #   - concurrencia deploy-production: cancel-in-progress false, encolado.
+  # Reconciliacion (D7): deploy-production conserva sus checks de acceptance
+  # record, release readiness y pin de digest; este job no los duplica:
+  # consume el report PASS de cd-stage9-acceptance-verification y anade
+  # attestation, OIDC, separacion de creds y concurrencia.
+  # ============================================================
+  cd-stage10-deploy-preconditions:
+    name: 'Stage 10: Deploy Preconditions (fail-closed)'
+    needs: [cd-stage9-acceptance-verification]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 9 acceptance verification report
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage9-acceptance-verification-${{ github.run_id }}
+          path: preconditions-input/stage9
+
+      - name: Verify build attestations for the candidate digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find preconditions-input/stage9 -name 'acceptance-verification.json' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -z "${RECORD}" ]; then
+            echo "::error::acceptance-verification.json ausente: precondiciones no verificables (fail-closed)"
+            exit 1
+          fi
+          DIGEST="$(jq -r '.reference.digest // empty' "${RECORD}")"
+          if [ -z "${DIGEST}" ]; then
+            echo "::error::digest ausente en el report de Stage 9 (fail-closed)"
+            exit 1
+          fi
+          mkdir -p preconditions-input
+          RESULTS=preconditions-input/attestations.json
+          printf '{"digest":"%s","verifications":[' "${DIGEST}" > "${RESULTS}"
+          FIRST=1
+          for PT in '' 'https://spdx.dev/Document/v2.3' 'https://cyclonedx.org/bom/v1'; do
+            if [ "$FIRST" -eq 0 ]; then printf ',' >> "${RESULTS}"; fi
+            FIRST=0
+            if [ -z "$PT" ]; then PT_ARG=''; PT_JSON='null'; else PT_ARG="--predicate-type $PT"; PT_JSON="\"$PT\""; fi
+            set +e
+            gh attestation verify "oci://${REPO%%/*}/project-one-server@${DIGEST}" \
+              --repo "$REPO" \
+              --signer-workflow "$REPO/.github/workflows/build.yml" \
+              --source-ref refs/heads/main \
+              --deny-self-hosted-runners \
+              $PT_ARG > /tmp/attest-out.txt 2>&1
+            RC=$?
+            set -e
+            if [ "$RC" -eq 0 ]; then
+              printf '{"predicateType":%s,"conclusion":"success","status":"completed","issuer":"https://token.actions.githubusercontent.com","signerWorkflow":"%s"}' "$PT_JSON" "${REPO}/.github/workflows/build.yml" >> "${RESULTS}"
+            else
+              printf '{"predicateType":%s,"conclusion":"failure","status":"completed","issuer":"","signerWorkflow":""}' "$PT_JSON" >> "${RESULTS}"
+            fi
+          done
+          printf ']}' >> "${RESULTS}"
+
+      - name: Verify deploy preconditions (fail-closed)
+        env:
+          STAGE10_CANDIDATE_DIGEST: ${{ vars.STAGE10_CANDIDATE_DIGEST }}
+          STAGE10_STAGING_DIGEST: ${{ vars.STAGE10_STAGING_DIGEST }}
+          STAGE10_PLAN_ROLE_ARN: ${{ vars.STAGE10_PLAN_ROLE_ARN }}
+          STAGE10_APPLY_ROLE_ARN: ${{ vars.STAGE10_APPLY_ROLE_ARN }}
+          STAGE10_OIDC_SUB: ${{ vars.STAGE10_OIDC_SUB }}
+          STAGE10_OIDC_AUD: ${{ vars.STAGE10_OIDC_AUD || 'sts.amazonaws.com' }}
+          STAGE10_OIDC_PROBE_VERIFIED: ${{ vars.STAGE10_OIDC_PROBE_VERIFIED || 'false' }}
+          STAGE10_REPO_CREATED_AFTER_CUTOFF: ${{ vars.STAGE10_REPO_CREATED_AFTER_CUTOFF || 'false' }}
+          STAGE10_RECORD_MAX_AGE_DAYS: ${{ vars.STAGE10_RECORD_MAX_AGE_DAYS || '30' }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find preconditions-input/stage9 -name 'acceptance-verification.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/deploy-preconditions.mjs \
+            --record "${RECORD:-preconditions-input/stage9/acceptance-verification.json}" \
+            --attestation-results preconditions-input/attestations.json \
+            --expected-workflow "${GITHUB_REPOSITORY}/.github/workflows/build.yml" \
+            --workflow .github/workflows/deploy.yml \
+            --out stage10-reports/deploy-preconditions.json
+
+      - name: Upload deploy preconditions evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-deploy-preconditions-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 DEPLOY: ROLL-FORWARD / HOTFIX-FORWARD [F1] (politica)
+  # (change `cd-stage10-roll-forward-hotfix`)
+  # Regla de decision: roll-forward/hotfix-forward [F1] se usa SOLO cuando el
+  # rollback ya no es seguro (CONTRACT ejecutado o datos escritos en formato
+  # nuevo); en caso contrario se prefiere rollback [FF]. El hotfix-forward
+  # pasa por el mismo pipeline con el checklist reducido de Stage 9
+  # (`cd-stage9-acceptance-verification` ruta hotfix).
+  # - cd-stage10-roll-forward-policy-check: deterministico, bloqueante;
+  #   aplica la regla y emite PASS/FAIL (member de stage10-deploy-analysis).
+  # - cd-stage10-roll-forward-hotfix: ejecucion manual (workflow_dispatch) con
+  #   checklist reducido; sin dispatch registra N/A (exit 0, no es skip).
+  # Agregador: membership declarada aqui; needs del agregador lo escribe el
+  # owner topology (cd-stage10-deploy-aggregator-topology).
+  # ============================================================
+  cd-stage10-roll-forward-policy-check:
+    name: 'Stage 10: Roll-forward / Hotfix-forward Policy Check (fail-closed)'
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Apply roll-forward / rollback decision rule (fail-closed)
+        env:
+          STAGE10_REQUESTED_ACTION: ${{ github.event.inputs.hotfix_forward == 'true' && 'hotfix-forward' || vars.STAGE10_REQUESTED_ACTION || '' }}
+          STAGE10_ROLLBACK_SAFE: ${{ vars.STAGE10_ROLLBACK_SAFE || 'true' }}
+          STAGE10_CONTRACT_EXECUTED: ${{ vars.STAGE10_CONTRACT_EXECUTED || 'false' }}
+          STAGE10_NEW_FORMAT_DATA_WRITTEN: ${{ vars.STAGE10_NEW_FORMAT_DATA_WRITTEN || 'false' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-roll-forward-policy.mjs \
+            --mode policy \
+            --out stage10-reports/roll-forward-policy.json
+
+      - name: Upload policy check evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-roll-forward-policy-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  cd-stage10-roll-forward-hotfix:
+    name: 'Stage 10: Roll-forward / Hotfix-forward [F1] (manual workflow_dispatch)'
+    needs: [cd-stage10-canary-analysis-rollback]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 9 acceptance record (hotfix route)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: acceptance-input
+
+      - name: Download release readiness evidence (manifest + waiver register)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: readiness-input
+
+      - name: Evaluate hotfix path (decision rule + reduced Stage 9 checklist)
+        env:
+          STAGE10_HOTFIX_FORWARD: ${{ github.event.inputs.hotfix_forward || 'false' }}
+          STAGE10_HOTFIX_REASON: ${{ github.event.inputs.hotfix_reason || '' }}
+          STAGE10_HOTFIX_APPROVED_BY: ${{ github.event.inputs.hotfix_approved_by || '' }}
+          STAGE10_HOTFIX_DEPLOYED_AT: ${{ github.event.inputs.hotfix_deployed_at || vars.STAGE10_HOTFIX_DEPLOYED_AT || '' }}
+          STAGE10_HOTFIX_CHECKLIST: ${{ github.event.inputs.hotfix_checklist || '' }}
+          STAGE10_ROLLBACK_SAFE: ${{ vars.STAGE10_ROLLBACK_SAFE || 'true' }}
+          STAGE10_CONTRACT_EXECUTED: ${{ vars.STAGE10_CONTRACT_EXECUTED || 'false' }}
+          STAGE10_NEW_FORMAT_DATA_WRITTEN: ${{ vars.STAGE10_NEW_FORMAT_DATA_WRITTEN || 'false' }}
+          STAGE10_POST_REVIEW_COMPLETED_AT: ${{ vars.STAGE9_POST_REVIEW_COMPLETED_AT || '' }}
+          STAGE10_POST_REVIEW_WAIVER_DEADLINE: ${{ vars.STAGE9_POST_REVIEW_WAIVER_DEADLINE || '' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-roll-forward-policy.mjs \
+            --mode hotfix \
+            --out stage10-reports/roll-forward-hotfix.json
+
+      - name: Reuse Stage 9 acceptance verification hotfix route
+        if: github.event.inputs.hotfix_forward == 'true'
+        env:
+          CANDIDATE_COMMIT: ${{ github.sha }}
+          CANDIDATE_DIGEST: ${{ vars.STAGE10_CANDIDATE_DIGEST || '' }}
+          STAGE9_RECORD_MAX_AGE_DAYS: ${{ vars.STAGE9_RECORD_MAX_AGE_DAYS || '30' }}
+          STAGE9_DEPLOY_DATE: ${{ github.event.inputs.hotfix_deployed_at || vars.STAGE9_DEPLOY_DATE || '' }}
+          STAGE9_POST_REVIEW_COMPLETED_AT: ${{ vars.STAGE9_POST_REVIEW_COMPLETED_AT || '' }}
+          STAGE9_POST_REVIEW_WAIVER_DEADLINE: ${{ vars.STAGE9_POST_REVIEW_WAIVER_DEADLINE || '' }}
+        run: |
+          set -euo pipefail
+          RECORD="$(find acceptance-input -name 'acceptance-record.json' -type f 2>/dev/null | head -n 1 || true)"
+          MANIFEST="$(find readiness-input -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          WAIVERS="$(find readiness-input -name 'waiver-register.json' -type f 2>/dev/null | head -n 1 || true)"
+          ARGS=(
+            --hotfix
+            --record "${RECORD:-acceptance-input/acceptance-record.json}"
+            --manifest "${MANIFEST:-readiness-input/evidence-manifest.json}"
+            --candidate-commit "${CANDIDATE_COMMIT}"
+            --candidate-digest "${CANDIDATE_DIGEST}"
+            --max-age-days "${STAGE9_RECORD_MAX_AGE_DAYS}"
+            --out stage10-reports/hotfix-acceptance-verification.json
+          )
+          if [ -n "${WAIVERS}" ]; then ARGS+=(--waivers "${WAIVERS}"); fi
+          if [ -n "${STAGE9_DEPLOY_DATE}" ]; then ARGS+=(--deploy-date "${STAGE9_DEPLOY_DATE}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_COMPLETED_AT}" ]; then ARGS+=(--post-review-completed-at "${STAGE9_POST_REVIEW_COMPLETED_AT}"); fi
+          if [ -n "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}" ]; then ARGS+=(--post-review-waiver-deadline "${STAGE9_POST_REVIEW_WAIVER_DEADLINE}"); fi
+          node scripts/ci/stage9-acceptance-verification.mjs "${ARGS[@]}"
+
+      - name: Upload roll-forward / hotfix evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-roll-forward-hotfix-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 GOVERNANCE: DEPLOYMENT EVENT RECORD (if: always)
+  # (change `cd-stage10-deployment-event-record`)
+  # Bloqueante. Escribe SIEMPRE (if: always(), incluso fallo, aborto y
+  # rollback) el audit trail de produccion via Deployments API
+  # (required_contexts: [], auto_merge: false; in_progress -> success/failure;
+  # deploys previos con exito pasan a inactive). Campos completos (D4).
+  # Procedencia condicional: attestation solo en repo publico o Enterprise
+  # Cloud; si no, digest + SHA-256 del manifiesto (fail-closed). Copia durable
+  # a Stage 9 archive / Stage 11 export (GitHub conserva estados previos 90 d).
+  # needs: [testing-production-smoke, cd-stage10-immutable-release] (la tarea
+  # cita el change cd-stage10-production-smoke; su job en la topologia es
+  # testing-production-smoke).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-deployment-event-record:
+    name: 'Stage 10: Deployment Event Record (if: always)'
+    needs: [testing-production-smoke, cd-stage10-immutable-release]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: write
+      attestations: read
+      actions: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 release readiness evidence (manifest)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: event-input/readiness
+
+      - name: Record deployment event (always)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          STAGE10_DEPLOY_STARTED_AT: ${{ vars.STAGE10_DEPLOY_STARTED_AT || '' }}
+          STAGE10_REPO_VISIBILITY: ${{ vars.STAGE10_REPO_VISIBILITY || 'private' }}
+          STAGE10_GH_PLAN: ${{ vars.STAGE10_GH_PLAN || 'free' }}
+          STAGE10_DEPLOY_OUTCOME: ${{ (needs.testing-production-smoke.result == 'success' && needs.cd-stage10-immutable-release.result == 'success') && 'success' || 'failure' }}
+          STAGE10_COMMIT_SHA: ${{ github.sha }}
+          STAGE10_PREVIOUS_DEPLOY_SHA: ${{ vars.STAGE10_PREVIOUS_DEPLOY_SHA || 'none' }}
+          STAGE10_DEPLOY_DIGEST: ${{ vars.STAGE10_CANDIDATE_DIGEST }}
+          STAGE10_ACTOR: ${{ github.actor }}
+          STAGE10_STRATEGY: ${{ vars.STAGE10_STRATEGY || 'canary' }}
+          STAGE10_STAGE9_RECORD_REF: ${{ vars.STAGE10_STAGE9_RECORD_REF || format('evidence-stage9-acceptance-verification-{0}', github.run_id) }}
+          STAGE10_CANARY_ANALYSIS_RUN: ${{ format('evidence-stage10-canary-analysis-rollback-{0}', github.run_id) }}
+          STAGE10_IAC_PLAN_REF: ${{ vars.STAGE10_IAC_PLAN_REF || 'N/A' }}
+          STAGE10_MIGRATION_EXPAND_REF: ${{ format('evidence-stage10-db-expand-{0}', github.run_id) }}
+          STAGE10_SMOKE_RESULT: ${{ needs.testing-production-smoke.result || 'skipped' }}
+          STAGE10_SMOKE_EVIDENCE_REF: evidence-stage10-production-smoke-${{ github.run_id }}
+          STAGE10_MARK: ${{ vars.STAGE10_DEPLOY_MARK || 'none' }}
+          STAGE10_CHANGE_ID: ${{ vars.STAGE10_CHANGE_ID || format('run:{0}', github.run_id) }}
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find event-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/stage10-deployment-event-record.mjs \
+            --repo "${GITHUB_REPOSITORY}" \
+            --manifest "${MANIFEST:-event-input/readiness/evidence-manifest.json}" \
+            --out stage10-reports/deployment-event-record.json \
+            --archive-out stage10-reports/deployment-event-record.durable.json
+
+      - name: Upload deployment event record (durable copy)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-deployment-event-record-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 GOVERNANCE: IMMUTABLE RELEASE (bloqueante)
+  # (change `cd-stage10-immutable-release`)
+  # Publica el release SOLO tras smoke PASS (gate = resultado del smoke, no
+  # el record). Flujo: `gh release create --draft` (tag del commit) -> adjuntar
+  # notas de version, SBOM y manifiesto -> publicar (`gh release edit
+  # --draft=false`) -> `gh release verify TAG` + `gh release verify-asset TAG
+  # ARCHIVO`; el resultado va al record/artefacto (el deployment event record
+  # ya esta escrito; no se reabre). Precondicion Stage 5: semantic-release usa
+  # `draftRelease: true` en `release.config.mjs` y no publica antes de aprobar.
+  # Reglas: assets publicados no se corrigen (nueva version); titulo y notas
+  # si pueden editarse; tag usado y borrado no se reutiliza (burned tags).
+  # needs: [testing-production-smoke] (la tarea cita el change
+  # cd-stage10-production-smoke; su job en la topologia es
+  # testing-production-smoke).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-immutable-release:
+    name: 'Stage 10: Immutable Release (after smoke PASS)'
+    needs: [testing-production-smoke]
+    if: needs.testing-production-smoke.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download Stage 7 release readiness evidence (manifest)
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-release-readiness-${{ github.run_id }}
+          path: release-input/readiness
+
+      - name: Build release assets (notes, SBOM, manifest)
+        id: release-tag
+        env:
+          RELEASE_TAG: ${{ vars.STAGE10_RELEASE_TAG }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-input
+          TAG="${RELEASE_TAG:-$(git tag --points-at HEAD --list 'v*.*.*' | sort -V | tail -1)}"
+          {
+            echo "## ${TAG:-(sin tag)}"; echo; echo "Commit: ${GITHUB_SHA}"; echo
+            git log -1 --format='%h %s' "${GITHUB_SHA}"
+          } > "release-input/release-notes.md"
+          MANIFEST="$(find release-input/readiness -name 'evidence-manifest.json' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "${MANIFEST}" ]; then cp "${MANIFEST}" release-input/evidence-manifest.json; fi
+          SBOM="$(find release-input/readiness -name 'sbom*.json' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "${SBOM}" ]; then cp "${SBOM}" release-input/sbom.cdx.json; fi
+          if [ -z "${TAG}" ]; then
+            echo "::error::No hay tag vX.Y.Z en el commit ${GITHUB_SHA}: no se puede publicar el release"
+            exit 1
+          fi
+          if [ -z "${MANIFEST}" ] || [ -z "${SBOM}" ]; then
+            echo "::error::Faltan assets obligatorios (manifiesto/SBOM) en evidence-release-readiness-${GITHUB_RUN_ID} (fail-closed)"
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft, attach assets, publish and verify release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          STAGE10_SMOKE_RESULT: ${{ needs.testing-production-smoke.result }}
+          STAGE10_RELEASE_TAG: ${{ steps.release-tag.outputs.tag }}
+          STAGE10_BURNED_TAGS: ${{ vars.STAGE10_BURNED_TAGS || '' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-immutable-release.mjs \
+            --repo "${GITHUB_REPOSITORY}" \
+            --tag "${STAGE10_RELEASE_TAG}" \
+            --commit "${GITHUB_SHA}" \
+            --smoke-result "${STAGE10_SMOKE_RESULT}" \
+            --notes release-input/release-notes.md \
+            --sbom release-input/sbom.cdx.json \
+            --manifest release-input/evidence-manifest.json \
+            --out stage10-reports/immutable-release.json \
+            --record-out stage10-reports/release-verify-record.json
+
+      - name: Upload immutable release evidence (verify result for record)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-immutable-release-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 GOVERNANCE: DORA CAPTURE (advisory, if: always)
+  # (change `cd-stage10-dora-capture`)
+  # Advisory desde dia 1: SOLO emite eventos DORA (frecuencia, lead time con
+  # SHA anterior, cambio fallido y retrabajo por marcas rollback/hotfix); NO
+  # calcula ni exporta (Stage 11). Job separado del record (D3), if: always(),
+  # best-effort: siempre exit 0; fallos como warning. Membership declarada
+  # aqui; el registro en `stage10-deploy-*` (needs) solo lo escribe
+  # `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-dora-capture:
+    name: 'Stage 10: DORA Capture (advisory, if: always)'
+    needs: [cd-stage10-deployment-event-record]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download deployment event record
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage10-deployment-event-record-${{ github.run_id }}
+          path: dora-input/record
+
+      - name: Emit DORA events (advisory, always exit 0)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          RECORD="$(find dora-input/record -name 'deployment-event-record.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/stage10-dora-capture.mjs \
+            --record "${RECORD:-dora-input/record/deployment-event-record.json}" \
+            --environment "${STAGE10_ENVIRONMENT:-production}" \
+            --out stage10-reports/dora-capture.json \
+            --events-out stage10-reports/dora-events.json
+
+      - name: Upload DORA events evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-dora-capture-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 TESTING: PRODUCTION SMOKE (@smoke-prod, read-only)
+  # (change `cd-stage10-production-smoke`)
+  # Bloqueante (gate de release). Corre tras 100% promovido + paso CDN
+  # completado (needs cd-stage10-cdn-invalidation, if: always() + precondicion
+  # explicita; un fallo advisory de CDN no salta ni bloquea falsamente el
+  # gate). Subconjunto @smoke-prod solo lectura (guard estatico anti-escritura),
+  # identidad dedicada read-only via secretos de repo (SMOKE_PROD_EMAIL /
+  # SMOKE_PROD_PASSWORD; nunca admin/cliente), trafico marcado (header
+  # X-Smoke-Prod + User-Agent), timeout total 2-5 min y fail-fast, reintentos 0
+  # (test flaky = ADVERTENCIA visible, nunca silenciado). Evidencia JUnit +
+  # traces como artifact referenciada por el deployment event record. Fallo ->
+  # trigger de rollback [FF] (blue-green: scaleDownDelaySeconds > smoke + CDN;
+  # canary: probado en staging) o roll-forward [F1] si revertir ya no es
+  # seguro.
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  testing-production-smoke:
+    name: 'Stage 10: Production Smoke Tests (@smoke-prod, read-only)'
+    needs: [cd-stage10-cdn-invalidation]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download CDN invalidation report
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage10-cdn-invalidation-${{ github.run_id }}
+          path: smoke-input/cdn
+
+      - name: Precondition (100% promoted + CDN step completed)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          STAGE10_ROLLOUT_WEIGHT: ${{ vars.STAGE10_ROLLOUT_WEIGHT || '100' }}
+          STAGE10_CDN_REPORT: smoke-input/cdn/cdn-invalidation.json
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-production-smoke.mjs \
+            --mode precondition \
+            --cdn-report "${STAGE10_CDN_REPORT}" \
+            --rollout-weight "${STAGE10_ROLLOUT_WEIGHT}" \
+            --out stage10-reports/smoke-precondition.json
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: Static guard (anti-write, config, identity, marked traffic)
+        env:
+          SMOKE_PROD_EMAIL: ${{ secrets.SMOKE_PROD_EMAIL }}
+          SMOKE_PROD_PASSWORD: ${{ secrets.SMOKE_PROD_PASSWORD }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          SMOKE_PROD_USER_AGENT: project-one-smoke-prod/1.0
+          SMOKE_PROD_TIMEOUT_SECONDS: '180'
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-production-smoke.mjs \
+            --mode guard \
+            --specs e2e/tests \
+            --config e2e/playwright.smoke-prod.config.js \
+            --timeout-seconds "${SMOKE_PROD_TIMEOUT_SECONDS}" \
+            --out stage10-reports/production-smoke-guard.json
+
+      - name: Run production smoke (@smoke-prod, read-only)
+        id: smoke
+        working-directory: e2e
+        env:
+          CI: 'true'
+          E2E_REMOTE: 'true'
+          BASE_URL: ${{ secrets.PROD_URL }}
+          SMOKE_PROD_EMAIL: ${{ secrets.SMOKE_PROD_EMAIL }}
+          SMOKE_PROD_PASSWORD: ${{ secrets.SMOKE_PROD_PASSWORD }}
+          E2E_REPORT_FILE: reports/junit-smoke-prod.xml
+          E2E_OUTPUT_DIR: reports/test-results-smoke-prod
+          SMOKE_PROD_TIMEOUT_SECONDS: '180'
+          SMOKE_PROD_USER_AGENT: project-one-smoke-prod/1.0
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_URL}" ]; then
+            echo "::error::PROD_URL no configurado: el smoke de produccion no puede ejecutar (fail-closed)"
+            exit 1
+          fi
+          timeout --signal=TERM "${SMOKE_PROD_TIMEOUT_SECONDS}s" \
+            npx playwright test --grep @smoke-prod --config=playwright.smoke-prod.config.js
+
+      - name: Record production smoke result (JUnit + evidence ref)
+        if: always()
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-production-smoke.mjs \
+            --mode result \
+            --exit-code "${{ steps.smoke.outcome || 'skipped' }}" \
+            --junit e2e/reports/junit-smoke-prod.xml \
+            --traces-dir e2e/reports/test-results-smoke-prod \
+            --evidence-ref "evidence-stage10-production-smoke-${{ github.run_id }}" \
+            --out stage10-reports/smoke-prod-result.json
+
+      - name: Trigger rollback [FF] / roll-forward [F1] on smoke failure
+        if: failure()
+        env:
+          STAGE10_STRATEGY: ${{ vars.STAGE10_STRATEGY || 'blue-green' }}
+          STAGE10_SCALE_DOWN_DELAY_SECONDS: ${{ vars.STAGE10_SCALE_DOWN_DELAY_SECONDS || '30' }}
+          STAGE10_CDN_DURATION_SECONDS: ${{ vars.STAGE10_CDN_DURATION_SECONDS || '60' }}
+          STAGE10_CANARY_ROLLBACK_PROVEN: ${{ vars.STAGE10_CANARY_ROLLBACK_PROVEN || 'false' }}
+          STAGE10_ROLLBACK_SAFE: ${{ vars.STAGE10_ROLLBACK_SAFE || 'true' }}
+          STAGE10_ROLLBACK_EXECUTE: ${{ vars.STAGE10_ROLLBACK_EXECUTE || 'false' }}
+          SMOKE_PROD_TIMEOUT_SECONDS: '180'
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-production-smoke.mjs \
+            --mode action \
+            --strategy "${STAGE10_STRATEGY}" \
+            --scale-down-delay-seconds "${STAGE10_SCALE_DOWN_DELAY_SECONDS}" \
+            --smoke-duration-seconds "${SMOKE_PROD_TIMEOUT_SECONDS}" \
+            --cdn-duration-seconds "${STAGE10_CDN_DURATION_SECONDS}" \
+            --canary-rollback-proven "${STAGE10_CANARY_ROLLBACK_PROVEN}" \
+            --rollback-safe "${STAGE10_ROLLBACK_SAFE}" \
+            --out stage10-reports/smoke-prod-action.json
+
+      - name: Upload production smoke evidence (JUnit + traces)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-production-smoke-${{ github.run_id }}
+          path: |
+            e2e/reports/junit-smoke-prod.xml
+            e2e/reports/test-results-smoke-prod
+            stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 DEPLOY: IaC APPLY (produccion, fail-closed)
+  # (change `cd-stage10-iac-apply`)
+  # Bloqueante si hay cambio de infra; N/A si no (exit 0). Plan con rol
+  # read-only (STAGE10_PLAN_ROLE_ARN) -> plan -out=plan.tfplan -> show
+  # (evidencia legible + JSON) -> gate Stage 9 (preconditions PASS) +
+  # destroy/replace (PAUSA y exige confirmacion explicita via
+  # workflow_dispatch o environment) -> rol apply (STAGE10_APPLY_ROLE_ARN)
+  # solo tras el gate -> apply SOLO del plan guardado (nunca re-plan).
+  # Directorio: infrastructure/envs/prod (pendiente de crear en AWS/entorno
+  # prod; si falta -> FAIL fail-closed).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-iac-apply:
+    name: 'Stage 10: IaC Apply (produccion, fail-closed)'
+    needs: [cd-stage10-deploy-preconditions]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Cache mise downloads-cas
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/mise/downloads-cas
+          key: mise-cas-${{ runner.os }}-${{ hashFiles('mise.lock') }}
+
+      - name: Setup Mise toolchain (locked)
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5
+        with:
+          cache: false
+          install_args: --locked
+
+      - name: Download Stage 10 deploy preconditions report
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: evidence-stage10-deploy-preconditions-${{ github.run_id }}
+          path: preconditions-input
+
+      - name: Configure AWS credentials (plan role, read-only)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.STAGE10_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-iac-plan-${{ github.run_id }}
+
+      - name: Terraform plan guardado (plan -out=plan.tfplan)
+        working-directory: infrastructure/envs/prod
+        run: |
+          set -euo pipefail
+          mkdir -p ../../../stage10-reports
+          mise exec -- node ../../../scripts/ci/iac-apply-prod.mjs plan-out \
+            --dir . \
+            --out-file plan.tfplan \
+            --out ../../../stage10-reports/iac-plan.json
+
+      - name: Terraform show del plan guardado (evidencia + JSON)
+        working-directory: infrastructure/envs/prod
+        run: |
+          set -euo pipefail
+          mise exec -- terraform show -no-color plan.tfplan > plan-show.txt
+          mise exec -- terraform show -json plan.tfplan > plan.json
+
+      - name: Evaluate Stage 10 IaC gate (fail-closed / destroy gate)
+        id: iac-gate
+        env:
+          STAGE10_PLAN_ROLE_ARN: ${{ vars.STAGE10_PLAN_ROLE_ARN }}
+          STAGE10_APPLY_ROLE_ARN: ${{ vars.STAGE10_APPLY_ROLE_ARN }}
+          STAGE10_IAC_DESTROY_CONFIRMATION: ${{ github.event.inputs.confirm_destroy || vars.STAGE10_IAC_DESTROY_CONFIRMATION }}
+        run: |
+          set -euo pipefail
+          PRECONDITIONS="$(find preconditions-input -name 'deploy-preconditions.json' -type f 2>/dev/null | head -n 1 || true)"
+          node scripts/ci/iac-apply-prod.mjs gate \
+            --preconditions "${PRECONDITIONS:-preconditions-input/deploy-preconditions.json}" \
+            --plan-json infrastructure/envs/prod/plan.json \
+            --plan-file infrastructure/envs/prod/plan.tfplan \
+            --role plan \
+            --plan-role-arn "${STAGE10_PLAN_ROLE_ARN}" \
+            --apply-role-arn "${STAGE10_APPLY_ROLE_ARN}" \
+            --out stage10-reports/iac-apply.json \
+            --github-output
+
+      - name: Configure AWS credentials (apply role, mutation) after Stage 9 gate
+        if: steps.iac-gate.outputs.verdict == 'PASS'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.STAGE10_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-iac-apply-${{ github.run_id }}
+
+      - name: Apply saved plan (plan.tfplan only, never re-plan)
+        if: steps.iac-gate.outputs.verdict == 'PASS'
+        working-directory: infrastructure/envs/prod
+        run: |
+          set -euo pipefail
+          mise exec -- node ../../../scripts/ci/iac-apply-prod.mjs apply-saved \
+            --dir . \
+            --plan-file plan.tfplan \
+            --out ../../../stage10-reports/iac-apply-result.json
+
+      - name: Upload IaC apply evidence (plan.tfplan + show)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-iac-apply-${{ github.run_id }}
+          path: |
+            infrastructure/envs/prod/plan.tfplan
+            infrastructure/envs/prod/plan.json
+            infrastructure/envs/prod/plan-show.txt
+            stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10: CANARY ANALYSIS + AUTO-ROLLBACK (fail-closed)
+  # (change `cd-stage10-canary-analysis-rollback`)
+  # Bloqueante: valida los manifests de Argo Rollouts (`deploy/argo-rollouts`):
+  #   - toda successCondition exige len(result) > 0 (datos vacios NO aprueban);
+  #   - umbrales de error/latencia iguales al baseline versionado de Stage 8
+  #     (`e2e/performance/baseline.json`); baseline ausente → FAIL;
+  #   - steps canary 5 -> 25 -> 50 -> 100 con analysis por step;
+  #   - failureLimit 1 (fallo aborta; peso canary a 0 = Auto-rollback [FF]);
+  #   - inconclusiveLimit >= 1 (inconcluso pausa hasta decision humana);
+  #   - minimo de requests advisory mientras siga sin definir el valor (task 1.5).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  # ============================================================
+  # STAGE 10 DEPLOY: TRAFFIC ROUTER for real canary weights
+  # (change `cd-stage10-traffic-router`)
+  # Bloqueante para ALB; advisory para Gateway API hasta/desde decision
+  # (ADR-0001 selecciona ALB); sin router -> best-effort por replica
+  # documentado (N/A, exit 0). Verifica AWS LB Controller >= 1.1.5, IP mode,
+  # --aws-region, permisos ELB de lectura (DescribeTargetGroups +
+  # DescribeTargetHealth) y target group healthy. Sin status ALB
+  # (vars.STAGE10_ALB_STATUS) cuando el router es ALB -> FAIL fail-closed.
+  # needs: [cd-stage10-canary-strategy], if: success().
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-traffic-router:
+    name: 'Stage 10: Traffic Router (ALB blocking / Gateway API advisory)'
+    needs: [cd-stage10-canary-strategy]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Verify traffic router readiness (fail-closed)
+        env:
+          STAGE10_TRAFFIC_ROUTER: ${{ vars.STAGE10_TRAFFIC_ROUTER || 'auto' }}
+          STAGE10_ALB_STATUS: ${{ vars.STAGE10_ALB_STATUS || '' }}
+          STAGE10_GATEWAY_API_READY: ${{ vars.STAGE10_GATEWAY_API_READY || 'false' }}
+          STAGE10_ADR_PATH: docs/adr/ADR-0001-stage10-traffic-router.md
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-traffic-router.mjs \
+            --router "${STAGE10_TRAFFIC_ROUTER}" \
+            --alb-status "${STAGE10_ALB_STATUS}" \
+            --adr "${STAGE10_ADR_PATH}" \
+            --gateway-ready "${STAGE10_GATEWAY_API_READY}" \
+            --out stage10-reports/traffic-router.json
+
+      - name: Upload traffic router evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-traffic-router-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  cd-stage10-canary-analysis-rollback:
+    name: 'Stage 10: Canary Analysis + Auto-Rollback (fail-closed)'
+    needs: [cd-stage10-traffic-router]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Validate canary analysis manifests (fail-closed)
+        env:
+          STAGE10_CANARY_MIN_REQUESTS: ${{ vars.STAGE10_CANARY_MIN_REQUESTS }}
+          STAGE10_LOW_TRAFFIC_POLICY: ${{ vars.STAGE10_LOW_TRAFFIC_POLICY || 'extend' }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            --manifests deploy/argo-rollouts
+            --baseline e2e/performance/baseline.json
+            --low-traffic-policy "${STAGE10_LOW_TRAFFIC_POLICY}"
+            --out stage10-reports/canary-analysis-rollback.json
+          )
+          if [ -n "${STAGE10_CANARY_MIN_REQUESTS}" ]; then ARGS+=(--min-requests "${STAGE10_CANARY_MIN_REQUESTS}"); fi
+          node scripts/ci/stage10-canary-analysis-rollback.mjs "${ARGS[@]}"
+
+      - name: Upload canary analysis evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-canary-analysis-rollback-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10: DB MIGRATION EXPAND (produccion, fail-closed)
+  # (change `cd-stage10-db-expand`)
+  # Bloqueante: solo migraciones aditivas (reutiliza migration-expand-guard);
+  # DROP/RENAME/TRUNCATE (CONTRACT) se rechazan (diferido a
+  # cd-stage10-contract-migrations). Corre despues de IaC apply y antes del
+  # deploy de app (canary). Sin migraciones pendientes -> N/A (exit 0). Si
+  # `prisma migrate deploy` falla -> FAIL (fail-closed). Sin
+  # `secrets.PROD_DATABASE_URL` no se aplica y se registra N/A (no bloquea).
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-db-expand:
+    name: 'Stage 10: DB Migration EXPAND (produccion, fail-closed)'
+    needs: [cd-stage10-iac-apply]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Run EXPAND migration (expand-only, fail-closed)
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          STAGE10_IAC_STATUS: ${{ vars.STAGE10_IAC_STATUS || 'PASS' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/cd-stage10-db-expand.mjs \
+            --migrations apps/server/prisma/migrations \
+            --out stage10-reports/db-expand.json
+
+      - name: Upload DB EXPAND evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-db-expand-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  cd-stage10-canary-strategy:
+    name: 'Stage 10: Canary Strategy (fail-closed)'
+    needs: [cd-stage10-db-expand]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Validate canary strategy and registry (fail-closed)
+        env:
+          STAGE10_ROUTER_STATUS: ${{ vars.STAGE10_ROUTER_STATUS }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-canary-strategy.mjs \
+            --manifests deploy/argo-rollouts \
+            --registry deploy/strategies/registry.json \
+            --out stage10-reports/canary-strategy.json
+
+      - name: Upload canary strategy evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-canary-strategy-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10: CDN INVALIDATION (CloudFront)
+  # (change `cd-stage10-cdn-invalidation`)
+  # Bloqueante si CloudFront en uso; no bloquea el release (advisory
+  # post-100%). Invalidacion SOLO de paths no versionados (assets con hash NO
+  # se invalidan), despues de llegar al 100% del rollout. Cuota de 1.000 paths
+  # gratis/mes de toda la cuenta AWS (un comodin cuenta como 1). Si no hay
+  # CloudFront configurado -> N/A (exit 0). Fallo de invalidacion -> advisory
+  # (exit 0 + warning), no bloquea el release ni salta el gate smoke.
+  # Agregador: membership declarada aqui; el registro en `stage10-deploy-*`
+  # (needs) solo lo escribe `cd-stage10-deploy-aggregator-topology`.
+  # ============================================================
+  cd-stage10-cdn-invalidation:
+    name: 'Stage 10: CDN Invalidation (CloudFront, advisory post-100%)'
+    needs: [cd-stage10-canary-analysis-rollback]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Invalidate non-versioned CDN paths (advisory)
+        env:
+          STAGE10_CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.STAGE10_CLOUDFRONT_DISTRIBUTION_ID }}
+          STAGE10_ROLLOUT_WEIGHT: ${{ vars.STAGE10_ROLLOUT_WEIGHT || '100' }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/stage10-cdn-invalidation.mjs \
+            --paths-file deploy/cdn/invalidation-paths.txt \
+            --quota-ledger stage10-reports/cdn-quota.json \
+            --out stage10-reports/cdn-invalidation.json
+
+      - name: Upload CDN invalidation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage10-cdn-invalidation-${{ github.run_id }}
+          path: stage10-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 10 DEPLOY AGGREGATORS (fail-closed, sin skips autorizados)
+  # (change `cd-stage10-deploy-aggregator-topology`)
+  # 8 modos stage10-deploy-* en scripts/ci/stage-aggregator-verdict.mjs;
+  # cada uno agrega sus member jobs (STAGE10_TOPOLOGY). Un failure, cancelled
+  # o skipped (aunque sea por deploy sin AWS) tine el agregador; N/A via exit 0
+  # cuenta como success. deploy-production.needs engancha a los agregadores,
+  # no a jobs individuales. Patron: if: always(), timeout-minutes: 5.
+  # ============================================================
+  stage10-deploy-preconditions:
+    name: Stage 10 Deploy Preconditions Complete
+    needs: [cd-stage10-deploy-preconditions]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 preconditions verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-preconditions
+
+  stage10-deploy-iac:
+    name: Stage 10 Deploy IaC Complete
+    needs: [cd-stage10-iac-apply]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 IaC verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-iac
+
+  stage10-deploy-db:
+    name: Stage 10 Deploy DB Complete
+    needs: [cd-stage10-db-expand]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 DB verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-db
+
+  stage10-deploy-strategy:
+    name: Stage 10 Deploy Strategy Complete
+    needs: [cd-stage10-canary-strategy, cd-stage10-traffic-router]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 strategy verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-strategy
+
+  stage10-deploy-analysis:
+    name: Stage 10 Deploy Analysis Complete
+    needs: [cd-stage10-canary-analysis-rollback, cd-stage10-roll-forward-hotfix, cd-stage10-roll-forward-policy-check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 analysis verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-analysis
+
+  stage10-deploy-cdn:
+    name: Stage 10 Deploy CDN Complete
+    needs: [cd-stage10-cdn-invalidation]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 CDN verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-cdn
+
+  stage10-deploy-testing:
+    name: Stage 10 Deploy Testing Complete
+    needs: [testing-production-smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 testing verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-testing
+
+  stage10-deploy-governance:
+    name: Stage 10 Deploy Governance Complete
+    needs: [cd-stage10-deployment-event-record, cd-stage10-immutable-release, cd-stage10-dora-capture]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Evaluate Stage 10 governance verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/stage-aggregator-verdict.mjs stage10-deploy-governance
+
+  # ============================================================
+  # STAGE 11: ECS AUTO-REMEDIATION + ASSISTED ACTIONS
+  # (change `cd-stage11-auto-remediation-ecs`)
+  # ECS/Fargate ya reemplaza tasks unhealthy (scheduler + circuit breaker);
+  # este job verifica healthCheck del contenedor, health check del ALB target
+  # group y la configuracion del servicio (desiredCount >= 2, maximumPercent
+  # 200, minimo healthy 100, circuit breaker enable+rollback) contra el codigo
+  # y el estado real de staging + produccion. Skip condicional sin AWS infra:
+  # `if: success() && vars.AWS_ROLE_ARN != ''`. El registro en el mapa de
+  # topologia (`STAGE11_TOPOLOGY` / DISABLED_JOBS) lo hace
+  # `ci-stage11-aggregator-topology` (aun pendiente; contrato en
+  # `STAGE11_AGGREGATOR_REGISTRATION`).
+  # ============================================================
+  cd-stage11-auto-remediation-ecs:
+    name: 'Stage 11: ECS Auto-Remediation (health checks + crash-loop alert)'
+    if: success() && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: auto-remediation-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Collect ECS service status (staging + production)
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          STAGING="$(aws ecs describe-services --cluster project-one-staging --services api --query 'services[0]' --output json)"
+          PROD="$(aws ecs describe-services --cluster project-one-prod --services api --query 'services[0]' --output json)"
+          jq -n --argjson s "${STAGING}" --argjson p "${PROD}" \
+            '{services: [
+              ($s | {environment: "staging", cluster: "project-one-staging", service: .serviceName, desiredCount, runningCount, deploymentController, deploymentConfiguration}),
+              ($p | {environment: "production", cluster: "project-one-prod", service: .serviceName, desiredCount, runningCount, deploymentController, deploymentConfiguration})
+            ]}' > stage11-reports/ecs-status.json
+
+      - name: Verify ECS auto-remediation config (fail-closed)
+        run: |-
+          set -euo pipefail
+          node scripts/ci/stage11-auto-remediation.mjs verify \
+            --status stage11-reports/ecs-status.json \
+            --out stage11-reports/auto-remediation.json
+
+      - name: Upload auto-remediation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-auto-remediation-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 11: INCIDENT RESPONSE + ON-CALL ALERTING
+  # (change `cd-stage11-incident-response-alerting`)
+  # Verifica la atestacion de provisionamiento on-call (schedule, escalation
+  # policy, routing rule) y el estado real del topic SNS + suscripcion
+  # confirmada. Fail-closed: exige `secrets.ONCALL_ATTESTATION_JSON` y
+  # `vars.INCIDENT_RESPONSE_SNS_TOPIC_ARN`. Skip condicional sin AWS infra:
+  # `if: success() && vars.AWS_ROLE_ARN != ''`. El registro en el mapa de
+  # topologia (`STAGE11_TOPOLOGY` / DISABLED_JOBS) lo hace
+  # `ci-stage11-aggregator-topology` (aun pendiente; contrato en
+  # `STAGE11_AGGREGATOR_REGISTRATION`).
+  # ============================================================
+  cd-stage11-incident-response-alerting:
+    name: 'Stage 11: Incident response + on-call alerting (SNS + attestation)'
+    if: success() && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: incident-response-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Collect SNS topic and subscription status
+        env:
+          SNS_TOPIC_ARN: ${{ vars.INCIDENT_RESPONSE_SNS_TOPIC_ARN }}
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          if [ -z "${SNS_TOPIC_ARN}" ]; then
+            echo "::error::vars.INCIDENT_RESPONSE_SNS_TOPIC_ARN no configurado (fail-closed)"
+            exit 1
+          fi
+          if aws sns get-topic-attributes --topic-arn "${SNS_TOPIC_ARN}" --output json > stage11-reports/sns-topic.json 2>/dev/null; then
+            EXISTS=true
+          else
+            EXISTS=false
+            echo '{}' > stage11-reports/sns-topic.json
+          fi
+          aws sns list-subscriptions-by-topic --topic-arn "${SNS_TOPIC_ARN}" --output json > stage11-reports/sns-subscriptions.json 2>/dev/null || echo '{"Subscriptions":[]}' > stage11-reports/sns-subscriptions.json
+          jq -n --arg arn "${SNS_TOPIC_ARN}" --argjson exists "${EXISTS}" --slurpfile subs stage11-reports/sns-subscriptions.json \
+            '{topicArn: $arn, exists: $exists, subscriptions: (($subs[0].Subscriptions // []) | map({protocol, subscriptionArn}))}' > stage11-reports/sns-status.json
+
+      - name: Verify on-call provisioning and SNS wiring (fail-closed)
+        env:
+          ONCALL_ATTESTATION_JSON: ${{ secrets.ONCALL_ATTESTATION_JSON }}
+        run: |-
+          set -euo pipefail
+          if [ -z "${ONCALL_ATTESTATION_JSON}" ]; then
+            echo "::error::secrets.ONCALL_ATTESTATION_JSON no configurado (fail-closed)"
+            exit 1
+          fi
+          printf '%s\n' "${ONCALL_ATTESTATION_JSON}" > stage11-reports/oncall-attestation.json
+          node scripts/ci/incident-response-alerting.mjs verify \
+            --attestation stage11-reports/oncall-attestation.json \
+            --sns-status stage11-reports/sns-status.json \
+            --out stage11-reports/incident-response-alerting.json
+
+      - name: Upload incident response evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-incident-response-alerting-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 11: OBSERVABILITY STACK (Prometheus + OTel + Grafana)
+  # (change `cd-stage11-observability-stack`, BLOCKING desde dia 1)
+  # Verifica la configuracion del stack self-host con retencion >= 30d y
+  # 80-85% de disco, sizing, dashboards/alertas del baseline Stage 8,
+  # instrumentacion fail-closed server/client, rollback y cableado Terraform.
+  # No requiere AWS: es verificacion estatica + evidencia. El registro en el
+  # mapa de topologia lo hace `ci-stage11-aggregator-topology` (pendiente;
+  # contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # ============================================================
+  cd-stage11-observability-stack:
+    name: 'Stage 11: Observability stack (Prometheus + OTel + Grafana)'
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify observability stack (fail-closed)
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          node scripts/ci/observability-stack.mjs verify \
+            --config config/observability-stack.json \
+            --out stage11-reports/observability-stack.json
+
+      - name: Upload observability stack evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-observability-stack-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 11: RUM CORE WEB VITALS (web-vitals + Grafana Faro)
+  # (change `cd-stage11-rum-core-web-vitals`, BLOCKING condicional)
+  # Verifica la integracion web-vitals del cliente, el endpoint Faro (o
+  # endpoint propio fallback), la privacidad sin PII ni cookies, la cota free
+  # 50k sesiones (sin verificar) y el skip path por FRONTEND_ENABLED. Sin
+  # frontend (`vars.FRONTEND_ENABLED != 'true'`) el job se salta (skip
+  # condicional, no fallo). No requiere AWS: verificacion estatica + evidencia.
+  # El registro en el mapa de topologia lo hace `ci-stage11-aggregator-topology`
+  # (pendiente; contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # ============================================================
+  cd-stage11-rum-core-web-vitals:
+    name: 'Stage 11: RUM Core Web Vitals (web-vitals + Grafana Faro, conditional frontend)'
+    if: success() && vars.FRONTEND_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify RUM Core Web Vitals (fail-closed)
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          node scripts/ci/rum-core-web-vitals.mjs verify \
+            --config config/rum-core-web-vitals.json \
+            --out stage11-reports/rum-core-web-vitals.json
+
+      - name: Upload RUM Core Web Vitals evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-rum-core-web-vitals-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 11: RUNTIME SECURITY FALCO (modern eBPF, conditional BTF)
+  # (change `cd-stage11-runtime-security-falco`, conditional-ADVISORY)
+  # Plataforma actual ECS Fargate: no expone kernel/BTF/capabilities, por lo
+  # que Falco modern eBPF es N/A (regla N/A explicita en design.md y §23.3).
+  # El job se salta salvo que BTF_AVAILABLE=true (nodo EKS/EC2 verificado con
+  # bpftool). Con BTF_AVAILABLE=true verifica driver modern_ebpf, caps, tuning
+  # y routing al canal RESPONSE. No requiere AWS: verificacion estatica + evidencia.
+  # El registro en el mapa de topologia lo hace `ci-stage11-aggregator-topology`
+  # (pendiente; contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # ============================================================
+  cd-stage11-runtime-security-falco:
+    name: 'Stage 11: Runtime security Falco (modern eBPF, conditional BTF)'
+    if: success() && vars.BTF_AVAILABLE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify runtime security Falco (fail-closed)
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          node scripts/ci/runtime-security-falco.mjs verify \
+            --config config/runtime-security-falco.json \
+            --out stage11-reports/runtime-security-falco.json
+
+      - name: Upload runtime security Falco evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-runtime-security-falco-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 11: ASSISTED ACTIONS (workflow_dispatch + audit only)
+  # (change `cd-stage11-auto-remediation-ecs`)
+  # ADR-002: las acciones asistidas (rollback, flag-off, force-scale) solo se
+  # disparan manualmente con workflow_dispatch; NO se ejecutan solas. El
+  # script valida motivo/aprobador y escribe el registro de auditoria; luego
+  # el job ejecuta la accion sobre ECS. Fuera del mapa del agregador (evento
+  # workflow_dispatch, no push).
+  # ============================================================
+  stage11-assisted-action:
+    name: 'Stage 11: Assisted action (rollback / flag-off / force-scale + audit)'
+    if: github.event_name == 'workflow_dispatch' && inputs.assisted_action != '' && inputs.assisted_action != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require AWS role (fail-closed)
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |-
+          set -euo pipefail
+          if [ -z "${AWS_ROLE_ARN}" ]; then
+            echo "::error::vars.AWS_ROLE_ARN no configurado: la accion asistida requiere AWS (fail-closed)"
+            exit 1
+          fi
+
+      - name: Build audited assisted action plan
+        env:
+          ACTION: ${{ inputs.assisted_action }}
+          TARGET: ${{ inputs.assisted_target }}
+          REASON: ${{ inputs.assisted_reason }}
+          APPROVED_BY: ${{ inputs.assisted_approved_by }}
+          PREVIOUS_TD: ${{ inputs.assisted_previous_task_definition }}
+          DESIRED_COUNT: ${{ inputs.assisted_desired_count }}
+          FLAG: ${{ inputs.assisted_flag }}
+        run: |-
+          set -euo pipefail
+          node scripts/ci/stage11-auto-remediation.mjs assisted \
+            --action "${ACTION}" \
+            --target "${TARGET}" \
+            --reason "${REASON}" \
+            --approved-by "${APPROVED_BY}" \
+            --requested-by "${GITHUB_ACTOR}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --previous-task-definition "${PREVIOUS_TD}" \
+            --desired-count "${DESIRED_COUNT}" \
+            --flag "${FLAG}" \
+            --out "stage11-reports/assisted-action-${ACTION}.json"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: assisted-action-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Execute rollback (redeploy previous stable task definition)
+        if: inputs.assisted_action == 'rollback'
+        env:
+          TARGET: ${{ inputs.assisted_target }}
+          PREVIOUS_TD: ${{ inputs.assisted_previous_task_definition }}
+        run: |-
+          set -euo pipefail
+          CLUSTER="project-one-staging"
+          if [ "${TARGET}" = "production" ]; then CLUSTER="project-one-prod"; fi
+          aws ecs update-service \
+            --cluster "${CLUSTER}" \
+            --service api \
+            --task-definition "${PREVIOUS_TD}" \
+            --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true},maximumPercent=200,minimumHealthyPercent=100"
+          aws ecs wait services-stable --cluster "${CLUSTER}" --services api
+
+      - name: Execute force scale
+        if: inputs.assisted_action == 'force-scale'
+        env:
+          TARGET: ${{ inputs.assisted_target }}
+          DESIRED_COUNT: ${{ inputs.assisted_desired_count }}
+        run: |-
+          set -euo pipefail
+          CLUSTER="project-one-staging"
+          if [ "${TARGET}" = "production" ]; then CLUSTER="project-one-prod"; fi
+          aws ecs update-service \
+            --cluster "${CLUSTER}" \
+            --service api \
+            --desired-count "${DESIRED_COUNT}"
+          aws ecs wait services-stable --cluster "${CLUSTER}" --services api
+
+      - name: Execute flag-off (FEATURE_FLAGS={} fail-closed)
+        if: inputs.assisted_action == 'flag-off'
+        env:
+          TARGET: ${{ inputs.assisted_target }}
+        run: |-
+          set -euo pipefail
+          CLUSTER="project-one-staging"
+          if [ "${TARGET}" = "production" ]; then CLUSTER="project-one-prod"; fi
+          TD_ARN="$(aws ecs describe-services --cluster "${CLUSTER}" --services api --query 'services[0].taskDefinition' --output text)"
+          CURRENT="$(aws ecs describe-task-definition --task-definition "${TD_ARN}" --query 'taskDefinition' --output json)"
+          FAMILY="$(printf '%s' "${CURRENT}" | jq -r '.family')"
+          NETWORK_MODE="$(printf '%s' "${CURRENT}" | jq -r '.networkMode')"
+          COMPAT="$(printf '%s' "${CURRENT}" | jq -r '.requiresCompatibilities[0]')"
+          CPU="$(printf '%s' "${CURRENT}" | jq -r '.cpu')"
+          MEMORY="$(printf '%s' "${CURRENT}" | jq -r '.memory')"
+          EXEC_ROLE="$(printf '%s' "${CURRENT}" | jq -r '.executionRoleArn')"
+          TASK_ROLE="$(printf '%s' "${CURRENT}" | jq -r '.taskRoleArn')"
+          CONTAINERS="$(printf '%s' "${CURRENT}" | jq '.containerDefinitions | map(if .name == "api" then .environment = (((.environment // []) | map(select(.name != "FEATURE_FLAGS"))) + [{name: "FEATURE_FLAGS", value: "{}"}]) else . end)')"
+          NEW_TD="$(aws ecs register-task-definition \
+            --family "${FAMILY}" \
+            --network-mode "${NETWORK_MODE}" \
+            --requires-compatibilities "${COMPAT}" \
+            --cpu "${CPU}" \
+            --memory "${MEMORY}" \
+            --execution-role-arn "${EXEC_ROLE}" \
+            --task-role-arn "${TASK_ROLE}" \
+            --container-definitions "${CONTAINERS}" \
+            --query 'taskDefinition.taskDefinitionArn' --output text)"
+          aws ecs update-service \
+            --cluster "${CLUSTER}" \
+            --service api \
+            --task-definition "${NEW_TD}" \
+            --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true},maximumPercent=200,minimumHealthyPercent=100"
+          aws ecs wait services-stable --cluster "${CLUSTER}" --services api
+
+      - name: Record assisted action result in audit
+        if: always()
+        env:
+          ACTION: ${{ inputs.assisted_action }}
+          JOB_STATUS: ${{ job.status }}
+        run: |-
+          set -euo pipefail
+          REPORT="stage11-reports/assisted-action-${ACTION}.json"
+          if [ -f "${REPORT}" ]; then
+            jq --arg status "${JOB_STATUS}" --arg completedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '.plan.executionStatus = $status | .audit.executedAt = $completedAt' \
+              "${REPORT}" > "${REPORT}.tmp" && mv "${REPORT}.tmp" "${REPORT}"
+          fi
+
+      - name: Upload assisted action audit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-assisted-action-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
 
   # ============================================================
   # JOBS DE REPORTE: skipped jobs cuando falta AWS_ROLE_ARN

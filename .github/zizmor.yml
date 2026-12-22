@@ -42,10 +42,19 @@ rules:
         '*': hash-pin
   self-repository:
     ignore:
+      - audit-trail-export.yml
+      - backup-restore-drill.yml
       - ci.yml
+      - compute-validity.yml
+      - evidence-retention.yml
+      - feature-flag-kill-switch.yml
+      - kill-switch-drill.yml
+      - kill-switch-game-day.yml
+      - secret-rotation-audit.yml
       - coverage-mutation-nightly.yml
       - coverage-ratchet-monthly.yml
       - deploy.yml
+      - dora-metrics.yml
       - nightly-full-suite.yml
       - order-dependence-audit.yml
       - pbt-nightly.yml

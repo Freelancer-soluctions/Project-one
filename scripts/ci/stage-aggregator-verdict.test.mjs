@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { evaluateStageAggregator } from './stage-aggregator-verdict.mjs';
+import {
+  STAGE10_TOPOLOGY,
+  evaluateStageAggregator,
+  validateStage10Topology,
+} from './stage-aggregator-verdict.mjs';
 
 const SCRIPT = fileURLToPath(
   new URL('./stage-aggregator-verdict.mjs', import.meta.url)
@@ -1140,6 +1146,7 @@ describe('stage-aggregator-verdict (Stage 5 y ARTIFACT & SIGN)', () => {
     ['stage7-testing', 'STAGE 7 TESTING'],
     ['stage7-acceptance', 'STAGE 7 ACCEPTANCE'],
     ['stage7-security', 'STAGE 7 SECURITY'],
+    ['stage7-quality', 'STAGE 7 QUALITY'],
     ['stage7-complete', 'STAGE 7 COMPLETE'],
   ])('CLI: %s exits 0 with a green needs', (mode, label) => {
     const { status, stdout } = runCliResult({
@@ -1287,6 +1294,32 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
     ).toEqual(['security-api-authz-ab: skipped']);
   });
 
+  it('stage7-quality: passes only when the a11y audit succeeds (no skips)', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-quality',
+        needs: { 'quality-a11y-audit': success },
+        event: 'push',
+      })
+    ).toEqual([]);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-quality',
+        needs: { 'quality-a11y-audit': { result: 'failure' } },
+        event: 'push',
+      })
+    ).toEqual(['quality-a11y-audit: failure']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-quality',
+        needs: { 'quality-a11y-audit': skipped },
+        event: 'push',
+      })
+    ).toEqual(['quality-a11y-audit: skipped']);
+  });
+
   it('stage7-complete: fails closed if any stage 7 aggregator fails', () => {
     expect(
       evaluateStageAggregator({
@@ -1295,6 +1328,7 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
           'stage7-testing-complete': success,
           'stage7-acceptance-complete': success,
           'stage7-security-complete': success,
+          'stage7-quality-complete': success,
         },
         event: 'push',
       })
@@ -1307,6 +1341,7 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
           'stage7-testing-complete': skipped,
           'stage7-acceptance-complete': success,
           'stage7-security-complete': success,
+          'stage7-quality-complete': success,
         },
         event: 'push',
       })
@@ -1319,9 +1354,392 @@ describe('stage-aggregator-verdict (Stage 7)', () => {
           'stage7-testing-complete': success,
           'stage7-acceptance-complete': success,
           'stage7-security-complete': { result: 'failure' },
+          'stage7-quality-complete': success,
         },
         event: 'push',
       })
     ).toEqual(['stage7-security-complete: failure']);
+
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage7-complete',
+        needs: {
+          'stage7-testing-complete': success,
+          'stage7-acceptance-complete': success,
+          'stage7-security-complete': success,
+          'stage7-quality-complete': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['stage7-quality-complete: failure']);
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 9)', () => {
+  const modes = [
+    'stage9-testing',
+    'stage9-performance',
+    'stage9-governance',
+    'stage9-security',
+    'stage9-complete',
+  ];
+
+  for (const mode of modes) {
+    it(`${mode}: passes when all jobs succeed`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': success },
+          event: 'push',
+        })
+      ).toEqual([]);
+    });
+
+    it(`${mode}: fails when a job fails`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'failure' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: failure']);
+    });
+
+    it(`${mode}: fails when a job is cancelled`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'cancelled' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: cancelled']);
+    });
+
+    it(`${mode}: fails when a job is skipped (no skip authorized)`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': skipped },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: skipped']);
+    });
+  }
+});
+
+describe('stage-aggregator-verdict (Stage 9 topology en deploy.yml)', () => {
+  const deploySource = readFileSync(
+    new URL('../../.github/workflows/deploy.yml', import.meta.url),
+    'utf8'
+  );
+  const deploy = parse(deploySource);
+  const aggregatorModes = [
+    ['stage9-testing', 'stage9-testing'],
+    ['stage9-performance', 'stage9-performance'],
+    ['stage9-governance', 'stage9-governance'],
+    ['stage9-security', 'stage9-security'],
+    ['stage9-complete', 'stage9-complete'],
+  ];
+
+  it('defines the five aggregator jobs in a STAGE 9 AGGREGATORS region with always(), timeout 5 and the verdict step', () => {
+    expect(deploySource).toContain('STAGE 9 AGGREGATORS');
+    for (const [jobId, mode] of aggregatorModes) {
+      const job = deploy.jobs[jobId];
+      expect(job, jobId).toBeTruthy();
+      expect(String(job.if)).toContain('always()');
+      expect(job['timeout-minutes']).toBe(5);
+      const verdictStep = job.steps.find((step) =>
+        String(step.run ?? '').includes(`stage-aggregator-verdict.mjs ${mode}`)
+      );
+      expect(verdictStep, jobId).toBeTruthy();
+    }
+  });
+
+  it('wires stage9-complete to the four sub-aggregators and stage9-testing to the UAT gate', () => {
+    expect(deploy.jobs['stage9-testing'].needs).toEqual([
+      'cd-stage9-acceptance-verification',
+    ]);
+    expect(deploy.jobs['stage9-governance'].needs).toEqual([
+      'cd-stage9-evidence-archive',
+      'cd-stage9-governance-gate',
+    ]);
+    expect(deploy.jobs['stage9-security'].needs).toEqual([
+      'cd-stage9-policy-waf-ingress',
+      'cd-stage9-security-gate',
+      'cd-stage9-pentest-verification',
+    ]);
+    expect(deploy.jobs['stage9-performance'].needs).toEqual([
+      'cd-stage9-performance-verification',
+    ]);
+    expect(deploy.jobs['stage9-complete'].needs).toEqual([
+      'stage9-testing',
+      'stage9-performance',
+      'stage9-governance',
+      'stage9-security',
+    ]);
+  });
+
+  it('engages stage9-complete into deploy-production.needs without a cycle', () => {
+    expect(deploy.jobs['deploy-production'].needs).toContain('stage9-complete');
+    const visited = new Set();
+    const stack = ['stage9-complete'];
+    while (stack.length > 0) {
+      const current = stack.pop();
+      expect(current).not.toBe('deploy-production');
+      if (visited.has(current)) continue;
+      visited.add(current);
+      const deps = deploy.jobs[current]?.needs ?? [];
+      for (const dep of Array.isArray(deps) ? deps : [deps]) {
+        stack.push(dep);
+      }
+    }
+  });
+
+  it('stage9-testing aggregates the acceptance gate and blocks on failure', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage9-testing',
+        needs: { 'cd-stage9-acceptance-verification': success },
+        event: 'push',
+      })
+    ).toEqual([]);
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage9-testing',
+        needs: { 'cd-stage9-acceptance-verification': { result: 'failure' } },
+        event: 'push',
+      })
+    ).toEqual(['cd-stage9-acceptance-verification: failure']);
+  });
+
+  it('stage9-complete blocks when any sub-aggregator fails', () => {
+    const base = {
+      'stage9-testing': success,
+      'stage9-performance': success,
+      'stage9-governance': success,
+      'stage9-security': success,
+    };
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage9-complete',
+        needs: base,
+        event: 'push',
+      })
+    ).toEqual([]);
+    for (const key of Object.keys(base)) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'stage9-complete',
+          needs: { ...base, [key]: { result: 'failure' } },
+          event: 'push',
+        })
+      ).toEqual([`${key}: failure`]);
+    }
+  });
+
+  it('CLI mode stage9-testing exits 0 with a valid needs payload', () => {
+    const result = runCliResult({
+      mode: 'stage9-testing',
+      needs: { 'cd-stage9-acceptance-verification': success },
+      event: 'push',
+    });
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 10 DEPLOY)', () => {
+  const modes = [
+    'stage10-deploy-preconditions',
+    'stage10-deploy-iac',
+    'stage10-deploy-db',
+    'stage10-deploy-strategy',
+    'stage10-deploy-analysis',
+    'stage10-deploy-cdn',
+    'stage10-deploy-testing',
+    'stage10-deploy-governance',
+  ];
+
+  it('defines the 8 stage10-deploy-* modes and their 13 member jobs', () => {
+    expect(Object.keys(STAGE10_TOPOLOGY)).toEqual(modes);
+    const members = Object.values(STAGE10_TOPOLOGY).flat();
+    expect(members).toHaveLength(13);
+    expect(new Set(members).size).toBe(13);
+    expect(members).toEqual(
+      expect.arrayContaining([
+        'cd-stage10-deploy-preconditions',
+        'cd-stage10-iac-apply',
+        'cd-stage10-db-expand',
+        'cd-stage10-canary-strategy',
+        'cd-stage10-traffic-router',
+        'cd-stage10-canary-analysis-rollback',
+        'cd-stage10-roll-forward-hotfix',
+        'cd-stage10-roll-forward-policy-check',
+        'cd-stage10-cdn-invalidation',
+        'testing-production-smoke',
+        'cd-stage10-deployment-event-record',
+        'cd-stage10-immutable-release',
+        'cd-stage10-dora-capture',
+      ])
+    );
+  });
+
+  for (const mode of modes) {
+    it(`${mode}: passes when all jobs succeed (including registered N/A via exit 0)`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': success },
+          event: 'push',
+        })
+      ).toEqual([]);
+    });
+
+    it(`${mode}: fails when a job fails`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'failure' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: failure']);
+    });
+
+    it(`${mode}: fails when a job is cancelled`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': { result: 'cancelled' } },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: cancelled']);
+    });
+
+    it(`${mode}: fails when a job is skipped (no skip authorized)`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { 'gate-a': success, 'gate-b': skipped },
+          event: 'push',
+        })
+      ).toEqual(['gate-b: skipped']);
+    });
+  }
+
+  it('CLI mode stage10-deploy-db exits 0 with a valid needs payload', () => {
+    const result = runCliResult({
+      mode: 'stage10-deploy-db',
+      needs: { 'cd-stage10-db-expand': success },
+      event: 'push',
+    });
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 10 topology en deploy.yml)', () => {
+  const deploySource = readFileSync(
+    new URL('../../.github/workflows/deploy.yml', import.meta.url),
+    'utf8'
+  );
+  const deploy = parse(deploySource);
+  const modes = Object.keys(STAGE10_TOPOLOGY);
+
+  it('defines the 8 aggregator jobs in a STAGE 10 DEPLOY AGGREGATORS region with always(), timeout 5 and the verdict step', () => {
+    expect(deploySource).toContain('STAGE 10 DEPLOY AGGREGATORS');
+    for (const mode of modes) {
+      const job = deploy.jobs[mode];
+      expect(job, mode).toBeTruthy();
+      expect(String(job.if)).toContain('always()');
+      expect(job['timeout-minutes']).toBe(5);
+      const verdictStep = job.steps.find((step) =>
+        String(step.run ?? '').includes(`stage-aggregator-verdict.mjs ${mode}`)
+      );
+      expect(verdictStep, mode).toBeTruthy();
+    }
+  });
+
+  it('maps all 12 stage10 member jobs to exactly one mode and wires each aggregator needs', () => {
+    for (const [mode, members] of Object.entries(STAGE10_TOPOLOGY)) {
+      expect(deploy.jobs[mode].needs).toEqual(members);
+      for (const member of members) {
+        expect(deploy.jobs[member], member).toBeTruthy();
+      }
+    }
+    expect(validateStage10Topology({ jobs: deploy.jobs })).toEqual([]);
+  });
+
+  it('engages deploy-production.needs to the aggregators only, without a cycle', () => {
+    const rootNeeds = deploy.jobs['deploy-production'].needs;
+    for (const mode of modes) {
+      expect(rootNeeds).toContain(mode);
+    }
+    for (const member of Object.values(STAGE10_TOPOLOGY).flat()) {
+      expect(rootNeeds).not.toContain(member);
+    }
+    expect(validateStage10Topology({ jobs: deploy.jobs })).toEqual([]);
+  });
+
+  it('fails the topology check when an unmapped stage10 job exists', () => {
+    const jobs = {
+      ...deploy.jobs,
+      'cd-stage10-unmapped': { needs: [] },
+    };
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('sin modo mapeado');
+    expect(errors.join(' ')).toContain('cd-stage10-unmapped');
+  });
+
+  it('fails the topology check when a member job is missing', () => {
+    const jobs = { ...deploy.jobs };
+    delete jobs['testing-production-smoke'];
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('testing-production-smoke');
+  });
+
+  it('fails the topology check on an aggregator needs mismatch', () => {
+    const jobs = {
+      ...deploy.jobs,
+      'stage10-deploy-cdn': {
+        ...deploy.jobs['stage10-deploy-cdn'],
+        needs: ['cd-stage10-canary-analysis-rollback'],
+      },
+    };
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('stage10-deploy-cdn: needs');
+  });
+
+  it('fails the topology check on a cycle back to deploy-production', () => {
+    const jobs = {
+      ...deploy.jobs,
+      'cd-stage10-dora-capture': {
+        ...deploy.jobs['cd-stage10-dora-capture'],
+        needs: ['deploy-production'],
+      },
+    };
+    const errors = validateStage10Topology({ jobs });
+    expect(errors.join(' ')).toContain('ciclo detectado');
+  });
+
+  it('aggregates per-mode members and blocks on a member failure', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage10-deploy-strategy',
+        needs: {
+          'cd-stage10-canary-strategy': success,
+          'cd-stage10-traffic-router': { result: 'failure' },
+        },
+        event: 'push',
+      })
+    ).toEqual(['cd-stage10-traffic-router: failure']);
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage10-deploy-governance',
+        needs: {
+          'cd-stage10-deployment-event-record': success,
+          'cd-stage10-immutable-release': success,
+          'cd-stage10-dora-capture': skipped,
+        },
+        event: 'push',
+      })
+    ).toEqual(['cd-stage10-dora-capture: skipped']);
   });
 });

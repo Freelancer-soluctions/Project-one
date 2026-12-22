@@ -20,7 +20,7 @@
 - [x] 3.1 Add security-api-authz-ab job to deploy.yml Stage 7 with needs: security-dast-active-scan
 - [x] 3.2 Add security-api-rate-limit-burst job with needs: security-api-authz-ab
 - [x] 3.3 Add artifact upload for test results (if: always) — JUnit/JSON y k6 summary/log
-- [x] 3.4 Verify jobs fail (fail-closed) on authorization or rate-limit failure — comportamiento fail-closed cubierto por tests unitarios y thresholds; corrida real contra staging pendiente (sin `STAGING_URL` ni secretos)
+- [ ] 3.4 Verify jobs fail (fail-closed) on authorization or rate-limit failure — comportamiento fail-closed cubierto por tests unitarios y thresholds; corrida real contra staging pendiente (sin `STAGING_URL` ni secretos)
 
 ## 4. Aggregators
 

@@ -24,6 +24,7 @@ export const getAllPayroll = async (
   filters: PayrollDaoFilters,
   take: number,
   skip: number
+  // eslint-disable-next-line complexity
 ): Promise<PayrollServiceResult> => {
   const whereClauses: Prisma.Sql[] = [];
 
@@ -63,26 +64,32 @@ export const getAllPayroll = async (
      LEFT JOIN "employees" e ON p."employeeId" = e.id
      ${whereSql}
      ORDER BY p."createdOn" DESC
-     LIMIT ${take}
-     OFFSET ${skip}
+     LIMIT ${Number(take) || 10}
+     OFFSET ${Number(skip) || 0}
    `;
 
   const dataList = decryptResults(payrolls);
 
   const total = await prisma.payroll.count({
     where: {
-      ...(filters.employeeId && {
-        employeeId: Number(filters.employeeId),
-      }),
+      ...(filters.employeeId &&
+        Number.isFinite(Number(filters.employeeId)) &&
+        Math.abs(Number(filters.employeeId)) <= 2147483647 && {
+          employeeId: Number(filters.employeeId),
+        }),
 
       // `month`/`year` son Int: la igualdad es la única forma válida en payrollWhereInput.
-      ...(filters.month && {
-        month: Number(filters.month),
-      }),
+      ...(filters.month &&
+        Number.isFinite(Number(filters.month)) &&
+        Math.abs(Number(filters.month)) <= 2147483647 && {
+          month: Number(filters.month),
+        }),
 
-      ...(filters.year && {
-        year: Number(filters.year),
-      }),
+      ...(filters.year &&
+        Number.isFinite(Number(filters.year)) &&
+        Math.abs(Number(filters.year)) <= 2147483647 && {
+          year: Number(filters.year),
+        }),
 
       ...(filters.paymentStatus && {
         paymentStatus: filters.paymentStatus,

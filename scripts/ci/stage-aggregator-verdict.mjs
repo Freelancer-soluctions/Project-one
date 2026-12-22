@@ -35,14 +35,36 @@
 //     `self-check`) y sus agregadores corren siempre que el workflow corre
 //     (change `ci-stage5-publish-gate`); un skip solo puede venir de un fallo
 //     de un `needs` previo, y eso debe teñir el agregador (fail-closed).
-//   - stage7-testing / stage7-acceptance / stage7-complete: ningún skip es
-//     autorizado (change `ci-stage7-e2e-regression`). Los jobs de Stage 7
+//   - stage7-testing / stage7-acceptance / stage7-quality / stage7-complete:
+//     ningún skip es autorizado (changes `ci-stage7-e2e-regression` y
+//     `ci-stage7-a11y-audit`).
+//   - stage8-performance: skips autorizados solo para jobs condicionales:
+//     `performance-autoscaling-validation` cuando `PROD_HPA_ENABLED != 'true'`
+//     (N/A declarado: prod no tiene HPA; change `ci-stage8-autoscaling-validation`)
+//     y `performance-lighthouse-budget` cuando `FRONTEND_ENABLED != 'true'`
+//     (N/A declarado: sin frontend; change `ci-stage8-performance-budget-lighthouse`)
+//     y `performance-rate-limit-load` cuando `RATE_LIMIT_LOAD_ACTIVE != 'true'`
+//     (N/A declarado: staging sin rate-limit activo; change
+//     `ci-stage8-security-rate-limit-load`).
+//     Cualquier otro skip o un skip con la condición declarada activa tiñe el
+//     agregador. `stage8-complete` no autoriza skips.
+//   - stage9-testing / stage9-performance / stage9-governance / stage9-security /
+//     stage9-complete: ningún skip es autorizado (change
+//     `cd-stage9-aggregator-topology`). Stage 9 es el gate final antes del deploy
+//     a producción; un skip tiñe el agregador.
 //     (`governance-ci-budget-check`, `monitoring-synthetic-probe`,
 //     `testing-test-data-fixture`, `testing-smoke-journeys`,
 //     `testing-e2e-regression`, `governance-acceptance-record`,
 //     `security-dast-active-scan`, `security-api-authz-ab`,
 //     `security-api-rate-limit-burst`) y sus agregadores viven en `deploy.yml`.
 //     Un skip (incluido el de un deploy sin AWS) tiñe el agregador.
+//   - stage10-deploy-preconditions / stage10-deploy-iac / stage10-deploy-db /
+//     stage10-deploy-strategy / stage10-deploy-analysis / stage10-deploy-cdn /
+//     stage10-deploy-testing / stage10-deploy-governance: ningún skip es
+//     autorizado (change `cd-stage10-deploy-aggregator-topology`). N/A via
+//     exit 0 se cuenta como success; un skip (aunque sea de un deploy sin AWS)
+//     tiñe el agregador. `STAGE10_TOPOLOGY` define el mapeo job->modo y
+//     `validateStage10Topology` verifica mapeo, needs y ausencia de ciclos.
 //
 // Vive fuera del YAML para poder testear el veredicto sin ejecutar Actions
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
@@ -51,7 +73,11 @@
 //   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
 //          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance |
-//          stage7-testing | stage7-acceptance | stage7-security | stage7-complete
+//          stage7-testing | stage7-acceptance | stage7-security | stage7-quality | stage7-complete |
+//          stage8-performance | stage8-complete |
+//          stage9-testing | stage9-performance | stage9-governance | stage9-security | stage9-complete |
+//          stage10-deploy-preconditions | stage10-deploy-iac | stage10-deploy-db | stage10-deploy-strategy |
+//          stage10-deploy-analysis | stage10-deploy-cdn | stage10-deploy-testing | stage10-deploy-governance
 //
 // `stage6-security` lo posee S1 (`cd-stage6-security-iac-plan-scan`): S2-S5
 // solo añaden jobs a su `needs`. Ningún skip está autorizado.
@@ -85,8 +111,153 @@ const DISABLED_JOBS = {
   'stage7-testing': new Set(),
   'stage7-acceptance': new Set(),
   'stage7-security': new Set(),
+  'stage7-quality': new Set(),
   'stage7-complete': new Set(),
+  'stage8-performance': new Set(),
+  'stage8-complete': new Set(),
+  'stage9-testing': new Set(),
+  'stage9-performance': new Set(),
+  'stage9-governance': new Set(),
+  'stage9-security': new Set(),
+  'stage9-complete': new Set(),
+  'stage10-deploy-preconditions': new Set(),
+  'stage10-deploy-iac': new Set(),
+  'stage10-deploy-db': new Set(),
+  'stage10-deploy-strategy': new Set(),
+  'stage10-deploy-analysis': new Set(),
+  'stage10-deploy-cdn': new Set(),
+  'stage10-deploy-testing': new Set(),
+  'stage10-deploy-governance': new Set(),
 };
+
+/**
+ * Topologia Stage 10 DEPLOY: modo -> member jobs (change
+ * `cd-stage10-deploy-aggregator-topology`, D1/D2). Cada job Stage 10 se mapea
+ * a exactamente un modo. Los member jobs deben existir en el workflow (los
+ * changes pendientes usan placeholders hasta aterrizar).
+ */
+export const STAGE10_TOPOLOGY = {
+  'stage10-deploy-preconditions': ['cd-stage10-deploy-preconditions'],
+  'stage10-deploy-iac': ['cd-stage10-iac-apply'],
+  'stage10-deploy-db': ['cd-stage10-db-expand'],
+  'stage10-deploy-strategy': [
+    'cd-stage10-canary-strategy',
+    'cd-stage10-traffic-router',
+  ],
+  'stage10-deploy-analysis': [
+    'cd-stage10-canary-analysis-rollback',
+    'cd-stage10-roll-forward-hotfix',
+    'cd-stage10-roll-forward-policy-check',
+  ],
+  'stage10-deploy-cdn': ['cd-stage10-cdn-invalidation'],
+  'stage10-deploy-testing': ['testing-production-smoke'],
+  'stage10-deploy-governance': [
+    'cd-stage10-deployment-event-record',
+    'cd-stage10-immutable-release',
+    'cd-stage10-dora-capture',
+  ],
+};
+
+/** Patron de ids de jobs Stage 10 (member jobs, no agregadores). */
+const STAGE10_JOB_RE = /^(cd-stage10-|testing-production-smoke$)/;
+
+function asArray(value) {
+  if (value === undefined || value === null) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+/**
+ * Verifica la topologia Stage 10 sobre los jobs del workflow:
+ * - todos los modos definidos en `STAGE10_TOPOLOGY` existen en el script;
+ * - cada job Stage 10 del workflow esta mapeado a exactamente un modo;
+ * - cada member job del mapeo existe en el workflow;
+ * - cada agregador `stage10-deploy-*` declara `needs` igual a sus members;
+ * - `deploy-production.needs` incluye los 8 agregadores y ningun member job;
+ * - no hay ciclo hacia `deploy-production`.
+ *
+ * @param {{ jobs: Record<string, { needs?: string | string[] }> }} input
+ * @returns {string[]} errores de topologia (vacio = OK)
+ */
+export function validateStage10Topology({ jobs = {} } = {}) {
+  const errors = [];
+  const jobsMap = jobs ?? {};
+  const memberToMode = new Map();
+  for (const [mode, members] of Object.entries(STAGE10_TOPOLOGY)) {
+    if (!(mode in DISABLED_JOBS) || !(mode in MODE_LABELS)) {
+      errors.push(`${mode}: modo no definido en el agregador`);
+    }
+    if (!Array.isArray(members) || members.length === 0) {
+      errors.push(`${mode}: modo sin member jobs`);
+    }
+    for (const member of asArray(members)) {
+      if (memberToMode.has(member)) {
+        errors.push(
+          `${member}: mapeado a mas de un modo (${memberToMode.get(member)}, ${mode})`
+        );
+      } else {
+        memberToMode.set(member, mode);
+      }
+      if (!Object.prototype.hasOwnProperty.call(jobsMap, member)) {
+        errors.push(
+          `${mode}: member job inexistente en el workflow: ${member}`
+        );
+      }
+    }
+  }
+  for (const jobId of Object.keys(jobsMap)) {
+    if (!STAGE10_JOB_RE.test(jobId)) continue;
+    if (!memberToMode.has(jobId)) {
+      errors.push(`job Stage 10 sin modo mapeado: ${jobId}`);
+    }
+  }
+  for (const [mode, members] of Object.entries(STAGE10_TOPOLOGY)) {
+    const aggregator = jobsMap[mode];
+    if (!aggregator) continue;
+    const needs = asArray(aggregator.needs);
+    const expected = asArray(members);
+    if (
+      JSON.stringify([...needs].sort()) !== JSON.stringify([...expected].sort())
+    ) {
+      errors.push(
+        `${mode}: needs ${JSON.stringify(needs)} != members ${JSON.stringify(expected)}`
+      );
+    }
+  }
+  const root = jobsMap['deploy-production'];
+  if (root) {
+    const rootNeeds = asArray(root.needs);
+    for (const mode of Object.keys(STAGE10_TOPOLOGY)) {
+      if (!rootNeeds.includes(mode)) {
+        errors.push(`deploy-production.needs sin agregador ${mode}`);
+      }
+    }
+    for (const member of memberToMode.keys()) {
+      if (rootNeeds.includes(member)) {
+        errors.push(
+          `deploy-production.needs engancha job individual ${member} (debe enganchar solo agregadores)`
+        );
+      }
+    }
+    const visited = new Set();
+    const stack = asArray(root.needs).map((job) => [job, []]);
+    while (stack.length > 0) {
+      const [current, trail] = stack.pop();
+      if (current === 'deploy-production') {
+        errors.push(
+          `ciclo detectado hacia deploy-production: ${[...trail, current].join(' -> ')}`
+        );
+        continue;
+      }
+      if (visited.has(current)) continue;
+      visited.add(current);
+      const deps = asArray(jobsMap[current]?.needs);
+      for (const dep of deps) {
+        stack.push([dep, [...trail, current]]);
+      }
+    }
+  }
+  return errors;
+}
 
 /**
  * Skips que solo están autorizados para una lista de `github.event_name`.
@@ -136,6 +307,29 @@ const SCOPED_ANALYSIS_JOBS = new Map([
   ['server-sonarqube', 'server'],
 ]);
 
+/**
+ * Skips condicionales autorizados por flags (Stage 8). `stage8-performance`:
+ * `performance-autoscaling-validation` solo existe si producción tiene HPA
+ * (`PROD_HPA_ENABLED == 'true'`); sin HPA el job se salta y el agregador lo
+ * acepta como N/A declarado.
+ */
+const CONDITIONAL_SKIP_FLAGS = {
+  'stage8-performance': new Map([
+    [
+      'performance-autoscaling-validation',
+      (flags) => flags.prodHpaEnabled !== 'true',
+    ],
+    [
+      'performance-lighthouse-budget',
+      (flags) => flags.frontendEnabled !== 'true',
+    ],
+    [
+      'performance-rate-limit-load',
+      (flags) => flags.rateLimitActive !== 'true',
+    ],
+  ]),
+};
+
 const MODE_LABELS = {
   'postbuild-tests': 'POSTBUILD TESTS',
   'postbuild-security': 'POSTBUILD SECURITY',
@@ -154,7 +348,23 @@ const MODE_LABELS = {
   'stage7-testing': 'STAGE 7 TESTING',
   'stage7-acceptance': 'STAGE 7 ACCEPTANCE',
   'stage7-security': 'STAGE 7 SECURITY',
+  'stage7-quality': 'STAGE 7 QUALITY',
   'stage7-complete': 'STAGE 7 COMPLETE',
+  'stage8-performance': 'STAGE 8 PERFORMANCE',
+  'stage8-complete': 'STAGE 8 COMPLETE',
+  'stage9-testing': 'STAGE 9 TESTING',
+  'stage9-performance': 'STAGE 9 PERFORMANCE',
+  'stage9-governance': 'STAGE 9 GOVERNANCE',
+  'stage9-security': 'STAGE 9 SECURITY',
+  'stage9-complete': 'STAGE 9 COMPLETE',
+  'stage10-deploy-preconditions': 'STAGE 10 DEPLOY PRECONDITIONS',
+  'stage10-deploy-iac': 'STAGE 10 DEPLOY IAC',
+  'stage10-deploy-db': 'STAGE 10 DEPLOY DB',
+  'stage10-deploy-strategy': 'STAGE 10 DEPLOY STRATEGY',
+  'stage10-deploy-analysis': 'STAGE 10 DEPLOY ANALYSIS',
+  'stage10-deploy-cdn': 'STAGE 10 DEPLOY CDN',
+  'stage10-deploy-testing': 'STAGE 10 DEPLOY TESTING',
+  'stage10-deploy-governance': 'STAGE 10 DEPLOY GOVERNANCE',
 };
 
 /**
@@ -189,6 +399,8 @@ function isSkipAuthorized(
 ) {
   const disabled = DISABLED_JOBS[mode];
   if (disabled?.has(job)) return true;
+  const conditional = CONDITIONAL_SKIP_FLAGS[mode]?.get(job);
+  if (conditional && conditional(flags)) return true;
   // Si build-complete (o build) falló/se saltó, los postbuild jobs que dependen
   // de él se salten (no fallan) — el skip es consecuencia de la dependencia.
   const buildCompleteFailed =
@@ -232,11 +444,14 @@ function isSkipAuthorized(
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-complete'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-quality'|'stage7-complete'|'stage8-performance'|'stage8-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'|'stage10-deploy-preconditions'|'stage10-deploy-iac'|'stage10-deploy-db'|'stage10-deploy-strategy'|'stage10-deploy-analysis'|'stage10-deploy-cdn'|'stage10-deploy-testing'|'stage10-deploy-governance'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
  * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)
  * @param {string} [input.forkPr] `pull_request.head.repo.fork` (postbuild-analysis)
+ * @param {string} [input.prodHpaEnabled] `vars.PROD_HPA_ENABLED` (stage8-performance)
+ * @param {string} [input.frontendEnabled] `vars.FRONTEND_ENABLED` (stage8-performance)
+ * @param {string} [input.rateLimitActive] `vars.RATE_LIMIT_LOAD_ACTIVE` (stage8-performance)
  * @returns {string[]} entradas problemáticas (`<job>: <result>`)
  */
 export function evaluateStageAggregator({
@@ -245,6 +460,9 @@ export function evaluateStageAggregator({
   event = '',
   sonarEnabled = '',
   forkPr = '',
+  prodHpaEnabled = '',
+  frontendEnabled = '',
+  rateLimitActive = '',
 }) {
   const areas = needs?.['repo-discovery']?.outputs ?? {};
 
@@ -253,7 +471,20 @@ export function evaluateStageAggregator({
     if (result === 'success') return [];
     if (
       result === 'skipped' &&
-      isSkipAuthorized(mode, job, areas, event, { sonarEnabled, forkPr }, needs)
+      isSkipAuthorized(
+        mode,
+        job,
+        areas,
+        event,
+        {
+          sonarEnabled,
+          forkPr,
+          prodHpaEnabled,
+          frontendEnabled,
+          rateLimitActive,
+        },
+        needs
+      )
     )
       return [];
     return [`${job}: ${result ?? 'missing'}`];
@@ -284,6 +515,9 @@ function main() {
     event: process.env.EVENT_NAME ?? '',
     sonarEnabled: process.env.SONAR_ENABLED ?? '',
     forkPr: process.env.FORK_PR ?? '',
+    prodHpaEnabled: process.env.PROD_HPA_ENABLED ?? '',
+    frontendEnabled: process.env.FRONTEND_ENABLED ?? '',
+    rateLimitActive: process.env.RATE_LIMIT_LOAD_ACTIVE ?? '',
   });
 
   if (problematic.length > 0) {

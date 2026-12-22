@@ -1,0 +1,173 @@
+name: Evidence Retention (Stage 11)
+
+# ============================================================
+# Retencion de evidencia por clase (change `cd-stage11-evidence-retention`)
+# ============================================================
+# Clase A: artifacts CI (7-30 d) -> expire (DELETE GitHub artifact si vencio)
+# Clase B: evidencia de release (90 d GitHub -> archivo S3 clase B 365 d):
+#   - a los 83 d (90 - 7 de lead) descarga el artifact, lo sube a
+#     s3://$CLASS_B_BUCKET/class-b/AAAA/MM/DD/ y borra el artifact GitHub
+#   - el expire del archivo lo hace el lifecycle del bucket clase B
+# Clase C: evidencia de compliance en S3 Object Lock (bucket de Terraform):
+#   - se verifica Object Lock (modo + retainUntil) via head-object
+#   - retenida mientras el lock este activo; si el lock vencio queda
+#     "expire" elegible y solo se borra con `confirm_class_c_expire=true`
+#     en workflow_dispatch (aprobacion manual)
+# Gateado por `vars.EVIDENCE_RETENTION_ENABLED == 'true'`.
+# Requiere `vars.AWS_ROLE_ARN`, `vars.EVIDENCE_CLASS_B_BUCKET`,
+# `vars.EVIDENCE_CLASS_C_BUCKET`.
+# Excluido del agregador Stage 11: compliance reporting sin merge gate.
+on:
+  schedule:
+    - cron: '0 4 * * *' # diario 04:00 UTC
+  workflow_dispatch:
+    inputs:
+      confirm_class_c_expire:
+        description: 'Borrar objetos clase C con Object Lock vencido (aprobacion manual)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-retention:
+    name: 'Stage 11: Evidence retention (class A expire, class B archive, class C Object Lock)'
+    if: vars.EVIDENCE_RETENTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write # read + DELETE artifacts (class A expire / class B post-archive)
+      id-token: write # OIDC para S3
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Require AWS role and retention buckets (fail-closed)
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          CLASS_B_BUCKET: ${{ vars.EVIDENCE_CLASS_B_BUCKET }}
+          CLASS_C_BUCKET: ${{ vars.EVIDENCE_CLASS_C_BUCKET }}
+        run: |-
+          set -euo pipefail
+          if [ -z "${AWS_ROLE_ARN}" ]; then
+            echo "::error::vars.AWS_ROLE_ARN no configurado (fail-closed)"
+            exit 1
+          fi
+          if [ -z "${CLASS_B_BUCKET}" ]; then
+            echo "::error::vars.EVIDENCE_CLASS_B_BUCKET no configurado (bucket clase B, fail-closed)"
+            exit 1
+          fi
+          if [ -z "${CLASS_C_BUCKET}" ]; then
+            echo "::error::vars.EVIDENCE_CLASS_C_BUCKET no configurado (bucket clase C, fail-closed)"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: evidence-retention-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Collect artifacts and S3 class C objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLASS_C_BUCKET: ${{ vars.EVIDENCE_CLASS_C_BUCKET }}
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+            | jq -s '[.[].artifacts[]]' > stage11-reports/github-artifacts.json
+          echo '[]' > stage11-reports/class-c-objects.json
+          KEYS="$(aws s3api list-objects-v2 --bucket "${CLASS_C_BUCKET}" --query 'Contents[].Key' --output text 2>/dev/null || true)"
+          if [ -n "${KEYS}" ] && [ "${KEYS}" != "None" ]; then
+            : > stage11-reports/class-c-raw.jsonl
+            for key in ${KEYS}; do
+              HEAD_JSON="$(aws s3api head-object --bucket "${CLASS_C_BUCKET}" --key "${key}" --output json 2>/dev/null || echo '{}')"
+              jq -n --arg key "${key}" --argjson head "${HEAD_JSON}" \
+                '{key: $key, lastModified: ($head.LastModified // null), objectLockMode: ($head.ObjectLockMode // null), objectLockRetainUntilDate: ($head.ObjectLockRetainUntilDate // null), size: ($head.ContentLength // null)}' \
+                >> stage11-reports/class-c-raw.jsonl
+            done
+            jq -s '.' stage11-reports/class-c-raw.jsonl > stage11-reports/class-c-objects.json
+          fi
+
+      - name: Build retention inventory and plan per class
+        run: |-
+          set -euo pipefail
+          node scripts/ci/evidence-retention.mjs collect \
+            --github-artifacts stage11-reports/github-artifacts.json \
+            --class-c-objects stage11-reports/class-c-objects.json \
+            --policy config/evidence-retention.json \
+            --out stage11-reports/evidence-retention-inventory.json
+          node scripts/ci/evidence-retention.mjs plan \
+            --inventory stage11-reports/evidence-retention-inventory.json \
+            --policy config/evidence-retention.json \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out stage11-reports/evidence-retention-plan.json
+
+      - name: Execute class A expire and class B archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLASS_B_BUCKET: ${{ vars.EVIDENCE_CLASS_B_BUCKET }}
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports/artifacts
+          jq -c '.actions[] | select(.class == "A" and .action == "expire")' stage11-reports/evidence-retention-plan.json \
+            | while IFS= read -r item; do
+                SOURCE_ID="$(printf '%s' "${item}" | jq -r '.sourceId // empty')"
+                if [ -z "${SOURCE_ID}" ]; then continue; fi
+                echo "Class A expire: artifact ${SOURCE_ID}"
+                gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}" || true
+              done
+          jq -c '.actions[] | select(.class == "B" and .action == "archive")' stage11-reports/evidence-retention-plan.json \
+            | while IFS= read -r item; do
+                SOURCE_ID="$(printf '%s' "${item}" | jq -r '.sourceId // empty')"
+                NAME="$(printf '%s' "${item}" | jq -r '.name // "artifact"')"
+                if [ -z "${SOURCE_ID}" ]; then continue; fi
+                ZIP="stage11-reports/artifacts/${SOURCE_ID}.zip"
+                echo "Class B archive: artifact ${SOURCE_ID} (${NAME})"
+                gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}/zip" > "${ZIP}"
+                KEY="class-b/$(date -u +%Y/%m/%d)/${NAME}-${SOURCE_ID}.zip"
+                aws s3 cp "${ZIP}" "s3://${CLASS_B_BUCKET}/${KEY}" --sse AES256 --only-show-errors
+                gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}" || true
+              done
+
+      - name: Class C disposition (manual approval only)
+        env:
+          CLASS_C_BUCKET: ${{ vars.EVIDENCE_CLASS_C_BUCKET }}
+          CONFIRM_CLASS_C_EXPIRE: ${{ inputs.confirm_class_c_expire || false }}
+        run: |-
+          set -euo pipefail
+          if [ "${CONFIRM_CLASS_C_EXPIRE}" = "true" ]; then
+            jq -c '.actions[] | select(.class == "C" and .action == "expire")' stage11-reports/evidence-retention-plan.json \
+              | while IFS= read -r item; do
+                  KEY="$(printf '%s' "${item}" | jq -r '.name // empty')"
+                  if [ -z "${KEY}" ]; then continue; fi
+                  echo "Class C expire (approved): ${KEY}"
+                  aws s3api delete-object --bucket "${CLASS_C_BUCKET}" --key "${KEY}" || true
+                done
+          else
+            echo "Class C expire omitido: requiere workflow_dispatch con confirm_class_c_expire=true"
+          fi
+
+      - name: Upload evidence retention report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-evidence-retention-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn

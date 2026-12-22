@@ -1,0 +1,227 @@
+name: Kill-Switch Game Day (Stage 11)
+
+# ============================================================
+# Game day trimestral del kill-switch en produccion (change `cd-stage11-kill-switch-drill`)
+# ============================================================
+# ADVISORY: evidencia operativa; NO es gate de merge ni bloquea Stage 11.
+# Solo workflow_dispatch (sin cron): la aprobacion manual pasa por el GitHub
+# Environment `production` con revisores. Solo feature de bajo riesgo y con
+# stop condition acordada. Gateado por `vars.KILL_SWITCH_GAME_DAY_ENABLED == 'true'`;
+# requiere `vars.LAUNCHDARKLY_PROJECT_KEY`, `secrets.LAUNCHDARKLY_API_TOKEN` y
+# `vars.KILL_SWITCH_GAME_DAY_URL`. El trap restaura el flag ON si falla a mitad.
+on:
+  workflow_dispatch:
+    inputs:
+      flag:
+        description: 'Flag FEATURE_<NAME> de bajo riesgo a usar en el game day'
+        required: true
+        type: string
+      low_risk_confirmed:
+        description: 'Confirmo que el flag es de bajo riesgo (true)'
+        required: true
+        type: boolean
+      stop_condition:
+        description: 'Stop condition acordada para abortar el game day'
+        required: true
+        type: string
+      reason:
+        description: 'Motivo del game day (auditoria)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  kill-switch-game-day:
+    name: 'Stage 11: Kill-switch game day (production, low-risk)'
+    if: vars.KILL_SWITCH_GAME_DAY_ENABLED == 'true'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      PROVIDER: ${{ vars.FEATURE_FLAG_PROVIDER || 'launchdarkly' }}
+      LD_PROJECT_KEY: ${{ vars.LAUNCHDARKLY_PROJECT_KEY }}
+      PROD_URL: ${{ vars.KILL_SWITCH_GAME_DAY_URL }}
+      GAME_FLAG: ${{ inputs.flag }}
+      LOW_RISK_CONFIRMED: ${{ inputs.low_risk_confirmed }}
+      STOP_CONDITION: ${{ inputs.stop_condition }}
+      REASON: ${{ inputs.reason }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Validate start condition (low-risk feature and stop condition)
+        run: |
+          set -euo pipefail
+          if [ "${LOW_RISK_CONFIRMED}" != "true" ]; then
+            echo "::error::El game day solo se permite en features de bajo riesgo (low_risk_confirmed=true)"
+            exit 1
+          fi
+          if [ "${#STOP_CONDITION}" -lt 10 ]; then
+            echo "::error::Falta la stop condition acordada (min 10 caracteres)"
+            exit 1
+          fi
+          if [ "${#REASON}" -lt 5 ]; then
+            echo "::error::Falta el motivo del game day"
+            exit 1
+          fi
+          case "${GAME_FLAG}" in
+            FEATURE_*) ;;
+            *)
+              echo "::error::flag debe ser FEATURE_<NAME>"
+              exit 1
+              ;;
+          esac
+          echo "Stop condition acordada: ${STOP_CONDITION}"
+
+      - name: Run kill-switch game day in production (flip, time, verify off, side effects, log, flip back)
+        env:
+          LD_API_TOKEN: ${{ secrets.LAUNCHDARKLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p stage11-reports
+          if [ "${PROVIDER}" != "launchdarkly" ]; then
+            echo "::error::Game day automatico requiere FEATURE_FLAG_PROVIDER=launchdarkly (fallback ${PROVIDER} es manual)"
+            exit 1
+          fi
+          for required in LD_API_TOKEN LD_PROJECT_KEY PROD_URL; do
+            if [ -z "${!required}" ]; then
+              echo "::error::Falta ${required} (fail-closed)"
+              exit 1
+            fi
+          done
+          API_BASE="https://app.launchdarkly.com/api/v2/flags/${LD_PROJECT_KEY}/${GAME_FLAG}"
+          DRILL_ID="kill-switch-game-day-${GITHUB_RUN_ID}"
+          FLIPPED=0
+          stop_condition_breached() {
+            CODE="$(curl -sS -o /dev/null -w '%{http_code}' "${PROD_URL}/health" || true)"
+            [ "${CODE}" != "200" ]
+          }
+          restore_flag() {
+            if [ "${FLIPPED}" = "1" ]; then
+              curl -fsS -X PATCH "${API_BASE}" \
+                -H "Authorization: ${LD_API_TOKEN}" \
+                -H 'Content-Type: application/json' \
+                -d '{"patch":[{"op":"replace","path":"/environments/production/on","value":true}]}' >/dev/null 2>&1 || true
+            fi
+          }
+          trap restore_flag EXIT
+
+          STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # 1) flip OFF
+          curl -fsS -X PATCH "${API_BASE}" \
+            -H "Authorization: ${LD_API_TOKEN}" \
+            -H 'Content-Type: application/json' \
+            -d '{"patch":[{"op":"replace","path":"/environments/production/on","value":false}]}' >/dev/null
+          FLIPPED=1
+          FLIPPED_OFF_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          # 2) time: permitir que el servidor sondee el proveedor (30 s)
+          sleep 30
+
+          # 3) verify off; si la stop condition se cumple, abortar y restaurar
+          OFF_AT=""
+          for _ in $(seq 1 12); do
+            STATE="$(curl -fsS "${API_BASE}" -H "Authorization: ${LD_API_TOKEN}" | jq -r '.environments.production.on')"
+            if [ "${STATE}" = "false" ]; then
+              OFF_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              break
+            fi
+            sleep 5
+          done
+          if [ -z "${OFF_AT}" ]; then
+            echo "::error::El flag no se verifico OFF en produccion"
+            exit 1
+          fi
+
+          # 4) verify no side effects; si no, la stop condition se respeta y se restaura
+          STOP_RESPECTED=true
+          for _ in 1 2 3; do
+            if stop_condition_breached; then
+              STOP_RESPECTED=false
+              break
+            fi
+            sleep 2
+          done
+          SIDE_EFFECTS_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          # 5) log (auditoria propia del toggle)
+          node scripts/ci/feature-flag-kill-switch.mjs audit \
+            --flag "${GAME_FLAG}" \
+            --enabled false \
+            --environment production \
+            --actor "${GITHUB_ACTOR}" \
+            --reason "kill-switch game day ${DRILL_ID}: ${REASON}" \
+            --provider "${PROVIDER}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out stage11-reports/game-day-toggle-audit.json
+          LOGGED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          # 6) flip back ON y confirmar (siempre, tambien tras stop condition)
+          curl -fsS -X PATCH "${API_BASE}" \
+            -H "Authorization: ${LD_API_TOKEN}" \
+            -H 'Content-Type: application/json' \
+            -d '{"patch":[{"op":"replace","path":"/environments/production/on","value":true}]}' >/dev/null
+          RESTORED_AT=""
+          for _ in $(seq 1 12); do
+            STATE="$(curl -fsS "${API_BASE}" -H "Authorization: ${LD_API_TOKEN}" | jq -r '.environments.production.on')"
+            if [ "${STATE}" = "true" ]; then
+              RESTORED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              break
+            fi
+            sleep 5
+          done
+          if [ -z "${RESTORED_AT}" ]; then
+            echo "::error::El flag no se restauro ON en produccion"
+            exit 1
+          fi
+          FLIPPED=0
+          FLIPPED_BACK_AT="${RESTORED_AT}"
+
+          # 7) time: fin del game day
+          COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          jq -n \
+            --arg drillId "${DRILL_ID}" \
+            --arg mode "game-day" \
+            --arg environment "production" \
+            --arg flag "${GAME_FLAG}" \
+            --arg provider "${PROVIDER}" \
+            --arg startedAt "${STARTED_AT}" \
+            --arg flippedOffAt "${FLIPPED_OFF_AT}" \
+            --arg offVerifiedAt "${OFF_AT}" \
+            --arg sideEffectsVerifiedAt "${SIDE_EFFECTS_AT}" \
+            --arg loggedAt "${LOGGED_AT}" \
+            --arg flippedBackAt "${FLIPPED_BACK_AT}" \
+            --arg completedAt "${COMPLETED_AT}" \
+            --arg stopCondition "${STOP_CONDITION}" \
+            --arg reason "kill-switch game day ${DRILL_ID}: ${REASON}" \
+            --argjson stopRespected "${STOP_RESPECTED}" \
+            '{drillId: $drillId, mode: $mode, environment: $environment, flag: $flag, provider: $provider, startedAt: $startedAt, flippedOffAt: $flippedOffAt, offVerifiedAt: $offVerifiedAt, sideEffectsVerifiedAt: $sideEffectsVerifiedAt, loggedAt: $loggedAt, flippedBackAt: $flippedBackAt, completedAt: $completedAt, lowRiskConfirmed: true, stopCondition: $stopCondition, stopConditionRespected: $stopRespected, approval: {environment: "production", reviewersRequired: true}, sideEffects: {checked: true, healthy: $stopRespected}, logEntry: {audit: true, reason: $reason}}' \
+            > stage11-reports/kill-switch-game-day.json
+          node scripts/ci/kill-switch-drill.mjs evaluate \
+            --drill stage11-reports/kill-switch-game-day.json \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --out stage11-reports/kill-switch-drill-attestation.json
+
+      - name: Upload kill-switch game day attestation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-kill-switch-game-day-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn

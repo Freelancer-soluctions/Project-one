@@ -54,3 +54,8 @@ producción.
 
 - `ci-stage7-e2e-regression`: La regresión E2E debe pasar antes del acceptance record.
 - `ci-stage7-test-data-isolation`: Los datos de prueba deben estar aislados.
+
+## Deltas consolidados (caja)
+
+- Stage 9 solo CONSUME este registro (no repite UAT).
+- Evidence manifest (release-readiness) alimenta Stage 9 compliance archive.

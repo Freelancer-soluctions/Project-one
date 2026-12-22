@@ -112,3 +112,5 @@ schemathesis-report/
 schema-coverage.html
 .hypothesis/
 .schemathesis/
+stage10-reports/
+stage11-reports/

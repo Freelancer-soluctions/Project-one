@@ -57,3 +57,8 @@ asumido por OIDC con External ID, ejecución nocturna + cuando cambie IaC.
 
 - `ci-scheduled-trivy`: Ambos changes tocan `.github/workflows/scheduled-security.yml`. Coordinar ownership y elegir slot de cron distinto (trivy usa `0 3 * * 1`). Prowler debe añadir su job sin conflictos con trivy-full-scan ni npm-audit.
 - AWS IAM: rol ProwlerScan debe estar provisionado (bloqueado hasta entonces).
+
+## Deltas consolidados (caja)
+
+- Artefacto consumido por Stage 9 security gate.
+- Precondición AWS (confirmación escrita) aplica también al scan de postura.

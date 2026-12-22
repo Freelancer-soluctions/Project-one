@@ -11,6 +11,11 @@ Stage 6 ejecuta la fase **expand** (aditiva) de las migraciones Prisma contra la
 y las migraciones de **producción** son Stage 10
 (`cd-stage10-contract-migrations`); Stage 6 no las toca.
 
+> **Producción:** la fase EXPAND se ejecuta en el DEPLOY box de Stage 10 (§14.9 del pipeline
+> empresarial) sobre la RDS de producción, con el mismo invariante expand-only. El CONTRACT
+> (destructivo) es un release posterior y separado (`cd-stage10-contract-migrations`), solo tras
+> rollout al 100%, ventana de rollback vencida y snapshot verificado.
+
 ## 2. Orden del deploy (por qué importa)
 
 ```text
@@ -216,7 +221,42 @@ el stack).
 ## 10. Referencias
 
 - Change: `openspec/changes/cd-stage6-db-migrations-staging/{proposal,tasks}.md`.
+- Stage 10 produccion (EXPAND): `docs/ci-cd/stage10-db-expand.md` y §11.
+- Change Stage 10 produccion: `openspec/changes/cd-stage10-db-expand/`.
 - Stage 4 (contrato schema ↔ migraciones): `docs/ci-cd/db-migrations-stage4.md`.
 - Runbook de activación de Stage 6: `docs/ci-cd/stage-6-deploy-staging-adjusted.md`.
 - Run-task previo (rollback de BD): `docs/ci-cd/aws-deploy-architecture.md` (Database Rollback).
 - Tarea padre: `cd-aws-deploy-pipeline` 7.3.
+
+## 11. Produccion (Stage 10 DEPLOY — change `cd-stage10-db-expand`)
+
+La fase EXPAND de produccion reutiliza la misma politica expand-only de §3 a
+medias `scripts/ci/cd-stage10-db-expand.mjs` (importa `analyzeMigrations` de
+`migration-expand-guard.mjs`; no se duplica la logica):
+
+- **Solo aditiva**: DROP/RENAME/TRUNCATE (CONTRACT) → FAIL (fail-closed).
+  CONTRACT queda diferido a `cd-stage10-contract-migrations` (release
+  posterior: rollout al 100%, ventana de rollback vencida y snapshot
+  verificado).
+- **Orden**: `cd-stage10-db-expand` declara `needs: [cd-stage10-iac-apply]`,
+  `if: success()`. `cd-stage10-canary-strategy` declara
+  `needs: [cd-stage10-db-expand]`, asi que la migracion corre antes del
+  deploy de app (canary). El script valida `STAGE10_IAC_STATUS` (`PASS | N/A`).
+- **Aplicacion**: `npx --no-install prisma migrate deploy` en `apps/server`
+  con `secrets.PROD_DATABASE_URL`. Si falla → FAIL (fail-closed, el deploy no
+  continua). Si Prisma responde `No pending migrations to apply` → N/A
+  (exit 0).
+- **N/A**: sin archivos de migracion, sin pendientes o sin
+  `PROD_DATABASE_URL` → N/A (exit 0).
+- **Evidencia**: `stage10-reports/db-expand.json` (artifact
+  `evidence-stage10-db-expand-<run_id>`, 90 dias).
+- **Rollback**: no se revierte la migracion; EXPAND es compatible con la
+  version vieja y la nueva (§9).
+- **Limite**: el job ejecuta el wrapper en el runner. Si la RDS de produccion
+  no acepta las IPs del runner, se debe ejecutar el mismo wrapper en un task
+  one-off ECS, como en staging (§6). No hay RDS de produccion en este
+  entorno; la aplicacion real no se ejecuto.
+
+Detalle y pruebas: `docs/ci-cd/stage10-db-expand.md`,
+`docs/traceability/cd-stage10-db-expand.md` y
+`scripts/ci/cd-stage10-db-expand.test.mjs`.

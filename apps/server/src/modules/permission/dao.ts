@@ -44,7 +44,10 @@ export const getAllPermissions = async (
 
   if (filters.status) {
     // `status` es un enum: comparación exacta (mismo criterio que el count tipado).
-    whereClauses.push(Prisma.sql`pe."status" = ${filters.status}`);
+    // Cast explícito para evitar "operator does not exist: permissionStatus = text".
+    whereClauses.push(
+      Prisma.sql`pe."status" = ${filters.status}::"permissionStatus"`
+    );
   }
   if (filters.type) {
     // Using ILIKE for case-insensitive search for description

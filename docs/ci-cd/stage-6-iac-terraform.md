@@ -15,6 +15,12 @@ ECR, IAM OIDC, ACM y el backend de estado. También deja el carril de
 Fuera de alcance: producción (Stage 10), cron de drift (Stage 10), Infracost,
 creación de secretos de aplicación (C7), hosting de Unleash (C4) y EKS (C6).
 
+> **Producción (Stage 10 DEPLOY box, §14.9):** el apply de producción usa `terraform plan -out`
+> → `terraform show` del plan guardado (evidencia) → `apply` SOLO de ese binario. Aplicar un plan
+> guardado no pide confirmación: el gate es el record PASS de Stage 9, no el prompt. Si el plan
+> incluye destroy/replace, se detiene y exige confirmación explícita. Credenciales de plan y de
+> apply separadas.
+
 ```text
 infrastructure/
 ├── bootstrap/            # one-off: S3 state + DynamoDB locks (state local)
@@ -173,6 +179,27 @@ gh variable set TF_PLAN_ENABLED  --body true
 gh variable set TF_APPLY_ENABLED --body true
 gh variable set AWS_ROLE_ARN     --body arn:aws:iam::<acct>:role/project-one-gha-terraform-apply
 ```
+
+## 5b. Produccion (Stage 10, change `cd-stage10-iac-apply`)
+
+El apply de produccion vive en `.github/workflows/deploy.yml` (job
+`cd-stage10-iac-apply`, detalle en `docs/ci-cd/stage10-iac-apply.md`):
+
+- Corre tras `cd-stage10-deploy-preconditions` (record PASS de Stage 9) con
+  `environment: production` y concurrency `deploy-production`.
+- Rol read-only (`vars.STAGE10_PLAN_ROLE_ARN`) para `terraform init` +
+  `terraform plan -out=plan.tfplan`; `terraform show -no-color plan.tfplan`
+  (evidencia) y `terraform show -json` (gate).
+- Sin cambios de infra → **N/A** (exit 0), no hay apply.
+- Plan con destroy/replace → **PAUSED** (exit 3): exige confirmacion explicita
+  `workflow_dispatch:<actor>:<motivo>` (input `confirm_destroy`) o
+  `environment:<env>:<reviewer>` (`vars.STAGE10_IAC_DESTROY_CONFIRMATION`).
+- Rol de mutacion (`vars.STAGE10_APPLY_ROLE_ARN`) solo tras el gate PASS y
+  solo para `terraform apply -auto-approve plan.tfplan` (nunca re-plan).
+- Artifact `evidence-stage10-iac-apply-<run_id>` (90 d): `plan.tfplan`,
+  `plan.json`, `plan-show.txt` y reportes.
+- Directorio de produccion: `infrastructure/envs/prod` (aun no creado en el
+  repo; el job falla fail-closed si falta).
 
 ## 6. Verificación y pendientes
 
