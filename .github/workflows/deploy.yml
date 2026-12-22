@@ -5515,6 +5515,102 @@ jobs:
           if-no-files-found: warn
 
   # ============================================================
+  # STAGE 11: RUM CORE WEB VITALS (web-vitals + Grafana Faro)
+  # (change `cd-stage11-rum-core-web-vitals`, BLOCKING condicional)
+  # Verifica la integracion web-vitals del cliente, el endpoint Faro (o
+  # endpoint propio fallback), la privacidad sin PII ni cookies, la cota free
+  # 50k sesiones (sin verificar) y el skip path por FRONTEND_ENABLED. Sin
+  # frontend (`vars.FRONTEND_ENABLED != 'true'`) el job se salta (skip
+  # condicional, no fallo). No requiere AWS: verificacion estatica + evidencia.
+  # El registro en el mapa de topologia lo hace `ci-stage11-aggregator-topology`
+  # (pendiente; contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # ============================================================
+  cd-stage11-rum-core-web-vitals:
+    name: 'Stage 11: RUM Core Web Vitals (web-vitals + Grafana Faro, conditional frontend)'
+    if: success() && vars.FRONTEND_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify RUM Core Web Vitals (fail-closed)
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          node scripts/ci/rum-core-web-vitals.mjs verify \
+            --config config/rum-core-web-vitals.json \
+            --out stage11-reports/rum-core-web-vitals.json
+
+      - name: Upload RUM Core Web Vitals evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-rum-core-web-vitals-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # STAGE 11: RUNTIME SECURITY FALCO (modern eBPF, conditional BTF)
+  # (change `cd-stage11-runtime-security-falco`, conditional-ADVISORY)
+  # Plataforma actual ECS Fargate: no expone kernel/BTF/capabilities, por lo
+  # que Falco modern eBPF es N/A (regla N/A explicita en design.md y §23.3).
+  # El job se salta salvo que BTF_AVAILABLE=true (nodo EKS/EC2 verificado con
+  # bpftool). Con BTF_AVAILABLE=true verifica driver modern_ebpf, caps, tuning
+  # y routing al canal RESPONSE. No requiere AWS: verificacion estatica + evidencia.
+  # El registro en el mapa de topologia lo hace `ci-stage11-aggregator-topology`
+  # (pendiente; contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # ============================================================
+  cd-stage11-runtime-security-falco:
+    name: 'Stage 11: Runtime security Falco (modern eBPF, conditional BTF)'
+    if: success() && vars.BTF_AVAILABLE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify runtime security Falco (fail-closed)
+        run: |-
+          set -euo pipefail
+          mkdir -p stage11-reports
+          node scripts/ci/runtime-security-falco.mjs verify \
+            --config config/runtime-security-falco.json \
+            --out stage11-reports/runtime-security-falco.json
+
+      - name: Upload runtime security Falco evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stage11-runtime-security-falco-${{ github.run_id }}
+          path: stage11-reports
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
   # STAGE 11: ASSISTED ACTIONS (workflow_dispatch + audit only)
   # (change `cd-stage11-auto-remediation-ecs`)
   # ADR-002: las acciones asistidas (rollback, flag-off, force-scale) solo se

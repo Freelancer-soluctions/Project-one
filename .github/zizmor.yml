@@ -50,6 +50,7 @@ rules:
       - feature-flag-kill-switch.yml
       - kill-switch-drill.yml
       - kill-switch-game-day.yml
+      - secret-rotation-audit.yml
       - coverage-mutation-nightly.yml
       - coverage-ratchet-monthly.yml
       - deploy.yml
