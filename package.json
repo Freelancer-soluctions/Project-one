@@ -104,7 +104,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
     "@changesets/cli": "^3.0.3",
-    "@commitlint/cli": "^20.3.1",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^20.3.1",
     "@eslint/js": "9.39.5",
     "@fission-ai/openspec": "1.13.1",
