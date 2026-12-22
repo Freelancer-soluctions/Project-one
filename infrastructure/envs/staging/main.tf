@@ -101,29 +101,46 @@ module "ecs" {
 module "observability" {
   source = "../../modules/observability"
 
-  project_name                     = var.project_name
-  environment                      = var.environment
-  aws_region                       = var.aws_region
-  vpc_id                           = module.vpc.vpc_id
-  private_subnet_ids               = module.vpc.private_app_subnet_ids
-  ecs_cluster_name                 = module.ecs.cluster_name
-  app_security_group_id            = module.security_groups.ecs_tasks_security_group_id
-  app_port                         = var.app_port
-  prometheus_retention_time        = var.observability_prometheus_retention_time
+  project_name                      = var.project_name
+  environment                       = var.environment
+  aws_region                        = var.aws_region
+  vpc_id                            = module.vpc.vpc_id
+  private_subnet_ids                = module.vpc.private_app_subnet_ids
+  ecs_cluster_name                  = module.ecs.cluster_name
+  app_security_group_id             = module.security_groups.ecs_tasks_security_group_id
+  app_port                          = var.app_port
+  prometheus_retention_time         = var.observability_prometheus_retention_time
   prometheus_retention_size_percent = var.observability_prometheus_retention_size_percent
-  tsdb_size_gb                     = var.observability_tsdb_size_gb
-  enable_retention_flags           = var.observability_enable_retention_flags
+  tsdb_size_gb                      = var.observability_tsdb_size_gb
+  enable_retention_flags            = var.observability_enable_retention_flags
+}
+
+module "status_page" {
+  source = "../../modules/status-page"
+
+  project_name               = var.project_name
+  environment                = var.environment
+  aws_region                 = var.aws_region
+  vpc_id                     = module.vpc.vpc_id
+  public_subnet_ids          = module.vpc.public_subnet_ids
+  private_subnet_ids         = module.vpc.private_app_subnet_ids
+  ecs_cluster_name           = module.ecs.cluster_name
+  image                      = var.status_page_image
+  certificate_arn            = var.status_page_certificate_arn
+  waf_acl_arn                = module.waf.web_acl_arn
+  access_logs_bucket         = var.access_logs_bucket
+  enable_deletion_protection = var.enable_deletion_protection
 }
 
 module "evidence_retention" {
   source = "../../modules/evidence-retention"
 
-  project_name                  = var.project_name
-  environment                   = var.environment
-  class_b_bucket_name           = var.evidence_class_b_bucket_name
-  class_c_bucket_name           = var.evidence_class_c_bucket_name
-  object_lock_mode              = var.evidence_object_lock_mode
-  class_c_retention_days        = var.evidence_class_c_retention_days
+  project_name                   = var.project_name
+  environment                    = var.environment
+  class_b_bucket_name            = var.evidence_class_b_bucket_name
+  class_c_bucket_name            = var.evidence_class_c_bucket_name
+  object_lock_mode               = var.evidence_object_lock_mode
+  class_c_retention_days         = var.evidence_class_c_retention_days
   class_b_archive_retention_days = var.evidence_class_b_archive_retention_days
 }
 
@@ -135,6 +152,19 @@ module "incident_response_alerting" {
   topic_name      = var.incident_response_topic_name
   oncall_protocol = var.incident_response_oncall_protocol
   oncall_endpoint = var.incident_response_oncall_endpoint
+}
+
+module "cloudwatch_alarms" {
+  source = "../../modules/cloudwatch-alarms"
+
+  project_name                     = var.project_name
+  environment                      = var.environment
+  alarm_actions                    = module.incident_response_alerting.alarm_actions
+  alb_load_balancer                = module.alb.load_balancer_name
+  alb_target_group                 = module.alb.target_group_name
+  rds_instance_id                  = module.rds.instance_id
+  rds_free_storage_threshold_bytes = var.rds_free_storage_threshold_bytes
+  rds_max_connections              = var.rds_max_connections
 }
 
 module "iam_oidc" {
