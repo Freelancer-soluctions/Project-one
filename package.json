@@ -53,6 +53,8 @@
     "coverage:ratchet:propose": "node scripts/ci/coverage-ratchet-cron.mjs",
     "mutation:test": "stryker run .config/stryker.config.mjs",
     "mutation:baseline": "node scripts/ci/mutation-baseline.mjs",
+    "mutation:pr-diff": "node scripts/ci/mutation-pr-diff.mjs",
+    "mutation:sharding": "node scripts/ci/mutation-sharding.mjs",
     "test:smoke": "npm run test:smoke --workspace=server-express",
     "test:smoke:ci": "npm run test:smoke:ci --workspace=server-express",
     "test:regression": "npm run test:regression --workspace=server-express",
