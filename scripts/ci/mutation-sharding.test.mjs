@@ -8,8 +8,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_CONFIG,
+  DEFAULT_INCREMENTAL_FILE,
   DEFAULT_SHARDS,
   MAX_SHARDS,
+  buildDryRunStrykerArgs,
   buildGithubMatrix,
   buildShardPlan,
   buildShardStrykerArgs,
@@ -18,6 +20,8 @@ import {
   mergeShardReports,
   parseShardCount,
   renderShardConfig,
+  resolveMutationQuarantineExcludes,
+  runDryRun,
   runShard,
   verifyMutationSharding,
 } from './mutation-sharding.mjs';
@@ -197,7 +201,7 @@ describe('buildShardPlan and matrix', () => {
 });
 
 describe('buildShardStrykerArgs and renderShardConfig', () => {
-  it('passes --mutate with comma-joined file:start-end ranges', () => {
+  it('passes incremental args and --mutate with comma-joined file:start-end ranges', () => {
     expect(
       buildShardStrykerArgs({
         patterns: ['apps/server/src/a.ts:1-3', 'apps/server/src/b.ts:1-5'],
@@ -205,9 +209,31 @@ describe('buildShardStrykerArgs and renderShardConfig', () => {
     ).toEqual([
       'run',
       DEFAULT_CONFIG,
+      '--incremental',
+      '--incrementalFile',
+      DEFAULT_INCREMENTAL_FILE,
       '--mutate',
       'apps/server/src/a.ts:1-3,apps/server/src/b.ts:1-5',
     ]);
+  });
+
+  it('adds --force only on full-force runs', () => {
+    const args = buildShardStrykerArgs(
+      { patterns: ['apps/server/src/a.ts:1-3'] },
+      DEFAULT_CONFIG,
+      { forceFull: true }
+    );
+    expect(args).toContain('--incremental');
+    expect(args).toContain('--force');
+    expect(args.indexOf('--force')).toBeLessThan(args.indexOf('--mutate'));
+  });
+
+  it('builds dry-run args with --dryRunOnly', () => {
+    const args = buildDryRunStrykerArgs();
+    expect(args).toContain('--incremental');
+    expect(args).toContain(DEFAULT_INCREMENTAL_FILE);
+    expect(args).toContain('--dryRunOnly');
+    expect(args).not.toContain('--force');
   });
 
   it('rejects empty shards and malformed patterns', () => {
@@ -291,6 +317,8 @@ describe('runShard', () => {
     );
     expect(result.args).toContain('--mutate');
     expect(result.args).toContain('apps/server/src/a.ts:1-2');
+    expect(result.args).toContain('--incremental');
+    expect(result.args).not.toContain('--force');
     const generated = fs.readFileSync(
       path.join(root, result.configFile),
       'utf8'
@@ -310,6 +338,96 @@ describe('runShard', () => {
         spawn: vi.fn(),
       })
     ).toThrow(/shard inválido/);
+  });
+
+  it('passes forceFull and quarantine exclusions to Stryker', () => {
+    const root = writeFixtureRoot({
+      files: { 'apps/server/src/a.ts': 'a\nb\n' },
+    });
+    fs.mkdirSync(path.join(root, '.config'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.config/stryker.config.mjs'),
+      'export default {};\n'
+    );
+    fs.mkdirSync(path.join(root, '.github'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.github/flaky-quarantine.yml'),
+      [
+        'quarantine:',
+        '  - test: "flaky auth test"',
+        '    file: "apps/server/src/modules/auth/auth.unit.test.ts"',
+        '    date: "2026-12-23"',
+        '    reason: "flaky"',
+        '    owner: "backend-team"',
+      ].join('\n')
+    );
+    const spawn = vi.fn(() => ({ status: 0 }));
+    const result = runShard({
+      root,
+      shard: 1,
+      shards: 1,
+      forceFull: true,
+      spawn,
+      nodePath: 'node',
+      strykerBin: '/fake/stryker.js',
+    });
+    expect(result.forceFull).toBe(true);
+    expect(result.args).toContain('--force');
+    expect(result.quarantineExcludes.length).toBeGreaterThan(0);
+    const env = spawn.mock.calls[0][2].env;
+    expect(JSON.parse(env.MUTATION_QUARANTINE_EXCLUDES)).toEqual(
+      result.quarantineExcludes
+    );
+    expect(env.MUTATION_QUARANTINE_EXCLUDES).toContain(
+      '**/src/modules/auth/auth.unit.test.ts'
+    );
+    expect(env.FORCE_FULL).toBe('true');
+  });
+
+  it('dry run spawns Stryker with --dryRunOnly and applies quarantine exclusions', () => {
+    const root = writeFixtureRoot({
+      files: { 'apps/server/src/a.ts': 'a\nb\n' },
+    });
+    fs.mkdirSync(path.join(root, '.github'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.github/flaky-quarantine.yml'),
+      [
+        'quarantine:',
+        '  - test: "flaky auth test"',
+        '    file: "apps/server/src/modules/auth/auth.unit.test.ts"',
+        '    date: "2026-12-23"',
+        '    reason: "flaky"',
+        '    owner: "backend-team"',
+      ].join('\n')
+    );
+    const spawn = vi.fn(() => ({ status: 0 }));
+    const result = runDryRun({
+      root,
+      spawn,
+      nodePath: 'node',
+      strykerBin: '/fake/stryker.js',
+    });
+    expect(result.status).toBe(0);
+    expect(result.args).toContain('--dryRunOnly');
+    expect(result.quarantineExcludes.length).toBeGreaterThan(0);
+    expect(spawn.mock.calls[0][2].env.MUTATION_QUARANTINE_EXCLUDES).toContain(
+      '**/src/modules/auth/auth.unit.test.ts'
+    );
+  });
+
+  it('resolves quarantine from quarantine-exclude.mjs and fails closed on malformed entries', () => {
+    const root = writeFixtureRoot({
+      files: { 'apps/server/src/a.ts': 'a\n' },
+    });
+    expect(resolveMutationQuarantineExcludes({ root })).toEqual([]);
+    fs.mkdirSync(path.join(root, '.github'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.github/flaky-quarantine.yml'),
+      'quarantine:\n  - test: "missing owner"\n    file: "apps/server/src/a.unit.test.ts"\n'
+    );
+    expect(() => resolveMutationQuarantineExcludes({ root })).toThrow(
+      /mal formado/
+    );
   });
 });
 
@@ -500,6 +618,7 @@ describe('CLI', () => {
     expect(runCli(['plan', '--shards', '0']).status).toBe(2);
     expect(runCli(['plan', '--unknown', 'x']).status).toBe(2);
     expect(runCli(['run', '--shard', '1']).status).toBe(2);
+    expect(runCli(['dry-run', '--unknown', 'x']).status).toBe(2);
     expect(runCli(['merge']).status).toBe(2);
   });
 });

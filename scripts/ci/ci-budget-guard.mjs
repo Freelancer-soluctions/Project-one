@@ -95,7 +95,7 @@ export const CROSS_STAGE_JOBS = [
   {
     name: 'coverage-mutation-nightly',
     workflow: '.github/workflows/coverage-mutation-nightly.yml',
-    cron: '15 3 * * *',
+    cron: '17 2 * * *',
     timeoutMinutes: 300,
     jobsPerRun: 1,
     minutesPerRun: 300,

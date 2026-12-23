@@ -106,7 +106,7 @@ export function parseQuarantine(source) {
   return entries;
 }
 
-function validate(entries) {
+export function validateQuarantine(entries) {
   const problems = [];
   entries.forEach((entry, index) => {
     for (const field of REQUIRED) {
@@ -124,6 +124,58 @@ function validate(entries) {
     }
   });
   return problems;
+}
+
+/**
+ * Lee y valida el fichero de quarantine indicado. Un fichero ausente devuelve
+ * lista vacía (compatibilidad con entornos sin Stage 4); un fichero presente
+ * pero mal formado lanza (fail-closed).
+ *
+ * @param {string} filePath ruta absoluta del fichero YAML de quarantine
+ * @returns {Array<object>} entradas validadas
+ */
+export function readQuarantineEntries(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  const entries = parseQuarantine(fs.readFileSync(filePath, 'utf8'));
+  const problems = validateQuarantine(entries);
+  if (problems.length) {
+    throw new Error(
+      `${path.basename(filePath)} mal formado:\n  - ${problems.join('\n  - ')}`
+    );
+  }
+  return entries;
+}
+
+/**
+ * Globs de exclusión para el runner de mutation testing (Vitest rooted en
+ * `apps/server`). Reutiliza los globs repo-relativos de `toExcludeGlobs` y añade
+ * el glob relativo al workspace (`src/...`) para que una entrada
+ * `apps/server/...` también excluya el test cuando Vitest resuelve desde
+ * `apps/server`.
+ *
+ * @param {Array<object>} entries entradas ya validadas
+ * @returns {string[]} globs únicos de exclusión
+ */
+export function mutationExcludeGlobs(entries) {
+  if (!Array.isArray(entries)) {
+    throw new Error('entries debe ser una lista de entradas de quarantine');
+  }
+  const globs = new Set();
+  for (const entry of entries) {
+    for (const glob of toExcludeGlobs(entry, REPO_ROOT)) globs.add(glob);
+    const file = String(entry.file ?? '')
+      .replace(/^\.\//, '')
+      .replace(/^\//, '');
+    if (file.startsWith('apps/server/')) {
+      const workspaceRelative = file.slice('apps/server/'.length);
+      globs.add(
+        workspaceRelative.includes('*')
+          ? workspaceRelative
+          : `**/${workspaceRelative}`
+      );
+    }
+  }
+  return [...globs];
 }
 
 /**
@@ -156,15 +208,7 @@ export function readQuarantine(root = REPO_ROOT) {
   const filePath = path.isAbsolute(QUARANTINE_FILE)
     ? QUARANTINE_FILE
     : path.join(root, QUARANTINE_FILE);
-  if (!fs.existsSync(filePath)) return { entries: [], source: filePath };
-  const entries = parseQuarantine(fs.readFileSync(filePath, 'utf8'));
-  const problems = validate(entries);
-  if (problems.length) {
-    throw new Error(
-      `${path.basename(filePath)} mal formado:\n  - ${problems.join('\n  - ')}`
-    );
-  }
-  return { entries, source: filePath };
+  return { entries: readQuarantineEntries(filePath), source: filePath };
 }
 
 function renderArgv(entries) {

@@ -20,6 +20,8 @@
  *     [--out reports/mutation/shards-plan.json] [--github-output <path>]
  *   node scripts/ci/mutation-sharding.mjs run --shard 1 --shards 1
  *     [--config .config/stryker.config.mjs] [--report-dir <path>]
+ *   node scripts/ci/mutation-sharding.mjs dry-run
+ *     [--config .config/stryker.config.mjs]
  *   node scripts/ci/mutation-sharding.mjs merge --shards 1
  *     [--shards-dir reports/mutation/shards]
  *     [--out reports/mutation/mutation.json]
@@ -37,6 +39,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import {
+  mutationExcludeGlobs,
+  readQuarantineEntries,
+} from './quarantine-exclude.mjs';
+
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const CRITICAL_PATHS_FILE = '.coverage-critical-paths.json';
 const WORKFLOW_PATH = '.github/workflows/coverage-mutation-nightly.yml';
@@ -46,6 +53,9 @@ const PIPELINE_PATH = 'docs/ci-cd/ci-cd-pipeline-empresarial.md';
 export const DEFAULT_SHARDS = 1;
 export const MAX_SHARDS = 8;
 export const DEFAULT_CONFIG = '.config/stryker.config.mjs';
+export const DEFAULT_INCREMENTAL_FILE =
+  'reports/mutation/stryker-incremental.json';
+export const DEFAULT_QUARANTINE_FILE = '.github/flaky-quarantine.yml';
 export const DEFAULT_SHARDS_DIR = 'reports/mutation/shards';
 export const DEFAULT_PLAN_FILE = 'reports/mutation/shards-plan.json';
 export const DEFAULT_MERGED_REPORT = 'reports/mutation/mutation.json';
@@ -221,10 +231,21 @@ export function buildGithubMatrix(plan) {
   };
 }
 
-/** Args de Stryker para un shard: `run <config> --mutate file:1-fin,...`. */
-export function buildShardStrykerArgs(shard, configPath = DEFAULT_CONFIG) {
+/**
+ * Args de Stryker para un shard:
+ * `run <config> --incremental --incrementalFile <file> [--force] --mutate ...`.
+ * `--force` solo se añade en full-force (domingo, invalidación o dispatch).
+ */
+export function buildShardStrykerArgs(
+  shard,
+  configPath = DEFAULT_CONFIG,
+  { forceFull = false, incrementalFile = DEFAULT_INCREMENTAL_FILE } = {}
+) {
   if (!isPlainObject(shard)) {
     throw new Error('invalid shard');
+  }
+  if (typeof incrementalFile !== 'string' || incrementalFile.trim() === '') {
+    throw new Error('invalid incremental file');
   }
   const patterns = Array.isArray(shard.patterns)
     ? shard.patterns
@@ -243,7 +264,47 @@ export function buildShardStrykerArgs(shard, configPath = DEFAULT_CONFIG) {
       throw new Error(`invalid shard mutate pattern: ${String(pattern)}`);
     }
   }
-  return ['run', configPath, '--mutate', patterns.join(',')];
+  return [
+    'run',
+    configPath,
+    '--incremental',
+    '--incrementalFile',
+    incrementalFile,
+    ...(forceFull ? ['--force'] : []),
+    '--mutate',
+    patterns.join(','),
+  ];
+}
+
+/** Args de Stryker para el dry-run obligatorio previo a mutar. */
+export function buildDryRunStrykerArgs(
+  configPath = DEFAULT_CONFIG,
+  incrementalFile = DEFAULT_INCREMENTAL_FILE
+) {
+  if (typeof incrementalFile !== 'string' || incrementalFile.trim() === '') {
+    throw new Error('invalid incremental file');
+  }
+  return [
+    'run',
+    configPath,
+    '--incremental',
+    '--incrementalFile',
+    incrementalFile,
+    '--dryRunOnly',
+  ];
+}
+
+/**
+ * Deriva las exclusiones de quarantine (Stage 4) para el run de mutation,
+ * delegando el parseo/validación en `scripts/ci/quarantine-exclude.mjs`.
+ * Fichero ausente -> []; fichero mal formado -> throw (fail-closed).
+ */
+export function resolveMutationQuarantineExcludes({
+  root = ROOT,
+  quarantineFile = DEFAULT_QUARANTINE_FILE,
+} = {}) {
+  const abs = path.resolve(root, quarantineFile);
+  return mutationExcludeGlobs(readQuarantineEntries(abs));
 }
 
 function toRelativePosix(root, absolutePath) {
@@ -309,6 +370,8 @@ export function runShard({
   shard,
   shards = DEFAULT_SHARDS,
   reportDir,
+  forceFull = false,
+  quarantineFile = DEFAULT_QUARANTINE_FILE,
   spawn = spawnSync,
   nodePath = process.execPath,
   strykerBin = path.resolve(
@@ -331,11 +394,21 @@ export function runShard({
     shard: selected,
     reportDir: dir,
   });
-  const args = buildShardStrykerArgs(selected, generated.configFile);
+  const args = buildShardStrykerArgs(selected, generated.configFile, {
+    forceFull,
+  });
+  const excludes = resolveMutationQuarantineExcludes({
+    root,
+    quarantineFile,
+  });
   const result = spawn(nodePath, [strykerBin, ...args], {
     cwd: root,
     stdio: 'inherit',
-    env: { ...process.env },
+    env: {
+      ...process.env,
+      MUTATION_QUARANTINE_EXCLUDES: JSON.stringify(excludes),
+      FORCE_FULL: forceFull ? 'true' : 'false',
+    },
   });
   const status = typeof result?.status === 'number' ? result.status : 1;
   const output = {
@@ -345,9 +418,52 @@ export function runShard({
     files: selected.files,
     patterns: selected.patterns,
     args,
+    forceFull,
+    quarantineExcludes: excludes,
     status,
     reportFile: generated.reportFile,
     configFile: generated.configFile,
+  };
+  if (result?.error) {
+    return { ...output, error: result.error.message };
+  }
+  return output;
+}
+
+/**
+ * Dry run de Stryker (`--dryRunOnly`): valida el setup (sandbox + suite
+ * unitaria) sin lanzar mutantes. Se ejecuta como gate obligatorio antes de los
+ * shards de mutación. Aplica las mismas exclusiones de quarantine que el run.
+ */
+export function runDryRun({
+  root = ROOT,
+  configPath = DEFAULT_CONFIG,
+  quarantineFile = DEFAULT_QUARANTINE_FILE,
+  spawn = spawnSync,
+  nodePath = process.execPath,
+  strykerBin = path.resolve(
+    root,
+    'node_modules/@stryker-mutator/core/bin/stryker.js'
+  ),
+} = {}) {
+  const excludes = resolveMutationQuarantineExcludes({
+    root,
+    quarantineFile,
+  });
+  const args = buildDryRunStrykerArgs(configPath);
+  const result = spawn(nodePath, [strykerBin, ...args], {
+    cwd: root,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      MUTATION_QUARANTINE_EXCLUDES: JSON.stringify(excludes),
+    },
+  });
+  const status = typeof result?.status === 'number' ? result.status : 1;
+  const output = {
+    args,
+    quarantineExcludes: excludes,
+    status,
   };
   if (result?.error) {
     return { ...output, error: result.error.message };
@@ -574,11 +690,27 @@ export function verifyMutationSharding({ root = ROOT } = {}) {
       workflowText.includes("|| '1'"),
     'conditional task 1.1'
   );
+  const compactWorkflow = workflowText.replace(/\s+/g, ' ');
+  const deadManNeedsMatch = compactWorkflow.match(
+    /dead-man-ping: needs: \[([^\]]*)\]/
+  );
+  const deadManNeeds = deadManNeedsMatch
+    ? deadManNeedsMatch[1]
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
+        .sort()
+    : [];
+  const expectedDeadManNeeds = [
+    'mutation-dry-run',
+    'mutation-merge',
+    'mutation-shard',
+    'record-last-run',
+    'shard-plan',
+  ];
   add(
     'dead-man heartbeat needs all mutation jobs',
-    workflowText.includes(
-      'needs: [shard-plan, mutation-shard, mutation-merge]'
-    ),
+    JSON.stringify(deadManNeeds) === JSON.stringify(expectedDeadManNeeds),
     'dead-man-ping'
   );
   add(
@@ -698,17 +830,35 @@ function commandRun(argv) {
   if (options.shards === undefined) {
     throw new CliError('run requires --shards <n>');
   }
+  const forceFull = ['true', '1'].includes(
+    String(process.env.FORCE_FULL ?? '').toLowerCase()
+  );
   const result = runShard({
     configPath: options.config || DEFAULT_CONFIG,
     shard: options.shard,
     shards: options.shards,
     reportDir: options['report-dir'],
+    forceFull,
   });
   if (result.error) {
     console.error(`Mutation shard failed: ${result.error}`);
   }
   console.log(
-    `Mutation shard ${result.shard}/${result.shardCount}: ${result.files.length} file(s), status=${result.status}`
+    `Mutation shard ${result.shard}/${result.shardCount}: ${result.files.length} file(s), forceFull=${result.forceFull}, status=${result.status}`
+  );
+  process.exitCode = result.status;
+}
+
+function commandDryRun(argv) {
+  const options = parseArgs(argv, { values: ['--config'] });
+  const result = runDryRun({
+    configPath: options.config || DEFAULT_CONFIG,
+  });
+  if (result.error) {
+    console.error(`Mutation dry run failed: ${result.error}`);
+  }
+  console.log(
+    `Mutation dry run: ${result.quarantineExcludes.length} quarantine exclusion(s), status=${result.status}`
   );
   process.exitCode = result.status;
 }
@@ -771,11 +921,12 @@ function main() {
   try {
     if (command === 'plan') commandPlan(rest);
     else if (command === 'run') commandRun(rest);
+    else if (command === 'dry-run') commandDryRun(rest);
     else if (command === 'merge') commandMerge(rest);
     else if (command === 'verify') commandVerify(rest);
     else {
       throw new CliError(
-        'Usage: node scripts/ci/mutation-sharding.mjs <plan|run|merge|verify> [options]'
+        'Usage: node scripts/ci/mutation-sharding.mjs <plan|run|dry-run|merge|verify> [options]'
       );
     }
   } catch (error) {
