@@ -14,6 +14,12 @@ on:
     # nightly suites do not compete for runners.
     - cron: '15 3 * * *'
   workflow_dispatch:
+    inputs:
+      shards:
+        description: 'Number of mutation shards (1 = off; raise after pilot shows runtime > budget)'
+        required: false
+        default: '1'
+        type: string
 
 permissions:
   contents: read
@@ -23,12 +29,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mutation-critical-paths:
-    name: Nightly - Mutation (critical paths)
+  # Sharding opcional (change `ci-mutation-sharding`, ADVISORY): solo se
+  # activa con shards > 1 si el piloto (ci-mutation-testing 1.11) muestra
+  # runtime > presupuesto. Default 1 shard = comportamiento actual.
+  shard-plan:
+    name: 'Mutation shard plan'
     runs-on: ubuntu-latest
-    # 57 critical files / ~1.6k mutants with the full unit suite per mutant.
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build mutation shard matrix
+        id: plan
+        env:
+          MUTATION_SHARDS: ${{ github.event.inputs.shards || vars.MUTATION_SHARDS || '1' }}
+        run: >-
+          node scripts/ci/mutation-sharding.mjs plan
+          --shards "$MUTATION_SHARDS"
+          --out reports/mutation/shards-plan.json
+          --github-output "$GITHUB_OUTPUT"
+
+  mutation-shard:
+    name: 'Mutation shard ${{ matrix.shard }}/${{ matrix.shardCount }}'
+    needs: [shard-plan]
+    runs-on: ubuntu-latest
+    # 60 critical files / ~1.6k mutants with the full unit suite per mutant.
     # The ceiling is generous on purpose; a timeout is a visible failure.
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.shard-plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -36,12 +70,62 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
 
-      # `continue-on-error` so the baseline step classifies the outcome:
-      # a missing report is reported as "tool did not produce results", which
-      # is distinct from a mutation-score regression (task 6.2).
-      - name: Run Stryker on critical paths
+      # `continue-on-error` so el merge/baseline clasifican el resultado: un
+      # reporte faltante es "tool did not produce results", distinto de una
+      # regresión de mutation score (task 6.2). Stryker recibe
+      # `--mutate file:1-fin` y reportes aislados por shard.
+      - name: Run Stryker shard
         continue-on-error: true
-        run: npm run mutation:test
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ matrix.shardCount }}
+        run: >-
+          node scripts/ci/mutation-sharding.mjs run
+          --shard "$SHARD"
+          --shards "$SHARD_COUNT"
+          --config .config/stryker.config.mjs
+          --report-dir "reports/mutation/shards/shard-$SHARD"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mutation-shard-${{ matrix.shard }}
+          path: reports/mutation/shards/
+          retention-days: 14
+          if-no-files-found: warn
+
+  mutation-merge:
+    name: 'Mutation merge + baseline'
+    needs: [shard-plan, mutation-shard]
+    if: always() && needs.shard-plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: mutation-shard-*
+          path: reports/mutation/shards
+          merge-multiple: true
+
+      # Merge custom (Stryker no tiene comando oficial) fail-closed: si falta
+      # un shard, el JSON es inválido o hay ficheros duplicados, no escribe
+      # reporte y el baseline lo clasifica como tool-failure, no regresión.
+      - name: Merge shard reports (fail-closed)
+        env:
+          SHARD_COUNT: ${{ needs.shard-plan.outputs.shards }}
+        run: >-
+          node scripts/ci/mutation-sharding.mjs merge
+          --shards "$SHARD_COUNT"
+          --shards-dir reports/mutation/shards
+          --out reports/mutation/mutation.json
+          --summary reports/mutation/shard-merge-summary.md
+          --github-summary
 
       - name: Evaluate mutation baseline
         if: always()
@@ -54,3 +138,23 @@ jobs:
           path: reports/mutation/
           retention-days: 14
           if-no-files-found: warn
+
+  # Dead-man's switch (change `ci-stage11-dead-man-switch`): ping de frescura
+  # al completar el workflow en una corrida programada (ADR-002). La alerta de
+  # ping ausente vive fuera de GitHub Actions (Healthchecks.io).
+  dead-man-ping:
+    needs: [shard-plan, mutation-shard, mutation-merge]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dead-man heartbeat (Healthchecks.io)
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_COVERAGE_MUTATION_NIGHTLY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECKS_PING_URL}" ]; then
+            echo "::warning::HEALTHCHECKS_PING_URL_COVERAGE_MUTATION_NIGHTLY no configurado: heartbeat omitido (provisioning pendiente)"
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 10 "${HEALTHCHECKS_PING_URL}"

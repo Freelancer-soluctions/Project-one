@@ -660,3 +660,34 @@ jobs:
           path: reports/prowler
           retention-days: 90
           if-no-files-found: warn
+
+  # Dead-man's switch (change `ci-stage11-dead-man-switch`): ping de frescura
+  # al completar el workflow en una corrida programada (ADR-002). La alerta de
+  # ping ausente vive fuera de GitHub Actions (Healthchecks.io).
+  dead-man-ping:
+    needs:
+      [
+        gitleaks-full-scan,
+        notify-failure,
+        scancode-license-audit,
+        lockfile-audit-weekly,
+        checkov-iac-weekly,
+        containerfile-lint-weekly,
+        zizmor-weekly,
+        guarddog-weekly,
+        security-cloud-posture-prowler,
+      ]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dead-man heartbeat (Healthchecks.io)
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_SCHEDULED_SECURITY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECKS_PING_URL}" ]; then
+            echo "::warning::HEALTHCHECKS_PING_URL_SCHEDULED_SECURITY no configurado: heartbeat omitido (provisioning pendiente)"
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 10 "${HEALTHCHECKS_PING_URL}"

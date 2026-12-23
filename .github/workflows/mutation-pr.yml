@@ -1,0 +1,138 @@
+name: 'Mutation PR Diff (advisory)'
+
+# PR diff-scoped mutation testing — change `ci-mutation-pr-diff`.
+#
+# ADVISORY POR DISEÑO: nunca es required status check, nunca bloquea merge y
+# nunca corre un full sweep en el PR. Solo muta las líneas cambiadas del diff
+# (`--mutate file:lines` + `--incremental --force`); se espera 3-8 min.
+# El incremental se guarda en una ruta y una cache key propias, aisladas del
+# workflow nightly (`coverage-mutation-nightly.yml`), para evitar cache
+# poisoning. Un diff sin archivos mutables (docs/cliente/tests) se salta sin
+# error. Los sobrevivientes se reportan con tope (`--max-survivors 10`) en el
+# job summary y en un comentario del PR (upsert por marker, best-effort en
+# forks donde el token es de solo lectura).
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mutation-pr-diff:
+    name: 'Advisory: PR diff mutation testing'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # comentario del PR (advisory)
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-monorepo
+
+      # Extrae el merge-base contra la base del PR y los rangos multi-hunk del
+      # diff (`git diff --unified=0`). Solo conserva server critical paths.
+      - name: Extract PR diff ranges
+        id: plan
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: >-
+          node scripts/ci/mutation-pr-diff.mjs plan
+          --base "$BASE_REF"
+          --head HEAD
+          --out reports/mutation-pr/plan.json
+          --github-output "$GITHUB_OUTPUT"
+
+      # Cache aislada del nightly (task 1.6): prefijo `mutation-pr-incremental-`
+      # y archivo `reports/mutation-pr/stryker-incremental.json`. Se restaura
+      # solo si hay algo que mutar.
+      - name: Restore PR-diff incremental cache
+        if: steps.plan.outputs.empty != 'true'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: reports/mutation-pr/stryker-incremental.json
+          key: mutation-pr-incremental-${{ runner.os }}-pr-${{ github.event.pull_request.number }}-${{ hashFiles('package-lock.json', '.config/stryker.config.mjs', '.config/stryker.pr.config.mjs') }}
+          restore-keys: |
+            mutation-pr-incremental-${{ runner.os }}-pr-${{ github.event.pull_request.number }}-
+
+      # ADVISORY: un fallo de Stryker no puede tumbar la señal; el reporte lo
+      # clasifica como tool-failure. `--incremental --force --mutate` lo arma
+      # el script con el plan (sin interpolar rutas del PR en el shell).
+      - name: Run Stryker diff-scoped (advisory)
+        if: steps.plan.outputs.empty != 'true'
+        continue-on-error: true
+        run: >-
+          node scripts/ci/mutation-pr-diff.mjs run
+          --plan reports/mutation-pr/plan.json
+          --config .config/stryker.pr.config.mjs
+
+      # Escribe summary + comment con tope de sobrevivientes y sale 0 siempre
+      # (incluso si el plan/reporte faltan: verdict tool-failure advisory).
+      - name: Report mutation results (advisory)
+        if: always()
+        run: >-
+          node scripts/ci/mutation-pr-diff.mjs report
+          --plan reports/mutation-pr/plan.json
+          --report reports/mutation-pr/mutation.json
+          --summary reports/mutation-pr/summary.md
+          --comment reports/mutation-pr/comment.md
+          --result reports/mutation-pr/result.json
+          --max-survivors 10
+          --github-summary
+
+      # El comentario es idempotente (busca el marker). En forks el token de
+      # PR es read-only: `continue-on-error` mantiene el job advisory en verde
+      # y el job summary sigue siendo la fuente de verdad.
+      - name: Post or update PR comment (advisory, best-effort)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          COMMENT_PATH: reports/mutation-pr/comment.md
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync(process.env.COMMENT_PATH)) {
+              console.log('Comment file missing — skipping PR comment');
+              return;
+            }
+            const body = fs.readFileSync(process.env.COMMENT_PATH, 'utf8');
+            const marker = '<!-- ci-mutation-pr-diff -->';
+            const issue_number = parseInt(process.env.PR_NUMBER, 10);
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find((comment) => comment.body && comment.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+              console.log(`Updated mutation PR comment #${existing.id}`);
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+              console.log('Created mutation PR comment');
+            }

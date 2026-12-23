@@ -1,0 +1,278 @@
+name: Stale Branch Cleanup (Stage 11)
+
+# Limpieza de ramas obsoletas (inactivas > 30 días) vía API de GitHub. Change
+# `ci-stage11-stale-branch-cleanup` (ADVISORY: higiene best-effort, sin merge
+# gate; excluido de los agregadores stage11-monitoring / stage11-complete).
+#
+# REGLAS (docs/ci-cd/stage11-stale-branch-cleanup.md):
+#   1. NUNCA se borran: rama por defecto, ramas protegidas (branch protection
+#      clásica o ruleset activo que las cubra), ramas de release (`release/*`,
+#      `releases/*`, `vX.Y.Z`) ni ramas con PR abierto.
+#   2. Dry-run por defecto: el borrado real solo con `apply=true` en
+#      workflow_dispatch. Validar primero una corrida en dry-run.
+#   3. Tope por corrida (`max_delete`, default 10, las más antiguas primero).
+#   4. Notificación: Step Summary siempre + issue deduplicado con las ramas
+#      borradas cuando hay borrados reales.
+#   5. Setting "Automatically delete head branches" (`delete_branch_on_merge`):
+#      job manual (`enable_auto_delete=true`) con token admin-capable; verifica
+#      si algún ruleset activo con regla `deletion` puede bloquear el borrado
+#      de ramas head no-default.
+#   6. Fail-closed: sin ramas enumerables, sin rama por defecto resoluble o con
+#      errores de API el job falla.
+#
+# Cron semanal `0 7 * * 0` (domingo 07:00 UTC): ~5 min/run ≈ 20 min/mes.
+on:
+  schedule:
+    - cron: '0 7 * * 0'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Enable destructive branch deletion (true/false). Default dry-run.'
+        required: false
+        default: 'false'
+      inactive_days:
+        description: 'Delete branches with last commit older than this many days'
+        required: false
+        default: '30'
+      max_delete:
+        description: 'Max branches to delete per run (cap)'
+        required: false
+        default: '10'
+      enable_auto_delete:
+        description: 'Enable delete_branch_on_merge setting (requires admin token)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stale-branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  stale-branch-cleanup:
+    name: 'Stale branch cleanup (dry-run by default)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # DELETE git refs (solo en modo apply)
+      issues: write # notificación de ramas borradas
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      # fetch-depth: 0 trae todas las ramas (refs/remotes/origin/*): la fecha
+      # del último commit se lee de git, sin una llamada a la API por rama.
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Collect branches, protected refs, open PRs and rulesets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git for-each-ref --format='%(refname:lstrip=3)%09%(committerdate:unix)' refs/remotes/origin \
+            | awk -F'\t' '$1 != "HEAD" && $1 != "" {printf "%s\t%s\n", $1, $2}' \
+            | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], lastCommitAt: ((.[1] | tonumber) | todateiso8601)})' \
+            > branches.json
+          COUNT="$(jq 'length' branches.json)"
+          if [ "${COUNT}" -eq 0 ]; then
+            echo "::error::No se pudieron enumerar ramas (fail-closed)"
+            exit 1
+          fi
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/branches?per_page=100" \
+            | jq -s 'add // []' | jq '[.[] | select(.protected == true) | .name]' > protected-branches.json
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            | jq -s '[.[][] | .head.ref] | unique' > open-prs.json
+          gh api "repos/${GITHUB_REPOSITORY}" | jq -r '.default_branch' > default-branch.txt
+          if [ -z "$(cat default-branch.txt)" ] || [ "$(cat default-branch.txt)" = "null" ]; then
+            echo "::error::No se pudo resolver la rama por defecto (fail-closed)"
+            exit 1
+          fi
+          # Rulesets de rama activos (se omite el detalle de los deshabilitados);
+          # el script protege cualquier rama cubierta por su ref_name.
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/rulesets?targets=branch&per_page=100" \
+            | jq -s 'add // []' > rulesets-summary.json
+          : > rulesets.jsonl
+          for id in $(jq -r '.[] | select(.enforcement != "disabled") | .id' rulesets-summary.json); do
+            gh api "repos/${GITHUB_REPOSITORY}/rulesets/${id}" | jq -c '.' >> rulesets.jsonl
+          done
+          if [ -s rulesets.jsonl ]; then
+            jq -s '.' rulesets.jsonl > rulesets.json
+          else
+            echo '[]' > rulesets.json
+          fi
+          echo "Ramas: ${COUNT} · protegidas: $(jq 'length' protected-branches.json) · PRs abiertos: $(jq 'length' open-prs.json) · rulesets activos: $(jq 'length' rulesets.json)"
+
+      - name: Plan and run stale branch cleanup (dry-run by default)
+        id: cleanup
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply || 'false' }}
+          INACTIVE_DAYS: ${{ github.event_name == 'workflow_dispatch' && inputs.inactive_days || '30' }}
+          MAX_DELETE: ${{ github.event_name == 'workflow_dispatch' && inputs.max_delete || '10' }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            --branches branches.json
+            --protected protected-branches.json
+            --rulesets rulesets.json
+            --open-prs open-prs.json
+            --default-branch "$(cat default-branch.txt)"
+            --inactive-days "${INACTIVE_DAYS}"
+            --max-delete "${MAX_DELETE}"
+            --repo "${GITHUB_REPOSITORY}"
+          )
+          if [ "${APPLY}" = "true" ]; then
+            ARGS+=(--apply)
+          fi
+          node scripts/ci/stale-branch-cleanup.mjs "${ARGS[@]}" | tee cleanup-report.json
+
+      - name: Publish cleanup summary (Step Summary)
+        if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ ! -s cleanup-report.json ] || ! jq -e '.kind == "stage11-stale-branch-cleanup"' cleanup-report.json >/dev/null 2>&1; then
+            {
+              echo "## Stale branch cleanup"
+              echo ""
+              echo "Sin reporte de cleanup (el step previo falló antes de generarlo). Run: ${RUN_URL}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          jq -r --arg run_url "${RUN_URL}" '
+            "## Stale branch cleanup (\(.mode))",
+            "",
+            "- Rama por defecto: `\(.defaultBranch)`",
+            "- Umbral de inactividad: \(.inactiveDays) días (cutoff \(.cutoff))",
+            "- Candidatas: \(.candidateCount) · a borrar: \(.toDelete | length) · tope: \(.maxDelete) (capped: \(.capped))",
+            "- Ramas protegidas: \(.protectedCount) · PRs abiertos: \(.openPrCount)",
+            "- Ramas borradas: \(.deleted | length) · fallos: \(.failed | length)",
+            "- Run: \($run_url)",
+            (if (.toDelete | length) > 0 then "### Ramas seleccionadas" else empty end),
+            (.toDelete[]? | "- `\(.name)` (último commit: \(.lastCommitAt), \(.ageDays) días)"),
+            (if (.deleted | length) > 0 then "### Ramas borradas" else empty end),
+            (.deleted[]? | "- `\(.name)` (último commit: \(.lastCommitAt))"),
+            (if (.failed | length) > 0 then "### Fallos" else empty end),
+            (.failed[]? | "- `\(.name)`: \(.error)")
+          ' cleanup-report.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify deleted branches (issue)
+        if: always() && steps.cleanup.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          DELETED_COUNT="$(jq -r '.deleted | length' cleanup-report.json 2>/dev/null || echo 0)"
+          if [ "${DELETED_COUNT}" -eq 0 ]; then
+            echo "Sin ramas borradas: no hay notificación."
+            exit 0
+          fi
+          gh label create branch-cleanup --color 0E8A16 \
+            --description 'Stale branch cleanup notifications' --force >/dev/null
+          BODY_FILE="deleted-branches-issue.md"
+          jq -r --arg run_url "${RUN_URL}" '
+            "Se borraron \(.deleted | length) ramas obsoletas (inactivas > \(.inactiveDays) días) en modo `\(.mode)`.",
+            "Solo se borran ramas no protegidas, sin PR abierto y fuera de retención/release.",
+            "",
+            (.deleted[] | "- `\(.name)` — último commit \(.lastCommitAt) (\(.ageDays) días)"),
+            "",
+            "Run: \($run_url) (artifact `evidence-stale-branch-cleanup` con el reporte completo)."
+          ' cleanup-report.json > "${BODY_FILE}"
+          TITLE='[stale-branch-cleanup] Deleted branches'
+          EXISTING="$(gh issue list --state open --search "${TITLE} in:title" --json number,title \
+            --jq ".[] | select(.title == \"${TITLE}\") | .number" | head -n 1 || true)"
+          if [ -n "${EXISTING}" ]; then
+            gh issue comment "${EXISTING}" --body-file "${BODY_FILE}"
+            echo "Comentado en el issue #${EXISTING}."
+          else
+            gh issue create --title "${TITLE}" --label branch-cleanup --body-file "${BODY_FILE}"
+          fi
+
+      - name: Upload stale branch cleanup evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-stale-branch-cleanup-${{ github.run_id }}
+          path: |
+            cleanup-report.json
+            protected-branches.json
+            open-prs.json
+            rulesets.json
+            default-branch.txt
+          retention-days: 90
+          if-no-files-found: warn
+
+  auto-delete-setting:
+    name: 'Enable auto-delete head branches (manual)'
+    if: github.event_name == 'workflow_dispatch' && inputs.enable_auto_delete == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # `administration` no es un scope válido de `permissions:` en Actions (y
+      # GITHUB_TOKEN no puede recibirlo): el PATCH del setting necesita un
+      # token admin-capable con Administration: write. Reutiliza los secrets
+      # ya existentes del repo (mismo patrón que tag-immutability-drift.yml).
+      - name: Enable delete_branch_on_merge (admin token)
+        env:
+          GH_TOKEN: ${{ secrets.RULESET_ADMIN_TOKEN || secrets.IMMUTABLE_RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::error::Sin token admin (RULESET_ADMIN_TOKEN / IMMUTABLE_RELEASES_TOKEN): no se puede activar delete_branch_on_merge (fail-closed)"
+            exit 1
+          fi
+          node scripts/ci/stale-branch-cleanup.mjs \
+            --enable-auto-delete \
+            --repo "${GITHUB_REPOSITORY}" \
+            --apply | tee auto-delete-setting-report.json
+
+      - name: Upload auto-delete setting evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-auto-delete-setting-${{ github.run_id }}
+          path: auto-delete-setting-report.json
+          retention-days: 90
+          if-no-files-found: warn
+
+  # Dead-man's switch (change `ci-stage11-dead-man-switch`): ping de frescura
+  # al completar el workflow en una corrida programada (ADR-002). La alerta de
+  # ping ausente vive fuera de GitHub Actions (Healthchecks.io).
+  dead-man-ping:
+    needs: [stale-branch-cleanup, auto-delete-setting]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dead-man heartbeat (Healthchecks.io)
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_STALE_BRANCH_CLEANUP }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECKS_PING_URL}" ]; then
+            echo "::warning::HEALTHCHECKS_PING_URL_STALE_BRANCH_CLEANUP no configurado: heartbeat omitido (provisioning pendiente)"
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 10 "${HEALTHCHECKS_PING_URL}"
