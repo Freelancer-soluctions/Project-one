@@ -17,10 +17,28 @@
 //   REPO_VISIBILITY (opcional, evita la llamada a la API)
 //   USAGE_MINUTES (opcional, override de minutos usados del mes)
 //   PLANNED_MINUTES (opcional, minutos del run actual; default 35)
+//
+// Cross-stage (change `ci-budget-cross-stage`): contabiliza los trabajos
+// programados de Stage 8/11 (soak, synthetic, Prowler, rescan, mutation) y
+// falla si su total mensual excede CROSS_STAGE_MONTHLY_BUDGET_MINUTES.
+// Semántica de visibilidad (misma que Stage 7): repo público → runners
+// estándar gratis → el total cross-stage se reporta como informativo;
+// repo privado → fail-closed si el total excede el límite.
 // ============================================================================
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import {
+  CROSS_STAGE_MONTHLY_BUDGET_MINUTES,
+  budgetEntry,
+} from './digest-rescan.mjs';
+import {
+  DAYS_PER_MONTH,
+  extractCron,
+  parseCronRunsPerDay,
+} from './synthetic-monitoring-probe.mjs';
 
 export const PRIVATE_MONTHLY_BUDGET_USD = 12;
 export const PRIVATE_PRICE_PER_MINUTE_USD = 0.006;
@@ -28,6 +46,69 @@ export const PRIVATE_MONTHLY_MINUTES = Math.floor(
   PRIVATE_MONTHLY_BUDGET_USD / PRIVATE_PRICE_PER_MINUTE_USD
 );
 export const DEFAULT_PLANNED_MINUTES = 35;
+
+const RESCAN_BUDGET_ENTRY = budgetEntry();
+
+/**
+ * Trabajos programados cross-stage (Stage 8/11) que consumen minutos del
+ * presupuesto mensual. `minutesPerRun` es el peor caso por ejecución del
+ * workflow (suma de `timeout-minutes` de sus jobs); el cron y el timeout se
+ * contrastan con los ficheros reales en `crossStageEntries` (los ficheros
+ * son la fuente de verdad; la tabla aporta el nombre semántico y el peor
+ * caso por job que el fichero no expresa).
+ *
+ * @type {ReadonlyArray<{name: string, workflow: string, cron: string, timeoutMinutes: number, jobsPerRun: number, minutesPerRun: number}>}
+ */
+export const CROSS_STAGE_JOBS = [
+  {
+    name: 'soak-performance',
+    workflow: '.github/workflows/stage8-soak.yml',
+    cron: '0 3 * * 0',
+    timeoutMinutes: 360,
+    jobsPerRun: 2,
+    minutesPerRun: 365,
+  },
+  {
+    name: 'synthetic-monitoring',
+    workflow: '.github/workflows/synthetic-monitoring.yml',
+    cron: '0 */6 * * *',
+    timeoutMinutes: 15,
+    jobsPerRun: 1,
+    minutesPerRun: 15,
+  },
+  {
+    name: 'prowler-scheduled',
+    workflow: '.github/workflows/scheduled-security.yml',
+    cron: '0 3 * * 1',
+    timeoutMinutes: 30,
+    jobsPerRun: 1,
+    minutesPerRun: 30,
+  },
+  {
+    name: RESCAN_BUDGET_ENTRY.job,
+    workflow: '.github/workflows/trivy-digest-daily.yml',
+    cron: RESCAN_BUDGET_ENTRY.cron,
+    timeoutMinutes: 10,
+    jobsPerRun: 1,
+    minutesPerRun: RESCAN_BUDGET_ENTRY.minutesPerRun,
+  },
+  {
+    name: 'coverage-mutation-nightly',
+    workflow: '.github/workflows/coverage-mutation-nightly.yml',
+    cron: '15 3 * * *',
+    timeoutMinutes: 300,
+    jobsPerRun: 1,
+    minutesPerRun: 300,
+  },
+];
+
+export const WORKFLOWS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '.github',
+  'workflows'
+);
 
 /**
  * Redondea segundos al minuto hacia arriba (pricing de GitHub Actions).
@@ -140,6 +221,135 @@ export function evaluateCiBudget({
 }
 
 /**
+ * Disparos por mes de una expresión cron de 5 campos.
+ *
+ * - `dow` específico → semanal: floor(DAYS_PER_MONTH / 7) = 4 semanas.
+ * - `dow = '*'` y `dom` específico → 1 disparo por cada día listado.
+ * - ambos `*` → DAYS_PER_MONTH (diario).
+ *
+ * @param {string} cron
+ * @returns {number}
+ */
+export function parseCronRunsPerMonth(cron) {
+  const fields = String(cron || '')
+    .trim()
+    .split(/\s+/);
+  if (fields.length !== 5) throw new Error(`cron inválido: ${cron}`);
+  const [, , domField, , dowField] = fields;
+  const runsPerDay = parseCronRunsPerDay(cron);
+  let daysPerMonth;
+  if (dowField !== '*') {
+    daysPerMonth = Math.floor(DAYS_PER_MONTH / 7);
+  } else if (domField !== '*') {
+    daysPerMonth = domField
+      .split(',')
+      .filter((part) => /^\d+$/.test(part.trim())).length;
+    if (daysPerMonth === 0) {
+      throw new Error(`campo de día del mes inválido: ${domField}`);
+    }
+  } else {
+    daysPerMonth = DAYS_PER_MONTH;
+  }
+  return runsPerDay * daysPerMonth;
+}
+
+/**
+ * Deriva las entradas de presupuesto cross-stage leyendo los workflows
+ * reales (cron y `timeout-minutes` del fichero = fuente de verdad).
+ * Fail-closed: workflow ausente o sin cron/timeout determinable → lanza.
+ *
+ * @param {string} workflowsDir directorio con los ficheros `.github/workflows`
+ * @param {ReadonlyArray<object>} [jobs] tabla a comprobar (default CROSS_STAGE_JOBS)
+ * @returns {Array<object>} entradas con cron, timeoutMinutes, minutesPerRun, runsPerMonth y monthlyMinutes
+ */
+export function crossStageEntries(workflowsDir, jobs = CROSS_STAGE_JOBS) {
+  if (!Array.isArray(jobs) || jobs.length === 0) {
+    throw new Error('lista de trabajos cross-stage vacía: fail-closed');
+  }
+  return jobs.map((job) => {
+    const relative = String(job.workflow).replace(/^\.\//, '');
+    // Los workflows de GitHub son planos en .github/workflows (sin
+    // subdirectorios): se resuelve por nombre de fichero dentro del dir.
+    const fileName = relative.split('/').pop();
+    const absolute = path.join(workflowsDir, fileName);
+    if (!fs.existsSync(absolute)) {
+      throw new Error(
+        `workflow no encontrado para presupuesto cross-stage: ${job.workflow}`
+      );
+    }
+    const text = fs.readFileSync(absolute, 'utf8');
+    const cron = extractCron(text) || job.cron;
+    if (!cron) {
+      throw new Error(`cron no declarado en ${job.workflow}: fail-closed`);
+    }
+    const timeoutMatch = text.match(/^\s*timeout-minutes:\s*(\d+)\s*$/m);
+    const timeoutMinutes = timeoutMatch
+      ? Number(timeoutMatch[1])
+      : job.timeoutMinutes;
+    if (!Number.isFinite(timeoutMinutes) || timeoutMinutes <= 0) {
+      throw new Error(
+        `timeout-minutes no determinable en ${job.workflow}: fail-closed`
+      );
+    }
+    const minutesPerRun = job.minutesPerRun ?? timeoutMinutes;
+    const runsPerMonth = parseCronRunsPerMonth(cron);
+    return {
+      ...job,
+      cron,
+      timeoutMinutes,
+      minutesPerRun,
+      runsPerMonth,
+      monthlyMinutes: minutesPerRun * runsPerMonth,
+    };
+  });
+}
+
+/**
+ * Evalúa el presupuesto cross-stage: suma los minutos mensuales de los
+ * trabajos programados de Stage 8/11 y falla si exceden el límite.
+ * Fail-closed: sin trabajos que contabilizar → ok=false.
+ *
+ * @param {ReadonlyArray<{name: string, monthlyMinutes: number}>} entries
+ * @param {number} [limitMinutes]
+ * @returns {{ok: boolean, total: number, limit: number, exceededBy: number, jobs: ReadonlyArray<object>, detail: string}}
+ */
+export function evaluateCrossStageBudget(
+  entries,
+  limitMinutes = CROSS_STAGE_MONTHLY_BUDGET_MINUTES
+) {
+  const limit =
+    Number.isFinite(limitMinutes) && limitMinutes > 0
+      ? Math.floor(limitMinutes)
+      : CROSS_STAGE_MONTHLY_BUDGET_MINUTES;
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return {
+      ok: false,
+      total: 0,
+      limit,
+      exceededBy: 0,
+      jobs: [],
+      detail:
+        'presupuesto cross-stage: sin trabajos que contabilizar: fail-closed',
+    };
+  }
+  const total = entries.reduce(
+    (sum, job) => sum + (Number(job.monthlyMinutes) || 0),
+    0
+  );
+  const ok = total <= limit;
+  return {
+    ok,
+    total,
+    limit,
+    exceededBy: ok ? 0 : total - limit,
+    jobs: entries,
+    detail: ok
+      ? `presupuesto cross-stage OK: ${total} min/mes <= ${limit} min/mes (${entries.length} trabajos)`
+      : `presupuesto cross-stage excedido: ${total} min/mes > ${limit} min/mes (+${total - limit} min, ${entries.length} trabajos)`,
+  };
+}
+
+/**
  * GET JSON a la API de GitHub.
  *
  * @param {typeof fetch} fetchImpl
@@ -224,9 +434,14 @@ export async function fetchMonthlyUsedMinutes({
  * @param {object} input
  * @param {Record<string, string | undefined>} input.env
  * @param {typeof fetch} [input.fetchImpl]
- * @returns {Promise<{ok: boolean, detail: string, visibility: string, usedMinutes: number, plannedMinutes: number}>}
+ * @param {ReadonlyArray<object>|null} [input.crossStage] entradas cross-stage; si se omiten no se evalúa
+ * @returns {Promise<{ok: boolean, detail: string, visibility: string, usedMinutes: number, plannedMinutes: number, crossStage?: object}>}
  */
-export async function runBudgetGuard({ env = process.env, fetchImpl = fetch }) {
+export async function runBudgetGuard({
+  env = process.env,
+  fetchImpl = fetch,
+  crossStage = null,
+}) {
   const repo = env.GITHUB_REPOSITORY || '';
   const token = env.GITHUB_TOKEN || '';
   const plannedRaw = Number(env.PLANNED_MINUTES || DEFAULT_PLANNED_MINUTES);
@@ -240,33 +455,54 @@ export async function runBudgetGuard({ env = process.env, fetchImpl = fetch }) {
     visibility = await detectRepoVisibility({ fetchImpl, repo, token });
   }
 
+  let verdict;
+  let usedMinutes = 0;
   if (visibility === 'public') {
-    const verdict = evaluateCiBudget({ visibility, plannedMinutes });
-    return { ...verdict, visibility, usedMinutes: 0, plannedMinutes };
-  }
-
-  let usedMinutes;
-  if (
-    env.USAGE_MINUTES !== undefined &&
-    env.USAGE_MINUTES !== '' &&
-    Number.isFinite(Number(env.USAGE_MINUTES))
-  ) {
-    usedMinutes = Number(env.USAGE_MINUTES);
+    verdict = evaluateCiBudget({ visibility, plannedMinutes });
   } else {
-    usedMinutes = await fetchMonthlyUsedMinutes({ fetchImpl, repo, token });
+    if (
+      env.USAGE_MINUTES !== undefined &&
+      env.USAGE_MINUTES !== '' &&
+      Number.isFinite(Number(env.USAGE_MINUTES))
+    ) {
+      usedMinutes = Number(env.USAGE_MINUTES);
+    } else {
+      usedMinutes = await fetchMonthlyUsedMinutes({ fetchImpl, repo, token });
+    }
+    verdict = evaluateCiBudget({
+      visibility,
+      usedMinutes,
+      plannedMinutes,
+    });
   }
 
-  const verdict = evaluateCiBudget({
-    visibility,
-    usedMinutes,
-    plannedMinutes,
-  });
-  return { ...verdict, visibility, usedMinutes, plannedMinutes };
+  const base = { ...verdict, visibility, usedMinutes, plannedMinutes };
+  if (!crossStage) return base;
+
+  const cross = evaluateCrossStageBudget(crossStage);
+  const enforced = visibility === 'private';
+  if (enforced && !cross.ok) {
+    return {
+      ...base,
+      ok: false,
+      crossStage: cross,
+      detail: `${base.detail} | ${cross.detail}`,
+    };
+  }
+  const advisory = enforced
+    ? ''
+    : ' (informativo: repo público, runners gratis)';
+  return {
+    ...base,
+    crossStage: cross,
+    detail: `${base.detail} | ${cross.detail}${advisory}`,
+  };
 }
 
 async function main() {
   try {
-    const result = await runBudgetGuard({ env: process.env });
+    const crossStage = crossStageEntries(WORKFLOWS_DIR);
+    const result = await runBudgetGuard({ env: process.env, crossStage });
     const icon = result.ok ? '✅' : '❌';
     const line = `${icon} CI budget guard (${result.mode}): ${result.detail}`;
     if (result.ok) {
