@@ -7,12 +7,18 @@ name: Coverage Mutation Nightly
 # The workflow never commits to main: the baseline can only advance through a
 # reviewed PR (required_signatures + CODEOWNERS). The proposed baseline is
 # uploaded as an artifact instead.
+#
+# Nightly pipeline (change `ci-mutation-testing`):
+#   shard-plan (preflight skip/force + matrix) → mutation-dry-run (unit suite
+#   + Stryker --dryRunOnly) → mutation-shard (matrix, incremental cache) →
+#   mutation-merge (merge + baseline + alert routing) → record-last-run (cache
+#   SHA only on success) → dead-man-ping (always on schedule, also on skip).
 
 on:
   schedule:
-    # Daily 03:15 UTC. Offset from nightly-full-suite (02:40) so the two
-    # nightly suites do not compete for runners.
-    - cron: '15 3 * * *'
+    # Daily 02:17 UTC (non-round minute, migration plan of ci-mutation-testing
+    # 1.1; avoids top-of-hour cron congestion and separates from hourly jobs).
+    - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       shards:
@@ -20,6 +26,11 @@ on:
         required: false
         default: '1'
         type: string
+      force:
+        description: 'Run even if no new commits since last run (full force)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -29,9 +40,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Sharding opcional (change `ci-mutation-sharding`, ADVISORY): solo se
-  # activa con shards > 1 si el piloto (ci-mutation-testing 1.11) muestra
-  # runtime > presupuesto. Default 1 shard = comportamiento actual.
+  # Preflight (ci-mutation-testing tasks 1.2-1.4) + sharding plan (opt-in
+  # default 1 shard). Restores the cached last-run SHA with a restore-only
+  # action so this job never overwrites it before the run succeeds.
   shard-plan:
     name: 'Mutation shard plan'
     runs-on: ubuntu-latest
@@ -39,12 +50,40 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       shards: ${{ steps.plan.outputs.shards }}
+      skip: ${{ steps.preflight.outputs.skip }}
+      force_full: ${{ steps.preflight.outputs.force_full }}
+      reason: ${{ steps.preflight.outputs.reason }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Restore last-run SHA cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: .cache/mutation/last-run-sha
+          key: mutation-last-run-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            mutation-last-run-${{ runner.os }}-
+
+      - name: Preflight (skip / force-full decision)
+        id: preflight
+        env:
+          HEAD_SHA: ${{ github.sha }}
+          FORCE_RUN: ${{ github.event.inputs.force || 'false' }}
+        run: >-
+          node scripts/ci/mutation-nightly.mjs plan
+          --last-run-file .cache/mutation/last-run-sha
+          --head "$HEAD_SHA"
+          --force "$FORCE_RUN"
+          --out reports/mutation/preflight.json
+          --github-output "$GITHUB_OUTPUT"
+          --github-summary
+
       - name: Build mutation shard matrix
         id: plan
+        if: steps.preflight.outputs.skip != 'true'
         env:
           MUTATION_SHARDS: ${{ github.event.inputs.shards || vars.MUTATION_SHARDS || '1' }}
         run: >-
@@ -53,9 +92,42 @@ jobs:
           --out reports/mutation/shards-plan.json
           --github-output "$GITHUB_OUTPUT"
 
+  # Dry run mandatory before mutation (ci-mutation-testing task 1.8): unit
+  # suite with quarantine exclusions + Stryker `--dryRunOnly`. A failure here
+  # skips the expensive mutation shards (fail-closed).
+  mutation-dry-run:
+    name: 'Mutation dry run gate'
+    needs: [shard-plan]
+    if: needs.shard-plan.result == 'success' && needs.shard-plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Derive quarantine exclusions
+        id: quarantine
+        run: echo "args=$(node scripts/ci/quarantine-exclude.mjs --format=argv)" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit suite (dry run gate)
+        env:
+          QUARANTINE_ARGS: ${{ steps.quarantine.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086
+          npm run test:unit --workspace=apps/server -- ${QUARANTINE_ARGS}
+
+      - name: Run Stryker dry run (--dryRunOnly)
+        run: >-
+          node scripts/ci/mutation-sharding.mjs dry-run
+          --config .config/stryker.config.mjs
+
   mutation-shard:
     name: 'Mutation shard ${{ matrix.shard }}/${{ matrix.shardCount }}'
-    needs: [shard-plan]
+    needs: [shard-plan, mutation-dry-run]
+    if: needs.shard-plan.result == 'success' && needs.shard-plan.outputs.skip != 'true' && needs.mutation-dry-run.result == 'success'
     runs-on: ubuntu-latest
     # 60 critical files / ~1.6k mutants with the full unit suite per mutant.
     # The ceiling is generous on purpose; a timeout is a visible failure.
@@ -70,15 +142,29 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
 
+      # Incremental state (`stryker-incremental.json`) restored/saved by
+      # actions/cache (ci-mutation-testing task 1.7). `--force` on full-force
+      # runs ignores it. Cache key is isolated per shard from the PR workflow.
+      - name: Restore mutation incremental cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: reports/mutation/stryker-incremental.json
+          key: mutation-incremental-${{ runner.os }}-shard-${{ matrix.shard }}-${{ hashFiles('package-lock.json', '.config/stryker.config.mjs', 'apps/server/vitest.mutation.config.ts', 'config/vitest/vitest.shared.js', '.github/flaky-quarantine.yml') }}
+          restore-keys: |
+            mutation-incremental-${{ runner.os }}-shard-${{ matrix.shard }}-
+
       # `continue-on-error` so el merge/baseline clasifican el resultado: un
       # reporte faltante es "tool did not produce results", distinto de una
       # regresión de mutation score (task 6.2). Stryker recibe
-      # `--mutate file:1-fin` y reportes aislados por shard.
+      # `--mutate file:1-fin` y reportes aislados por shard; el script añade
+      # `--incremental --incrementalFile` (y `--force` si force_full) y pasa
+      # las exclusiones de quarantine vía MUTATION_QUARANTINE_EXCLUDES.
       - name: Run Stryker shard
         continue-on-error: true
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ matrix.shardCount }}
+          FORCE_FULL: ${{ needs.shard-plan.outputs.force_full }}
         run: >-
           node scripts/ci/mutation-sharding.mjs run
           --shard "$SHARD"
@@ -96,10 +182,14 @@ jobs:
 
   mutation-merge:
     name: 'Mutation merge + baseline'
-    needs: [shard-plan, mutation-shard]
-    if: always() && needs.shard-plan.result == 'success'
+    needs: [shard-plan, mutation-dry-run, mutation-shard]
+    if: always() && needs.shard-plan.result == 'success' && needs.shard-plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Abrir/comentar el issue de alerta en su canal (score-drop/tool-failure).
+      issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -107,7 +197,21 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-monorepo
 
+      # Trend scoreboard (change `ci-mutation-trend`): restaura el historial
+      # (14-30d retention) y lo guarda append-only al terminar el reporte.
+      - name: Restore mutation trend history cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: reports/mutation/trend-history.json
+          key: mutation-trend-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            mutation-trend-${{ runner.os }}-
+
+      # Si el dry-run falló, no hay artifacts de shards: se tolera aquí para
+      # que el merge fail-closed y el baseline clasifiquen el run como
+      # tool-failure (nunca como regresión de score).
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        continue-on-error: true
         with:
           pattern: mutation-shard-*
           path: reports/mutation/shards
@@ -128,8 +232,74 @@ jobs:
           --github-summary
 
       - name: Evaluate mutation baseline
+        id: baseline
         if: always()
-        run: npm run mutation:baseline
+        run: >-
+          npm run mutation:baseline --
+          --github-output "$GITHUB_OUTPUT"
+          --alert reports/mutation/alert.json
+          --alert-md reports/mutation/alert.md
+
+      # Reporte HTML + JSON + badge local + historial (task 1.1/1.2/1.3 de
+      # `ci-mutation-trend`, ADVISORY). Corre también en regresión para
+      # registrar el score; si el reporte no existe, falla sin inventar score.
+      - name: Generate mutation trend report
+        id: trend
+        if: always()
+        env:
+          RUN_COMMIT: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_REF: ${{ github.ref_name }}
+          BASELINE_VERDICT: ${{ steps.baseline.outputs.verdict || 'unknown' }}
+        run: >-
+          node scripts/ci/mutation-trend.mjs record
+          --report reports/mutation/mutation.json
+          --history reports/mutation/trend-history.json
+          --out-dir reports/mutation
+          --commit "$RUN_COMMIT"
+          --run-id "$RUN_ID"
+          --ref "$RUN_REF"
+          --verdict "$BASELINE_VERDICT"
+          --github-summary
+
+      # Alerting (ci-mutation-testing task 1.9): canales distintos por label
+      # (`mutation-score-drop` vs `mutation-tool-failure` vs
+      # `mutation-baseline-rerecord`), dedup con un issue abierto por canal.
+      # El owner de cada survivor va en el cuerpo del issue (triage).
+      - name: Route mutation alert (distinct channel)
+        if: always() && steps.baseline.outcome != 'skipped' && (steps.baseline.outcome == 'failure' || (steps.baseline.outputs.alert_channel != '' && steps.baseline.outputs.alert_channel != 'none'))
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ALERT_CHANNEL: ${{ steps.baseline.outputs.alert_channel || 'mutation-tool-failure' }}
+          ALERT_VERDICT: ${{ steps.baseline.outputs.verdict || 'tool-failure' }}
+          ALERT_KIND: ${{ steps.baseline.outputs.alert_kind || 'tool-failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          BODY_FILE="reports/mutation/alert.md"
+          if [ ! -f "$BODY_FILE" ]; then
+            printf '## Mutation testing alert — %s\n\n- **Verdict:** %s\n' "$ALERT_CHANNEL" "$ALERT_VERDICT" > "$BODY_FILE"
+          fi
+          printf '\n- **Run:** %s\n' "$RUN_URL" >> "$BODY_FILE"
+          LABEL="$ALERT_CHANNEL"
+          TITLE="[${ALERT_CHANNEL}] Mutation testing ${ALERT_VERDICT}"
+          gh label create "$LABEL" --color B60205 --description "Mutation testing ${ALERT_KIND} channel" --force >/dev/null
+          EXISTING=$(gh issue list --state open --label "$LABEL" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body-file "$BODY_FILE"
+            echo "Comentado en el issue #${EXISTING} (${ALERT_CHANNEL})" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh issue create --title "$TITLE" --label "$LABEL" --body-file "$BODY_FILE"
+            echo "Issue abierto (${ALERT_CHANNEL})" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save mutation trend history cache
+        if: always() && steps.trend.outcome == 'success'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: reports/mutation/trend-history.json
+          key: mutation-trend-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -139,11 +309,57 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+      - name: Upload mutation trend artifact (30d)
+        if: always() && steps.trend.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mutation-trend
+          path: |
+            reports/mutation/trend-history.json
+            reports/mutation/index.html
+            reports/mutation/badge.svg
+            reports/mutation/badge.json
+            reports/mutation/trend-summary.md
+          retention-days: 30
+          if-no-files-found: warn
+
+  # La cache del last-run SHA se guarda SOLO si el run terminó en verde
+  # (merge + baseline exit 0): un fallo o regresión no debe marcar el commit
+  # como procesado. Un job separado garantiza que no se guarde en fallo.
+  record-last-run:
+    name: 'Record last-run SHA'
+    needs: [shard-plan, mutation-dry-run, mutation-shard, mutation-merge]
+    if: needs.shard-plan.outputs.skip != 'true' && needs.mutation-dry-run.result == 'success' && needs.mutation-shard.result == 'success' && needs.mutation-merge.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write last-run SHA
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/mutation
+          printf '%s\n' "$HEAD_SHA" > .cache/mutation/last-run-sha
+
+      - name: Save last-run SHA cache
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: .cache/mutation/last-run-sha
+          key: mutation-last-run-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+
   # Dead-man's switch (change `ci-stage11-dead-man-switch`): ping de frescura
   # al completar el workflow en una corrida programada (ADR-002). La alerta de
-  # ping ausente vive fuera de GitHub Actions (Healthchecks.io).
+  # ping ausente vive fuera de GitHub Actions (Healthchecks.io). `always()`
+  # garantiza el ping también cuando el preflight hace skip (task 1.10).
   dead-man-ping:
-    needs: [shard-plan, mutation-shard, mutation-merge]
+    needs:
+      [
+        shard-plan,
+        mutation-dry-run,
+        mutation-shard,
+        mutation-merge,
+        record-last-run,
+      ]
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
