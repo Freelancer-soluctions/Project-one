@@ -4772,6 +4772,8 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 |  |  |- Alerting: tool-failure (timeout/runner) != score-drop; triage      |  |
 |  |  |   survivors en modulos criticos con owner                          |  |
 |  |  |- Skip si no hay commits nuevos desde ultimo run                    |  |
+|  |  |- Formalizado: ci-mutation-testing [BLOCKING] (exists)              |  |
+|  |  |- Trend scoreboard: ci-mutation-trend [ADVISORY] (exists)           |  |
 |  |  |- Dead-man's switch (ci-stage11-dead-man-switch) vigila el cron     |  |
 |  |  +- Veredicto: BLOCKING por regresion de baseline; nunca merge gate   |  |
 |  +-----------------------------------------------------------------------+  |

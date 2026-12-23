@@ -33,9 +33,10 @@ merge gate. Owner: `platform-team`.
 - `--github-output` escribe `matrix={"include":[{"shard":1,"shardCount":N},...]}`
   en una sola línea y `shards=N`. El workflow publica `outputs.matrix` y el job
   de matriz lo consume con `matrix: ${{ fromJSON(needs.shard-plan.outputs.matrix) }}`.
-- Job `shard-plan` (`timeout-minutes: 5`): solo planifica, sin red ni secretos.
-  Trigger `schedule` (cron `15 3 * * *`, sin cambios) y `workflow_dispatch`
-  (input `shards`).
+- Job `shard-plan` (`timeout-minutes: 5`): preflight (skip/force-full de
+  `ci-mutation-testing`) + planificación, sin secretos. Trigger `schedule`
+  (cron `17 2 * * *`, cambio `ci-mutation-testing`) y `workflow_dispatch`
+  (inputs `shards` y `force`).
 
 ## 3. Sharding paralelo (task 1.3)
 
@@ -78,9 +79,10 @@ y **fail-closed** (`scripts/ci/mutation-sharding.mjs merge`):
   clasifica como **tool-failure** ("tool did not produce results"), que **no es
   una regresión** de mutation score. El artifact combinado `mutation-report` se
   publica con `if: always()` (retención 14 días).
-- El heartbeat `dead-man-ping` depende de los tres jobs (`shard-plan`,
-  `mutation-shard`, `mutation-merge`) y sigue emitiendo el ping al completar
-  (change `ci-stage11-dead-man-switch`).
+- El heartbeat `dead-man-ping` depende de todos los jobs (`shard-plan`,
+  `mutation-dry-run`, `mutation-shard`, `mutation-merge`, `record-last-run`) y
+  sigue emitiendo el ping al completar o al hacer skip (change
+  `ci-stage11-dead-man-switch` + `ci-mutation-testing`).
 
 ## 5. Comandos locales
 

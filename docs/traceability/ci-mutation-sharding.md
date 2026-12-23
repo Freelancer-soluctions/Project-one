@@ -24,7 +24,9 @@ Tests: `scripts/ci/mutation-sharding.test.mjs`
 - **ADR-001**: cada shard usa `--mutate file:start-end` (`file:1-fin`).
 - **ADR-002**: merge custom de JSON (Stryker no trae comando oficial);
   fail-closed: incompleto → tool-failure, nunca regresión.
-- Heartbeat `dead-man-ping` actualizado con `needs: [shard-plan, mutation-shard,
-mutation-merge]` (sigue pasando `dead-man-switch.mjs verify`).
+- Heartbeat `dead-man-ping` actualizado con `needs: [shard-plan, mutation-dry-run,
+mutation-shard, mutation-merge, record-last-run]` (sigue pasando
+  `dead-man-switch.mjs verify`; `mutation-dry-run` y `record-last-run` vienen del
+  change `ci-mutation-testing`).
 - Marca `ci-mutation-sharding [ADVISORY] (exists)` en
   `docs/ci-cd/ci-cd-pipeline-empresarial.md` §23.3.
