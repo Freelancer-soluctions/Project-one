@@ -4686,9 +4686,9 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │   · Healthchecks.io 20 checks free / Better Stack 10 / Cronitor 5           │  │
 │  │  │   · alerta si un job programado deja de pingear (cron weekly/monthly)        │  │
 │  │  │   # max grace/timeout en free: verificar en cuenta (unresolved)             │  │
-│  │  │   → ci-stage11-dead-man-switch [BLOCKING] (new)                            │  │
+│  │  │   → ci-stage11-dead-man-switch [BLOCKING] (exists)                         │  │
 │  │  ├─ Stale branch cleanup (gh, >30 días)                                       │  │
-│  │  │   → ci-stage11-stale-branch-cleanup [ADVISORY] (new)                       │  │
+│  │  │   → ci-stage11-stale-branch-cleanup [ADVISORY] (exists)                    │  │
 │  │  │   # Auto-delete head branches puede estar bloqueado por rulesets (verificar)│  │
 │  │  ├─ Preview env cleanup (ephemeral, auto-destroy)                             │  │
 │  │  │   → cubierto por spec ci-preview-cleanup (no nuevo change)                 │  │
@@ -4697,7 +4697,7 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 │  │  │     el bundle de attestation de imágenes conservadas                         │  │
 │  │  │   · borrar solo digests completos fuera de retención + su attestation       │  │
 │  │  │   # probar en paquete de prueba antes de activar                            │  │
-│  │  │   → ci-stage11-registry-cleanup [BLOCKING] (new)                           │  │
+│  │  │   → ci-stage11-registry-cleanup [BLOCKING] (exists)                        │  │
 │  │  ├─ Artifact retention policy (rotate/archive/expire) — clases A/B/C          │  │
 │  │  │   · A: CI artifacts 7–30 d (Actions default)                                │  │
 │  │  │   · B: release evidence 90 d → archive                                       │  │
@@ -4758,6 +4758,10 @@ independiente del ciclo de gobernanza, en la fase del PR, entre el `PR GATE` (pa
 |  |  |   regresion vs stryker-baseline.json (tolerancia 0.5pp)            |  |
 |  |  |- PR diff-scoped (ADVISORY): --mutate file:lines del diff +          |  |
 |  |  |   --incremental --force, 3-8 min, nunca full sweep en PR           |  |
+|  |  |   → ci-mutation-pr-diff [ADVISORY] (exists)                         |  |
+|  |  |- Sharding opcional (ADVISORY, opt-in default 1 shard): matrix +    |  |
+|  |  |   merge custom JSON fail-closed; activar solo si piloto > budget   |  |
+|  |  |   → ci-mutation-sharding [ADVISORY] (exists)                       |  |
 |  |  |- Runner Vitest: coverageAnalysis perTest (forzado) + bail on first  |  |
 |  |  |   failure -> solo tests que cubren el mutante corren                |  |
 |  |  |- Determinismo: dry run obligatorio; quarantine Stage 4 no contamina|  |
@@ -12932,6 +12936,10 @@ TESTING
 │      job redondeado al minuto hacia arriba. Repos públicos: runners estándar
 │      gratis. Regresión completa en merge o nocturna; @smoke en cada deploy.
 │      Revisar uso en Settings → Billing → Usage tras la primera semana
+│    · Presupuesto cross-stage (`ci-budget-cross-stage`): contabiliza soak,
+│      synthetic, Prowler, rescan y mutation (Stage 8/11) contra 2.000 min/mes;
+│      fail-closed si excede en repo privado; informativo en repo público.
+│      → ci-budget-cross-stage [BLOCKING] (exists)
 │    · Evidencia: JUnit + traces como artifact (insumo del Acceptance record)
 │    # Cypress eliminado como alternativa: un solo framework (Playwright)
 │    #   evita doble mantenimiento; Stage 4 ya usa Playwright

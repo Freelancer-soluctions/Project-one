@@ -38,6 +38,18 @@ Project conventions live in AGENTS.md and CONTEXT.md (already loaded). Use the C
 - **State in files**: state in files, commands for actions, skills for procedures.
 - **On phase failure**: report the issue, name the blocking phase, ask for clarification if needed, re-run only the affected command, and wait for resolution before continuing.
 - **Be concise**: outcome first. Ask the user a question only when blocked.
+- **Gates: fix first, skip last, never blind.** When a gate (lint, format, typecheck, docs, security) fails, fix the
+  underlying code first — autofix (`eslint --fix`, `prettier --write`, `npm run docs:lint`, `npm run typecheck`) before
+  anything else. Skip only when the finding is a demonstrated false positive, the rule does not apply to the case, or
+  the debt is pre-existing — and then with the tool's documented mechanism, at the narrowest scope, with a written
+  reason: `// eslint-disable-next-line <rule> -- motivo`, `// @ts-expect-error <motivo>` (`@ts-ignore`/`@ts-nocheck`
+  are banned), `<!-- markdownlint-disable-next-line MD0xx -->`, `# hadolint ignore=DLxxxx` + justification comment
+  directly above, `# checkov:skip=CKV_X:reason`, or a `files`/`ignores` block with a why-comment in `eslint.config.js`.
+  Any suppression of a blocking gate also gets an entry in `docs/learning/quality-exceptions.md` (EX-3: motivo,
+  responsable, caducidad real — ≤90 días para seguridad — y plan de salida; una excepción por PR); security findings
+  additionally get an EXC id in `security/exceptions.yml`. NEVER `--no-verify`/`HUSKY=0`, NEVER blanket
+  `/* eslint-disable */`, NEVER `test.skip`/removed tests to turn CI green, NEVER silent `continue-on-error`/`|| true`
+  (AGENTS.md; docs/learning/quality-gates.md §9.6).
 
 ## SKILLS — LOAD ON DEMAND
 
