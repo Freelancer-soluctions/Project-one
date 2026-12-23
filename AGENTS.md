@@ -113,14 +113,15 @@ Skills for the specification-driven development lifecycle, run directly by the p
 
 ### Frontend Skills (apps/client/)
 
-| Skill                         | Description                                                                            | URL                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `vercel-react-best-practices` | React/Next.js performance optimization: waterfall elimination, bundle size, re-renders | [SKILL.md](.agents/skills/vercel-react-best-practices/SKILL.md) |
-| `shadcn`                      | shadcn/ui: CLI components, theming, composition patterns, Tailwind integration         | [SKILL.md](.agents/skills/shadcn/SKILL.md)                      |
-| `tailwind-design-system`      | Tailwind CSS v4: design tokens, component libraries, responsive patterns               | [SKILL.md](.agents/skills/tailwind-design-system/SKILL.md)      |
-| `storybook`                   | Storybook stories, CSF 3.0, Args, Decorators, Parameters                               | [SKILL.md](.agents/skills/storybook/SKILL.md)                   |
-| `modern-javascript-patterns`  | ES6+ patterns: async/await, destructuring, functional programming, modules             | [SKILL.md](.agents/skills/modern-javascript-patterns/SKILL.md)  |
-| `modern-web-guidance`         | Modern web best practices: HTML/CSS, client JS, accessibility, performance, security   | [SKILL.md](.agents/skills/modern-web-guidance/SKILL.md)         |
+| Skill                         | Description                                                                                        | URL                                                             |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `vercel-react-best-practices` | React/Next.js performance optimization: waterfall elimination, bundle size, re-renders             | [SKILL.md](.agents/skills/vercel-react-best-practices/SKILL.md) |
+| `shadcn`                      | shadcn/ui: CLI components, theming, composition patterns, Tailwind integration                     | [SKILL.md](.agents/skills/shadcn/SKILL.md)                      |
+| `tailwind-design-system`      | Tailwind CSS v4: design tokens, component libraries, responsive patterns                           | [SKILL.md](.agents/skills/tailwind-design-system/SKILL.md)      |
+| `storybook`                   | Storybook stories, CSF 3.0, Args, Decorators, Parameters                                           | [SKILL.md](.agents/skills/storybook/SKILL.md)                   |
+| `modern-javascript-patterns`  | ES6+ patterns: async/await, destructuring, functional programming, modules                         | [SKILL.md](.agents/skills/modern-javascript-patterns/SKILL.md)  |
+| `modern-web-guidance`         | Modern web best practices: HTML/CSS, client JS, accessibility, performance, security               | [SKILL.md](.agents/skills/modern-web-guidance/SKILL.md)         |
+| `accessibility-review`        | WCAG 2.1 AA accessibility audit: color contrast, keyboard navigation, touch targets, screen reader | [SKILL.md](~/.agents/skills/accessibility-review/SKILL.md)      |
 
 ### Testing Skills
 
@@ -133,19 +134,22 @@ Skills for the specification-driven development lifecycle, run directly by the p
 
 ### Security Skills
 
-| Skill                  | Description                                                                      | URL                                                      |
-| ---------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `owasp-security-check` | OWASP Top 10 audit: SQLi, XSS, auth/authz, CORS, rate limiting, input validation | [SKILL.md](.agents/skills/owasp-security-check/SKILL.md) |
+| Skill                  | Description                                                                                                                                                  | URL                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `owasp-security-check` | OWASP Top 10 audit: SQLi, XSS, auth/authz, CORS, rate limiting, input validation                                                                             | [SKILL.md](.agents/skills/owasp-security-check/SKILL.md)   |
+| `code-review-security` | Security-focused code review mapped to OWASP Top 10 and ASVS: injection, auth, authorization, cryptography, data exposure, misconfiguration, deserialization | [SKILL.md](~/.agents/skills/code-review-security/SKILL.md) |
+| `iac-security-review`  | Security review of IaC (Terraform, Kubernetes, CloudFormation): misconfigurations, overpermissioning, exposed resources, missing encryption, secrets in code | [SKILL.md](~/.agents/skills/iac-security-review/SKILL.md)  |
 
 ### Review Skills (code & spec review)
 
-| Skill             | Description                                                                                                 | URL                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `review-code`     | Base code review checklist: correctness, security baseline, performance, quality, testing, severity mapping | [SKILL.md](.opencode/skills/review-code/SKILL.md)     |
-| `review-express`  | Conditional Express checklist: async errors, HTTP status codes, validation middleware, typing, transactions | [SKILL.md](.opencode/skills/review-express/SKILL.md)  |
-| `review-react`    | Conditional React checklist: functional components, hooks, prop drilling, accessibility, error boundaries   | [SKILL.md](.opencode/skills/review-react/SKILL.md)    |
-| `review-security` | Deep security checklist: SQLi, XSS, auth/authz, sensitive data, CORS, rate limiting (load with review-code) | [SKILL.md](.opencode/skills/review-security/SKILL.md) |
-| `review-spec`     | Specification review checklist for OpenSpec changes: proposal, delta specs, design, task atomicity/order    | [SKILL.md](.opencode/skills/review-spec/SKILL.md)     |
+| Skill                   | Description                                                                                                 | URL                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `review-code`           | Base code review checklist: correctness, security baseline, performance, quality, testing, severity mapping | [SKILL.md](.opencode/skills/review-code/SKILL.md)           |
+| `review-express`        | Conditional Express checklist: async errors, HTTP status codes, validation middleware, typing, transactions | [SKILL.md](.opencode/skills/review-express/SKILL.md)        |
+| `review-react`          | Conditional React checklist: functional components, hooks, prop drilling, accessibility, error boundaries   | [SKILL.md](.opencode/skills/review-react/SKILL.md)          |
+| `review-security`       | Deep security checklist: SQLi, XSS, auth/authz, sensitive data, CORS, rate limiting (load with review-code) | [SKILL.md](.opencode/skills/review-security/SKILL.md)       |
+| `review-spec`           | Specification review checklist for OpenSpec changes: proposal, delta specs, design, task atomicity/order    | [SKILL.md](.opencode/skills/review-spec/SKILL.md)           |
+| `erp-domain-invariants` | Domain invariants for Project One ERP: money, stock, orders, RBAC, soft delete, audit, HR, collaboration    | [SKILL.md](.opencode/skills/erp-domain-invariants/SKILL.md) |
 
 ### Workflow, Git & CI Skills
 
@@ -179,47 +183,51 @@ Skills for the specification-driven development lifecycle, run directly by the p
 
 When performing these actions, ALWAYS invoke the corresponding skill FIRST. The table below is the SSOT for action->skill mapping; per-agent prompts carry curated projections of it.
 
-| Action / Trigger                                                       | Skill                         | When (deterministic test)                          | Notes                         |
-| ---------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------- | ----------------------------- |
-| Auditing code for security vulnerabilities before merge                | `owasp-security-check`        | security audit requested or pre-merge review       | complements `review-security` |
-| Building a new API endpoint, middleware, or auth flow                  | `nodejs-backend-patterns`     | work under `apps/server/` creating routes/services |                               |
-| Changing Prisma schema, running migrations                             | `prisma-postgres`             | `.prisma` files or migration commands              |                               |
-| Creating a new OpenSpec change (step by step)                          | `openspec-new-change`         | `/opsx-new`                                        |                               |
-| Creating a new OpenSpec change (all artifacts at once)                 | `openspec-propose`            | `/opsx-propose` or `/opsx-ff`                      |                               |
-| Creating or updating shadcn/ui components                              | `shadcn`                      | `components/ui/` or shadcn CLI                     |                               |
-| Designing or reviewing PostgreSQL table schemas                        | `postgresql-table-design`     | schema/DDL work                                    |                               |
-| Escribir o modificar historias Storybook                               | `storybook`                   | `.stories.*` files                                 |                               |
-| Exploring a topic before starting a change                             | `openspec-explore`            | `/opsx-explore`                                    |                               |
-| Fast-forwarding through all artifacts                                  | `openspec-ff-change`          | `/opsx-ff`                                         |                               |
-| Fixing a bug or implementing a feature                                 | `test-driven-development`     | before writing implementation code                 | TDD: test first               |
-| Starting a new feature (Discovery)                                     | `re-discovery`                | RE stage 1                                         |                               |
-| Eliciting requirements from stakeholders                               | `re-elicitation`              | RE stage 2                                         |                               |
-| Writing user stories, business rules, or DoR                           | `re-specification`            | RE stage 3                                         |                               |
-| Prioritizing or estimating backlog items                               | `re-refinement`               | RE stage 4                                         |                               |
-| Creating ADR, API design, or rollback plan                             | `re-design`                   | RE stage 5                                         |                               |
-| Handoff from RE to OpenSpec change creation                            | `re-handoff`                  | RE -> OpenSpec                                     |                               |
-| Starting requirements engineering (any stage)                          | `requirements-engineering`    | RE entry point                                     | routes to re-\*               |
-| Implementing tasks from an OpenSpec change                             | `openspec-apply-change`       | `/opsx-apply`                                      |                               |
-| Interviewing the user about a plan or design (Phase 0)                 | `grill-me`                    | Phase 0                                            | one branch at a time          |
-| Optimizing React component rendering performance                       | `vercel-react-best-practices` | React perf work                                    |                               |
-| Refactoring legacy code to modern JavaScript patterns                  | `modern-javascript-patterns`  | legacy JS modernization                            |                               |
-| Starting caveman mode for ultra-compressed communication               | `caveman`                     | only if explicitly asked                           |                               |
-| Styling components with Tailwind CSS classes                           | `tailwind-design-system`      | styling/Tailwind work                              |                               |
-| Modern web best practices (HTML/CSS/JS, accessibility, perf)           | `modern-web-guidance`         | web best practices                                 |                               |
-| Syncing delta specs to main specs                                      | `openspec-sync-specs`         | `/opsx-sync`                                       |                               |
-| Verifying implementation matches change artifacts                      | `openspec-verify-change`      | `/opsx-verify`                                     |                               |
-| Writing E2E tests with Playwright                                      | `playwright-best-practices`   | Playwright tests                                   |                               |
-| Writing React component tests with Testing Library                     | `react-testing-library`       | RTL tests                                          |                               |
-| Writing unit/integration tests with Vitest                             | `vitest`                      | Vitest tests                                       |                               |
-| Creating or editing skills                                             | `skill-creator`               | skill work                                         |                               |
-| Creating commits, branches, or PRs                                     | `git-workflow`                | any git operation                                  | Conventional Commits          |
-| Working on CI/CD, GitHub Actions, or repository governance             | `cicd-context`                | CI/CD work                                         |                               |
-| Implementing tasks from a tasks.md file                                | `implementation-protocol`     | batch execution                                    | coding-model check            |
-| Coordinating SDD phases (explore->spec->review->impl->verify->archive) | `sdd-workflow`                | any SDD work                                       |                               |
-| Writing design docs outside openspec/                                  | `design-docs`                 | non-OpenSpec design                                |                               |
-| Reviewing code (base checklist)                                        | `review-code`                 | code review                                        | base checklist                |
-| Reviewing an OpenSpec change's specs/design/tasks                      | `review-spec`                 | spec review                                        |                               |
-| Refactoring working code into clean code                               | `clean-code`                  | refactoring for quality                            |                               |
+| Action / Trigger                                                       | Skill                         | When (deterministic test)                          | Notes                           |
+| ---------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------- | ------------------------------- |
+| Auditing code for security vulnerabilities before merge                | `owasp-security-check`        | security audit requested or pre-merge review       | complements `review-security`   |
+| Deep security review (OWASP Top 10, ASVS)                              | `code-review-security`        | security-focused review explicitly requested       | complements `review-security`   |
+| Reviewing IaC (Terraform, CloudFormation, Kubernetes)                  | `iac-security-review`         | change touches `.tf`, `.yaml` (K8s), or CF files   | load with, not instead of, base |
+| Reviewing accessibility (WCAG 2.1 AA)                                  | `accessibility-review`        | change touches UI, forms, dialogs, ARIA, keyboard  | load with, not instead of, base |
+| Building a new API endpoint, middleware, or auth flow                  | `nodejs-backend-patterns`     | work under `apps/server/` creating routes/services |                                 |
+| Changing Prisma schema, running migrations                             | `prisma-postgres`             | `.prisma` files or migration commands              |                                 |
+| Creating a new OpenSpec change (step by step)                          | `openspec-new-change`         | `/opsx-new`                                        |                                 |
+| Creating a new OpenSpec change (all artifacts at once)                 | `openspec-propose`            | `/opsx-propose` or `/opsx-ff`                      |                                 |
+| Creating or updating shadcn/ui components                              | `shadcn`                      | `components/ui/` or shadcn CLI                     |                                 |
+| Designing or reviewing PostgreSQL table schemas                        | `postgresql-table-design`     | schema/DDL work                                    |                                 |
+| Escribir o modificar historias Storybook                               | `storybook`                   | `.stories.*` files                                 |                                 |
+| Exploring a topic before starting a change                             | `openspec-explore`            | `/opsx-explore`                                    |                                 |
+| Fast-forwarding through all artifacts                                  | `openspec-ff-change`          | `/opsx-ff`                                         |                                 |
+| Fixing a bug or implementing a feature                                 | `test-driven-development`     | before writing implementation code                 | TDD: test first                 |
+| Starting a new feature (Discovery)                                     | `re-discovery`                | RE stage 1                                         |                                 |
+| Eliciting requirements from stakeholders                               | `re-elicitation`              | RE stage 2                                         |                                 |
+| Writing user stories, business rules, or DoR                           | `re-specification`            | RE stage 3                                         |                                 |
+| Prioritizing or estimating backlog items                               | `re-refinement`               | RE stage 4                                         |                                 |
+| Creating ADR, API design, or rollback plan                             | `re-design`                   | RE stage 5                                         |                                 |
+| Handoff from RE to OpenSpec change creation                            | `re-handoff`                  | RE -> OpenSpec                                     |                                 |
+| Starting requirements engineering (any stage)                          | `requirements-engineering`    | RE entry point                                     | routes to re-\*                 |
+| Implementing tasks from an OpenSpec change                             | `openspec-apply-change`       | `/opsx-apply`                                      |                                 |
+| Interviewing the user about a plan or design (Phase 0)                 | `grill-me`                    | Phase 0                                            | one branch at a time            |
+| Optimizing React component rendering performance                       | `vercel-react-best-practices` | React perf work                                    |                                 |
+| Refactoring legacy code to modern JavaScript patterns                  | `modern-javascript-patterns`  | legacy JS modernization                            |                                 |
+| Starting caveman mode for ultra-compressed communication               | `caveman`                     | only if explicitly asked                           |                                 |
+| Styling components with Tailwind CSS classes                           | `tailwind-design-system`      | styling/Tailwind work                              |                                 |
+| Modern web best practices (HTML/CSS/JS, accessibility, perf)           | `modern-web-guidance`         | web best practices                                 |                                 |
+| Syncing delta specs to main specs                                      | `openspec-sync-specs`         | `/opsx-sync`                                       |                                 |
+| Verifying implementation matches change artifacts                      | `openspec-verify-change`      | `/opsx-verify`                                     |                                 |
+| Writing E2E tests with Playwright                                      | `playwright-best-practices`   | Playwright tests                                   |                                 |
+| Writing React component tests with Testing Library                     | `react-testing-library`       | RTL tests                                          |                                 |
+| Writing unit/integration tests with Vitest                             | `vitest`                      | Vitest tests                                       |                                 |
+| Creating or editing skills                                             | `skill-creator`               | skill work                                         |                                 |
+| Creating commits, branches, or PRs                                     | `git-workflow`                | any git operation                                  | Conventional Commits            |
+| Working on CI/CD, GitHub Actions, or repository governance             | `cicd-context`                | CI/CD work                                         |                                 |
+| Implementing tasks from a tasks.md file                                | `implementation-protocol`     | batch execution                                    | coding-model check              |
+| Coordinating SDD phases (explore->spec->review->impl->verify->archive) | `sdd-workflow`                | any SDD work                                       |                                 |
+| Writing design docs outside openspec/                                  | `design-docs`                 | non-OpenSpec design                                |                                 |
+| Reviewing code (base checklist)                                        | `review-code`                 | code review                                        | base checklist                  |
+| Reviewing business-critical logic (money, stock, orders, RBAC, audit)  | `erp-domain-invariants`       | change touches money, stock, orders, roles, audit  | load with, not instead of, base |
+| Reviewing an OpenSpec change's specs/design/tasks                      | `review-spec`                 | spec review                                        |                                 |
+| Refactoring working code into clean code                               | `clean-code`                  | refactoring for quality                            |                                 |
 
 ## Auto-invoke Commands
 

@@ -47,3 +47,23 @@ Detect with a glob or `grep -lE "from 'react'|useState|useEffect|<[A-Z][A-Za-z]*
 - HIGH: broken hook dependency causing stale renders or a leak, inoperative
   keyboard path on a primary action.
 - Every entry includes `file` and `line`.
+
+## Severity mapping
+
+| Severity | Use for                                                           | Blocking?                    |
+| -------- | ----------------------------------------------------------------- | ---------------------------- |
+| CRITICAL | Security vulnerabilities, data loss risks, crashes                | Yes                          |
+| HIGH     | Bugs, performance issues, missing error handling                  | Yes                          |
+| MEDIUM   | Code quality, maintainability, minor bugs                         | Yes (by default, negotiable) |
+| LOW      | Style preferences, micro-optimizations                            | No (`Optional`)              |
+| NIT      | Style/preference not mandated by the style guide; typo in comment | No                           |
+
+## Finding format
+
+Each finding MUST include:
+
+- **Category tag**: `[correctness]` `[security:OWASP Axx]` `[perf]` `[design]` `[test]` `[docs]` `[style]`
+- **Scope**: `blocking` (must fix before merge) or `follow-up` (can be a separate issue)
+- **Anchor**: `file:line` (or diff anchor) — never "in the auth module"
+- **Why it matters**: concrete failure scenario or principle (cite the rule: style guide §, OWASP category, ADR #)
+- **Suggested direction** (not a mandated rewrite): "consider X because Y"
