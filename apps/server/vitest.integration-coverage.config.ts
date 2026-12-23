@@ -19,7 +19,12 @@ export default defineConfig({
     root: __dirname,
     environment: 'node',
     pool: 'forks',
-    globalSetup: ['./tests/setupGlobal.ts'],
+    // Seed de BD + contenedor Floci efímero (change `ci-testcontainers`): el job
+    // `test-integration` de CI usa esta config para la corrida full con cobertura.
+    globalSetup: [
+      './tests/setupGlobal.ts',
+      './tests/testcontainers/floci-container.js',
+    ],
     setupFiles: ['./tests/setupTest.ts'],
     include: ['tests/integration/**/*.integration.test.{js,ts}'],
     testTimeout: 30000,
