@@ -23,7 +23,7 @@ gate. Owner: `platform-team`. Doc relacionada:
   dashboard (terceros) queda **pendiente** de decisión/credenciales; no es
   necesaria para el scoreboard local.
 
-## 2. Trend storage y retención (task 1.3)
+## 2. Trend storage y retención / retention (task 1.3)
 
 - El historial `trend-history.json` se restaura con `actions/cache/restore` y se
   guarda con `actions/cache/save` (clave `mutation-trend-<os>-...`) al final del
