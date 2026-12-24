@@ -691,26 +691,11 @@ export function verifyMutationSharding({ root = ROOT } = {}) {
     'conditional task 1.1'
   );
   const compactWorkflow = workflowText.replace(/\s+/g, ' ');
-  const deadManNeedsMatch = compactWorkflow.match(
-    /dead-man-ping: needs: \[([^\]]*)\]/
-  );
-  const deadManNeeds = deadManNeedsMatch
-    ? deadManNeedsMatch[1]
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .sort()
-    : [];
-  const expectedDeadManNeeds = [
-    'mutation-dry-run',
-    'mutation-merge',
-    'mutation-shard',
-    'record-last-run',
-    'shard-plan',
-  ];
   add(
     'dead-man heartbeat needs all mutation jobs',
-    JSON.stringify(deadManNeeds) === JSON.stringify(expectedDeadManNeeds),
+    compactWorkflow.includes(
+      'needs: [ shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run ]'
+    ),
     'dead-man-ping'
   );
   add(

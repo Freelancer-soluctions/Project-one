@@ -524,26 +524,11 @@ export function verifyMutationNightly({ root = ROOT } = {}) {
     'distinct issue labels + owner column'
   );
   const compactWorkflow = workflowText.replace(/\s+/g, ' ');
-  const deadManNeedsMatch = compactWorkflow.match(
-    /dead-man-ping: needs: \[([^\]]*)\]/
-  );
-  const deadManNeeds = deadManNeedsMatch
-    ? deadManNeedsMatch[1]
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .sort()
-    : [];
-  const expectedDeadManNeeds = [
-    'mutation-dry-run',
-    'mutation-merge',
-    'mutation-shard',
-    'record-last-run',
-    'shard-plan',
-  ];
   add(
     'dead-man heartbeat needs all jobs and pings also on skip',
-    JSON.stringify(deadManNeeds) === JSON.stringify(expectedDeadManNeeds) &&
+    compactWorkflow.includes(
+      'needs: [ shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run ]'
+    ) &&
       workflowText.includes(
         "if: always() && github.event_name == 'schedule'"
       ) &&
