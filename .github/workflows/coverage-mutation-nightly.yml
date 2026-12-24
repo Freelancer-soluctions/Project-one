@@ -352,14 +352,7 @@ jobs:
   # ping ausente vive fuera de GitHub Actions (Healthchecks.io). `always()`
   # garantiza el ping también cuando el preflight hace skip (task 1.10).
   dead-man-ping:
-    needs:
-      [
-        shard-plan,
-        mutation-dry-run,
-        mutation-shard,
-        mutation-merge,
-        record-last-run,
-      ]
+    needs: [shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run]
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5

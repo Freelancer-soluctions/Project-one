@@ -5121,6 +5121,7 @@ jobs:
 
   # ============================================================
   # STAGE 10 DEPLOY AGGREGATORS (fail-closed, sin skips autorizados)
+  # STAGE 10: PLACEHOLDERS DE MEMBER JOBS
   # (change `cd-stage10-deploy-aggregator-topology`)
   # 8 modos stage10-deploy-* en scripts/ci/stage-aggregator-verdict.mjs;
   # cada uno agrega sus member jobs (STAGE10_TOPOLOGY). Un failure, cancelled

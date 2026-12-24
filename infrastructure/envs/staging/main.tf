@@ -109,10 +109,10 @@ module "observability" {
   ecs_cluster_name                  = module.ecs.cluster_name
   app_security_group_id             = module.security_groups.ecs_tasks_security_group_id
   app_port                          = var.app_port
-  prometheus_retention_time         = var.observability_prometheus_retention_time
+  prometheus_retention_time        = var.observability_prometheus_retention_time
   prometheus_retention_size_percent = var.observability_prometheus_retention_size_percent
   tsdb_size_gb                      = var.observability_tsdb_size_gb
-  enable_retention_flags            = var.observability_enable_retention_flags
+  enable_retention_flags           = var.observability_enable_retention_flags
 }
 
 module "status_page" {

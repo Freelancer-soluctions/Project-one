@@ -694,7 +694,7 @@ export function verifyMutationSharding({ root = ROOT } = {}) {
   add(
     'dead-man heartbeat needs all mutation jobs',
     compactWorkflow.includes(
-      'needs: [ shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run ]'
+      'needs: [shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run]'
     ),
     'dead-man-ping'
   );

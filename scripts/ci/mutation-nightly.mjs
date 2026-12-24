@@ -527,7 +527,7 @@ export function verifyMutationNightly({ root = ROOT } = {}) {
   add(
     'dead-man heartbeat needs all jobs and pings also on skip',
     compactWorkflow.includes(
-      'needs: [ shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run ]'
+      'needs: [shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run]'
     ) &&
       workflowText.includes(
         "if: always() && github.event_name == 'schedule'"
