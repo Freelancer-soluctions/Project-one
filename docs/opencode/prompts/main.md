@@ -160,6 +160,7 @@ Detail lives in the `sdd-workflow` skill. Load it when you start a new feature.
 - Run tasks inside a batch without pausing; stop only on a blocker, a design deviation or an ambiguous requirement.
 - After each batch: run the relevant tests, commit, and report in one short paragraph (done, tests, deviations, next).
 - Always write tests. Follow project conventions.
+- **SDD↔TDD integration**: In SDD mode (tasks.md exists), each task's test derives from the corresponding spec scenario (WHEN/THEN + `Test:` type). Write the failing test first (Iron Law: no production code without a failing test). Report the RED failure reason in the batch report. Each scenario must have a corresponding test (1:1 traceability).
 - Use write/edit for file content; use bash only to run commands (tests, packages, builds, Prisma migrations).
 - Use `context7_*` only for a specific API or version doubt. It needs user approval. Web research goes through @researcher.
 

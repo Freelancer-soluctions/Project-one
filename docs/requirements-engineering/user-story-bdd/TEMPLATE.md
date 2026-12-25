@@ -93,12 +93,14 @@ Feature: [nombre de la capacidad]
       When [acción]
       Then [resultado observable]
       And [efecto secundario]
+      # Test: Unit | Integration | Contract | E2E
 
     @SC-02 @US-xxx
     Scenario: [comportamiento — camino alternativo]
       Given [precondición]
       When [acción alternativa]
       Then [resultado alternativo]
+      # Test: Unit | Integration | Contract | E2E
 
     @SC-03 @US-xxx
     Scenario Outline: [comportamiento parametrizado]
@@ -109,6 +111,7 @@ Feature: [nombre de la capacidad]
       Examples:
         | var | esperado |
         | ... | ...      |
+      # Test: Unit | Integration | Contract | E2E
 
     @SC-04 @US-xxx
     Scenario: [entrada inválida]
@@ -116,6 +119,7 @@ Feature: [nombre de la capacidad]
       When [acción con datos inválidos]
       Then [código de error / excepción esperada]
       And [ausencia de efectos secundarios no deseados]
+      # Test: Unit | Integration | Contract | E2E
 ```
 
 > **Prácticas (Thoughtworks, QAPractices, Dojo Consortium):** un comportamiento por escenario; pasos declarativos no
