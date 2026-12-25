@@ -64,6 +64,9 @@ dimensions live in the conditional skills, so do not duplicate them here:
 - Integration tests for API endpoints
 - E2E tests for critical flows
 - Mock data realistic and comprehensive
+- **SDD traceability**: In SDD mode (change has spec scenarios), verify 1:1 traceability —
+  every spec scenario has a corresponding test. A scenario without a test is a gap (HIGH).
+  Tests must verify behavior (Given/When/Then), not internal structure.
 
 ## Severity mapping
 

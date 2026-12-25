@@ -89,6 +89,26 @@ Load when any of these is true for the changed files:
 - **Audit logging**: claimed in README but verify in code. Flag sensitive operations without audit trail.
 - **Audit fields**: `createdBy`/`updatedBy` on several models. Verify they are populated.
 
+## Testing invariants
+
+Each invariant type requires a specific test layer. Testing an invariant at the wrong layer
+gives false confidence (e.g., a unit test of `computeAvailable` never detects an oversell).
+
+| Invariant type              | Examples                                                                              | Test layer                                                                   | Rationale                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **Domain pure**             | `computeAvailable = onHand − reserved`; movement type validation; quantity validation | **Unit** (pure function, no I/O)                                             | Logic only; no DB needed; runs in ms                                  |
+| **Transaction / atomicity** | `reserved ≤ onHand` never violated; stock update is atomic; FK constraints hold       | **Narrow integration** (Testcontainers, real Postgres)                       | Mocking the DB doesn't validate constraints, indexes, or transactions |
+| **Concurrency**             | 20 concurrent reservations for 5 units → exactly 5 reserved, 15 rejected; no oversell | **Integration** with concurrent calls (`Promise.allSettled`) against real DB | Race conditions only manifest with real concurrent DB access          |
+| **Contract**                | Sales↔Inventory agree on `POST /stock/reserve` request/response/error shapes          | **Contract** (Pact, consumer-driven)                                         | Catches breaking changes between modules without E2E overhead         |
+| **End-to-end**              | Full flow: login → create order → confirm → stock reflected in UI; 409 visible        | **E2E** (Playwright)                                                         | Validates the complete user journey; keep to 2-3 scenarios            |
+
+**Rules:**
+
+- A domain invariant tested only at unit level is insufficient if it involves DB state.
+- A transaction invariant tested with mocked DB is a false test (it verifies the mock, not the constraint).
+- Concurrency invariants MUST use real DB access — no mock can reproduce a race condition.
+- Each spec scenario declares `Test:` type; the declared type must match the invariant's test layer above.
+
 ## Severity mapping
 
 | Severity | Use for                                                           | Blocking?                    |
