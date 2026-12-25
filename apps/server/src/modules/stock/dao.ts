@@ -65,8 +65,8 @@ export const getAllStock = async ({
           OR s."lot" ILIKE ${'%' + (lot || '') + '%'}
         )
         AND (
-          ${unitMeasure || null} IS NULL 
-          OR s."unitMeasure" = ${unitMeasure}::"unitMeasureStock"
+          ${unitMeasure || ''} = '' 
+          OR s."unitMeasure" = NULLIF(${unitMeasure || ''}, '')::"unitMeasureStock"
         )
         AND (
           (
