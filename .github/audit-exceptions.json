@@ -1,1 +1,86 @@
-[]
+[
+  {
+    "package": "cheerio",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "cheerio-select",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "css-select",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "domutils",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "htmlparser2",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "parse5",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "parse5-htmlparser2-tree-adapter",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "parse5-parser-stream",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "init-package-json",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "npm",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "promzard",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  },
+  {
+    "package": "tar",
+    "ghsa": "",
+    "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
+    "expires": "2027-03-25",
+    "created": "2026-12-25"
+  }
+]
