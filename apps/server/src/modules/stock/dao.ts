@@ -53,12 +53,12 @@ export const getAllStock = async ({
 
       WHERE 
         (
-          ${productId ? Number(productId) : null} IS NULL 
-          OR s."productId" = ${productId ? Number(productId) : null}
+          ${productId ? Number(productId) : null}::int IS NULL 
+          OR s."productId" = ${productId ? Number(productId) : null}::int
         )
         AND (
-          ${warehouseId ? Number(warehouseId) : null} IS NULL 
-          OR s."warehouseId" = ${warehouseId ? Number(warehouseId) : null}
+          ${warehouseId ? Number(warehouseId) : null}::int IS NULL 
+          OR s."warehouseId" = ${warehouseId ? Number(warehouseId) : null}::int
         )
         AND (
           ${lot || ''} = '' 
@@ -70,12 +70,12 @@ export const getAllStock = async ({
         )
         AND (
           (
-            ${Boolean(stocksExpirated)} = FALSE 
+            ${Boolean(stocksExpirated)}::boolean = FALSE 
             OR s."expirationDate" IS NULL 
             OR s."expirationDate" < CURRENT_DATE
           )
           AND (
-            ${Boolean(stocksLow)} = FALSE 
+            ${Boolean(stocksLow)}::boolean = FALSE 
             OR s."quantity" < s."minimum"
           )
         )
