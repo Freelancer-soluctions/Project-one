@@ -82,11 +82,6 @@ apps/server/Dockerfile                @Freelancer-soluctions/devops-team
 apps/server/tsconfig.build.json       @Freelancer-soluctions/devops-team
 /tsconfig.base.json                   @Freelancer-soluctions/devops-team
 
-# Baseline de performance de Stage 8 (change `ci-stage8-performance-verdict`).
-# AL FINAL por last-match-wins: cambiar thresholds/métricas del baseline exige
-# revisión del equipo devops (solo por PR).
-/e2e/performance/baseline.json           @Freelancer-soluctions/devops-team
-
 # Evidencia y registro de cambios significativos del gate de pentest
 # (change `cd-stage9-pentest-verification`): revisión devops.
 /docs/ci-cd/pentest-evidence.json @Freelancer-soluctions/devops-team
@@ -97,3 +92,8 @@ apps/server/tsconfig.build.json       @Freelancer-soluctions/devops-team
 # por last-match-wins: cambiar la plantilla que alimenta la fase B exige
 # revisión del equipo devops.
 /.github/ISSUE_TEMPLATE/change-request.yml @Freelancer-soluctions/devops-team
+
+# Baseline de performance de Stage 8 (change `ci-stage8-performance-verdict`).
+# AL FINAL por last-match-wins: cambiar thresholds/métricas del baseline exige
+# revisión del equipo devops (solo por PR).
+/e2e/performance/baseline.json           @Freelancer-soluctions/devops-team

@@ -493,7 +493,7 @@ describe('workflow wiring', () => {
     const steps = job.steps;
     const runText = steps.map((s) => String(s.run || '')).join('\n');
     expect(runText).toMatch(/feature-flag-kill-switch\.mjs audit/);
-    expect(runText).toMatch(/--actor "\$\{\{ github\.actor \}\}"/);
+    expect(runText).toMatch(/--actor "\$\{ACTOR\}"/);
     expect(runText).toMatch(/curl -fsS -X PATCH/);
     expect(runText).toMatch(/app\.launchdarkly\.com\/api\/v2\/flags/);
     expect(runText).toMatch(/LAUNCHDARKLY_API_TOKEN/);

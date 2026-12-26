@@ -4,6 +4,11 @@ import logger from '../logger/index.js';
 import { sanitizePrismaMessage } from '../utils/prisma/sanitizePrismaMessage.js';
 import type { NextFunction, Request, Response } from 'express';
 
+const isMultipartError = (err: unknown): boolean => {
+  const msg = (err as Error)?.message?.toLowerCase() ?? '';
+  return msg.includes('multipart') || msg.includes('boundary');
+};
+
 // Prisma error code → HTTP status mapping
 export const PRISMA_CODE_HTTP_MAP: Record<string, number> = {
   // ── 400 Client errors ──
@@ -131,6 +136,10 @@ export const errorHandler = (
     // la clase, así que el fallback 'CLIENT_ERROR' es el camino real hoy.
     code = (err as ClientError & { code?: string }).code || 'CLIENT_ERROR';
     message = err.message;
+  } else if (isMultipartError(err)) {
+    statusCode = 400;
+    code = 'BAD_REQUEST';
+    message = 'Malformed multipart/form-data request';
   } else {
     // Generic / unknown errors — never leak system codes to API response
     message = errorLike.message || message;

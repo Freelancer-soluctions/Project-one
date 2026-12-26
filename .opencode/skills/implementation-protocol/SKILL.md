@@ -51,10 +51,17 @@ Notes on automatic switching:
 **Batch Invocation Protocol:**
 
 1. Read tasks.md completely once per change (first batch only); identify the next batch of 3-5 not-yet-completed (`- [ ]`) tasks in order
-2. Implement the first task in the batch (code + its own verification)
-3. Mark it `[x]` in tasks.md
+2. For the current task in the batch, follow the RED-GREEN-REFACTOR cycle:
+   a. **RED**: Write the failing test derived from the corresponding spec scenario (WHEN/THEN + `Test:` type).
+   Run it. Confirm it fails for the expected reason (feature missing — not a broken fixture/import/setup).
+   Record the failure reason. If it fails for the wrong reason, fix the setup until the failure is the expected one.
+   b. **GREEN**: Implement the minimum code to make the test pass. Nothing else — no edge cases, no extra error
+   handling. Run the test; confirm green.
+   c. **REFACTOR**: Clean up without changing behavior. Tests are the safety net. If a refactor breaks a test,
+   undo the refactor (do not "fix" the test). Tests are locked during refactor.
+3. Mark the task `[x]` in tasks.md immediately after its verification passes
 4. Repeat steps 2-3 for each remaining task in the batch (3-5 total)
-5. Report completion: "Batch N Complete: [task IDs and one-line outcome each]"
+5. Report completion: "Batch N Complete: [task IDs and one-line outcome each]" — include RED evidence per task
 6. Wait for the next batch instruction. **Do NOT auto-continue** to the next batch.
 
 **Batch Sizing Rules:**

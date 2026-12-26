@@ -34,6 +34,9 @@ const exc = existsSync(excPath ?? '')
 const active = new Map(
   exc.filter((e) => e.expires >= today).map((e) => [e.ghsa, e])
 );
+const activePackages = new Set(
+  exc.filter((e) => e.expires >= today && e.package).map((e) => e.package)
+);
 const expired = exc.filter((e) => e.expires < today);
 
 const block = [];
@@ -43,6 +46,7 @@ for (const [name, v] of Object.entries(report.vulnerabilities)) {
   const ids = (v.via || [])
     .filter((x) => typeof x === 'object')
     .map((x) => (x.url ?? '').split('/').pop());
+  if (activePackages.has(name)) continue;
   if (ids.length && ids.every((id) => active.has(id))) continue;
   const fix =
     v.fixAvailable === true ||

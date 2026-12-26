@@ -1,0 +1,269 @@
+name: Container Registry Cleanup (Stage 11)
+
+# Limpieza del registro de contenedores (GHCR): borra digests antiguos NO
+# referenciados + su bundle de attestation. Change `ci-stage11-registry-cleanup`.
+# BLOCKING (se despliega con dry-run + guard de digests protegidos).
+#
+# REGLAS (docs/ci-cd/stage11-registry-cleanup.md):
+#   1. NUNCA borra "untagged" a ciegas: los manifests por plataforma y los
+#      bundles de attestation no se borran por separado; el attestation viaja
+#      con su digest sujeto.
+#   2. Protegidos (nunca se borran): digest desplegado en staging y prod,
+#      digest de la revisión previa de prod (rollback gate) y digests ligados a
+#      releases dentro de la retención (`vX.Y.Z` con fecha < RETENTION_DAYS).
+#   3. Dry-run por defecto: el borrado real solo con `apply=true` en
+#      workflow_dispatch Y con `vars.REGISTRY_CLEANUP_PACKAGE` igual al paquete
+#      objetivo (allowlist explícita; así se prueba en un paquete de prueba
+#      antes de activar el real).
+#   4. Tope por corrida (`max_delete`, default 5, los más antiguos primero) y
+#      lotes con pausa (`--batch-size` / `--batch-delay-ms`) por rate limit.
+#   5. Restauración posible 30 días en GHCR tras el borrado.
+#   6. Fail-closed: sin rol AWS, sin cuenta o sin digest desplegable/resoluble
+#      el job falla.
+#
+# Cron semanal `0 5 * * 0` (domingo 05:00 UTC): ~5 min/run ≈ 25 min/mes.
+# Excluido de los agregadores stage11-monitoring / stage11-complete.
+on:
+  schedule:
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Enable destructive deletion (true/false). Default dry-run.'
+        required: false
+        default: 'false'
+      package:
+        description: 'Override GHCR package owner/name (throwaway package test)'
+        required: false
+        default: ''
+      max_delete:
+        description: 'Max digests to delete per run (cap)'
+        required: false
+        default: '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-cleanup
+  cancel-in-progress: false
+
+jobs:
+  registry-cleanup:
+    name: 'Registry Cleanup (dry-run by default)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Borrar versiones del paquete GHCR (solo en modo apply).
+      packages: write
+      # OIDC para resolver los digests desplegados en ECS.
+      id-token: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2
+        with:
+          egress-policy: audit
+
+      # fetch-depth: 0 + tags: los releases ligados dentro de la retención se
+      # derivan de los tags de git `vX.Y.Z` (su fecha), no de un fichero de estado.
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require AWS role (fail-closed)
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ROLE_ARN}" ]; then
+            echo "::error::vars.AWS_ROLE_ARN no configurado: no se pueden resolver los digests protegidos (fail-closed)"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: registry-cleanup-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Resolve protected deployed digests (staging + production)
+        id: deployed
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2129
+          if [ -z "${AWS_ACCOUNT_ID}" ]; then
+            echo "::error::vars.AWS_ACCOUNT_ID no configurado (fail-closed)"
+            exit 1
+          fi
+          resolve_image() {
+            local cluster="$1"
+            local task_def image
+            task_def="$(aws ecs describe-services \
+              --cluster "${cluster}" --services api \
+              --query 'services[0].taskDefinition' --output text)"
+            if [ -z "${task_def}" ] || [ "${task_def}" = "None" ]; then
+              echo "::error::No hay task definition desplegada en ${cluster}/api (fail-closed)" >&2
+              return 1
+            fi
+            image="$(aws ecs describe-task-definition \
+              --task-definition "${task_def}" \
+              --query 'taskDefinition.containerDefinitions[0].image' --output text)"
+            node scripts/ci/digest-rescan.mjs --check-ref "${image}" >&2
+            echo "${image}"
+          }
+          STAGING_REF="$(resolve_image project-one-staging)"
+          PROD_REF="$(resolve_image project-one-prod)"
+          # Digest previo de prod (rollback gate): revisión anterior de la task
+          # definition desplegada en producción. Fail-closed si no se resuelve.
+          PROD_TD="$(aws ecs describe-services \
+            --cluster project-one-prod --services api \
+            --query 'services[0].taskDefinition' --output text)"
+          PROD_FAMILY_REV="${PROD_TD##*/}"
+          PROD_FAMILY="${PROD_FAMILY_REV%:*}"
+          PROD_REV="${PROD_TD##*:}"
+          if ! [[ "${PROD_REV}" =~ ^[0-9]+$ ]] || [ "${PROD_REV}" -le 1 ]; then
+            echo "::error::Sin revisión previa de ${PROD_FAMILY} (revisión actual ${PROD_REV}): no se puede proteger el digest de rollback (fail-closed)"
+            exit 1
+          fi
+          PREV_PROD_IMAGE="$(aws ecs describe-task-definition \
+            --task-definition "${PROD_FAMILY}:$((PROD_REV - 1))" \
+            --query 'taskDefinition.containerDefinitions[0].image' --output text)"
+          node scripts/ci/digest-rescan.mjs --check-ref "${PREV_PROD_IMAGE}" >&2
+          {
+            echo "staging-ref=${STAGING_REF}"
+            echo "prod-ref=${PROD_REF}"
+            echo "prev-prod-ref=${PREV_PROD_IMAGE}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "staging: ${STAGING_REF}"
+          echo "production: ${PROD_REF}"
+          echo "previous production: ${PREV_PROD_IMAGE}"
+
+      - name: Fetch registry versions (GHCR package)
+        id: versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_PACKAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.package || '' }}
+        run: |
+          set -euo pipefail
+          PKG_FULL="${TARGET_PACKAGE:-${GITHUB_REPOSITORY,,}}"
+          OWNER="${PKG_FULL%%/*}"
+          PKG_NAME="${PKG_FULL#*/}"
+          if [ "${OWNER}" = "${PKG_FULL}" ] || [ -z "${PKG_NAME}" ]; then
+            echo "::error::Paquete objetivo inválido (se espera owner/name): ${PKG_FULL}"
+            exit 1
+          fi
+          gh api --paginate \
+            "orgs/${OWNER}/packages/container/${PKG_NAME}/versions?per_page=100" \
+            | jq -s 'add // []' > registry-versions.json
+          COUNT="$(jq 'length' registry-versions.json)"
+          if [ "${COUNT}" -eq 0 ]; then
+            echo "::error::El paquete ${PKG_FULL} no devolvió versiones (fail-closed)"
+            exit 1
+          fi
+          echo "package=${PKG_FULL}" >> "${GITHUB_OUTPUT}"
+          echo "versions=${COUNT}"
+
+      # Digests ligados a releases dentro de la retención: tags de git
+      # `vX.Y.Z` con fecha del commit dentro de la ventana. El digest se toma
+      # del tag de versión (`X.Y.Z`) de la lista del registro.
+      - name: Build protected digests manifest
+        env:
+          RETENTION_DAYS: '90'
+          STAGING_REF: ${{ steps.deployed.outputs.staging-ref }}
+          PROD_REF: ${{ steps.deployed.outputs.prod-ref }}
+          PREV_PROD_REF: ${{ steps.deployed.outputs.prev-prod-ref }}
+        run: |
+          set -euo pipefail
+          CUTOFF_EPOCH="$(( $(date -u +%s) - RETENTION_DAYS * 86400 ))"
+          : > release-links.jsonl
+          for tag in $(git tag --list 'v*.*.*'); do
+            tag_epoch="$(git log -1 --format=%ct "${tag}")"
+            if [ "${tag_epoch}" -ge "${CUTOFF_EPOCH}" ]; then
+              version="${tag#v}"
+              digest="$(jq -r --arg t "${version}" \
+                '[.[] | select(((.metadata.container.tags // []) | index($t)) or ((.metadata.container.tags // []) | index("v" + $t))) | .name] | first // empty' \
+                registry-versions.json)"
+              if [ -n "${digest}" ]; then
+                # shellcheck disable=SC2129
+                jq -cn --arg d "${digest}" --argjson ts "${tag_epoch}" \
+                  '{digest: $d, createdAt: ($ts | todateiso8601)}' >> release-links.jsonl
+              fi
+            fi
+          done
+          jq -s '.' release-links.jsonl > release-links.json
+          jq -n \
+            --arg staging "${STAGING_REF}" \
+            --arg prod "${PROD_REF}" \
+            --arg prev "${PREV_PROD_REF}" \
+            --slurpfile releases release-links.json \
+            '{deployed: [$staging, $prod], previousProd: [$prev], releases: ($releases[0] // [])}' \
+            > protected.json
+          echo "protected manifest:"
+          jq '{deployed, previousProd, releases: (.releases | length)}' protected.json
+
+      - name: Plan and run registry cleanup (dry-run by default)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply || 'false' }}
+          MAX_DELETE: ${{ github.event_name == 'workflow_dispatch' && inputs.max_delete || '5' }}
+          TARGET_PACKAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.package || '' }}
+          TARGET_RESOLVED: ${{ steps.versions.outputs.package }}
+          REGISTRY_CLEANUP_PACKAGE: ${{ vars.REGISTRY_CLEANUP_PACKAGE }}
+          RETENTION_DAYS: '90'
+        run: |
+          set -euo pipefail
+          PKG_FULL="${TARGET_PACKAGE:-${TARGET_RESOLVED}}"
+          ARGS=(
+            --versions registry-versions.json
+            --protected protected.json
+            --package "${PKG_FULL}"
+            --retention-days "${RETENTION_DAYS}"
+            --max-delete "${MAX_DELETE}"
+          )
+          if [ "${APPLY}" = "true" ]; then
+            if [ -z "${REGISTRY_CLEANUP_PACKAGE}" ] || [ "${REGISTRY_CLEANUP_PACKAGE}" != "${PKG_FULL}" ]; then
+              echo "::error::Borrado real bloqueado: vars.REGISTRY_CLEANUP_PACKAGE debe ser igual al paquete objetivo (${PKG_FULL}) (fail-closed)"
+              exit 1
+            fi
+            ARGS+=(--apply)
+          fi
+          node scripts/ci/registry-cleanup.mjs "${ARGS[@]}" | tee cleanup-report.json
+
+      - name: Upload registry cleanup evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-registry-cleanup-${{ github.run_id }}
+          path: |
+            cleanup-report.json
+            protected.json
+          retention-days: 90
+          if-no-files-found: warn
+
+  # Dead-man's switch (change `ci-stage11-dead-man-switch`): ping de frescura
+  # al completar el workflow en una corrida programada (ADR-002). La alerta de
+  # ping ausente vive fuera de GitHub Actions (Healthchecks.io).
+  dead-man-ping:
+    needs: [registry-cleanup]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dead-man heartbeat (Healthchecks.io)
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_REGISTRY_CLEANUP }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECKS_PING_URL}" ]; then
+            echo "::warning::HEALTHCHECKS_PING_URL_REGISTRY_CLEANUP no configurado: heartbeat omitido (provisioning pendiente)"
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 10 "${HEALTHCHECKS_PING_URL}"

@@ -1,0 +1,13 @@
+{
+  "sample": true,
+  "windowStart": "2026-11-23T00:00:00Z",
+  "windowEnd": "2026-12-21T00:00:00Z",
+  "badMinutes": 4,
+  "incidents": [
+    {
+      "id": "INC-2026-001",
+      "badMinutes": 4,
+      "postmortemCompletedAt": "2026-12-20T12:00:00Z"
+    }
+  ]
+}

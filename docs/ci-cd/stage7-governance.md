@@ -33,6 +33,19 @@ synthetic monitoring en `.github/workflows/synthetic-monitoring.yml`.
   entonces.
 - **Pruebas**: `scripts/ci/ci-budget-guard.test.mjs` (`npm run test:scripts`),
   incluye redondeo, pass-through público, umbral privado, agotamiento y fail-closed.
+- **Extensión cross-stage (`ci-budget-cross-stage`)**: el mismo guard contabiliza
+  los jobs programados de Stage 8/11 —soak (`stage8-soak.yml`), synthetic
+  (`synthetic-monitoring.yml`), Prowler (`scheduled-security.yml`), rescan
+  (`trivy-digest-daily.yml`, entrada desde `digest-rescan.mjs` `budgetEntry`) y
+  mutation (`coverage-mutation-nightly.yml`)— contra el límite cross-stage de
+  **2.000 min/mes** (`CROSS_STAGE_MONTHLY_BUDGET_MINUTES`). En repo privado
+  **falla en cerrado** si el total excede; en repo público los runners son gratis
+  y el total se reporta como informativo. El peor caso actual suma **12.530
+  min/mes** (mutation 9.000 + synthetic 1.800 + soak 1.460 + rescan 150 + Prowler
+  120), por lo que un repo privado falla hasta ajustar crons/timeouts o decidir
+  un presupuesto mayor. Pruebas: `scripts/ci/ci-budget-cross-stage.test.mjs`;
+  trazabilidad: `docs/traceability/ci-budget-cross-stage.md`. El comando local
+  acepta `REPO_VISIBILITY` y `USAGE_MINUTES` para verificar sin llamar a la API.
 
 ## 2. Synthetic monitoring (`monitoring-synthetic-probe` + workflow)
 

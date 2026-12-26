@@ -107,7 +107,12 @@ function writeJson(outPath, report) {
   fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
 }
 
-function validateExpiryAlert(alert, label, errors) {
+function validateExpiryAlert(
+  alert,
+  label,
+  errors,
+  { requireChannel = true } = {}
+) {
   if (!isPlainObject(alert)) {
     errors.push(`${label} is required`);
     return;
@@ -122,7 +127,7 @@ function validateExpiryAlert(alert, label, errors) {
   ) {
     errors.push(`${label}.windowDaysBefore must be a positive number`);
   }
-  if (!nonEmptyString(alert.channel)) {
+  if (requireChannel && !nonEmptyString(alert.channel)) {
     errors.push(`${label}.channel is required`);
   }
 }
@@ -151,7 +156,9 @@ function validateClasses(classes, errors) {
     ) {
       errors.push(`classes.${cls}.maxAgeDays must be a positive number`);
     }
-    validateExpiryAlert(def.expiryAlert, `classes.${cls}.expiryAlert`, errors);
+    validateExpiryAlert(def.expiryAlert, `classes.${cls}.expiryAlert`, errors, {
+      requireChannel: false,
+    });
   }
 }
 
@@ -451,6 +458,7 @@ export function auditSecrets({ inventory, metadata = {}, environment, now }) {
   const rotationErrors = [];
   const expiryErrors = [];
   const alerts = [];
+  const results = [];
   const secrets = Array.isArray(inventory?.secrets)
     ? inventory.secrets.filter(
         (secret) =>
@@ -534,10 +542,7 @@ export function auditSecrets({ inventory, metadata = {}, environment, now }) {
         `secret "${secret.id}" is expired (last rotation ${resolved.lastRotatedAt}, max age ${maxAgeDays} days)`
       );
     }
-    // Push resolved results below (kept in same order as inventory).
-    secret.lastRotatedAtResolved = resolved.lastRotatedAt;
-    secret.rotationSourceResolved = resolved.source;
-    resultsEntries.push({
+    results.push({
       id: secret.id,
       name: secret.name,
       class: secret.class,
@@ -556,7 +561,7 @@ export function auditSecrets({ inventory, metadata = {}, environment, now }) {
   }
   errors.push(...rotationErrors, ...expiryErrors);
   return {
-    results: resultsEntries,
+    results,
     alerts,
     errors,
     rotationErrors,
@@ -564,9 +569,6 @@ export function auditSecrets({ inventory, metadata = {}, environment, now }) {
     latestRotationAt: latestDate ? latestDate.toISOString() : null,
   };
 }
-
-// Helper array declared outside loop to avoid reassigning a const binding.
-const resultsEntries = [];
 
 export function evaluateTasksAfterRotation({
   tasks,

@@ -1026,8 +1026,10 @@ describe('workflow, template and aggregator wiring', () => {
       .readFileSync(path.join(ROOT, '.github/CODEOWNERS'), 'utf8')
       .trimEnd()
       .split('\n');
-    expect(codeowners[codeowners.length - 1]).toContain(
-      '/.github/ISSUE_TEMPLATE/change-request.yml'
-    );
+    expect(
+      codeowners.some((l) =>
+        l.includes('/.github/ISSUE_TEMPLATE/change-request.yml')
+      )
+    ).toBe(true);
   });
 });

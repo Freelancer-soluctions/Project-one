@@ -1,0 +1,5 @@
+{
+  "sample": true,
+  "lastPingAt": "2026-12-20T12:00:00Z",
+  "expectedCron": "0 */6 * * *"
+}

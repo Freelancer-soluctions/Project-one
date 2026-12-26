@@ -1,0 +1,33 @@
+{
+  "sample": true,
+  "kind": "stage11-status-page-attestation",
+  "tool": "uptime-kuma",
+  "url": "https://status.staging.example.com",
+  "verifiedAt": "2026-12-20T12:00:00Z",
+  "verifiedBy": "platform-team",
+  "accessibility": {
+    "checkedAt": "2026-12-20T11:55:00Z",
+    "statusCode": 200,
+    "tlsValid": true,
+    "result": "PASS"
+  },
+  "components": [
+    { "id": "api", "visible": true, "status": "UP" },
+    { "id": "web", "visible": true, "status": "UP" },
+    { "id": "database", "visible": true, "status": "UP" }
+  ],
+  "subscriberNotifications": {
+    "emailEnabled": true,
+    "doubleOptIn": true,
+    "testSentAt": "2026-12-20T11:56:00Z",
+    "testDelivered": true,
+    "testRecipientCount": 1
+  },
+  "incidentAnnouncement": {
+    "testedAt": "2026-12-20T11:57:00Z",
+    "incidentId": "INC-2026-001",
+    "announced": true,
+    "subscribersNotified": true,
+    "status": "investigating"
+  }
+}

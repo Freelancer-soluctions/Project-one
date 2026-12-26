@@ -128,6 +128,8 @@ const DISABLED_JOBS = {
   'stage10-deploy-cdn': new Set(),
   'stage10-deploy-testing': new Set(),
   'stage10-deploy-governance': new Set(),
+  'stage11-monitoring': new Set(),
+  'stage11-complete': new Set(),
 };
 
 /**
@@ -157,6 +159,37 @@ export const STAGE10_TOPOLOGY = {
     'cd-stage10-dora-capture',
   ],
 };
+
+/**
+ * Topologia Stage 11 (MONITORING): modo -> member jobs (change
+ * `ci-stage11-aggregator-topology`, ADR-001/ADR-003). Cada job Stage 11 se
+ * mapea a exactamente un modo. Los member jobs deben existir en el workflow
+ * (los changes pendientes usan placeholders hasta aterrizar).
+ *
+ * - `stage11-monitoring`: sub-agregador que agrega los member jobs incluidos
+ *   (observability, slo, cloudwatch, falco, rum, incident-response,
+ *   auto-remediation). Los jobs POST-CD (uptime, business-kpi, dora-export,
+ *   status-page, backup-restore, postmortem, data-breach, dead-man-switch,
+ *   stale-branch-cleanup, registry-cleanup, evidence-retention, cache-hygiene,
+ *   secret-rotation-audit, compute-validity, access-review, audit-trail-export,
+ *   synthetic-monitoring, digest-rescan, dora-export, feature-flag-kill-switch,
+ *   kill-switch-drill) corren en workflows separados y estan EXCLUIDOS.
+ * - `stage11-complete`: raiz que agrega `stage11-monitoring`.
+ */
+export const STAGE11_TOPOLOGY = {
+  'stage11-monitoring': [
+    'cd-stage11-auto-remediation-ecs',
+    'cd-stage11-incident-response-alerting',
+    'cd-stage11-observability-stack',
+    'cd-stage11-rum-core-web-vitals',
+    'cd-stage11-runtime-security-falco',
+    'cd-stage11-slo-error-budget',
+  ],
+  'stage11-complete': ['stage11-monitoring'],
+};
+
+/** Patron de ids de jobs Stage 11 (member jobs, no agregadores). */
+const STAGE11_JOB_RE = /^cd-stage11-/;
 
 /** Patron de ids de jobs Stage 10 (member jobs, no agregadores). */
 const STAGE10_JOB_RE = /^(cd-stage10-|testing-production-smoke$)/;
@@ -232,6 +265,104 @@ export function validateStage10Topology({ jobs = {} } = {}) {
       }
     }
     for (const member of memberToMode.keys()) {
+      if (Object.prototype.hasOwnProperty.call(STAGE11_TOPOLOGY, member))
+        continue;
+      if (rootNeeds.includes(member)) {
+        errors.push(
+          `deploy-production.needs engancha job individual ${member} (debe enganchar solo agregadores)`
+        );
+      }
+    }
+    const visited = new Set();
+    const stack = asArray(root.needs).map((job) => [job, []]);
+    while (stack.length > 0) {
+      const [current, trail] = stack.pop();
+      if (current === 'deploy-production') {
+        errors.push(
+          `ciclo detectado hacia deploy-production: ${[...trail, current].join(' -> ')}`
+        );
+        continue;
+      }
+      if (visited.has(current)) continue;
+      visited.add(current);
+      const deps = asArray(jobsMap[current]?.needs);
+      for (const dep of deps) {
+        stack.push([dep, [...trail, current]]);
+      }
+    }
+  }
+  return errors;
+}
+
+/**
+ * Verifica la topologia Stage 11 sobre los jobs del workflow:
+ * - todos los modos definidos en `STAGE11_TOPOLOGY` existen en el script;
+ * - cada job Stage 11 del workflow esta mapeado a exactamente un modo;
+ * - cada member job del mapeo existe en el workflow;
+ * - cada agregador `stage11-*` declara `needs` igual a sus members;
+ * - `deploy-production.needs` incluye el agregador raiz (`stage11-complete`) y
+ *   ningun member job;
+ * - no hay ciclo hacia `deploy-production`.
+ *
+ * @param {{ jobs: Record<string, { needs?: string | string[] }> }} input
+ * @returns {string[]} errores de topologia (vacio = OK)
+ */
+export function validateStage11Topology({ jobs = {} } = {}) {
+  const errors = [];
+  const jobsMap = jobs ?? {};
+  const memberToMode = new Map();
+  for (const [mode, members] of Object.entries(STAGE11_TOPOLOGY)) {
+    if (!(mode in DISABLED_JOBS) || !(mode in MODE_LABELS)) {
+      errors.push(`${mode}: modo no definido en el agregador`);
+    }
+    if (!Array.isArray(members) || members.length === 0) {
+      errors.push(`${mode}: modo sin member jobs`);
+    }
+    for (const member of asArray(members)) {
+      if (memberToMode.has(member)) {
+        errors.push(
+          `${member}: mapeado a mas de un modo (${memberToMode.get(member)}, ${mode})`
+        );
+      } else {
+        memberToMode.set(member, mode);
+      }
+      if (!Object.prototype.hasOwnProperty.call(jobsMap, member)) {
+        errors.push(
+          `${mode}: member job inexistente en el workflow: ${member}`
+        );
+      }
+    }
+  }
+  for (const jobId of Object.keys(jobsMap)) {
+    if (!STAGE11_JOB_RE.test(jobId)) continue;
+    if (!memberToMode.has(jobId)) {
+      errors.push(`job Stage 11 sin modo mapeado: ${jobId}`);
+    }
+  }
+  for (const [mode, members] of Object.entries(STAGE11_TOPOLOGY)) {
+    const aggregator = jobsMap[mode];
+    if (!aggregator) continue;
+    const needs = asArray(aggregator.needs);
+    const expected = asArray(members);
+    if (
+      JSON.stringify([...needs].sort()) !== JSON.stringify([...expected].sort())
+    ) {
+      errors.push(
+        `${mode}: needs ${JSON.stringify(needs)} != members ${JSON.stringify(expected)}`
+      );
+    }
+  }
+  const root = jobsMap['deploy-production'];
+  if (root) {
+    const rootNeeds = asArray(root.needs);
+    for (const mode of Object.keys(STAGE11_TOPOLOGY)) {
+      if (!rootNeeds.includes(mode)) {
+        errors.push(`deploy-production.needs sin agregador ${mode}`);
+      }
+    }
+    for (const member of memberToMode.keys()) {
+      if (Object.prototype.hasOwnProperty.call(STAGE11_TOPOLOGY, member))
+        continue;
       if (rootNeeds.includes(member)) {
         errors.push(
           `deploy-production.needs engancha job individual ${member} (debe enganchar solo agregadores)`
@@ -328,6 +459,16 @@ const CONDITIONAL_SKIP_FLAGS = {
       (flags) => flags.rateLimitActive !== 'true',
     ],
   ]),
+  'stage11-monitoring': new Map([
+    [
+      'cd-stage11-runtime-security-falco',
+      (flags) => flags.btfAvailable !== 'true',
+    ],
+    [
+      'cd-stage11-rum-core-web-vitals',
+      (flags) => flags.frontendEnabled !== 'true',
+    ],
+  ]),
 };
 
 const MODE_LABELS = {
@@ -365,6 +506,8 @@ const MODE_LABELS = {
   'stage10-deploy-cdn': 'STAGE 10 DEPLOY CDN',
   'stage10-deploy-testing': 'STAGE 10 DEPLOY TESTING',
   'stage10-deploy-governance': 'STAGE 10 DEPLOY GOVERNANCE',
+  'stage11-monitoring': 'STAGE 11 MONITORING',
+  'stage11-complete': 'STAGE 11 COMPLETE',
 };
 
 /**
@@ -452,6 +595,7 @@ function isSkipAuthorized(
  * @param {string} [input.prodHpaEnabled] `vars.PROD_HPA_ENABLED` (stage8-performance)
  * @param {string} [input.frontendEnabled] `vars.FRONTEND_ENABLED` (stage8-performance)
  * @param {string} [input.rateLimitActive] `vars.RATE_LIMIT_LOAD_ACTIVE` (stage8-performance)
+ * @param {string} [input.btfAvailable] `vars.BTF_AVAILABLE` (stage11-monitoring)
  * @returns {string[]} entradas problemáticas (`<job>: <result>`)
  */
 export function evaluateStageAggregator({
@@ -463,6 +607,7 @@ export function evaluateStageAggregator({
   prodHpaEnabled = '',
   frontendEnabled = '',
   rateLimitActive = '',
+  btfAvailable = '',
 }) {
   const areas = needs?.['repo-discovery']?.outputs ?? {};
 
@@ -482,6 +627,7 @@ export function evaluateStageAggregator({
           prodHpaEnabled,
           frontendEnabled,
           rateLimitActive,
+          btfAvailable,
         },
         needs
       )
@@ -518,6 +664,7 @@ function main() {
     prodHpaEnabled: process.env.PROD_HPA_ENABLED ?? '',
     frontendEnabled: process.env.FRONTEND_ENABLED ?? '',
     rateLimitActive: process.env.RATE_LIMIT_LOAD_ACTIVE ?? '',
+    btfAvailable: process.env.BTF_AVAILABLE ?? '',
   });
 
   if (problematic.length > 0) {

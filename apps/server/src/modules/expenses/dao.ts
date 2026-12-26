@@ -37,14 +37,16 @@ export const getAllExpenses = async (
   }
   if (filters.category) {
     // `category` es un enum (expenseCategory): ILIKE no aplica, igualdad en texto plano.
-    whereClauses.push(Prisma.sql`e."category"::text = ${filters.category}`);
+    whereClauses.push(
+      Prisma.sql`e."category"::text = ${filters.category}::text`
+    );
   }
   if (filters.paymentMethod) {
     if (filters.paymentMethod === null) {
       whereClauses.push(Prisma.sql`e."paymentMethod" IS NULL`);
     } else {
       whereClauses.push(
-        Prisma.sql`e."paymentMethod"::text = ${filters.paymentMethod}`
+        Prisma.sql`e."paymentMethod"::text = ${filters.paymentMethod}::text`
       );
     }
   }

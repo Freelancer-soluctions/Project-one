@@ -213,8 +213,32 @@ variable "observability_enable_retention_flags" {
   default     = true
 }
 
+variable "status_page_image" {
+  description = "Imagen de Uptime Kuma para la status page self-host (change cd-stage11-status-page; fijar version, nunca :latest)."
+  type        = string
+  default     = "louislam/uptime-kuma:1.23.16"
+}
+
+variable "status_page_certificate_arn" {
+  description = "ACM certificate para HTTPS de la status page. null = solo HTTP (staging sin dominio)."
+  type        = string
+  default     = null
+}
+
 variable "terraform_apply_policy_arns" {
   description = "Políticas gestionadas acotadas que usa el rol de terraform apply."
   type        = list(string)
   default     = []
+}
+
+variable "rds_free_storage_threshold_bytes" {
+  description = "Umbral de FreeStorageSpace en bytes para la alarma RDS (20% del almacenamiento)."
+  type        = number
+  default     = 10737418240 # 10 GB = 20% de 50 GB
+}
+
+variable "rds_max_connections" {
+  description = "Maximo de conexiones de la instancia RDS (umbral al 80%)."
+  type        = number
+  default     = 200
 }

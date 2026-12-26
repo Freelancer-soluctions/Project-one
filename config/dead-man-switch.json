@@ -1,0 +1,74 @@
+{
+  "change": "ci-stage11-dead-man-switch",
+  "verdict": "BLOCKING",
+  "owner": "platform-team",
+  "dependsOn": "cd-stage11-uptime-sla-reporting",
+  "provider": {
+    "selected": "healthchecks.io",
+    "plan": "Hobbyist",
+    "freeChecks": 20,
+    "priceUsdPerMonth": 0,
+    "managementApiBaseUrl": "https://api.healthchecks.io/api/v3",
+    "apiKeyEnv": "HEALTHCHECKS_API_KEY",
+    "selfHostable": true,
+    "selfHostLicense": "BSD-3-Clause",
+    "pingMethod": "GET",
+    "heartbeatMode": "cron",
+    "secretPrefix": "HEALTHCHECKS_PING_URL_",
+    "pairedWorkflowSecret": "HEALTHCHECKS_PING_URL",
+    "graceMinutes": 900,
+    "maxCronDelayMinutes": 840,
+    "graceNote": "GitHub Actions puede retrasar un cron programado hasta 8-14 h (840 min). La gracia de 15 h (900 min) supera el retraso máximo esperado con 1 h de margen; la alerta DOWN salta tras periodo + gracia sin ping.",
+    "tos": {
+      "verifiedAt": "2026-12-22",
+      "termsUrl": "https://healthchecks.io/terms",
+      "pricingUrl": "https://healthchecks.io/pricing",
+      "faqUrl": "https://healthchecks.io/faq/",
+      "termsLastUpdated": "2026-11-19",
+      "commercialUse": "Los Terms of Service no contienen una cláusula que prohíba el uso comercial. El FAQ indica que Hobbyist está pensado para uso personal, que el uso comercial se tolera y que las empresas deberían pasar a Business; el software es BSD-3 y se puede self-host como alternativa sin coste.",
+      "result": "verified-with-caveat",
+      "note": "Verificación reutilizada del change pareado cd-stage11-uptime-sla-reporting (2026-12-22); no se repite."
+    },
+    "alternatives": {
+      "better-stack": {
+        "freeChecks": 10,
+        "note": "Free tier con 10 checks; cap menor que Healthchecks.io."
+      },
+      "cronitor": {
+        "freeChecks": 5,
+        "note": "Free tier con 5 checks; cap menor que Healthchecks.io."
+      }
+    },
+    "provisioning": {
+      "status": "pending-external-account",
+      "capFinding": "El repo tiene 30 workflows con schedule activo (2026-12-22) y el plan Hobbyist gratuito permite 20 checks: 'un check por workflow' no cabe en hosted Hobbyist. Opciones: self-host de Healthchecks (BSD-3, checks ilimitados), agrupar checks (<=20) o limitar el alcance a 20 workflows críticos. Decisión pendiente del owner; por eso la activación real queda pendiente.",
+      "note": "No se creó la cuenta ni los secrets en este entorno. El script --apply se niega a crear más de 20 checks contra el endpoint hosted (fail-closed) y permite self-host vía --base-url."
+    }
+  },
+  "workflows": {
+    "dir": ".github/workflows",
+    "heartbeatJob": "dead-man-ping",
+    "heartbeatStep": "Dead-man heartbeat (Healthchecks.io)",
+    "pairedWorkflow": "synthetic-monitoring.yml",
+    "pairedHeartbeatStep": "Heartbeat watchdog (Healthchecks.io)",
+    "pingCondition": "always() && github.event_name == 'schedule'",
+    "curlFlags": "curl -fsS --retry 3 --max-time 10",
+    "namePrefix": "project-one-",
+    "tags": "project-one,stage11,dead-man-switch"
+  },
+  "docs": {
+    "doc": "docs/ci-cd/stage11-dead-man-switch.md",
+    "traceability": "docs/traceability/ci-stage11-dead-man-switch.md",
+    "design": "openspec/changes/ci-stage11-dead-man-switch/design.md"
+  },
+  "verification": {
+    "script": "scripts/ci/dead-man-switch.mjs",
+    "samplePing": "config/dead-man-switch.sample-ping.json",
+    "outDir": "stage11-reports"
+  },
+  "aggregator": {
+    "included": false,
+    "excludedFrom": ["stage11-monitoring", "stage11-complete"],
+    "reason": "Watchdog externo / scheduled; sin job en deploy.yml"
+  }
+}

@@ -115,7 +115,7 @@ const buildVacationWhereClauses = (
 
   if (filters.status) {
     // `status` es un enum: comparar en texto plano (mismo criterio que el count tipado).
-    whereClauses.push(Prisma.sql`va."status"::text = ${filters.status}`);
+    whereClauses.push(Prisma.sql`va."status"::text = ${filters.status}::text`);
   }
 
   return whereClauses;

@@ -51,14 +51,14 @@ export const wsReconnectionsTotal = new client.Counter({
 export const httpRequestDurationMs = new client.Histogram({
   name: 'http_request_duration_ms',
   help: 'Duración de requests HTTP en milisegundos',
-  labelNames: ['method', 'status_code'],
+  labelNames: ['method', 'status_code', 'traffic_marker'],
   buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500],
 });
 
 export const httpRequestsTotal = new client.Counter({
   name: 'http_requests_total',
   help: 'Total de requests HTTP procesados',
-  labelNames: ['method', 'status_code'],
+  labelNames: ['method', 'status_code', 'traffic_marker'],
 });
 
 // Registrar todas las métricas en el registry por defecto
