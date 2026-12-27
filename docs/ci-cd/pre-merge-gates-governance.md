@@ -1158,3 +1158,4 @@ Para que este artículo no sea un ejercicio de deseos, el estado **verificado** 
   `ci-commit-lint-governance` (archivado), `ci-pr-metadata-governance` (archivado), `ci-prebuild-substage-structure` +
   `ci-sast-governance` (activos en la rama)
 - Ruleset `21227644` — verificado por API (read-only): 4 status checks con `integration_id=15368`, `bypass_actors: []`
+- `ci-dag-gaps-implementation` — implementado (cancel-semantics en 10 aggregators, test-discovery matrix fan-out, DAG structural test en `tests/ci/dag-structural.test.mjs`, observability step en ci-complete). Ver `openspec/changes/ci-dag-gaps-implementation/`.
