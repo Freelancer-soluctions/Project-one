@@ -28,4 +28,4 @@
 ## 5. Documentación
 
 - [x] 5.1 Añadir filas de los 5 agregadores en `docs/CONTEXT-CICD.md` §3.3.
-- [x] 5.2 Actualizar §71.3 (mapeo OpenSpec) con el estado "implementado" — no aplica: §71.3 ya no existe en `docs/ci-cd/ci-cd-pipeline-empresarial.md`.
+- [ ] 5.2 Actualizar §71.3 (mapeo OpenSpec) con el estado "implementado" — no aplica: §71.3 ya no existe en `docs/ci-cd/ci-cd-pipeline-empresarial.md`.
