@@ -158,6 +158,6 @@
 - [ ] [G2-T9] Append `contract-can-i-deploy` to aggregator needs (only if precondition met).
 - [ ] [G2-T10] Add evidence artifact `evidence-contract-can-i-deploy-<run_id>`.
 - [ ] [G2-T11] Update `docs/ci-cd/contract-pact-broker.md` and spec.
-- [ ] [G2-T12] Run `openspec validate cd-stage6-governance-pact-gates --strict`.
+- [x] [G2-T12] Run `openspec validate cd-stage6-governance-pact-gates --strict`.
 - [ ] [G2-T13] Validate in dry-run mode before enabling blocking.
 - [ ] [G2-T14] Verify `can-i-deploy` blocks on incompatible contract (negative test).
