@@ -860,6 +860,30 @@ jobs:
           STEPS_TIA_OUTPUTS_SCOPE: ${{ steps.tia.outputs.scope }}
           STEPS_QUARANTINE_OUTPUTS_ARGS: ${{ steps.quarantine.outputs.args }}
 
+      # Reporte de flaky de esta corrida (change `ci-unit-test-optimization`,
+      # task 4.4): advisory, se publica como artifact.
+      - name: Generate flaky test report (advisory)
+        if: always()
+        run: |
+          mkdir -p apps/client/reports
+          node scripts/ci/flaky-metric.mjs \
+            --data-dir=apps/client/reports \
+            --quarantine=.github/flaky-quarantine.yml \
+            --sha="${{ github.sha }}" \
+            --json-out=apps/client/reports/flaky-report.json \
+            > apps/client/reports/flaky-report.md || echo "::warning::flaky report skipped (no JUnit report)"
+        shell: bash
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: flaky-report-client
+          path: |
+            apps/client/reports/flaky-report.json
+            apps/client/reports/flaky-report.md
+          retention-days: 30
+          if-no-files-found: warn
+
       # Duración del step de tests — G1.1 del change `test-sharding` (advisory:
       # `if: always()`, append-only al step summary, nunca gate ni exit 1).
       - name: Report test step duration (advisory)
@@ -1174,6 +1198,30 @@ jobs:
         env:
           STEPS_TIA_OUTPUTS_SCOPE: ${{ steps.tia.outputs.scope }}
           STEPS_QUARANTINE_OUTPUTS_ARGS: ${{ steps.quarantine.outputs.args }}
+
+      # Reporte de flaky de esta corrida (change `ci-unit-test-optimization`,
+      # task 4.4): advisory, se publica como artifact.
+      - name: Generate flaky test report (advisory)
+        if: always()
+        run: |
+          mkdir -p apps/server/reports
+          node scripts/ci/flaky-metric.mjs \
+            --data-dir=apps/server/reports \
+            --quarantine=.github/flaky-quarantine.yml \
+            --sha="${{ github.sha }}" \
+            --json-out=apps/server/reports/flaky-report.json \
+            > apps/server/reports/flaky-report.md || echo "::warning::flaky report skipped (no JUnit report)"
+        shell: bash
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: flaky-report-server
+          path: |
+            apps/server/reports/flaky-report.json
+            apps/server/reports/flaky-report.md
+          retention-days: 30
+          if-no-files-found: warn
 
       # Duración del step de tests — G1.1 del change `test-sharding` (advisory:
       # `if: always()`, append-only al step summary, nunca gate ni exit 1).
@@ -1679,6 +1727,69 @@ jobs:
       - name: Check snapshot orphans
         if: success() || failure()
         run: npm run snapshot:orphan-check
+
+  # PR snapshot-diff comment (change `ci-snapshot-test-optimization`): sticky
+  # comment con entries added/modified/removed por componente vs merge-base.
+  # Path-scoped a PRs de cliente. El script actualiza el comentario existente
+  # (no crea duplicados) y omite publicar si no hay cambios de snapshots.
+  snapshot-pr-diff:
+    if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
+    name: 'Prebuild: Snapshot PR Diff'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Publish or update sticky snapshot diff comment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Ejecuta la versión del script de la rama base (trusted) con el
+          # token de escritura; si aún no existe en la base, usa la del PR.
+          SCRIPT="$RUNNER_TEMP/snapshot-pr-diff.mjs"
+          if git show "$PR_BASE_SHA:scripts/ci/snapshot-pr-diff.mjs" > "$SCRIPT" 2>/dev/null; then
+            node "$SCRIPT" --root "$GITHUB_WORKSPACE" --post-comment
+          else
+            node scripts/ci/snapshot-pr-diff.mjs --root "$GITHUB_WORKSPACE" --post-comment
+          fi
+        shell: bash
+
+  # Snapshot coverage metric + ratchet gate (change
+  # `ci-snapshot-test-optimization`): enumera `*.ui.test.jsx` y falla si el %
+  # de componentes con snapshot assertions cae del floor versionado. Path-scoped
+  # a PRs de cliente; script puro Node (sin setup-monorepo).
+  snapshot-coverage:
+    if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
+    name: 'Prebuild: Snapshot Coverage'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Check snapshot coverage ratchet
+        run: node scripts/ci/snapshot-coverage.mjs --markdown-out reports/snapshot-coverage.md
+        shell: bash
+      - name: Upload snapshot coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: snapshot-coverage-${{ github.run_id }}
+          path: reports/snapshot-coverage.md
+          retention-days: 30
+          if-no-files-found: warn
 
   coverage-floor-guard:
     name: 'Prebuild Quality: Coverage Floor Guard'
@@ -4918,6 +5029,51 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  # ARIA snapshots (change `ci-snapshot-test-optimization`): accessibility tree
+  # de componentes críticos con Playwright `toMatchAriaSnapshot`. Advisory
+  # (`continue-on-error: true`) hasta calibración; sin rebuild, sirve `client-dist`.
+  aria-snapshots:
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build-complete.result == 'success'
+    name: 'Postbuild Tests: ARIA Snapshots (advisory)'
+    needs: [repo-discovery, build-complete]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: client-dist
+          path: apps/client/dist/
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright with System Dependencies
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        shell: bash
+        working-directory: e2e
+      - name: Run ARIA snapshots
+        run: npx playwright test --config=playwright.aria.config.js
+        shell: bash
+        working-directory: e2e
+      - name: Upload ARIA snapshot evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-aria-snapshots-${{ github.run_id }}
+          path: e2e/aria-reports
+          retention-days: 30
+          if-no-files-found: warn
+
   # Visual regression (change `ci-visual-regression`, §23.3/§36.3.2): Playwright
   # `toHaveScreenshot` sobre `client-dist`, sin rebuild. Entorno FIJO: contenedor
   # pineado `mcr.microsoft.com/playwright:v1.65.1-noble` sobre `ubuntu-24.04` —
@@ -5730,6 +5886,52 @@ jobs:
           fi
           echo "✅ Security substage succeeded: los 10 jobs terminaron en success o con skip autorizado por evento/diff"
 
+  # Benchmark regression gate (change `ci-unit-test-optimization`, D6):
+  # FASE 1 advisory (`continue-on-error: true`) hasta calibrar el threshold,
+  # luego blocking. Corre en PRs y dispatch manual; no es dependencia de ningún
+  # agregador para no bloquear el merge en la fase de calibración.
+  benchmark-regression:
+    name: 'Tests: Benchmarks (advisory)'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+      - name: Run benchmarks against committed baselines (advisory)
+        run: npm run test:bench
+        shell: bash
+
+  # Vitest Browser Mode selectivo (change `ci-unit-test-optimization`, task 7):
+  # solo `*.browser.test.{js,jsx}` corren en Chromium real; advisory
+  # (`continue-on-error: true`) hasta calibración.
+  browser-mode-tests:
+    name: 'Tests: Browser Mode (advisory)'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        shell: bash
+      - name: Run Browser Mode tests (advisory)
+        run: npm run test:browser --workspace=client-react
+        shell: bash
+
   # Renamed by change `ci-stage-aggregator-topology` (D9): the aggregator carries the whole tier-1
   # testing surface, not only unit tests, so the `unit` wording became false and the id now mirrors
   # `postbuild-tests-complete`.
@@ -5757,6 +5959,12 @@ jobs:
       # `client-snapshot-size` (G4+G5, promovido a blocking): tamaño/orphan de snapshots
       # de cliente. Path-scoped (skipped fuera de PRs de cliente, tolerado por el agregador).
       - client-snapshot-size
+      # `snapshot-pr-diff`: sticky PR comment con diff de snapshots vs merge-base.
+      # `snapshot-coverage`: métrica de % componentes snapshotted + ratchet gate.
+      # Ambos son gates de higiene sin ejecución de la suite (change
+      # `ci-snapshot-test-optimization`), path-scoped a PRs de cliente.
+      - snapshot-pr-diff
+      - snapshot-coverage
       # Coverage baseline integrity and full-suite floors are independent blocking
       # members; neither changes the existing TIA/advisory coverage lane.
       - coverage-floor-guard

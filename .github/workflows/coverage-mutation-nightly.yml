@@ -115,6 +115,11 @@ jobs:
       - name: Run unit suite (dry run gate)
         env:
           QUARANTINE_ARGS: ${{ steps.quarantine.outputs.args }}
+          # Trade-off (ci-pbt-gaps-implementation, task 1.2): property tests in
+          # the mutation scope run at 100 runs per execution instead of the CI
+          # default 1000; lowers runtime while mutation values mutant kill-rate
+          # over exhaustive input exploration. Keeps dry-run and shards aligned.
+          PBT_NUMRUNS: '100'
         run: |
           # shellcheck disable=SC2086
           npm run test:unit --workspace=apps/server -- ${QUARANTINE_ARGS}
@@ -131,7 +136,18 @@ jobs:
     runs-on: ubuntu-latest
     # 60 critical files / ~1.6k mutants with the full unit suite per mutant.
     # The ceiling is generous on purpose; a timeout is a visible failure.
+    #
+    # Baseline audit (2026-12-27, ci-pbt-gaps-implementation task 1.1): before
+    # this change no PBT_NUMRUNS was set here, so every property test ran at the
+    # CI default of 1000 runs per mutant. Job ceiling is 300 min/shard over ~1.6k
+    # mutants; measured wall-clock runtime is not available in this environment,
+    # so monitor the first nightly run after setting PBT_NUMRUNS=100.
     timeout-minutes: 300
+    env:
+      # Trade-off: 100 runs (not CI default 1000) cuts property-test work ~10x
+      # per mutant while still exercising boundary inputs that kill mutants;
+      # mutation testing measures mutant kill-rate, not exhaustive exploration.
+      PBT_NUMRUNS: '100'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.shard-plan.outputs.matrix) }}

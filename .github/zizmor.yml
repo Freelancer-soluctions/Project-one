@@ -36,6 +36,7 @@ rules:
   excessive-permissions:
     ignore:
       - coverage-ratchet-monthly.yml
+      - flaky-weekly.yml
       - pbt-nightly.yml
   template-injection:
     ignore:

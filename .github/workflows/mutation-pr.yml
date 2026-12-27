@@ -32,6 +32,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # comentario del PR (advisory)
+    env:
+      # Trade-off (ci-pbt-gaps-implementation, task 1.4): same budget as the
+      # nightly mutation shard — 100 property runs per mutant instead of the CI
+      # default 1000. Lowers per-mutant runtime ~10x while keeping boundary
+      # kill power; mutation testing cares about mutant kill-rate, not exhaustive
+      # input exploration.
+      PBT_NUMRUNS: '100'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
