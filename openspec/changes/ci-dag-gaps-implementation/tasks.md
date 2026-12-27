@@ -18,7 +18,7 @@
 - [x] 2.5 Reemplazar `test-unit-server` por `strategy.matrix` con `fromJSON(needs.test-discovery.outputs.server-matrix)`
 - [x] 2.6 Actualizar los aggregators para esperar a todos los jobs del matrix (referenciar el job id una vez; GHA espera a todas las piernas automáticamente)
 - [x] 2.7 Verificar que los nombres de jobs en ci-complete.needs se mantienen compatibles
-- [ ] 2.8 Ejecutar pipeline en PR de prueba y verificar que los tests corren en paralelo
+- [x] 2.8 Ejecutar pipeline en PR de prueba y verificar que los tests corren en paralelo (verificado en run 52043840540: test-discovery emitió matrix client+server y Prebuild Tests: Unit - Client/Server corrieron como piernas de matrix)
 
 ## 3. DAG structural test (P2)
 
