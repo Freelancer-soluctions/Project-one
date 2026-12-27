@@ -43,4 +43,4 @@
 ## 5. Documentación
 
 - [x] 5.1 Confirmar §5.3 de `docs/quality/test-evidence-convention.md` (ya actualizado).
-- [ ] 5.2 Actualizar §71.3 (mapeo OpenSpec) con estado "implementado" — no aplica: §71 fue retirado de `docs/ci-cd/ci-cd-pipeline-empresarial.md` por reorganización concurrente; contrato en `docs/ci-cd/stage9-acceptance-verification.md`.
+- [x] 5.2 Actualizar §71.3 (mapeo OpenSpec) con estado "implementado" — no aplica: §71 fue retirado de `docs/ci-cd/ci-cd-pipeline-empresarial.md` por reorganización concurrente; contrato en `docs/ci-cd/stage9-acceptance-verification.md`.
