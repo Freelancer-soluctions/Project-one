@@ -169,6 +169,8 @@ describe('DAG structural invariants (ci.yml)', () => {
       'property-tests',
       'snapshot-update-gate',
       'client-snapshot-size',
+      'snapshot-pr-diff',
+      'snapshot-coverage',
       'coverage-floor-guard',
       'coverage-full-gate',
       'test-integration-narrow',
@@ -243,6 +245,18 @@ describe('DAG structural invariants (ci.yml)', () => {
     const j = jobs['prebuild-tests-complete'];
     const needs = Array.isArray(j.needs) ? j.needs : j.needs ? [j.needs] : [];
     expect(needs).toContain('test-discovery');
+  });
+
+  // ci-snapshot-test-optimization: el VRT pilot reutiliza el job existente y no
+  // añade un config ni un job VRT paralelo.
+  it('uses only the existing visual-regression job and config for VRT', () => {
+    const vrtJobs = Object.keys(jobs).filter((name) =>
+      /visual|vrt/i.test(name)
+    );
+    expect(vrtJobs).toEqual(['visual-regression']);
+    expect(JSON.stringify(jobs['visual-regression'])).toContain(
+      'playwright.visual.config.js'
+    );
   });
 
   // 3.5 — needs-if coherence: jobs referencing repo-discovery.outputs declare needs: repo-discovery
