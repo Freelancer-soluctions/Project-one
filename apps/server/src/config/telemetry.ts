@@ -63,6 +63,7 @@ export interface RequestTelemetryInput {
   path?: string | undefined;
   statusCode?: number | undefined;
   durationMs?: number | undefined;
+  trafficMarker?: string | undefined;
 }
 
 export interface TelemetryClient {
@@ -137,6 +138,75 @@ export function sanitizePath(value: unknown): string {
   } catch {
     return '/';
   }
+}
+
+export type TrafficMarker = 'user' | 'smoke' | 'load' | 'pentest';
+
+export const TRAFFIC_MARKERS: ReadonlyArray<{
+  marker: Exclude<TrafficMarker, 'user'>;
+  header: string;
+  headerValue: string;
+  userAgentPrefix: string;
+}> = [
+  {
+    marker: 'smoke',
+    header: 'x-smoke-prod',
+    headerValue: 'true',
+    userAgentPrefix: 'project-one-smoke-prod/',
+  },
+  {
+    marker: 'load',
+    header: 'x-load-test',
+    headerValue: 'true',
+    userAgentPrefix: 'project-one-load/',
+  },
+  {
+    marker: 'pentest',
+    header: 'x-pentest',
+    headerValue: 'true',
+    userAgentPrefix: 'project-one-pentest/',
+  },
+];
+
+/** Clasifica el tráfico como user/smoke/load/pentest (exclusión del SLI). */
+export function classifyTrafficMarker(
+  input: {
+    headers?: Record<string, unknown> | undefined;
+    userAgent?: string | undefined;
+  } = {}
+): TrafficMarker {
+  const headers = input.headers ?? {};
+  const normalized = new Map<string, string>();
+  for (const [key, value] of Object.entries(headers)) {
+    if (value === undefined || value === null) continue;
+    normalized.set(
+      key.toLowerCase(),
+      Array.isArray(value) ? value.join(',') : String(value)
+    );
+  }
+  const rawUserAgent =
+    typeof input.userAgent === 'string' && input.userAgent.trim() !== ''
+      ? input.userAgent
+      : (normalized.get('user-agent') ?? '');
+  const userAgent = rawUserAgent.trim().toLowerCase();
+  for (const def of TRAFFIC_MARKERS) {
+    const headerValue = normalized.get(def.header);
+    if (
+      typeof headerValue === 'string' &&
+      headerValue.trim().toLowerCase() === def.headerValue
+    ) {
+      return def.marker;
+    }
+    if (userAgent.startsWith(def.userAgentPrefix)) return def.marker;
+  }
+  return 'user';
+}
+
+function normalizeTrafficMarker(value: unknown): TrafficMarker {
+  const marker = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return marker === 'smoke' || marker === 'load' || marker === 'pentest'
+    ? marker
+    : 'user';
 }
 
 /** Configuración parseada desde variables de entorno (fail-closed). */
@@ -225,12 +295,14 @@ function buildMetricPayload(
     statusCode: number;
     durationMs: number;
     timeMs: number;
+    trafficMarker: TrafficMarker;
   }
 ): Record<string, unknown> {
   const requestAttributes = otlpAttributes({
     'http.request.method': input.method,
     'url.path': input.path,
     'http.response.status_code': input.statusCode,
+    'traffic.marker': input.trafficMarker,
   });
   const startNano = nanos(input.timeMs - input.durationMs);
   const endNano = nanos(input.timeMs);
@@ -293,6 +365,7 @@ function buildTracePayload(
     statusCode: number;
     durationMs: number;
     timeMs: number;
+    trafficMarker: TrafficMarker;
   }
 ): Record<string, unknown> {
   return {
@@ -314,6 +387,7 @@ function buildTracePayload(
                   'http.request.method': input.method,
                   'url.path': input.path,
                   'http.response.status_code': input.statusCode,
+                  'traffic.marker': input.trafficMarker,
                 }),
                 status: { code: input.statusCode >= 500 ? 2 : 1 },
               },
@@ -366,6 +440,7 @@ function buildLogPayload(
   };
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function createTelemetryClient(
   options: {
     fetchImpl?: TelemetryFetch;
@@ -478,14 +553,20 @@ export function createTelemetryClient(
           Number.isFinite(input.durationMs) && (input.durationMs as number) >= 0
             ? (input.durationMs as number)
             : 0;
+        const trafficMarker = normalizeTrafficMarker(input.trafficMarker);
         const timeMs = now().getTime();
         try {
           httpRequestsTotal.inc({
             method,
             status_code: String(statusCode),
+            traffic_marker: trafficMarker,
           });
           httpRequestDurationMs.observe(
-            { method, status_code: String(statusCode) },
+            {
+              method,
+              status_code: String(statusCode),
+              traffic_marker: trafficMarker,
+            },
             durationMs
           );
         } catch {
@@ -497,6 +578,7 @@ export function createTelemetryClient(
           statusCode,
           durationMs,
           timeMs,
+          trafficMarker,
         });
         const shouldTrace =
           current.tracesSampleRate >= 1 ||
@@ -512,6 +594,7 @@ export function createTelemetryClient(
                   statusCode,
                   durationMs,
                   timeMs,
+                  trafficMarker,
                 })
               )
             : Promise.resolve(false),
@@ -553,11 +636,19 @@ export function createTelemetryClient(
       res.once('finish', () => {
         const durationMs = Math.max(0, now().getTime() - startedAt);
         const path = sanitizePath(req.path);
+        const trafficMarker = classifyTrafficMarker({
+          headers: req.headers as Record<string, unknown>,
+          userAgent:
+            typeof req.headers?.['user-agent'] === 'string'
+              ? req.headers['user-agent']
+              : undefined,
+        });
         void client.recordRequest({
           method: req.method,
           path,
           statusCode: res.statusCode,
           durationMs,
+          trafficMarker,
         });
         if (res.statusCode >= 500) {
           void client.recordLog('error', 'http_request_failed', {

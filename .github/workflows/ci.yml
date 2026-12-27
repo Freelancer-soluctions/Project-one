@@ -668,6 +668,62 @@ jobs:
   # test job (needs), NO vía repo-discovery — ci-runtime-config-hygiene prohíbe needs
   # sin consumo de outputs.
   # ═══════════════════════════════════════════════════════════════
+  # --- TEST DISCOVERY (matrix fan-out): emits JSON of affected packages/shards ---
+  # Change ci-dag-gaps-implementation (tasks 2.1-2.3): drives test-unit-client/server
+  # via strategy.matrix + fromJSON(needs.test-discovery.outputs.matrix).
+  test-discovery:
+    name: 'Test Discovery (affected packages/shards)'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.discover.outputs.matrix }}
+      client-matrix: ${{ steps.discover.outputs.client-matrix }}
+      server-matrix: ${{ steps.discover.outputs.server-matrix }}
+    steps:
+      - name: Discover affected packages
+        id: discover
+        env:
+          CLIENT: ${{ needs.repo-discovery.outputs.client }}
+          SERVER: ${{ needs.repo-discovery.outputs.server }}
+          SHARED: ${{ needs.repo-discovery.outputs.shared }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          # Para PR: solo paquetes afectados (via repo-discovery outputs).
+          # Para merge_group/workflow_dispatch: todos los paquetes.
+          CLIENT="${CLIENT:-false}"
+          SERVER="${SERVER:-false}"
+          SHARED="${SHARED:-false}"
+          if [ "$EVENT_NAME" = "merge_group" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            CLIENT=true; SERVER=true; SHARED=true
+          fi
+          # shared → ambos paquetes (lockfile/workflows/configs globales)
+          if [ "$SHARED" = "true" ]; then CLIENT=true; SERVER=true; fi
+          # Fallback empty-diff: al menos un shard (suite completa) para no reportar verde vacío.
+          if [ "$CLIENT" != "true" ] && [ "$SERVER" != "true" ]; then
+            CLIENT=true
+          fi
+          # Matriz combinada (referencia) + matrices por paquete (usadas por los jobs).
+          COMBINED=""
+          if [ "$CLIENT" = "true" ]; then COMBINED="${COMBINED}"'{"package":"client"},'; fi
+          if [ "$SERVER" = "true" ]; then COMBINED="${COMBINED}"'{"package":"server"},'; fi
+          COMBINED="${COMBINED%,}"
+          if [ "$CLIENT" = "true" ]; then
+            echo 'client-matrix={"include":[{"package":"client"}]}' >> "$GITHUB_OUTPUT"
+          else
+            echo 'client-matrix={"include":[]}' >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$SERVER" = "true" ]; then
+            echo 'server-matrix={"include":[{"package":"server"}]}' >> "$GITHUB_OUTPUT"
+          else
+            echo 'server-matrix={"include":[]}' >> "$GITHUB_OUTPUT"
+          fi
+          printf 'matrix={"include":[%s]}\n' "$COMBINED" >> "$GITHUB_OUTPUT"
+          printf '::notice::test-discovery matrix: {"include":[%s]}\n' "$COMBINED"
+        shell: bash
+
   # --- TESTING (pre-build): unit tests, source-level, no artifact needed ---
   test-unit-client:
     # BLOCKING desde 2026-10-29 (task 3.1 del change `ci-testing-gate-promotion`): sin
@@ -677,9 +733,14 @@ jobs:
     # Merge queue y workflow_dispatch también ejecutan — task 4.2 del change
     # `tia-enterprise-gaps`: la cláusula `pull_request` original permitía integrar
     # sin tests. El path-scoping legítimo de PRs se conserva (mismos outputs).
+    # Dynamic matrix fan-out (change ci-dag-gaps-implementation, tasks 2.4-2.6):
+    # el job se ejecuta por pierna de needs.test-discovery.outputs.client-matrix.
     if: needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true'
     name: 'Prebuild Tests: Unit - Client'
-    needs: repo-discovery
+    needs: [repo-discovery, test-discovery]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.test-discovery.outputs.client-matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -998,7 +1059,10 @@ jobs:
     # sin tests. El path-scoping legítimo de PRs se conserva (mismos outputs).
     if: needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true'
     name: 'Prebuild Tests: Unit - Server'
-    needs: repo-discovery
+    needs: [repo-discovery, test-discovery]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.test-discovery.outputs.server-matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -5419,7 +5483,8 @@ jobs:
     # repo y el required check reportaba skipped (= verde para el ruleset).
     # Los jobs que agrega NO están gated por CI_MINIMAL, así que quitarla aquí
     # no cambia el coste del modo minimal, solo cierra el bypass de gobernanza.
-    if: ${{ always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ !cancelled() && always() }}
     name: Prebuild Governance Complete
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -5462,7 +5527,8 @@ jobs:
   # El `name:` es CONGELADO (`Prebuild Quality Complete`): cambiarlo rompe el binding
   # del ruleset de `main`.
   prebuild-quality-complete:
-    if: ${{ vars.CI_MINIMAL != 'true' && always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ vars.CI_MINIMAL != 'true' && !cancelled() && always() }}
     name: Prebuild Quality Complete
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -5546,7 +5612,8 @@ jobs:
   # un job saltado o cancelado pasaba en verde y ningún bloqueo posterior protegía el merge.
   # El `name:` es CONGELADO (`Prebuild Security Complete`): cambiarlo rompe el binding del ruleset.
   prebuild-security-complete:
-    if: ${{ vars.CI_MINIMAL != 'true' && always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ vars.CI_MINIMAL != 'true' && !cancelled() && always() }}
     name: Prebuild Security Complete
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -5667,11 +5734,13 @@ jobs:
   # testing surface, not only unit tests, so the `unit` wording became false and the id now mirrors
   # `postbuild-tests-complete`.
   prebuild-tests-complete:
-    if: ${{ vars.CI_MINIMAL != 'true' && always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ vars.CI_MINIMAL != 'true' && !cancelled() && always() }}
     name: Prebuild Tests Complete
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs:
+      - test-discovery
       - test-unit-client
       - test-unit-server
       - client-coverage
@@ -5728,7 +5797,8 @@ jobs:
     # ruleset 21227644 (task 3.2, tras ≥1 run real); renombrarlo rompe el binding.
     # Sin cláusula CI_MINIMAL a propósito originalmente (P2-3); ahora se autoriza
     # el skip de client-build/server-build cuando CI_MINIMAL=true (Fix 5).
-    if: ${{ always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ !cancelled() && always() }}
     name: Build Complete
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -5779,7 +5849,8 @@ jobs:
     # `build-complete` — `failure`, `cancelled` y `skipped` NO autorizado fallan.
     # Antes solo miraba `failure`/`cancelled`, así que un job saltado sin
     # autorización reportaba verde.
-    if: ${{ always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ !cancelled() && always() }}
     name: Postbuild Tests Complete
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -5817,7 +5888,8 @@ jobs:
   # son path-scoped a server/shared y su skip se autoriza en el verificador
   # versionado. Mismo contrato estricto que los demás agregadores.
   postbuild-security-complete:
-    if: ${{ always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ !cancelled() && always() }}
     name: Postbuild Security Complete
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -5848,7 +5920,8 @@ jobs:
   # `SONAR_ENABLED != 'true'` (flip aún apagado) o si el PR viene de un fork
   # (sin secrets). DepCheck se eliminó: Stage 2 lo cubre con knip.
   postbuild-analysis-complete:
-    if: ${{ always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ !cancelled() && always() }}
     name: Postbuild Analysis Complete
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -5894,7 +5967,8 @@ jobs:
     # venir de un fallo/cancelación en cascada — que debe bloquear el merge.
     # `CI_MINIMAL` NO se elimina de aquí porque este job NO es required check del
     # ruleset (ese es `Prebuild Governance Complete`, ver task 2.4).
-    if: ${{ vars.CI_MINIMAL != 'true' && always() }}
+    # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
+    if: ${{ vars.CI_MINIMAL != 'true' && !cancelled() && always() }}
     name: CI Complete
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -5911,6 +5985,7 @@ jobs:
       - repo-discovery
     permissions:
       contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -5920,11 +5995,77 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         # Veredicto versionado, cubierto por `npm run test:scripts`.
         run: node scripts/ci/stage-aggregator-verdict.mjs ci-complete
+      # DAG observability (change ci-dag-gaps-implementation, tasks 4.2-4.6):
+      # consulta la Actions API para duraciones de jobs y publica un reporte de
+      # critical path + duration budget como PR comment (actualiza el existente).
+      - name: 'Publish DAG critical-path report (advisory)'
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const allJobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+              per_page: 100,
+            });
+            const durations = {};
+            for (const j of allJobs) {
+              const start = j.started_at ? Date.parse(j.started_at) : null;
+              const end = j.completed_at ? Date.parse(j.completed_at) : null;
+              durations[j.name] = (start && end) ? Math.round((end - start) / 1000) : 0;
+            }
+            // Tier grouping by job-name prefix (prebuild/build/postbuild/other).
+            const tiers = { prebuild: 0, build: 0, postbuild: 0, other: 0 };
+            for (const [name, d] of Object.entries(durations)) {
+              const tier = name.startsWith('Prebuild') ? 'prebuild'
+                : name.startsWith('Build') ? 'build'
+                : name.startsWith('Postbuild') ? 'postbuild'
+                : 'other';
+              tiers[tier] = Math.max(tiers[tier], d);
+            }
+            // Critical path (approx): sum of the longest job in each sequential tier.
+            const total = tiers.prebuild + tiers.build + tiers.postbuild + tiers.other;
+            const BUDGET_SECONDS = 600;
+            const status = total <= BUDGET_SECONDS ? 'within budget' : 'over budget';
+            const body = [
+              '### DAG critical-path report (advisory)',
+              '',
+              `- Critical path (approx, longest job per tier): ${total}s`,
+              `- Budget: ${BUDGET_SECONDS}s — ${status}`,
+              '',
+              '| Tier | Longest job (s) |',
+              '| --- | --- |',
+              `| prebuild | ${tiers.prebuild} |`,
+              `| build | ${tiers.build} |`,
+              `| postbuild | ${tiers.postbuild} |`,
+              `| other | ${tiers.other} |`,
+              '',
+              '| Job | Duration (s) |',
+              '| --- | --- |',
+              ...Object.entries(durations).map(([n, d]) => `| ${n} | ${d} |`),
+            ].join('\n');
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const marker = '<!-- dag-critical-path-report -->';
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            const payload = marker + '\n' + body;
+            if (existing) {
+              await github.rest.issues.updateComment({ owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body: payload });
+            } else {
+              await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: payload });
+            }
 
   # ═══════════════════════════════════════════════════════════════
   # GUARDS — Zombie Workflow Guard
   # ═══════════════════════════════════════════════════════════════
   zombie-workflow-guard:
+    # Clasificación: evidence — debe completarse para dejar rastro, incluso en cancelación.
+    if: ${{ always() }}
     name: Zombie Workflow Guard
     needs: repo-discovery
     runs-on: ubuntu-latest

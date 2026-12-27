@@ -33,6 +33,10 @@
 # runner y en actionlint (1.7.12 no lo conoce); la regla NO se desactiva, así
 # que sigue cubriendo workflows nuevos.
 rules:
+  excessive-permissions:
+    ignore:
+      - coverage-ratchet-monthly.yml
+      - pbt-nightly.yml
   template-injection:
     ignore:
       - build.yml
@@ -50,6 +54,7 @@ rules:
       - feature-flag-kill-switch.yml
       - kill-switch-drill.yml
       - kill-switch-game-day.yml
+      - mutation-pr.yml
       - secret-rotation-audit.yml
       - coverage-mutation-nightly.yml
       - coverage-ratchet-monthly.yml

@@ -1,0 +1,99 @@
+{
+  "change": "cd-stage11-uptime-sla-reporting",
+  "verdict": "ADVISORY",
+  "owner": "platform-team",
+  "dependsOn": "cd-stage11-synthetic-activation",
+  "provider": {
+    "selected": "healthchecks.io",
+    "plan": "Hobbyist",
+    "freeChecks": 20,
+    "priceUsdPerMonth": 0,
+    "pingUrlSecret": "HEALTHCHECKS_PING_URL",
+    "pingMethod": "GET",
+    "heartbeatMode": "cron",
+    "checkSchedule": "0 */6 * * *",
+    "periodMinutes": 360,
+    "graceMinutes": 900,
+    "toleranceMinutes": 900,
+    "expectedScheduleDelayMinutes": 840,
+    "toleranceNote": "GitHub Actions puede retrasar el cron programado hasta 8-14 h (840 min). La gracia/tolerancia de 15 h (900 min) supera el retraso máximo esperado con 1 h de margen; la alerta DOWN salta tras periodo 6 h + gracia 15 h = 21 h sin ping.",
+    "tos": {
+      "verifiedAt": "2026-12-22",
+      "termsUrl": "https://healthchecks.io/terms",
+      "pricingUrl": "https://healthchecks.io/pricing",
+      "faqUrl": "https://healthchecks.io/faq/",
+      "termsLastUpdated": "2026-11-19",
+      "commercialUse": "Los Terms of Service no contienen una cláusula que prohíba el uso comercial. El FAQ indica que Hobbyist está pensado para uso personal, que el uso comercial se tolera y que las empresas deberían pasar a Business; el software es BSD-3 y se puede self-host como alternativa sin coste.",
+      "result": "verified-with-caveat",
+      "note": "ToS verificado el 2026-12-22. El riesgo residual de ToS se mitiga con la opción self-host BSD-3 y la revisión periódica del plan."
+    },
+    "alternatives": {
+      "better-stack": {
+        "freeChecks": 10,
+        "note": "Free tier con 10 checks; alternativa si Healthchecks.io no encaja."
+      },
+      "cronitor": {
+        "freeChecks": 5,
+        "note": "Free tier con 5 checks; menos margen para jobs programados."
+      },
+      "uptimerobot": {
+        "freeChecks": 50,
+        "heartbeatIncluded": false,
+        "note": "Descartado para heartbeat: el plan free no incluye cron/heartbeat y su ToS es contradictorio sobre uso comercial."
+      }
+    },
+    "provisioning": {
+      "status": "pending-external-account",
+      "checkName": "project-one-synthetic-monitoring",
+      "secretName": "HEALTHCHECKS_PING_URL",
+      "note": "Crear el check cron en Healthchecks.io y guardar su ping URL como secret de GitHub. No se creó la cuenta ni el secret en este entorno."
+    }
+  },
+  "workflow": {
+    "path": ".github/workflows/synthetic-monitoring.yml",
+    "job": "monitoring-synthetic-scan",
+    "heartbeatStep": "Heartbeat watchdog (Healthchecks.io)",
+    "expectedCron": "0 */6 * * *",
+    "note": "El ping se envía al completar el job (if: always()), no al inicio (ADR-002)."
+  },
+  "uptime": {
+    "targetPercent": 99.9,
+    "windowDays": 30,
+    "allowedWindowDays": [30, 90],
+    "rolling": true,
+    "sources": ["alb", "prometheus"],
+    "primarySource": "alb",
+    "computation": {
+      "method": "good/total",
+      "definition": "Proporción de requests reales de usuario no-5xx sobre el total de requests reales en la ventana móvil.",
+      "excludeMarkedTraffic": true,
+      "trafficMarkerLabel": "traffic_marker",
+      "userValue": "user",
+      "prometheusQuery": "sum(rate(http_requests_total{status_code!~\"5..\",traffic_marker=\"user\"}[5m])) / sum(rate(http_requests_total{traffic_marker=\"user\"}[5m]))",
+      "albNamespace": "AWS/ApplicationELB",
+      "albTotalMetric": "RequestCount",
+      "albBadMetric": "HTTPCode_Target_5XX_Count",
+      "albDimension": "LoadBalancer",
+      "albFormula": "(RequestCount - HTTPCode_Target_5XX_Count) / RequestCount",
+      "note": "El tráfico de smoke/load/pentest se excluye con traffic_marker=\"user\"; el uptime no se calcula solo con synthetic."
+    },
+    "reportKind": "stage11-uptime-sla-report"
+  },
+  "docs": {
+    "doc": "docs/ci-cd/stage11-uptime-sla-reporting.md",
+    "traceability": "docs/traceability/cd-stage11-uptime-sla-reporting.md",
+    "design": "openspec/changes/cd-stage11-uptime-sla-reporting/design.md"
+  },
+  "verification": {
+    "script": "scripts/ci/uptime-sla-reporting.mjs",
+    "out": "stage11-reports/uptime-sla-reporting.json",
+    "sampleTraffic": "config/uptime-sla-reporting.sample-traffic.json",
+    "sampleWatchdog": "config/uptime-sla-reporting.sample-watchdog.json"
+  },
+  "aggregator": {
+    "included": false,
+    "excludedFrom": ["stage11-monitoring", "stage11-complete"],
+    "reason": "ADVISORY / external watchdog; sin job en deploy.yml",
+    "note": "Excluido de los agregadores según ci-stage11-aggregator-topology (separate workflows / external watchdog)."
+  }
+}

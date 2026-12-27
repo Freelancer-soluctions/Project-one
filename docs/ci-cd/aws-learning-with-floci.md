@@ -240,16 +240,41 @@ console.log(await loadSecrets());
 > el path de Secrets Manager hasta que exista un consumidor. La validación del path emulado se hace vía script/REPL
 > independiente.
 
-### Follow-up: ampliación de tests AWS con `@floci/testcontainers` + Vitest
+### Follow-up: ampliación de tests AWS con `@floci/testcontainers` + Vitest (implementado)
 
-> **Fuera de scope del change `ci-floci-migration`** — documentado para trazabilidad.
+> **Implementado en el change `ci-testcontainers`** (`openspec/changes/ci-testcontainers/`) — cubre el ítem 2.4 del plan
+> `docs/CONTEXT-CICD.md`: "Integrar `@floci/testcontainers` con Vitest para tests AWS".
 
-- **Objetivo**: añadir tests de integración que usen Floci vía `@floci/testcontainers` para validar el path de Secrets
-  Manager (y futuros servicios AWS) en CI.
-- **Herramientas**: `@floci/testcontainers` (Testcontainers module para Floci) + Vitest.
-- **Alcance**: tests que levantan Floci efímero por test suite, crean secretos y validan `loadSecrets()` end-to-end.
-- **Ubicación sugerida**: `tests/integration/aws/` o junto a módulos que consuman Secrets Manager.
-- **Estado**: pendiente — requiere consumidor real de `loadSecrets()` en la app para tener valor de prueba.
+- **Objetivo**: añadir tests de integración que usen Floci vía `@floci/testcontainers` para validar los servicios AWS
+  emulados (S3, DynamoDB y Secrets Manager) en local y CI.
+- **Herramientas**: `@floci/testcontainers` 0.5.0 (Testcontainers module para Floci) + Vitest + clientes
+  `@aws-sdk/client-s3` y `@aws-sdk/client-dynamodb` (devDependencies pineadas en el lockfile).
+- **Alcance**: tests que levantan un contenedor Floci efímero (`floci/floci:1.5.31`, `FLOCI_STORAGE_MODE=memory`,
+  puerto `4566:4566`) por corrida vía `globalSetup`/`teardown` y validan operaciones básicas de S3, DynamoDB y
+  Secrets Manager.
+- **Ubicación**: `apps/server/tests/integration/aws/` (`s3-smoke.integration.test.js`,
+  `dynamodb-smoke.integration.test.js`, `secrets-manager.integration.test.js`).
+- **Estado**: implementado — smoke tests vía SDK directo; ampliar al path completo de la app cuando exista consumidor
+  real de `loadSecrets()` (hoy es código muerto).
+
+#### Patrón de tests AWS con Testcontainers
+
+- **Prerrequisito**: Docker Desktop / Docker Engine debe estar corriendo. Si Docker no está disponible o el puerto
+  4566 está ocupado, la suite **falla con un mensaje claro de prerequisito** — nunca se omite silenciosamente (un
+  skip silencioso produciría un verde falso).
+- **Cómo correrlos**: desde `apps/server`, ejecutar `npm run test:integration`. La config dedicada
+  `vitest.integration.config.js` extiende `vitest.config.ts` vía `mergeConfig` y registra el setup/teardown de
+  Testcontainers SOLO para corridas de integración (la config compartida no fuerza Docker en unit/coverage/changed).
+  El mismo setup se usa en el job `test-integration` de CI (runner `ubuntu-latest` con Docker).
+- **Conflicto de puerto 4566**: el contenedor de test mapea estáticamente `4566:4566`. Si el servicio `floci` del
+  compose dev-local está corriendo, el puerto ya está ocupado: ejecutar `docker compose stop floci` antes de correr
+  los tests AWS y volver a levantarlo después con `docker compose up -d floci`.
+- **Variables AWS de test**: se cargan desde `apps/server/.env.test` (marcadas como solo test / dummy):
+  `AWS_ENDPOINT_URL=http://localhost:4566`, `AWS_ACCESS_KEY_ID=test`, `AWS_SECRET_ACCESS_KEY=test`,
+  `AWS_REGION=us-east-1`. Los clientes S3/DynamoDB/Secrets Manager las respetan sin cambios de código; S3 usa
+  `forcePathStyle: true`.
+- **Aislamiento**: nombres de bucket/tabla/secret únicos por corrida (sufijo uuid) y cleanup en `afterAll` que borra
+  bucket y tabla completos (no solo objetos/ítems), compatible con `pool: forks` y `retry: 2` en CI.
 
 ### Resumen Rápido dev-local
 
@@ -260,6 +285,8 @@ console.log(await loadSecrets());
 | Modo host (npm run dev)          | `AWS_ENDPOINT_URL=http://localhost:4566`               |
 | Modo contenedor (docker-compose) | `AWS_ENDPOINT_URL=http://floci:4566` en `.env`         |
 | Reiniciar tras cambio de env     | `docker compose restart api` o reiniciar `npm run dev` |
+| Correr tests integración AWS     | `cd apps/server && npm run test:integration`           |
+| Evitar conflicto puerto 4566     | `cd apps/server && docker compose stop floci`          |
 
 ---
 

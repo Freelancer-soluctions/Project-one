@@ -1,14 +1,15 @@
 name: Synthetic Monitoring (Stage 11 activation)
 
 # Scaffolding creado en Stage 7 (change `ci-stage7-synthetic-monitoring`).
-# DESACTIVADO hasta Stage 11 (activación productiva):
-#   1. Descomentar el bloque `schedule:` de abajo (cron cada 6 h; cada hora
-#      excede el presupuesto de CI: 24*30*5 = 3.600 min > 2.000 min/mes).
-#   2. Configurar la variable de repositorio `SYNTHETIC_MONITORING_ENABLED=true`.
-# Mientras el schedule esté comentado y la variable no exista, el workflow solo
-# puede ejecutarse manualmente (workflow_dispatch) y el job queda gateado.
+# Stage 11 (change `cd-stage11-synthetic-activation`) activa el cron productivo:
+#   - `schedule:` activo cada 6 h (`0 */6 * * *`; 4 runs/día ≈ 600 min/mes,
+#     dentro del presupuesto de 2.000 min/mes; cada hora serían 3.600 min/mes).
+#   - Pendiente configurar la variable de repositorio
+#     `SYNTHETIC_MONITORING_ENABLED=true` en GitHub.
+# Mientras la variable no valga `true`, el job queda gateado y solo puede
+# ejecutarse manualmente (workflow_dispatch).
 # Stage 7 valida este archivo con `scripts/ci/synthetic-monitoring-probe.mjs`
-# (`monitoring-synthetic-probe` job en deploy.yml); no activa cron productivo.
+# (`monitoring-synthetic-probe` job en deploy.yml).
 on:
   workflow_dispatch:
   # Stage 11 — cron productivo activado (cada 6 horas):
@@ -85,3 +86,18 @@ jobs:
             e2e/reports/test-results-synthetic
           retention-days: 14
           if-no-files-found: warn
+
+      # Heartbeat del watchdog externo (change `cd-stage11-uptime-sla-reporting`).
+      # Ping al completar el job (éxito o fallo); la alerta de corrida perdida
+      # vive fuera de GitHub Actions (Healthchecks.io, gracia 15 h).
+      - name: Heartbeat watchdog (Healthchecks.io)
+        if: always()
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECKS_PING_URL}" ]; then
+            echo "::warning::HEALTHCHECKS_PING_URL no configurado: heartbeat omitido (watchdog pendiente)"
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 10 "${HEALTHCHECKS_PING_URL}"

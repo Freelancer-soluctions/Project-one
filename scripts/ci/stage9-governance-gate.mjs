@@ -22,6 +22,7 @@
 //
 // Uso:
 //   node scripts/ci/stage9-governance-gate.mjs --phase a ... --out-dir dir
+//     [--error-budget-state <json>] [--priority p0] [--change-type security]
 //   node scripts/ci/stage9-governance-gate.mjs --phase b --phase-a dir/phase-a.json ...
 //   node scripts/ci/stage9-governance-gate.mjs --phase c --phase-a ... --phase-b ...
 // Exit 0 PASS, 1 FAIL, 2 error de uso.
@@ -41,6 +42,8 @@ import {
 export const GOVERNANCE_KIND = 'stage9-governance-gate';
 export const BUNDLE_KIND = 'stage9-release-evidence-bundle';
 export const APPROVAL_MAX_AGE_DAYS = 7;
+export const ERROR_BUDGET_STATE_KIND = 'stage11-error-budget-state';
+export const ERROR_BUDGET_MAX_STATE_AGE_HOURS = 24;
 export const HUMAN_APPROVAL_SECTIONS = [
   'integrity',
   'link',
@@ -754,6 +757,123 @@ export function evaluateRollbackGate({
   };
 }
 
+/** Error budget state (change cd-stage11-slo-error-budget): freeze si el
+ * budget consumido supera 100% (salvo P0/security); postmortem obligatorio si
+ * un incidente consume >20% del budget. */
+export function evaluateErrorBudgetGate({
+  state,
+  labels = [],
+  priority = '',
+  changeType = '',
+  now = new Date(),
+} = {}) {
+  const base = {
+    status: 'PASS',
+    active: false,
+    exhausted: false,
+    exempt: false,
+    exemptCategory: null,
+    budgetConsumedPercent: null,
+    generatedAt: null,
+    postmortemRequired: false,
+    postmortemPending: [],
+    errors: [],
+  };
+  if (state === null || state === undefined) return base;
+  if (typeof state !== 'object' || Array.isArray(state)) {
+    return {
+      ...base,
+      status: 'FAIL',
+      errors: ['error-budget-state inválido (fail-closed)'],
+    };
+  }
+  const errors = [];
+  const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
+  if (Number.isNaN(nowMs)) {
+    errors.push('fecha --now inválida para error budget');
+  }
+  if (state.kind !== ERROR_BUDGET_STATE_KIND) {
+    errors.push(`error-budget-state.kind debe ser ${ERROR_BUDGET_STATE_KIND}`);
+  }
+  const generatedMs = Date.parse(state.generatedAt ?? '');
+  if (Number.isNaN(generatedMs)) {
+    errors.push('error-budget-state sin generatedAt válido');
+  } else if (!Number.isNaN(nowMs)) {
+    if (nowMs - generatedMs > ERROR_BUDGET_MAX_STATE_AGE_HOURS * 3600 * 1000) {
+      errors.push(
+        `error-budget-state vencido (> ${ERROR_BUDGET_MAX_STATE_AGE_HOURS}h)`
+      );
+    } else if (generatedMs - nowMs > 5 * 60 * 1000) {
+      errors.push('error-budget-state generado en el futuro');
+    }
+  }
+  const windowDays = Number(state.windowDays);
+  if (!Number.isFinite(windowDays) || windowDays < 28 || windowDays > 30) {
+    errors.push('error-budget-state.windowDays debe estar entre 28 y 30');
+  }
+  const consumed = Number(state.budgetConsumedPercent);
+  if (!Number.isFinite(consumed) || consumed < 0) {
+    errors.push('error-budget-state.budgetConsumedPercent inválido');
+  }
+  const exhausted = Number.isFinite(consumed) && consumed > 100;
+  const incidents = Array.isArray(state.incidents) ? state.incidents : [];
+  const pendingIncidents = [];
+  let incidentExceeded = false;
+  for (const incident of incidents) {
+    const pct = Number(incident?.budgetPercent);
+    if (Number.isFinite(pct) && pct > 20) {
+      incidentExceeded = true;
+      const completed = Boolean(
+        incident?.postmortemCompletedAt &&
+        !Number.isNaN(Date.parse(incident.postmortemCompletedAt))
+      );
+      if (!completed) pendingIncidents.push(incident?.id ?? '(sin id)');
+    }
+  }
+  const postmortemMandated =
+    state.postmortemMandated === true || incidentExceeded;
+  const postmortemPending =
+    pendingIncidents.length > 0 || state.requiredPostmortemPending === true;
+  if (postmortemPending) {
+    errors.push(
+      `postmortem obligatorio pendiente (incidente >20% del error budget): ${pendingIncidents.length > 0 ? pendingIncidents.join(', ') : 'ver error-budget-state'}`
+    );
+  }
+  const normalizedLabels = (
+    Array.isArray(labels) ? labels : String(labels).split(/[\n,;]+/)
+  )
+    .map((value) => lower(value))
+    .filter(Boolean);
+  let exemptCategory = null;
+  if (lower(priority) === 'p0' || normalizedLabels.includes('p0')) {
+    exemptCategory = 'P0';
+  } else if (
+    lower(changeType) === 'security' ||
+    normalizedLabels.some((label) =>
+      ['security', 'security-fix', 'security_fix'].includes(label)
+    )
+  ) {
+    exemptCategory = 'security';
+  }
+  if (exhausted && !exemptCategory) {
+    errors.push(
+      `error budget agotado (${consumed}% > 100%): freeze activo; solo cambios P0/security permitidos`
+    );
+  }
+  return {
+    status: errors.length === 0 ? 'PASS' : 'FAIL',
+    active: exhausted,
+    exhausted,
+    exempt: Boolean(exemptCategory),
+    exemptCategory,
+    budgetConsumedPercent: Number.isFinite(consumed) ? consumed : null,
+    generatedAt: state.generatedAt ?? null,
+    postmortemRequired: postmortemMandated,
+    postmortemPending: postmortemPending ? pendingIncidents : [],
+    errors,
+  };
+}
+
 /** Code freeze: ventana activa requiere excepción explícita y acotada. */
 export function evaluateCodeFreeze({ config, now = new Date() } = {}) {
   if (config === null || config === undefined) {
@@ -969,6 +1089,9 @@ export function evaluatePhaseA({
   deploymentRecord = null,
   migrations = null,
   codeFreeze = null,
+  errorBudgetState = null,
+  changePriority = '',
+  changeType = '',
   now = new Date(),
   changedPaths = [],
   labels = [],
@@ -1053,10 +1176,31 @@ export function evaluatePhaseA({
   });
 
   const freeze = evaluateCodeFreeze({ config: codeFreeze, now });
-  sections.codeFreeze = section(freeze.status, freeze.errors, {
-    active: freeze.active,
-    exception: freeze.exception,
+  const errorBudget = evaluateErrorBudgetGate({
+    state: errorBudgetState,
+    labels: flattenLabels(labels),
+    priority: changePriority,
+    changeType,
+    now,
   });
+  const freezeErrors = [...freeze.errors, ...errorBudget.errors];
+  sections.codeFreeze = section(
+    freezeErrors.length === 0 ? 'PASS' : 'FAIL',
+    freezeErrors,
+    {
+      active: freeze.active || errorBudget.active,
+      exception: freeze.exception,
+      errorBudget: {
+        active: errorBudget.active,
+        exhausted: errorBudget.exhausted,
+        exempt: errorBudget.exempt,
+        exemptCategory: errorBudget.exemptCategory,
+        budgetConsumedPercent: errorBudget.budgetConsumedPercent,
+        postmortemRequired: errorBudget.postmortemRequired,
+        postmortemPending: errorBudget.postmortemPending,
+      },
+    }
+  );
 
   const waivers = evaluateWaivers({
     waiverEntries: waiverRegister,
@@ -1472,6 +1616,9 @@ function runCli(argv) {
       deploymentRecord: readJsonSafe(args['deployment-record']),
       migrations: readJsonSafe(args.migrations),
       codeFreeze: readJsonSafe(args['code-freeze']),
+      errorBudgetState: readJsonSafe(args['error-budget-state']),
+      changePriority: args.priority || '',
+      changeType: args['change-type'] || '',
       now,
       changedPaths: flattenChangedPaths(args['changed-paths'] || ''),
       labels: flattenLabels(args.labels || ''),

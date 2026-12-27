@@ -40,11 +40,11 @@ export const getAllUsers = async (
   }
 
   if (filters.email) {
-    whereClauses.push(Prisma.sql`u."email" ILIKE ${filters.email}`);
+    whereClauses.push(Prisma.sql`u."email" ILIKE ${filters.email}::text`);
   }
 
   if (filters.status) {
-    whereClauses.push(Prisma.sql`s."code" = ${filters.status}`);
+    whereClauses.push(Prisma.sql`s."code" = ${filters.status}::text`);
   }
 
   const whereSql = whereClauses.length

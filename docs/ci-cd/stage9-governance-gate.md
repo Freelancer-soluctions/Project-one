@@ -43,7 +43,12 @@ pre-producción con orden fail-closed **A (automático) → B (humano) → C
     retenido + attestation verificada); migraciones expand-only (destructiva
     exige waiver activo; fase `contract` es release aparte).
   - `codeFreeze`: ventana activa requiere excepción acotada con `approvedBy` y
-    `reason` (≤14 días); se repite en Stage 10.
+    `reason` (≤14 días); se repite en Stage 10. También consume el
+    `error-budget-state` de `cd-stage11-slo-error-budget` vía
+    `--error-budget-state` (`STAGE9_ERROR_BUDGET_STATE_PATH`, default
+    `stage9-evidence/error-budget-state.json`, fresco ≤24h): budget consumido
+    > 100% bloquea cambios no P0/security; incidente >20% del budget exige
+    > postmortem antes de más cambios.
   - `waivers`: ningún waiver vencido en el registro de Stage 7 (reusa
     `evaluateWaiverExpiry`).
   - `sod`: aprobador == autor exige excepción `sod-exception` registrada

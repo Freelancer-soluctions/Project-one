@@ -42,6 +42,12 @@ Run directly:
 
 Wait for completion before continuing.
 
+**Spec convention (TDD traceability):** Each scenario in the delta specs MUST declare its test type:
+`Test: Unit | Integration | Contract | E2E` (or combinations like `Test: Unit, Integration`).
+Each scenario MUST have at least one positive and one negative case. The test type is the contract
+between spec and implementation — without it, the implementer (human or agent) guesses how to
+test the scenario.
+
 ## Phase 3 — Specification Review
 
 Delegate to @reviewer: "Review specification for <change-name>".
@@ -54,6 +60,16 @@ If issues: communicate, clarify, re-run affected workflows.
 Load `/skill implementation-protocol` and run in **batches of 3-5 tasks**: read `tasks.md` once per change,
 implement a contiguous batch in order, mark each `[x]`, report `Batch N Complete: [task IDs and one-line outcome each]`,
 and stop.
+
+**TDD per task (RED-GREEN-REFACTOR):** For each task:
+
+1. **RED**: Write the failing test derived from the corresponding spec scenario (WHEN/THEN + `Test:` type).
+   Run it. Confirm it fails for the expected reason (feature missing, not a broken fixture/import).
+   Report the failure reason in the batch report.
+2. **GREEN**: Implement the minimum code to make the test pass. Nothing else — no edge cases, no extra error
+   handling (those come in later cycles).
+3. **REFACTOR**: Clean up without changing behavior. Tests are the safety net — if a refactor breaks a test,
+   undo the refactor (do not "fix" the test). Tests are locked during refactor.
 
 Gate: review the batch report, then issue the next batch instruction. Do NOT auto-continue, and one task per
 invocation is not the norm — only request a smaller batch when a task is unusually large or risky.

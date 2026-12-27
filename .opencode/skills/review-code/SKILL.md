@@ -54,6 +54,7 @@ dimensions live in the conditional skills, so do not duplicate them here:
 - Clear, meaningful naming
 - Adequate comments for complex logic
 - Consistent code style
+- No over-engineering: flag speculative abstractions; solve today's problem, not the speculated future one
 
 ## 5. Testing
 
@@ -63,15 +64,29 @@ dimensions live in the conditional skills, so do not duplicate them here:
 - Integration tests for API endpoints
 - E2E tests for critical flows
 - Mock data realistic and comprehensive
+- **SDD traceability**: In SDD mode (change has spec scenarios), verify 1:1 traceability —
+  every spec scenario has a corresponding test. A scenario without a test is a gap (HIGH).
+  Tests must verify behavior (Given/When/Then), not internal structure.
 
 ## Severity mapping
 
-| Severity | Use for                                            |
-| -------- | -------------------------------------------------- |
-| CRITICAL | Security vulnerabilities, data loss risks, crashes |
-| HIGH     | Bugs, performance issues, missing error handling   |
-| MEDIUM   | Code quality, maintainability, minor bugs          |
-| LOW      | Style preferences, micro-optimizations             |
+| Severity | Use for                                                           | Blocking?                    |
+| -------- | ----------------------------------------------------------------- | ---------------------------- |
+| CRITICAL | Security vulnerabilities, data loss risks, crashes                | Yes                          |
+| HIGH     | Bugs, performance issues, missing error handling                  | Yes                          |
+| MEDIUM   | Code quality, maintainability, minor bugs                         | Yes (by default, negotiable) |
+| LOW      | Style preferences, micro-optimizations                            | No (`Optional`)              |
+| NIT      | Style/preference not mandated by the style guide; typo in comment | No                           |
 
 Every CRITICAL and HIGH entry MUST include `file` and `line`. An enumeration
 without a location cannot be verified and will be treated as noise.
+
+## Finding format
+
+Each finding MUST include:
+
+- **Category tag**: `[correctness]` `[security:OWASP Axx]` `[perf]` `[design]` `[test]` `[docs]` `[style]`
+- **Scope**: `blocking` (must fix before merge) or `follow-up` (can be a separate issue)
+- **Anchor**: `file:line` (or diff anchor) — never "in the auth module"
+- **Why it matters**: concrete failure scenario or principle (cite the rule: style guide §, OWASP category, ADR #)
+- **Suggested direction** (not a mandated rewrite): "consider X because Y"

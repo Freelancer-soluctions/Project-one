@@ -25,7 +25,7 @@ The system SHALL run the scheduled security review on a weekly cron schedule, in
 #### Scenario: Existing scheduled secret-scanning workflow not duplicated
 
 - **WHEN** the scheduled security review workflow is defined
-- **THEN** it SHALL NOT create or modify `.github/workflows/scheduled-security.yml` or `.github/workflows/security.yml` (owned by sibling changes `ci-secret-scanning` and `ci-security-enhance`)
+- **THEN** it SHALL NOT create or modify `.github/workflows/scheduled-security.yml` (owned by `ci-scheduled-trivy`; `ci-secret-scanning` archived 2026-08-07) or `.github/workflows/security.yml` (owned by the archived `ci-security-enhance`, archived 2026-08-06)
 - **AND** the scheduled secret-scanning workflow SHALL remain the single owner of the Gitleaks full-history scan
 
 ### Requirement: Scheduled SBOM generation on merged state

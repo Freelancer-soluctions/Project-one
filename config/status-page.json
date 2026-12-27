@@ -1,0 +1,193 @@
+{
+  "change": "cd-stage11-status-page",
+  "verdict": "ADVISORY",
+  "owner": "platform-team",
+  "tool": {
+    "selected": "uptime-kuma",
+    "license": "MIT",
+    "image": "louislam/uptime-kuma:1.23.16",
+    "port": 3001,
+    "healthPath": "/",
+    "notifiers": ["email", "webhook", "slack"],
+    "adr": "ADR-001",
+    "decision": "Uptime Kuma (MIT, maduro, 90+ notifiers) self-hosted en ECS Fargate con EFS. Upptime queda como fallback zero-hosting si no hay presupuesto de computo.",
+    "alternatives": {
+      "openstatus": {
+        "license": "AGPL-3.0",
+        "note": "Descartado por licencia AGPL para self-host."
+      },
+      "upptime": {
+        "license": "MIT",
+        "hosting": "github-pages+actions",
+        "note": "Fallback zero-hosting; monitorizacion via GitHub Actions."
+      },
+      "kener": {
+        "license": "MIT",
+        "note": "Alternativa ligera; menos notifiers que Uptime Kuma."
+      },
+      "gatus": {
+        "license": "Apache-2.0",
+        "note": "Alternativa orientada a health checks; status page mas limitada."
+      }
+    }
+  },
+  "hosting": {
+    "decision": "self-host-ecs-fargate-efs",
+    "adr": "ADR-002",
+    "publicAccess": true,
+    "optionalHttps": true,
+    "module": "infrastructure/modules/status-page",
+    "moduleFiles": [
+      "infrastructure/modules/status-page/main.tf",
+      "infrastructure/modules/status-page/variables.tf",
+      "infrastructure/modules/status-page/outputs.tf"
+    ],
+    "stagingMain": "infrastructure/envs/staging/main.tf",
+    "stagingVars": "infrastructure/envs/staging/variables.tf",
+    "efsMountPath": "/app/data",
+    "urlEnv": "STATUS_PAGE_URL",
+    "note": "ECS Fargate 256/512 + EFS persistente (/app/data) + ALB publico (HTTP 80, HTTPS opcional con ACM y WAF). Coste de licencia cero; coste de computo compartido con la plataforma ECS."
+  },
+  "components": [
+    {
+      "id": "api",
+      "name": "API",
+      "type": "http",
+      "critical": true,
+      "checkIntervalSeconds": 60,
+      "retries": 2,
+      "monitor": {
+        "urlEnv": "STATUS_PAGE_API_HEALTH_URL",
+        "path": "/health",
+        "method": "GET",
+        "acceptedStatusCodes": [200]
+      }
+    },
+    {
+      "id": "web",
+      "name": "Web app",
+      "type": "http",
+      "critical": true,
+      "frontendDependent": true,
+      "checkIntervalSeconds": 60,
+      "retries": 2,
+      "monitor": {
+        "urlEnv": "STATUS_PAGE_WEB_URL",
+        "path": "/",
+        "method": "GET",
+        "acceptedStatusCodes": [200, 304]
+      }
+    },
+    {
+      "id": "database",
+      "name": "Database",
+      "type": "tcp",
+      "critical": true,
+      "checkIntervalSeconds": 60,
+      "retries": 2,
+      "monitor": {
+        "hostEnv": "STATUS_PAGE_DB_HOST",
+        "portEnv": "STATUS_PAGE_DB_PORT",
+        "defaultPort": 5432
+      }
+    }
+  ],
+  "notifications": {
+    "subscribers": {
+      "enabled": true,
+      "channel": "email",
+      "doubleOptIn": true,
+      "confirmationRequired": true,
+      "events": [
+        "incident-open",
+        "incident-update",
+        "incident-resolve",
+        "maintenance-scheduled",
+        "maintenance-started",
+        "maintenance-ended"
+      ]
+    },
+    "notifierChannels": ["email", "webhook"],
+    "email": {
+      "enabled": true,
+      "smtpEnv": [
+        "UPTIME_KUMA_SMTP_HOST",
+        "UPTIME_KUMA_SMTP_PORT",
+        "UPTIME_KUMA_SMTP_USER",
+        "UPTIME_KUMA_SMTP_PASSWORD"
+      ],
+      "note": "Credenciales SMTP solo en Secrets Manager/parametros del entorno; nunca en el repo."
+    },
+    "webhook": {
+      "enabled": true,
+      "urlEnv": "STATUS_PAGE_NOTIFICATION_WEBHOOK_URL"
+    },
+    "noPII": true,
+    "note": "Suscriptores con doble opt-in; se notifican apertura/actualizacion/cierre de incidentes y mantenimientos."
+  },
+  "incidentIntegration": {
+    "adr": "ADR-003",
+    "mechanism": "incident-announcement-runbook+webhook",
+    "dependsOn": "cd-stage11-incident-response-alerting",
+    "ownerRole": "communications",
+    "direction": "incident-response -> status-page",
+    "announcementStatuses": [
+      "investigating",
+      "identified",
+      "monitoring",
+      "resolved"
+    ],
+    "severityComponents": {
+      "SEV1": ["api", "web", "database"],
+      "SEV2": ["api", "database"],
+      "SEV3": ["api"],
+      "SEV4": []
+    },
+    "updateCadenceMinutes": {
+      "SEV1": 30,
+      "SEV2": 60,
+      "SEV3": 120,
+      "SEV4": 480
+    },
+    "webhook": {
+      "urlEnv": "STATUS_PAGE_INCIDENT_WEBHOOK_URL",
+      "tokenEnv": "STATUS_PAGE_INCIDENT_WEBHOOK_TOKEN",
+      "auth": "bearer"
+    },
+    "noPII": true,
+    "runbook": "docs/runbooks/incidents/status-page-announcement.md",
+    "note": "Al declarar un incidente, Comunicaciones anuncia en la status page con los componentes del SEV y cadencia de updates de incident-response (SEV1 30 min, SEV2 60 min, SEV3 120 min, SEV4 480 min). Sin PII."
+  },
+  "attestation": {
+    "kind": "stage11-status-page-attestation",
+    "samplePath": "config/status-page.attestation.sample.json",
+    "maxAgeDays": 30,
+    "requiredFields": [
+      "tool",
+      "url",
+      "verifiedAt",
+      "verifiedBy",
+      "accessibility",
+      "components",
+      "subscriberNotifications",
+      "incidentAnnouncement"
+    ],
+    "note": "La atestacion registra accesibilidad real (HTTP/TLS), componentes visibles y entrega de notificaciones (email + anuncio de incidente)."
+  },
+  "documentation": {
+    "doc": "docs/ci-cd/stage11-status-page.md",
+    "traceability": "docs/traceability/cd-stage11-status-page.md",
+    "design": "openspec/changes/cd-stage11-status-page/design.md"
+  },
+  "verification": {
+    "script": "scripts/ci/status-page.mjs",
+    "out": "stage11-reports/status-page-verify.json",
+    "announcementSample": "config/status-page.incident-sample.json"
+  },
+  "aggregator": {
+    "included": false,
+    "excludedFrom": ["stage11-monitoring", "stage11-complete"],
+    "reason": "external comms / governance; sin merge gate",
+    "note": "Excluido de agregadores; se valida con verify local y atestacion."
+  }
+}

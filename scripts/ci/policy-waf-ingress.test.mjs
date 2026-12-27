@@ -280,6 +280,8 @@ describe('policy WAF ingress workflow wiring', () => {
   it('registers the policy job in the stage9-security aggregator', () => {
     expect(deploy.jobs['stage9-security'].needs).toEqual([
       'cd-stage9-policy-waf-ingress',
+      'cd-stage9-security-gate',
+      'cd-stage9-pentest-verification',
     ]);
     expect(deploy.jobs['stage9-complete'].needs).toContain('stage9-security');
   });

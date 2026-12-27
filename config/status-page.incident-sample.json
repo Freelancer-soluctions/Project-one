@@ -1,0 +1,9 @@
+{
+  "sample": true,
+  "incidentId": "INC-2026-001",
+  "severity": "SEV2",
+  "status": "investigating",
+  "title": "API degradada",
+  "message": "Estamos investigando una degradacion en el servicio API. El equipo de operaciones trabaja en la mitigacion.",
+  "componentIds": ["api"]
+}

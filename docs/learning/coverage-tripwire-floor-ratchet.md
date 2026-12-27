@@ -215,7 +215,7 @@ marcadores `/* istanbul | c8 | v8 ignore */` del código. Ambos se comparan cont
 La cobertura mide ejecución, no fuerza de las aserciones. Stryker (`@stryker-mutator/core` + runner de Vitest) muta
 los ficheros declarados en `.coverage-critical-paths.json` y corre la suite unitaria del server contra cada mutante.
 
-- **Cadencia:** `coverage-mutation-nightly.yml` (diario 03:15 UTC), nunca por PR por coste.
+- **Cadencia:** `coverage-mutation-nightly.yml` (diario 02:17 UTC, cambio `ci-mutation-testing`), nunca por PR por coste.
 - **Bloqueo:** regresión contra `stryker-baseline.json`, no un score absoluto en la primera corrida. Baseline ausente
   o `unrecorded` → propone baseline y sale 0; baseline corrupto → falla con veredicto distinto; reporte ausente →
   falla como _tool failure_, nunca como regresión.

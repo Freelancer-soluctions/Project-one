@@ -9,10 +9,29 @@ const policy = JSON.parse(
     'utf8'
   )
 );
+// Scope exclusion (change `ci-mutation-testing` task 1.5): generated code
+// (OpenAPI/Prisma), tests, config files and any other non-production path are
+// never mutated even if they appear in the inventory. The current inventory
+// has 0 generated paths; this filter is the fail-closed guard for the future.
+const EXCLUDED_SCOPE_PATTERNS = [
+  /(?:^|\/)(?:generated|openapi|prisma)(?:\/|$)/i,
+  /\.(?:test|spec)\.[cm]?[jt]sx?$/i,
+  /\.config\.[cm]?[jt]s$/i,
+];
+
 const mutate = policy.paths
   .filter((entry) => entry.workspace === 'server')
   .map((entry) => `apps/server/${entry.path}`)
+  .filter(
+    (file) => !EXCLUDED_SCOPE_PATTERNS.some((pattern) => pattern.test(file))
+  )
   .sort();
+
+if (mutate.length === 0) {
+  throw new Error(
+    'mutation scope is empty after generated/test/config exclusions'
+  );
+}
 
 /**
  * Nightly-only mutation testing (cost: one test run per mutant).
@@ -58,6 +77,21 @@ export default {
     related: false,
   },
   coverageAnalysis: 'off',
+  // Noisy mutants excluded from the score (task 1.5): string/object/array
+  // literals and block statements create many equivalent/noisy survivors in
+  // logging/validation code without measuring assertion strength.
+  mutator: {
+    excludedMutations: [
+      'StringLiteral',
+      'ObjectLiteral',
+      'ArrayDeclaration',
+      'BlockStatement',
+    ],
+  },
+  // Incremental state shared with the nightly workflow cache (task 1.7).
+  // `--force` (Sunday, invalidation trigger or manual dispatch) ignores it.
+  incremental: true,
+  incrementalFile: 'reports/mutation/stryker-incremental.json',
   thresholds: { high: 80, low: 60, break: null },
   reporters: ['clear-text', 'progress', 'json', 'html'],
   jsonReporter: { fileName: 'reports/mutation/mutation.json' },

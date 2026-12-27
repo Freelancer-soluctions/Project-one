@@ -20,3 +20,82 @@ groups:
         annotations:
           summary: 'Error rate > 5% (Stage 8 baseline.json)'
           runbook: docs/runbooks/incidents/burn-rate.md
+
+  - name: stage11-slo
+    rules:
+      # Multi-window / multi-burn-rate (SRE Workbook, SLO 99.9% = error budget 0.1%).
+      # Solo trafico de usuario: traffic_marker="user" excluye smoke/load/pentest.
+      - alert: SloErrorBudgetBurnRate14x
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"5..",traffic_marker="user"}[1h]))
+            /
+            sum(rate(http_requests_total{traffic_marker="user"}[1h]))
+          ) > 0.0144
+          and
+          (
+            sum(rate(http_requests_total{status_code=~"5..",traffic_marker="user"}[5m]))
+            /
+            sum(rate(http_requests_total{traffic_marker="user"}[5m]))
+          ) > 0.0144
+        for: 2m
+        labels:
+          severity: critical
+          action: page
+          slo: availability
+          burn_rate: '14.4'
+          budget_percent: '2'
+        annotations:
+          summary: 'SLO burn rate 14.4x (1h/5m, 2% budget) — page on-call'
+          runbook: docs/runbooks/incidents/burn-rate.md
+          ticket: 'false'
+
+      - alert: SloErrorBudgetBurnRate6x
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"5..",traffic_marker="user"}[6h]))
+            /
+            sum(rate(http_requests_total{traffic_marker="user"}[6h]))
+          ) > 0.006
+          and
+          (
+            sum(rate(http_requests_total{status_code=~"5..",traffic_marker="user"}[30m]))
+            /
+            sum(rate(http_requests_total{traffic_marker="user"}[30m]))
+          ) > 0.006
+        for: 5m
+        labels:
+          severity: page
+          action: page
+          slo: availability
+          burn_rate: '6'
+          budget_percent: '5'
+        annotations:
+          summary: 'SLO burn rate 6x (6h/30m, 5% budget) — page on-call'
+          runbook: docs/runbooks/incidents/burn-rate.md
+          ticket: 'false'
+
+      - alert: SloErrorBudgetBurnRate1x
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"5..",traffic_marker="user"}[3d]))
+            /
+            sum(rate(http_requests_total{traffic_marker="user"}[3d]))
+          ) > 0.001
+          and
+          (
+            sum(rate(http_requests_total{status_code=~"5..",traffic_marker="user"}[6h]))
+            /
+            sum(rate(http_requests_total{traffic_marker="user"}[6h]))
+          ) > 0.001
+        for: 15m
+        labels:
+          severity: warning
+          action: ticket
+          slo: availability
+          burn_rate: '1'
+          budget_percent: '10'
+        annotations:
+          summary: 'SLO burn rate 1x (3d/6h, 10% budget) — create ticket'
+          runbook: docs/runbooks/incidents/burn-rate.md
+          ticket: 'true'

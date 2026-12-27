@@ -896,6 +896,75 @@ licenses), a summary comment will be posted to that PR with a link to the full a
 
 ---
 
+## Scheduled Trivy full scan + npm audit
+
+### Overview
+
+The weekly **Scheduled Security Scan** workflow (`.github/workflows/scheduled-security.yml`, cron `0 3 * * 1` —
+Monday 03:00 UTC, plus `workflow_dispatch`) runs scheduled security checks against the merged state of `main`,
+independent of pull request activity. Change `ci-scheduled-trivy` adds two jobs to this existing workflow:
+
+1. **`trivy-full-scan`** — Trivy filesystem full scan (`aquasecurity/trivy-action@0.33.1`, `scan-type: fs`,
+   `scan-ref: .`, `severity: CRITICAL,HIGH`, `format: sarif`, `output: trivy.sarif`). It runs in **audit mode**
+   (no `exit-code: 1`): findings do not fail the run. The SARIF report is uploaded to the GitHub **Security tab**
+   (code scanning) via `github/codeql-action/upload-sarif@v4` with category `trivy`, and stored as artifact
+   `trivy-sarif` for 30 days.
+2. **`npm-audit`** — native `npm audit --audit-level=high` over the root `package-lock.json` (covers the monorepo
+   workspaces through npm hoisting; no `npm ci` is needed). The job uses `continue-on-error: true` (audit mode), so
+   findings at or above high severity are reported in the job logs without failing the scheduled run.
+
+The existing Gitleaks full-history scan (`gitleaks-full-scan`, JSON + SARIF uploads) remains the single owner of the
+Gitleaks full-history scan and is preserved.
+
+### Cadence
+
+| Trigger                          | Schedule                       | Notes                                                            |
+| -------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
+| **Scheduled (cron)**             | `0 3 * * 1` — Monday 03:00 UTC | Same weekly cadence as the existing scheduled security jobs      |
+| **Manual (`workflow_dispatch`)** | On demand, no required inputs  | Same Trivy/npm-audit configuration; use to validate the workflow |
+
+> GitHub disables scheduled workflows after 60 days of repository inactivity; use `workflow_dispatch` to re-enable or
+> run manually.
+
+### How to read findings
+
+- **Trivy findings:** GitHub **Security tab → Code scanning → filter category `trivy`**. Each alert includes the
+  affected file/package, severity (HIGH/CRITICAL) and remediation information. The raw SARIF is also available in the
+  workflow run under **Artifacts → `trivy-sarif`** (30-day retention).
+- **npm audit findings:** open the workflow run in **GitHub Actions → Scheduled Security Scan**, select the
+  **`npm-audit`** job, and read the `npm audit` output in the job logs (packages, severity, advisory IDs and fixed
+  versions).
+
+### False-positive triage and `--ignore-unfixed` decision
+
+- If a Trivy or npm audit finding is a false positive, dismiss the code-scanning alert in the **Security tab** with
+  the appropriate reason (for example "False positive" or "Won't fix") and document the justification in the alert
+  or the related issue. For npm audit, record the triage decision in the tracking issue/logs.
+- **Decision on `--ignore-unfixed`:** the scheduled full scan does **not** enable `--ignore-unfixed` (nor
+  `ignore-unfixed: true`). All HIGH/CRITICAL findings, including those without an available fix, remain visible in the
+  Security tab so unfixed risks are not hidden. If the volume of unfixed findings becomes unmanageable, the decision can
+  be revisited in a reviewed PR (the PR-time `security.yml` Trivy job currently uses `ignore-unfixed: true`).
+- Remediation is tracked through the security exception/SLA process in this document (`security/SLA.md` and
+  `security/exceptions.yml`).
+
+### Failure semantics
+
+- **`trivy-full-scan`:** no job-level `continue-on-error`. Findings alone do not fail the job (no `exit-code: 1`), but
+  infrastructure/tooling errors — for example a Trivy vulnerability-database download timeout, an invalid SARIF output,
+  or a failed SARIF upload — fail the run so a scan that could not run is visible, not silently green.
+- **`npm-audit`:** `continue-on-error: true` at job level. `npm audit --audit-level=high` exits non-zero when findings
+  at or above high severity exist, but the run stays green and the findings remain visible in the `npm-audit` job logs.
+  This also masks infrastructure errors such as an unreachable npm registry; this is accepted because the job is
+  advisory/informative and a registry outage must not break the scheduled run.
+
+### Relationship with event-driven scans (no duplication)
+
+- `security.yml` (Trivy `dependency-scan` on PR/push) and `ci-enterprise.yml` (npm audit `dependency-audit` on push)
+  are **not modified or duplicated** by this change. They remain the event-driven scans; `scheduled-security.yml` adds
+  the weekly cadence over the merged state of `main` (plus `workflow_dispatch`).
+- `security-digest.yml` (OSV/SBOM/digest, owned by sibling `ci-scheduled-security-review`) is untouched. Trivy full
+  scan remains the only Trivy scan on the weekly `scheduled-security.yml` cadence.
+
 ## Política de excepciones de seguridad (E6)
 
 Los riesgos aceptados viven en `security/exceptions.yml` (versionado): cada

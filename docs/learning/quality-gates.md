@@ -1276,3 +1276,55 @@ SAST/SCA/secrets/licenses) satisfy RA-5(a) frequency requirement. SLA table sati
 _Original research deliverable (2026-11-10). §10.1–§10.3, §10.5–§10.7 and the consolidated recommendations were
 synchronized with the workflows on 2026-11-23; the deep research in §10.4 and §10.8 remains as verified on 2026-11-10
 (GitHub docs, tool docs, NIST, OWASP, industry blogs)._
+
+---
+
+## 7. SonarQube setup para CI — SonarCloud vs SonarQube Community Edition
+
+La implementación actual es **agnóstica**: usa `SONAR_HOST_URL` + `SONAR_TOKEN` y funciona con ambos servicios.
+No hay código que cambiar, solo configurar las variables de entorno.
+
+| Aspecto              | SonarCloud (SaaS)                           | SonarQube CE (self-hosted)                     |
+| -------------------- | ------------------------------------------- | ---------------------------------------------- |
+| **URL**              | `https://sonarcloud.io`                     | `http://tu-servidor:9000`                      |
+| **Coste**            | Free tier (limitado a 50K LOC)              | Gratis (pero necesita infraestructura)         |
+| **Infraestructura**  | Ninguna (cloud)                             | Servidor con IP pública (VPS, EC2, etc.)       |
+| **LOC**              | 50.000 líneas de código máximo en free tier | Sin límite                                     |
+| **PR decoration**    | Automático (integración GitHub nativa)      | Requiere exposición pública + GitHub App/token |
+| **Mantenimiento**    | Ninguno                                     | Actualizaciones, backups, monitoreo            |
+| **Recomendado para** | Empezar rápido, proyectos pequeños          | Control total, proyectos grandes               |
+
+**LOC = Lines of Code (líneas de código).** SonarCloud free tier permite analizar hasta 50.000 líneas de código.
+Si el proyecto supera ese límite, el análisis se trunca o requiere plan de pago.
+
+**Para CI en GitHub Actions:**
+
+- SonarCloud es la opción más práctica (no requiere infraestructura, URL pública ya disponible)
+- SonarQube CE requiere un servidor con IP pública accesible desde los runners de GitHub
+- Si SonarQube CE está en localhost, el runner de GitHub NO puede acceder (está en la nube, no en tu máquina)
+- Exponer SonarQube CE: Cloudflare Tunnel (gratis), ngrok, o servidor público
+
+**Configuración (ambos casos):**
+
+```
+SONAR_TOKEN = token del servicio elegido
+SONAR_HOST_URL = URL del servicio (sonarcloud.io o tu-servidor:9000)
+SONAR_ENABLED = true (GitHub Variable)
+SONAR_QUALITY_GATE_WAIT = true (opcional, para blocking mode)
+```
+
+**Recomendación:** Empezar con SonarCloud (free tier, sin infraestructura). Si se supera el límite de 50K LOC
+o se necesita control total, migrar a SonarQube CE en servidor público.
+
+### 7.1 Opciones viables para CI
+
+| Opción                          | Tipo         | Accesible desde GitHub Actions?            | Coste                            |
+| ------------------------------- | ------------ | ------------------------------------------ | -------------------------------- |
+| **SonarCloud**                  | Cloud (SaaS) | ✅ Sí (URL pública)                        | Free tier (limitado a 50K LOC)   |
+| **SonarQube CE (self-hosted)**  | Self-hosted  | ⚠️ Solo si está en servidor con IP pública | Gratis (+ coste infraestructura) |
+| **SonarQube Server/Enterprise** | Self-hosted  | ⚠️ Solo si está en servidor con IP pública | De pago                          |
+
+**El problema con Community Edition en CI:** Si usas SonarQube CE self-hosted, necesitas un servidor con IP pública
+(VPS, EC2, etc.) donde correr SonarQube. El runner de GitHub Actions debe poder conectarse a `http://tu-servidor:9000`.
+Si SonarQube está en localhost, el runner de GitHub NO puede acceder (está en la nube, no en tu máquina).
+Exponer SonarQube CE: Cloudflare Tunnel (gratis), ngrok, o servidor público.

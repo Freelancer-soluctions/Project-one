@@ -22,3 +22,8 @@ output "master_user_secret_arn" {
   description = "ARN del secreto gestionado por RDS (usuario/password)."
   value       = aws_db_instance.this.master_user_secret[0].secret_arn
 }
+
+output "instance_id" {
+  description = "ID de la instancia RDS (dimension DBInstanceIdentifier en CloudWatch)."
+  value       = aws_db_instance.this.id
+}

@@ -33,6 +33,16 @@ See proposal.md — Why. Follows Stage 8/9/10 topology pattern. Stage 11 is POST
 
 - (none)
 
+## ADVISORY-member non-failing semantics
+
+ADVISORY members (jobs that report but do not gate) inside `stage11-monitoring`
+are documented in the exclusion list in proposal.md. They run in separate
+workflows and are NOT part of `STAGE11_TOPOLOGY`. Within the aggregator, any
+member job that is `skipped` is only authorized if it matches a conditional
+skip flag (`BTF_AVAILABLE`, `FRONTEND_ENABLED`) or is a `DISABLED_JOBS` entry.
+All other skips, failures, or cancellations taint the aggregator (fail-closed).
+`stage11-complete` aggregates `stage11-monitoring` and inherits its verdict.
+
 ## Agregador
 
 - Member of: `stage11-monitoring` (sub) / `stage11-complete` (root) via `ci-stage11-aggregator-topology`.

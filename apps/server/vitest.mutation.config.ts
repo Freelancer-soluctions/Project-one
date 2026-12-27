@@ -6,6 +6,28 @@ import sharedConfig from '../../config/vitest/vitest.shared.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
+ * Quarantine exclusions derived upstream by `scripts/ci/quarantine-exclude.mjs`
+ * and passed by `scripts/ci/mutation-sharding.mjs` (or the dry-run gate). A
+ * malformed env value fails closed instead of silently dropping exclusions.
+ */
+function readQuarantineExcludes(): string[] {
+  const raw = process.env.MUTATION_QUARANTINE_EXCLUDES;
+  if (raw === undefined || raw.trim() === '') return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (
+    !Array.isArray(parsed) ||
+    parsed.some((value) => typeof value !== 'string' || value.trim() === '')
+  ) {
+    throw new Error(
+      'MUTATION_QUARANTINE_EXCLUDES must be a JSON array of non-empty strings'
+    );
+  }
+  return parsed;
+}
+
+const quarantineExcludes = readQuarantineExcludes();
+
+/**
  * Unit-only Vitest project for Stryker (`stryker.config.mjs`).
  *
  * The main server config also includes `tests/integration/**`, which needs a
@@ -28,6 +50,7 @@ export default mergeConfig(
       testTimeout: 30000,
       hookTimeout: 15000,
       teardownTimeout: 5000,
+      ...(quarantineExcludes.length > 0 ? { exclude: quarantineExcludes } : {}),
       ...(process.env.CI === 'true' ? { maxWorkers: 1, retry: 2 } : {}),
     },
   })

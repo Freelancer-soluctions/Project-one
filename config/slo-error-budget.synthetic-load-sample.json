@@ -1,0 +1,37 @@
+{
+  "sample": true,
+  "service": "api",
+  "note": "Carga sintetica: 2% de errores en trafico de usuario en todas las ventanas (dispara 14.4x/6x/1x) mas 1000 requests marcados con 100% de error que se excluyen del SLI.",
+  "windows": {
+    "1h": {
+      "totalRequests": 5000,
+      "totalErrors": 1080,
+      "markedRequests": 1000,
+      "markedErrors": 1000
+    },
+    "5m": {
+      "totalRequests": 5000,
+      "totalErrors": 1080,
+      "markedRequests": 1000,
+      "markedErrors": 1000
+    },
+    "6h": {
+      "totalRequests": 5000,
+      "totalErrors": 1080,
+      "markedRequests": 1000,
+      "markedErrors": 1000
+    },
+    "30m": {
+      "totalRequests": 5000,
+      "totalErrors": 1080,
+      "markedRequests": 1000,
+      "markedErrors": 1000
+    },
+    "3d": {
+      "totalRequests": 5000,
+      "totalErrors": 1080,
+      "markedRequests": 1000,
+      "markedErrors": 1000
+    }
+  }
+}

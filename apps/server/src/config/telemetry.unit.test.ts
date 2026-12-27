@@ -6,6 +6,7 @@ import {
   OTEL_ENDPOINT_ENV,
   OTEL_SERVICE_NAME_ENV,
   OTEL_TRACES_SAMPLE_RATE_ENV,
+  classifyTrafficMarker,
   createTelemetryClient,
   initTelemetryFromEnv,
   normalizeEndpoint,
@@ -313,5 +314,70 @@ describe('createTelemetryClient (unit)', () => {
       serviceName: 'env-server',
       tracesSampleRate: 0.25,
     });
+  });
+});
+
+describe('traffic marker exclusion (cd-stage11-slo-error-budget)', () => {
+  it('classifies smoke, load and pentest traffic markers', () => {
+    expect(
+      classifyTrafficMarker({
+        headers: { 'x-smoke-prod': 'true' },
+      })
+    ).toBe('smoke');
+    expect(
+      classifyTrafficMarker({
+        headers: { 'user-agent': 'project-one-smoke-prod/1.0' },
+      })
+    ).toBe('smoke');
+    expect(classifyTrafficMarker({ headers: { 'x-load-test': 'true' } })).toBe(
+      'load'
+    );
+    expect(classifyTrafficMarker({ headers: { 'x-pentest': 'true' } })).toBe(
+      'pentest'
+    );
+    expect(
+      classifyTrafficMarker({
+        headers: {
+          'x-smoke-prod': 'false',
+          'user-agent': 'Mozilla/5.0 project-one-smoke-prod/1.0',
+        },
+      })
+    ).toBe('user');
+    expect(classifyTrafficMarker({ headers: {} })).toBe('user');
+  });
+
+  it('middleware exports traffic.marker for marked requests', async () => {
+    const fetchImpl = fetchMock();
+    let finish: (() => void) | undefined;
+    const client = createTelemetryClient({
+      fetchImpl,
+      logger: silentLogger(),
+      now: () => new Date('2026-12-21T12:00:00Z'),
+      random: () => 0,
+    });
+    client.init({ endpoint: 'http://collector:4318' });
+    const req = {
+      method: 'GET',
+      path: '/health',
+      headers: { 'x-smoke-prod': 'true' },
+    } as unknown as Request;
+    const res = {
+      statusCode: 200,
+      once: vi.fn((event: string, callback: () => void) => {
+        if (event === 'finish') finish = callback;
+      }),
+    } as unknown as Response;
+    const next = vi.fn() as NextFunction;
+
+    client.middleware(req, res, next);
+    finish?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const metricCall = fetchImpl.mock.calls.find((call) =>
+      String(call[0]).endsWith('/v1/metrics')
+    );
+    expect(metricCall).toBeDefined();
+    expect(JSON.stringify(bodyOf(metricCall!))).toContain('traffic.marker');
+    expect(JSON.stringify(bodyOf(metricCall!))).toContain('smoke');
   });
 });

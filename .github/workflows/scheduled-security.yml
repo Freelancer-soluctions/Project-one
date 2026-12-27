@@ -229,6 +229,77 @@ jobs:
               });
             }
 
+  # Trivy full filesystem scan semanal (change `ci-scheduled-trivy`):
+  # cubre el estado mergeado de `main` en el cron `0 3 * * 1` y
+  # `workflow_dispatch`, sin duplicar el Trivy event-driven de `security.yml`.
+  # Modo auditoría: sin `exit-code: 1`, los hallazgos HIGH/CRITICAL se suben
+  # como SARIF (category `trivy`) y artifact 30d; un fallo de infraestructura
+  # (p. ej. timeout descargando la BD) sí falla el job (visible, no silenciado).
+  trivy-full-scan:
+    name: Trivy Full Filesystem Scan (Weekly)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      # trivy-action NO hace checkout: sin este step `scan-ref: .` escanearía
+      # un workspace vacío y generaría un SARIF vacío en verde.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy full filesystem scan (SARIF, audit mode)
+        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          format: sarif
+          output: trivy.sarif
+
+      - name: Upload Trivy SARIF to Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+
+      - name: Upload Trivy SARIF artifact (retention 30d)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: trivy-sarif
+          path: trivy.sarif
+          retention-days: 30
+
+  # npm audit semanal (change `ci-scheduled-trivy`): lee el lockfile raíz
+  # (cubre los workspaces por hoisting npm) sin requerir `npm ci`. Modo
+  # auditoría con continue-on-error: true; `npm audit --audit-level=high`
+  # devuelve != 0 por hallazgos >= high pero el run queda verde y los
+  # hallazgos se ven en los logs del job. También enmascara fallos de infra
+  # (registry inalcanzable), aceptado por ser un job informativo semanal.
+  npm-audit:
+    name: Scheduled npm Audit (Weekly)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Run npm audit (high/critical, audit mode)
+        run: npm audit --audit-level=high
+
   # ═══════════════════════════════════════════════════════════════
   # License audit L3 — ScanCode (change `license-compliance`)
   # ═══════════════════════════════════════════════════════════════
@@ -660,3 +731,36 @@ jobs:
           path: reports/prowler
           retention-days: 90
           if-no-files-found: warn
+
+  # Dead-man's switch (change `ci-stage11-dead-man-switch`): ping de frescura
+  # al completar el workflow en una corrida programada (ADR-002). La alerta de
+  # ping ausente vive fuera de GitHub Actions (Healthchecks.io).
+  dead-man-ping:
+    needs:
+      [
+        gitleaks-full-scan,
+        notify-failure,
+        trivy-full-scan,
+        npm-audit,
+        scancode-license-audit,
+        lockfile-audit-weekly,
+        checkov-iac-weekly,
+        containerfile-lint-weekly,
+        zizmor-weekly,
+        guarddog-weekly,
+        security-cloud-posture-prowler,
+      ]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dead-man heartbeat (Healthchecks.io)
+        env:
+          HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL_SCHEDULED_SECURITY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECKS_PING_URL}" ]; then
+            echo "::warning::HEALTHCHECKS_PING_URL_SCHEDULED_SECURITY no configurado: heartbeat omitido (provisioning pendiente)"
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 10 "${HEALTHCHECKS_PING_URL}"

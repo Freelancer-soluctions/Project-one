@@ -30,6 +30,14 @@ specs inform the design, and the design generates the tasks. Review in order.
    scope bounded, and are non-goals stated?
 2. **specs/** (delta specs) — Are requirements testable and complete
    (WHEN/THEN or equivalent)? Is anything contradictory or missing?
+   Additionally verify **TDD traceability**:
+   - Does each scenario declare a `Test:` type (`Unit`, `Integration`, `Contract`, `E2E`,
+     or combinations like `Unit, Integration`)?
+   - Does each scenario have at least one positive case and one negative case?
+   - Is the declared test type coherent with the risk? (transaction/atomicity/concurrency
+     → `Integration` at minimum, never `Unit` alone; pure calculation/validation → `Unit`)
+   - A scenario missing `Test:` type, missing a pos/neg pair, or with an incoherent type
+     is a blocking feasibility flag (see below).
 3. **design.md** — Is the architecture sound? Any missing components
    (migration, config, permissions, error paths)? Are decisions justified with
    alternatives?
@@ -46,6 +54,8 @@ Blocking (report as `criticalIssues`):
 - A requirement that cannot be implemented with the existing stack or schema.
 - A design that references components, models, or endpoints that do not exist.
 - Tasks ordered so an early task depends on a later one.
+- A scenario without a declared `Test:` type, without a positive+negative pair, or with a
+  test type incoherent with the risk (e.g., transaction/atomicity declared as `Unit` only).
 
 Advisory (report as `suggestions`):
 

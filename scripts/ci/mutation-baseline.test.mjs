@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALERT_CHANNELS,
+  classifyMutationAlert,
   computeMutationScore,
+  computeScoreDefinition,
   evaluateMutationBaseline,
+  loadOwnerMap,
   renderMutationSummary,
+  triageSurvivors,
 } from './mutation-baseline.mjs';
 
 function mutant(status, overrides = {}) {
@@ -142,5 +147,155 @@ describe('evaluateMutationBaseline lifecycle', () => {
         score: null,
       })
     ).toMatchObject({ verdict: 'no-mutants' });
+  });
+});
+
+describe('score definition re-record lifecycle', () => {
+  const baseConfig = {
+    coverageAnalysis: 'off',
+    thresholds: { high: 80, low: 60, break: null },
+    mutate: ['apps/server/src/a.ts'],
+    mutator: { excludedMutations: ['StringLiteral'] },
+    testRunner: 'vitest',
+    vitest: {
+      configFile: 'apps/server/vitest.mutation.config.ts',
+      related: false,
+    },
+  };
+
+  it('hashes the score definition deterministically', () => {
+    const first = computeScoreDefinition({ config: baseConfig });
+    const second = computeScoreDefinition({
+      config: { ...baseConfig, mutate: [...baseConfig.mutate] },
+    });
+    expect(first.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(second.hash).toBe(first.hash);
+  });
+
+  it('changes the hash when thresholds/coverageAnalysis/mutators/scope change', () => {
+    const base = computeScoreDefinition({ config: baseConfig });
+    expect(
+      computeScoreDefinition({
+        config: {
+          ...baseConfig,
+          thresholds: { high: 85, low: 60, break: null },
+        },
+      }).hash
+    ).not.toBe(base.hash);
+    expect(
+      computeScoreDefinition({
+        config: { ...baseConfig, coverageAnalysis: 'perTest' },
+      }).hash
+    ).not.toBe(base.hash);
+    expect(
+      computeScoreDefinition({
+        config: {
+          ...baseConfig,
+          mutator: { excludedMutations: ['StringLiteral', 'ObjectLiteral'] },
+        },
+      }).hash
+    ).not.toBe(base.hash);
+    expect(
+      computeScoreDefinition({
+        config: { ...baseConfig, mutate: ['apps/server/src/b.ts'] },
+      }).hash
+    ).not.toBe(base.hash);
+  });
+
+  it('fails with re-record when a recorded baseline has a different definition hash', () => {
+    const current = computeScoreDefinition({ config: baseConfig });
+    expect(
+      evaluateMutationBaseline({
+        baseline: {
+          version: 1,
+          status: 'recorded',
+          score: 60,
+          scoreDefinition: { hash: 'deadbeef' },
+        },
+        score: 60,
+        scoreDefinition: current,
+      })
+    ).toMatchObject({ verdict: 're-record' });
+  });
+
+  it('passes when the definition hash matches and keeps legacy baselines valid', () => {
+    const current = computeScoreDefinition({ config: baseConfig });
+    expect(
+      evaluateMutationBaseline({
+        baseline: {
+          version: 1,
+          status: 'recorded',
+          score: 60,
+          scoreDefinition: { hash: current.hash },
+        },
+        score: 60,
+        scoreDefinition: current,
+      })
+    ).toMatchObject({ verdict: 'pass' });
+    expect(
+      evaluateMutationBaseline({
+        baseline: { version: 1, status: 'recorded', score: 60 },
+        score: 60,
+        scoreDefinition: current,
+      })
+    ).toMatchObject({ verdict: 'pass' });
+  });
+});
+
+describe('alerting and owner triage', () => {
+  it('classifies score-drop, tool-failure and re-record to distinct channels', () => {
+    const drop = classifyMutationAlert('regress');
+    const tool = classifyMutationAlert('tool-failure');
+    const corrupt = classifyMutationAlert('corrupt');
+    const rerecord = classifyMutationAlert('re-record');
+    const pass = classifyMutationAlert('pass');
+    expect(drop.channel).toBe(ALERT_CHANNELS['score-drop'].channel);
+    expect(tool.channel).toBe(ALERT_CHANNELS['tool-failure'].channel);
+    expect(corrupt.channel).toBe(tool.channel);
+    expect(rerecord.channel).toBe(ALERT_CHANNELS['baseline-rerecord'].channel);
+    expect(new Set([drop.channel, tool.channel, rerecord.channel]).size).toBe(
+      3
+    );
+    expect(pass.channel).toBe('none');
+  });
+
+  it('assigns the critical-path owner to survivors and falls back otherwise', () => {
+    const ownerMap = new Map([
+      ['apps/server/src/modules/auth/service.ts', 'backend-team'],
+    ]);
+    const triaged = triageSurvivors(
+      [
+        { id: 1, file: 'apps/server/src/modules/auth/service.ts' },
+        { id: 2, file: 'apps/server/src/other.ts' },
+      ],
+      ownerMap,
+      'fallback-team'
+    );
+    expect(triaged[0].owner).toBe('backend-team');
+    expect(triaged[1].owner).toBe('fallback-team');
+  });
+
+  it('loads owners from the real critical-path inventory and renders owner triage', () => {
+    const ownerMap = loadOwnerMap();
+    expect(ownerMap.size).toBeGreaterThan(0);
+    const result = computeMutationScore({
+      files: {
+        'apps/server/src/modules/auth/service.ts': {
+          mutants: [mutant('Survived', { id: 1, line: 5, column: 2 })],
+        },
+      },
+    });
+    const triage = triageSurvivors(result.survivors, ownerMap);
+    expect(triage[0].owner).toContain('backend-team');
+    const summary = renderMutationSummary({
+      verdict: 'regress',
+      reason: 'below baseline',
+      result,
+      baseline: { score: 80 },
+      proposed: null,
+      triage,
+    });
+    expect(summary).toContain('| Owner | Surviving mutants | Files |');
+    expect(summary).toContain(triage[0].owner);
   });
 });

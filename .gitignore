@@ -114,3 +114,6 @@ schema-coverage.html
 .schemathesis/
 stage10-reports/
 stage11-reports/
+
+# Newsletter articles (private, never committed)
+docs/articules/

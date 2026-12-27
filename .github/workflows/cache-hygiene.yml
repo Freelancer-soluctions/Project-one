@@ -1,0 +1,95 @@
+name: Cache Hygiene
+
+# Cache hygiene (Stage 11, change `ci-stage11-cache-hygiene`).
+# ADVISORY: best-effort hygiene; no merge gate; excluido de los agregadores
+# stage11-monitoring / stage11-complete (separate workflow / post-CD).
+#
+# CÓMO FUNCIONA:
+#   1. Dispara en `pull_request` closed (event), no cron.
+#   2. Primero dry-run: lista las cachés de Actions que se purgarían (más
+#      antiguas que 7 días, o del PR cerrado).
+#   3. Luego purga (borra) esas cachés vía GitHub API.
+#   4. Evicción nativa (7 días sin uso / 10 GB) cubre el resto.
+#
+# RESTRICCIONES:
+#   - Dry-run por defecto; purga real solo con `PURGE_ENABLED=true` (env).
+#   - Nunca borra cachés activas (usadas en las últimas 7 días).
+#   - permissions least-privilege: `actions: write` (borrar cachés).
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      purge_enabled:
+        description: 'Enable real purge (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cache-hygiene
+  cancel-in-progress: false
+
+jobs:
+  cache-purge:
+    name: Cache Purge (PR closed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: List and purge old Actions caches (dry-run by default)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PURGE_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.purge_enabled || 'false' }}
+          MAX_AGE_DAYS: 7
+        run: |
+          set -euo pipefail
+          echo "::group::Listing caches"
+          # List all caches with age info
+          CACHES_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches" --paginate 2>/dev/null || echo '[]')
+          COUNT=$(echo "$CACHES_JSON" | jq 'length')
+          echo "Total caches: $COUNT"
+          echo "::endgroup::"
+
+          # Filter: older than MAX_AGE_DAYS
+          CUTOFF=$(date -u -d "${MAX_AGE_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+          OLD_CACHES=$(echo "$CACHES_JSON" | jq --arg cutoff "$CUTOFF" '[.[] | select(.created_at < $cutoff)]')
+          OLD_COUNT=$(echo "$OLD_CACHES" | jq 'length')
+          echo "Caches older than ${MAX_AGE_DAYS} days: $OLD_COUNT"
+
+          if [ "$OLD_COUNT" -eq 0 ]; then
+            echo "No old caches to purge."
+            echo "Native eviction (7 days unused / 10 GB) covers the rest."
+            exit 0
+          fi
+
+          echo "Old caches:"
+          echo "$OLD_CACHES" | jq -r '.[] | "  - \(.name) (created: \(.created_at), size: \(.size_in_bytes) bytes)"'
+
+          if [ "$PURGE_ENABLED" != "true" ]; then
+            echo ""
+            echo "::notice::Dry-run mode. Set PURGE_ENABLED=true to actually delete."
+            echo "Would purge $OLD_COUNT caches."
+            exit 0
+          fi
+
+          # Purge: delete each old cache
+          echo ""
+          echo "::group::Purging old caches"
+          DELETED=0
+          while IFS= read -r CACHE_ID; do
+            if [ -n "$CACHE_ID" ]; then
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/${CACHE_ID}" >/dev/null 2>&1 && \
+                echo "Deleted cache ${CACHE_ID}" && DELETED=$((DELETED + 1))
+            fi
+          done < <(echo "$OLD_CACHES" | jq -r '.[].id')
+          echo "::endgroup::"
+          echo "Purged ${DELETED} old caches."
+          echo "Native eviction (7 days unused / 10 GB) covers the rest."

@@ -1,0 +1,50 @@
+name: Mutation Waivers Release
+
+# Waiver count per release (change `ci-mutation-trend`, ADR-002). ADVISORY:
+# the count is reported and stored as an artifact; it never gates the release.
+# A `Stryker disable` comment without a reason fails closed in the script.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Release tag to report waivers for'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mutation-waivers:
+    name: 'Mutation waiver count (release)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Count Stryker disable waivers
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.event.inputs.release || github.ref_name }}
+        run: >-
+          node scripts/ci/mutation-waivers.mjs count
+          --release "$RELEASE_TAG"
+          --out reports/mutation/waivers.json
+          --summary reports/mutation/waivers-summary.md
+          --github-summary
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mutation-waivers
+          path: |
+            reports/mutation/waivers.json
+            reports/mutation/waivers-summary.md
+          retention-days: 30
+          if-no-files-found: warn

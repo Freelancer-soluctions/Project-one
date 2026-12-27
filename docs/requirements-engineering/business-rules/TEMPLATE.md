@@ -110,12 +110,14 @@ Feature: <nombre de la capacidad afectada>
     When [actor realiza acción]
     Then [resultado esperado exitoso]
     And [cambios de estado o efectos secundarios]
+    # Test: Unit | Integration | Contract | E2E
 
   Scenario: <caso negativo / límite>
     Given [contexto inicial]
     When [actor realiza acción no autorizada o inválida]
     Then [código de error / excepción esperada]
     And [ausencia de efectos secundarios no deseados]
+    # Test: Unit | Integration | Contract | E2E
 ```
 
 ---

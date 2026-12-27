@@ -36,3 +36,14 @@ See proposal.md — Why. ECS injects secrets at container start; rotation requir
 - BLOCKING verdict enforced via release-readiness checklist + manual gate (documented in tasks), not via aggregator membership.
 - Excluded from `stage11-monitoring`/`stage11-complete` (per aggregator proposal: separate workflow / post-CD / governance).
 - Security; no merge gate. Veredicto: ver proposal.md.
+
+## Resultados de implementación (2026-12-21)
+
+- ADR-001 confirmada: ECS Fargate + Secrets Manager/SSM con ARN injection; Vault/ESO descartados (K8s-specific).
+- ADR-002: el audit exige `task.startedAt > secret.lastRotatedAt` (estricto; empate = obsoleta).
+- ADR-003: metadata de Secrets Manager (`LastRotatedDate`) / SSM (`LastModifiedDate`) tienen prioridad; fallback a `lastRotatedAt` manual del inventario.
+- Inventario SSOT: `config/secret-rotation.inventory.json` (clases `database`, `thirdPartyTokens`, `deployCredentials`, max age, última rotación y `expiryAlert`).
+- Workflow separado `.github/workflows/secret-rotation-audit.yml` gateado por `SECRET_ROTATION_AUDIT_ENABLED == 'true'`, OIDC, evidencia `evidence-secret-rotation-audit-<run_id>` 90 días; excluido de `deploy.yml` y de los agregadores (gate por checklist/gate manual).
+- Force-new-deployment: automático en staging; en production requiere `approve_force_production` y emite alerta si falta aprobación.
+- No credenciales CI de larga duración: `auditCiCredentials` escanea `.github/workflows` y exige `role-to-assume` (OIDC) en `configure-aws-credentials`; confirma el proveedor OIDC en `infrastructure/modules/iam-oidc`.
+- Validación local con `config/secret-rotation.sample-staging-input.json` (PASS); ejecución real en staging pendiente/unverified (sin credenciales ni cluster AWS en este entorno).

@@ -57,3 +57,23 @@ costs more than the extra tokens.
   permissive CORS.
 - Every entry includes `file` and `line`, plus the concrete fix.
 - Do not report a category you checked and found clean; report only findings.
+
+## Severity mapping
+
+| Severity | Use for                                                           | Blocking?                    |
+| -------- | ----------------------------------------------------------------- | ---------------------------- |
+| CRITICAL | Security vulnerabilities, data loss risks, crashes                | Yes                          |
+| HIGH     | Bugs, performance issues, missing error handling                  | Yes                          |
+| MEDIUM   | Code quality, maintainability, minor bugs                         | Yes (by default, negotiable) |
+| LOW      | Style preferences, micro-optimizations                            | No (`Optional`)              |
+| NIT      | Style/preference not mandated by the style guide; typo in comment | No                           |
+
+## Finding format
+
+Each finding MUST include:
+
+- **Category tag**: `[correctness]` `[security:OWASP Axx]` `[perf]` `[design]` `[test]` `[docs]` `[style]`
+- **Scope**: `blocking` (must fix before merge) or `follow-up` (can be a separate issue)
+- **Anchor**: `file:line` (or diff anchor) — never "in the auth module"
+- **Why it matters**: concrete failure scenario or principle (cite the rule: style guide §, OWASP category, ADR #)
+- **Suggested direction** (not a mandated rewrite): "consider X because Y"

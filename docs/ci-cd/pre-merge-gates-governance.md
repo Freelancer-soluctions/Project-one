@@ -1158,3 +1158,165 @@ Para que este artículo no sea un ejercicio de deseos, el estado **verificado** 
   `ci-commit-lint-governance` (archivado), `ci-pr-metadata-governance` (archivado), `ci-prebuild-substage-structure` +
   `ci-sast-governance` (activos en la rama)
 - Ruleset `21227644` — verificado por API (read-only): 4 status checks con `integration_id=15368`, `bypass_actors: []`
+- `ci-dag-gaps-implementation` — implementado (cancel-semantics en 10 aggregators, test-discovery matrix fan-out, DAG structural test en `tests/ci/dag-structural.test.mjs`, observability step en ci-complete). Ver `openspec/changes/ci-dag-gaps-implementation/`.
+
+### 4.16 Unit Tests (Vitest) — capacidades implementadas y gaps identificados (research 2026-12-26)
+
+**Capa:** L3 (infraestructura del pipeline) · **No es check de governance por sí mismo**
+
+#### Capacidades Unit Tests ya implementadas
+
+Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) implementa capacidades avanzadas:
+
+| Capacidad                  | Implementación                                                                             | Referencia                           |
+| -------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------ |
+| Unit Tests (Vitest)        | vitest run (client) / vitest run ".unit.test" (server)                                     | apps/\*/package.json                 |
+| Coverage (v8)              | @vitest/coverage-v8, reporters junit/json/blob                                             | vitest.config.\*                     |
+| Per-file thresholds        | Glob thresholds con perFile: true (100% schemas/constants) + ratchet floor 60%             | vitest.config.ts:72-92               |
+| TIA (Test Impact Analysis) | Diff-scoped vs full suite, fallback a suite completa si 0 tests matched                    | ci.yml test-unit-client/server       |
+| Flaky quarantine           | .github/flaky-quarantine.yml + quarantine-exclude.mjs                                      | ci.yml test-unit-\*                  |
+| Smart test ordering        | Fail-first sequencer (vitest.sequencer.js), TTFF/first-fail metric, order-dependence audit | docs/learning/smart-test-ordering.md |
+| Test sharding              | Vitest --shard, matrix fan-out (ci-dag-gaps-implementation)                                | ci.yml test-unit-\*                  |
+| Coverage merge gate        | vitest merge-reports para sharding                                                         | ci.yml                               |
+| Property-Based Testing     | fast-check, .properties.unit.test pattern                                                  | apps/\*/package.json                 |
+| Contract testing           | Pact consumer/provider + vitest.pact.config.js                                             | apps/\*/package.json                 |
+| Mutation testing (PR)      | Stryker --incremental --mutate file:lines, PR comment                                      | mutation-pr.yml                      |
+| Snapshot testing           | test:snapshot/test:snapshot:refresh + nightly drift detection                              | nightly-full-suite.yml               |
+| Test retry                 | retry: 2 + vitest-flaky-reporter.mjs                                                       | vitest.config.\*                     |
+| Per-test timeout           | testTimeout: 30000, hookTimeout, teardownTimeout                                           | vitest.config.\*                     |
+| Async leak detection       | detectAsyncLeaks: true, logHeapUsage: true (parcial)                                       | vitest.config.\*                     |
+| MSW for API mocking        | Mock Service Worker para tests de integración                                              | apps/client                          |
+
+#### Traps de Vitest que evitamos correctamente
+
+1. Results cache en CI: No cacheamos results cache (reordena tests, señal no-determinista)
+2. vi.mock cache poisoning: Documentado incidente 2026-10-03; isolate: true por defecto
+3. Empty matrix en GHA: Fallback empty-diff en test-discovery para evitar matrix vacío
+4. Flaky test auto-restore: Quarantine requiere verificación humana (no auto-restore a 7 días)
+
+---
+
+#### Gaps identificados (research 2026-12-26)
+
+##### P0 — CI runs serializados: maxWorkers: 1 (NO implementado)
+
+**Qué es:** Ambos configs fuerzan maxWorkers: 1 en CI, serializando toda la ejecución. Vitest 5 (v5.0.0 Sep 2026) entrega paralelización mejorada (pool: threads más rápido que forks, shared Vite server para inline projects, fewer worker round-trips).
+
+**Por qué no lo tenemos:** Configuración legacy de maxWorkers: 1, probablemente para evitar race conditions en tests con estado compartido.
+
+**Qué se implementaría:**
+
+- Actualizar Vitest a v5.1.2+ (prerequisito: Node >=22.12, Vite >=6.4, 65 breaking changes)
+- Cambiar maxWorkers: 1 a pool: 'threads' con workers múltiples
+- Gated por vitest doctor y métricas de duración antes de activar
+- Mantener isolate: true por defecto
+
+**Por qué implementarlo:** Single-worker CI es el costo dominante de wall-clock. La paralelización es el lever de mayor ROI. Vitest 5 existe precisamente para esto.
+
+**Prioridad:** P0 — alto valor, medio riesgo (65 breaking changes).
+
+---
+
+##### P0 — Vitest 4 a 5 upgrade (NO implementado)
+
+**Qué es:** Actualizar de Vitest v4.1.12 a v5.1.2+. v5 tiene 65 breaking changes pero entrega paralelización mejorada, fsModuleCache estable, --last-failed, bench rewrite y vitest doctor.
+
+**Por qué no lo tenemos:** No se ha priorizado el upgrade. v4 sigue funcionando.
+
+**Qué se implementaría:**
+
+- Actualizar vitest a v5.1.2+ en package.json (root, client, server)
+- Verificar compatibilidad con Node >=22.12 y Vite >=6.4
+- Corregir 65 breaking changes
+- Validar suite completa
+
+**Por qué implementarlo:** Prerequisito para la paralelización (P0) y para fsModuleCache, --last-failed, bench rewrite.
+
+**Prioridad:** P0 — prerequisito.
+
+---
+
+##### P1 — Transform-cache CI caching (NO implementado)
+
+**Qué es:** Cachear node_modules/.vite (Vite transform cache) keyed on hashFiles('package-lock.json') con restore-keys. La línea exclude: node_modules/.cache/vitest en setup-monorepo es no-op (actions/cache no soporta exclude).
+
+**Por qué no lo tenemos:** La configuración actual cachea node_modules pero no el cache de Vite transforms. La línea de exclude es un no-op que da falsa sensación de caching.
+
+**Qué se implementaría:**
+
+- Eliminar la línea exclude: node_modules/.cache/vitest (no-op)
+- Agregar step de cache de node_modules/.vite keyed on hashFiles('\*\*/package-lock.json') con restore-keys
+- NO cachear results cache (reordena tests, señal no-determinista)
+
+**Por qué implementarlo:** Bajo costo, win comprobado (BuildPulse Vitest cache guide 2026-06). El cache de transforms es determinista (keyed on lockfile).
+
+**Prioridad:** P1 — bajo costo, win comprobado.
+
+---
+
+##### P1 — Flaky auto-detection cross-run (NO implementado)
+
+**Qué es:** Detección cross-run de tests flaky (mismo SHA, outcomes flippantes) con auto-quarantine por failure-rate policy. La industry baseline (BuildPulse, Trunk, Datadog Test Optimization) es detección cross-run con auto-quarantine.
+
+**Por qué no lo tenemos:** La quarantine es YAML manual (.github/flaky-quarantine.yml). No hay detección cross-run ni auto-quarantine.
+
+**Qué se implementaría:**
+
+- Extender flaky-metric.mjs para comparar outcomes del mismo test en múltiples runs del mismo commit SHA
+- Auto-quarantine: agregar a quarantine.yml si failure-rate >=3 en 5 runs
+- Auto-move to Fixed: remover de quarantine si pasa en N runs consecutivos
+- Generar reporte de tests flaky en cada run (artifact)
+
+**Por qué implementarlo:** La quarantine manual no escala. La industry baseline es auto-detection con JUnit XML (que ya emitimos). BuildPulse/Trunk/Datadog soportan GitHub Actions + JUnit.
+
+**Prioridad:** P1 — industry baseline; ya emitimos JUnit.
+
+---
+
+##### P1 — Async leak detection (NO implementado)
+
+**Qué es:** Activar detectAsyncLeaks: true y logHeapUsage: true en configs de CI. Agregar heap-based retention assertions con @memlab/core (tagObject + hasObjectWithTag).
+
+**Por qué no lo tenemos:** Los flags existen en config pero solo why-is-node-running es un script manual de debug.
+
+**Qué se implementaría:**
+
+- Activar detectAsyncLeaks: true y logHeapUsage: true en configs de CI
+- Instalar @memlab/core como devDependency
+- Crear tests de retención con tagObject + hasObjectWithTag para componentes críticos
+
+**Por qué implementarlo:** Config-only, bajo riesgo. Detecta bug class que el reporter solo insinúa. @memlab/core proporciona assertions de retención.
+
+**Prioridad:** P1 — config-only, bajo riesgo.
+
+---
+
+##### P2 — Benchmark regression gate (NO implementado)
+
+**Qué es:** Crear .bench.\* files con baselines commiteadas. Gate nightly non-blocking a blocking tras calibración. Vitest 5 reescribió benchmarking (bench fixture, writeResult, bench.compare).
+
+**Por qué no lo tenemos:** No hay archivos .bench.\* en el repositorio.
+
+**Qué se implementaría:**
+
+- Crear archivos .bench.ts para componentes críticos de performance
+- Commitear baselines con writeResult/bench.from()
+- Crear job de benchmark en ci.yml (nightly, non-blocking)
+- Calibrar threshold y cambiar a blocking tras validación
+
+**Por qué implementarlo:** Solo si performance importa al dominio. Vitest 5 bench baseline pattern está listo.
+
+**Prioridad:** P2 — solo si performance importa.
+
+---
+
+##### P2 — Vitest Browser Mode (NO implementado)
+
+**Qué es:** Configurar Vitest Browser Mode con @vitest/browser-playwright para componentes DOM-heavy que jsdom sub-testea (focus, overlays, eventos reales).
+
+**Por qué no lo tenemos:** Client es jsdom-only. No hay configuración de Browser Mode.
+
+**Qué se implementaría:**
+
+- Instalar @vitest/browser-playwright como devDependency
+- Configurar Browser Mode para com

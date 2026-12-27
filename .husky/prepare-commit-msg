@@ -12,6 +12,24 @@ src="$2"
 # D2 — merge commits exentos (git no tiene flag de signoff para merge; ambos tools los exentan).
 [ "$src" = "merge" ] && exit 0
 
+# G-CS-1 (change ci-stage1-governance, design D1-D3) — defense-in-depth advisory:
+# ¿`commit.gpgsign=true`? Si no, avisar TEMPRANO (antes de crear el commit) en vez
+# de descubrirlo en pre-push (L2) o CI. SOLO AVISA, NUNCA bloquea (fail-open).
+# El `|| gpgsign=""` es OBLIGATORIO: sin él, un `git config` con exit≠0 abortaría
+# el hook bajo `set -e` y BLOQUEARÍA el commit (spec commit-signing-local,
+# escenario "degrades gracefully").
+gpgsign=$(git config --get commit.gpgsign 2>/dev/null) || gpgsign=""
+if [ "$gpgsign" != "true" ]; then
+  cat >&2 <<'WARN' || true
+⚠  prepare-commit-msg: commit.gpgsign NO está configurado como 'true' — este commit
+   no se firmará automáticamente. Para configurar el firma de commits (SSH ed25519):
+     git config commit.gpgsign true
+     git config gpg.format ssh
+   Pasos completos de setup: docs/learning/ci-cd/05b-commit-signing.md
+   (aviso advisory: el commit NO se bloquea; pre-push (L2) sigue siendo la safety net)
+WARN
+fi
+
 # Sin fichero legible no hay nada que reparar — salir sin tocar nada.
 [ -n "$msg" ] && [ -f "$msg" ] && [ -r "$msg" ] || exit 0
 
