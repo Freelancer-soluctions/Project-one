@@ -8,7 +8,7 @@ Define la política, la configuración y el alcance de snapshot testing en `apps
 
 ### Requirement: Snapshot configuration is declared in the client Vitest config
 
-`apps/client/vitest.config.js` SHALL declare `test.snapshotFormat` with a bounded output size (`maxOutputLength: 10000`) and `test.update` resolved explicitly from the environment: `'none'` when `process.env.CI` is truthy, `'new'` otherwise. No other Vitest config file SHALL enable snapshot writes.
+`apps/client/vitest.config.js` SHALL declare `test.snapshotFormat` with a bounded output size (`maxOutputLength: 25000`) and `test.update` resolved explicitly from the environment: `'none'` when `process.env.CI` is truthy, `'new'` otherwise. No other Vitest config file SHALL enable snapshot writes.
 
 #### Scenario: Local run creates missing snapshots only
 
@@ -22,8 +22,8 @@ Define la política, la configuración y el alcance de snapshot testing en `apps
 
 #### Scenario: The output budget does not truncate reviewed snapshots
 
-- **WHEN** before phase F2 a throwaway component that serializes to more than 10000 characters is rendered through a snapshot test
-- **THEN** the produced snapshot contains no truncation or collapse marker; if it does, the budget SHALL be raised (e.g. `maxOutputLength: 100000`) and re-verified before any real snapshot lands
+- **WHEN** before phase F2 a throwaway component that serializes to more than 25000 characters is rendered through a snapshot test
+- **THEN** the produced snapshot contains no truncation or collapse marker; if it does, the budget SHALL be raised and re-verified before any real snapshot lands
 
 ### Requirement: Snapshot update scripts are local-only and CI scripts never update
 
@@ -76,7 +76,7 @@ The snapshot suite SHALL run inside the existing STAGE 2 PRE-BUILD testing subst
 #### Scenario: CI runs are deterministic for snapshots
 
 - **WHEN** the suite runs on the CI runner (`CI=true`)
-- **THEN** execution stays deterministic — `maxWorkers: 1` from the `CI` branch of `vitest.config.js`, `pool: 'forks'` with default isolation, fixtures frozen per test, `vi.setSystemTime` for dates, i18n fixed to `'en'` and per-test MSW handlers — so the same committed snapshots pass on every run
+- **THEN** execution stays deterministic — `maxWorkers: 2` from the `CI` branch of `vitest.config.js`, Vitest's default `pool: 'forks'` with `isolate: true`, fixtures frozen per test, `vi.setSystemTime` for dates, i18n fixed to `'en'` and per-test MSW handlers — so the same committed snapshots pass on every run
 
 ### Requirement: Snapshot tests live in `*.ui.test.jsx` files with deterministic inputs
 
@@ -274,7 +274,7 @@ A deterministic text gate SHALL verify that no update flag (`-u`, `--update`, `-
 
 ### Requirement: Snapshot size is bounded by lint with an advisory calibration phase
 
-The rule `vitest/no-large-snapshots` (available in `@vitest/eslint-plugin`, root `package.json:93`, but not part of `vitest.configs.recommended`) SHALL be enabled in `eslint.config.js` with `maxSize: 50` and `inlineMaxSize: 50`, initially scoped to snapshot artifacts `**/__snapshots__/*.snap` so that `client-lint` (`apps/client/package.json:19`, `--max-warnings 0`) is unaffected. Enforcement SHALL run in a dedicated job `client-snapshot-size` (promoted to blocking: NO `continue-on-error`, path-scoped to client PRs, IN `prebuild-tests-complete.needs`), following the repo's advisory → blocking calibration pattern (promotion executed 2026-11-03 by owner exception; cause recorded). The calibration debt SHALL be burned down: the 19 inline blocks above 50 lines (max 262, measured 2026-10-28) remediated to subtree snapshots, and oversized `.snap` entries (74 of 258 above 50 lines, max 138) segmented toward the table subtree. `snapshotFormat.maxOutputLength` (`apps/client/vitest.config.js:109`, currently 100000) SHALL be reduced only after a full-suite run at the reduced budget shows zero truncation/collapse markers. Promotion of the size gate to blocking (remove `continue-on-error`, extend the rule to `*.ui.test.jsx` inline snapshots inside the main client lint block) was executed as a single atomic PR on 2026-11-03 by owner decision, bypassing the ≥2-week advisory window (cause recorded in tasks.md 7.1/7.3 and design D8). The external dependency `ci-testing-gate-promotion` (prerequisite 0bis.6 and the FASE 2 promotion of the five tier-1 testing jobs) is satisfied as of 2026-10-29. This change SHALL NOT touch the `continue-on-error` rollback flags of that change's jobs.
+The rule `vitest/no-large-snapshots` (available in `@vitest/eslint-plugin`, root `package.json:93`, but not part of `vitest.configs.recommended`) SHALL be enabled in `eslint.config.js` with `maxSize: 50` and `inlineMaxSize: 50`, initially scoped to snapshot artifacts `**/__snapshots__/*.snap` so that `client-lint` (`apps/client/package.json:19`, `--max-warnings 0`) is unaffected. Enforcement SHALL run in a dedicated job `client-snapshot-size` (promoted to blocking: NO `continue-on-error`, path-scoped to client PRs, IN `prebuild-tests-complete.needs`), following the repo's advisory → blocking calibration pattern (promotion executed 2026-11-03 by owner exception; cause recorded). The calibration debt SHALL be burned down: the 19 inline blocks above 50 lines (max 262, measured 2026-10-28) remediated to subtree snapshots, and oversized `.snap` entries (74 of 258 above 50 lines, max 138) segmented toward the table subtree. `snapshotFormat.maxOutputLength` (`apps/client/vitest.config.js:109`, fixed at 25000) SHALL be reduced only after a full-suite run at the reduced budget shows zero truncation/collapse markers. Promotion of the size gate to blocking (remove `continue-on-error`, extend the rule to `*.ui.test.jsx` inline snapshots inside the main client lint block) was executed as a single atomic PR on 2026-11-03 by owner decision, bypassing the ≥2-week advisory window (cause recorded in tasks.md 7.1/7.3 and design D8). The external dependency `ci-testing-gate-promotion` (prerequisite 0bis.6 and the FASE 2 promotion of the five tier-1 testing jobs) is satisfied as of 2026-10-29. This change SHALL NOT touch the `continue-on-error` rollback flags of that change's jobs.
 
 #### Scenario: An oversized snapshot entry is reported without blocking
 
@@ -293,12 +293,12 @@ The rule `vitest/no-large-snapshots` (available in `@vitest/eslint-plugin`, root
 
 #### Scenario: Reducing the output budget does not truncate reviewed snapshots
 
-- **WHEN** `snapshotFormat.maxOutputLength` is lowered from 100000 and the full client suite is rerun
-- **THEN** no committed snapshot contains a truncation/collapse marker at the new budget; otherwise the budget stays and the oversized entries are segmented first
+- **WHEN** `snapshotFormat.maxOutputLength` is set to 25000 and the full client suite is rerun
+- **THEN** no committed snapshot contains a truncation/collapse marker at the budget; otherwise the budget stays and the oversized entries are segmented first
 
 ### Requirement: Snapshot files without an owning test fail the orphan gate
 
-A deterministic script SHALL fail with exit 1 when any `.snap` file under `apps/client/src/**/__snapshots__/` has no owning test file — the sibling `__snapshots__/<name>.snap` requires `<name>` in the snapshots directory's parent directory to exist and to reference snapshot matchers — and SHALL additionally flag a snapshot whose owner test no longer calls `toMatchSnapshot`/`toMatchInlineSnapshot`. The script SHALL run in the blocking job `client-snapshot-size` (same job, additional step; promoted: NO `continue-on-error`, path-scoped to client PRs), and the baseline SHALL be verified clean before merging (2026-10-28: 20 `.snap` files, 0 orphans verified). Renaming or deleting a test in a PR therefore surfaces its orphaned snapshot in the same PR instead of waiting for Vitest's obsolete-snapshot failure in CI.
+A deterministic script SHALL fail with exit 1 when any `.snap` file under `apps/client/src/**/__snapshots__/` has no owning test file — the sibling `__snapshots__/<name>.snap` requires `<name>` in the snapshots directory's parent directory to exist and to reference snapshot matchers — and SHALL additionally flag a snapshot whose owner test no longer calls `toMatchSnapshot`/`toMatchInlineSnapshot`/`toMatchTableSnapshot`. The script SHALL run in the blocking job `client-snapshot-size` (same job, additional step; promoted: NO `continue-on-error`, path-scoped to client PRs), and the baseline SHALL be verified clean before merging (2026-10-28: 20 `.snap` files, 0 orphans verified). Renaming or deleting a test in a PR therefore surfaces its orphaned snapshot in the same PR instead of waiting for Vitest's obsolete-snapshot failure in CI.
 
 #### Scenario: Deleting a test leaves an orphan that the gate flags
 

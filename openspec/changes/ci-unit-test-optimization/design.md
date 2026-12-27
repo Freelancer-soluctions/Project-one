@@ -100,6 +100,22 @@ Agregar heap-based retention assertions con `@memlab/core` para tests de retenci
 **Razón:** Vitest 5 reescribió benchmarking (`bench` como test-context fixture, `writeResult`/`bench.from()`
 baselines, `bench.compare`). Non-blocking primero para calibrar, luego blocking.
 
+### D7: Pre-push scoped tests fix
+
+**Decisión:** Modificar pre-push-tests.mjs para verificar disponibilidad de DB antes de ejecutar tests, y eliminar el fallback a suite completa cuando --changed falla por error de DB o 0 tests.
+
+**Razón:** El fallback a suite completa se activa cuando --changed falla (por falta de DB) o ejecuta 0 tests. Esto hace que el hook parezca ejecutar toda la suite, lo que no es el comportamiento deseado. El hook debe solo ejecutar tests de archivos cambiados.
+
+**Implementación:**
+
+- Verificar si PostgreSQL está disponible (localhost:5432) antes de ejecutar tests
+- Si no hay DB: skip con aviso, salir 0 (no bloquear push)
+- Si --changed falla por error de DB: propagar error (exit 1), NO hacer fallback
+- Si --changed ejecuta 0 tests: skip con aviso, NO hacer fallback
+- Fallback a suite completa solo cuando --changed ejecuta tests exitosamente pero el reporte JSON no se genera
+
+**Alternativa considerada:** Mantener el fallback actual. Rechazada porque el usuario reporta que el hook parece ejecutar toda la suite, lo que no es el comportamiento deseado.
+
 ## Risks / Trade-offs
 
 - [Vitest 5 upgrade puede romper tests existentes] → Mitigación: upgrade incremental, validar suite completa
