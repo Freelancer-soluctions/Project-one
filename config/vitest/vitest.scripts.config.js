@@ -13,7 +13,11 @@ const ROOT = path.resolve(__dirname, '..', '..');
 export default defineConfig({
   test: {
     root: ROOT,
-    include: ['scripts/ci/*.test.mjs', 'scripts/*.test.mjs'],
+    include: [
+      'scripts/ci/*.test.mjs',
+      'scripts/*.test.mjs',
+      'tests/ci/**/*.test.mjs',
+    ],
     environment: 'node',
   },
 });
