@@ -18,7 +18,7 @@
     "e2e"
   ],
   "engines": {
-    "node": ">=22.11",
+    "node": ">=22.12",
     "npm": ">=10.9.0"
   },
   "scripts": {
@@ -40,6 +40,7 @@
     "test:client": "npm run test --workspace=client-react",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "test:scripts": "vitest run --config config/vitest/vitest.scripts.config.js",
+    "test:bench": "npm run test:bench --workspaces --if-present",
     "a11y:check": "node scripts/ci/a11y-baseline.mjs --reports-dir=e2e/a11y-reports/violations --baseline=e2e/a11y-baseline.json",
     "a11y:baseline:update": "node scripts/ci/a11y-baseline.mjs --reports-dir=e2e/a11y-reports/violations --baseline=e2e/a11y-baseline.json --update",
     "test:pbt": "npm run test:pbt --workspaces --if-present",
@@ -102,6 +103,8 @@
     "snapshot:update-gate": "node scripts/ci/snapshot-update-gate.mjs",
     "snapshot:orphan-check": "node scripts/ci/snapshot-orphan-check.mjs",
     "snapshot:size-check": "eslint \"apps/client/src/**/__snapshots__/*.snap\" --max-warnings 0",
+    "snapshot:pr-diff": "node scripts/ci/snapshot-pr-diff.mjs",
+    "snapshot:coverage": "node scripts/ci/snapshot-coverage.mjs",
     "clean": "rimraf dist coverage .cache reports .vitest-reports test-results tsconfig.tsbuildinfo apps/client/tsconfig.tsbuildinfo apps/server/tsconfig.tsbuildinfo",
     "clean:all": "rimraf dist coverage .cache reports .vitest-reports test-results tsconfig.tsbuildinfo apps/client/dist apps/server/dist apps/client/.vitest-reports apps/server/.vitest-reports apps/client/.cache apps/server/.cache apps/client/tsconfig.tsbuildinfo apps/server/tsconfig.tsbuildinfo"
   },
@@ -139,7 +142,7 @@
     "semantic-release": "25.0.9",
     "typescript": "5.9.3",
     "typescript-eslint": "8.71.2",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "why-is-node-running": "2.3.0",
     "yaml": "2.9.1"
   },
