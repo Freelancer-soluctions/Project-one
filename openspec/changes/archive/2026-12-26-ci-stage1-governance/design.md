@@ -90,12 +90,47 @@ al abrir el PR.
 
 ### D6: Paths filter
 
-**Decisión:** Añadir `paths` y `paths-ignore` al trigger para solo ejecutar en cambios de código:
+**Decisión:** Usar un único filtro `paths` con negaciones `!` para solo ejecutar en cambios de código.
+GitHub NO permite combinar `paths` y `paths-ignore` en el mismo evento (workflow inválido); el mecanismo
+documentado para incluir y excluir a la vez es `paths` con patrones negados (`!`), que se evalúan en orden:
 
-- `paths: ['apps/**', 'scripts/**', 'eslint.config.js', '.github/workflows/**']`
-- `paths-ignore: ['docs/**', 'openspec/**', '**/*.md']`
+- `paths: ['apps/**', 'scripts/**', 'eslint.config.js', '.github/workflows/**', '!docs/**', '!openspec/**', '!**/*.md']`
+
+Esto satisface ambos escenarios del spec: una PR solo de docs no dispara el workflow, y una PR con cambios
+de código (aunque también toque docs) sí lo dispara.
 
 ### D7: Skip label
 
 **Decisión:** Añadir una condición `if: !contains(github.event.pull_request.labels.*.name, 'skip-ai-review')`
 para permitir opt-out manual en PRs triviales.
+
+## Additional Design: pr-metadata-complete Aggregator (G-CR-5)
+
+### D8: Aggregator pattern (same as ci-complete)
+
+**Decisión:** Añadir un job `pr-metadata-complete` en `pr-metadata.yml` que:
+
+- `needs: [pr-title-lint, pr-body-lint]`
+- `if: always()`
+- Verifica que ambos jobs terminaron en `success` (fail-closed ante `failure`/`cancelled`)
+- `name: 'Governance: PR Metadata Complete'` (contrato congelado para binding al ruleset)
+
+**Alternativas consideradas:**
+
+- (A) Bindear `Governance: PR Title Lint` directamente al ruleset (1 comando, sin código nuevo)
+- (B) Crear agregador `pr-metadata-complete` (código + binding, patrón uniforme con ci-complete)
+
+**Decisión:** (B) por consistencia con el patrón del repo (ci-complete, prebuild-\*-complete). El usuario
+bindeará `Governance: PR Metadata Complete` al ruleset 21227644 reemplazando `Governance: PR Body Lint`.
+
+Nota de divergencia deliberada respecto a `ci-complete` (ci.yml:5891-5922): `ci-complete` es estricto
+ante `skipped` (un skip tienta el agregador), mientras que `pr-metadata-complete` NO falla ante un
+dependency skipped (p. ej. PR de bot, donde `pr-body-lint` se salta por diseño). Esto es intencional:
+ambos jobs corren en todos los PRs, y el único skip legítimo es el de bot, que debe dejar el agregador
+verde.
+
+### D9: Sin skip-authorization
+
+**Decisión:** A diferencia de los agregadores de ci.yml (que tienen skip-authorization por path/event), el
+agregador de pr-metadata no necesita skip-authorization porque ambos jobs corren en todos los PRs (sin
+path-scoping). El único skip legítimo es en `merge_group` (donde pr-title-lint se skipea por diseño).

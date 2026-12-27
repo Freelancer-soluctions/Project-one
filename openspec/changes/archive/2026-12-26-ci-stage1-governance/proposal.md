@@ -38,6 +38,7 @@ local identificados en el análisis shift-left. Se irán agregando más items co
 - **G-CR-2 (pendiente):** Mitigaciones de tokens en `opencode-review.yml`: `paths-ignore` (docs, openspec, \*.md), `skip-ai-review` label para opt-out, concurrency `cancel-in-progress: true` (ya implementado).
 - **G-CR-3 (verificado):** `required_approving_review_count=1` en ruleset 21227644 — correcto, no requiere cambio.
 - **G-CR-4 (documentado):** SonarQube PR analysis inactivo por falta de credenciales (decisión D2). No es gap de código. Se complementa con opencode-review (AI review) que cubre feedback cualitativo, mientras SonarQube cubre métricas deterministas (complejidad, duplicación, cobertura). Ambos son informativos (no gate). Activar SonarQube solo si se decide D2 y se obtienen credenciales.
+- **G-CR-5 (nuevo):** Crear agregador `pr-metadata-complete` en `pr-metadata.yml` que necesite `pr-title-lint` + `pr-body-lint`, siguiendo el patrón de `ci-complete`. El usuario bindeará `Governance: PR Metadata Complete` al ruleset 21227644 (reemplazando `Governance: PR Body Lint`) para que ambos checks (título + cuerpo) bloqueen el merge. El agregador debe usar `if: always()` y manejar `failure`/`cancelled`/`skipped`.
 
 ## Capabilities
 
@@ -53,6 +54,9 @@ local identificados en el análisis shift-left. Se irán agregando más items co
 - `ci-opencode-code-review`: añadir requisitos de mitigación de consumo de tokens — `paths` filter para solo
   ejecutar en cambios de código, trigger solo en `opened`/`ready_for_review` (no en cada `synchronize`),
   `paths-ignore` para docs/openspec/markdown, y skip label `skip-ai-review` para opt-out manual.
+- `ci-pr-metadata-governance`: añadir requisito de agregador `pr-metadata-complete` que necesite `pr-title-lint` +
+  `pr-body-lint` y reporte un único status check `Governance: PR Metadata Complete`, siguiendo el patrón de
+  `ci-complete` (agregador estricto con `if: always()`).
 
 ## Impact
 
