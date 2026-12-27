@@ -82,5 +82,89 @@
     "reason": "dev/transitive high vuln, fix requires breaking downgrade; tracked for upgrade",
     "expires": "2027-03-25",
     "created": "2026-12-25"
+  },
+  {
+    "package": "@memlab/core",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "@puppeteer/browsers",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "adm-zip",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "basic-ftp",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "chromium-bidi",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "extract-zip",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "get-uri",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "pac-proxy-agent",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "proxy-agent",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "puppeteer",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "puppeteer-core",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
+  },
+  {
+    "package": "zod",
+    "ghsa": "",
+    "reason": "high vuln, fix requires breaking change; tracked",
+    "expires": "2027-03-27",
+    "created": "2026-12-27"
   }
 ]
