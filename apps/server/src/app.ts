@@ -52,7 +52,7 @@ app.use(telemetry.middleware);
 // Health check endpoint (para validación de preview/CI)
 // Checks DB connectivity via Prisma; returns 200 if healthy, 503 if degraded
 app.get('/health', async (req, res) => {
-  const timeoutMs = 500; // Keep health check fast (<500ms)
+  const timeoutMs = 2000; // Allow cold DB connection (CI runner)
 
   let dbStatus = 'ok';
 
