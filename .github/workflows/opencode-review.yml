@@ -1,7 +1,22 @@
 name: OpenCode AI Code Review
 
+# G-CR-1/G-CR-2 (change ci-stage1-governance): el trigger pull_request corre solo en
+# opened/ready_for_review (no en synchronize) y se acota a cambios de código.
+# NOTA: GitHub no permite usar `paths` y `paths-ignore` a la vez en el mismo evento
+# ("You cannot use both the paths and paths-ignore filters for the same event"); el
+# mecanismo documentado para incluir y excluir a la vez es `paths` con negaciones `!`.
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, ready_for_review]
+    paths:
+      - 'apps/**'
+      - 'scripts/**'
+      - 'eslint.config.js'
+      - '.github/workflows/**'
+      - '!docs/**'
+      - '!openspec/**'
+      - '!**/*.md'
 
 permissions:
   contents: read
@@ -11,8 +26,14 @@ permissions:
 jobs:
   opencode-review:
     name: opencode-review
+    # G-CR-2 (design D7): opt-out manual con label `skip-ai-review` (evita consumo
+    # de tokens en PRs triviales). En workflow_dispatch no hay pull_request →
+    # contains(null, ...) = false → el job corre.
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-ai-review') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # G-CR-2 (task 2.3): advisory, NO blocking — el feedback de IA es cualitativo;
+    # un fallo del runner no debe bloquear el merge. Se mantiene por diseño.
     continue-on-error: true
     concurrency:
       group: opencode-review-${{ github.event.pull_request.number }}

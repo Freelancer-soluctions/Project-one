@@ -140,3 +140,34 @@ jobs:
       - name: Skip on merge_group
         if: github.event_name == 'merge_group'
         run: echo "✅ Merge queue — a merge-queue entry has no pull request body to validate"
+
+  # ═══════════════════════════════════════════════════════════════
+  # G-CR-5 (change ci-stage1-governance, design D8/D9): AGREGADOR.
+  # POR QUÉ EXISTE: consolidar `pr-title-lint` + `pr-body-lint` en UN ÚNICO
+  # required check `Governance: PR Metadata Complete` (patrón ci-complete de
+  # ci.yml), para que AMBOS validaciones bloqueen el merge. El usuario bindeará
+  # este contexto al ruleset 21227644 reemplazando `Governance: PR Body Lint`.
+  # `if: always()` para reportar aunque un dependency falle/cancele (fail-closed
+  # ante failure/cancelled). Sin skip-authorization (D9): ambos jobs corren en
+  # todos los PRs; en merge_group ambos ejecutan su no-op → success, no skip.
+  # ═══════════════════════════════════════════════════════════════
+  pr-metadata-complete:
+    name: 'Governance: PR Metadata Complete' # frozen contract — ruleset 21227644
+    if: always()
+    needs: [pr-title-lint, pr-body-lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: 'Check for failures (strict: failure, cancelled)'
+        # Fail-closed: solo failure o cancelled tientan el agregador.
+        # Un dependency skipped (p. ej. PR de bot) no bloquea, por diseño
+        # (spec: ambos jobs corren en todos los PRs; no skip-auth needed).
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "❌ Governance: PR Metadata Complete — dependency no-success:"
+          echo "$NEEDS"
+          exit 1
