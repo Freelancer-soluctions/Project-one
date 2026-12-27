@@ -130,13 +130,16 @@ export const getAllEvents = async ({
 
   // Search query filter (existing OR block on title/description/speaker)
   if (searchQuery) {
-    conditions.push({
-      OR: [
-        { title: { contains: searchQuery, mode: 'insensitive' } },
-        { description: { contains: searchQuery, mode: 'insensitive' } },
-        { speaker: { contains: searchQuery, mode: 'insensitive' } },
-      ],
-    });
+    const safeSearchQuery = String(searchQuery).replace(/\0/g, '');
+    if (safeSearchQuery) {
+      conditions.push({
+        OR: [
+          { title: { contains: safeSearchQuery, mode: 'insensitive' } },
+          { description: { contains: safeSearchQuery, mode: 'insensitive' } },
+          { speaker: { contains: safeSearchQuery, mode: 'insensitive' } },
+        ],
+      });
+    }
   }
 
   // Type filter: exact match on eventTypeId
