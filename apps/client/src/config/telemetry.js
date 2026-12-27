@@ -218,26 +218,65 @@ function buildTracePayload(config, input, timeMs) {
 }
 
 /**
- * Crea un cliente de telemetría aislado; dependencias inyectables para tests.
+ * Resuelve el estado inicial del cliente a partir de las opciones de `init`.
+ * Nunca lanza: un init fallido devuelve el cliente deshabilitado.
  *
  * @param {{
- *   fetchImpl?: (url: string, init?: Record<string, unknown>) => Promise<unknown>,
- *   sendBeacon?: ((url: string, data: Blob) => boolean) | null,
- *   logger?: Pick<Console, 'info' | 'warn'>,
- *   now?: () => Date,
- *   random?: () => number,
- * }} [options]
+ *   endpoint?: string | null,
+ *   serviceName?: string | null,
+ *   tracesSampleRate?: string | number | null,
+ * }} initOptions
+ * @param {Pick<Console, 'info' | 'warn'>} logger
  */
-export function createTelemetryClient(options = {}) {
-  const defaultFetch = (url, init) => fetch(url, init);
-  const fetchImpl = options.fetchImpl ?? defaultFetch;
-  const sendBeacon = options.sendBeacon ?? null;
-  const logger = options.logger ?? console;
-  const now = options.now ?? (() => new Date());
-  const random = options.random ?? Math.random;
-  let current = { ...DISABLED_CONFIG };
+function resolveInitState(initOptions, logger) {
+  try {
+    const endpoint = normalizeEndpoint(initOptions.endpoint);
+    const serviceName =
+      typeof initOptions.serviceName === 'string' &&
+      initOptions.serviceName.trim() !== ''
+        ? initOptions.serviceName.trim()
+        : DEFAULT_SERVICE_NAME;
+    const tracesSampleRate = parseSampleRate(initOptions.tracesSampleRate);
+    if (!endpoint) {
+      logger.info(
+        `Telemetry disabled: ${OTEL_ENDPOINT_ENV} is not set (no-op)`
+      );
+      return {
+        current: { ...DISABLED_CONFIG, serviceName, tracesSampleRate },
+        result: { enabled: false, reason: 'missing-endpoint' },
+      };
+    }
+    logger.info(
+      `Telemetry enabled: service=${serviceName} endpoint=${endpoint}`
+    );
+    return {
+      current: { enabled: true, endpoint, serviceName, tracesSampleRate },
+      result: { enabled: true },
+    };
+  } catch (error) {
+    logger.warn(
+      `Telemetry init failed; continuing without telemetry: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return {
+      current: { ...DISABLED_CONFIG },
+      result: { enabled: false, reason: 'init-failed' },
+    };
+  }
+}
 
-  async function sendPayload(path, payload) {
+/**
+ * Construye el emisor OTLP del cliente: `sendBeacon` si existe, si no `fetch`.
+ *
+ * @param {{
+ *   fetchImpl: (url: string, init?: Record<string, unknown>) => Promise<unknown>,
+ *   sendBeacon: ((url: string, data: Blob) => boolean) | null,
+ *   logger: Pick<Console, 'info' | 'warn'>,
+ *   getConfig: () => { enabled: boolean, endpoint: string },
+ * }} deps
+ */
+function createSendPayload({ fetchImpl, sendBeacon, logger, getConfig }) {
+  return async function sendPayload(path, payload) {
+    const current = getConfig();
     if (!current.enabled) return false;
     const url = `${current.endpoint}${path}`;
     const body = JSON.stringify(payload);
@@ -259,7 +298,34 @@ export function createTelemetryClient(options = {}) {
       );
       return false;
     }
-  }
+  };
+}
+
+/**
+ * Crea un cliente de telemetría aislado; dependencias inyectables para tests.
+ *
+ * @param {{
+ *   fetchImpl?: (url: string, init?: Record<string, unknown>) => Promise<unknown>,
+ *   sendBeacon?: ((url: string, data: Blob) => boolean) | null,
+ *   logger?: Pick<Console, 'info' | 'warn'>,
+ *   now?: () => Date,
+ *   random?: () => number,
+ * }} [options]
+ */
+export function createTelemetryClient(options = {}) {
+  const defaultFetch = (url, init) => fetch(url, init);
+  const fetchImpl = options.fetchImpl ?? defaultFetch;
+  const sendBeacon = options.sendBeacon ?? null;
+  const logger = options.logger ?? console;
+  const now = options.now ?? (() => new Date());
+  const random = options.random ?? Math.random;
+  let current = { ...DISABLED_CONFIG };
+  const sendPayload = createSendPayload({
+    fetchImpl,
+    sendBeacon,
+    logger,
+    getConfig: () => current,
+  });
 
   return {
     /**
@@ -270,37 +336,9 @@ export function createTelemetryClient(options = {}) {
      * }} [initOptions]
      */
     init(initOptions = {}) {
-      try {
-        const endpoint = normalizeEndpoint(initOptions.endpoint);
-        const serviceName =
-          typeof initOptions.serviceName === 'string' &&
-          initOptions.serviceName.trim() !== ''
-            ? initOptions.serviceName.trim()
-            : DEFAULT_SERVICE_NAME;
-        const tracesSampleRate = parseSampleRate(initOptions.tracesSampleRate);
-        if (!endpoint) {
-          current = {
-            ...DISABLED_CONFIG,
-            serviceName,
-            tracesSampleRate,
-          };
-          logger.info(
-            `Telemetry disabled: ${OTEL_ENDPOINT_ENV} is not set (no-op)`
-          );
-          return { enabled: false, reason: 'missing-endpoint' };
-        }
-        current = { enabled: true, endpoint, serviceName, tracesSampleRate };
-        logger.info(
-          `Telemetry enabled: service=${serviceName} endpoint=${endpoint}`
-        );
-        return { enabled: true };
-      } catch (error) {
-        current = { ...DISABLED_CONFIG };
-        logger.warn(
-          `Telemetry init failed; continuing without telemetry: ${error instanceof Error ? error.message : String(error)}`
-        );
-        return { enabled: false, reason: 'init-failed' };
-      }
+      const resolved = resolveInitState(initOptions, logger);
+      current = resolved.current;
+      return resolved.result;
     },
 
     isEnabled() {

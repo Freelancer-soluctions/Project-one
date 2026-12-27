@@ -2,6 +2,31 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { signInSchema } from '@/modules/auth/utils/schema';
 import { EmployeeSchema } from '@/modules/employees/utils/schema';
+import { assertBalancedGenerator } from './generatorHealth';
+
+const validEmployeeArb = fc.record({
+  name: fc.string({ minLength: 1 }),
+  lastName: fc.string({ minLength: 1 }),
+  dni: fc.string({ minLength: 1 }),
+  email: fc
+    .string({ minLength: 1, maxLength: 10 })
+    .map((s) => (s.replace(/[^a-zA-Z0-9]/g, '') || 'test') + '@example.com'),
+  phone: fc.option(fc.string(), { nil: undefined }),
+  address: fc.option(fc.string(), { nil: undefined }),
+  startDate: fc.date({
+    min: new Date('2000-01-01T00:00:00.000Z'),
+    max: new Date('2100-12-31T23:59:59.999Z'),
+    noInvalidDate: true,
+  }),
+  positionId: fc.integer({ min: 1 }),
+  departmentId: fc.integer({ min: 1 }),
+  salary: fc.string({ minLength: 1 }),
+});
+const invalidEmployeeArb = validEmployeeArb.map((employee) => ({
+  ...employee,
+  name: '',
+}));
+const employeeHealthArb = fc.oneof(validEmployeeArb, invalidEmployeeArb);
 
 describe('zod schema properties', () => {
   it('signInSchema accepts generated valid values', () => {
@@ -24,33 +49,21 @@ describe('zod schema properties', () => {
 
   it('EmployeeSchema accepts generated valid values', () => {
     fc.assert(
-      fc.property(
-        fc.record({
-          name: fc.string({ minLength: 1 }),
-          lastName: fc.string({ minLength: 1 }),
-          dni: fc.string({ minLength: 1 }),
-          email: fc
-            .string({ minLength: 1, maxLength: 10 })
-            .map(
-              (s) => (s.replace(/[^a-zA-Z0-9]/g, '') || 'test') + '@example.com'
-            ),
-          phone: fc.option(fc.string(), { nil: undefined }),
-          address: fc.option(fc.string(), { nil: undefined }),
-          startDate: fc.date({
-            min: new Date('2000-01-01T00:00:00.000Z'),
-            max: new Date('2100-12-31T23:59:59.999Z'),
-            noInvalidDate: true,
-          }),
-          positionId: fc.integer({ min: 1 }),
-          departmentId: fc.integer({ min: 1 }),
-          salary: fc.string({ minLength: 1 }),
-        }),
-        (cand) => {
-          const parsed = EmployeeSchema.safeParse(cand);
-          expect(parsed.success).toBe(true);
-        }
-      )
+      fc.property(validEmployeeArb, (cand) => {
+        const parsed = EmployeeSchema.safeParse(cand);
+        expect(parsed.success).toBe(true);
+      })
     );
+  });
+
+  it('keeps a balanced split between accepted and rejected EmployeeSchema inputs', () => {
+    const distribution = assertBalancedGenerator({
+      arbitrary: employeeHealthArb,
+      classify: (cand) =>
+        EmployeeSchema.safeParse(cand).success ? 'accepted' : 'rejected',
+      label: 'EmployeeSchema',
+    });
+    expect(Object.keys(distribution).sort()).toEqual(['accepted', 'rejected']);
   });
 });
 

@@ -9,6 +9,7 @@ import {
   attendanceCreateSchema,
   attendanceUpdateSchema,
 } from '../../../src/modules/attendance/schemas/attendance.joi.js';
+import { assertBalancedGenerator } from './generatorHealth.js';
 
 /**
  * Invariantes de DOMINIO como propiedades (change `pbt-hardening`, tareas 1.1,
@@ -127,6 +128,28 @@ describe('stock domain invariants', () => {
   it('rejects an empty update patch (no-op PATCH)', () => {
     expect(validate(stockUpdateSchema, {}).error).toBeDefined();
   });
+
+  it('keeps a balanced split between accepted and rejected stock inputs', () => {
+    const validStock = fc
+      .record({
+        quantity: fc.integer({ min: 0, max: 1000 }),
+        minimum: fc.integer({ min: 0, max: 1000 }),
+        maximum: optionalShockValues,
+      })
+      .map(({ quantity, minimum, maximum }) =>
+        stockCandidate(quantity, minimum, maximum)
+      );
+    const invalidStock = fc
+      .integer({ min: -1000, max: -1 })
+      .map((quantity) => stockCandidate(quantity, 0, null));
+    const distribution = assertBalancedGenerator({
+      arbitrary: fc.oneof(validStock, invalidStock),
+      classify: (candidate) =>
+        validate(stockCreateSchema, candidate).error ? 'rejected' : 'accepted',
+      label: 'stockCreateSchema',
+    });
+    expect(Object.keys(distribution).sort()).toEqual(['accepted', 'rejected']);
+  });
 });
 
 describe('attendance domain invariants (schema scope)', () => {
@@ -192,5 +215,23 @@ describe('attendance domain invariants (schema scope)', () => {
 
   it('rejects an empty update patch (no-op PATCH)', () => {
     expect(validate(attendanceUpdateSchema, {}).error).toBeDefined();
+  });
+
+  it('keeps a balanced split between accepted and rejected attendance inputs', () => {
+    const validAttendance = fc
+      .double({ min: 0.01, max: 100, noNaN: true })
+      .map((workedHours) => attendanceCandidate({ workedHours }));
+    const invalidAttendance = fc
+      .double({ min: -100, max: 0, noNaN: true })
+      .map((workedHours) => attendanceCandidate({ workedHours }));
+    const distribution = assertBalancedGenerator({
+      arbitrary: fc.oneof(validAttendance, invalidAttendance),
+      classify: (candidate) =>
+        validate(attendanceCreateSchema, candidate).error
+          ? 'rejected'
+          : 'accepted',
+      label: 'attendanceCreateSchema',
+    });
+    expect(Object.keys(distribution).sort()).toEqual(['accepted', 'rejected']);
   });
 });

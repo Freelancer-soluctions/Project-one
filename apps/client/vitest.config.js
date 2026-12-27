@@ -26,15 +26,19 @@ export default mergeConfig(
       root: __dirname,
       environment: 'jsdom',
       css: true,
-      pool: 'forks',
-      // CI corre serializado (`maxWorkers: 1`). `isolate: false` se eliminó a propósito el
+      // Paralelización CI (change `ci-unit-test-optimization`, D2): `pool` por
+      // defecto (`forks` en Vitest 5) con `maxWorkers: 2` en CI. `isolate: true` se mantiene explícito para evitar
+      // race conditions por estado compartido: `isolate: false` se eliminó a propósito el
       // 2026-10-03 por el mismo motivo que en `apps/server/vitest.config.js`: con el registro
       // de módulos compartido el `vi.mock` del primer fichero de test se cachea y pisa al de
       // los siguientes, haciendo que el resultado dependa del ORDEN de ejecución. Ver el
       // requirement "Vitest CI runs keep module isolation" de `ci-flaky-retry`. El cliente no
       // sufría el síntoma (26/26 con y sin), pero mantener la divergencia sería dejar la
       // trampa armada para el próximo test que mockee un módulo compartido.
-      ...(process?.env?.CI === 'true' ? { maxWorkers: 1 } : {}),
+      isolate: true,
+      detectAsyncLeaks: true,
+      logHeapUsage: true,
+      ...(process?.env?.CI === 'true' ? { maxWorkers: 2 } : {}),
       allowOnly: process?.env?.CI !== 'true',
       reporters: ['default', 'hanging-process'],
       coverage: {
@@ -107,11 +111,19 @@ export default mergeConfig(
         'src/**/*.integration.test.{js,jsx}',
       ],
       setupFiles: ['./tests/setup/setupTest.js'],
+      // Custom serializers para campos volátiles (change
+      // `ci-snapshot-test-optimization`, D5): strippean UUIDs, timestamps ISO
+      // y random keys en serialization time sin tocar ids deterministas.
+      snapshotSerializers: [
+        path.resolve(__dirname, './src/test/serializers/volatileFields.js'),
+      ],
       // Presupuesto de salida por snapshot: un snapshot gigante es un snapshot
       // que nadie revisa. Con la segmentación de `snapshot-gates` (tasks.md
-      // 4.5: entradas por celda/control, todas < 50 líneas) baja de 100000 a
-      // 25000 y se re-verifica con la suite completa (tasks.md 4.6): cero
-      // marcadores de truncamiento (`…`) en los snapshots generados.
+      // 4.5: entradas por celda/control, todas < 50 líneas) se fijó en 25000
+      // y se re-verifica con la suite completa (tasks.md 4.6): cero
+      // marcadores de truncamiento (`…`) en los snapshots generados. El valor
+      // 25000 es el canónico (reconciliado en `ci-snapshot-test-optimization`,
+      // task 8.2: antes el spec decía 10000 y la prosa 100000).
       snapshotFormat: { maxOutputLength: 25000 },
       update: process.env.CI ? 'none' : 'new',
       testTimeout: 30000,

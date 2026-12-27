@@ -5,6 +5,7 @@ import {
   stockUpdateSchema,
 } from '../../../src/modules/stock/schemas/stock.joi.js';
 import { attendanceCreateSchema } from '../../../src/modules/attendance/schemas/attendance.joi.js';
+import { assertBalancedGenerator } from './generatorHealth.js';
 
 describe('Joi schema properties', () => {
   it('stockCreateSchema accepts generated valid values', () => {
@@ -117,6 +118,39 @@ describe('Joi schema properties', () => {
         }
       )
     );
+  });
+});
+
+describe('Joi schema generator health', () => {
+  it('keeps a balanced split between accepted and rejected stock inputs', () => {
+    const stockInputArb = fc.record({
+      quantity: fc.oneof(
+        fc.integer({ min: 0, max: 1000 }),
+        fc.integer({ min: -1000, max: -1 })
+      ),
+      minimum: fc.integer({ min: 0, max: 1000 }),
+      maximum: fc.option(fc.integer({ min: 0, max: 1000 }), { nil: null }),
+      lot: fc.option(fc.string({ maxLength: 50 }), { nil: '' }),
+      unitMeasure: fc.constantFrom('PIECES', 'KILOGRAMS', 'LITERS', 'METERS'),
+      expirationDate: fc.option(
+        fc.integer({ min: 0, max: 4102444800000 }).map((ts) => new Date(ts)),
+        { nil: null }
+      ),
+      productId: fc.integer({ min: 1, max: 100000 }),
+      warehouseId: fc.integer({ min: 1, max: 100000 }),
+    });
+    const distribution = assertBalancedGenerator({
+      arbitrary: stockInputArb,
+      classify: (candidate) =>
+        stockCreateSchema.validate(candidate, {
+          convert: true,
+          stripUnknown: true,
+        }).error
+          ? 'rejected'
+          : 'accepted',
+      label: 'Joi stockCreateSchema',
+    });
+    expect(Object.keys(distribution).sort()).toEqual(['accepted', 'rejected']);
   });
 });
 

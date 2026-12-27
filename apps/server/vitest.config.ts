@@ -17,7 +17,12 @@ export default mergeConfig(
     test: {
       root: __dirname,
       environment: 'node',
-      pool: 'forks',
+      // Paralelización CI (change `ci-unit-test-optimization`, D2): `pool: 'threads'`
+      // con workers múltiples en CI. `isolate: true` se mantiene explícito.
+      pool: 'threads',
+      isolate: true,
+      detectAsyncLeaks: true,
+      logHeapUsage: true,
       // RUTA, no import. Vitest 4 resuelve cada entrada de `globalSetup` con
       // `resolvePath()` → `pathe.normalizeWindowsPath()`, que llama `.replace()`
       // sobre el valor: pasar la función importada (antes `import seedDb from
@@ -28,7 +33,7 @@ export default mergeConfig(
       // salía rojo y nadie lo leía, y la suite server no llegaba a correr.
       globalSetup: ['./tests/setupGlobal.ts'],
       allowOnly: process?.env?.CI !== 'true',
-      // CI corre serializado (`maxWorkers: 1`) y con `retry: 2`.
+      // CI corre con `maxWorkers: 2`, `pool: 'threads'` y `retry: 2`.
       //
       // `isolate: false` se elimino a proposito (2026-10-03). Con el registro de modulos
       // compartido, el `vi.mock` del PRIMER test file de un worker se queda cacheado y pisa al
@@ -41,7 +46,7 @@ export default mergeConfig(
       // Coste medido: la suite unit pasa de ~1.2s a ~4.4s (+3.2s) sobre un job de ~2m20s (~2%).
       // A cambio los tests vuelven a ser independientes del orden, que es la propiedad que un
       // gate blocking necesita para que su rojo signifique algo.
-      ...(process.env.CI === 'true' ? { maxWorkers: 1, retry: 2 } : {}),
+      ...(process.env.CI === 'true' ? { maxWorkers: 2, retry: 2 } : {}),
       reporters: ['default', 'hanging-process'],
       outputFile: { blob: './vitest-reports/blob.json' },
       coverage: {

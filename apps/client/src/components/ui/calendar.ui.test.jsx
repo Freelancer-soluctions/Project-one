@@ -11,10 +11,15 @@ const FIXED_MONTH = new Date(2026, 0, 1);
 let toLocaleDateStringSpy;
 
 beforeAll(() => {
-  vi.setSystemTime(FROZEN_TODAY);
   // data-day del botón usa toLocaleDateString() sin locale fijo → depende
   // del SO. Se normaliza a mm/dd/yyyy para que el snapshot sea idéntico en
   // local y en CI.
+  //
+  // ORDEN IMPORTANTE (Vitest 5): el spy va ANTES de `vi.setSystemTime`.
+  // `setSystemTime` sustituye el global `Date` por una clase fake; un spy
+  // instalado después parchea su prototipo, pero los módulos de
+  // `react-day-picker` corren en el realm de Node y siguen usando el
+  // `Date.prototype` real. Instalando el spy primero, ambos realms lo ven.
   toLocaleDateStringSpy = vi
     .spyOn(Date.prototype, 'toLocaleDateString')
     .mockImplementation(function normalizedDayLabel() {
@@ -22,11 +27,12 @@ beforeAll(() => {
       const dd = String(this.getDate()).padStart(2, '0');
       return `${mm}/${dd}/${this.getFullYear()}`;
     });
+  vi.setSystemTime(FROZEN_TODAY);
 });
 
 afterAll(() => {
-  toLocaleDateStringSpy.mockRestore();
   vi.useRealTimers();
+  toLocaleDateStringSpy.mockRestore();
 });
 
 describe('Calendar - UI snapshot', () => {

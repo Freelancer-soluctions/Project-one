@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { getSafePagination } from '../../../src/utils/pagination/pagination.js';
+import { assertBalancedGenerator } from './generatorHealth.js';
 
 describe('logic properties', () => {
   it('array sort is idempotent', () => {
@@ -58,5 +59,41 @@ describe('logic properties', () => {
         expect(skip).toBe(0);
       })
     );
+  });
+
+  it('keeps a balanced split between in-range and normalized pagination inputs', () => {
+    const inRange = fc.record({
+      page: fc.integer({ min: 1, max: 100 }),
+      limit: fc.integer({ min: 1, max: 100 }),
+    });
+    const outOfRange = fc.record({
+      page: fc.oneof(
+        fc.constant(0),
+        fc.constant(-1),
+        fc.constant(null),
+        fc.constant(undefined),
+        fc.integer({ min: 101, max: 100000 })
+      ),
+      limit: fc.oneof(
+        fc.constant(0),
+        fc.constant(-5),
+        fc.constant(null),
+        fc.constant(undefined),
+        fc.integer({ min: 101, max: 100000 })
+      ),
+    });
+    const distribution = assertBalancedGenerator({
+      arbitrary: fc.oneof(inRange, outOfRange),
+      classify: ({ page, limit }) =>
+        Number.isInteger(page) &&
+        (page as number) >= 1 &&
+        Number.isInteger(limit) &&
+        (limit as number) >= 1 &&
+        (limit as number) <= 100
+          ? 'accepted'
+          : 'rejected',
+      label: 'getSafePagination inputs',
+    });
+    expect(Object.keys(distribution).sort()).toEqual(['accepted', 'rejected']);
   });
 });

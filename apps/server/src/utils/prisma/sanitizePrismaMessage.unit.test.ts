@@ -57,4 +57,18 @@ describe('sanitizePrismaMessage', () => {
       'An unexpected database error occurred.'
     );
   });
+
+  it('returns the default message for Object.prototype keys used as code', () => {
+    for (const code of [
+      'valueOf',
+      'constructor',
+      'toString',
+      'hasOwnProperty',
+      '__proto__',
+    ]) {
+      expect(sanitizePrismaMessage({ code, message: 'x' })).toBe(
+        'An unexpected database error occurred.'
+      );
+    }
+  });
 });

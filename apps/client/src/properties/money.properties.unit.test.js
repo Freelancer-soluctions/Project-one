@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { sumLineItems } from '@/utils/money';
 import { currencyFormatter } from '@/modules/products/utils/currencyFormat';
+import { assertBalancedGenerator } from './generatorHealth';
 
 /**
  * Propiedades del cálculo monetario REAL del repo (change `pbt-hardening`,
@@ -18,6 +19,19 @@ const priceArb = fc.integer({ min: 0, max: 100_000 });
 const quantityArb = fc.integer({ min: 0, max: 1_000 });
 const lineArb = fc.record({ price: priceArb, quantity: quantityArb });
 const linesArb = fc.array(lineArb, { maxLength: 20 });
+const unusableValueArb = fc.oneof(
+  fc.constant(undefined),
+  fc.constant(null),
+  fc.constant(''),
+  fc.constant('not-a-number'),
+  fc.constant(Number.NaN)
+);
+const healthLineArb = fc.oneof(
+  lineArb.map((line) => ({ line, usable: true })),
+  fc
+    .record({ price: unusableValueArb, quantity: unusableValueArb })
+    .map((line) => ({ line, usable: false }))
+);
 
 describe('sumLineItems properties', () => {
   it('an empty detail has zero total', () => {
@@ -101,21 +115,22 @@ describe('sumLineItems properties', () => {
     );
   });
 
-  it('rows without a usable price or quantity contribute zero', () => {
-    const unusable = fc.oneof(
-      fc.constant(undefined),
-      fc.constant(null),
-      fc.constant(''),
-      fc.constant('not-a-number'),
-      fc.constant(Number.NaN)
-    );
+  it('keeps a balanced split between usable and unusable input rows', () => {
+    const distribution = assertBalancedGenerator({
+      arbitrary: healthLineArb,
+      classify: (input) => (input.usable ? 'accepted' : 'rejected'),
+      label: 'sumLineItems rows',
+    });
+    expect(Object.keys(distribution).sort()).toEqual(['accepted', 'rejected']);
+  });
 
+  it('rows without a usable price or quantity contribute zero', () => {
     fc.assert(
       fc.property(
         linesArb,
         fc.record({ price: priceArb, quantity: quantityArb }),
-        unusable,
-        unusable,
+        unusableValueArb,
+        unusableValueArb,
         (validLines, validLine, badPrice, badQuantity) => {
           const expected = sumLineItems(validLines);
           const withBrokenPrice = [

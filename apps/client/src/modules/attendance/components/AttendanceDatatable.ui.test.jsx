@@ -74,8 +74,9 @@ describe('AttendanceDatatable - UI snapshot', () => {
   // de paginación, cada entrada muy por debajo de 50 líneas.
   it('renders each column header with its filter', () => {
     const { container } = renderDatatable();
-    container.querySelectorAll('thead th').forEach((th, index) => {
-      expect(th).toMatchSnapshot(
+    container.querySelectorAll('thead th').forEach((_, index) => {
+      expect(container).toMatchTableSnapshot(
+        `thead th:nth-child(${index + 1})`,
         `column header ${index + 1} with sort and filter`
       );
     });
@@ -84,8 +85,9 @@ describe('AttendanceDatatable - UI snapshot', () => {
   it('renders each frozen fixture row', () => {
     const { container } = renderDatatable();
     container.querySelectorAll('tbody tr').forEach((row, rowIndex) => {
-      Array.from(row.children).forEach((cell, cellIndex) => {
-        expect(cell).toMatchSnapshot(
+      Array.from(row.children).forEach((_, cellIndex) => {
+        expect(container).toMatchTableSnapshot(
+          `tbody tr:nth-child(${rowIndex + 1}) td:nth-child(${cellIndex + 1})`,
           `fixture row ${rowIndex + 1} cell ${cellIndex + 1}`
         );
       });

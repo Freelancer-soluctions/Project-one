@@ -54,9 +54,15 @@ export const sanitizePrismaMessage = (
 ) => {
   if (!err || typeof err !== 'object') return DEFAULT_SAFE;
   const prismaError = err as { code?: string; message?: string };
+  const code = prismaError.code;
+  // `hasOwnProperty`: un `code` como "valueOf" o "constructor" resuelve a
+  // propiedades heredadas de Object.prototype y devolvería una función en vez
+  // de un mensaje seguro (encontrado por la propiedad PBT del sanitizer).
   const safeMessage =
-    SAFE_MESSAGES[prismaError.code as keyof typeof SAFE_MESSAGES] ||
-    DEFAULT_SAFE;
+    typeof code === 'string' &&
+    Object.prototype.hasOwnProperty.call(SAFE_MESSAGES, code)
+      ? SAFE_MESSAGES[code as keyof typeof SAFE_MESSAGES]
+      : DEFAULT_SAFE;
   if (includeOriginal) {
     return `[DEV] ${safeMessage} (original: ${prismaError.message})`;
   }

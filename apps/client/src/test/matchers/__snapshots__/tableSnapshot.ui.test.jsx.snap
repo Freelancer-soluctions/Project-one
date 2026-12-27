@@ -1,0 +1,28 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`toMatchTableSnapshot matcher > snapshots only the table subtree > wrapper with table 1`] = `
+<table>
+  <thead>
+    <tr>
+      <th>
+        Name
+      </th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        Alice
+      </td>
+    </tr>
+  </tbody>
+</table>
+`;
+
+exports[`toMatchTableSnapshot matcher > supports a selector inside the table > first row 1`] = `
+<tr>
+  <td>
+    Alice
+  </td>
+</tr>
+`;
