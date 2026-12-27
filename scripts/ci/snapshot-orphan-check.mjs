@@ -7,9 +7,11 @@
  *
  *   `__snapshots__/<name>.snap` → `<name>` en el directorio PADRE de `__snapshots__/`
  *
- * El dueño debe contener `toMatchSnapshot` o `toMatchInlineSnapshot`. Un `.snap`
- * sin dueño vivo es un artefacto huérfano: sobrevive a refactorings que borran
- * el test y ensucia el diff de los refresh.
+ * El dueño debe contener `toMatchSnapshot`, `toMatchInlineSnapshot` o el
+ * subtree matcher `toMatchTableSnapshot` (change
+ * `ci-snapshot-test-optimization`). Un `.snap` sin dueño vivo es un artefacto
+ * huérfano: sobrevive a refactorings que borran el test y ensucia el diff de
+ * los refresh.
  *
  * Exit 0 = limpio; exit 1 = lista de huérfanos (nombra cada `.snap`).
  */
@@ -62,7 +64,8 @@ export function checkOrphans({
     const src = readFileSync(ownerPath, 'utf8');
     if (
       !src.includes('toMatchSnapshot') &&
-      !src.includes('toMatchInlineSnapshot')
+      !src.includes('toMatchInlineSnapshot') &&
+      !src.includes('toMatchTableSnapshot')
     ) {
       orphans.push({
         snap: snapPath,

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -22,14 +23,61 @@ function runCommand(args, { cwd }) {
   });
 }
 
-function runChangedTests(
+/**
+ * Comprueba si PostgreSQL acepta conexiones TCP (change
+ * `ci-unit-test-optimization`, D7/task 7b.1). Timeout acotado para no
+ * bloquear el hook de pre-push.
+ */
+export function checkDatabaseAvailability({
+  host = 'localhost',
+  port = 5432,
+  timeoutMs = 1500,
+} = {}) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    let settled = false;
+    const finish = (available) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(available);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
+async function runChangedTests(
   workspace,
-  { root = ROOT, runCommand: run = runCommand } = {}
+  {
+    root = ROOT,
+    runCommand: run = runCommand,
+    isDatabaseAvailable = checkDatabaseAvailability,
+    dbHost = 'localhost',
+    dbPort = 5432,
+  } = {}
 ) {
   const packageName = WORKSPACES[workspace];
   if (!packageName) {
     console.error(`Unknown test workspace: ${workspace}`);
     return 2;
+  }
+
+  // Sin PostgreSQL: skip con aviso visible y exit 0 (no bloquear el push).
+  let dbAvailable = false;
+  try {
+    dbAvailable = await isDatabaseAvailable({ host: dbHost, port: dbPort });
+  } catch {
+    dbAvailable = false;
+  }
+  if (!dbAvailable) {
+    console.warn(
+      `⚠️ ${workspace}: PostgreSQL no está disponible en ${dbHost}:${dbPort}; ` +
+        'scoped tests skipped (push not blocked).'
+    );
+    return 0;
   }
 
   const reportsDir = path.join(root, workspace, 'reports');
@@ -50,6 +98,8 @@ function runChangedTests(
     ],
     { cwd: root }
   );
+  // Cualquier fallo del run scoped (incluido error de DB) se propaga tal cual:
+  // nunca se oculta con un fallback a la suite completa.
   if (scoped.status !== 0) return scoped.status ?? 1;
 
   let testCount = null;
@@ -59,16 +109,22 @@ function runChangedTests(
       testCount = report.numTotalTests;
     }
   } catch {
-    // A missing or invalid report is not evidence that the changed run executed tests.
+    // Reporte ausente o inválido: no es evidencia de que se ejecutaran tests.
   }
 
-  if (testCount === null || testCount === 0) {
-    const reason =
-      testCount === 0
-        ? 'the changed selection executed zero tests'
-        : 'the JSON test report is unavailable';
+  // El diff no seleccionó tests: skip con aviso, SIN fallback a suite completa.
+  if (testCount === 0) {
     console.warn(
-      `⚠️ ${workspace}: ${reason}; falling back to the full unit suite.`
+      `⚠️ ${workspace}: the changed selection executed zero tests; ` +
+        'skipping (no full-suite fallback).'
+    );
+    return 0;
+  }
+
+  // Único caso con fallback: el run scoped tuvo éxito pero no generó el JSON.
+  if (testCount === null) {
+    console.warn(
+      `⚠️ ${workspace}: the JSON test report is unavailable; falling back to the full unit suite.`
     );
     const full = run(['run', 'test:unit', `--workspace=${packageName}`], {
       cwd: root,
@@ -88,6 +144,6 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const status = runChangedTests(process.argv[2]);
+  const status = await runChangedTests(process.argv[2]);
   process.exit(status);
 }

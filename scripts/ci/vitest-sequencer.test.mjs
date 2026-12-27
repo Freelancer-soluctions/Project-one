@@ -35,6 +35,7 @@ function fakeCtx(root, sequence = {}) {
   return {
     config: { root, sequence },
     cache: {
+      getTestSpecificationResult: () => null,
       getFileTestResults: () => null,
       getFileStats: () => null,
       setFileTestResult: () => {},
