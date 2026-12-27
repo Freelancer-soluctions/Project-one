@@ -15,11 +15,12 @@
     "test:a11y": "playwright test --config=playwright.a11y.config.js",
     "test:stage7-visual": "playwright test --config=playwright.stage7-visual.config.js",
     "test:visual": "playwright test --config=playwright.visual.config.js",
+    "test:aria": "playwright test --config=playwright.aria.config.js",
     "test:critical": "playwright test --config=playwright.critical.config.js",
     "test:smoke": "playwright test --grep @smoke",
     "test:regression": "playwright test",
     "test:fixtures": "node --test fixtures/test-data.test.mjs && playwright test --config=playwright.fixtures.config.js",
-    "lint": "eslint \"tests/**/*.js\" \"fixtures/**/*.js\" playwright.config.js playwright.a11y.config.js playwright.visual.config.js playwright.critical.config.js playwright.fixtures.config.js --max-warnings 0 --cache --cache-location .cache/eslint/ --cache-strategy content",
+    "lint": "eslint \"tests/**/*.js\" \"fixtures/**/*.js\" playwright.config.js playwright.a11y.config.js playwright.aria.config.js playwright.visual.config.js playwright.critical.config.js playwright.fixtures.config.js --max-warnings 0 --cache --cache-location .cache/eslint/ --cache-strategy content",
     "format": "prettier --write \"**/*.{js,json,md}\" \"!test-results/**\" \"!playwright-report/**\"",
     "format:check": "prettier --check \"**/*.{js,json,md}\" \"!test-results/**\" \"!playwright-report/**\""
   },
