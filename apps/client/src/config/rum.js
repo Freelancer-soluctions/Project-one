@@ -78,6 +78,7 @@ export function normalizeEndpoint(raw) {
  * @param {string} endpoint
  * @returns {string}
  */
+// Preserves custom paths and appends /collect only when not already present.
 export function buildFaroCollectorUrl(endpoint) {
   try {
     const url = new URL(endpoint);

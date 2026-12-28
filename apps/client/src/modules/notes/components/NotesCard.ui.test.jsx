@@ -6,6 +6,7 @@ import { NotesCard } from './NotesCard';
 
 vi.mock('../api/notesAPI', () => ({
   useToggleFavoriteMutation: () => [() => {}, { isLoading: false }],
+  useMarkMentionsReadMutation: () => [() => {}, { isLoading: false }],
   useGetAllHashtagsQuery: () => ({ data: { data: [] } }),
   useGetAllNotesColumnsQuery: () => ({ data: { data: [] } }),
   useGetMentionsByNoteIdQuery: () => ({
@@ -36,11 +37,6 @@ vi.mock('@/modules/users/api/usersApi', () => ({
     isLoading: false,
     isFetching: false,
   }),
-}));
-
-// useSocket inert without a token: no socket connection in the snapshot.
-vi.mock('@/hooks/useSocket', () => ({
-  useSocket: () => ({ socket: null, isConnected: false, isError: false }),
 }));
 
 vi.mock('@/config/axios', () => ({

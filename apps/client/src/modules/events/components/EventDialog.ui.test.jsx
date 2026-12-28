@@ -38,7 +38,7 @@ const editEvent = (overrides = {}) => ({
 const renderDialog = (props = {}) => {
   const onSubmit = vi.fn();
   const onOpenChange = vi.fn();
-  render(
+  const { unmount } = render(
     <EventDialog
       open
       onOpenChange={onOpenChange}
@@ -48,7 +48,7 @@ const renderDialog = (props = {}) => {
       {...props}
     />
   );
-  return { onSubmit, onOpenChange };
+  return { onSubmit, onOpenChange, unmount };
 };
 
 describe('EventDialog – form rendering and submit (UI)', () => {
@@ -103,6 +103,19 @@ describe('EventDialog – form rendering and submit (UI)', () => {
 
     expect(document.querySelector('#meetingUrl')).not.toBeNull();
     expect(document.querySelector('#location')).toBeNull();
+  });
+
+  it('enables reminders by default and reflects the event flag in edit mode', () => {
+    const { unmount } = renderDialog({ event: {} });
+    expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe(
+      'true'
+    );
+    unmount();
+
+    renderDialog({ event: editEvent({ remindersEnabled: false }) });
+    expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe(
+      'false'
+    );
   });
 
   it('renders HYBRID events with both meetingUrl and location fields', () => {

@@ -4,8 +4,10 @@ import {
   EventDialog,
   EventList,
   EventFiltersForm,
+  AttendeeListDialog,
   EMPTY_EVENT_FILTERS,
 } from '../components';
+import { useIsAdminOrManager } from '@/hooks/useIsAdminOrManager';
 import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
 import { BackDashBoard } from '@/components/backDash/BackDashBoard';
 import { Spinner } from '@/components/loader/Spinner';
@@ -204,6 +206,7 @@ const buildEventsLayout = ({
   alertProps,
   event,
   filters,
+  attendeesEvent,
   handlers: {
     onSearchChange,
     onFilterChange,
@@ -212,6 +215,8 @@ const buildEventsLayout = ({
     onEdit,
     onDelete,
     onAttendStatusChange,
+    onViewAttendees,
+    onAttendeesOpenChange,
     onSubmitDialog,
   },
   setters: { setIsDialogOpen, setOpenAlertDialog, setEvent },
@@ -243,6 +248,7 @@ const buildEventsLayout = ({
           onEdit={onEdit}
           onDelete={onDelete}
           onAttendStatusChange={onAttendStatusChange}
+          onViewAttendees={onViewAttendees}
         />
       </div>
 
@@ -252,6 +258,12 @@ const buildEventsLayout = ({
         onSubmit={onSubmitDialog}
         event={event}
         dataTypes={dataTypes?.data}
+      />
+
+      <AttendeeListDialog
+        open={Boolean(attendeesEvent)}
+        onOpenChange={onAttendeesOpenChange}
+        event={attendeesEvent}
       />
 
       <AlertDialogComponent
@@ -379,10 +391,13 @@ function useEventsQueryState() {
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- pre-existing large page component; refactor deferred
 export default function Events() {
   const { t } = useTranslation();
+  const canViewAttendees = useIsAdminOrManager();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [event, setEvent] = useState({});
+  const [attendeesEvent, setAttendeesEvent] = useState(null);
   const [alertProps, setAlertProps] = useState({});
   const [openAlertDialog, setOpenAlertDialog] = useState(false);
   const pageSize = DEFAULT_PAGE_SIZE;
@@ -447,6 +462,7 @@ export default function Events() {
     alertProps,
     event,
     filters,
+    attendeesEvent,
     handlers: {
       onSearchChange: handleSearchChange,
       onFilterChange: handleFilterChange,
@@ -455,6 +471,12 @@ export default function Events() {
       onEdit: handleEditEvent,
       onDelete: handleDeleteEvent,
       onAttendStatusChange: refetchEvents,
+      onViewAttendees: canViewAttendees
+        ? (selectedEvent) => setAttendeesEvent(selectedEvent)
+        : undefined,
+      onAttendeesOpenChange: (open) => {
+        if (!open) setAttendeesEvent(null);
+      },
       onSubmitDialog: handleAddEvent,
     },
     setters: { setIsDialogOpen, setOpenAlertDialog, setEvent },

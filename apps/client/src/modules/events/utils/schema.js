@@ -34,6 +34,7 @@ const baseDialogSchema = z.object({
   }),
   meetingUrl: z.string().url().optional(),
   location: z.string().optional(),
+  remindersEnabled: z.boolean().optional(),
 });
 
 export const createEventsDialogSchema = (isEditMode = false) =>

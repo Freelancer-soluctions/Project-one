@@ -58,6 +58,10 @@ vi.mock('../api/eventsAPI', () => ({
   useCancelRegistrationMutation: () => [vi.fn(), { isLoading: false }],
 }));
 
+vi.mock('@/hooks/useIsAdminOrManager', () => ({
+  useIsAdminOrManager: () => false,
+}));
+
 import Events from './Events';
 
 beforeAll(() => {

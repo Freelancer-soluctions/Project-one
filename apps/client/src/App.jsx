@@ -5,6 +5,8 @@ import NotFound from './components/404/NotFound';
 import { Routes, Route } from 'react-router';
 import { Spinner } from './components/loader/Spinner';
 import { Toaster } from './components/ui/toaster';
+import { useEventReminderNotifications } from '@/hooks/useEventReminderNotifications';
+import { useEventAttendanceNotifications } from '@/hooks/useEventAttendanceNotifications';
 
 // `Home` era el único import estático de una página: arrastraba su grafo
 // (calendario, resúmenes, editor) al bundle de entrada aunque `/` solo monta
@@ -54,6 +56,8 @@ const ProviderOrder = lazy(
 const UsersForms = lazy(() => import('@/modules/users/pages/UsersForm'));
 
 const App = () => {
+  useEventReminderNotifications();
+  useEventAttendanceNotifications();
   return (
     <Suspense fallback={<Spinner />}>
       <Routes>

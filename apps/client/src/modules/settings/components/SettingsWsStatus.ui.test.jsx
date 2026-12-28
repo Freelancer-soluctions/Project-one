@@ -2,8 +2,8 @@ import { render } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { SettingsWsStatus } from './SettingsWsStatus';
 
-vi.mock('@/hooks', () => ({
-  useSocket: () => ({ isConnected: true, isError: false }),
+vi.mock('@/hooks/useNotificationStream', () => ({
+  useNotificationStream: () => ({ isConnected: true, isError: false }),
 }));
 
 describe('SettingsWsStatus - UI snapshot', () => {
@@ -44,7 +44,7 @@ describe('SettingsWsStatus - UI snapshot', () => {
             d="M8.5 16.429a5 5 0 0 1 7 0"
           />
         </svg>
-        WebSocket Status
+        Notification Stream
       </h3>
     `,
       'websocket status title with wifi icon'
@@ -60,7 +60,7 @@ describe('SettingsWsStatus - UI snapshot', () => {
         <span
           class="text-sm font-medium"
         >
-          WS Connected
+          Connected
         </span>
       </div>
     `,

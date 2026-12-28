@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { useSocket } from '@/hooks';
+import { useNotificationStream } from '@/hooks/useNotificationStream';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LuWifi, LuWifiOff } from 'react-icons/lu';
 
 export function SettingsWsStatus() {
   const { t } = useTranslation();
-  const { isConnected, isError } = useSocket();
+  const { isConnected, isError } = useNotificationStream();
 
   const statusColor = isConnected ? 'bg-green-500' : 'bg-red-500';
   const statusText = isConnected ? t('ws_connected') : t('ws_disconnected');

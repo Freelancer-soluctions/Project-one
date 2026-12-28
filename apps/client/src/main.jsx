@@ -11,7 +11,7 @@ import { PersistGate } from 'redux-persist/integration/react';
 import { I18nextProvider } from 'react-i18next';
 import { Spinner } from './components/loader/Spinner';
 import { BrowserRouter } from 'react-router';
-// Dynamic import to keep socket.io-client out of the entry chunk
+// Dynamic import to keep the mention notification provider out of the entry chunk
 // (change `frontend-tbt-optimization` task 4.1)
 const MentionCountProvider = lazy(() =>
   import('@/hooks/MentionCountProvider').then((m) => ({

@@ -25,6 +25,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar } from '@/components/ui/calendar';
 import {
   Popover,
@@ -466,6 +467,24 @@ const EventDialogFields = ({
     />
 
     <DescriptionField form={form} t={t} />
+    <FormField
+      control={form.control}
+      name="remindersEnabled"
+      render={({ field }) => (
+        <FormItem className="my-4 flex flex-row items-center gap-2 space-y-0">
+          <FormControl>
+            <Checkbox
+              id="remindersEnabled"
+              checked={Boolean(field.value)}
+              onCheckedChange={field.onChange}
+            />
+          </FormControl>
+          <FormLabel htmlFor="remindersEnabled" className="cursor-pointer">
+            {t('event_reminders_toggle')}
+          </FormLabel>
+        </FormItem>
+      )}
+    />
   </>
 );
 
@@ -517,6 +536,7 @@ const mapEventToFormValues = (event) => ({
   modality: event.modality || '',
   meetingUrl: event.meetingUrl || '',
   location: event.location || '',
+  remindersEnabled: event.remindersEnabled ?? true,
 });
 
 /**
@@ -534,6 +554,7 @@ function useEventDialogForm(event, onSubmit) {
 
   const form = useForm({
     resolver: zodResolver(schema),
+    defaultValues: { remindersEnabled: true },
   });
   const {
     formState: { dirtyFields },

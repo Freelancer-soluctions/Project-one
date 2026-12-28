@@ -34,6 +34,10 @@ vi.mock('../api/eventsAPI', () => ({
   useDeleteEventByIdMutation: () => [vi.fn(), { isLoading: false }],
 }));
 
+vi.mock('@/hooks/useIsAdminOrManager', () => ({
+  useIsAdminOrManager: () => false,
+}));
+
 import Events from './Events';
 
 beforeAll(() => {

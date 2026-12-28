@@ -2,14 +2,23 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MentionCountProvider } from './MentionCountProvider';
 import { useMentionCount } from './useMentionCount';
-import { EVENTS } from '@/services/socketService';
 
-const { socket, useSocket } = vi.hoisted(() => ({
-  socket: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
-  useSocket: vi.fn(),
+const { handlers, useNotificationStream, backlogResponse } = vi.hoisted(() => ({
+  handlers: new Map(),
+  useNotificationStream: vi.fn(),
+  backlogResponse: { current: { data: [] } },
 }));
 
-vi.mock('@/hooks/useSocket', () => ({ useSocket }));
+vi.mock('@/hooks/useNotificationStream', () => ({ useNotificationStream }));
+vi.mock('@/modules/notes/api/notesAPI', () => ({
+  useGetMentionsBacklogQuery: () => ({ data: backlogResponse.current }),
+}));
+vi.mock('@/lib/sseClient', () => ({
+  SSE_EVENTS: {
+    MENTION_NEW: 'mention:new',
+    MENTION_READ: 'mention:read',
+  },
+}));
 
 const wrapper = ({ children }) => (
   <MentionCountProvider>{children}</MentionCountProvider>
@@ -17,39 +26,35 @@ const wrapper = ({ children }) => (
 
 describe('MentionCountProvider', () => {
   beforeEach(() => {
-    socket.on.mockClear();
-    socket.off.mockClear();
-    socket.emit.mockClear();
-    useSocket.mockReturnValue({ socket, isConnected: true });
+    handlers.clear();
+    backlogResponse.current = { data: [] };
+    useNotificationStream.mockReturnValue({
+      isConnected: true,
+      subscribe: (event, callback) => {
+        handlers.set(event, callback);
+        return () => handlers.delete(event);
+      },
+    });
   });
 
-  it('tracks backlog, new mentions, read events, and removes listeners', () => {
+  it('loads backlog, tracks SSE mention events and unsubscribes on unmount', () => {
+    backlogResponse.current = { data: [{ id: 1 }, { id: 2 }] };
     const { result, unmount } = renderHook(() => useMentionCount(), {
       wrapper,
     });
-    const handlers = Object.fromEntries(
-      socket.on.mock.calls.map(([event, handler]) => [event, handler])
-    );
 
-    expect(socket.emit).toHaveBeenCalledWith('message', {
-      type: 'mention:backlog:request',
-    });
-
-    act(() =>
-      handlers[EVENTS.MENTION_BACKLOG]({ mentions: [{ id: 1 }, { id: 2 }] })
-    );
     expect(result.current).toEqual({ unreadCount: 2, isLoaded: true });
 
-    act(() => handlers[EVENTS.MENTION_NEW]());
+    act(() => handlers.get('mention:new')());
     expect(result.current.unreadCount).toBe(3);
 
-    act(() => handlers[EVENTS.MENTION_READ]({ mentionIds: [1, 2] }));
+    act(() => handlers.get('mention:read')({ mentionIds: [1, 2] }));
     expect(result.current.unreadCount).toBe(1);
 
-    act(() => handlers[EVENTS.MENTION_READ]({}));
+    act(() => handlers.get('mention:read')({}));
     expect(result.current.unreadCount).toBe(0);
 
     unmount();
-    expect(socket.off).toHaveBeenCalledTimes(3);
+    expect(handlers.size).toBe(0);
   });
 });

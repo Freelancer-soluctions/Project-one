@@ -8,7 +8,7 @@ import { NotesViewDialog } from './NotesViewDialog';
 import { FavoriteToggle } from '@/components/favoriteToggle/favoriteToggle';
 import { useToggleFavoriteMutation } from '../api/notesAPI';
 import { useTranslation } from 'react-i18next';
-import { useSocket } from '@/hooks/useSocket';
+import { useMarkMentionsReadMutation } from '../api/notesAPI';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
 import { NOTE_CARD_STYLES } from '../utils/noteStyles';
@@ -146,7 +146,7 @@ NoteCardHeader.propTypes = {
 /** Favorite-toggle and mark-as-read actions for a note card. */
 function useNoteCardActions({ note, toggleFavorite }) {
   const { t } = useTranslation();
-  const { socket } = useSocket();
+  const [markMentionsRead] = useMarkMentionsReadMutation();
 
   const handleToggleFavorite = async () => {
     try {
@@ -160,11 +160,15 @@ function useNoteCardActions({ note, toggleFavorite }) {
     }
   };
 
-  const handleMarkAsRead = () => {
-    if (socket && note.mentionIds?.length) {
-      socket.emit('message', {
-        type: 'mention:read',
-        payload: { mentionIds: note.mentionIds },
+  const handleMarkAsRead = async () => {
+    if (!note.mentionIds?.length) return;
+    try {
+      await markMentionsRead({ mentionIds: note.mentionIds }).unwrap();
+    } catch {
+      toast({
+        title: t('error'),
+        description: t('error_occurred_message'),
+        variant: 'destructive',
       });
     }
   };

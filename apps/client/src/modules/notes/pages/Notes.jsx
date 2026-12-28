@@ -22,7 +22,8 @@ import {
 
 import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
 import { useLocation } from 'react-router';
-import { useSocket } from '@/hooks';
+import { useNotificationStream } from '@/hooks/useNotificationStream';
+import { SSE_EVENTS } from '@/lib/sseClient';
 import { useMentionNotifications } from '@/hooks/useMentionNotifications';
 
 /** Filter setter handlers sharing a single setFilters updater. */
@@ -243,9 +244,9 @@ function useNotesPageData(location) {
   const [alertProps, setAlertProps] = useState({});
   const [selectedHashtagIds, setSelectedHashtagIds] = useState([]);
   const dispatch = useDispatch();
-  const { socket } = useSocket();
+  const { subscribe } = useNotificationStream();
 
-  // Activar notificaciones de menciones en tiempo real via WebSocket
+  // Activar notificaciones de menciones en tiempo real via SSE
   useMentionNotifications();
 
   const initialFilters = useMemo(() => {
@@ -258,17 +259,13 @@ function useNotesPageData(location) {
   }, [location.state?.filter, location.state?.scope]);
   const [filters, setFilters] = useState(initialFilters);
 
-  // Invalidar cache de Notes cuando se recibe mention:read
+  // Invalidar cache de Notes cuando se recibe mention:read (SSE)
   useEffect(() => {
-    if (!socket) return;
-    const handleMentionRead = () => {
+    const offMentionRead = subscribe(SSE_EVENTS.MENTION_READ, () => {
       dispatch(notesApi.util.invalidateTags(['Notes']));
-    };
-    socket.on('mention:read', handleMentionRead);
-    return () => {
-      socket.off('mention:read', handleMentionRead);
-    };
-  }, [socket, dispatch]);
+    });
+    return offMentionRead;
+  }, [subscribe, dispatch]);
 
   const {
     data: dataNotes = { data: [] },

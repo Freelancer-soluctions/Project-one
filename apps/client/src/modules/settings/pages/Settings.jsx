@@ -15,6 +15,7 @@ import {
   SettingsDisplay,
   SettingsProduct,
   SettingsWsStatus,
+  SettingsNotifications,
 } from '../components/index';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
@@ -72,6 +73,10 @@ const renderTabsContent = ({
 
     <TabsContent value="product" className="space-y-6">
       <SettingsProduct />
+    </TabsContent>
+
+    <TabsContent value="notifications" className="space-y-6">
+      <SettingsNotifications />
     </TabsContent>
 
     <TabsContent value="websocket" className="space-y-6">

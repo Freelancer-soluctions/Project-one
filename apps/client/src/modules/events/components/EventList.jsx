@@ -1,4 +1,4 @@
-import { LuPencil, LuTrash2, LuExternalLink } from 'react-icons/lu';
+import { LuPencil, LuTrash2, LuExternalLink, LuUsers } from 'react-icons/lu';
 import { Button } from '@/components/ui/button';
 import { format, parseISO, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -72,7 +72,14 @@ const formatCapacity = ({ capacity, attendeeCount }, t) => {
  * @param {Function} p.onDelete - Callback de borrado.
  * @returns {JSX.Element} Grid del evento.
  */
-const EventCard = ({ event, onEdit, onDelete, onAttendStatusChange }) => {
+// eslint-disable-next-line max-lines-per-function -- pre-existing large component; refactor deferred
+const EventCard = ({
+  event,
+  onEdit,
+  onDelete,
+  onAttendStatusChange,
+  onViewAttendees,
+}) => {
   const { t } = useTranslation();
   return (
     <div
@@ -145,6 +152,16 @@ const EventCard = ({ event, onEdit, onDelete, onAttendStatusChange }) => {
             userStatus={event.userStatus ?? null}
             onStatusChange={() => onAttendStatusChange?.(event.id)}
           />
+          {onViewAttendees && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('attendees')}
+              onClick={() => onViewAttendees(event)}
+            >
+              <LuUsers className="w-4 h-4" />
+            </Button>
+          )}
         </div>
       </div>
     </div>
@@ -156,6 +173,7 @@ EventCard.propTypes = {
   onEdit: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
   onAttendStatusChange: PropTypes.func,
+  onViewAttendees: PropTypes.func,
 };
 
 export function EventList({
@@ -167,6 +185,7 @@ export function EventList({
   onEdit,
   onDelete,
   onAttendStatusChange,
+  onViewAttendees,
 }) {
   const { t } = useTranslation();
   const groupedEvents = useMemo(() => {
@@ -196,6 +215,7 @@ export function EventList({
               onEdit={onEdit}
               onDelete={onDelete}
               onAttendStatusChange={onAttendStatusChange}
+              onViewAttendees={onViewAttendees}
             />
           ))}
         </div>
@@ -227,4 +247,5 @@ EventList.propTypes = {
   onEdit: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
   onAttendStatusChange: PropTypes.func,
+  onViewAttendees: PropTypes.func,
 };

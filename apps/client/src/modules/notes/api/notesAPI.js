@@ -67,6 +67,23 @@ const notesEndpoints = {
       },
       invalidatesTags: ['Notes'],
     }),
+  getMentionsBacklog: (builder) =>
+    builder.query({
+      query: () => ({
+        url: `/notes/mentions/backlog`,
+        method: 'GET',
+      }),
+      providesTags: ['Mentions'],
+    }),
+  markMentionsRead: (builder) =>
+    builder.mutation({
+      query: (body = {}) => ({
+        url: `/notes/mentions/read`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Notes', 'Mentions'],
+    }),
   getMentionsByNoteId: (builder) =>
     builder.query({
       query: (noteId) => ({
@@ -141,7 +158,7 @@ const notesApi = createApi({
   baseQuery: axiosPrivateBaseQuery({
     baseUrl: import.meta.env.VITE_API_URL || 'http://localhost:3000/api/v1',
   }),
-  tagTypes: ['Notes', 'Hashtags'],
+  tagTypes: ['Notes', 'Hashtags', 'Mentions'],
   endpoints: (builder) => ({
     ...resolveEndpoints(builder, notesEndpoints),
     ...resolveEndpoints(builder, hashtagEndpoints),
@@ -164,6 +181,8 @@ export const {
   useUpdateHashtagMutation,
   useDeleteHashtagMutation,
   useToggleFavoriteMutation,
+  useGetMentionsBacklogQuery,
+  useMarkMentionsReadMutation,
 } = notesApi;
 
 export default notesApi;
