@@ -35,7 +35,7 @@
 - [x] 5.1 Integrar `AttendButton` en `EventList`/`Events` por evento (completar task 9.4 de add-event-rsvp)
 - [x] 5.2 Verificar registro/cancelación/waitlist desde la UI con tests RTL
 - [x] 5.3 Crear `POST /:id/restore` con `canDeleteEvents`; bloquear register en eventos borrados/cancelados; definir política de cancelación en eventos pasados
-- [ ] 5.4 (Opcional) Notificación al usuario al salir de waitlist o cancelarse el evento (integrar con add-event-reminders/SSE o email simple) — OMITIDA: fuera de alcance (design Non-Goals; no existe infra de notificaciones/SSE en el repo; cubierto por add-event-reminders / add-sse-notification-infrastructure)
+- [x] 5.4 (Opcional) Notificación al usuario al salir de waitlist o cancelarse el evento — IMPLEMENTADA vía `notificationBus` + SSE: `BUS_EVENTS.WAITLIST_PROMOTED` (promoción FIFO en `promoteFromWaitlist` y promoción manual admin) y `BUS_EVENTS.EVENT_CANCELLED` (soft-delete notifica a asistentes CONFIRMED/WAITLIST); `sse/busBridge` los mapea a `event:waitlist-promoted` / `event:cancelled` y el cliente muestra toasts (`useEventAttendanceNotifications` montado en `App`). Tests unitarios server (`events-service-soft-delete-notifications`, `event-rsvp-promote`) y cliente (`useEventAttendanceNotifications.unit.test`).
 
 ## 6. Capacidad y validación avanzada
 

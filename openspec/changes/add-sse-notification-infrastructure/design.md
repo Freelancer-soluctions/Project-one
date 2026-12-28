@@ -1,12 +1,22 @@
+> **Implementation decisions (2026-12-28)** — see
+> `docs/architecture/sse-notification-guide.md`:
+>
+> - SSE replaces Socket.IO **completely** (mentions migrated; `src/socket/` removed; socket.io deps dropped).
+> - Auth uses a short-lived signed **ticket** (`GET /api/v1/sse/ticket` with the existing access JWT → `GET /api/v1/sse/subscribe?ticket=...`) instead of cookie-based auth, because `EventSource` cannot send headers and the `jwt` cookie is an opaque refresh token.
+> - Code lives under `apps/server/src/sse/` (TypeScript); `notificationBus` moved to `src/common/notificationBus.ts`; metrics to `src/metrics.ts` (`sse_active_connections`, `sse_events_delivered_total`, `sse_delivery_errors_total`).
+> - Redis (`REDIS_URL`) is optional; BullMQ/reminders will require it.
+> - Client: `src/lib/sseClient.js` + `hooks/useNotificationStream.js`; mentions backlog/read moved to HTTP endpoints in notes.
+
 ## Context
 
-The ERP system currently delivers real-time notifications via Socket.IO, which is a full-duplex WebSocket protocol. While suitable for interactive features (mentions, future chat), Socket.IO adds unnecessary overhead for one-way server-to-client notification delivery (order confirmations, status changes, alerts).
+The ERP system initially delivered real-time notifications via Socket.IO, which is a full-duplex WebSocket protocol. While suitable for interactive features (mentions, future chat), Socket.IO adds unnecessary overhead for one-way server-to-client notification delivery (order confirmations, status changes, alerts).
 
 Server-side, `notificationBus.js` acts as a local EventEmitter — services emit events, and listeners (currently Socket.IO) deliver them to connected clients. This works within a single process but does not natively handle multiple server instances. No cross-instance delivery mechanism exists.
 
 The frontend uses the `useSocket` hook for all real-time communication. There is no dedicated notification stream hook.
 
 **Constraints:**
+
 - No modifications to existing Socket.IO infrastructure or its specs
 - Must support horizontal scaling (multiple server instances)
 - Must coexist gracefully alongside Socket.IO connections
@@ -16,6 +26,7 @@ The frontend uses the `useSocket` hook for all real-time communication. There is
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Implement `SseManager` — in-memory connection registry with Map-based topology
 - Define SSE wire format with standard event/data/id framing plus keepalive
 - Cross-instance delivery via Redis Pub/Sub using `ioredis`
@@ -28,6 +39,7 @@ The frontend uses the `useSocket` hook for all real-time communication. There is
 - Ensure Socket.IO and SSE coexist via shared bus with separate delivery paths
 
 **Non-Goals:**
+
 - No modifications to Socket.IO code, configuration, or behavior
 - No changes to existing `notificationBus.js` beyond adding `BUS_EVENTS` constants
 - No persistent message store or history (backlog limited to reconnection window)
@@ -43,12 +55,14 @@ The frontend uses the `useSocket` hook for all real-time communication. There is
 **Decision:** Dual-Map topology: `Map<userId, Set<Response>>` for user-routed delivery, `Map<channel, Set<Response>>` for channel-routed broadcast.
 
 **Rationale:**
+
 - User-scoped Map enables O(1) lookup when delivering notifications tied to a specific user (the most common case: "order X for user Y is confirmed")
 - Channel-scoped Map enables efficient fan-out for broadcast channels like `global` or `event:<id>` where multiple users listen to the same topic
 - Using `Set<Response>` prevents duplicate registrations of the same connection
 - When a connection closes, it must be removed from both maps — the `Response` object itself carries a `userId` and set of subscribed `channels` for efficient cleanup
 
 **Alternatives considered:**
+
 - Single Map with channel-only indexing: Rejected because user-targeted delivery would require iterating all channels to find matching user connections
 - WeakRef-based auto-cleanup: Rejected due to non-deterministic GC timing; explicit cleanup on `close` is more reliable
 
@@ -57,6 +71,7 @@ The frontend uses the `useSocket` hook for all real-time communication. There is
 `res.write()` returns `false` when the internal stream buffer is full (client consuming slowly). Without handling this, Node.js buffers data unboundedly in kernel memory, leading to OOM under sustained load.
 
 **Design:**
+
 - Per-connection send queue with configurable high-water mark (default: 1000 queued events)
 - When `res.write()` returns `false`, the event is enqueued; subsequent events are enqueued until the high-water mark is reached
 - When high-water mark exceeded → close connection with `event: overflow` → client `onerror` fires → reconnect via `Last-Event-ID` (if within ring buffer window)
@@ -67,6 +82,7 @@ The frontend uses the `useSocket` hook for all real-time communication. There is
 When a client disconnects mid-write, `res.write()` throws `EPIPE` or `ERR_STREAM_DESTROYED`. A single failed write inside a multi-user delivery loop can crash the entire fan-out.
 
 **Design:**
+
 - Register `res.on('error', ...)` handler at subscription time
 - In `sendToUser` / `sendToChannel` write loop: wrap `res.write()` in try-catch
 - On error: remove `Response` from both Maps (`userId` and `channel`), increment `sse_delivery_errors_total`
@@ -95,6 +111,7 @@ data: {"type":"order_confirmed","payload":{"orderId":"ORD-123","status":"confirm
 **Decision:** Use `ioredis` (already in the project dependency orbit) for Redis Pub/Sub with a dedicated `sse:` channel prefix.
 
 **Architecture:**
+
 - Each server instance creates two Redis connections: one for Pub/Sub (subscribe), one for publishing
 - On receiving a `notificationBus` event, the local SseManager delivers it immediately to local connections AND publishes it to Redis channel `sse:<eventType>`
 - Other instances receive the message via their subscribed Redis channel and deliver to their local connections via SseManager
@@ -150,13 +167,14 @@ Redis message → redisBridge.onMessage()
 
 ### 5. Channel Naming Convention
 
-| Channel Pattern | Example | Purpose |
-|---|---|---|
-| `user:<id>` | `user:42` | Notifications addressed to a single user |
-| `event:<id>` | `event:order-123` | Notifications about a specific entity/resource |
-| `global` | `global` | Broadcast to all connected clients |
+| Channel Pattern | Example           | Purpose                                        |
+| --------------- | ----------------- | ---------------------------------------------- |
+| `user:<id>`     | `user:42`         | Notifications addressed to a single user       |
+| `event:<id>`    | `event:order-123` | Notifications about a specific entity/resource |
+| `global`        | `global`          | Broadcast to all connected clients             |
 
 **Authorization rules:**
+
 - `user:<id>`: Only the authenticated user whose ID matches `<id>` may subscribe. Unauthorized attempt → full connection rejection with HTTP 403
 - `event:<id>`: Any authenticated user may subscribe (entity-level visibility)
 - `global`: Any authenticated user may subscribe (system-wide broadcast)
@@ -168,6 +186,7 @@ Redis message → redisBridge.onMessage()
 **Decision:** Create `busBridge.js` as an intermediary module that subscribes to `notificationBus` events and forwards them to `SseManager`.
 
 **Flow:**
+
 ```
 Service → notificationBus.emit('order.confirmed', payload)
               ↓
@@ -198,11 +217,13 @@ Service → notificationBus.emit('order.confirmed', payload)
 **Configuration:** Cookie name defined by `SSE_COOKIE_NAME` env var (default: `"token"`). Must match the existing auth cookie set by the login endpoint.
 
 **Rationale:**
+
 - HTTP-only cookies are more secure (not accessible to JS) and align with existing app auth
 - `EventSource` supports `{ withCredentials: true }` which sends cookies automatically
 - No JWT leak risk from URLs (query params appear in server logs)
 
 **Flow:**
+
 1. Client creates `new EventSource(url, { withCredentials: true })` — browser attaches Cookie header automatically
 2. Express middleware: `parseCookies(req)` → extract JWT from cookie `SSE_COOKIE_NAME` → `jwt.verify(token, SECRET)`
 3. If missing/expired/invalid → 401 response; EventSource fires `onerror`; client hook SHALL detect and stop reconnecting
@@ -212,6 +233,7 @@ Service → notificationBus.emit('order.confirmed', payload)
 **Known Limitation — JWT expiry during long-lived SSE connections:**
 
 SSE connections can last hours. If the JWT expires mid-session, the connection continues (SSE doesn't re-authenticate after initial handshake). However:
+
 - When EventSource reconnects (transient blip), it carries the expired cookie → 401 → permanent failure
 - Silent token refresh for SSE is deferred: the client-side hook could refresh the cookie via `/auth/refresh` before JWT expiry, but this is out of scope for the initial implementation
 - Workaround: use long-lived JWT for SSE (separate from short-lived API tokens), or keep the SSE session JWT valid for the max expected connection duration
@@ -219,6 +241,7 @@ SSE connections can last hours. If the JWT expires mid-session, the connection c
 **CORS Requirement:**
 
 The SSE endpoint requires `{ withCredentials: true }`. The server's CORS config must:
+
 - Set `Access-Control-Allow-Credentials: true`
 - Set `Access-Control-Allow-Origin` to the exact client origin (cannot be `*`)
 - Existing `corsOptions` in the Express app must be verified to not block the SSE path
@@ -248,6 +271,7 @@ location /api/v1/sse/ {
 ### 9. Graceful Shutdown
 
 **Sequence:**
+
 1. Process receives `SIGTERM` / `SIGINT`
 2. Set health check to unhealthy (load balancer stops routing new traffic)
 3. Send `event: shutdown` to all connected SSE clients (so client hook can show "server going down for maintenance")
@@ -259,15 +283,15 @@ location /api/v1/sse/ {
 
 ## Risks & Trade-offs
 
-| Risk | Mitigation |
-|---|---|
-| Redis Pub/Sub message loss on network split | Acceptable: SSE is ephemeral; reconnect replays last 50 events |
-| Memory exhaustion from ring buffers | Global `SSE_RING_BUFFER_MEMORY_MAX` limit; oldest evicted |
-| Stream write errors crash delivery loop | Per-connection error handler + try-catch in write loop |
-| Slow consumer memory pressure | Backpressure queue with high-water mark; overflow → disconnect |
+| Risk                                                 | Mitigation                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| Redis Pub/Sub message loss on network split          | Acceptable: SSE is ephemeral; reconnect replays last 50 events        |
+| Memory exhaustion from ring buffers                  | Global `SSE_RING_BUFFER_MEMORY_MAX` limit; oldest evicted             |
+| Stream write errors crash delivery loop              | Per-connection error handler + try-catch in write loop                |
+| Slow consumer memory pressure                        | Backpressure queue with high-water mark; overflow → disconnect        |
 | EventSource 401 ambiguity (onerror vs network error) | Client hook: 3+ consecutive errors → assume permanent, stop reconnect |
-| Hot-reload listener leak | Explicit removeAllListeners on SseManager.destroy() |
-| Nginx buffering kills SSE streaming | Explicit `proxy_buffering off; proxy_http_version 1.1;` |
+| Hot-reload listener leak                             | Explicit removeAllListeners on SseManager.destroy()                   |
+| Nginx buffering kills SSE streaming                  | Explicit `proxy_buffering off; proxy_http_version 1.1;`               |
 
 ## Migration Plan
 
@@ -286,9 +310,9 @@ location /api/v1/sse/ {
 
 ## Open Questions (Deferred)
 
-| Question | Resolution |
-|---|---|
-| Should `event:<id>` support wildcard patterns (e.g., `event:order-*`)? | Post-MVP |
-| Should SSE have its own rate limiter separate from API rate limits? | Post-MVP; initial impl reuses existing rate limiter |
-| Should we implement a dedicated SSE test page in development mode? | Post-MVP |
-| What is the exact `SSE_COOKIE_NAME` in production? | Must match existing login cookie. Configurable via env var. |
+| Question                                                               | Resolution                                                  |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Should `event:<id>` support wildcard patterns (e.g., `event:order-*`)? | Post-MVP                                                    |
+| Should SSE have its own rate limiter separate from API rate limits?    | Post-MVP; initial impl reuses existing rate limiter         |
+| Should we implement a dedicated SSE test page in development mode?     | Post-MVP                                                    |
+| What is the exact `SSE_COOKIE_NAME` in production?                     | Must match existing login cookie. Configurable via env var. |

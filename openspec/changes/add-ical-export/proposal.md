@@ -4,7 +4,7 @@ Users need to sync events from the platform into their personal calendars (Googl
 
 ## What Changes
 
-- Add a new `GET /api/v1/events/export/ical` endpoint that returns events in iCalendar (.ics) format
+- Add `GET /api/v1/events/export/ical` (filtered list) and `GET /api/v1/events/:id/ical` (single event) endpoints returning iCalendar (.ics) format
 - Support optional date-range query parameters (`startDate`, `endDate`) to filter exported events
 - Support optional `eventType` query parameter to filter by event type code
 - Add the `ical-generator` npm dependency for RFC 5545 compliant iCal generation
@@ -13,14 +13,16 @@ Users need to sync events from the platform into their personal calendars (Googl
 ## Capabilities
 
 ### New Capabilities
+
 - `ical-export`: Generate and download an iCalendar (.ics) file containing platform events, with optional date-range and event-type filtering
 
 ### Modified Capabilities
+
 - (none)
 
 ## Impact
 
-- **Backend**: New route in `apps/server/src/modules/events/routes.js`, new controller method in `controller.js`, new service method in `service.js` (or a dedicated export service), and new `dao.js` query for filtered event retrieval
+- **Backend**: New routes in `apps/server/src/modules/events/routes.ts`, controller handlers, dedicated `exportService.ts` (ical-generator + BUSINESS_TIMEZONE), and `dao.ts` queries (`getEventsForExport`, `getEventById`)
 - **Dependencies**: Add `ical-generator` to `apps/server/package.json`
 - **API**: New public endpoint at `/api/v1/events/export/ical` (authenticated, permission-gated)
 - **Tests**: New integration tests for the export endpoint; unit tests for iCal generation logic

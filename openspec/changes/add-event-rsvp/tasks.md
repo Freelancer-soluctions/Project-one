@@ -1,14 +1,19 @@
 ## 1. Database Schema & Migrations
 
-- [ ] 1.1 Add `capacity` (Int, default 0) and `attendeeCount` (Int, default 0) fields to the `events` Prisma model
-- [ ] 1.2 Create `attendees` Prisma model with fields: id (Int, autoincrement), eventId (Int, FK→events), userId (Int, FK→users), status (enum: CONFIRMED/WAITLIST/CANCELLED), createdAt, updatedAt.
+- [x] 1.1 Add `capacity` (Int, default 0) and `attendeeCount` (Int, default 0) fields to the `events` Prisma model
+- [x] 1.2 Create `attendees` Prisma model with fields: id (Int, autoincrement), eventId (Int, FK→events), userId (Int, FK→users), status (enum: CONFIRMED/WAITLIST/CANCELLED), createdAt, updatedAt.
       Add indexes: `@@index([eventId, status])` (for FIFO waitlist and COUNT queries), `@@index([eventId, userId])` (for find user's registration), `@@index([userId])` (for "my events" queries).
-- [ ] 1.3 Create `registration_log` Prisma model with fields: id (Int, autoincrement), attendeeId (Int, FK→attendees), previousStatus (String? nullable), newStatus (String), changedBy (String? nullable — userId or null for system), createdAt.
+      **Note:** the duplicate `@@index([eventId, userId])` was removed by `events-model-hardening` 2.6 (covered by `@@unique([eventId, userId])`). `attendees.eventId` uses `onDelete: Restrict` (hardening 2.5).
+- [x] 1.3 Create `registration_log` Prisma model with fields: id (Int, autoincrement), attendeeId (Int, FK→attendees), previousStatus (String? nullable), newStatus (String), changedBy (String? nullable — userId or null for system), createdAt.
       Add index: `@@index([eventId, createdOn])` — requires storing eventId or joining through attendees. Alternative: store eventId directly in registration_log for efficient audit queries.
-- [ ] 1.4 Add composite unique constraint on (eventId, userId) for attendees where status != CANCELLED (partial unique index or app-level enforcement)
-- [ ] 1.5 Add AttendeeStatus enum to Prisma schema (CONFIRMED, WAITLIST, CANCELLED)
-- [ ] 1.6 Run Prisma migration to apply schema changes
-- [ ] 1.7 Update event GET endpoints (list + detail) to include `attendeeCount` in the response payload
+      **Actual:** `changedBy Int?` with FK → `users.id` (SetNull) per `events-model-hardening` 2.1; timestamp column is `createdOn`; `eventId` is stored directly; indexes `(eventId, createdOn)` and `attendeeId` exist; `attendeeId` FK is `Restrict`.
+- [x] 1.4 Add composite unique constraint on (eventId, userId) for attendees where status != CANCELLED (partial unique index or app-level enforcement)
+      **Actual:** full `@@unique([eventId, userId])` + app-level re-registration: a CANCELLED row is reactivated to CONFIRMED/WAITLIST instead of inserting a duplicate.
+- [x] 1.5 Add AttendeeStatus enum to Prisma schema (CONFIRMED, WAITLIST, CANCELLED)
+- [x] 1.6 Run Prisma migration to apply schema changes
+      **Actual:** migrations include `attendees`/`registration_log` creation plus `events-model-hardening` migrations (`20261227000000`, `20261227000001`, `20261228000000`); verified on a fresh DB with 79 migrations.
+- [x] 1.7 Update event GET endpoints (list + detail) to include `attendeeCount` in the response payload
+      **Actual:** `attendeeCount` is a scalar field returned by the events list (`GET /api/v1/events`); the module has no `GET /:id` detail route.
 
 ## 2. Permission Codes & Enums
 
@@ -80,8 +85,10 @@
 - [x] 9.1 Create `AttendButton` component
 - [x] 9.2 Create `AttendeeStatus` component
 - [x] 9.3 Create `AttendeeList` component (admin)
-- [ ] 9.4 Integrate `AttendButton` and `AttendeeStatus` into the event detail page
-- [ ] 9.5 Integrate `AttendeeList` into the event admin view
+- [x] 9.4 Integrate `AttendButton` and `AttendeeStatus` into the events view
+      **Done (2026-12-28):** `AttendButton` is integrated per event in `EventList`/`Events` (events-model-hardening 5.1); `AttendeeStatus` is rendered inside `AttendeeList`. The client has no event detail page — the list view is the only events surface and was accepted as the integration target.
+- [x] 9.5 Integrate `AttendeeList` into the event admin view
+      **Done (2026-12-28):** `AttendeeListDialog` (shadcn Dialog + `AttendeeList`) is wired from the Events page; the attendees action button is shown to ADMIN/MANAGER via `useIsAdminOrManager` and opens the dialog per event. Covered by `Events.attendees.ui.test.jsx`.
 
 ## 10. Tests — Unit (52 tests passing)
 
@@ -94,14 +101,14 @@
 
 ## 11. Tests — Integration
 
-- [ ] 11.1 concurrency.test.js — Promise.allSettled with 2 users on last seat
-      (blocked: DB unavailable)
-- [ ] 11.2 waitlistPromotion.test.js — cancel CONFIRMED triggers auto-promotion
-      (blocked: DB unavailable)
-- [ ] 11.3 adminLifecycle.test.js — full flow: register, list, status change, audit
-      (blocked: DB unavailable)
-- [ ] 11.4 unauthorizedAccess.test.js — unauthenticated and unauthorized roles rejected
-      (blocked: DB unavailable)
+- [x] 11.1 concurrency.test.js — Promise.allSettled with 2 users on last seat
+      **Actual:** `apps/server/tests/integration/events/events-rsvp-concurrency.integration.test.ts` (events-model-hardening 8.1; DB real).
+- [x] 11.2 waitlistPromotion.test.js — cancel CONFIRMED triggers auto-promotion
+      **Actual:** `apps/server/tests/integration/events/events-rsvp.integration.test.ts` (RN-RSVP-004 cancel + RN-RSVP-004b capacity increase) + `event-rsvp-promote.unit.test.ts`.
+- [x] 11.3 adminLifecycle.test.js — full flow: register, list, status change, audit
+      **Actual:** `apps/server/tests/integration/events/events-rsvp.integration.test.ts` (admin list + PATCH status + audit log).
+- [x] 11.4 unauthorizedAccess.test.js — unauthenticated and unauthorized roles rejected
+      **Actual:** `apps/server/tests/integration/events/events-rsvp-authorization.integration.test.ts` (401/403/self-only; events-model-hardening 8.3).
 
 ## Database & Architecture Notes
 
