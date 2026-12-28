@@ -40,7 +40,7 @@ DEPLOY Stage 10 (§14.9 y diagrama §23.3).
   (`PASS | FAIL | N/A`), `ordering`, `migrations` (`count`, `files`,
   `violations`, `waived`), `apply` (`status`, `command`, `output`, `error`),
   `warnings`, `errors`.
-- Exit: 0 PASS / N/A, 1 FAIL, 2 error de uso.
+- Exit: 0 PASS / N/A, 1 FAIL (incl. errores de uso, fail-closed).
 
 Checks (fail-closed):
 

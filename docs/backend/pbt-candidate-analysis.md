@@ -17,22 +17,22 @@ Análisis del repositorio para identificar candidatos a Property-Based Testing (
 
 ### Alta prioridad — Utils (server + client)
 
-| #   | Archivo                                                    | Función                 | Invariante                                                              |
-| --- | ---------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------- |
-| 1   | `apps/server/src/utils/pagination/pagination.ts`           | `getSafePagination ✅ (cubierto por ci-pbt-gaps-implementation)`     | `1 ≤ take ≤ 100`, `skip ≥ 0`, entero, page=1 ⇒ skip=0                   |
-| 2   | `apps/server/src/utils/prisma/sanitizePrismaMessage ✅ (cubierto por ci-pbt-gaps-implementation).ts`    | `sanitizePrismaMessage` | idempotencia, unknown ⇒ DEFAULT_SAFE, código conocido ⇒ mensaje mapeado |
-| 3   | `apps/client/src/utils/pickDirty.js`                       | `pickDirty`             | solo claves dirty, recursión, array ⇒ data[key], inválido ⇒ `{}`        |
-| 4   | `apps/client/src/lib/utils.js`                             | `cn`                    | determinismo, twMerge idempotencia                                      |
-| 5   | `apps/client/src/modules/products/utils/barcode.js`        | `generateRandomBarcode` | longitud exacta, solo dígitos, padding                                  |
-| 6   | `apps/client/src/modules/products/utils/currencyFormat.js` | formatter MXN           | 2 decimales (semi-puro, Intl)                                           |
+| #   | Archivo                                                                                              | Función                                                          | Invariante                                                              |
+| --- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | `apps/server/src/utils/pagination/pagination.ts`                                                     | `getSafePagination ✅ (cubierto por ci-pbt-gaps-implementation)` | `1 ≤ take ≤ 100`, `skip ≥ 0`, entero, page=1 ⇒ skip=0                   |
+| 2   | `apps/server/src/utils/prisma/sanitizePrismaMessage ✅ (cubierto por ci-pbt-gaps-implementation).ts` | `sanitizePrismaMessage`                                          | idempotencia, unknown ⇒ DEFAULT_SAFE, código conocido ⇒ mensaje mapeado |
+| 3   | `apps/client/src/utils/pickDirty.js`                                                                 | `pickDirty`                                                      | solo claves dirty, recursión, array ⇒ data[key], inválido ⇒ `{}`        |
+| 4   | `apps/client/src/lib/utils.js`                                                                       | `cn`                                                             | determinismo, twMerge idempotencia                                      |
+| 5   | `apps/client/src/modules/products/utils/barcode.js`                                                  | `generateRandomBarcode`                                          | longitud exacta, solo dígitos, padding                                  |
+| 6   | `apps/client/src/modules/products/utils/currencyFormat.js`                                           | formatter MXN                                                    | 2 decimales (semi-puro, Intl)                                           |
 
 ### Alta prioridad — Parsers
 
-| #   | Archivo                                                | Función             | Invariante                                                          |
-| --- | ------------------------------------------------------ | ------------------- | ------------------------------------------------------------------- |
+| #   | Archivo                                                | Función                                                          | Invariante                                                          |
+| --- | ------------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------- |
 | 7   | `apps/server/src/modules/notes/utils/mentionParser.ts` | `parseMentions ✅ (cubierto por ci-pbt-gaps-implementation)`     | posiciones coherentes, sin solapamiento, `null/undefined/''` ⇒ `[]` |
 | 8   | `apps/server/src/modules/notes/utils/mentionParser.ts` | `extractMentionIds ✅ (cubierto por ci-pbt-gaps-implementation)` | IDs únicos, `null` ⇒ `[]`, dedup, orden estable (async, semi-puro)  |
-| 9   | `apps/client/src/utils/jwt-decode.js`                  | `getUserFromToken`  | token inválido ⇒ error object (no null)                             |
+| 9   | `apps/client/src/utils/jwt-decode.js`                  | `getUserFromToken`                                               | token inválido ⇒ error object (no null)                             |
 
 ### Media prioridad — Schemas (Joi + Zod)
 

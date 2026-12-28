@@ -13540,7 +13540,7 @@ SECURITY
 | `ci-stage7-rate-limit-burst-shape`                             | In-place (nota WAF ≥100 peticiones)               | Bloqueante (ya existente) |
 | `cd-stage9-policy-waf-ingress` (NUEVO) — regla `wafv2-acl-arn` | New capability                                    | Bloqueante                |
 
-> Nota: `stage8-performance`/`stage8-complete` los crea `ci-stage8-performance-preconditions` (aún no implementado);
+> Nota: `stage8-performance`/`stage8-complete` los crea `ci-stage8-performance-preconditions` (implementado);
 > el nuevo change de Stage 8 SECURITY se registra ahí como job condicional con skip autorizado cuando staging
 > no tiene rate-limit. Naming: `ci-stage<NN>-<topic>` (CI gates) / `cd-stage<NN>-<topic>` (CD stages 6-11).
 

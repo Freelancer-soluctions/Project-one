@@ -13,6 +13,8 @@ El proceso es **blameless**: busca aprendizaje y acciones, no culpables.
   sin justificacion obligatoria.
 - **Sin PII**: no incluir datos que identifiquen usuarios (nombres, emails,
   telefonos, direcciones ni IDs de usuario). Usar IDs de incidente y roles.
+  El validador (`scripts/ci/postmortem-process.mjs`) aplica chequeo heurístico
+  (keys + email); el revisor debe confirmar manualmente que no haya PII en texto libre.
 - **Review gate**: el `engineering-manager` revisa el borrador en <= 5 dias y el
   postmortem no se cierra sin revision. El cierre es en <= 10 dias.
 - **Acciones**: toda accion correctiva tiene `owner`, fecha limite y criterio

@@ -71,8 +71,7 @@ synthetic monitoring en `.github/workflows/synthetic-monitoring.yml`.
   specs `@smoke` consumen fixtures aislados (`fixtures/test-data`). No activa cron
   productivo. El pase de `@smoke` contra staging lo cubre `testing-smoke-journeys`.
 - **Activación en Stage 11**:
-  1. Descomentar el bloque `schedule:` en `.github/workflows/synthetic-monitoring.yml`
-     (`- cron: '0 */6 * * *'`).
+  1. El bloque `schedule:` ya está activo (`- cron: '0 */6 * * *'`); verificar que sigue así.
   2. Configurar la variable de repositorio `SYNTHETIC_MONITORING_ENABLED=true`.
   3. Verificar `PROD_URL`, `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` configurados.
   4. Ajustar/actualizar el probe si cambia la frecuencia (debe seguir ≤ 2.000 min/mes).

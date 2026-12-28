@@ -50,7 +50,7 @@ Funcionalidades:
 
 **In-Scope**: CRUD eventos, filtros, paginación, soft-delete/restore, RSVP con capacidad/waitlist, calendario.
 
-**Out-of-Scope**: eventos recurrentes, notificaciones (change `add-event-reminders`), exportación iCal (change `add-ical-export`), SSE (change `add-sse-notification-infrastructure`). La notificación opcional de salida de waitlist/cancelación (task 5.4) se omite: no existe infraestructura de notificaciones/SSE en el repositorio y queda cubierta por esos changes.
+**Out-of-Scope**: eventos recurrentes. Notificaciones, exportación iCal y SSE ya están implementados (`add-event-reminders`, `add-ical-export`, `add-sse-notification-infrastructure`); la task 5.4 notifica por SSE al promocionar desde waitlist (`event:waitlist-promoted`) y al soft-delete de un evento (`event:cancelled`).
 
 ---
 
@@ -114,6 +114,8 @@ apps/client/src/modules/events/
 | PATCH  | `/:id`         | `canEditEvents` + `validatePathParam` + `validateSchema` | `updateById`       |
 | DELETE | `/:id`         | `canDeleteEvents` + `validatePathParam`                  | `deleteById`       |
 | POST   | `/:id/restore` | `canDeleteEvents` + `validatePathParam`                  | `restoreEventById` |
+| GET    | `/export/ical` | `canViewEvents` + `EventsExportSchema`                   | `exportEventsIcal` |
+| GET    | `/:id/ical`    | `canViewEvents` + `validatePathParam`                    | `exportEventIcal`  |
 
 `GET /` propaga `req.userId` al service/dao para derivar `userStatus` (estado del usuario autenticado) por evento.
 
@@ -173,27 +175,30 @@ Endpoints: `getAllEvents` (envía todos los filtros vía `buildEventsQueryParams
 
 ### `events`
 
-| Columna         | Tipo            | Constraints               |
-| --------------- | --------------- | ------------------------- |
-| `id`            | `Int`           | PK autoincrement          |
-| `title`         | `String`        | `VarChar(100)`            |
-| `description`   | `String`        | `VarChar(200)`            |
-| `speaker`       | `String?`       | `VarChar(50)`             |
-| `startTime`     | `DateTime`      | Time(0)                   |
-| `endTime`       | `DateTime`      | Time(0)                   |
-| `eventDate`     | `DateTime`      | `Timestamp(3)`, index     |
-| `modality`      | `EventModality` | default `IN_PERSON`       |
-| `meetingUrl`    | `String?`       | `VarChar(500)`            |
-| `location`      | `String?`       | `VarChar(200)`            |
-| `createdBy`     | `Int`           | FK → users.id             |
-| `createdOn`     | `DateTime`      |                           |
-| `updatedOn`     | `DateTime?`     |                           |
-| `updatedBy`     | `Int?`          | FK → users.id (SetNull)   |
-| `deletedAt`     | `DateTime?`     | soft-delete               |
-| `deletedBy`     | `Int?`          | FK → users.id             |
-| `eventTypeId`   | `Int`           | FK → eventTypes.id        |
-| `capacity`      | `Int`           | default 0 (0 = ilimitado) |
-| `attendeeCount` | `Int`           | default 0                 |
+| Columna             | Tipo            | Constraints                           |
+| ------------------- | --------------- | ------------------------------------- |
+| `id`                | `Int`           | PK autoincrement                      |
+| `title`             | `String`        | `VarChar(100)`                        |
+| `description`       | `String`        | `VarChar(200)`                        |
+| `speaker`           | `String?`       | `VarChar(50)`                         |
+| `startTime`         | `DateTime`      | Time(0)                               |
+| `endTime`           | `DateTime`      | Time(0)                               |
+| `eventDate`         | `DateTime`      | `Timestamp(3)`, index                 |
+| `modality`          | `EventModality` | default `IN_PERSON`                   |
+| `meetingUrl`        | `String?`       | `VarChar(500)`                        |
+| `location`          | `String?`       | `VarChar(200)`                        |
+| `createdBy`         | `Int`           | FK → users.id                         |
+| `createdOn`         | `DateTime`      |                                       |
+| `updatedOn`         | `DateTime?`     |                                       |
+| `updatedBy`         | `Int?`          | FK → users.id (SetNull)               |
+| `deletedAt`         | `DateTime?`     | soft-delete                           |
+| `deletedBy`         | `Int?`          | FK → users.id                         |
+| `eventTypeId`       | `Int`           | FK → eventTypes.id                    |
+| `capacity`          | `Int`           | default 0 (0 = ilimitado)             |
+| `attendeeCount`     | `Int`           | default 0                             |
+| `remindersEnabled`  | `Boolean`       | default `true` (recordatorios 24h/1h) |
+| `reminder24hSentAt` | `DateTime?`     | sello de envío recordatorio 24h       |
+| `reminder1hSentAt`  | `DateTime?`     | sello de envío recordatorio 1h        |
 
 Índices: `eventDate`, `modality`. Relaciones: `attendees[]`, `registration_log[]`.
 
@@ -272,6 +277,17 @@ Soft-delete. Response 200: `{ message }`. 409 si ya eliminado (una sola respuest
 ### POST /api/v1/events/:id/restore
 
 Requiere `canDeleteEvents`. Limpia `deletedAt`/`deletedBy` y setea `updatedBy`. 200 con el evento restaurado; 404 si no existe.
+
+### iCal export
+
+- `GET /api/v1/events/:id/ical` — descarga un evento como `.ics` (`text/calendar; charset=utf-8`, `attachment; filename="event-{id}.ics"`); 404 si no existe o está soft-deleted.
+- `GET /api/v1/events/export/ical?startDate&endDate&eventType` — descarga eventos activos filtrados (`events.ics`); `endDate >= startDate`; cap 1000.
+- Generado por `exportService.ts` con `ical-generator` + VTIMEZONE de `BUSINESS_TIMEZONE` (UTC emite `Z`); sin VALARM.
+
+### Reminders (change `add-event-reminders`)
+
+- Columnas `events.remindersEnabled/reminder24hSentAt/reminder1hSentAt` y `settings.remindersEnabled` (opt-out, default `true`).
+- Scheduler BullMQ (`src/scheduler/`, cada 5 min, requiere `REDIS_URL`) emite `event:reminder` por `notificationBus` → SSE; flags se resetean al reprogramar (`eventDate`/`startTime`).
 
 ### RSVP
 
@@ -361,7 +377,7 @@ TESTS: src/modules/events/*.unit.test.ts, attendee/*.unit.test.ts, tests/integra
 
 ### Changes OpenSpec relacionados
 
-- `add-event-rsvp` (en progreso, 39/52) — RSVP base
+- `add-event-rsvp` (52/52 tasks; pendiente archivo/sync de specs) — RSVP base
 - `add-event-reminders` (no iniciado, 0/38) — depende de RSVP + SSE
 - `add-ical-export` (spec-only) — exportación iCal
 - `add-sse-notification-infrastructure` (en progreso) — notificaciones

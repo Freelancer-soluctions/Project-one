@@ -19,5 +19,5 @@ Contrato: `docs/ci-cd/stage8-autoscaling-validation.md`
 - La corrida real (k6 + kubectl + Prometheus contra staging) no se ejecutó aquí;
   la verificación es unitaria y estática (`vitest`, `actionlint`, `openspec`).
 - `stage8-performance-complete` es el host mínimo de los modos Stage 8 del
-  agregador (la fundación `ci-stage8-performance-preconditions` aún no existe);
+  agregador (la fundación `ci-stage8-performance-preconditions` ya existe);
   otros changes Stage 8 añaden sus jobs a `stage8-performance-complete.needs`.

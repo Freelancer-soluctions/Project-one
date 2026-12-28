@@ -37,7 +37,8 @@ Plantilla obligatoria: `docs/postmortems/TEMPLATE.md`. Incluye:
 **ADR-002 — sin PII**: no se incluyen nombres, emails, teléfonos, direcciones
 ni IDs de usuario. Se usan IDs de incidente y roles. El script rechaza
 `personalData` no vacío, el patrón de email en cualquier campo y claves de
-datos personales.
+datos personales (chequeo heurístico). El revisor debe confirmar manualmente que
+no haya PII en texto libre.
 
 ## 3. Cualquiera puede solicitar un postmortem (task 1.3)
 
