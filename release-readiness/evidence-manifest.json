@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "kind": "stage7-evidence-manifest",
+  "commitSha": "unknown",
+  "imageDigest": "unknown",
+  "deploymentId": "run-local",
+  "runId": "local",
+  "environment": "staging",
+  "date": "2026-12-28T00:42:23.087Z",
+  "generatedAt": "2026-12-28T00:42:23.087Z",
+  "signed": false,
+  "signatureDeferredTo": "Stage 5/10 (cosign/Rekor) — SHA-256 only provides tamper-evidence",
+  "files": [
+    {
+      "path": "readiness.json",
+      "sha256": "8b1ff0562ad533f7c2beff46c646f491a053b82c981531c60763dbd48b191dc2"
+    },
+    {
+      "path": "release-readiness-summary.md",
+      "sha256": "c9a38464d57ce93c5c8873afe1011d56b521f63c3245f3524625209192a91bf6"
+    },
+    {
+      "path": "waiver-register.json",
+      "sha256": "3fc06ae3a2264ec11e187ad71478af06298b560b1e504a8de3674b0e879f3023"
+    }
+  ]
+}

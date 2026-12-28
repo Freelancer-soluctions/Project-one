@@ -78,7 +78,7 @@
       "type": "timeseries",
       "title": "WebSocket connections",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "refId": "A", "expr": "ws_connected_users" }],
+      "targets": [{ "refId": "A", "expr": "sse_active_connections" }],
       "fieldConfig": {
         "defaults": { "unit": "short" },
         "overrides": []

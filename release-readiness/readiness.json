@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "kind": "stage7-release-readiness-report",
+  "verdict": "FAIL",
+  "generatedAt": "2026-12-28T00:42:23.087Z",
+  "commitSha": "unknown",
+  "imageDigest": "unknown",
+  "runId": "local",
+  "runUrl": "",
+  "environment": "staging",
+  "stage7Complete": {
+    "result": "missing",
+    "url": ""
+  },
+  "categories": {
+    "functional": {
+      "key": "functional",
+      "label": "Functional (E2E / smoke)",
+      "result": "NOT RUN",
+      "gates": [
+        {
+          "name": "Stage 7: Smoke Journeys",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": "evidence-smoke-journeys",
+          "missing": true
+        },
+        {
+          "name": "Stage 7: E2E Regression",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": "evidence-e2e-regression",
+          "missing": true
+        },
+        {
+          "name": "Stage 7: Acceptance Record",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": "acceptance-record",
+          "missing": true
+        },
+        {
+          "name": "Stage 7 Testing Complete",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": null,
+          "missing": true
+        },
+        {
+          "name": "Stage 7 Acceptance Complete",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": null,
+          "missing": true
+        }
+      ],
+      "optionalGates": [],
+      "advisories": [],
+      "artifacts": [
+        "evidence-smoke-journeys-local",
+        "evidence-e2e-regression-local",
+        "acceptance-record-local"
+      ]
+    },
+    "security": {
+      "key": "security",
+      "label": "Security (DAST, cloud posture)",
+      "result": "NOT RUN",
+      "gates": [
+        {
+          "name": "Stage 7: DAST Active Scan (ZAP AF)",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": "evidence-security-dast-active-scan",
+          "missing": true
+        },
+        {
+          "name": "Stage 7: API Security Authz A/B (BOLA/BFLA)",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": "evidence-security-api-authz-ab",
+          "missing": true
+        },
+        {
+          "name": "Stage 7: API Rate-Limit Burst (k6)",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": "evidence-security-api-rate-limit-burst",
+          "missing": true
+        },
+        {
+          "name": "Stage 7 Security Complete",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": null,
+          "missing": true
+        }
+      ],
+      "optionalGates": [],
+      "advisories": [
+        {
+          "name": "Cloud posture (Prowler)",
+          "note": "advisory, runs in scheduled-security.yml (separate scheduled run)",
+          "workflow": "scheduled-security.yml",
+          "url": ""
+        }
+      ],
+      "artifacts": [
+        "evidence-security-dast-active-scan-local",
+        "evidence-security-api-authz-ab-local",
+        "evidence-security-api-rate-limit-burst-local"
+      ]
+    },
+    "quality": {
+      "key": "quality",
+      "label": "Quality (a11y, visual)",
+      "result": "NOT RUN",
+      "gates": [
+        {
+          "name": "Stage 7: Accessibility Audit (WCAG 2.1 AA)",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": "evidence-quality-a11y-audit",
+          "missing": true
+        },
+        {
+          "name": "Stage 7 Quality Complete",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": null,
+          "missing": true
+        }
+      ],
+      "optionalGates": [
+        {
+          "name": "Visual Regression",
+          "result": "NOT RUN",
+          "conclusion": "not-found",
+          "url": "",
+          "artifact": null,
+          "missing": true,
+          "optional": true,
+          "note": "pending ci-stage7-visual-regression"
+        }
+      ],
+      "advisories": [],
+      "artifacts": ["evidence-quality-a11y-audit-local"]
+    }
+  },
+  "reasons": [
+    "stage7-complete: missing",
+    "Functional (E2E / smoke): NOT RUN — Stage 7: Smoke Journeys (NOT RUN), Stage 7: E2E Regression (NOT RUN), Stage 7: Acceptance Record (NOT RUN), Stage 7 Testing Complete (NOT RUN), Stage 7 Acceptance Complete (NOT RUN)",
+    "Security (DAST, cloud posture): NOT RUN — Stage 7: DAST Active Scan (ZAP AF) (NOT RUN), Stage 7: API Security Authz A/B (BOLA/BFLA) (NOT RUN), Stage 7: API Rate-Limit Burst (k6) (NOT RUN), Stage 7 Security Complete (NOT RUN)",
+    "Quality (a11y, visual): NOT RUN — Stage 7: Accessibility Audit (WCAG 2.1 AA) (NOT RUN), Stage 7 Quality Complete (NOT RUN)"
+  ],
+  "acceptance": {
+    "present": false,
+    "complete": false,
+    "approvedBy": "",
+    "approvedAt": "",
+    "requirements": {
+      "total": 0,
+      "covered": 0,
+      "passed": 0
+    },
+    "missing": [],
+    "sodException": null
+  },
+  "waiversExpiry": {
+    "ok": true,
+    "today": "2026-12-28",
+    "expired": [],
+    "valid": [],
+    "errors": []
+  }
+}
