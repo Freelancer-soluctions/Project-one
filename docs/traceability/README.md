@@ -12,6 +12,4 @@ Este directorio alberga las matrices de trazabilidad de requisitos (RTM) de los 
 
 ## Estado actual
 
-Todavía no hay RTM materializadas; el directorio existe para que las referencias de
-`docs/product/De-stakeholder-a-producción-flujo-completo-de una-feature.md` y
-`openspec/config.yaml` resuelvan. La primera RTM se añadirá cuando un change la requiera.
+- `events-model-hardening.md` — primera RTM materializada (change `events-model-hardening`).

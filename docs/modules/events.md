@@ -2,20 +2,20 @@
 
 > Documentación técnica del módulo **Events**. arc42 / C4 / IEEE 1016.
 > Backend: `apps/server/src/modules/events/`. Client: `apps/client/src/modules/events/`.
-> Última actualización: 2026-12-27 (end-to-end review).
+> Última actualización: 2026-12-28 (`events-model-hardening` §1–§7 implementadas; §8–§9 pendientes de verificación).
 
 ---
 
 ## 1. Metadatos
 
-| Campo            | Valor                             |
-| ---------------- | --------------------------------- |
-| **Módulo**       | `events`                          |
-| **Estado**       | Released (hardening en progreso: `events-model-hardening`) |
-| **Path Server**  | `apps/server/src/modules/events/` |
-| **Path Client**  | `apps/client/src/modules/events/` |
-| **Base URL API** | `/api/v1/events`                  |
-| **Prisma models**| `events`, `eventTypes`, `attendees`, `registration_log` |
+| Campo             | Valor                                                      |
+| ----------------- | ---------------------------------------------------------- |
+| **Módulo**        | `events`                                                   |
+| **Estado**        | Released (hardening en progreso: `events-model-hardening`) |
+| **Path Server**   | `apps/server/src/modules/events/`                          |
+| **Path Client**   | `apps/client/src/modules/events/`                          |
+| **Base URL API**  | `/api/v1/events`                                           |
+| **Prisma models** | `events`, `eventTypes`, `attendees`, `registration_log`    |
 
 ---
 
@@ -25,10 +25,12 @@ Gestión de eventos (calendario) con tipos, horarios, modalidad (presencial/onli
 
 Funcionalidades:
 
-- CRUD de eventos con validación de modalidad (campos requeridos según modalidad)
+- CRUD de eventos con validación de modalidad (campos requeridos según modalidad), longitudes (title ≤ 100, speaker ≤ 50) y rango horario (create y PATCH parcial)
 - Filtros combinados: búsqueda, tipo, rango de fechas, speaker, status (upcoming/past), modalidad, soft-delete
 - Paginación server-side
-- RSVP: registro, cancelación, promoción FIFO desde waitlist, idempotencia, auditoría
+- RSVP: registro, cancelación, promoción FIFO desde waitlist, idempotencia, auditoría; `AttendButton` por evento en la UI
+- Soft-delete con restore vía `POST /:id/restore` (además de PATCH `deletedAt: null` por compatibilidad)
+- Edición de capacidad: rechaza `capacity < attendeeCount` y promueve waitlist FIFO al subirla
 - Calendario frontend integrado con colores por tipo
 
 ---
@@ -48,7 +50,7 @@ Funcionalidades:
 
 **In-Scope**: CRUD eventos, filtros, paginación, soft-delete/restore, RSVP con capacidad/waitlist, calendario.
 
-**Out-of-Scope**: eventos recurrentes, notificaciones (change `add-event-reminders`), exportación iCal (change `add-ical-export`), SSE (change `add-sse-notification-infrastructure`).
+**Out-of-Scope**: eventos recurrentes, notificaciones (change `add-event-reminders`), exportación iCal (change `add-ical-export`), SSE (change `add-sse-notification-infrastructure`). La notificación opcional de salida de waitlist/cancelación (task 5.4) se omite: no existe infraestructura de notificaciones/SSE en el repositorio y queda cubierta por esos changes.
 
 ---
 
@@ -104,13 +106,16 @@ apps/client/src/modules/events/
 
 `verifyToken` global. RBAC por `checkRoleAuthOrPermisssion` con roles ADMIN/MANAGER/USER y permisos `canCreate/View/Edit/DeleteEvents`. Validación Joi. Montaje de attendee routes con `mergeParams`.
 
-| Método | Ruta   | Middleware                                              | Handler      |
-| ------ | ------ | ------------------------------------------------------- | ------------ |
-| GET    | `/`    | `canViewEvents` + `validateQueryParams`                  | `getAllEvents` |
-| POST   | `/`    | `canCreateEvents` + `validateSchema`                     | `createEvent` |
-| GET    | `/:id` | `canViewEvents` + `validatePathParam`                    | `getById`    |
-| PATCH  | `/:id` | `canEditEvents` + `validatePathParam` + `validateSchema`  | `updateById` |
-| DELETE | `/:id` | `canDeleteEvents` + `validatePathParam`                  | `deleteById` |
+| Método | Ruta           | Middleware                                               | Handler            |
+| ------ | -------------- | -------------------------------------------------------- | ------------------ |
+| GET    | `/`            | `canViewEvents` + `validateQueryParams`                  | `getAllEvents`     |
+| POST   | `/`            | `canCreateEvents` + `validateSchema`                     | `createEvent`      |
+| GET    | `/:id`         | `canViewEvents` + `validatePathParam`                    | `getById`          |
+| PATCH  | `/:id`         | `canEditEvents` + `validatePathParam` + `validateSchema` | `updateById`       |
+| DELETE | `/:id`         | `canDeleteEvents` + `validatePathParam`                  | `deleteById`       |
+| POST   | `/:id/restore` | `canDeleteEvents` + `validatePathParam`                  | `restoreEventById` |
+
+`GET /` propaga `req.userId` al service/dao para derivar `userStatus` (estado del usuario autenticado) por evento.
 
 Attendee routes: `register`, `cancel`, `list`, `updateStatus` (admin).
 
@@ -118,19 +123,22 @@ Attendee routes: `register`, `cancel`, `list`, `updateStatus` (admin).
 
 - `timeStrToDate` / `formatTime`: columnas Time(0) ↔ epoch 1970 UTC.
 - `validateEventModality`: limpia campo opuesto y valida requeridos por modalidad.
-- `createEvent`, `getAllEvents`, `updateEventById` (soporta restore con `deletedAt === null`), `deleteEventById` (soft-delete), `getAllEventTypes`.
+- `createEvent`, `getAllEvents` (expone `userStatus` y elimina el array `attendees` del payload), `updateEventById` (soporta restore con `deletedAt === null`; persiste `updatedBy` desde `req.userId`), `deleteEventById` (soft-delete), `restoreEventById` (flujo `POST /:id/restore`, persiste `updatedBy`), `getAllEventTypes`.
+- PATCH parcial (6.1): `assertTimeRangeStillValid` cruza `startTime`/`endTime` enviados contra el valor persistido y lanza 400 si el rango resultante no cumple `start < end`.
+- Capacidad en edición (6.2): `assertCapacityNotBelowAttendees` rechaza `capacity < attendeeCount` (400, RN-EVT-013); al subir la capacidad (o pasar a `0` = ilimitado) `promoteWaitlistToCapacity` promueve waitlist FIFO en una transacción hasta llenar cupo o agotar la lista.
+- `businessTimeZone.ts`: `BUSINESS_TIMEZONE` (IANA, default UTC) → `getZonedParts`, `zonedDateTimeToUtc`, `buildEventStartInstant`.
 
 ### DAO (`dao.ts`)
 
 - `getAllEvents`: filtros combinados (search, type, rango fechas, speaker, status upcoming/past, modality, showDeleted, paginación).
-- `softDeleteEventById`, `restoreEventById`, `buildEventStatusFilter` (deriva upcoming/past por hora UTC del servidor).
+- `softDeleteEventById`, `restoreEventById`, `buildEventStatusFilter` (deriva upcoming/past con `BUSINESS_TIMEZONE`, default UTC).
 
 ### Attendee (`attendee/`)
 
-- `register`: check evento pasado, idempotencia, capacidad, lock optimista, auditoría.
-- `cancel`: transición, decremento y promoción FIFO.
+- `register`: rechaza evento soft-deleted (`deletedAt != null` → 404, RN-RSVP-009), check evento pasado (`eventDate + startTime` interpretado en `BUSINESS_TIMEZONE`), idempotencia, capacidad, lock optimista, auditoría.
+- `cancel`: transición, decremento y promoción FIFO. **Política de eventos pasados**: la cancelación self-service se rechaza con 400 si el inicio del evento ya pasó (`startInstant < now` en `BUSINESS_TIMEZONE`); los admins pueden seguir ajustando asistentes vía `PATCH .../attendees/:attendeeId`.
 - `listAttendees`, `updateAttendeeStatus` (admin), `promoteFromWaitlist` (FIFO por `createdAt`).
-- `dao.ts`: funciones transaction-aware; `updateEventAttendeeCountWithLock` (optimistic lock).
+- `dao.ts`: funciones transaction-aware; `findEventById` incluye `deletedAt`; `updateEventAttendeeCountWithLock` (optimistic lock).
 
 ### State Machine (`stateMachine.ts`)
 
@@ -142,15 +150,16 @@ Transiciones válidas: `null → {CONFIRMED,WAITLIST}`, `CONFIRMED → CANCELLED
 
 ### RTK Query (`eventsAPI.js`)
 
-Endpoints: `getAllEvents`, `getAllEventTypes`, `createEvent`, `updateEventById`, `deleteEventById`, `registerForEvent`, `cancelRegistration`, `listAttendees`, `updateAttendeeStatus`. Tag `'Events'`.
+Endpoints: `getAllEvents` (envía todos los filtros vía `buildEventsQueryParams`), `getAllEventTypes`, `createEvent`, `updateEventById`, `deleteEventById`, `registerForEvent`, `cancelRegistration`, `listAttendees`, `updateAttendeeStatus`. Tag `'Events'`.
 
 ### Components
 
-- `EventList`: tabla con title, type, fecha, horario, modalidad.
+- `EventList`: tarjetas agrupadas por día (`toDateKey` normaliza `yyyy-MM-dd`), cupos (`capacity`/`attendeeCount`), badges `userStatus`, etiqueta de modalidad i18n con fallback al código (`getModalityLabel`), textos de estado/cupos/enlace (`confirmed`, `waitlist`, `unlimited_slots`, `slots_available`, `no_slots_available`, `join`, `no_events_available`) en EN/ES, `AttendButton` por evento (`onAttendStatusChange` refresca la lista).
+- `Events` page: `buildEventsRequestArgs`, `useEventsQueryState`, `useEventsData` (expone `refetchEvents`), filtros completos y búsqueda.
 - `EventDialog`: formulario Zod con validación condicional por modalidad.
-- `EventFiltersForm`: filtros type, fechas.
-- `AttendeeStatus`, `AttendeeList`, `AttendButton`: RSVP UI.
-- `EventCalendar` / `EventCalendarWidget` (home): agrupan por `eventDate`, colores por tipo.
+- `EventFiltersForm`: filtros type, fechas, speaker, status, modalidad y `EMPTY_EVENT_FILTERS`.
+- `AttendeeStatus`, `AttendeeList`, `AttendButton`: RSVP UI (`register`/`cancel_registration`/`leave_waitlist`, AlertDialog de resultado).
+- `EventCalendar` / `EventCalendarWidget` (home): agrupan por `eventDate`, colores por `eventTypes.code` con fallback gris.
 
 ### Utils
 
@@ -164,61 +173,62 @@ Endpoints: `getAllEvents`, `getAllEventTypes`, `createEvent`, `updateEventById`,
 
 ### `events`
 
-| Columna       | Tipo          | Constraints                       |
-| ------------- | ------------- | --------------------------------- |
-| `id`          | `Int`         | PK autoincrement                  |
-| `title`       | `String`      | `VarChar(50)`                     |
-| `description` | `String`      | `VarChar(200)`                    |
-| `speaker`     | `String?`     | `VarChar(20)`                     |
-| `startTime`   | `DateTime`    | Time(0)                           |
-| `endTime`     | `DateTime`    | Time(0)                           |
-| `eventDate`   | `DateTime`    | `Timestamp(3)`, index             |
-| `modality`    | `EventModality` | default `IN_PERSON`             |
-| `meetingUrl`  | `String?`     | `VarChar(500)`                    |
-| `location`    | `String?`     | `VarChar(200)`                    |
-| `createdBy`   | `Int`         | FK → users.id                     |
-| `createdOn`   | `DateTime`    |                                   |
-| `updatedOn`   | `DateTime?`   |                                   |
-| `deletedAt`   | `DateTime?`   | soft-delete                       |
-| `deletedBy`   | `Int?`        | FK → users.id                     |
-| `eventTypeId` | `Int`         | FK → eventTypes.id                |
-| `capacity`    | `Int`         | default 0 (0 = ilimitado)         |
-| `attendeeCount`| `Int`        | default 0                         |
+| Columna         | Tipo            | Constraints               |
+| --------------- | --------------- | ------------------------- |
+| `id`            | `Int`           | PK autoincrement          |
+| `title`         | `String`        | `VarChar(100)`            |
+| `description`   | `String`        | `VarChar(200)`            |
+| `speaker`       | `String?`       | `VarChar(50)`             |
+| `startTime`     | `DateTime`      | Time(0)                   |
+| `endTime`       | `DateTime`      | Time(0)                   |
+| `eventDate`     | `DateTime`      | `Timestamp(3)`, index     |
+| `modality`      | `EventModality` | default `IN_PERSON`       |
+| `meetingUrl`    | `String?`       | `VarChar(500)`            |
+| `location`      | `String?`       | `VarChar(200)`            |
+| `createdBy`     | `Int`           | FK → users.id             |
+| `createdOn`     | `DateTime`      |                           |
+| `updatedOn`     | `DateTime?`     |                           |
+| `updatedBy`     | `Int?`          | FK → users.id (SetNull)   |
+| `deletedAt`     | `DateTime?`     | soft-delete               |
+| `deletedBy`     | `Int?`          | FK → users.id             |
+| `eventTypeId`   | `Int`           | FK → eventTypes.id        |
+| `capacity`      | `Int`           | default 0 (0 = ilimitado) |
+| `attendeeCount` | `Int`           | default 0                 |
 
 Índices: `eventDate`, `modality`. Relaciones: `attendees[]`, `registration_log[]`.
 
 ### `eventTypes`
 
-| Columna       | Tipo     | Constraints   |
-| ------------- | -------- | ------------- |
-| `id`          | `Int`    | PK            |
-| `code`        | `String` | `VarChar(3)`, unique |
+| Columna       | Tipo     | Constraints           |
+| ------------- | -------- | --------------------- |
+| `id`          | `Int`    | PK                    |
+| `code`        | `String` | `VarChar(3)`, unique  |
 | `description` | `String` | `VarChar(10)`, unique |
 
 ### `attendees`
 
-| Columna     | Tipo            | Constraints                          |
-| ----------- | --------------- | ------------------------------------ |
-| `id`        | `Int`           | PK                                   |
-| `eventId`   | `Int`           | FK → events.id (Restrict)            |
-| `userId`    | `Int`           | FK → users.id                        |
-| `status`    | `AttendeeStatus`| default CONFIRMED                    |
-| `createdAt` | `DateTime`      | default now                          |
-| `updatedAt` | `DateTime?`     |                                      |
+| Columna     | Tipo             | Constraints               |
+| ----------- | ---------------- | ------------------------- |
+| `id`        | `Int`            | PK                        |
+| `eventId`   | `Int`            | FK → events.id (Restrict) |
+| `userId`    | `Int`            | FK → users.id             |
+| `status`    | `AttendeeStatus` | default CONFIRMED         |
+| `createdAt` | `DateTime`       | default now               |
+| `updatedAt` | `DateTime?`      |                           |
 
-Unique: `(eventId, userId)`. Índices: `(eventId, status)`, `(eventId, userId)`, `userId`.
+Unique: `(eventId, userId)`. Índices: `(eventId, status)`, `userId`.
 
 ### `registration_log`
 
-| Columna         | Tipo       | Constraints                          |
-| --------------- | ---------- | ------------------------------------ |
-| `id`            | `Int`      | PK                                   |
-| `attendeeId`    | `Int`      | FK → attendees.id (Cascade)          |
-| `eventId`       | `Int`      | FK → events.id                       |
-| `previousStatus`| `String?`  |                                      |
-| `newStatus`     | `String`   |                                      |
-| `changedBy`     | `Int?`     | (pendiente FK → users.id en hardening) |
-| `createdOn`     | `DateTime` | default now                          |
+| Columna          | Tipo       | Constraints                  |
+| ---------------- | ---------- | ---------------------------- |
+| `id`             | `Int`      | PK                           |
+| `attendeeId`     | `Int`      | FK → attendees.id (Restrict) |
+| `eventId`        | `Int`      | FK → events.id               |
+| `previousStatus` | `String?`  |                              |
+| `newStatus`      | `String`   |                              |
+| `changedBy`      | `Int?`     | FK → users.id (SetNull)      |
+| `createdOn`      | `DateTime` | default now                  |
 
 Índices: `(eventId, createdOn)`, `attendeeId`.
 
@@ -233,12 +243,13 @@ Unique: `(eventId, userId)`. Índices: `(eventId, status)`, `(eventId, userId)`,
 
 ### GET /api/v1/events
 
-Query: `search`, `type`, `dateFrom`, `dateTo`, `speaker`, `status`, `modality`, `showDeleted`, `page`, `limit`.
-Response 200: `{ dataList: [...], total: N }`. Items incluyen `eventTypes: { code, description }`.
+Query: `searchQuery`, `type`, `dateFrom`, `dateTo`, `speaker`, `status`, `modality`, `showDeleted`, `page`, `limit`.
+Response 200: `{ dataList: [...], total: N }`. Items incluyen `eventTypes: { code, description }`, `startTime`/`endTime` como `HH:mm` y `userStatus` (`CONFIRMED` | `WAITLIST` | `CANCELLED` | `null`) del usuario autenticado.
 
 ### POST /api/v1/events
 
 Body: `{ title, description?, speaker?, startTime, endTime, eventDate, modality, meetingUrl?, location?, eventTypeId, capacity? }`.
+`capacity`: `0` (default) = ilimitado; `>0` = máximo de asistentes CONFIRMED.
 Response 201: event object.
 
 ### GET /api/v1/events/:id
@@ -249,9 +260,18 @@ Response 200: event object.
 
 Body: parcial de create fields (min 1). Response 200: event object.
 
+- 400 si `startTime >= endTime` (ambos en el body, o uno cruzado contra el valor persistido).
+- 400 si `capacity` queda por debajo de `attendeeCount`.
+- Al subir `capacity` (o `0` = ilimitado), promueve waitlist FIFO.
+- `deletedAt: null` restaura (compatibilidad; preferir `POST /:id/restore`).
+
 ### DELETE /api/v1/events/:id
 
-Response 200: `{ message }`. 409 si ya eliminado.
+Soft-delete. Response 200: `{ message }`. 409 si ya eliminado (una sola respuesta).
+
+### POST /api/v1/events/:id/restore
+
+Requiere `canDeleteEvents`. Limpia `deletedAt`/`deletedBy` y setea `updatedBy`. 200 con el evento restaurado; 404 si no existe.
 
 ### RSVP
 
@@ -267,12 +287,12 @@ Response 200: `{ message }`. 409 si ya eliminado.
 ### Joi (Server) — `schemas/events.joi.ts`
 
 - `eventsFiltersSchema`: search, type, dateFrom, dateTo, speaker, status, modality, showDeleted, page, limit
-- `eventsCreateSchema`: title (max50 req), description (max200), speaker (max20 opt), startTime/endTime (string req), eventDate (date req), modality (enum), meetingUrl/location (condicionales), eventTypeId (int req), capacity (int opt)
-- `eventsUpdateSchema`: todos opcionales, `.min(1)`, validación cruzada modalidad
+- `eventsCreateSchema`: title (max100 req), description (max200), speaker (max50 opt), startTime/endTime (string req), eventDate (date req), modality (enum), meetingUrl/location (condicionales), eventTypeId (int req), capacity (int opt)
+- `eventsUpdateSchema`: todos opcionales, `.min(1)`, validación cruzada modalidad y `startTime < endTime` cuando ambos están presentes (el caso parcial se valida en el service contra la fila persistida)
 
 ### Zod (Client) — `utils/schema.js`
 
-- `EventsSchema`: title (max50 req), description (max200 opt), speaker (max20 opt), startTime/endTime (regex HH:mm), eventDate (date req), modality, meetingUrl/location (condicionales), eventTypeId (int positive req), capacity (int opt), `.refine(startTime < endTime)`
+- `EventsSchema`: title (max100 req), description (max200 opt), speaker (max50 opt), startTime/endTime (regex HH:mm), eventDate (date req), modality, meetingUrl/location (condicionales), eventTypeId (int positive req), capacity (int opt), `.refine(startTime < endTime)`
 - `EventsFiltersSchema`: type, dateFrom, dateTo, speaker, status, modality, page, limit
 
 ---
@@ -288,26 +308,26 @@ Response 200: `{ message }`. 409 si ya eliminado.
 
 ## 13. Tests
 
-- Server unit: 7 archivos en `src/modules/events/*.unit.test.ts` + 5 en `attendee/*.unit.test.ts` (state machine, register/cancel/promote/admin/audit).
-- Server integration: 3 archivos en `tests/integration/events/` (validación, soft-delete, filtros combinados).
-- Client: 4 archivos `.ui.test.jsx` (EventList, EventFiltersForm, AttendeeStatus, AttendeeList) + `contract/events.pact.test.js`.
-- Cobertura: pendiente de verificación (umbral 80%).
+- Server unit: `src/modules/events/*.unit.test.ts` (controller delete/update/restore, service update type/audit/soft-delete/combined-filters/restore/user-status/times/capacity, dao combined-filters/soft-delete/status-timezone/update-type/user-status, validation, helpers, businessTimeZone) + `attendee/*.unit.test.ts` (state machine, register/cancel/promote/admin/audit) — 25 archivos / 175 tests.
+- Server integration: 7 archivos en `tests/integration/events/` — validación, soft-delete, filtros combinados + `events-rsvp-concurrency` (último asiento, `Promise.allSettled`), `events-rsvp` (mismo día, pasado, borrado, idempotencia, promoción waitlist, capacidad, admin lifecycle), `events-restore` (POST `/:id/restore`, PATCH `type`) y `events-rsvp-authorization` (401/403, USER solo sobre sí mismo) — 59 tests.
+- Client: `EventList` (snapshot/behavior/attend/modality i18n), `EventFiltersForm` (snapshot/filters), `AttendeeStatus`, `AttendeeList`, `AttendButton`, `EventDialog`, `Events` (filters/attend/actions), `helpers.unit.test.js`, `eventsAPI.unit.test.js`, `schema.unit.test.js` + `contract/events.pact.test.js` — 16 archivos / 60 tests en el módulo.
+- Cobertura (2026-12-28): server events 89.64% stmts / 87.01% branches / 86.95% funcs / 90.16% lines; client events 88.07% stmts / 74.18% branches / 76.85% funcs / 89.15% lines (stmts y lines ≥ 80%).
 
 ---
 
 ## 14. Riesgos y Deuda Técnica
 
-| ID   | Descripción                                                                                                                                      | Severidad |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| R-01 | `controller.ts:deleteEventById` — branch 409 no retorna, envía segunda respuesta 200 (bug crítico, en fix via `events-model-hardening`)            | **CRITICAL** |
-| R-02 | `attendee/service.ts:register` — rechaza eventos del mismo día (bug crítico, en fix)                                                              | **CRITICAL** |
-| R-03 | `EventCalendar.jsx` — colores por defecto por mismatch `eventTypeDescription` vs payload real (`eventTypes.code/description`)                     | HIGH      |
-| R-04 | `eventsAPI.js` — solo envía `search/page/limit`, backend soporta más filtros                                                                     | MEDIUM    |
-| R-05 | `speaker` requerido en cliente, opcional en backend (inconsistencia)                                                                              | MEDIUM    |
-| R-06 | `capacity = 0` = ilimitado no documentado en schema/API                                                                                          | MEDIUM    |
-| R-07 | `changedBy` en `registration_log` es `Int?` suelto (sin FK)                                                                                      | MEDIUM    |
-| R-08 | Etiquetas de modalidad hardcodeadas en español en `EventList.jsx` (i18n pendiente)                                                                | LOW       |
-| R-09 | Cobertura 0% reportada en docs anteriores; tests existen pero no verificados                                                                    | HIGH      |
+| ID   | Descripción                                                                                                                   | Severidad    | Estado                                                                    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------- |
+| R-01 | `controller.ts:deleteEventById` — branch 409 no retorna, envía segunda respuesta 200                                          | **CRITICAL** | Resuelto (`events-model-hardening` §1)                                    |
+| R-02 | `attendee/service.ts:register` — rechaza eventos del mismo día                                                                | **CRITICAL** | Resuelto (`events-model-hardening` §1)                                    |
+| R-03 | `EventCalendar.jsx` — colores por defecto por mismatch `eventTypeDescription` vs payload real (`eventTypes.code/description`) | HIGH         | Resuelto (`events-model-hardening` §3)                                    |
+| R-04 | `eventsAPI.js` — solo envía `search/page/limit`, backend soporta más filtros                                                  | MEDIUM       | Resuelto (`events-model-hardening` §4)                                    |
+| R-05 | `speaker` requerido en cliente, opcional en backend (inconsistencia)                                                          | MEDIUM       | Resuelto (`events-model-hardening` §3)                                    |
+| R-06 | `capacity = 0` = ilimitado no documentado en schema/API                                                                       | MEDIUM       | Resuelto (`events-model-hardening` §2)                                    |
+| R-07 | `changedBy` en `registration_log` es `Int?` suelto (sin FK)                                                                   | MEDIUM       | Resuelto (`events-model-hardening` §2: FK + backfill)                     |
+| R-08 | Etiquetas de modalidad hardcodeadas en español en `EventList.jsx`                                                             | LOW          | Resuelto (`events-model-hardening` §7: claves i18n)                       |
+| R-09 | Cobertura 0% reportada en docs anteriores; tests existen pero no verificados                                                  | HIGH         | Resuelto: unit+integration verificados, cobertura events ≥80% stmts/lines |
 
 ---
 
@@ -315,12 +335,12 @@ Response 200: `{ message }`. 409 si ya eliminado.
 
 | Término               | Definición                                                 |
 | --------------------- | ---------------------------------------------------------- |
-| **eventTypes**        | Catálogo de tipos de evento (código 3 chars + descripción)  |
-| **startTime/endTime** | Hora de inicio/fin en formato HH:mm, guardado como Time(0)  |
+| **eventTypes**        | Catálogo de tipos de evento (código 3 chars + descripción) |
+| **startTime/endTime** | Hora de inicio/fin en formato HH:mm, guardado como Time(0) |
 | **modality**          | ONLINE / IN_PERSON / HYBRID                                |
 | **capacity**          | 0 = ilimitado; >0 = límite de asistentes                   |
 | **attendeeCount**     | Contador de confirmados (lock optimista)                   |
-| **registration_log**  | Auditoría de transiciones de status de asistentes           |
+| **registration_log**  | Auditoría de transiciones de status de asistentes          |
 
 ---
 
@@ -345,4 +365,4 @@ TESTS: src/modules/events/*.unit.test.ts, attendee/*.unit.test.ts, tests/integra
 - `add-event-reminders` (no iniciado, 0/38) — depende de RSVP + SSE
 - `add-ical-export` (spec-only) — exportación iCal
 - `add-sse-notification-infrastructure` (en progreso) — notificaciones
-- `events-model-hardening` (planning complete) — correcciones y cierre de backlog
+- `events-model-hardening` (implementación §1–§7, verificación §8–§9 pendiente) — correcciones y cierre de backlog; RTM en `docs/traceability/events-model-hardening.md`
