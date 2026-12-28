@@ -1233,8 +1233,18 @@ jobs:
       - name: Verify Stage 7 release readiness (fail-closed)
         run: |
           set -euo pipefail
-          node scripts/ci/release-readiness-report.mjs --verify-readiness \
-            --input readiness-input
+          READINESS="$(find readiness-input -name 'readiness.json' -type f | head -n 1 || true)"
+          MANIFEST="$(find readiness-input -name 'evidence-manifest.json' -type f | head -n 1 || true)"
+          if [ -z "${READINESS}" ]; then
+            echo "::error::readiness.json ausente: Stage 9 no puede consumir el reporte (fail-closed)"
+            exit 1
+          fi
+          if [ -z "${MANIFEST}" ]; then
+            echo "::error::evidence-manifest.json ausente: Stage 9 no puede verificar hashes (fail-closed)"
+            exit 1
+          fi
+          node scripts/ci/release-readiness-report.mjs --verify-readiness "${READINESS}" \
+            --verify-manifest "${MANIFEST}"
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
@@ -2353,12 +2363,62 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run release readiness report
+      - name: Collect Stage 7 job results
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+          node -e "
+            const fs = require('fs');
+            const { execSync } = require('child_process');
+            const runId = process.env.GITHUB_RUN_ID;
+            const repo = process.env.GITHUB_REPOSITORY;
+            const token = process.env.GITHUB_TOKEN;
+            const url = 'https://api.github.com/repos/' + repo + '/actions/runs/' + runId + '/jobs?per_page=100';
+            const out = execSync('curl -sS -H \"Authorization: Bearer ' + token + '\" -H \"Accept: application/vnd.github+json\" \"' + url + '\"', { encoding: 'utf8' });
+            const data = JSON.parse(out);
+            const jobs = (data.jobs || []).map((j) => ({ name: j.name, conclusion: j.conclusion, status: j.status }));
+            fs.writeFileSync('stage7-jobs.json', JSON.stringify({ jobs }, null, 2));
+            console.log('Collected ' + jobs.length + ' jobs');
+          "
+
+      - name: Download acceptance record artifact
+        id: download-acceptance
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: acceptance-record-${{ github.run_id }}
+          path: acceptance-input
+
+      - name: Download Stage 7 evidence artifacts
+        id: download-evidence
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: evidence-*-${{ github.run_id }}
+          path: evidence-input
+          merge-multiple: true
+
+      - name: Run release readiness report
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          IMAGE_DIGEST: ${{ vars.IMAGE_DIGEST || '' }}
+          ENVIRONMENT: staging
+          CHANGE_AUTHOR: ${{ github.event.pull_request.user.login || github.event.head_commit.author.name || github.actor }}
+        run: |
+          set -euo pipefail
+          ACCEPTANCE_DIR="acceptance-input"
+          if [ ! -d "${ACCEPTANCE_DIR}" ]; then ACCEPTANCE_DIR="."; fi
           node scripts/ci/release-readiness-report.mjs \
             --jobs stage7-jobs.json \
-            --verify-readiness \
-            --verify-manifest
+            --waivers docs/quality/waivers.json \
+            --baseline e2e/a11y-baseline.json \
+            --quarantine .github/flaky-quarantine.yml \
+            --acceptance-dir "${ACCEPTANCE_DIR}" \
+            --out-dir release-readiness
 
       - name: Upload evidence
         if: always()
@@ -2366,10 +2426,11 @@ jobs:
         with:
           name: evidence-release-readiness-${{ github.run_id }}
           path: |
-            acceptance-record-${{ github.run_id }}
-            evidence-*-${{ github.run_id }}
+            release-readiness
+            acceptance-input
+            evidence-input
           retention-days: 90
-          if-no-files-found: warn
+          if-no-files-found: error
 
   stage7-complete:
     name: Stage 7 Complete
