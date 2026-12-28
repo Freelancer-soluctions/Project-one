@@ -13155,14 +13155,15 @@ SECURITY
 
 #### API Security Testing — BOLA/BFLA + rate-limit
 
-| Claim                                                                               | Estado                                                                                                    | Fuente                                                                                                     |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| BOLA (API1:2023) y BFLA (API5:2023) son OWASP Top 10 API 2023                       | ✅ Verificado                                                                                             | [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)                     |
-| API4:2023 Unrestricted Resource Consumption: rate limiting en OTP/password recovery | ✅ Verificado ("Limit/throttle… a single operation (e.g. validate an OTP, or request password recovery)") | [OWASP API4:2023](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
-| k6 `http_req_failed` "according to setResponseCallback" — no garantiza 429          | ✅ Verificado (doc de k6)                                                                                 | [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)                     |
-| Custom Counter + Threshold es el mecanismo correcto para detectar 429               | ✅ Verificado (Counter y Threshold son métricas oficiales de k6)                                          | [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)                                         |
-| 42Crunch plan gratuito solo no comercial/no productivo                              | ✅ Verificado (página de precios: cotización a medida)                                                    | [42Crunch Pricing](https://42crunch.com/pricing/)                                                          |
-| ZAP API scan NO cubre BOLA (active scan no detecta BOLA)                            | ✅ Verificado (doc de ZAP no documenta pruebas de autorización entre usuarios)                            | Investigación propia                                                                                       |
+| Claim                                                                               | Estado                                                                                                     | Fuente                                                                                                     |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| BOLA (API1:2023) y BFLA (API5:2023) son OWASP Top 10 API 2023                       | ✅ Verificado                                                                                              | [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/)                     |
+| API4:2023 Unrestricted Resource Consumption: rate limiting en OTP/password recovery | ✅ Verificado ("Limit/throttle… a single operation (e.g. validate an OTP, or request password recovery)")  | [OWASP API4:2023](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/) |
+| k6 `http_req_failed` "according to setResponseCallback" — no garantiza 429          | ✅ Verificado (doc de k6)                                                                                  | [k6 metrics reference](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/)                     |
+| Custom Counter + Threshold es el mecanismo correcto para detectar 429               | ✅ Verificado (Counter y Threshold son métricas oficiales de k6)                                           | [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/)                                         |
+| 42Crunch plan gratuito solo no comercial/no productivo                              | ✅ Verificado (página de precios: cotización a medida)                                                     | [42Crunch Pricing](https://42crunch.com/pricing/)                                                          |
+| ZAP API scan NO cubre BOLA (active scan no detecta BOLA)                            | ✅ Verificado (doc de ZAP no documenta pruebas de autorización entre usuarios)                             | Investigación propia                                                                                       |
+| DAST activo y ráfaga requieren aprobación AWS                                       | ✅ Verificado (AWS Penetration Testing Policy exige notificación/aprobación previa para pruebas ofensivas) | [AWS Penetration Testing](https://aws.amazon.com/security/penetration-testing)                             |
 
 #### Cloud Posture — Prowler
 
@@ -14183,4 +14184,3 @@ de la imagen base (digest pin, non-root UID 1001, Alpine) y los ajustes verifica
 SBOM, secret scan de capas propias) están en [`docs/CONTEXT-CICD.md`
 §29](../CONTEXT-CICD.md#29-escaneo-de-imagen-de-contenedor-trivy--sbom-change-ci-build-workflow--ci-slsa-declaration).
 La caja SECURITY (build-time) del diagrama refleja esta sección.
-| DAST activo y ráfaga requieren aprobación AWS |

@@ -80,10 +80,19 @@ describe('Stage 7 AWS pentest approval guard (documentation)', () => {
   });
 
   it('cites the AWS pen-test policy in the Stage 7.3 claims table', () => {
-    expect(pipelineDoc).toContain(
+    const sectionStart = pipelineDoc.indexOf(
+      '#### API Security Testing — BOLA/BFLA + rate-limit'
+    );
+    expect(sectionStart).toBeGreaterThan(-1);
+    const sectionEnd = pipelineDoc.indexOf(
+      '#### Cloud Posture — Prowler',
+      sectionStart
+    );
+    const section = pipelineDoc.slice(sectionStart, sectionEnd);
+    expect(section).toContain(
       '| DAST activo y ráfaga requieren aprobación AWS'
     );
-    expect(pipelineDoc).toContain('AWS Penetration Testing');
+    expect(section).toContain('AWS Penetration Testing');
   });
 
   it('lists AWS_PENTEST_APPROVAL_REF in the required variables documentation', () => {
