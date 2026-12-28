@@ -30,6 +30,19 @@
     "updated_successfully": "Actualizado exitosamente",
     "added_successfully": "Agregado exitosamente",
     "deleted_successfully": "Eliminado exitosamente",
+    "register": "Registrarse",
+    "cancel_registration": "Cancelar registro",
+    "leave_waitlist": "Salir de la lista de espera",
+    "error": "Error",
+    "something_went_wrong": "Algo salió mal",
+    "confirmed": "Confirmado",
+    "waitlist": "En espera",
+    "cancelled": "Cancelado",
+    "join": "Unirse",
+    "unlimited_slots": "Cupos ilimitados",
+    "slots_available": "{{count}} cupos disponibles",
+    "no_slots_available": "Sin cupos disponibles",
+    "no_events_available": "No hay eventos disponibles",
     "request_delete_record": "¿Desea eliminar este registro? Esta acción no se puede deshacer.",
     "save": "Guardar",
     "cancel": "Cancelar",
@@ -77,6 +90,13 @@
     "start_time": "Hora de inicio",
     "end_time": "Hora de finalización",
     "speaker": "Orador",
+    "modality": "Modalidad",
+    "online": "En línea",
+    "in_person": "Presencial",
+    "hybrid": "Híbrido",
+    "upcoming": "Próximos",
+    "past": "Pasados",
+    "all": "Todos",
     "date": "Fecha",
     "save_changes": "Guardar cambios",
     "status_notes": "Estado de notas",
@@ -702,13 +722,15 @@
       },
       "events": {
         "title": {
-          "empty": "El título del evento es obligatorio."
+          "empty": "El título del evento es obligatorio.",
+          "maxLength": "El título del evento debe tener como máximo {{count}} caracteres."
         },
         "description": {
           "empty": "La descripción es obligatoria."
         },
         "speaker": {
-          "empty": "El orador es obligatorio."
+          "empty": "El orador es obligatorio.",
+          "maxLength": "El orador debe tener como máximo {{count}} caracteres."
         },
         "startTime": {
           "empty": "La hora de inicio es obligatoria."

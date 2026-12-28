@@ -10,10 +10,10 @@ describe('AttendeeStatus - UI snapshot', () => {
       <span
         class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"
       >
-        confirmed
+        Confirmed
       </span>
     `,
-      `<span\n  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"\n>\n  Confirmado\n</span>`
+      `<span\n  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"\n>\n  Confirmed\n</span>`
     );
   });
 
@@ -24,10 +24,10 @@ describe('AttendeeStatus - UI snapshot', () => {
       <span
         class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800"
       >
-        waitlist
+        Waitlist
       </span>
     `,
-      `<span\n  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800"\n>\n  Lista de espera\n</span>`
+      `<span\n  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800"\n>\n  Waitlist\n</span>`
     );
   });
 
@@ -38,10 +38,10 @@ describe('AttendeeStatus - UI snapshot', () => {
       <span
         class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800"
       >
-        cancelled
+        Cancelled
       </span>
     `,
-      `<span\n  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800"\n>\n  Cancelado\n</span>`
+      `<span\n  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800"\n>\n  Cancelled\n</span>`
     );
   });
 

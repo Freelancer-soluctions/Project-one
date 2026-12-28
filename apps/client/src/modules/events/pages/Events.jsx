@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EventDialog, EventList, EventFiltersForm } from '../components';
+import {
+  EventDialog,
+  EventList,
+  EventFiltersForm,
+  EMPTY_EVENT_FILTERS,
+} from '../components';
 import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
 import { BackDashBoard } from '@/components/backDash/BackDashBoard';
 import { Spinner } from '@/components/loader/Spinner';
@@ -43,6 +48,38 @@ const buildSaveAlertProps = (t, isUpdate, isSuccess) => ({
  * @returns {boolean} true si al menos uno está activo.
  */
 const isAnyLoading = (...flags) => flags.some(Boolean);
+
+/**
+ * Traduce el estado de filtros de la UI a los argumentos de `getAllEvents`.
+ * Descarta sentinels `all`/valores vacíos y convierte `type` a número.
+ *
+ * @param {Object} p - Contexto de la consulta.
+ * @param {number} p.page - Página (1-index).
+ * @param {number} p.limit - Tamaño de página.
+ * @param {string} p.search - Búsqueda libre.
+ * @param {Object} p.filters - Filtros de la UI.
+ * @returns {Object} Argumentos listos para el lazy query.
+ */
+export const buildEventsRequestArgs = ({
+  page,
+  limit,
+  search,
+  filters = {},
+}) => {
+  const args = { page, limit, search };
+  if (filters.type && filters.type !== 'all') {
+    const parsedType = Number(filters.type);
+    if (!Number.isNaN(parsedType)) args.type = parsedType;
+  }
+  if (filters.dateFrom) args.dateFrom = filters.dateFrom;
+  if (filters.dateTo) args.dateTo = filters.dateTo;
+  if (filters.speaker) args.speaker = filters.speaker;
+  if (filters.status && filters.status !== 'all') args.status = filters.status;
+  if (filters.modality && filters.modality !== 'all') {
+    args.modality = filters.modality;
+  }
+  return args;
+};
 
 /**
  * @param {Object} dataEvents - Respuesta RTK Query de eventos.
@@ -166,7 +203,17 @@ const buildEventsLayout = ({
   openAlertDialog,
   alertProps,
   event,
-  handlers: { onSearchChange, onPageChange, onEdit, onDelete, onSubmitDialog },
+  filters,
+  handlers: {
+    onSearchChange,
+    onFilterChange,
+    onClearFilters,
+    onPageChange,
+    onEdit,
+    onDelete,
+    onAttendStatusChange,
+    onSubmitDialog,
+  },
   setters: { setIsDialogOpen, setOpenAlertDialog, setEvent },
 }) => (
   <>
@@ -180,6 +227,10 @@ const buildEventsLayout = ({
         searchQuery={searchQuery}
         setIsDialogOpen={setIsDialogOpen}
         setEvent={setEvent}
+        filters={filters}
+        onFilterChange={onFilterChange}
+        onClearFilters={onClearFilters}
+        eventTypes={dataTypes?.data || []}
       />
       {/* Contenedor con scroll */}
       <div className="flex-1 p-4 overflow-y-auto sm:p-6">
@@ -191,6 +242,7 @@ const buildEventsLayout = ({
           onPageChange={onPageChange}
           onEdit={onEdit}
           onDelete={onDelete}
+          onAttendStatusChange={onAttendStatusChange}
         />
       </div>
 
@@ -218,9 +270,10 @@ const buildEventsLayout = ({
  * @param {number} pageIndex - Página actual (0-index).
  * @param {string} searchQuery - Búsqueda activa.
  * @param {number} pageSize - Tamaño de página.
+ * @param {Object} filters - Filtros avanzados activos.
  * @returns {Object} Datos y banderas de carga de eventos/tipos.
  */
-function useEventsData(pageIndex, searchQuery, pageSize) {
+function useEventsData(pageIndex, searchQuery, pageSize, filters) {
   const [createEvent, { isLoading: isLoadingPost }] = useCreateEventMutation();
 
   const [updateEvent, { isLoading: isLoadingPut }] =
@@ -243,16 +296,27 @@ function useEventsData(pageIndex, searchQuery, pageSize) {
     },
   ] = useLazyGetAllEventsQuery();
 
+  const buildArgs = useCallback(
+    () =>
+      buildEventsRequestArgs({
+        page: pageIndex + 1,
+        limit: pageSize,
+        search: searchQuery,
+        filters,
+      }),
+    [pageIndex, pageSize, searchQuery, filters]
+  );
+
   useEffect(() => {
-    const promise = triggerGetAllEvents({
-      page: pageIndex + 1,
-      limit: pageSize,
-      search: searchQuery,
-    });
+    const promise = triggerGetAllEvents(buildArgs());
     return () => {
       promise.abort();
     };
-  }, [pageIndex, pageSize, searchQuery, triggerGetAllEvents]);
+  }, [buildArgs, triggerGetAllEvents]);
+
+  const refetchEvents = useCallback(() => {
+    triggerGetAllEvents(buildArgs());
+  }, [buildArgs, triggerGetAllEvents]);
 
   const isLoadingAny = isAnyLoading(
     isLoadingEvents,
@@ -271,18 +335,66 @@ function useEventsData(pageIndex, searchQuery, pageSize) {
     dataTypes,
     dataEvents,
     isLoadingAny,
+    refetchEvents,
+  };
+}
+
+/**
+ * Estado de búsqueda, filtros avanzados y paginación con sus handlers.
+ *
+ * @returns {Object} Estado actual y callbacks de la consulta.
+ */
+function useEventsQueryState() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState(EMPTY_EVENT_FILTERS);
+  const [pageIndex, setPageIndex] = useState(0);
+
+  const handleSearchChange = useCallback((value) => {
+    setSearchQuery(value);
+    setPageIndex(0);
+  }, []);
+
+  const handleFilterChange = useCallback((field, value) => {
+    setFilters((prev) => ({ ...prev, [field]: value }));
+    setPageIndex(0);
+  }, []);
+
+  const handleClearFilters = useCallback(() => {
+    setFilters(EMPTY_EVENT_FILTERS);
+    setPageIndex(0);
+  }, []);
+
+  const handlePageChange = useCallback((newPageIndex) => {
+    setPageIndex(newPageIndex);
+  }, []);
+
+  return {
+    searchQuery,
+    filters,
+    pageIndex,
+    handleSearchChange,
+    handleFilterChange,
+    handleClearFilters,
+    handlePageChange,
   };
 }
 
 export default function Events() {
   const { t } = useTranslation();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const [event, setEvent] = useState({});
   const [alertProps, setAlertProps] = useState({});
   const [openAlertDialog, setOpenAlertDialog] = useState(false);
-  const [pageIndex, setPageIndex] = useState(0);
   const pageSize = DEFAULT_PAGE_SIZE;
+  const {
+    searchQuery,
+    filters,
+    pageIndex,
+    handleSearchChange,
+    handleFilterChange,
+    handleClearFilters,
+    handlePageChange,
+  } = useEventsQueryState();
 
   const {
     createEvent,
@@ -291,16 +403,8 @@ export default function Events() {
     dataTypes,
     dataEvents,
     isLoadingAny,
-  } = useEventsData(pageIndex, searchQuery, pageSize);
-
-  const handleSearchChange = useCallback((value) => {
-    setSearchQuery(value);
-    setPageIndex(0);
-  }, []);
-
-  const handlePageChange = useCallback((newPageIndex) => {
-    setPageIndex(newPageIndex);
-  }, []);
+    refetchEvents,
+  } = useEventsData(pageIndex, searchQuery, pageSize, filters);
 
   const handleEditEvent = (updatedEvent) => {
     setEvent(updatedEvent);
@@ -342,11 +446,15 @@ export default function Events() {
     openAlertDialog,
     alertProps,
     event,
+    filters,
     handlers: {
       onSearchChange: handleSearchChange,
+      onFilterChange: handleFilterChange,
+      onClearFilters: handleClearFilters,
       onPageChange: handlePageChange,
       onEdit: handleEditEvent,
       onDelete: handleDeleteEvent,
+      onAttendStatusChange: refetchEvents,
       onSubmitDialog: handleAddEvent,
     },
     setters: { setIsDialogOpen, setOpenAlertDialog, setEvent },

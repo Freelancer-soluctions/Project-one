@@ -1,5 +1,12 @@
 import { render } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+// AttendButton renders RTK Query hooks; stub them to avoid Redux/axios setup.
+vi.mock('../api/eventsAPI', () => ({
+  useRegisterForEventMutation: () => [vi.fn(), { isLoading: false }],
+  useCancelRegistrationMutation: () => [vi.fn(), { isLoading: false }],
+}));
+
 import { EventList } from './EventList';
 
 // Local noon: the "EEEE d 'de' MMMM" heading prints the same day in any
@@ -174,7 +181,7 @@ describe('EventList - UI snapshot', () => {
             d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
           />
         </svg>
-        Unirse
+        Join
       </a>
     `,
       'meeting link badge with join icon'

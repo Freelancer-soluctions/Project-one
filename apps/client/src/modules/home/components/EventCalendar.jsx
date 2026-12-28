@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { EventTypeCodes } from '@/modules/events/utils/enums';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,14 +39,14 @@ import {
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-// Mapeo de tipo de evento -> color del bullet
-function getEventColor(description) {
-  switch ((description || '').toUpperCase()) {
-    case 'CONFERENCE':
+// Mapeo de código de tipo de evento (event.eventTypes.code) -> color del bullet
+export function getEventColor(code) {
+  switch (code) {
+    case EventTypeCodes.CONFERENCE:
       return 'bg-emerald-500';
-    case 'WORKSHOP':
+    case EventTypeCodes.WORKSHOP:
       return 'bg-blue-500';
-    case 'SESSION':
+    case EventTypeCodes.SESSION:
       return 'bg-purple-500';
     default:
       return 'bg-gray-500';
@@ -125,7 +126,7 @@ function EventChip({ event, compact, onClick }) {
           <span
             className={cn(
               'size-2 shrink-0 rounded-full',
-              getEventColor(event.eventTypeDescription)
+              getEventColor(event.eventTypes?.code)
             )}
             aria-hidden="true"
           />
@@ -294,7 +295,7 @@ function MobileEventItem({ event, onEventClick }) {
         <span
           className={cn(
             'size-2.5 shrink-0 rounded-full',
-            getEventColor(event.eventTypeDescription)
+            getEventColor(event.eventTypes?.code)
           )}
           aria-hidden="true"
         />
@@ -348,7 +349,7 @@ function buildOverflowTooltip({ dayEvents, onEventClick }) {
           <span
             className={cn(
               'size-2 shrink-0 rounded-full',
-              getEventColor(event.eventTypeDescription)
+              getEventColor(event.eventTypes?.code)
             )}
           />
           <span className="tabular-nums">{event.startTime}</span>
@@ -626,8 +627,10 @@ EventCalendar.propTypes = {
       startTime: PropTypes.string.isRequired,
       endTime: PropTypes.string.isRequired,
       speaker: PropTypes.string,
-      eventTypeCode: PropTypes.string,
-      eventTypeDescription: PropTypes.string,
+      eventTypes: PropTypes.shape({
+        code: PropTypes.string,
+        description: PropTypes.string,
+      }),
       modality: PropTypes.string,
       meetingUrl: PropTypes.string,
       location: PropTypes.string,

@@ -11,7 +11,7 @@ const FIXTURE_EVENTS = [
     startTime: '09:00',
     endTime: '10:00',
     speaker: 'Speaker A',
-    eventTypeDescription: 'CONFERENCE',
+    eventTypes: { code: 'C02', description: 'Conference' },
     modality: 'ONSITE',
     location: 'Sala 1',
   },
@@ -21,7 +21,7 @@ const FIXTURE_EVENTS = [
     eventDate: '2026-01-20',
     startTime: '14:00',
     endTime: '16:00',
-    eventTypeDescription: 'WORKSHOP',
+    eventTypes: { code: 'C03', description: 'Workshop' },
     modality: 'ONLINE',
     meetingUrl: 'https://example.com/reunion',
   },
@@ -80,5 +80,28 @@ describe('EventCalendar - UI snapshot', () => {
     `,
       'event calendar month grid out-of-month leading cell'
     );
+  });
+
+  it('colors the event bullet from eventTypes.code', () => {
+    const { container } = render(<EventCalendar events={FIXTURE_EVENTS} />);
+    expect(container.querySelector('.bg-emerald-500')).not.toBeNull();
+  });
+
+  it('falls back to gray when eventTypes is missing', () => {
+    const { container } = render(
+      <EventCalendar
+        events={[
+          {
+            id: 99,
+            title: 'Sin tipo',
+            eventDate: '2026-01-15',
+            startTime: '11:00',
+            endTime: '12:00',
+            modality: 'IN_PERSON',
+          },
+        ]}
+      />
+    );
+    expect(container.querySelector('.bg-gray-500')).not.toBeNull();
   });
 });

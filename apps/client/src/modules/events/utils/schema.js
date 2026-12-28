@@ -4,13 +4,19 @@ import { getZodErrorMessage } from '@/utils/zod-i18n-map';
 const baseDialogSchema = z.object({
   title: z
     .string()
-    .min(1, { error: getZodErrorMessage('zod.events.title.empty') }),
+    .min(1, { error: getZodErrorMessage('zod.events.title.empty') })
+    .max(100, {
+      error: getZodErrorMessage('zod.events.title.maxLength', { count: 100 }),
+    }),
   description: z
     .string()
     .min(1, { error: getZodErrorMessage('zod.events.description.empty') }),
   speaker: z
     .string()
-    .min(1, { error: getZodErrorMessage('zod.events.speaker.empty') }),
+    .max(50, {
+      error: getZodErrorMessage('zod.events.speaker.maxLength', { count: 50 }),
+    })
+    .optional(),
   startTime: z
     .string()
     .min(5, { error: getZodErrorMessage('zod.events.startTime.empty') }),
