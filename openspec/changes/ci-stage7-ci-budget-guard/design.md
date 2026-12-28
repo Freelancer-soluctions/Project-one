@@ -23,9 +23,12 @@ CI usage stays within limits (private repos) or passes automatically (public rep
 
 ### Decision 1: Job duration as budget proxy
 
-- **Choice:** Use the `testing-e2e-regression` job duration (rounded up) as the budget consumption metric.
-- **Rationale:** The E2E regression is the most expensive job in Stage 7. Monitoring its duration is sufficient.
-- **Alternative:** Monitor all Stage 7 jobs — rejected due to complexity; E2E regression dominates.
+- **Choice:** Use `PLANNED_MINUTES` (default 35, overridable via env) as the budget consumption metric for the
+  E2E regression job, instead of measuring the real job duration. The guard runs BEFORE the E2E regression
+  (preventive gate), so the real duration is not yet available; the planned value is the conservative proxy.
+- **Rationale:** The E2E regression is the most expensive job in Stage 7. Monitoring its planned duration is
+  sufficient for a preventive gate and avoids depending on the timing API.
+- **Alternative:** Measure real duration via the timing API — rejected because the guard runs before the job.
 
 ### Decision 2: Preventive gate (not corrective)
 
@@ -36,16 +39,25 @@ CI usage stays within limits (private repos) or passes automatically (public rep
 
 ### Decision 3: Data source via GitHub Actions API
 
-- **Choice:** Use GitHub Actions REST API (`GET /repos/{owner}/{repo}/actions/runs/{run_id}/timing`) to get job
-  durations, and `GET /repos/{owner}/{repo}/actions/billing/usage` for monthly accumulated usage.
-- **Rationale:** The GitHub Actions billing API provides accurate usage data. No need for external tools.
-- **Alternative:** Parse workflow logs — rejected due to fragility.
+- **Choice:** Use `GET /repos/{owner}/{repo}/actions/billing/usage` for monthly accumulated usage (org billing,
+  falling back to user billing). Job duration is NOT fetched from the timing API; `PLANNED_MINUTES` is used as
+  the proxy (see Decision 1). `GITHUB_RUN_ID` is accepted for forward-compat but unused in the current
+  implementation.
+- **Rationale:** The billing API provides accurate accumulated usage. The timing API is not needed because the
+  guard is preventive (runs before the job).
+- **Alternative:** Parse workflow logs / timing API — rejected due to fragility / not applicable to a
+  preventive gate.
 
 ### Decision 4: Repo visibility detection
 
-- **Choice:** Detect repo visibility via `github.repository_visibility` or API call.
-- **Rationale:** Public repos have free runners; private repos have $12/mes budget.
-- **Alternative:** Hardcode visibility — rejected because it may change.
+- **Choice:** Detect repo visibility via `GET /repos/{owner}/{repo}` API call (override via `REPO_VISIBILITY`).
+  When the API succeeds but does not report a recognizable visibility, the function throws (fail-closed) rather
+  than silently defaulting to `private`, so an ambiguous response never masks a billing gap. When the API itself
+  fails (HTTP error), it also throws (fail-closed), matching the docs/spec.
+- **Rationale:** Public repos have free runners; private repos have $12/mes budget. Fail-closed on ambiguity is
+  safer than a silent fallback.
+- **Alternative:** Hardcode visibility — rejected because it may change. Fallback to `private` on missing field —
+  rejected in favor of fail-closed to avoid masking billing gaps.
 
 ### Decision 5: Fail-closed on exhaustion
 
