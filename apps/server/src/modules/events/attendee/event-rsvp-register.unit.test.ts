@@ -71,8 +71,12 @@ describe('Event RSVP — register', () => {
     mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(
       existingAttendee
     );
-    const result = await eventAttendeeService.register(1, 1);
+    const { attendee: result, created } = await eventAttendeeService.register(
+      1,
+      1
+    );
     expect(result).toEqual(existingAttendee);
+    expect(created).toBe(false);
     expect(mockedAttendeeDao.createAttendee).not.toHaveBeenCalled();
   });
 
@@ -86,8 +90,12 @@ describe('Event RSVP — register', () => {
     mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(
       existingAttendee
     );
-    const result = await eventAttendeeService.register(1, 2);
+    const { attendee: result, created } = await eventAttendeeService.register(
+      1,
+      2
+    );
     expect(result).toEqual(existingAttendee);
+    expect(created).toBe(false);
     expect(mockedAttendeeDao.createAttendee).not.toHaveBeenCalled();
   });
 
@@ -100,7 +108,7 @@ describe('Event RSVP — register', () => {
     mockedAttendeeDao.incrementAttendeeCount.mockResolvedValue(eventRow());
     mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
 
-    const result = await eventAttendeeService.register(3, 1);
+    const result = (await eventAttendeeService.register(3, 1)).attendee;
 
     expect(mockedAttendeeDao.createAttendee).toHaveBeenCalledWith(
       { eventId: 3, userId: 1, status: 'CONFIRMED' },
@@ -124,7 +132,7 @@ describe('Event RSVP — register', () => {
     );
     mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
 
-    const result = await eventAttendeeService.register(1, 1);
+    const result = (await eventAttendeeService.register(1, 1)).attendee;
 
     expect(mockedAttendeeDao.createAttendee).toHaveBeenCalledWith(
       { eventId: 1, userId: 1, status: 'CONFIRMED' },
@@ -145,7 +153,7 @@ describe('Event RSVP — register', () => {
     );
     mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
 
-    const result = await eventAttendeeService.register(1, 1);
+    const result = (await eventAttendeeService.register(1, 1)).attendee;
 
     expect(mockedAttendeeDao.createAttendee).toHaveBeenCalledWith(
       { eventId: 1, userId: 1, status: 'WAITLIST' },
@@ -164,7 +172,7 @@ describe('Event RSVP — register', () => {
     );
     mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
 
-    const result = await eventAttendeeService.register(1, 1);
+    const result = (await eventAttendeeService.register(1, 1)).attendee;
 
     expect(mockedAttendeeDao.createAttendee).toHaveBeenCalledWith(
       { eventId: 1, userId: 1, status: 'WAITLIST' },
@@ -194,7 +202,7 @@ describe('Event RSVP — register', () => {
     );
     mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
 
-    const result = await eventAttendeeService.register(10, 1);
+    const result = (await eventAttendeeService.register(10, 1)).attendee;
 
     expect(result.status).toBe('CONFIRMED');
     vi.useRealTimers();
@@ -224,7 +232,7 @@ describe('Event RSVP — register', () => {
     );
     mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
 
-    const result = await eventAttendeeService.register(11, 1);
+    const result = (await eventAttendeeService.register(11, 1)).attendee;
 
     expect(result.status).toBe('CONFIRMED');
   });
@@ -247,7 +255,7 @@ describe('Event RSVP — register', () => {
     });
     mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
 
-    const result = await eventAttendeeService.register(1, 1);
+    const result = (await eventAttendeeService.register(1, 1)).attendee;
 
     expect(mockedAttendeeDao.updateAttendeeStatus).toHaveBeenCalledWith(
       5,

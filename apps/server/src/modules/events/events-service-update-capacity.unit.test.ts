@@ -46,6 +46,7 @@ vi.mock('./dao.js', () => ({
 
 vi.mock('./attendee/service.js', () => ({
   promoteFromWaitlist: vi.fn(),
+  lockEventForUpdate: vi.fn(),
 }));
 
 import * as eventService from './service.js';

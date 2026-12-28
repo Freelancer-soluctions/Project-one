@@ -23,6 +23,7 @@ vi.mock('./dao.js', () => ({
   updateEventAttendeeCountWithLock: vi.fn(),
   createAuditLog: vi.fn(),
   findEarliestWaitlist: vi.fn(),
+  lockEventForUpdate: vi.fn(),
 }));
 
 vi.mock('../../../config/db.js', () => ({

@@ -143,7 +143,7 @@ describe('Events RSVP – Integration', () => {
     const second = await registerAs(event.id, userToken);
 
     expect(first.status).toBe(201);
-    expect(second.status).toBe(201);
+    expect(second.status).toBe(200);
     expect(second.body.data.id).toBe(first.body.data.id);
 
     const attendees = await prisma.attendees.findMany({
@@ -272,5 +272,27 @@ describe('Events RSVP – Integration', () => {
     expect(lastLog.previousStatus).toBe('CONFIRMED');
     expect(lastLog.newStatus).toBe('CANCELLED');
     expect(lastLog.changedBy).toBe(1);
+  });
+
+  it('attendee listing returns 404 for a non-existent event', async () => {
+    const res = await request(app)
+      .get('/api/v1/events/99999999/attendees')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(404);
+  });
+
+  it('admin cannot update an attendee through another event path (404)', async () => {
+    const eventA = await createRsvpEvent(createdIds, { capacity: 5 });
+    const eventB = await createRsvpEvent(createdIds, { capacity: 5 });
+    const reg = await registerAs(eventA.id, userToken);
+    expect(reg.status).toBe(201);
+
+    const res = await request(app)
+      .patch(
+        `/api/v1/events/${eventB.id}/attendees/${reg.body.data.id as number}`
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'CANCELLED' });
+    expect(res.status).toBe(404);
   });
 });

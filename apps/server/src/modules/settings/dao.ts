@@ -92,6 +92,16 @@ export const createOrUpdateSettingsDisplay = async (
  * @param {number} userId - User ID.
  * @returns {Promise<Object|null>} The settings for the specified user, or null if not found.
  */
+/**
+ * Finds a settings row by primary key (ownership checks on PATCH).
+ *
+ * @param {number} id - Settings row ID.
+ * @returns {Promise<Object|null>} Settings row or null.
+ */
+export const findSettingsById = async (id: number): Promise<Setting | null> => {
+  return await prisma.settings.findUnique({ where: { id } });
+};
+
 export const getSettingsById = async (
   userId: number
 ): Promise<Setting | null> => {

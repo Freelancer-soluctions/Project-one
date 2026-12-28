@@ -20,7 +20,7 @@ vi.mock('../config/db.js', () => ({
   Prisma: {},
 }));
 
-import { runReminderScan } from './index.js';
+import { reminderBackoffStrategy, runReminderScan } from './index.js';
 
 const NOW = new Date(Date.UTC(2026, 5, 15, 12, 0, 0));
 const utcEvent = (id: number, hour: number) => ({
@@ -91,6 +91,12 @@ describe('Reminder scheduler scan (Unit)', () => {
 
     expect(queue.add).not.toHaveBeenCalled();
     expect(enqueued).toEqual([]);
+  });
+
+  it('uses exponential backoff 10s/30s/90s/270s (RM-11a)', () => {
+    expect(
+      [1, 2, 3, 4, 5].map((attempt) => reminderBackoffStrategy(attempt))
+    ).toEqual([10_000, 30_000, 90_000, 270_000, 270_000]);
   });
 
   it('skips queued jobs entirely when the event vanished', async () => {

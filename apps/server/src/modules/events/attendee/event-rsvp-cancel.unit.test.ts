@@ -19,6 +19,7 @@ vi.mock('./dao.js', () => ({
   createAuditLog: vi.fn(),
   findEarliestWaitlist: vi.fn(),
   incrementAttendeeCount: vi.fn(),
+  lockEventForUpdate: vi.fn(),
 }));
 
 vi.mock('../stateMachine.js', () => ({
@@ -50,13 +51,13 @@ describe('Event RSVP — cancel', () => {
     );
   });
 
-  it('throws 409 if already cancelled', async () => {
+  it('returns existing attendee idempotently if already cancelled', async () => {
     mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(
       mockCancelled
     );
-    await expect(eventAttendeeService.cancel(1, 3)).rejects.toThrow(
-      'Registration already cancelled'
-    );
+    const result = await eventAttendeeService.cancel(1, 3);
+    expect(result).toEqual(mockCancelled);
+    expect(mockedAttendeeDao.updateAttendeeStatus).not.toHaveBeenCalled();
   });
 
   it('throws 400 if invalid transition', async () => {

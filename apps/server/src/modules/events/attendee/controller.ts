@@ -14,8 +14,11 @@ import type { AttendeeListQuery, UpdateAttendeeStatusInput } from './types.js';
 export const registerForEvent = handleCatchErrorAsync(async (req, res) => {
   const userId = req.userId as number;
   const { eventId } = req.params;
-  const attendee = await eventAttendeeService.register(Number(eventId), userId);
-  globalResponse(res, 201, attendee, 'Registration successful');
+  const { attendee, created } = await eventAttendeeService.register(
+    Number(eventId),
+    userId
+  );
+  globalResponse(res, created ? 201 : 200, attendee, 'Registration successful');
 });
 
 /**
@@ -63,13 +66,14 @@ export const listEventAttendees = handleCatchErrorAsync(async (req, res) => {
  */
 export const updateAttendeeStatus = handleCatchErrorAsync(async (req, res) => {
   const userId = req.userId as number;
-  const { attendeeId } = req.params;
+  const { eventId, attendeeId } = req.params;
   // Cast único del body ({ status, reason? })
   const { status } = req.body as UpdateAttendeeStatusInput;
   const attendee = await eventAttendeeService.updateAttendeeStatus(
     Number(attendeeId),
     status,
-    userId
+    userId,
+    Number(eventId)
   );
   globalResponse(res, 200, attendee, 'Attendee status updated');
 });

@@ -56,8 +56,10 @@ describe('SseManager (Unit)', () => {
     const res = createResponse();
 
     manager.subscribe({ res, userId: 7, channels: ['user:7', 'global'] });
-    expect(res.frames[0]).toContain('id: 0');
     expect(res.frames[0]).toContain('event: connected');
+    // No `id:` on the connected frame: otherwise EventSource would overwrite
+    // its Last-Event-ID with 0 and skip replay on the next reconnect.
+    expect(res.frames[0]).not.toMatch(/^id:/);
     expect(manager.getStats()).toEqual({
       connections: 1,
       users: 1,
@@ -230,5 +232,44 @@ describe('SseManager (Unit)', () => {
       users: 0,
       channels: 0,
     });
+  });
+
+  it('shutdown stops accepting connections, sends shutdown event and drains', async () => {
+    const manager = new SseManager({
+      idleTimeoutMs: 60_000,
+      drainTimeoutMs: 20,
+    });
+    const res = createResponse();
+    manager.subscribe({ res, userId: 7, channels: ['user:7'] });
+
+    const shutdownPromise = manager.shutdown();
+    expect(manager.canConnect(7)).toBe(false);
+    expect(() =>
+      manager.subscribe({
+        res: createResponse(),
+        userId: 7,
+        channels: ['user:7'],
+      })
+    ).toThrow('shutting down');
+    expect(res.frames.some((f) => f.includes('event: shutdown'))).toBe(true);
+
+    await shutdownPromise;
+    expect(manager.getStats().connections).toBe(0);
+    expect(res.writableEnded).toBe(true);
+  });
+
+  it('shutdown resolves early when clients disconnect during drain', async () => {
+    const manager = new SseManager({
+      idleTimeoutMs: 60_000,
+      drainTimeoutMs: 5000,
+    });
+    const res = createResponse();
+    manager.subscribe({ res, userId: 7, channels: ['user:7'] });
+
+    const startedAt = Date.now();
+    const shutdownPromise = manager.shutdown();
+    res.emitEvent('close');
+    await shutdownPromise;
+    expect(Date.now() - startedAt).toBeLessThan(1000);
   });
 });

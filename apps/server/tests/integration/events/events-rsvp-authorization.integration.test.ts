@@ -105,7 +105,7 @@ describe('Events RSVP – Authorization (Integration, 8.3)', () => {
     const secondCancel = await request(app)
       .delete(`/api/v1/events/${event.id}/register`)
       .set('Authorization', `Bearer ${userToken}`);
-    expect(secondCancel.status).toBe(409);
-    expect(secondCancel.body.message).toBe('Registration already cancelled');
+    expect(secondCancel.status).toBe(200);
+    expect(secondCancel.body.data.status).toBe('CANCELLED');
   });
 });

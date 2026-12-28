@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import {
   EventsCreateSchema,
   EventsExportSchema,
@@ -372,6 +373,27 @@ router.get(
  *               $ref: "#/components/schemas/Error"
  * */
 
+const requireDeletePermissionForRestore = checkRoleAuthOrPermisssion({
+  allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER, ROLESCODES.USER],
+  permissions: [PERMISSIONCODES.canDeleteEvents],
+});
+
+/**
+ * La rama de restore del PATCH (`{ deletedAt: null }`) exige el mismo permiso
+ * que `POST /:id/restore` (`canDeleteEvents`): `canEditEvents` no debe permitir
+ * restaurar un evento soft-deleted (design §Restore).
+ */
+const restorePermissionGuard = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<Response | void> | void => {
+  if (req.body && req.body.deletedAt === null) {
+    return requireDeletePermissionForRestore(req, res, next);
+  }
+  return next();
+};
+
 router.patch(
   '/:id',
   checkRoleAuthOrPermisssion({
@@ -380,6 +402,7 @@ router.patch(
   }),
   validatePathParam,
   validateSchema(EventsUpdateSchema),
+  restorePermissionGuard,
   eventsController.updateEventById
 );
 

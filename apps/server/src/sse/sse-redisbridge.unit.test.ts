@@ -71,12 +71,39 @@ describe('SSE Redis bridge (Unit)', () => {
 
     expect(pub.publish).toHaveBeenCalledWith(
       'sse:mention:read',
-      JSON.stringify({
-        event: 'mention:read',
-        target: { type: 'user', userId: 7 },
-        data: { a: 1 },
-      })
+      expect.any(String)
     );
+    const [channel, raw] = pub.publish.mock.calls[0] as unknown as [
+      string,
+      string,
+    ];
+    expect(channel).toBe('sse:mention:read');
+    const published = JSON.parse(raw) as Record<string, unknown>;
+    expect(published).toMatchObject({
+      event: 'mention:read',
+      target: { type: 'user', userId: 7 },
+      data: { a: 1 },
+    });
+    expect(typeof published['origin']).toBe('string');
+    expect((published['origin'] as string).length).toBeGreaterThan(0);
+  });
+
+  it('ignores its own published messages (no self-echo duplicate delivery)', async () => {
+    const manager = { sendToUser: vi.fn(), sendToChannel: vi.fn() };
+    const bridge = new SseRedisBridge(
+      manager as never,
+      'redis://localhost:6379'
+    );
+    await bridge.start();
+    const pub = RedisMock.instances[0]!;
+    const sub = RedisMock.instances[1]!;
+    const onMessage = sub.handlers['pmessage']!;
+
+    bridge.publish('mention:read', { type: 'user', userId: 7 }, { a: 1 });
+    const raw = (pub.publish.mock.calls[0] as unknown as [string, string])[1];
+    onMessage('sse:*', 'sse:mention:read', raw);
+
+    expect(manager.sendToUser).not.toHaveBeenCalled();
   });
 
   it('delivers Redis messages to local user and channel connections', async () => {

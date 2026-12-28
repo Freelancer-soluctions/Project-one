@@ -46,6 +46,12 @@ export const processReminderJob = async (
     return { notified: 0, skipped: true };
   }
 
+  const alreadySent =
+    type === '24h' ? event.reminder24hSentAt : event.reminder1hSentAt;
+  if (alreadySent) {
+    return { notified: 0, skipped: true };
+  }
+
   const attendees = await prisma.attendees.findMany({
     where: { eventId, status: 'CONFIRMED' },
     select: { userId: true },
@@ -71,6 +77,23 @@ export const processReminderJob = async (
     getBusinessTimeZone()
   );
 
+  // Atomic claim of the reminder window before dispatching: prevents duplicate
+  // dispatch when two scans/jobs run concurrently or a retry re-executes the
+  // job after the flag was already set (RM-14a hardening).
+  const claimed =
+    type === '24h'
+      ? await prisma.events.updateMany({
+          where: { id: eventId, reminder24hSentAt: null },
+          data: { reminder24hSentAt: now },
+        })
+      : await prisma.events.updateMany({
+          where: { id: eventId, reminder1hSentAt: null },
+          data: { reminder1hSentAt: now },
+        });
+  if (claimed.count === 0) {
+    return { notified: 0, skipped: true };
+  }
+
   let notified = 0;
   for (const userId of recipients) {
     try {
@@ -91,18 +114,6 @@ export const processReminderJob = async (
         error instanceof Error ? error.message : String(error)
       );
     }
-  }
-
-  if (type === '24h') {
-    await prisma.events.update({
-      where: { id: eventId },
-      data: { reminder24hSentAt: now },
-    });
-  } else {
-    await prisma.events.update({
-      where: { id: eventId },
-      data: { reminder1hSentAt: now },
-    });
   }
 
   return { notified, skipped: false };

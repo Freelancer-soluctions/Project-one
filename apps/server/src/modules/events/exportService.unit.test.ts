@@ -132,7 +132,9 @@ describe('Events iCal export service (Unit)', () => {
 
     expect(getEventsForExport).toHaveBeenCalledWith({
       startDate: new Date('2025-01-01'),
-      endDate: new Date('2025-12-31'),
+      // Inclusive end of day UTC: time-bearing eventDate values on the end
+      // date must not be excluded.
+      endDate: new Date('2025-12-31T23:59:59.999Z'),
       eventType: 'C01',
       take: 1000,
     });

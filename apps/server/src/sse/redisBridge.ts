@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
 import type { SseManager } from './SseManager.js';
 import { sseDeliveryErrorsTotal } from '../metrics.js';
@@ -10,6 +11,8 @@ interface RedisSseMessage {
   event: string;
   target: SseTarget;
   data: unknown;
+  /** Instance that published the message; used to skip self-echo. */
+  origin?: string;
 }
 
 /**
@@ -23,6 +26,7 @@ export class SseRedisBridge {
   private pubClient: Redis | null = null;
   private subClient: Redis | null = null;
   private started = false;
+  private readonly instanceId: string = randomUUID();
 
   constructor(manager: SseManager, redisUrl: string) {
     this.manager = manager;
@@ -60,7 +64,12 @@ export class SseRedisBridge {
 
   publish(event: string, target: SseTarget, data: unknown): void {
     if (!this.pubClient) return;
-    const message: RedisSseMessage = { event, target, data };
+    const message: RedisSseMessage = {
+      event,
+      target,
+      data,
+      origin: this.instanceId,
+    };
     this.pubClient
       .publish(`sse:${event}`, JSON.stringify(message))
       .catch(() => {
@@ -77,6 +86,9 @@ export class SseRedisBridge {
       return;
     }
     if (!parsed || typeof parsed.event !== 'string' || !parsed.target) return;
+    // Self-echo: the publishing instance already delivered locally, so skip
+    // its own Redis copy (otherwise every notification is delivered twice).
+    if (parsed.origin && parsed.origin === this.instanceId) return;
     if (parsed.target.type === 'user') {
       this.manager.sendToUser(parsed.target.userId, parsed.event, parsed.data);
     } else if (parsed.target.type === 'channel') {

@@ -71,6 +71,32 @@ const grantViewEvents = async () => {
   });
 };
 
+const permissionIdFor = async (code: string): Promise<number> => {
+  const permission = await prisma.permissions.findUnique({ where: { code } });
+  if (!permission) {
+    throw new Error(`BD de test sin el permiso ${code} (prisma/seed.ts)`);
+  }
+  return permission.id;
+};
+
+const grantPermission = async (code: string) => {
+  const pid = await permissionIdFor(code);
+  await prisma.userPermits.upsert({
+    where: {
+      userId_permissionId: { userId: userWithPermitId, permissionId: pid },
+    },
+    update: {},
+    create: { userId: userWithPermitId, permissionId: pid },
+  });
+};
+
+const revokePermission = async (code: string) => {
+  const pid = await permissionIdFor(code);
+  await prisma.userPermits.deleteMany({
+    where: { userId: userWithPermitId, permissionId: pid },
+  });
+};
+
 /**
  * Revoca SOLO el permiso de este test. `user2` es compartido con otras suites
  * de integration (vacation-gaps le concede canEditPermission/…): borrar todos
@@ -120,6 +146,10 @@ describe('permission grant path (integration, BD real) — GET /api/v1/events', 
   afterAll(async () => {
     // Deja la BD como estaba: el resto de la suite reutiliza estos usuarios.
     await revokeViewEvents();
+    await revokePermission(PERMISSIONCODES.canViewAttendees);
+    await revokePermission(PERMISSIONCODES.canDeleteEvents);
+    await revokePermission(PERMISSIONCODES.canEditEvents);
+    await revokePermission(PERMISSIONCODES.canManageAttendees);
   });
 
   it('3.1 USER (C02) con canViewEvents asignado: accede a GET /events (pre-fix: 403)', async () => {
@@ -152,5 +182,93 @@ describe('permission grant path (integration, BD real) — GET /api/v1/events', 
       .set('Authorization', `Bearer ${tokenFor(adminId)}`);
 
     expect(res.status).toBe(200);
+  });
+
+  describe('real middleware chain on the new route groups (restore, iCal, attendee admin)', () => {
+    const auth = () => `Bearer ${tokenFor(userWithPermitId)}`;
+
+    it('iCal single export: 403 without canViewEvents, 404 with it', async () => {
+      await revokePermission(PERMISSIONCODES.canViewEvents);
+      const denied = await request(app)
+        .get('/api/v1/events/99999999/ical')
+        .set('Authorization', auth());
+      expect(denied.status).toBe(403);
+
+      await grantPermission(PERMISSIONCODES.canViewEvents);
+      const allowed = await request(app)
+        .get('/api/v1/events/99999999/ical')
+        .set('Authorization', auth());
+      expect(allowed.status).toBe(404);
+    });
+
+    it('iCal list export: 403 without canViewEvents, 200 with it', async () => {
+      await revokePermission(PERMISSIONCODES.canViewEvents);
+      const denied = await request(app)
+        .get('/api/v1/events/export/ical')
+        .set('Authorization', auth());
+      expect(denied.status).toBe(403);
+
+      await grantPermission(PERMISSIONCODES.canViewEvents);
+      const allowed = await request(app)
+        .get('/api/v1/events/export/ical')
+        .set('Authorization', auth());
+      expect(allowed.status).toBe(200);
+    });
+
+    it('attendee listing: 403 without canViewAttendees, 404 with it (missing event)', async () => {
+      await revokePermission(PERMISSIONCODES.canViewAttendees);
+      const denied = await request(app)
+        .get('/api/v1/events/99999999/attendees')
+        .set('Authorization', auth());
+      expect(denied.status).toBe(403);
+
+      await grantPermission(PERMISSIONCODES.canViewAttendees);
+      const allowed = await request(app)
+        .get('/api/v1/events/99999999/attendees')
+        .set('Authorization', auth());
+      expect(allowed.status).toBe(404);
+    });
+
+    it('restore POST: 403 without canDeleteEvents, 404 with it (missing event)', async () => {
+      await revokePermission(PERMISSIONCODES.canDeleteEvents);
+      const denied = await request(app)
+        .post('/api/v1/events/99999999/restore')
+        .set('Authorization', auth())
+        .set('Cookie', 'csrfToken=sweep-csrf')
+        .set('csrf-token', 'sweep-csrf');
+      expect(denied.status).toBe(403);
+
+      await grantPermission(PERMISSIONCODES.canDeleteEvents);
+      const allowed = await request(app)
+        .post('/api/v1/events/99999999/restore')
+        .set('Authorization', auth())
+        .set('Cookie', 'csrfToken=sweep-csrf')
+        .set('csrf-token', 'sweep-csrf');
+      expect(allowed.status).toBe(404);
+    });
+
+    it('legacy restore via PATCH { deletedAt: null } requires canDeleteEvents (not just canEditEvents)', async () => {
+      await grantPermission(PERMISSIONCODES.canEditEvents);
+      await revokePermission(PERMISSIONCODES.canDeleteEvents);
+      const denied = await request(app)
+        .patch('/api/v1/events/99999999')
+        .set('Authorization', auth())
+        .set('Cookie', 'csrfToken=sweep-csrf')
+        .set('csrf-token', 'sweep-csrf')
+        .send({ deletedAt: null });
+      expect(denied.status).toBe(403);
+      expect(denied.body.error).toBe(
+        'Insufficient permissions for this operation'
+      );
+
+      await grantPermission(PERMISSIONCODES.canDeleteEvents);
+      const allowed = await request(app)
+        .patch('/api/v1/events/99999999')
+        .set('Authorization', auth())
+        .set('Cookie', 'csrfToken=sweep-csrf')
+        .set('csrf-token', 'sweep-csrf')
+        .send({ deletedAt: null });
+      expect(allowed.status).toBe(404);
+    });
   });
 });

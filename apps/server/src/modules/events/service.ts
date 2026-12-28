@@ -1,5 +1,5 @@
 import * as eventDao from './dao.js';
-import { promoteFromWaitlist } from './attendee/service.js';
+import { lockEventForUpdate, promoteFromWaitlist } from './attendee/service.js';
 import bus, { BUS_EVENTS } from '../../common/notificationBus.js';
 import { prisma } from '../../config/db.js';
 import ClientError from '../../utils/responses&Errors/errors.js';
@@ -124,7 +124,7 @@ export const validateEventModality = (
   }
   const effectiveRecord = effectiveFields as Record<string, unknown>;
   if (rule.requiredFields.some((field) => !effectiveRecord[field])) {
-    throw new Error(rule.errorMessage);
+    throw new ClientError(rule.errorMessage, 400);
   }
 
   return validatedData;
@@ -148,13 +148,10 @@ export const createEvent = async (
   data: CreateEventInput,
   userId: number
 ): Promise<CreateEventResult> => {
-  // Validate modality-specific requirements before creating
-  validateEventModality(data);
-  // BEFORE: const { type, ...dataToSave } = data;
-  // BEFORE: const createData = { ...dataToSave, createdOn: new Date() };
-  // BEFORE: const foreignKeys = { type: Number(type), createdBy: Number(userId) };
-  // BEFORE: return eventDao.createEvent(createData, foreignKeys);
-  const { type, startTime, endTime, ...dataToSave } = data;
+  // Validate modality-specific requirements before creating (the validated copy
+  // clears the opposing field; the raw payload must not be persisted).
+  const validatedData = validateEventModality(data) as CreateEventInput;
+  const { type, startTime, endTime, ...dataToSave } = validatedData;
   const createData = {
     ...dataToSave,
     startTime: timeStrToDate(startTime),
@@ -320,16 +317,31 @@ const shouldPromoteForCapacity = (
 const promoteWaitlistToCapacity = async (
   eventId: number,
   capacity: number,
-  confirmedCount: number
+  confirmedCount: number,
+  eventTitle = ''
 ): Promise<void> => {
-  await prisma.$transaction(async (tx) => {
+  const promotedUsers = await prisma.$transaction(async (tx) => {
+    await lockEventForUpdate(eventId, tx);
+    const userIds: number[] = [];
     let confirmed = confirmedCount;
     while (capacity === 0 || confirmed < capacity) {
       const promoted = await promoteFromWaitlist(eventId, tx);
       if (!promoted) break;
+      userIds.push(promoted.userId);
       confirmed += 1;
     }
+    return userIds;
   });
+
+  // Notify after commit so a rolled-back promotion never notifies users.
+  for (const userId of promotedUsers) {
+    bus.emit(BUS_EVENTS.WAITLIST_PROMOTED, {
+      userId,
+      eventId,
+      eventTitle,
+      timestamp: new Date().toISOString(),
+    });
+  }
 };
 
 /**
@@ -489,7 +501,8 @@ const promoteAfterCapacityUpdate = async (
   await promoteWaitlistToCapacity(
     rowId,
     newCapacity,
-    currentEvent.attendeeCount
+    currentEvent.attendeeCount,
+    currentEvent.title
   );
 };
 
@@ -544,7 +557,15 @@ export const updateEventById = async (
       isRestoreRequest
     );
     if (validated) {
-      Object.assign(dataToSave, validated);
+      // Only modality-related fields may change here. Assigning the whole
+      // validated payload would re-inject `type`/`startTime`/`endTime`/
+      // `deletedAt` into the Prisma update data (PrismaClientValidationError).
+      const validatedRecord = validated as Record<string, unknown>;
+      for (const key of ['modality', 'meetingUrl', 'location'] as const) {
+        if (key in validatedRecord) {
+          (dataToSave as Record<string, unknown>)[key] = validatedRecord[key];
+        }
+      }
     }
   }
 

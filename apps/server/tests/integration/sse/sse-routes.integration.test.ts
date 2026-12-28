@@ -62,7 +62,7 @@ describe('SSE routes – ticket + stream (Integration)', () => {
     const forbidden = await request(app)
       .get('/api/v1/sse/subscribe')
       .query({ ticket, channels: 'user:999' });
-    expect(forbidden.status).toBe(400);
+    expect(forbidden.status).toBe(403);
   });
 
   it('streams connected event and forwarded bus notifications', async () => {
@@ -88,7 +88,7 @@ describe('SSE routes – ticket + stream (Integration)', () => {
       const chunk = await reader.read();
       text += decoder.decode(chunk.value, { stream: true });
     }
-    expect(text).toContain('id: 0');
+    expect(text).not.toMatch(/(^|\n)id: 0\n/);
     expect(text).toContain('user:7');
 
     bus.emit(BUS_EVENTS.MENTION_CREATED, {

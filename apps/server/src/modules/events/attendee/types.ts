@@ -93,3 +93,9 @@ export interface AttendeeListResult {
   limit: number;
   totalPages: number;
 }
+
+/** Resultado de `register`: permite al controller distinguir 201 (nuevo) de 200 (idempotente/cancelado que vuelve). */
+export interface RegisterResult {
+  attendee: Attendee;
+  created: boolean;
+}

@@ -18,6 +18,27 @@ export interface ExportIcalResult {
 const CALENDAR_NAME = 'Project One Events';
 const MAX_EXPORT_EVENTS = 1000;
 
+/**
+ * Normalizes an inclusive `endDate` filter to the end of that UTC day so
+ * events whose `eventDate` carries a non-midnight time are included (same
+ * inclusiveness as `getAllEvents`' `dateTo` normalization).
+ */
+const normalizeEndDate = (value: string | Date): Date => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return date;
+  return new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+      23,
+      59,
+      59,
+      999
+    )
+  );
+};
+
 type IcalEventShape = Pick<
   Event,
   | 'id'
@@ -149,7 +170,7 @@ export const exportEventsIcal = async (
 ): Promise<ExportIcalResult> => {
   const events = await eventDao.getEventsForExport({
     startDate: filters.startDate ? new Date(filters.startDate) : undefined,
-    endDate: filters.endDate ? new Date(filters.endDate) : undefined,
+    endDate: filters.endDate ? normalizeEndDate(filters.endDate) : undefined,
     eventType: filters.eventType,
     take: MAX_EXPORT_EVENTS,
   });

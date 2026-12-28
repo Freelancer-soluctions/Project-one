@@ -61,4 +61,41 @@ describe('Events Service – update type (Unit)', () => {
     const [, foreignKeys] = mockedEventDao.updateEventById.mock.calls[0]!;
     expect(foreignKeys.type).toBeUndefined();
   });
+
+  it('does not leak type/times/deletedAt into Prisma data when modality is validated (PATCH type + modality)', async () => {
+    mockedEventDao.getEventById.mockResolvedValue(
+      eventRow({ modality: 'IN_PERSON', location: 'Room' })
+    );
+
+    await eventService.updateEventById(1, {
+      type: 2,
+      modality: 'ONLINE',
+      meetingUrl: 'https://meet.example.com/room',
+    });
+
+    const [updateData, foreignKeys] =
+      mockedEventDao.updateEventById.mock.calls[0]!;
+    const data = updateData as unknown as Record<string, unknown>;
+    expect(data['type']).toBeUndefined();
+    expect(data['deletedAt']).toBeUndefined();
+    expect(data['startTime']).toBeUndefined();
+    expect(data['endTime']).toBeUndefined();
+    expect(data['modality']).toBe('ONLINE');
+    expect(data['meetingUrl']).toBe('https://meet.example.com/room');
+    expect(data['location']).toBeNull();
+    expect(foreignKeys).toEqual({ type: 2 });
+  });
+
+  it('throws ClientError(400) when modality validation fails on PATCH', async () => {
+    mockedEventDao.getEventById.mockResolvedValue(
+      eventRow({ modality: 'IN_PERSON', location: 'Room', meetingUrl: null })
+    );
+
+    await expect(
+      eventService.updateEventById(1, { modality: 'ONLINE' })
+    ).rejects.toMatchObject({
+      message: 'meetingUrl is required for ONLINE events',
+      statusCode: 400,
+    });
+  });
 });

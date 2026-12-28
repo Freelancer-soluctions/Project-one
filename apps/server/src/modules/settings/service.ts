@@ -1,5 +1,6 @@
 import {
   getSettingsById as getSettingsByIdDao,
+  findSettingsById as findSettingsByIdDao,
   createOrUpdateSettingsLanguage as createOrUpdateSettingsLanguageDao,
   createOrUpdateSettingsDisplay as createOrUpdateSettingsDisplayDao,
   getAllProductCategories as getAllProductCategoriesDao,
@@ -84,6 +85,13 @@ export const getSettingsById = async (
 ): Promise<Setting | null> => {
   const rowId = Number(userId);
   return await getSettingsByIdDao(rowId);
+};
+
+/** Finds a settings row by its primary key (used for ownership checks). */
+export const getSettingsRecordById = async (
+  settingsId: number
+): Promise<Setting | null> => {
+  return await findSettingsByIdDao(Number(settingsId));
 };
 
 /**

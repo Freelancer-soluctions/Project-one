@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const {
   findUniqueEvent,
-  updateEvent,
+  updateManyEvents,
   findManyAttendees,
   findManySettings,
   emitMock,
 } = vi.hoisted(() => ({
   findUniqueEvent: vi.fn(),
-  updateEvent: vi.fn(),
+  updateManyEvents: vi.fn(),
   findManyAttendees: vi.fn(),
   findManySettings: vi.fn(),
   emitMock: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock('../config/db.js', () => ({
   prisma: {
     events: {
       findUnique: findUniqueEvent,
-      update: updateEvent,
+      updateMany: updateManyEvents,
     },
     attendees: { findMany: findManyAttendees },
     settings: { findMany: findManySettings },
@@ -47,6 +47,7 @@ const futureEvent = () => ({
 describe('Reminder worker – processReminderJob (Unit)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    updateManyEvents.mockResolvedValue({ count: 1 });
   });
 
   it('emits event:reminder to CONFIRMED attendees excluding opted-out users and marks the flag', async () => {
@@ -57,7 +58,6 @@ describe('Reminder worker – processReminderJob (Unit)', () => {
       { userId: 3 },
     ]);
     findManySettings.mockResolvedValue([{ userId: 2 }]);
-    updateEvent.mockResolvedValue({});
 
     const result = await processReminderJob({ eventId: 5, type: '24h' });
 
@@ -80,8 +80,8 @@ describe('Reminder worker – processReminderJob (Unit)', () => {
       'event:reminder',
       expect.objectContaining({ userId: 2 })
     );
-    expect(updateEvent).toHaveBeenCalledWith({
-      where: { id: 5 },
+    expect(updateManyEvents).toHaveBeenCalledWith({
+      where: { id: 5, reminder24hSentAt: null },
       data: { reminder24hSentAt: expect.any(Date) },
     });
   });
@@ -90,12 +90,11 @@ describe('Reminder worker – processReminderJob (Unit)', () => {
     findUniqueEvent.mockResolvedValue(futureEvent());
     findManyAttendees.mockResolvedValue([{ userId: 7 }]);
     findManySettings.mockResolvedValue([]);
-    updateEvent.mockResolvedValue({});
 
     await processReminderJob({ eventId: 5, type: '1h' });
 
-    expect(updateEvent).toHaveBeenCalledWith({
-      where: { id: 5 },
+    expect(updateManyEvents).toHaveBeenCalledWith({
+      where: { id: 5, reminder1hSentAt: null },
       data: { reminder1hSentAt: expect.any(Date) },
     });
   });
@@ -125,26 +124,24 @@ describe('Reminder worker – processReminderJob (Unit)', () => {
       skipped: true,
     });
     expect(emitMock).not.toHaveBeenCalled();
-    expect(updateEvent).not.toHaveBeenCalled();
+    expect(updateManyEvents).not.toHaveBeenCalled();
   });
 
   it('skips events without CONFIRMED attendees without setting the flag (RM-12b)', async () => {
     findUniqueEvent.mockResolvedValue(futureEvent());
     findManyAttendees.mockResolvedValue([]);
-    updateEvent.mockResolvedValue({});
 
     const result = await processReminderJob({ eventId: 5, type: '24h' });
 
     expect(result).toEqual({ notified: 0, skipped: true });
     expect(emitMock).not.toHaveBeenCalled();
-    expect(updateEvent).not.toHaveBeenCalled();
+    expect(updateManyEvents).not.toHaveBeenCalled();
   });
 
   it('keeps going and still marks the flag when a listener throws (RM-15a)', async () => {
     findUniqueEvent.mockResolvedValue(futureEvent());
     findManyAttendees.mockResolvedValue([{ userId: 1 }, { userId: 2 }]);
     findManySettings.mockResolvedValue([]);
-    updateEvent.mockResolvedValue({});
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     let calls = 0;
     emitMock.mockImplementation(() => {
@@ -157,11 +154,36 @@ describe('Reminder worker – processReminderJob (Unit)', () => {
     expect(result).toEqual({ notified: 1, skipped: false });
     expect(emitMock).toHaveBeenCalledTimes(2);
     expect(errorSpy).toHaveBeenCalled();
-    expect(updateEvent).toHaveBeenCalledWith({
-      where: { id: 5 },
+    expect(updateManyEvents).toHaveBeenCalledWith({
+      where: { id: 5, reminder24hSentAt: null },
       data: { reminder24hSentAt: expect.any(Date) },
     });
     emitMock.mockReset();
     errorSpy.mockRestore();
+  });
+
+  it('skips when the event reminder flag is already set', async () => {
+    findUniqueEvent.mockResolvedValue({
+      ...futureEvent(),
+      reminder24hSentAt: new Date(),
+    });
+
+    const result = await processReminderJob({ eventId: 5, type: '24h' });
+
+    expect(result).toEqual({ notified: 0, skipped: true });
+    expect(emitMock).not.toHaveBeenCalled();
+    expect(updateManyEvents).not.toHaveBeenCalled();
+  });
+
+  it('skips without emitting when the atomic claim fails (concurrent/duplicate job)', async () => {
+    findUniqueEvent.mockResolvedValue(futureEvent());
+    findManyAttendees.mockResolvedValue([{ userId: 1 }]);
+    findManySettings.mockResolvedValue([]);
+    updateManyEvents.mockResolvedValue({ count: 0 });
+
+    const result = await processReminderJob({ eventId: 5, type: '24h' });
+
+    expect(result).toEqual({ notified: 0, skipped: true });
+    expect(emitMock).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import { createServer } from 'http';
-import app from '../app.js';
+import app, { setAdminQueuesRouter } from '../app.js';
 import { swaggerDocs as V1SwaggerDocs } from '../docs/swagger.js';
 import dotenv from '../config/dotenv.js';
 import { initFeatureFlagsFromEnv } from '../config/feature-flags.js';
@@ -11,8 +11,6 @@ import {
   initializeReminderScheduler,
   shutdownReminderScheduler,
 } from '../scheduler/index.js';
-import { verifyToken, checkRoleAuth } from '../middleware/index.js';
-import { ROLESCODES } from '../utils/constants/enums.js';
 
 async function bootstrap() {
   // Telemetria (change `cd-stage11-observability-stack`): sin
@@ -49,12 +47,7 @@ async function bootstrap() {
   // Scheduler de recordatorios (BullMQ; no-op si REDIS_URL no está definido)
   const reminderScheduler = await initializeReminderScheduler();
   if (reminderScheduler) {
-    app.use(
-      '/admin/queues',
-      verifyToken,
-      checkRoleAuth({ allowedRoles: [ROLESCODES.ADMIN] }),
-      createBullBoardRouter(reminderScheduler.queue)
-    );
+    setAdminQueuesRouter(createBullBoardRouter(reminderScheduler.queue));
   }
 
   // Iniciar HTTP server

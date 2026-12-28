@@ -4,7 +4,9 @@ import express from 'express';
 import corsOptions from './config/cors.js';
 import routes from './routes/v1/index.js';
 import cookieParser from 'cookie-parser';
+import type { RequestHandler } from 'express';
 import { errorHandler } from './middleware/index.js';
+import { adminQueuesAuth } from './middleware/adminQueuesAuth.js';
 import { sentry } from './config/sentry.js';
 import { telemetry } from './config/telemetry.js';
 import { csrfConditional } from './middleware/verifyCsrf.js';
@@ -150,6 +152,24 @@ app.get('/metrics', async (req, res) => {
   } catch {
     res.status(500).json({ error: 'Error al generar métricas' });
   }
+});
+
+// Bull Board (`/admin/queues`): el router se inyecta desde el bootstrap al
+// inicializar el scheduler, pero DEBE quedar montado ANTES del 404/error
+// handlers registrados en este archivo. Un `app.use('/admin/queues', ...)` en
+// bin/index.ts se añadía después del catch-all y nunca se alcanzaba.
+let adminQueuesRouter: RequestHandler | null = null;
+
+export const setAdminQueuesRouter = (router: RequestHandler | null): void => {
+  adminQueuesRouter = router;
+};
+
+app.use('/admin/queues', (req, res, next) => {
+  if (!adminQueuesRouter) return next();
+  return adminQueuesAuth(req, res, (error?: unknown) => {
+    if (error) return next(error);
+    return adminQueuesRouter!(req, res, next);
+  });
 });
 
 app.use('/api', (req, res, next) => {

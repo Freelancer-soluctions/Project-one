@@ -122,6 +122,29 @@ describe('SSE bus bridge (Unit)', () => {
     });
   });
 
+  it('logs delivery failures and keeps processing subsequent events', () => {
+    const bus = new EventEmitter();
+    const manager = {
+      sendToUser: vi
+        .fn()
+        .mockImplementationOnce(() => {
+          throw new Error('write failed');
+        })
+        .mockImplementation(() => undefined),
+    };
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    createBusBridge({ manager: manager as never, bus });
+
+    expect(() =>
+      bus.emit(BUS_EVENTS.MENTION_READ, { userId: 7, mentionIds: [1] })
+    ).not.toThrow();
+    bus.emit(BUS_EVENTS.MENTION_READ, { userId: 7, mentionIds: [2] });
+
+    expect(manager.sendToUser).toHaveBeenCalledTimes(2);
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
   it('publishes to the optional Redis bridge and stops after dispose', () => {
     const bus = new EventEmitter();
     const manager = { sendToUser: vi.fn() };

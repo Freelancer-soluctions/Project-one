@@ -50,15 +50,43 @@ export interface BusBridge {
  * Bridges `notificationBus` events to SSE delivery.
  * Redis-originated events (`_origin === 'redis'`) are ignored to avoid loops.
  */
+// eslint-disable-next-line max-lines-per-function -- bridge wiring is a single cohesive setup
 export const createBusBridge = ({
   manager,
   bus = getBus(),
   redisBridge = null,
 }: BusBridgeOptions): BusBridge => {
   const forwardToUser = (event: string, userId: number, data: unknown) => {
-    manager.sendToUser(userId, event, data);
-    redisBridge?.publish(event, { type: 'user', userId }, data);
+    try {
+      manager.sendToUser(userId, event, data);
+    } catch (error) {
+      console.error(
+        `❌ Error entregando evento SSE "${event}" al usuario ${userId}:`,
+        error instanceof Error ? error.message : String(error)
+      );
+    }
+    try {
+      redisBridge?.publish(event, { type: 'user', userId }, data);
+    } catch (error) {
+      console.error(
+        `❌ Error publicando evento SSE "${event}" en Redis:`,
+        error instanceof Error ? error.message : String(error)
+      );
+    }
   };
+
+  const safe =
+    <T>(handler: (payload: T) => void) =>
+    (payload: T): void => {
+      try {
+        handler(payload);
+      } catch (error) {
+        console.error(
+          '❌ Error procesando evento de notificationBus para SSE:',
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+    };
 
   const onMentionCreated = (payload: MentionCreatedPayload) => {
     if (!payload || payload._origin === 'redis') return;
@@ -110,20 +138,25 @@ export const createBusBridge = ({
       });
     };
 
-  const onWaitlistPromoted = forwardLifecycleEvent('event:waitlist-promoted');
-  const onEventCancelled = forwardLifecycleEvent('event:cancelled');
+  const onWaitlistPromoted = safe(
+    forwardLifecycleEvent('event:waitlist-promoted')
+  );
+  const onEventCancelled = safe(forwardLifecycleEvent('event:cancelled'));
 
-  bus.on(BUS_EVENTS.MENTION_CREATED, onMentionCreated);
-  bus.on(BUS_EVENTS.MENTION_READ, onMentionRead);
-  bus.on(BUS_EVENTS.EVENT_REMINDER, onEventReminder);
+  const boundMentionCreated = safe(onMentionCreated);
+  const boundMentionRead = safe(onMentionRead);
+  const boundEventReminder = safe(onEventReminder);
+  bus.on(BUS_EVENTS.MENTION_CREATED, boundMentionCreated);
+  bus.on(BUS_EVENTS.MENTION_READ, boundMentionRead);
+  bus.on(BUS_EVENTS.EVENT_REMINDER, boundEventReminder);
   bus.on(BUS_EVENTS.WAITLIST_PROMOTED, onWaitlistPromoted);
   bus.on(BUS_EVENTS.EVENT_CANCELLED, onEventCancelled);
 
   return {
     dispose: () => {
-      bus.off(BUS_EVENTS.MENTION_CREATED, onMentionCreated);
-      bus.off(BUS_EVENTS.MENTION_READ, onMentionRead);
-      bus.off(BUS_EVENTS.EVENT_REMINDER, onEventReminder);
+      bus.off(BUS_EVENTS.MENTION_CREATED, boundMentionCreated);
+      bus.off(BUS_EVENTS.MENTION_READ, boundMentionRead);
+      bus.off(BUS_EVENTS.EVENT_REMINDER, boundEventReminder);
       bus.off(BUS_EVENTS.WAITLIST_PROMOTED, onWaitlistPromoted);
       bus.off(BUS_EVENTS.EVENT_CANCELLED, onEventCancelled);
     },

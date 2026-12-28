@@ -20,6 +20,8 @@ vi.mock('./dao.js', () => ({
   incrementAttendeeCount: vi.fn(),
   createAuditLog: vi.fn(),
   findEarliestWaitlist: vi.fn(),
+  lockEventForUpdate: vi.fn(),
+  listAttendees: vi.fn(),
 }));
 
 vi.mock('../stateMachine.js', () => ({
@@ -48,6 +50,29 @@ describe('Event RSVP — admin updateAttendeeStatus', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('throws 404 for attendee not found or belonging to another event', async () => {
+    mockedAttendeeDao.findAttendeeById.mockResolvedValue(null);
+    await expect(
+      eventAttendeeService.updateAttendeeStatus(999, 'CONFIRMED', 1)
+    ).rejects.toThrow('Attendee not found');
+
+    mockedAttendeeDao.findAttendeeById.mockResolvedValue({
+      ...mockAttendee,
+      eventId: 99,
+    });
+    await expect(
+      eventAttendeeService.updateAttendeeStatus(1, 'CANCELLED', 1, 1)
+    ).rejects.toThrow('Attendee not found');
+  });
+
+  it('listAttendees throws 404 when the event does not exist', async () => {
+    mockedAttendeeDao.findEventById.mockResolvedValue(null);
+    await expect(
+      eventAttendeeService.listAttendees(123, { page: 1, limit: 20 })
+    ).rejects.toThrow('Event not found');
+    expect(mockedAttendeeDao.listAttendees).not.toHaveBeenCalled();
   });
 
   it('throws 404 if attendee not found', async () => {

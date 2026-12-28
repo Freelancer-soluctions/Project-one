@@ -82,6 +82,8 @@ export class SseManager {
   private connectionCounter = 0;
   private eventCounter = 0;
   private keepAliveTimer: NodeJS.Timeout | null = null;
+  private accepting = true;
+  private drainResolver: (() => void) | null = null;
 
   constructor(config: Partial<SseConfig> = {}) {
     this.config = { ...getSseConfig(), ...config };
@@ -92,6 +94,9 @@ export class SseManager {
   }
 
   canConnect(userId: number): boolean {
+    if (!this.accepting) {
+      return false;
+    }
     if (this.connections.size >= this.config.maxConnectionsTotal) {
       return false;
     }
@@ -100,6 +105,9 @@ export class SseManager {
   }
 
   subscribe({ res, userId, channels, lastEventId }: SubscribeOptions): string {
+    if (!this.accepting) {
+      throw new Error('SSE manager is shutting down');
+    }
     this.connectionCounter += 1;
     const id = `sse-${this.connectionCounter}`;
     const connection: SseConnection = {
@@ -133,11 +141,12 @@ export class SseManager {
       cleanup();
     });
 
-    // Initial confirmation event (id 0)
+    // Initial confirmation event. No `id:` field on purpose: if it carried
+    // id 0, EventSource would store 0 as Last-Event-ID and the next reconnect
+    // would resume from 0 instead of the last received event (losing backlog).
     this.writeRaw(
       connection,
       formatSseFrame({
-        id: 0,
         event: 'connected',
         data: { connectionId: id, channels },
       })
@@ -249,10 +258,17 @@ export class SseManager {
         // ignore end errors on already-closed responses
       }
     }
+    if (this.connections.size === 0 && this.drainResolver) {
+      this.drainResolver();
+    }
   }
 
   async shutdown(): Promise<void> {
+    // Stop accepting new connections first.
+    this.accepting = false;
     this.stopKeepAlive();
+    if (this.connections.size === 0) return;
+
     for (const connection of [...this.connections]) {
       this.writeRaw(
         connection,
@@ -262,7 +278,24 @@ export class SseManager {
         })
       );
     }
-    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Drain: wait up to `drainTimeoutMs` for clients to disconnect, then
+    // forcibly close whatever remains.
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.drainResolver = null;
+        resolve();
+      };
+      const timer = setTimeout(done, this.config.drainTimeoutMs);
+      timer.unref?.();
+      this.drainResolver = done;
+      if (this.connections.size === 0) done();
+    });
+
     for (const connection of [...this.connections]) {
       this.closeConnection(connection);
     }

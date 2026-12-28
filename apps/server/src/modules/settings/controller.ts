@@ -1,6 +1,7 @@
 import handleCatchErrorAsync from '../../utils/responses&Errors/handleCatchErrorAsync.js';
 import globalResponse from '../../utils/responses&Errors/globalResponse.js';
 import * as settingsService from './service.js';
+import { ROLESCODES } from '../../utils/constants/enums.js';
 import type {
   CreateProductCategoryInput,
   ProductCategoryFilters,
@@ -163,6 +164,30 @@ export const deleteProductCategoryById = handleCatchErrorAsync(
 export const patchSettingsById = handleCatchErrorAsync(async (req, res) => {
   const settingsId = req.params['id'];
   const { language, displayOptions, remindersEnabled } = req.body;
+
+  // Ownership check (IDOR fix): only the owner or an ADMIN may PATCH a
+  // settings row (the change adds `remindersEnabled` to this surface).
+  const existing = await settingsService.getSettingsRecordById(
+    Number(settingsId)
+  );
+  if (!existing) {
+    res.status(404).json({
+      success: false,
+      statusCode: 404,
+      message: 'Settings not found',
+    });
+    return;
+  }
+  const requesterId = req.userId as number | undefined;
+  const isAdmin = req.userRole === ROLESCODES.ADMIN;
+  if (!isAdmin && existing.userId !== requesterId) {
+    res.status(403).json({
+      success: false,
+      statusCode: 403,
+      message: 'Forbidden: cannot modify another user settings',
+    });
+    return;
+  }
 
   // Build update object with only provided fields
   const updateData: UpdateSettingInput = {};

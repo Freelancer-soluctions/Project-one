@@ -46,7 +46,7 @@ export const subscribe = handleCatchErrorAsync(
     const parsed = parseChannels(req.query['channels'], userId);
     if (parsed.error) {
       sseDeliveryErrorsTotal.inc({ error_type: 'validation' });
-      res.status(400).json({ message: parsed.error });
+      res.status(parsed.forbidden ? 403 : 400).json({ message: parsed.error });
       return;
     }
 

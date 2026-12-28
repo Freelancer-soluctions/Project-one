@@ -29,6 +29,8 @@ export const isChannelAuthorized = (
 export interface ParsedChannels {
   channels: string[];
   error?: string;
+  /** True when the channel is syntactically valid but not authorized for this user. */
+  forbidden?: boolean;
 }
 
 /**
@@ -62,6 +64,7 @@ export const parseChannels = (raw: unknown, userId: number): ParsedChannels => {
       return {
         channels: [],
         error: `Forbidden channel: ${channel}`,
+        forbidden: true,
       };
     }
     channels.push(channel);
