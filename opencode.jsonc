@@ -209,7 +209,7 @@
     },
     "main": {
       "mode": "primary",
-      "model": "opencode-go/beam-free",
+      "model": "opencode-go/beam-contributor",
       "description": "Single main agent: runs SDD lifecycle, implementation, and git workflows directly",
       "system": "{file:docs/opencode/prompts/main.md}",
       "steps": 60,

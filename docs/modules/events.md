@@ -2,6 +2,7 @@
 
 > Documentación técnica del módulo **Events**. arc42 / C4 / IEEE 1016.
 > Backend: `apps/server/src/modules/events/`. Client: `apps/client/src/modules/events/`.
+> Última actualización: 2026-12-27 (end-to-end review).
 
 ---
 
@@ -10,23 +11,25 @@
 | Campo            | Valor                             |
 | ---------------- | --------------------------------- |
 | **Módulo**       | `events`                          |
-| **Estado**       | Released                          |
+| **Estado**       | Released (hardening en progreso: `events-model-hardening`) |
 | **Path Server**  | `apps/server/src/modules/events/` |
 | **Path Client**  | `apps/client/src/modules/events/` |
 | **Base URL API** | `/api/v1/events`                  |
+| **Prisma models**| `events`, `eventTypes`, `attendees`, `registration_log` |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-CRUD de eventos con tipos, horarios y descripciones. Validación cruzada startTime/endTime.
+Gestión de eventos (calendario) con tipos, horarios, modalidad (presencial/online/híbrido), capacidad, registro de asistentes (RSVP) con lista de espera y auditoría. Soft-delete con restore.
 
 Funcionalidades:
 
-- Listar eventos con filtro por tipo y rango de fechas
-- Crear, actualizar, eliminar eventos
-- Validación server-side: startTime < endTime
-- Paginación server-side forzada
+- CRUD de eventos con validación de modalidad (campos requeridos según modalidad)
+- Filtros combinados: búsqueda, tipo, rango de fechas, speaker, status (upcoming/past), modalidad, soft-delete
+- Paginación server-side
+- RSVP: registro, cancelación, promoción FIFO desde waitlist, idempotencia, auditoría
+- Calendario frontend integrado con colores por tipo
 
 ---
 
@@ -35,15 +38,17 @@ Funcionalidades:
 ```text
 [Admin / Manager / User]
       |
-[Events Module] <--CRUD--> [/api/v1/events]
+[Events Module] <--CRUD + RSVP--> [/api/v1/events]
       |
       |-- N:1 --> [eventTypes]
-      |-- N:1 --> [users] (createdBy/updatedBy)
+      |-- N:1 --> [users] (createdBy/updatedBy/deletedBy)
+      |-- 1:N --> [attendees] (status CONFIRMED/WAITLIST/CANCELLED)
+      |-- 1:N --> [registration_log] (auditoría de transiciones)
 ```
 
-**In-Scope**: CRUD eventos, filtros por tipo/fecha, paginación.
+**In-Scope**: CRUD eventos, filtros, paginación, soft-delete/restore, RSVP con capacidad/waitlist, calendario.
 
-**Out-of-Scope**: Eventos recurrentes, calendario compartido, notificaciones.
+**Out-of-Scope**: eventos recurrentes, notificaciones (change `add-event-reminders`), exportación iCal (change `add-ical-export`), SSE (change `add-sse-notification-infrastructure`).
 
 ---
 
@@ -56,12 +61,13 @@ Funcionalidades:
 | C-03 | JWT + `verifyToken` obligatorio                   |
 | C-04 | `startTime`/`endTime` como Time(0) sin timezone   |
 | C-05 | Paginación requerida (lanza error si `take <= 0`) |
+| C-06 | `capacity = 0` significa "ilimitado"              |
 
 ---
 
 ## 5. Stack Tecnológico
 
-Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form, date-fns.
+Express, Prisma, PostgreSQL, React, RTK Query, Joi (server), Zod (client), react-hook-form, date-fns, Tailwind, shadcn/ui.
 
 ---
 
@@ -69,104 +75,88 @@ Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form, date-f
 
 ```text
 apps/server/src/modules/events/
-├── routes.js                          # 5 rutas, OpenAPI inline
-├── controller.js                      # 5 handlers
-├── service.js                         # 5 métodos
-├── dao.js                             # Prisma ORM puro
-└── schemas/events.joi.js              # filters, create, update
+├── routes.ts                          # CRUD + attendee routes (mergeParams)
+├── controller.ts                      # handlers con RBAC
+├── service.ts                         # validación modalidad, CRUD, time helpers
+├── dao.ts                             # Prisma ORM, filtros combinados, soft-delete
+├── stateMachine.ts                    # transiciones RSVP válidas
+├── types.ts                           # contratos de dominio
+├── schemas/
+│   ├── events.joi.ts                  # filters/create/update
+│   └── event-rsvp.ts                  # schemas RSVP
+└── attendee/
+    ├── routes.ts / controller.ts / service.ts / dao.ts / types.ts
+    └── rsvp-fixtures.ts
 
 apps/client/src/modules/events/
-├── api/eventsAPI.js                   # RTK Query (5 hooks)
-├── components/                        # Datatable, Dialog, FiltersForm
-├── pages/                             # Events.jsx
-└── utils/                             # schema.js (Zod)
+├── api/eventsAPI.js                   # RTK Query (CRUD + RSVP)
+├── pages/Events.jsx
+├── components/                        # EventList, EventDialog, EventFiltersForm, AttendeeStatus, AttendeeList, AttendButton
+├── utils/                             # schema.js (Zod), helpers.jsx, enums.js, index.js
+└── constants.js
 ```
 
 ---
 
 ## 7. Building Blocks — Server
 
-### Router
+### Router (`routes.ts`)
+
+`verifyToken` global. RBAC por `checkRoleAuthOrPermisssion` con roles ADMIN/MANAGER/USER y permisos `canCreate/View/Edit/DeleteEvents`. Validación Joi. Montaje de attendee routes con `mergeParams`.
 
 | Método | Ruta   | Middleware                                              | Handler      |
 | ------ | ------ | ------------------------------------------------------- | ------------ |
-| GET    | `/`    | `canViewEvent` + `validateQueryParams`                  | `getAll`     |
-| POST   | `/`    | `canCreateEvent` + `validateSchema`                     | `create`     |
-| GET    | `/:id` | `canViewEvent` + `validatePathParam`                    | `getById`    |
-| PATCH  | `/:id` | `canEditEvent` + `validatePathParam` + `validateSchema` | `updateById` |
-| DELETE | `/:id` | `canDeleteEvent` + `validatePathParam`                  | `deleteById` |
+| GET    | `/`    | `canViewEvents` + `validateQueryParams`                  | `getAllEvents` |
+| POST   | `/`    | `canCreateEvents` + `validateSchema`                     | `createEvent` |
+| GET    | `/:id` | `canViewEvents` + `validatePathParam`                    | `getById`    |
+| PATCH  | `/:id` | `canEditEvents` + `validatePathParam` + `validateSchema`  | `updateById` |
+| DELETE | `/:id` | `canDeleteEvents` + `validatePathParam`                  | `deleteById` |
 
-Roles: ADMIN, MANAGER, USER.
+Attendee routes: `register`, `cancel`, `list`, `updateStatus` (admin).
 
-### Controller
+### Service (`service.ts`)
 
-- `getAll(req.safeQuery)` → `globalResponse(res, 200, data)`
-- `create(req.body, req.userId)` → `globalResponse(res, 201, item)`
-- `getById(req.params.id)` → `globalResponse(res, 200, item)`
-- `updateById(req.params.id, req.body, req.userId)` → `globalResponse(res, 200, item)`
-- `deleteById(req.params.id)` → `globalResponse(res, 200, { message })`
+- `timeStrToDate` / `formatTime`: columnas Time(0) ↔ epoch 1970 UTC.
+- `validateEventModality`: limpia campo opuesto y valida requeridos por modalidad.
+- `createEvent`, `getAllEvents`, `updateEventById` (soporta restore con `deletedAt === null`), `deleteEventById` (soft-delete), `getAllEventTypes`.
 
-`req.userId` extraído de `verifyToken`.
+### DAO (`dao.ts`)
 
-### Service
+- `getAllEvents`: filtros combinados (search, type, rango fechas, speaker, status upcoming/past, modality, showDeleted, paginación).
+- `softDeleteEventById`, `restoreEventById`, `buildEventStatusFilter` (deriva upcoming/past por hora UTC del servidor).
 
-- `getAll`: `getSafePagination`, valida `take > 0`, pasa filtros + take/skip
-- `create`: Arma objeto con `createdOn`, `createdBy`. Type coercion `startTime`/`endTime` a `Date`, `typeId` a `Number`
-- `getById`: `Number(id)`, busca por ID
-- `updateById`: Arma objeto con `updatedOn`, `updatedBy`. Type coercion
-- `deleteById`: `Number(id)`
+### Attendee (`attendee/`)
 
-### DAO (Prisma ORM puro)
+- `register`: check evento pasado, idempotencia, capacidad, lock optimista, auditoría.
+- `cancel`: transición, decremento y promoción FIFO.
+- `listAttendees`, `updateAttendeeStatus` (admin), `promoteFromWaitlist` (FIFO por `createdAt`).
+- `dao.ts`: funciones transaction-aware; `updateEventAttendeeCountWithLock` (optimistic lock).
 
-- `getAll`: `prisma.events.findMany` con `where` dinámico (typeId, startDate/endDate range), `include: { type: true }`,
-  take/skip. Count separado
-- `create`: `prisma.events.create` con `eventTypes: { connect }`, `userEventsCreated: { connect }`
-- `getById`: `prisma.events.findUnique` con `include: { type: true }`
-- `updateRow`: Construcción dinámica de `updateData`. `eventTypes: { connect }` si typeId presente
-- **Bug**: `updateRow` verifica `data.type !== undefined` pero `type` extraído en service de `dataToSave` — FK type
-  nunca se actualiza
+### State Machine (`stateMachine.ts`)
+
+Transiciones válidas: `null → {CONFIRMED,WAITLIST}`, `CONFIRMED → CANCELLED`, `WAITLIST → {CANCELLED,CONFIRMED}`, `CANCELLED → {CONFIRMED,WAITLIST}`.
 
 ---
 
 ## 8. Building Blocks — Client
 
-### RTK Query
+### RTK Query (`eventsAPI.js`)
 
-| Endpoint          | Ruta               | Método |
-| ----------------- | ------------------ | ------ |
-| `getAllEvents`    | `/events` (params) | GET    |
-| `getEventById`    | `/events/${id}`    | GET    |
-| `createEvent`     | `/events`          | POST   |
-| `updateEventById` | `/events/${id}`    | PATCH  |
-| `deleteEventById` | `/events/${id}`    | DELETE |
-
-Tag: `'Events'`. Cache 5 min.
+Endpoints: `getAllEvents`, `getAllEventTypes`, `createEvent`, `updateEventById`, `deleteEventById`, `registerForEvent`, `cancelRegistration`, `listAttendees`, `updateAttendeeStatus`. Tag `'Events'`.
 
 ### Components
 
-**EventsDatatable**: Columnas — title, type.description, startDate, startTime, endDate, endTime, userEventsCreated.name
-
-**EventsDialog**: Form con title, description, type (Select de tipos), startDate/endDate (Calendar), startTime/endTime
-(type=time). Validación startTime < endTime. `pickDirty` para PATCH.
-
-**EventsFiltersForm**: Filtros type, fromDate, toDate.
+- `EventList`: tabla con title, type, fecha, horario, modalidad.
+- `EventDialog`: formulario Zod con validación condicional por modalidad.
+- `EventFiltersForm`: filtros type, fechas.
+- `AttendeeStatus`, `AttendeeList`, `AttendButton`: RSVP UI.
+- `EventCalendar` / `EventCalendarWidget` (home): agrupan por `eventDate`, colores por tipo.
 
 ### Utils
 
-**schema.js (Zod)**:
-
-```js
-EventsSchema:
-  title: z.string().min(1).max(50)
-  description: z.string().max(1000)
-  typeId: z.preprocess(Number) → z.number().int().positive()
-  startDate: z.date()
-  endDate: z.date()
-  startTime: z.string().regex(HH:mm)
-  endTime: z.string().regex(HH:mm)
-  .refine(data => data.startTime < data.endTime, { message: 'startTime must be before endTime' })
-EventsFiltersSchema: typeId (opt), fromDate (date opt), toDate (date opt)
-```
+- `schema.js` (Zod): `EventsSchema`, `EventsFiltersSchema`.
+- `helpers.jsx`: colores, modalidad, `sortedEvents`, `filterFutureEvents`.
+- `enums.js`, `index.js`, `constants.js` (`DEFAULT_PAGE_SIZE=20`, `MAX_PAGE_SIZE=100`).
 
 ---
 
@@ -174,27 +164,68 @@ EventsFiltersSchema: typeId (opt), fromDate (date opt), toDate (date opt)
 
 ### `events`
 
-| Columna       | Tipo        | Constraints        |
-| ------------- | ----------- | ------------------ |
-| `id`          | `Int`       | PK autoincrement   |
-| `title`       | `String`    | `VarChar(50)`      |
-| `description` | `String?`   | `VarChar(1000)`    |
-| `startDate`   | `DateTime`  |                    |
-| `endDate`     | `DateTime`  |                    |
-| `startTime`   | `DateTime`  | Time(0) — HH:mm:ss |
-| `endTime`     | `DateTime`  | Time(0) — HH:mm:ss |
-| `typeId`      | `Int`       | FK → eventTypes.id |
-| `createdBy`   | `Int`       | FK → users.id      |
-| `updatedBy`   | `Int?`      | FK → users.id      |
-| `createdOn`   | `DateTime`  |                    |
-| `updatedOn`   | `DateTime?` |                    |
+| Columna       | Tipo          | Constraints                       |
+| ------------- | ------------- | --------------------------------- |
+| `id`          | `Int`         | PK autoincrement                  |
+| `title`       | `String`      | `VarChar(50)`                     |
+| `description` | `String`      | `VarChar(200)`                    |
+| `speaker`     | `String?`     | `VarChar(20)`                     |
+| `startTime`   | `DateTime`    | Time(0)                           |
+| `endTime`     | `DateTime`    | Time(0)                           |
+| `eventDate`   | `DateTime`    | `Timestamp(3)`, index             |
+| `modality`    | `EventModality` | default `IN_PERSON`             |
+| `meetingUrl`  | `String?`     | `VarChar(500)`                    |
+| `location`    | `String?`     | `VarChar(200)`                    |
+| `createdBy`   | `Int`         | FK → users.id                     |
+| `createdOn`   | `DateTime`    |                                   |
+| `updatedOn`   | `DateTime?`   |                                   |
+| `deletedAt`   | `DateTime?`   | soft-delete                       |
+| `deletedBy`   | `Int?`        | FK → users.id                     |
+| `eventTypeId` | `Int`         | FK → eventTypes.id                |
+| `capacity`    | `Int`         | default 0 (0 = ilimitado)         |
+| `attendeeCount`| `Int`        | default 0                         |
+
+Índices: `eventDate`, `modality`. Relaciones: `attendees[]`, `registration_log[]`.
 
 ### `eventTypes`
 
 | Columna       | Tipo     | Constraints   |
 | ------------- | -------- | ------------- |
 | `id`          | `Int`    | PK            |
-| `description` | `String` | `VarChar(50)` |
+| `code`        | `String` | `VarChar(3)`, unique |
+| `description` | `String` | `VarChar(10)`, unique |
+
+### `attendees`
+
+| Columna     | Tipo            | Constraints                          |
+| ----------- | --------------- | ------------------------------------ |
+| `id`        | `Int`           | PK                                   |
+| `eventId`   | `Int`           | FK → events.id (Restrict)            |
+| `userId`    | `Int`           | FK → users.id                        |
+| `status`    | `AttendeeStatus`| default CONFIRMED                    |
+| `createdAt` | `DateTime`      | default now                          |
+| `updatedAt` | `DateTime?`     |                                      |
+
+Unique: `(eventId, userId)`. Índices: `(eventId, status)`, `(eventId, userId)`, `userId`.
+
+### `registration_log`
+
+| Columna         | Tipo       | Constraints                          |
+| --------------- | ---------- | ------------------------------------ |
+| `id`            | `Int`      | PK                                   |
+| `attendeeId`    | `Int`      | FK → attendees.id (Cascade)          |
+| `eventId`       | `Int`      | FK → events.id                       |
+| `previousStatus`| `String?`  |                                      |
+| `newStatus`     | `String`   |                                      |
+| `changedBy`     | `Int?`     | (pendiente FK → users.id en hardening) |
+| `createdOn`     | `DateTime` | default now                          |
+
+Índices: `(eventId, createdOn)`, `attendeeId`.
+
+### Enums
+
+- `EventModality`: `ONLINE`, `IN_PERSON`, `HYBRID`
+- `AttendeeStatus`: `CONFIRMED`, `WAITLIST`, `CANCELLED`
 
 ---
 
@@ -202,12 +233,12 @@ EventsFiltersSchema: typeId (opt), fromDate (date opt), toDate (date opt)
 
 ### GET /api/v1/events
 
-Query: `typeId`, `fromDate`, `toDate`, `page`, `limit`.
-Response 200: `{ dataList: [...], total: N }`. Items incluyen `type.description`.
+Query: `search`, `type`, `dateFrom`, `dateTo`, `speaker`, `status`, `modality`, `showDeleted`, `page`, `limit`.
+Response 200: `{ dataList: [...], total: N }`. Items incluyen `eventTypes: { code, description }`.
 
 ### POST /api/v1/events
 
-Body: `{ title, description?, startDate, endDate, startTime, endTime, typeId }`.
+Body: `{ title, description?, speaker?, startTime, endTime, eventDate, modality, meetingUrl?, location?, eventTypeId, capacity? }`.
 Response 201: event object.
 
 ### GET /api/v1/events/:id
@@ -216,74 +247,102 @@ Response 200: event object.
 
 ### PATCH /api/v1/events/:id
 
-Body: parcial de create fields (min 1).
-Response 200: event object.
+Body: parcial de create fields (min 1). Response 200: event object.
 
 ### DELETE /api/v1/events/:id
 
-Response 200: `{ message }`.
+Response 200: `{ message }`. 409 si ya eliminado.
+
+### RSVP
+
+- POST `/api/v1/events/:id/attendees` — registrar (body: `{ userId }` o token).
+- DELETE `/api/v1/events/:id/attendees/:userId` — cancelar.
+- GET `/api/v1/events/:id/attendees` — listar (query: `status`).
+- PATCH `/api/v1/events/:id/attendees/:userId` — cambiar status (admin).
 
 ---
 
 ## 11. Validación
 
-### Joi (Server)
+### Joi (Server) — `schemas/events.joi.ts`
 
-```js
-eventsFiltersSchema: typeId (int), fromDate (date), toDate (date), page, limit
-eventsCreateSchema: title (max50 req), description (max1000), startDate (date req), endDate (date req), startTime (string req), endTime (string req), typeId (int req)
-eventsUpdateSchema: todos opcionales, .min(1)
-```
+- `eventsFiltersSchema`: search, type, dateFrom, dateTo, speaker, status, modality, showDeleted, page, limit
+- `eventsCreateSchema`: title (max50 req), description (max200), speaker (max20 opt), startTime/endTime (string req), eventDate (date req), modality (enum), meetingUrl/location (condicionales), eventTypeId (int req), capacity (int opt)
+- `eventsUpdateSchema`: todos opcionales, `.min(1)`, validación cruzada modalidad
 
-### Zod (Client)
+### Zod (Client) — `utils/schema.js`
 
-```js
-EventsSchema: title (max50 req), description (max1000 opt), typeId (int positive req),
-              startDate (date req), endDate (date req), startTime (regex HH:mm), endTime (regex HH:mm),
-              .refine(startTime < endTime)
-EventsFiltersSchema: typeId (int opt), fromDate (date opt), toDate (date opt)
-```
+- `EventsSchema`: title (max50 req), description (max200 opt), speaker (max20 opt), startTime/endTime (regex HH:mm), eventDate (date req), modality, meetingUrl/location (condicionales), eventTypeId (int positive req), capacity (int opt), `.refine(startTime < endTime)`
+- `EventsFiltersSchema`: type, dateFrom, dateTo, speaker, status, modality, page, limit
 
 ---
 
 ## 12. Seguridad
 
 - `verifyToken` global
-- `checkRoleAuthOrPermisssion` con permisos: canViewEvent, canCreateEvent, canEditEvent, canDeleteEvent
+- `checkRoleAuthOrPermisssion` con permisos: `canViewEvents`, `canCreateEvents`, `canEditEvents`, `canDeleteEvents`, `canRegisterForEvent`, `canCancelRegistration`, `canViewAttendees`, `canManageAttendees`
 - Roles: ADMIN, MANAGER, USER
+- ADMIN bypasses
 
 ---
 
-## 13. Riesgos y Deuda Técnica
+## 13. Tests
+
+- Server unit: 7 archivos en `src/modules/events/*.unit.test.ts` + 5 en `attendee/*.unit.test.ts` (state machine, register/cancel/promote/admin/audit).
+- Server integration: 3 archivos en `tests/integration/events/` (validación, soft-delete, filtros combinados).
+- Client: 4 archivos `.ui.test.jsx` (EventList, EventFiltersForm, AttendeeStatus, AttendeeList) + `contract/events.pact.test.js`.
+- Cobertura: pendiente de verificación (umbral 80%).
+
+---
+
+## 14. Riesgos y Deuda Técnica
 
 | ID   | Descripción                                                                                                                                      | Severidad |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| R-01 | **updateEventById no puede actualizar FK type**: DAO verifica `data.type !== undefined` pero `type` extraído en service — FK nunca se actualiza. | **HIGH**  |
-| R-02 | **Time columns como DateTime**: Prisma Time(0) mapeado a DateTime JS. Puede causar issues de timezone.                                           | MEDIUM    |
-| R-03 | **Paginación forzada**: Lanza error si `take <= 0`.                                                                                              | MEDIUM    |
-| R-04 | **Sin tests**: 0% cobertura.                                                                                                                     | HIGH      |
+| R-01 | `controller.ts:deleteEventById` — branch 409 no retorna, envía segunda respuesta 200 (bug crítico, en fix via `events-model-hardening`)            | **CRITICAL** |
+| R-02 | `attendee/service.ts:register` — rechaza eventos del mismo día (bug crítico, en fix)                                                              | **CRITICAL** |
+| R-03 | `EventCalendar.jsx` — colores por defecto por mismatch `eventTypeDescription` vs payload real (`eventTypes.code/description`)                     | HIGH      |
+| R-04 | `eventsAPI.js` — solo envía `search/page/limit`, backend soporta más filtros                                                                     | MEDIUM    |
+| R-05 | `speaker` requerido en cliente, opcional en backend (inconsistencia)                                                                              | MEDIUM    |
+| R-06 | `capacity = 0` = ilimitado no documentado en schema/API                                                                                          | MEDIUM    |
+| R-07 | `changedBy` en `registration_log` es `Int?` suelto (sin FK)                                                                                      | MEDIUM    |
+| R-08 | Etiquetas de modalidad hardcodeadas en español en `EventList.jsx` (i18n pendiente)                                                                | LOW       |
+| R-09 | Cobertura 0% reportada en docs anteriores; tests existen pero no verificados                                                                    | HIGH      |
 
 ---
 
-## 14. Glosario
+## 15. Glosario
 
 | Término               | Definición                                                 |
 | --------------------- | ---------------------------------------------------------- |
-| **eventTypes**        | Catálogo de tipos de evento (reunión, taller, etc.)        |
-| **startTime/endTime** | Hora de inicio/fin en formato HH:mm, guardado como Time(0) |
+| **eventTypes**        | Catálogo de tipos de evento (código 3 chars + descripción)  |
+| **startTime/endTime** | Hora de inicio/fin en formato HH:mm, guardado como Time(0)  |
+| **modality**          | ONLINE / IN_PERSON / HYBRID                                |
+| **capacity**          | 0 = ilimitado; >0 = límite de asistentes                   |
+| **attendeeCount**     | Contador de confirmados (lock optimista)                   |
+| **registration_log**  | Auditoría de transiciones de status de asistentes           |
 
 ---
 
-## 15. Apéndices
+## 16. Apéndices
 
-### Archivos
+### Archivos clave
 
 ```text
-SERVER: routes.js (265), controller.js (70), service.js (95), dao.js (135), schemas/events.joi.js (30)
-CLIENT: api/eventsAPI.js (60), pages/Events.jsx (200), 3 components, utils/schema.js (40)
+SERVER: routes.ts, controller.ts, service.ts, dao.ts, stateMachine.ts, types.ts, schemas/events.joi.ts, schemas/event-rsvp.ts, attendee/*
+CLIENT: api/eventsAPI.js, pages/Events.jsx, components/*, utils/*, constants.js
+SCHEMA: apps/server/prisma/schema.prisma (events, eventTypes, attendees, registration_log)
+TESTS: src/modules/events/*.unit.test.ts, attendee/*.unit.test.ts, tests/integration/events/*.integration.test.ts, client contract/events.pact.test.js
 ```
 
 ### Middleware Stack
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
-Service → DAO
+`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller → Service → DAO
+
+### Changes OpenSpec relacionados
+
+- `add-event-rsvp` (en progreso, 39/52) — RSVP base
+- `add-event-reminders` (no iniciado, 0/38) — depende de RSVP + SSE
+- `add-ical-export` (spec-only) — exportación iCal
+- `add-sse-notification-infrastructure` (en progreso) — notificaciones
+- `events-model-hardening` (planning complete) — correcciones y cierre de backlog

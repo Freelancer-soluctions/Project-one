@@ -282,10 +282,11 @@ export function crossStageEntries(workflowsDir, jobs = CROSS_STAGE_JOBS) {
     if (!cron) {
       throw new Error(`cron no declarado en ${job.workflow}: fail-closed`);
     }
-    const timeoutMatch = text.match(/^\s*timeout-minutes:\s*(\d+)\s*$/m);
-    const timeoutMinutes = timeoutMatch
-      ? Number(timeoutMatch[1])
-      : job.timeoutMinutes;
+    const timeoutMatches = text.match(/^\s*timeout-minutes:\s*(\d+)\s*$/gm) || [];
+    const timeoutMinutes =
+      timeoutMatches.length === 1
+        ? Number(timeoutMatches[0].match(/(\d+)/)[1])
+        : job.timeoutMinutes;
     if (!Number.isFinite(timeoutMinutes) || timeoutMinutes <= 0) {
       throw new Error(
         `timeout-minutes no determinable en ${job.workflow}: fail-closed`

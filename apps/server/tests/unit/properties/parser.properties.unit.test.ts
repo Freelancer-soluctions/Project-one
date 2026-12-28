@@ -96,6 +96,9 @@ describe('mention parser properties', () => {
         const result = await extractMentionIds(input);
         const ids = result.map((item) => item.id);
         expect(new Set(ids).size).toBe(ids.length);
+        for (const id of ids) {
+          expect(input).toContain(`data-id="${id}"`);
+        }
       })
     );
   });

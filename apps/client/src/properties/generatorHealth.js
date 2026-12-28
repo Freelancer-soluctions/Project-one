@@ -14,6 +14,7 @@ function appendStepSummary(label, lines) {
       ...lines.map((line) => `- \`${line}\``),
       '',
     ].join('\n');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- summaryPath comes from trusted CI env GITHUB_STEP_SUMMARY (set by GitHub Actions runner), not user input
     appendFileSync(summaryPath, `${body}\n`);
   } catch {
     // El resumen es best-effort: no debe tumbar el test si el step summary falla.
