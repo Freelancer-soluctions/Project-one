@@ -132,6 +132,34 @@ export const getMentionsByNoteId = handleCatchErrorAsync(async (req, res) => {
 });
 
 /**
+ * Get the unread mentions backlog for the authenticated user.
+ *
+ * @param {Object} req - Express request object (req.userId from JWT).
+ * @param {Object} res - Express response object.
+ * @returns {Promise<void>} Responds with 200 and mentions backlog array.
+ */
+export const getMentionsBacklog = handleCatchErrorAsync(async (req, res) => {
+  const userId = req.userId as number;
+  const data = await notesService.getMentionsBacklog(userId);
+  globalResponse(res, 200, data);
+});
+
+/**
+ * Mark mentions as read for the authenticated user.
+ *
+ * @param {Object} req - Express request object.
+ * @param {Object} req.body - `{ mentionIds?: number[] }` (omitted = all unread).
+ * @param {Object} res - Express response object.
+ * @returns {Promise<void>} Responds with 200 and confirmation message.
+ */
+export const markMentionsRead = handleCatchErrorAsync(async (req, res) => {
+  const userId = req.userId as number;
+  const { mentionIds } = req.body as { mentionIds?: number[] };
+  const result = await notesService.markMentionsRead(userId, mentionIds);
+  globalResponse(res, 200, result, result.message);
+});
+
+/**
  * Delete a note by ID.
  *
  * @param {Object} req - Express request object.

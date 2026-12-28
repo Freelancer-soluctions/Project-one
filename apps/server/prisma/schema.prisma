@@ -251,6 +251,7 @@ model settings {
   displayPayroll     Boolean?  @default(false)
   displayStock       Boolean?  @default(false)
   language           String?   @db.VarChar(2)
+  remindersEnabled   Boolean?  @default(true)
   userSettingCreated users     @relation("userSettingCreated", fields: [userId], references: [id])
   userId             Int       @db.Integer
   createdOn          DateTime  @default(now()) @db.Timestamp(3)
@@ -295,6 +296,11 @@ model events {
   /// 0 = ilimitado (sin cupo). >0 = máximo de asistentes CONFIRMED.
   capacity      Int @default(0)
   attendeeCount Int @default(0)
+
+  /// Recordatorios: activado por manager y sellos de envío (24h/1h).
+  remindersEnabled  Boolean   @default(true)
+  reminder24hSentAt DateTime? @db.Timestamp(3)
+  reminder1hSentAt  DateTime? @db.Timestamp(3)
 
   attendees       attendees[]        @relation("eventAttendees")
   registrationLog registration_log[] @relation("eventRegistrationLogs")

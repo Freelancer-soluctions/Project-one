@@ -414,6 +414,42 @@ export const getMentionsByNoteId = async (
  *
  * @param {Object} mentionsData - The data for the new note.
  */
+export const getUnreadMentionsForUser = async (userId: number) => {
+  return prisma.mentions.findMany({
+    where: { mentionedUserId: userId, isRead: false },
+    orderBy: { createdOn: 'desc' },
+    take: 50,
+    include: {
+      mentionedByUser: {
+        select: {
+          id: true,
+          name: true,
+          picture: true,
+        },
+      },
+      note: {
+        select: {
+          id: true,
+          title: true,
+        },
+      },
+    },
+  });
+};
+
+export const markMentionsAsRead = async (
+  userId: number,
+  mentionIds?: number[]
+): Promise<{ count: number }> => {
+  const where = mentionIds
+    ? { id: { in: mentionIds }, mentionedUserId: userId }
+    : { mentionedUserId: userId, isRead: false };
+  return prisma.mentions.updateMany({
+    where,
+    data: { isRead: true },
+  });
+};
+
 export const saveNoteMentions = async (mentionsData: NoteMentionData[]) => {
   await prisma.mentions.createMany({
     data: mentionsData,

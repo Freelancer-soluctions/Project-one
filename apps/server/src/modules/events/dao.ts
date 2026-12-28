@@ -277,6 +277,45 @@ const buildEventStatusFilter = (status: string): Prisma.eventsWhereInput => {
 };
 
 /**
+ * Retrieves active events for iCal export with optional date-range and
+ * event-type code filters (no pagination; capped by `take`).
+ *
+ * @param {Object} filters - Export filters.
+ * @param {Date} [filters.startDate] - Lower bound (inclusive) on eventDate.
+ * @param {Date} [filters.endDate] - Upper bound (inclusive) on eventDate.
+ * @param {string} [filters.eventType] - Event type code (e.g. C01).
+ * @param {number} [filters.take] - Row cap (default 1000).
+ * @returns {Promise<Array>} Events ordered by date/time ascending.
+ */
+export const getEventsForExport = async ({
+  startDate,
+  endDate,
+  eventType,
+  take = 1000,
+}: {
+  startDate?: Date | undefined;
+  endDate?: Date | undefined;
+  eventType?: string | undefined;
+  take?: number | undefined;
+}): Promise<Event[]> => {
+  const where: Prisma.eventsWhereInput = { deletedAt: null };
+  if (startDate || endDate) {
+    where.eventDate = {
+      ...(startDate ? { gte: startDate } : {}),
+      ...(endDate ? { lte: endDate } : {}),
+    };
+  }
+  if (eventType) {
+    where.eventTypes = { code: eventType };
+  }
+  return prisma.events.findMany({
+    where,
+    orderBy: [{ eventDate: 'asc' }, { startTime: 'asc' }],
+    take,
+  });
+};
+
+/**
  * Updates an existing event in the database based on the provided filter and data.
  *
  * @param {Object} data - The fields to update in the event.
@@ -352,6 +391,25 @@ export const softDeleteEventById = async (
   });
 
   return { status: 'deleted', event: updatedEvent };
+};
+
+/**
+ * Returns distinct user ids with active attendance (CONFIRMED or WAITLIST)
+ * for an event — used to notify attendees when the event is cancelled
+ * (soft-deleted, task 5.4).
+ *
+ * @param {number} eventId - Event ID.
+ * @returns {Promise<number[]>} Distinct attendee user ids.
+ */
+export const getAttendeeUserIdsForEvent = async (
+  eventId: number
+): Promise<number[]> => {
+  const attendees = await prisma.attendees.findMany({
+    where: { eventId, status: { in: ['CONFIRMED', 'WAITLIST'] } },
+    select: { userId: true },
+    distinct: ['userId'],
+  });
+  return attendees.map((attendee) => attendee.userId);
 };
 
 /**

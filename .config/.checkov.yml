@@ -37,6 +37,9 @@ skip-check:
   # EFS TSDB de Prometheus: AWS-managed key (encrypted=true) suficiente;
   # CMK rotation gestionada por KMS default para este stack de staging.
   - CKV_AWS_184
+  # Status-page ALB: listener HTTP redirige a HTTPS cuando hay certificate_arn;
+  # sin cert (staging sin ACM) sirve HTTP plano por diseño.
+  - CKV_AWS_2
   # Listener HTTP sin TLS y sin redirect: solo existe sin certificado (staging
   # pre-DNS). Con `domain_name` definido, el 443 usa TLS1.2+ y el 80 redirige.
   - CKV_AWS_103

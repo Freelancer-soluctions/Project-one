@@ -38,6 +38,7 @@ export const eventCapacityRow = (
   overrides: Partial<EventCapacityRow> = {}
 ): EventCapacityRow => ({
   id: 1,
+  title: 'Test Event',
   capacity: 10,
   attendeeCount: 0,
   eventDate: new Date('2099-06-30T00:00:00.000Z'),
@@ -67,6 +68,9 @@ export const eventRow = (overrides: Partial<EventRow> = {}): EventRow => ({
   eventTypeId: 1,
   capacity: 10,
   attendeeCount: 0,
+  remindersEnabled: true,
+  reminder24hSentAt: null,
+  reminder1hSentAt: null,
   ...overrides,
 });
 

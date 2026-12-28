@@ -5,7 +5,14 @@ import dotenv from '../config/dotenv.js';
 import { initFeatureFlagsFromEnv } from '../config/feature-flags.js';
 import { sentry } from '../config/sentry.js';
 import { initTelemetryFromEnv } from '../config/telemetry.js';
-import { attachSocketServer } from '../socket/levels/level-02-server.js';
+import { initializeSseBridges, shutdownSse } from '../sse/index.js';
+import {
+  createBullBoardRouter,
+  initializeReminderScheduler,
+  shutdownReminderScheduler,
+} from '../scheduler/index.js';
+import { verifyToken, checkRoleAuth } from '../middleware/index.js';
+import { ROLESCODES } from '../utils/constants/enums.js';
 
 async function bootstrap() {
   // Telemetria (change `cd-stage11-observability-stack`): sin
@@ -33,14 +40,24 @@ async function bootstrap() {
   const featureFlags = await initFeatureFlagsFromEnv();
   app.set('featureFlags', featureFlags);
 
-  // Crear un único HTTP server para Express + Socket.IO
+  // Crear el HTTP server para Express (SSE viaja sobre HTTP, sin upgrade WS)
   const httpServer = createServer(app);
 
-  // Adjuntar Socket.IO al mismo httpServer
-  const io = attachSocketServer(httpServer);
-  app.set('io', io);
+  // Puente notificationBus → SSE (y Redis opcional si REDIS_URL está definido)
+  await initializeSseBridges();
 
-  // Iniciar (Express + Socket.IO comparten el mismo puerto)
+  // Scheduler de recordatorios (BullMQ; no-op si REDIS_URL no está definido)
+  const reminderScheduler = await initializeReminderScheduler();
+  if (reminderScheduler) {
+    app.use(
+      '/admin/queues',
+      verifyToken,
+      checkRoleAuth({ allowedRoles: [ROLESCODES.ADMIN] }),
+      createBullBoardRouter(reminderScheduler.queue)
+    );
+  }
+
+  // Iniciar HTTP server
   httpServer.listen(PORT, () => {
     console.log('listening on port ' + PORT);
     V1SwaggerDocs(app, PORT);
@@ -53,11 +70,11 @@ async function bootstrap() {
   // Graceful shutdown unificado
   const shutdown = async (b: string): Promise<void> => {
     console.log('🛑 Recibida señal ' + b + '. Cerrando...');
-    io.close(() => {
-      httpServer.close(() => {
-        console.log('🛑 Servidor cerrado.');
-        process.exit(0);
-      });
+    await shutdownReminderScheduler();
+    await shutdownSse();
+    httpServer.close(() => {
+      console.log('🛑 Servidor cerrado.');
+      process.exit(0);
     });
   };
 

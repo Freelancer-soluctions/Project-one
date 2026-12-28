@@ -53,6 +53,9 @@ const eventRow = (overrides: Partial<events> = {}): events => ({
   eventTypeId: 1,
   capacity: 10,
   attendeeCount: 0,
+  remindersEnabled: true,
+  reminder24hSentAt: null,
+  reminder1hSentAt: null,
   ...overrides,
 });
 

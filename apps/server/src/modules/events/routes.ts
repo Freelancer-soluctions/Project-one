@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   EventsCreateSchema,
+  EventsExportSchema,
   EventsFilters,
   EventsUpdateSchema,
 } from './schemas/events.joi.js';
@@ -248,6 +249,71 @@ router.get(
   }),
   validateQueryParams(EventsFilters),
   eventsController.getAllEvents
+);
+
+/**
+ * @openapi
+ * /api/v1/events/export/ical:
+ *   get:
+ *     tags: [Events]
+ *     security:
+ *       - bearerAuth: []
+ *     summary: "Exporta eventos activos como archivo iCalendar (.ics)"
+ *     parameters:
+ *       - in: query
+ *         name: startDate
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: endDate
+ *         schema: { type: string, format: date }
+ *       - in: query
+ *         name: eventType
+ *         schema: { type: string, maxLength: 3 }
+ *     responses:
+ *       200:
+ *         description: Archivo text/calendar
+ *       401:
+ *         description: Unauthorized
+ */
+router.get(
+  '/export/ical',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER, ROLESCODES.USER],
+    permissions: [PERMISSIONCODES.canViewEvents],
+  }),
+  validateQueryParams(EventsExportSchema),
+  eventsController.exportEventsIcal
+);
+
+/**
+ * @openapi
+ * /api/v1/events/{id}/ical:
+ *   get:
+ *     tags: [Events]
+ *     security:
+ *       - bearerAuth: []
+ *     summary: "Exporta un evento como archivo iCalendar (.ics)"
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: Archivo text/calendar
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Event not found
+ */
+router.get(
+  '/:id/ical',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER, ROLESCODES.USER],
+    permissions: [PERMISSIONCODES.canViewEvents],
+  }),
+  validatePathParam,
+  eventsController.exportEventIcal
 );
 
 /**

@@ -190,11 +190,12 @@ export const patchSettingsById = async (
   settingsId: number,
   data: UpdateSettingInput
 ): Promise<Setting> => {
-  const { language, displayOptions } = data;
+  const { language, displayOptions, remindersEnabled } = data;
 
   const updateData: PatchSettingData = {
     ...(language !== undefined && { language }),
     ...(displayOptions !== undefined && { ...displayOptions }),
+    ...(remindersEnabled !== undefined && { remindersEnabled }),
   };
 
   return await patchSettingsByIdDao(Number(settingsId), updateData);

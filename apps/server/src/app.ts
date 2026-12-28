@@ -8,7 +8,7 @@ import { errorHandler } from './middleware/index.js';
 import { sentry } from './config/sentry.js';
 import { telemetry } from './config/telemetry.js';
 import { csrfConditional } from './middleware/verifyCsrf.js';
-import { register } from './socket/monitor/metrics.js';
+import { register } from './metrics.js';
 import { secretsClient } from './config/aws/secret-manager.client.js';
 import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { prisma } from './config/db.js';

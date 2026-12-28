@@ -296,6 +296,7 @@ export const findEventById = async (
     where: { id: eventId },
     select: {
       id: true,
+      title: true,
       capacity: true,
       attendeeCount: true,
       eventDate: true,

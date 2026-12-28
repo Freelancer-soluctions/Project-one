@@ -1,5 +1,6 @@
 import * as eventDao from './dao.js';
 import { promoteFromWaitlist } from './attendee/service.js';
+import bus, { BUS_EVENTS } from '../../common/notificationBus.js';
 import { prisma } from '../../config/db.js';
 import ClientError from '../../utils/responses&Errors/errors.js';
 import { getSafePagination } from '../../utils/pagination/pagination.js';
@@ -374,6 +375,25 @@ const applyCurrentEventValidations = (
 };
 
 /**
+ * Resets reminder sent flags when the event is rescheduled (eventDate or
+ * startTime changed) so 24h/1h reminders fire again relative to the new start.
+ *
+ * @param {Object} data - PATCH payload.
+ * @param {string} [startTime] - New start time (HH:mm) when provided.
+ * @param {Object} dataToSave - Mutable payload to extend with null flags.
+ */
+const resetRemindersIfRescheduled = (
+  data: UpdateEventInput,
+  startTime: string | undefined,
+  dataToSave: UpdateEventPayload
+): void => {
+  if (startTime !== undefined || data.eventDate !== undefined) {
+    dataToSave.reminder24hSentAt = null;
+    dataToSave.reminder1hSentAt = null;
+  }
+};
+
+/**
  * Serializes an event row with `startTime`/`endTime` as "HH:mm".
  *
  * @param {Object} event - Event row with Date times.
@@ -505,6 +525,7 @@ export const updateEventById = async (
   const isRestoreRequest = deletedAt === null;
   const hasTimeUpdate = startTime !== undefined || endTime !== undefined;
   const hasCapacityUpdate = data.capacity !== undefined;
+  resetRemindersIfRescheduled(data, startTime, dataToSave);
 
   // Fetch current event when a field needs validation/derivation against the
   // persisted row: modality rules, partial time cross-validation (6.1) and
@@ -573,7 +594,17 @@ export const deleteEventById = async (
   if (result.status === 'already-deleted') {
     return { status: 409, message: 'Event already deleted' };
   }
-  // status === 'deleted'
+  // status === 'deleted': notify active attendees that the event is cancelled
+  const attendeeUserIds = await eventDao.getAttendeeUserIdsForEvent(rowId);
+  const timestamp = new Date().toISOString();
+  for (const userId of attendeeUserIds) {
+    bus.emit(BUS_EVENTS.EVENT_CANCELLED, {
+      userId,
+      eventId: rowId,
+      eventTitle: result.event?.title ?? '',
+      timestamp,
+    });
+  }
   return { status: 200, event: result.event };
 };
 

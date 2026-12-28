@@ -25,10 +25,12 @@ import performanceEvaluation from '../../modules/performanceEvaluation/routes.js
 import security from '../../modules/security/routes.js';
 import clientOrder from '../../modules/clientOrder/routes.js';
 import providerOrder from '../../modules/providerOrder/routes.js';
+import sse from '../../sse/routes.js';
 
 const router = Router();
 
 router.use('/auth', auth);
+router.use('/sse', sse);
 router.use('/news', news);
 router.use('/settings', settings);
 router.use('/notes', notes);

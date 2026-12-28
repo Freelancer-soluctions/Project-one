@@ -2,6 +2,7 @@ import globalResponse from '../../utils/responses&Errors/globalResponse.js';
 import handleCatchErrorAsync from '../../utils/responses&Errors/handleCatchErrorAsync.js';
 import { ROLESCODES } from '../../utils/constants/enums.js';
 import * as eventService from './service.js';
+import * as exportService from './exportService.js';
 import { EventsFilters } from './schemas/events.joi.js';
 import type {
   CreateEventInput,
@@ -207,4 +208,58 @@ export const restoreEventById = handleCatchErrorAsync(async (req, res) => {
   }
 
   globalResponse(res, 200, restoredEvent, 'Event restored successfully');
+});
+
+/**
+ * Sends an iCal file with the standard SSE-unrelated headers.
+ *
+ * @param {Object} res - Express response.
+ * @param {string} filename - Download filename.
+ * @param {string} content - iCalendar content.
+ */
+const sendIcalResponse = (
+  res: Parameters<typeof globalResponse>[0],
+  filename: string,
+  content: string
+): void => {
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.status(200).send(content);
+};
+
+/**
+ * Export a single event as an RFC 5545 .ics attachment.
+ *
+ * @param {Object} req - HTTP request (`req.params.id`).
+ * @param {Object} res - HTTP response.
+ * @returns {Promise<void>} Sends text/calendar or 404 JSON.
+ */
+export const exportEventIcal = handleCatchErrorAsync(async (req, res) => {
+  const { id } = req.params;
+  const result = await exportService.exportEventIcal(Number(id));
+  if (!result) {
+    res
+      .status(404)
+      .json({ success: false, statusCode: 404, message: 'Event not found' });
+    return;
+  }
+  sendIcalResponse(res, result.filename, result.content);
+});
+
+/**
+ * Export active events (optionally filtered) as one RFC 5545 .ics file.
+ *
+ * @param {Object} req - HTTP request (`req.safeQuery` with export filters).
+ * @param {Object} res - HTTP response.
+ * @returns {Promise<void>} Sends text/calendar attachment.
+ */
+export const exportEventsIcal = handleCatchErrorAsync(async (req, res) => {
+  const query = (req.safeQuery ??
+    req.query) as exportService.ExportEventFilters;
+  const result = await exportService.exportEventsIcal({
+    startDate: query.startDate,
+    endDate: query.endDate,
+    eventType: query.eventType,
+  });
+  sendIcalResponse(res, result.filename, result.content);
 });

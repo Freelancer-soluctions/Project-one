@@ -50,6 +50,8 @@ export interface CreateEventInput {
   modality: EventModality;
   meetingUrl?: string;
   location?: string;
+  /** Activa/desactiva recordatorios 24h/1h para el evento. */
+  remindersEnabled?: boolean;
 }
 
 /** Body de `PATCH /events/:id` (`EventsUpdateSchema`, todo opcional). */
@@ -73,6 +75,7 @@ export interface UpdateEventInput {
   modality?: EventModality;
   meetingUrl?: string | null;
   location?: string | null;
+  remindersEnabled?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -150,6 +153,9 @@ export interface UpdateEventData {
   modality?: EventModality;
   meetingUrl?: string | null;
   location?: string | null;
+  remindersEnabled?: boolean;
+  reminder24hSentAt?: Date | null;
+  reminder1hSentAt?: Date | null;
   /** El dao lo lee para reconectar el tipo; el service lo elimina del payload actual. */
   type?: number;
   updatedOn?: Date;
@@ -180,6 +186,9 @@ export interface UpdateEventPayload {
   modality?: EventModality;
   meetingUrl?: string | null;
   location?: string | null;
+  remindersEnabled?: boolean;
+  reminder24hSentAt?: Date | null;
+  reminder1hSentAt?: Date | null;
   updatedOn?: Date;
   updatedBy?: number;
 }

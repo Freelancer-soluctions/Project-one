@@ -73,3 +73,11 @@ export const CreateHashtagSchema = Joi.object({
 export const HashtagUpdateSchema = Joi.object({
   name: Joi.string().max(50).optional().trim(),
 }).min(1);
+
+/**
+ * Validation schema for marking mentions as read (PATCH /notes/mentions/read).
+ * An omitted `mentionIds` marks all unread mentions of the user as read.
+ */
+export const MarkMentionsReadSchema = Joi.object({
+  mentionIds: Joi.array().items(Joi.number().integer().positive()).optional(),
+});

@@ -1,6 +1,6 @@
 import * as notesDao from './dao.js';
 import { computeColorFromCode, extractMentionIds } from './utils/index.js';
-import bus, { BUS_EVENTS } from '../../socket/notificationBus.js';
+import bus, { BUS_EVENTS } from '../../common/notificationBus.js';
 import ClientError from '../../utils/responses&Errors/errors.js';
 import type {
   FavoriteToggleResult,
@@ -218,6 +218,61 @@ export const updateNoteById = async (
   }
 
   return { message: 'Item updated successfully' };
+};
+
+// ============================================================
+// MENTION NOTIFICATIONS (SSE)
+// ============================================================
+
+export interface MentionBacklogItem {
+  id: number;
+  actor: { id: number; name: string; picture: string | null };
+  note: { id: number; title: string };
+  excerpt: string;
+  createdAt: string;
+}
+
+/**
+ * Returns the unread mentions backlog for a user (used when the SSE stream
+ * connects/reconnects, replacing the old Socket.IO connection recovery).
+ */
+export const getMentionsBacklog = async (
+  userId: number
+): Promise<MentionBacklogItem[]> => {
+  const mentions = await notesDao.getUnreadMentionsForUser(userId);
+  return mentions.map((mention) => ({
+    id: mention.id,
+    actor: {
+      id: mention.mentionedByUser.id,
+      name: mention.mentionedByUser.name,
+      picture: mention.mentionedByUser.picture,
+    },
+    note: {
+      id: mention.note.id,
+      title: mention.note.title,
+    },
+    excerpt:
+      mention.note.title.substring(0, 100) +
+      (mention.note.title.length > 100 ? '...' : ''),
+    createdAt: mention.createdOn.toISOString(),
+  }));
+};
+
+/**
+ * Marks mentions as read for the authenticated user and emits
+ * `MENTION_READ` on the bus so the SSE bridge notifies the user's other tabs.
+ * An undefined `mentionIds` marks all unread mentions as read.
+ */
+export const markMentionsRead = async (
+  userId: number,
+  mentionIds?: number[]
+): Promise<{ message: string }> => {
+  if (Array.isArray(mentionIds) && mentionIds.length === 0) {
+    return { message: 'No mentions updated' };
+  }
+  await notesDao.markMentionsAsRead(userId, mentionIds);
+  bus.emit(BUS_EVENTS.MENTION_READ, { userId, mentionIds });
+  return { message: 'Mentions marked as read' };
 };
 
 // ============================================================

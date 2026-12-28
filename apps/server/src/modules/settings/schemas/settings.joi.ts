@@ -71,6 +71,7 @@ export const SettingsProductCategoryFiltersPartial = Joi.object({
 // Schema for PATCH /:id (settings by userId)
 export const SettingsUpdate = Joi.object({
   language: Joi.string().valid('es', 'en').optional().min(1),
+  remindersEnabled: Joi.boolean().optional(),
   displayOptions: Joi.object({
     displayEvents: Joi.boolean().optional(),
     displayNotes: Joi.boolean().optional(),

@@ -1,5 +1,6 @@
 import * as attendeeDao from './dao.js';
 import { canTransition } from '../stateMachine.js';
+import bus, { BUS_EVENTS } from '../../../common/notificationBus.js';
 import {
   buildEventStartInstant,
   getBusinessTimeZone,
@@ -217,7 +218,7 @@ export const cancel = async (
 
     // Promote from waitlist if was CONFIRMED
     if (previousStatus === 'CONFIRMED') {
-      await promoteFromWaitlist(eventId, tx);
+      await promoteFromWaitlist(eventId, tx, event?.title);
     }
 
     return updatedAttendee;
@@ -276,10 +277,12 @@ export const updateAttendeeStatus = async (
 
   const eventId = attendee.eventId;
   const previousStatus = attendee.status;
+  let transitionEventTitle: string | undefined;
 
   // 4. If promoting to CONFIRMED, check event capacity
   if (newStatus === 'CONFIRMED') {
     const event = await attendeeDao.findEventById(eventId);
+    transitionEventTitle = event?.title;
     if (event && event.capacity > 0) {
       const confirmedCount = await attendeeDao.countConfirmedAttendees(eventId);
       if (confirmedCount >= event.capacity) {
@@ -326,6 +329,16 @@ export const updateAttendeeStatus = async (
       await promoteFromWaitlist(eventId, tx);
     }
 
+    // Admin manual promotion WAITLIST → CONFIRMED: notify the user (5.4)
+    if (previousStatus === 'WAITLIST' && newStatus === 'CONFIRMED') {
+      bus.emit(BUS_EVENTS.WAITLIST_PROMOTED, {
+        userId: attendee.userId,
+        eventId,
+        eventTitle: transitionEventTitle ?? '',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     return updatedAttendee;
   });
 };
@@ -340,7 +353,8 @@ export const updateAttendeeStatus = async (
  */
 export const promoteFromWaitlist = async (
   eventId: number,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
+  eventTitle?: string
 ): Promise<Attendee | null> => {
   // 1. Find earliest waitlisted attendee
   const waitlistAttendee = await attendeeDao.findEarliestWaitlist(eventId, tx);
@@ -369,6 +383,14 @@ export const promoteFromWaitlist = async (
     },
     tx
   );
+
+  // 5. Notify the promoted user (task 5.4: leaving waitlist)
+  bus.emit(BUS_EVENTS.WAITLIST_PROMOTED, {
+    userId: waitlistAttendee.userId,
+    eventId,
+    eventTitle: eventTitle ?? '',
+    timestamp: new Date().toISOString(),
+  });
 
   return promotedAttendee;
 };

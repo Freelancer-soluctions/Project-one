@@ -30,6 +30,7 @@ export type EventRow = Prisma.eventsGetPayload<object>;
 export type EventCapacityRow = Prisma.eventsGetPayload<{
   select: {
     id: true;
+    title: true;
     capacity: true;
     attendeeCount: true;
     eventDate: true;

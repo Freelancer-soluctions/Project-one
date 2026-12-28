@@ -22,6 +22,9 @@ const eventRow = (overrides: Partial<events> = {}): events => ({
   eventTypeId: 1,
   capacity: 10,
   attendeeCount: 0,
+  remindersEnabled: true,
+  reminder24hSentAt: null,
+  reminder1hSentAt: null,
   ...overrides,
 });
 
@@ -33,6 +36,7 @@ vi.mock('../../config/db.js', () => ({
 
 vi.mock('./dao.js', () => ({
   softDeleteEventById: vi.fn(),
+  getAttendeeUserIdsForEvent: vi.fn(),
   restoreEventById: vi.fn(),
   updateEventById: vi.fn(),
   getEventById: vi.fn(),
@@ -66,12 +70,14 @@ describe('Events Service – Soft Delete (Unit)', () => {
     mockedEventDao.restoreEventById.mockResolvedValue(mockEvent);
     mockedEventDao.updateEventById.mockResolvedValue(eventRow());
     mockedEventDao.getEventById.mockResolvedValue(mockEvent);
+    mockedEventDao.getAttendeeUserIdsForEvent.mockResolvedValue([]);
 
     if (overrides && typeof overrides === 'function') overrides();
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockedEventDao.getAttendeeUserIdsForEvent.mockResolvedValue([]);
   });
 
   // 9.8 deleteEventById passes userId to DAO and translates status codes

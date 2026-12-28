@@ -162,7 +162,7 @@ export const deleteProductCategoryById = handleCatchErrorAsync(
  */
 export const patchSettingsById = handleCatchErrorAsync(async (req, res) => {
   const settingsId = req.params['id'];
-  const { language, displayOptions } = req.body;
+  const { language, displayOptions, remindersEnabled } = req.body;
 
   // Build update object with only provided fields
   const updateData: UpdateSettingInput = {};
@@ -171,6 +171,9 @@ export const patchSettingsById = handleCatchErrorAsync(async (req, res) => {
   }
   if (displayOptions !== undefined) {
     updateData.displayOptions = displayOptions;
+  }
+  if (remindersEnabled !== undefined) {
+    updateData.remindersEnabled = remindersEnabled;
   }
 
   // If there's nothing to update, return early

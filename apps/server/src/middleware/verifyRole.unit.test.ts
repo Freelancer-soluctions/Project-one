@@ -303,7 +303,8 @@ describe('events showDeleted guard (unit) — rol verificado, comparación por c
 
     expect(res.status).toHaveBeenCalledWith(200);
     expect(mockedGetAllEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ showDeleted: true })
+      expect.objectContaining({ showDeleted: true }),
+      1
     );
   });
 
@@ -324,7 +325,8 @@ describe('events showDeleted guard (unit) — rol verificado, comparación por c
 
     expect(res.status).toHaveBeenCalledWith(200);
     expect(mockedGetAllEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ showDeleted: false })
+      expect.objectContaining({ showDeleted: false }),
+      1
     );
   });
 

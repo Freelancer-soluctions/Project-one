@@ -221,5 +221,8 @@ $RECYCLE.BIN/
 
 # docker
 db
+# local TLS certs (dev only)
+ssl/*.crt
+ssl/*.key
 
 # End of https://www.toptal.com/developers/gitignore/api/linux,windows,macos,node
