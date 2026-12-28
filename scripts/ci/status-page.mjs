@@ -674,6 +674,7 @@ export function buildIncidentAnnouncement({
     severity: severity ?? null,
     status: status ?? null,
     componentIds: uniqueComponents,
+    delivery: { mode: 'dry-run', delivered: false },
     announcement: errors.length === 0 ? announcement : null,
     errors: [...new Set(errors)],
   };
@@ -706,6 +707,17 @@ function checkModule({ config, root, overrides, errors, checks }) {
         failures.push(`status-page module main.tf must contain ${needle}`);
       }
     }
+    for (const needle of [
+      'aws_vpc_security_group_ingress_rule" "tasks_nfs_self"',
+      'aws_vpc_security_group_egress_rule" "tasks_nfs_self"',
+      'from_port                    = 2049',
+    ]) {
+      if (!mainText.includes(needle)) {
+        failures.push(
+          `status-page module main.tf must define NFS 2049 SG rule (${needle})`
+        );
+      }
+    }
   }
   if (!varsText) failures.push(`missing module file ${moduleFiles[1]}`);
   else {
@@ -723,8 +735,18 @@ function checkModule({ config, root, overrides, errors, checks }) {
         failures.push(`status-page module must define variable ${needle}`);
       }
     }
-    if (!varsText.includes(':latest')) {
-      failures.push('status-page module must forbid :latest image tag');
+    const imageDefault = varsText.match(
+      /variable\s+"image"[\s\S]*?default\s*=\s*"([^"]+)"/
+    );
+    if (imageDefault && /:latest\s*$/i.test(imageDefault[1])) {
+      failures.push(
+        'status-page module must forbid :latest image tag (default uses :latest)'
+      );
+    }
+    if (!/endswith\(var\.image,\s*":latest"\)/.test(varsText)) {
+      failures.push(
+        'status-page module must include a :latest validation guard'
+      );
     }
   }
   if (!outputsText) failures.push(`missing module file ${moduleFiles[2]}`);

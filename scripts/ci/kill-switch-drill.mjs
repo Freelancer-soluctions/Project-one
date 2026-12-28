@@ -385,6 +385,11 @@ export function evaluateDrill({ drill, config, now = new Date() } = {}) {
         `game day requires a stop condition (min ${config.gameDay.minStopConditionLength} characters)`
       );
     }
+    if (!/\/health|200/.test(stopCondition)) {
+      gameDayErrors.push(
+        'game day stop condition must reference the supported automated check (/health == 200)'
+      );
+    }
     if (drill.stopConditionRespected !== true) {
       gameDayErrors.push('game day stop condition was not respected');
     }

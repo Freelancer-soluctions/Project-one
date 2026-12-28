@@ -35,7 +35,7 @@ export const DEFAULT_MONTHLY_LIMIT = 1000;
 export const DEFAULT_PATHS_FILE = 'deploy/cdn/invalidation-paths.txt';
 export const DEFAULT_QUOTA_LEDGER = 'stage10-reports/cdn-quota.json';
 
-const VERSIONED_HASH_RE = /[-._][0-9a-fA-F]{8,}(?=[./-]|$)/;
+const VERSIONED_HASH_RE = /[-._][0-9a-fA-F]{6,}(?=[./-]|$)/;
 
 function normalizeText(value) {
   return typeof value === 'string' ? value.trim() : '';

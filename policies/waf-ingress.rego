@@ -9,19 +9,22 @@ package main
 
 waf_annotation := "alb.ingress.kubernetes.io/wafv2-acl-arn"
 
-ingress_class := input.spec.ingressClassName
+ingress_class := lower(trim(input.spec.ingressClassName))
 
 annotations := input.metadata.annotations
+
+legacy_ingress_class := lower(trim(object.get(annotations, "kubernetes.io/ingress.class", "")))
 
 is_alb_ingress {
 	input.kind == "Ingress"
 	ingress_class == "alb"
 }
 
-# Compatibilidad con la anotación legacy de clase.
+# Compatibilidad con la anotación legacy de clase (solo si no hay ingressClassName).
 is_alb_ingress {
 	input.kind == "Ingress"
-	object.get(annotations, "kubernetes.io/ingress.class", "") == "alb"
+	ingress_class == ""
+	legacy_ingress_class == "alb"
 }
 
 waf_arn := annotations[waf_annotation]

@@ -22,7 +22,7 @@ jobs:
     name: 'Stage 11: Backup & restore drill (RDS snapshot -> ephemeral -> RTO)'
     if: vars.BACKUP_RESTORE_DRILL_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 260
     permissions:
       contents: read
       id-token: write
@@ -60,7 +60,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
           role-session-name: backup-restore-drill-${{ github.run_id }}
-          role-duration-seconds: 900
+          role-duration-seconds: 7200
 
       - name: Run restore drill in ephemeral instance and measure RTO
         env:

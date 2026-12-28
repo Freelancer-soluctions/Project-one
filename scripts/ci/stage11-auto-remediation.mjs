@@ -549,7 +549,7 @@ export function planAssistedAction({
       steps.push({
         tool: 'aws',
         command: 'ecs update-service',
-        cluster: `project-one-${target}`,
+        cluster: `project-one-${target === 'production' ? 'prod' : target}`,
         service: 'api',
         taskDefinition: previousTaskDefinition.trim(),
         deploymentConfiguration:
@@ -570,7 +570,7 @@ export function planAssistedAction({
       steps.push({
         tool: 'aws',
         command: 'ecs update-service',
-        cluster: `project-one-${target}`,
+        cluster: `project-one-${target === 'production' ? 'prod' : target}`,
         service: 'api',
         desiredCount: normalizedDesiredCount,
       });
@@ -594,7 +594,7 @@ export function planAssistedAction({
         {
           tool: 'aws',
           command: 'ecs update-service',
-          cluster: `project-one-${target}`,
+          cluster: `project-one-${target === 'production' ? 'prod' : target}`,
           service: 'api',
           note: 'point service to the FEATURE_FLAGS="{}" revision',
         }
@@ -677,6 +677,22 @@ function runAlert(args) {
   } catch (error) {
     console.error(`Cannot read events ${args.events}: ${error.message}`);
     return { code: 2, error: error.message };
+  }
+  if (args['threshold-max']) {
+    const maxReplacements = Number(args['threshold-max']);
+    if (!Number.isFinite(maxReplacements) || maxReplacements <= 0) {
+      console.error(`Invalid --threshold-max value: ${args['threshold-max']}`);
+      return { code: 2, error: 'invalid threshold-max' };
+    }
+  }
+  if (args['threshold-window']) {
+    const windowMinutes = Number(args['threshold-window']);
+    if (!Number.isFinite(windowMinutes) || windowMinutes <= 0) {
+      console.error(
+        `Invalid --threshold-window value: ${args['threshold-window']}`
+      );
+      return { code: 2, error: 'invalid threshold-window' };
+    }
   }
   const report = evaluateCrashLoop({
     events,

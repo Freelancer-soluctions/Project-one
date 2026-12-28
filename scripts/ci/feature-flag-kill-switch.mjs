@@ -256,6 +256,7 @@ export function validateKillSwitchConfig(config) {
   return errors;
 }
 
+// Structural smoke check (string presence / wiring evidence), not functional runtime validation.
 export function verifyKillSwitch({
   config,
   root = process.cwd(),

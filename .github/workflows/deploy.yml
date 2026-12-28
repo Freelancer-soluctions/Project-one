@@ -1171,7 +1171,6 @@ jobs:
         stage10-deploy-cdn,
         stage10-deploy-testing,
         stage10-deploy-governance,
-        stage11-monitoring,
         stage11-complete,
       ]
     runs-on: ubuntu-latest
@@ -1579,9 +1578,23 @@ jobs:
 
       - uses: ./.github/actions/setup-monorepo
 
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
       # Fail-closed: si el módulo de fixtures o su self-check (IDs únicos,
       # teardown ante fallo) están rotos, el job falla y tiñe el agregador.
       - name: Verify isolated test-data fixtures (fail-closed)
+        env:
+          CI: 'true'
         run: npm --prefix e2e run test:fixtures
 
   testing-smoke-journeys:
@@ -5384,7 +5397,7 @@ jobs:
 
   # ============================================================
   # STAGE 11 AGGREGATORS (fail-closed, sin skips autorizados
-  # salvo skips condicionales BTF_AVAILABLE/FRONTEND_ENABLED)
+  # salvo skips condicionales BTF_AVAILABLE/FRONTEND_ENABLED/AWS_ROLE_ARN)
   # (change `ci-stage11-aggregator-topology`)
   # 2 modos stage11-* en scripts/ci/stage-aggregator-verdict.mjs;
   # stage11-monitoring agrega los member jobs incluidos
@@ -5424,6 +5437,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           BTF_AVAILABLE: ${{ vars.BTF_AVAILABLE }}
           FRONTEND_ENABLED: ${{ vars.FRONTEND_ENABLED }}
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
         run: node scripts/ci/stage-aggregator-verdict.mjs stage11-monitoring
 
   stage11-complete:
@@ -5720,8 +5734,8 @@ jobs:
   # 50k sesiones (sin verificar) y el skip path por FRONTEND_ENABLED. Sin
   # frontend (`vars.FRONTEND_ENABLED != 'true'`) el job se salta (skip
   # condicional, no fallo). No requiere AWS: verificacion estatica + evidencia.
-  # El registro en el mapa de topologia lo hace `ci-stage11-aggregator-topology`
-  # (pendiente; contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # Registro en mapa de topologia/conditional skip: `ci-stage11-aggregator-topology`
+  # (contrato en STAGE11_AGGREGATOR_REGISTRATION).
   # ============================================================
   cd-stage11-rum-core-web-vitals:
     name: 'Stage 11: RUM Core Web Vitals (web-vitals + Grafana Faro, conditional frontend)'
@@ -5768,8 +5782,8 @@ jobs:
   # El job se salta salvo que BTF_AVAILABLE=true (nodo EKS/EC2 verificado con
   # bpftool). Con BTF_AVAILABLE=true verifica driver modern_ebpf, caps, tuning
   # y routing al canal RESPONSE. No requiere AWS: verificacion estatica + evidencia.
-  # El registro en el mapa de topologia lo hace `ci-stage11-aggregator-topology`
-  # (pendiente; contrato en STAGE11_AGGREGATOR_REGISTRATION).
+  # Registro en mapa de topologia/conditional skip: `ci-stage11-aggregator-topology`
+  # (contrato en STAGE11_AGGREGATOR_REGISTRATION).
   # ============================================================
   cd-stage11-runtime-security-falco:
     name: 'Stage 11: Runtime security Falco (modern eBPF, conditional BTF)'

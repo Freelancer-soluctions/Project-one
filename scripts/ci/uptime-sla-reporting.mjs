@@ -418,6 +418,16 @@ export function evaluateUptime({ config, input, now = new Date() } = {}) {
   ) {
     errors.push('markedBadRequests cannot exceed badRequests');
   }
+  if (
+    typeof numbers.totalRequests === 'number' &&
+    typeof numbers.markedRequests === 'number' &&
+    typeof numbers.badRequests === 'number' &&
+    typeof numbers.markedBadRequests === 'number' &&
+    numbers.badRequests - numbers.markedBadRequests >
+      numbers.totalRequests - numbers.markedRequests
+  ) {
+    errors.push('user bad requests cannot exceed user requests');
+  }
   let windowStart = null;
   let windowEnd = null;
   if (input?.windowStart !== undefined || input?.windowEnd !== undefined) {

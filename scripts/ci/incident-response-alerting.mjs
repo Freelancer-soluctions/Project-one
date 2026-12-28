@@ -290,6 +290,14 @@ export function validateConfig(config) {
     if (!String(sns.topicNamePattern || '').includes('{environment}')) {
       errors.push('sns.topicNamePattern must include {environment}');
     }
+    const routingSource = String(config?.onCall?.routingRule?.source || '');
+    if (
+      routingSource &&
+      String(sns.topicNamePattern || '') &&
+      routingSource !== `sns:${sns.topicNamePattern}`
+    ) {
+      errors.push('onCall.routingRule.source must match sns.topicNamePattern');
+    }
     if (!nonEmptyString(sns.region)) errors.push('sns.region is required');
     if (sns.protocol !== 'email' && sns.protocol !== 'https') {
       errors.push('sns.protocol must be email or https');
@@ -652,6 +660,7 @@ export function verifyProvisioning({
   config,
   attestation,
   snsStatus = null,
+  allowMissingSnsStatus = false,
   root = process.cwd(),
   now = new Date(),
 } = {}) {
@@ -664,6 +673,11 @@ export function verifyProvisioning({
     now: nowDate ?? new Date(),
   });
   errors.push(...attestationResult.errors);
+  if (snsStatus === null && !allowMissingSnsStatus) {
+    errors.push(
+      'SNS status is required for verification (pass --sns-status or --allow-missing-sns-status for local dev)'
+    );
+  }
   const snsResult =
     snsStatus !== null
       ? validateSnsStatus(snsStatus, { config })
@@ -769,7 +783,7 @@ export function verifyProvisioning({
       config?.verification?.requiresAttestation === true &&
       config?.verification?.snsCheck === true &&
       attestationResult.ok,
-    snsLive: snsStatus !== null ? snsResult.ok : true,
+    snsLive: snsStatus !== null ? snsResult.ok : allowMissingSnsStatus,
     aggregatorContract:
       config?.aggregatorRegistration?.mode ===
         STAGE11_AGGREGATOR_REGISTRATION.mode &&
@@ -813,13 +827,13 @@ function main(argv) {
   const args = parseArgs(rest);
   if (subcommand !== 'verify') {
     console.error(
-      'Usage: incident-response-alerting.mjs verify --attestation <json> [--sns-status <json>] [--config ...] [--now ISO] [--out ...]'
+      'Usage: incident-response-alerting.mjs verify --attestation <json> [--sns-status <json>] [--allow-missing-sns-status] [--config ...] [--now ISO] [--out ...]'
     );
     return 2;
   }
   if (!args.attestation || args.attestation === true) {
     console.error(
-      'Usage: incident-response-alerting.mjs verify --attestation <json> [--sns-status <json>]'
+      'Usage: incident-response-alerting.mjs verify --attestation <json> [--sns-status <json>] [--allow-missing-sns-status]'
     );
     return 2;
   }
@@ -846,6 +860,7 @@ function main(argv) {
     config,
     attestation,
     snsStatus,
+    allowMissingSnsStatus: args['allow-missing-sns-status'] === true,
     root: process.cwd(),
     now: nowDate,
   });

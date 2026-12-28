@@ -156,8 +156,8 @@ export function normalizeHistory(history) {
       ref,
       status,
       deployedAt,
-      firstCommitAt: toMs(firstCommitAtRaw) ? firstCommitAtRaw : null,
-      recoveredAt: toMs(recoveredAtRaw) ? recoveredAtRaw : null,
+      firstCommitAt: toMs(firstCommitAtRaw) !== null ? firstCommitAtRaw : null,
+      recoveredAt: toMs(recoveredAtRaw) !== null ? recoveredAtRaw : null,
       rework,
     };
   });
@@ -174,7 +174,7 @@ export function computeDoraMetrics({
   days = 30,
 } = {}) {
   const nowMs = now instanceof Date ? now.getTime() : toMs(String(now));
-  if (!nowMs) {
+  if (nowMs === null || Number.isNaN(nowMs)) {
     throw new Error(`referencia "now" inválida: ${String(now)}`);
   }
   const rawDays = String(days).trim();
@@ -394,10 +394,13 @@ export async function collectGithubHistory({
     }
     const latest =
       Array.isArray(statuses) && statuses.length > 0 ? statuses[0] : null;
-    const status =
-      latest && String(latest.state).toLowerCase() === 'success'
-        ? 'success'
-        : 'failed';
+    const state = latest ? String(latest.state).toLowerCase() : '';
+    // Solo estados terminales cuentan; los no-terminales (in_progress/queued/
+    // pending) se omiten para no inflar CFR ni recovery time.
+    if (!['success', 'failure', 'error', 'inactive'].includes(state)) {
+      continue;
+    }
+    const status = state === 'success' ? 'success' : 'failed';
     const deployedAt = latest?.created_at || deployment.created_at;
     let firstCommitAt = null;
     const sha = typeof deployment.sha === 'string' ? deployment.sha : '';

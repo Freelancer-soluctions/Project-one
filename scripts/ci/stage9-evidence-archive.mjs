@@ -185,7 +185,7 @@ export function archiveEvidence({
       if (!SHA256_RE.test(expected)) {
         errors.push(`sha256 inválido en manifiesto para ${relPath}`);
         verifiedFiles.push({
-          path: relPath,
+          path: normalizeRel(relPath),
           expected,
           actual: null,
           ok: false,
@@ -196,7 +196,7 @@ export function archiveEvidence({
       if (!source) {
         errors.push(`archivo de evidencia ausente: ${relPath}`);
         verifiedFiles.push({
-          path: relPath,
+          path: normalizeRel(relPath),
           expected,
           actual: null,
           ok: false,
@@ -210,7 +210,7 @@ export function archiveEvidence({
           `SHA-256 mismatch para ${relPath}: esperado ${expected}, actual ${actual}`
         );
       }
-      verifiedFiles.push({ path: relPath, expected, actual, ok });
+      verifiedFiles.push({ path: normalizeRel(relPath), expected, actual, ok });
       if (ok) toCopy.push({ relPath: normalizeRel(relPath), source });
     }
   }

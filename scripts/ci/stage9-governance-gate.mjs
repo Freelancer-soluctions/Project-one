@@ -446,7 +446,7 @@ export function evaluateSecurityReadiness({
       `DAST High/Critical sin waiver activo (high=${high}, critical=${critical})`
     );
   }
-  const hasProwler = GatesMentionProwler(security);
+  const hasProwler = gatesMentionProwler(security);
   return {
     status: errors.length === 0 ? 'PASS' : 'FAIL',
     errors,
@@ -459,7 +459,7 @@ export function evaluateSecurityReadiness({
   };
 }
 
-function GatesMentionProwler(security) {
+function gatesMentionProwler(security) {
   const text = JSON.stringify(security ?? {});
   return /prowler/i.test(text);
 }
@@ -708,7 +708,11 @@ export function evaluateRollbackGate({
   }
 
   const waivers = normalizeWaiverEntries(waiverEntries);
-  const list = Array.isArray(migrations) ? migrations : null;
+  const list = Array.isArray(migrations)
+    ? migrations
+    : Array.isArray(migrations?.migrations)
+      ? migrations.migrations
+      : null;
   const classified = [];
   if (!list) {
     errors.push('clasificación de migraciones ausente (fail-closed)');

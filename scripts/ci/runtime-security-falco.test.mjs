@@ -385,7 +385,7 @@ describe('repository verification (tasks 1.1-1.5, 2.2)', () => {
 });
 
 describe('deploy wiring and documentation', () => {
-  it('deploy job runs verify with setup-monorepo and uploads 90d evidence', () => {
+  it('deploy job runs verify and uploads 90d evidence', () => {
     const job = DEPLOY.jobs['cd-stage11-runtime-security-falco'];
     expect(job.name).toMatch(/Stage 11: Runtime security Falco/);
     expect(job.permissions).toMatchObject({ contents: 'read' });

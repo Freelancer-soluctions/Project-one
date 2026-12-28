@@ -681,7 +681,7 @@ export function auditCiCredentials({
     findings.push('.github/workflows has no workflow files');
   }
   const literalKeyRegex =
-    /^\s*(?:aws-access-key-id|aws-secret-access-key)\s*:\s*(.+)$/gm;
+    /^\s*(?:aws-access-key-id|aws-secret-access-key|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY)\s*:\s*(.+)$/gm;
   const secretEnvRegex =
     /AWS_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)\s*:\s*\$\{\{\s*secrets\./;
   const secretRefRegex =

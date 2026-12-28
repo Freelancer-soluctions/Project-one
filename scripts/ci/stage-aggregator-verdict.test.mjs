@@ -5,8 +5,10 @@ import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import {
   STAGE10_TOPOLOGY,
+  STAGE11_TOPOLOGY,
   evaluateStageAggregator,
   validateStage10Topology,
+  validateStage11Topology,
 } from './stage-aggregator-verdict.mjs';
 
 const SCRIPT = fileURLToPath(
@@ -1657,7 +1659,7 @@ describe('stage-aggregator-verdict (Stage 10 topology en deploy.yml)', () => {
     }
   });
 
-  it('maps all 12 stage10 member jobs to exactly one mode and wires each aggregator needs', () => {
+  it('maps all 13 stage10 member jobs to exactly one mode and wires each aggregator needs', () => {
     for (const [mode, members] of Object.entries(STAGE10_TOPOLOGY)) {
       expect(deploy.jobs[mode].needs).toEqual(members);
       for (const member of members) {
@@ -1741,5 +1743,160 @@ describe('stage-aggregator-verdict (Stage 10 topology en deploy.yml)', () => {
         event: 'push',
       })
     ).toEqual(['cd-stage10-dora-capture: skipped']);
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 11 MONITORING)', () => {
+  const modes = ['stage11-monitoring', 'stage11-complete'];
+
+  it('defines the 2 stage11 modes and their members', () => {
+    expect(Object.keys(STAGE11_TOPOLOGY)).toEqual(modes);
+    expect(STAGE11_TOPOLOGY['stage11-monitoring']).toHaveLength(6);
+    expect(STAGE11_TOPOLOGY['stage11-complete']).toEqual([
+      'stage11-monitoring',
+    ]);
+  });
+
+  for (const mode of modes) {
+    it(`${mode}: fails when a job is skipped (no skip authorized)`, () => {
+      expect(
+        evaluateStageAggregator({
+          mode,
+          needs: { x: skipped },
+          event: 'push',
+        })
+      ).toEqual(['x: skipped']);
+    });
+  }
+
+  it('stage11-monitoring: authorizes BTF_AVAILABLE skip for runtime-security-falco', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage11-monitoring',
+        needs: { 'cd-stage11-runtime-security-falco': skipped },
+        event: 'push',
+        btfAvailable: 'false',
+      })
+    ).toEqual([]);
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage11-monitoring',
+        needs: { 'cd-stage11-runtime-security-falco': skipped },
+        event: 'push',
+        btfAvailable: 'true',
+      })
+    ).toEqual(['cd-stage11-runtime-security-falco: skipped']);
+  });
+
+  it('stage11-monitoring: authorizes FRONTEND_ENABLED skip for rum-core-web-vitals', () => {
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage11-monitoring',
+        needs: { 'cd-stage11-rum-core-web-vitals': skipped },
+        event: 'push',
+        frontendEnabled: 'false',
+      })
+    ).toEqual([]);
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage11-monitoring',
+        needs: { 'cd-stage11-rum-core-web-vitals': skipped },
+        event: 'push',
+        frontendEnabled: 'true',
+      })
+    ).toEqual(['cd-stage11-rum-core-web-vitals: skipped']);
+  });
+
+  it('stage11-monitoring: authorizes AWS_ROLE_ARN skip for aws-gated jobs', () => {
+    for (const job of [
+      'cd-stage11-auto-remediation-ecs',
+      'cd-stage11-incident-response-alerting',
+    ]) {
+      expect(
+        evaluateStageAggregator({
+          mode: 'stage11-monitoring',
+          needs: { [job]: skipped },
+          event: 'push',
+          awsAvailable: '',
+        })
+      ).toEqual([]);
+      expect(
+        evaluateStageAggregator({
+          mode: 'stage11-monitoring',
+          needs: { [job]: skipped },
+          event: 'push',
+          awsAvailable: 'true',
+        })
+      ).toEqual([job + ': skipped']);
+    }
+  });
+});
+
+describe('stage-aggregator-verdict (Stage 11 topology)', () => {
+  const baseJobs = () => {
+    const jobs = { 'deploy-production': { needs: ['stage11-complete'] } };
+    for (const [mode, members] of Object.entries(STAGE11_TOPOLOGY)) {
+      jobs[mode] = { needs: members };
+      for (const m of members) {
+        if (!jobs[m]) jobs[m] = { needs: [] };
+      }
+    }
+    return jobs;
+  };
+
+  it('happy path validates real-like shape', () => {
+    expect(validateStage11Topology({ jobs: baseJobs() })).toEqual([]);
+  });
+
+  it('fails when a member job is missing', () => {
+    const jobs = baseJobs();
+    delete jobs['cd-stage11-slo-error-budget'];
+    expect(validateStage11Topology({ jobs }).join(' ')).toContain(
+      'member job inexistente'
+    );
+  });
+
+  it('fails when a cd-stage11-* job is unmapped', () => {
+    const jobs = baseJobs();
+    jobs['cd-stage11-new-job'] = { needs: [] };
+    expect(validateStage11Topology({ jobs }).join(' ')).toContain(
+      'job Stage 11 sin modo mapeado'
+    );
+  });
+
+  it('fails when aggregator needs mismatch', () => {
+    const jobs = baseJobs();
+    jobs['stage11-monitoring'].needs = ['cd-stage11-observability-stack'];
+    expect(validateStage11Topology({ jobs }).join(' ')).toContain('needs');
+  });
+
+  it('fails when deploy-production missing root aggregator', () => {
+    const jobs = baseJobs();
+    jobs['deploy-production'].needs = [];
+    expect(validateStage11Topology({ jobs }).join(' ')).toContain(
+      'deploy-production.needs sin agregador raiz stage11-complete'
+    );
+  });
+
+  it('fails when deploy-production wires sub-aggregator directly', () => {
+    const jobs = baseJobs();
+    jobs['deploy-production'].needs = [
+      'stage11-monitoring',
+      'stage11-complete',
+    ];
+    expect(validateStage11Topology({ jobs }).join(' ')).toContain(
+      'sub-agregador stage11-monitoring'
+    );
+  });
+
+  it('fails when deploy-production wires an individual member', () => {
+    const jobs = baseJobs();
+    jobs['deploy-production'].needs = [
+      'stage11-complete',
+      'cd-stage11-slo-error-budget',
+    ];
+    expect(validateStage11Topology({ jobs }).join(' ')).toContain(
+      'engancha job individual'
+    );
   });
 });

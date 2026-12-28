@@ -39,7 +39,7 @@
 //     [--out stage10-reports/deployment-event-record.json] \
 //     [--archive-out stage10-reports/deployment-event-record.durable.json]
 // Exit 0 record escrito y estado success, 1 FAIL / estado failure o error de
-// escritura, 2 error de uso.
+// escritura (incl. errores de uso, fail-closed).
 // ============================================================================
 
 import crypto from 'node:crypto';

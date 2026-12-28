@@ -279,6 +279,15 @@ describe('uptime from real traffic (task 1.3)', () => {
       ],
       [
         {
+          totalRequests: 100,
+          badRequests: 90,
+          markedRequests: 50,
+          markedBadRequests: 10,
+        },
+        /user bad requests cannot exceed user requests/,
+      ],
+      [
+        {
           windowStart: '2026-12-14T12:00:00Z',
           windowEnd: '2026-12-21T12:00:00Z',
         },

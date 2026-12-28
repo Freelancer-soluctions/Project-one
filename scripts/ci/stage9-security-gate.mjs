@@ -221,7 +221,13 @@ export function evaluateProwlerCsv(csvText) {
     if (status !== 'FAIL') continue;
     const severity = normalizeSeverity(cells[severityIndex]);
     if (!severity) {
-      counts.info += 1;
+      // Severidad no reconocida: fail-closed (se trata como high bloqueante).
+      counts.high += 1;
+      findings.push({
+        severity: 'unknown',
+        check: checkIndex >= 0 ? String(cells[checkIndex] ?? '') : '',
+        resource: uidIndex >= 0 ? String(cells[uidIndex] ?? '') : '',
+      });
       continue;
     }
     counts[severity] += 1;
