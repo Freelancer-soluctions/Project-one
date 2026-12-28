@@ -1733,7 +1733,7 @@ jobs:
         with:
           name: evidence-e2e-regression-traces-${{ github.run_id }}
           path: e2e/reports/test-results-regression
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: warn
 
   governance-acceptance-record:

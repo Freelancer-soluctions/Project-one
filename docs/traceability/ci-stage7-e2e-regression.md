@@ -21,9 +21,8 @@ Contrato: `docs/ci-cd/stage7-e2e-regression.md`
 
 ## Notas
 
-- `needs: governance-ci-budget-check` (D6) queda pendiente hasta implementar
-  `ci-stage7-ci-budget-guard`; el job no existe todavía y un `needs` a un job inexistente
-  invalida el workflow. Se añade cuando exista.
+- `needs: governance-ci-budget-check` (D6) implementado por `ci-stage7-ci-budget-guard`
+  (job `governance-ci-budget-check` presente en deploy.yml).
 - `stage7-acceptance-complete` recibirá `governance-acceptance-record` en
   `ci-stage7-acceptance-record`; `stage7-testing-complete` recibirá
   `governance-ci-budget-check` y `monitoring-synthetic-probe` en sus changes.
