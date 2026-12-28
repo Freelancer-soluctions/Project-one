@@ -124,8 +124,8 @@ describe('Events Joi Validation Schemas', () => {
       expect(value.speaker).toBeUndefined();
     });
 
-    it('should reject speaker longer than 20 characters', () => {
-      const payload = { ...validBase, speaker: 'A'.repeat(21) };
+    it('should reject speaker longer than 50 characters', () => {
+      const payload = { ...validBase, speaker: 'A'.repeat(51) };
       const { error } = EventsCreateSchema.validate(payload);
       expect(error).toBeDefined();
       expect(error!.details.some((d) => d.message.includes('speaker'))).toBe(
@@ -133,10 +133,25 @@ describe('Events Joi Validation Schemas', () => {
       );
     });
 
-    it('should reject title longer than 50 characters', () => {
-      const payload = { ...validBase, title: 'A'.repeat(51) };
+    it('should accept speaker of exactly 50 characters', () => {
+      const payload = { ...validBase, speaker: 'A'.repeat(50) };
+      const { error } = EventsCreateSchema.validate(payload);
+      expect(error).toBeUndefined();
+    });
+
+    it('should reject title longer than 100 characters', () => {
+      const payload = { ...validBase, title: 'A'.repeat(101) };
       const { error } = EventsCreateSchema.validate(payload);
       expect(error).toBeDefined();
+      expect(error!.details.some((d) => d.message.includes('title'))).toBe(
+        true
+      );
+    });
+
+    it('should accept title of exactly 100 characters', () => {
+      const payload = { ...validBase, title: 'A'.repeat(100) };
+      const { error } = EventsCreateSchema.validate(payload);
+      expect(error).toBeUndefined();
     });
 
     it('should reject description longer than 200 characters', () => {
@@ -266,10 +281,28 @@ describe('Events Joi Validation Schemas', () => {
       expect(value.speaker).toBe('');
     });
 
-    it('should reject speaker longer than 20 characters', () => {
-      const payload = { speaker: 'A'.repeat(21) };
+    it('should reject speaker longer than 50 characters in update', () => {
+      const payload = { speaker: 'A'.repeat(51) };
       const { error } = EventsUpdateSchema.validate(payload);
       expect(error).toBeDefined();
+    });
+
+    it('should accept speaker of exactly 50 characters in update', () => {
+      const payload = { speaker: 'A'.repeat(50) };
+      const { error } = EventsUpdateSchema.validate(payload);
+      expect(error).toBeUndefined();
+    });
+
+    it('should reject title longer than 100 characters in update', () => {
+      const payload = { title: 'A'.repeat(101) };
+      const { error } = EventsUpdateSchema.validate(payload);
+      expect(error).toBeDefined();
+    });
+
+    it('should accept title of exactly 100 characters in update', () => {
+      const payload = { title: 'A'.repeat(100) };
+      const { error } = EventsUpdateSchema.validate(payload);
+      expect(error).toBeUndefined();
     });
 
     it('should reject unknown fields (allowUnknown: false)', () => {

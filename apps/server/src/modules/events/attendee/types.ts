@@ -28,7 +28,14 @@ export type EventRow = Prisma.eventsGetPayload<object>;
 
 /** Campos del evento que consumen los flujos de RSVP (select de `findEventById`). */
 export type EventCapacityRow = Prisma.eventsGetPayload<{
-  select: { id: true; capacity: true; attendeeCount: true; eventDate: true };
+  select: {
+    id: true;
+    capacity: true;
+    attendeeCount: true;
+    eventDate: true;
+    startTime: true;
+    deletedAt: true;
+  };
 }>;
 
 /** Estados posibles de un attendee: enum `AttendeeStatus` del schema Prisma. */

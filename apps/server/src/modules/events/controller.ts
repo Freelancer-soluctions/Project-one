@@ -63,10 +63,11 @@ export const getAllEvents = handleCatchErrorAsync(async (req, res) => {
     return;
   }
 
-  const { data, total } = await eventService.getAllEvents({
-    ...query,
-    showDeleted,
-  });
+  const userId = req.userId as number | undefined;
+  const { data, total } = await eventService.getAllEvents(
+    { ...query, showDeleted },
+    userId
+  );
 
   globalResponse(res, 200, {
     data,
@@ -129,7 +130,8 @@ export const updateEventById = handleCatchErrorAsync(async (req, res) => {
   const { id } = req.params;
   // Cast único del body validado por Joi (EventsUpdateSchema)
   const body = req.body as UpdateEventInput;
-  const result = await eventService.updateEventById(Number(id), body);
+  const userId = req.userId as number | undefined; // viene del token JWT
+  const result = await eventService.updateEventById(Number(id), body, userId);
   if (result === null) {
     res
       .status(404)
@@ -174,7 +176,35 @@ export const deleteEventById = handleCatchErrorAsync(async (req, res) => {
       statusCode: 409,
       message: 'Event already deleted',
     });
+
+    return;
   }
 
   globalResponse(res, 200, result.event, 'Item deleted successfully');
+});
+
+/**
+ * Restore a soft-deleted event by ID.
+ *
+ * @param {Object} req - The HTTP request object.
+ * @param {Object} req.params - Request parameters
+ * @param {string} req.params.id - Event ID from URL
+ * @param {string} req.userId - Authenticated user ID from JWT token
+ * @param {Object} res - The HTTP response object.
+ * @returns {Promise<void>} Restores the event and returns it.
+ */
+export const restoreEventById = handleCatchErrorAsync(async (req, res) => {
+  const { id } = req.params;
+  const userId = req.userId as number | undefined;
+  const restoredEvent = await eventService.restoreEventById(Number(id), userId);
+
+  if (!restoredEvent) {
+    res
+      .status(404)
+      .json({ success: false, statusCode: 404, message: 'Event not found' });
+
+    return;
+  }
+
+  globalResponse(res, 200, restoredEvent, 'Event restored successfully');
 });

@@ -22,18 +22,15 @@ const hasDateRange = (cond: Prisma.eventsWhereInput) => {
   );
 };
 
-vi.mock('../../config/db.js', () => {
-  const original = vi.importActual('../../config/db.js');
-  return {
-    ...original,
-    prisma: {
-      events: {
-        findMany: vi.fn(),
-        count: vi.fn(),
-      },
+vi.mock('../../config/db.js', () => ({
+  prisma: {
+    events: {
+      findMany: vi.fn(),
+      count: vi.fn(),
     },
-  };
-});
+  },
+  Prisma: {},
+}));
 
 describe('Events DAO – Combined Filters (Unit)', () => {
   beforeEach(() => {

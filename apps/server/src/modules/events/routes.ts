@@ -365,6 +365,56 @@ router.delete(
   eventsController.deleteEventById
 );
 
+/**
+ * @openapi
+ * /api/v1/events/{id}/restore:
+ *   post:
+ *     tags:
+ *       - Events
+ *     security:
+ *       - bearerAuth: []
+ *     summary: "Restaura un evento soft-deleted"
+ *     description: "Limpia deletedAt/deletedBy del evento. Requiere canDeleteEvents."
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: "ID del evento a restaurar."
+ *     responses:
+ *       200:
+ *         description: OK
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ResponseEventCreateUpdate"
+ *       401:
+ *         description: "Unauthorized"
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/Unauthorized"
+ *       404:
+ *         description: "Event not found"
+ *       5XX:
+ *         description: FAILED
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/Error"
+ */
+
+router.post(
+  '/:id/restore',
+  checkRoleAuthOrPermisssion({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER, ROLESCODES.USER],
+    permissions: [PERMISSIONCODES.canDeleteEvents],
+  }),
+  validatePathParam,
+  eventsController.restoreEventById
+);
+
 // Mount event attendee routes (mergeParams inherits verifyToken)
 router.use('/:eventId', attendeeRoutes);
 

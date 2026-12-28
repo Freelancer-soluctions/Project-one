@@ -1,4 +1,4 @@
-import type { EventModality, Prisma } from '@prisma/client';
+import type { AttendeeStatus, EventModality, Prisma } from '@prisma/client';
 
 /**
  * Contratos de dominio del módulo `events` — AUTOCONTENIDO.
@@ -18,9 +18,13 @@ export type Event = Prisma.eventsGetPayload<object>;
 /** Fila de `eventTypes`. */
 export type EventType = Prisma.eventTypesGetPayload<object>;
 
-/** Fila del listado: `events` + tipo y creador, como los incluye `getAllEvents`. */
+/** Fila del listado: `events` + tipo, creador y asistencia del usuario actual. */
 export type EventListItem = Prisma.eventsGetPayload<{
-  include: { eventTypes: true; userEventCreated: true };
+  include: {
+    eventTypes: true;
+    userEventCreated: true;
+    attendees: { select: { status: true } };
+  };
 }>;
 
 /** Modalidad del evento: enum `EventModality` del schema Prisma. */
@@ -103,6 +107,8 @@ export interface EventDaoFilters {
   speaker?: string | undefined;
   status?: string | undefined;
   modality?: EventModality | undefined;
+  /** Usuario autenticado: acota el include de asistentes para derivar `userStatus`. */
+  userId?: number | undefined;
 }
 
 /** Límites UTC usados para derivar upcoming/past desde la hora del servidor. */
@@ -147,11 +153,12 @@ export interface UpdateEventData {
   /** El dao lo lee para reconectar el tipo; el service lo elimina del payload actual. */
   type?: number;
   updatedOn?: Date;
+  updatedBy?: number;
 }
 
-/** FK de actualización (tipo de evento). */
+/** FK de actualización (tipo de evento); ausente si el PATCH no cambia el tipo. */
 export interface UpdateEventForeignKeys {
-  type: number;
+  type?: number;
 }
 
 /**
@@ -174,6 +181,7 @@ export interface UpdateEventPayload {
   meetingUrl?: string | null;
   location?: string | null;
   updatedOn?: Date;
+  updatedBy?: number;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -186,10 +194,15 @@ export type EventResponse = Omit<Event, 'startTime' | 'endTime'> & {
   endTime: string | null;
 };
 
-/** Elemento del listado con las horas serializadas a "HH:mm". */
-export type EventListResponse = Omit<EventListItem, 'startTime' | 'endTime'> & {
+/** Elemento del listado con las horas serializadas a "HH:mm" y estado del usuario. */
+export type EventListResponse = Omit<
+  EventListItem,
+  'startTime' | 'endTime' | 'attendees'
+> & {
   startTime: string | null;
   endTime: string | null;
+  /** Estado de asistencia del usuario autenticado (null si no está registrado). */
+  userStatus: AttendeeStatus | null;
 };
 
 /** Resultado crudo del dao (filas Prisma + total y paginación espejada). */

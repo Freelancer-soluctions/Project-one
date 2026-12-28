@@ -299,6 +299,8 @@ export const findEventById = async (
       capacity: true,
       attendeeCount: true,
       eventDate: true,
+      startTime: true,
+      deletedAt: true,
     },
   });
   return event;

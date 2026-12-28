@@ -1,5 +1,6 @@
 import { prisma } from '../../config/db.js';
 import type { Prisma } from '@prisma/client';
+import { getBusinessTimeZone, getZonedParts } from './businessTimeZone.js';
 import type {
   CreateEventData,
   CreateEventForeignKeys,
@@ -121,6 +122,7 @@ export const getAllEvents = async ({
   speaker,
   status,
   modality,
+  userId,
   // eslint-disable-next-line complexity
 }: EventDaoFilters): Promise<EventDaoResult> => {
   const conditions: Prisma.eventsWhereInput[] = [];
@@ -191,6 +193,12 @@ export const getAllEvents = async ({
       include: {
         eventTypes: true,
         userEventCreated: true,
+        // Asistencia del usuario autenticado (userId 0 = sin coincidencia).
+        attendees: {
+          where: { userId: userId ?? 0 },
+          select: { status: true },
+          take: 1,
+        },
       },
       orderBy: [{ eventDate: 'desc' }, { startTime: 'asc' }],
       ...toPaginationArgs(take, skip),
@@ -202,49 +210,35 @@ export const getAllEvents = async ({
 };
 
 /**
- * Builds the UTC day boundaries used to derive upcoming/past from server time.
+ * Builds the day boundaries used to derive upcoming/past in the business timezone.
+ * `eventDate` is a calendar date stored at UTC midnight, so the boundaries are
+ * that calendar day's UTC midnight and end-of-day; `currentTimeOnEpoch` is the
+ * current wall-clock time-of-day in the business timezone on the epoch date.
  *
- * @param {Date} now - Reference instant (server UTC time).
+ * @param {Date} now - Reference instant.
+ * @param {string} timeZone - Business timezone (IANA).
  * @returns {{startOfTodayUTC: Date, endOfTodayUTC: Date, currentTimeOnEpoch: Date}} Boundary instants.
  */
-const buildTodayBoundaries = (now: Date): EventStatusBoundaries => {
+const buildTodayBoundaries = (
+  now: Date,
+  timeZone: string
+): EventStatusBoundaries => {
+  const parts = getZonedParts(now, timeZone);
   const startOfTodayUTC = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      0,
-      0,
-      0,
-      0
-    )
+    Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0, 0)
   );
   const endOfTodayUTC = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      23,
-      59,
-      59,
-      999
-    )
+    Date.UTC(parts.year, parts.month - 1, parts.day, 23, 59, 59, 999)
   );
   const currentTimeOnEpoch = new Date(
-    Date.UTC(
-      1970,
-      0,
-      1,
-      now.getUTCHours(),
-      now.getUTCMinutes(),
-      now.getUTCSeconds()
-    )
+    Date.UTC(1970, 0, 1, parts.hour, parts.minute, parts.second)
   );
   return { startOfTodayUTC, endOfTodayUTC, currentTimeOnEpoch };
 };
 
 /**
- * Builds the Prisma filter that derives upcoming/past events from server UTC time.
+ * Builds the Prisma filter that derives upcoming/past events from the
+ * business timezone (default UTC).
  * 'upcoming' keeps events later today (endTime not passed) or in future dates;
  * 'past' keeps events from earlier days or already finished today.
  *
@@ -253,7 +247,7 @@ const buildTodayBoundaries = (now: Date): EventStatusBoundaries => {
  */
 const buildEventStatusFilter = (status: string): Prisma.eventsWhereInput => {
   const { startOfTodayUTC, endOfTodayUTC, currentTimeOnEpoch } =
-    buildTodayBoundaries(new Date());
+    buildTodayBoundaries(new Date(), getBusinessTimeZone());
 
   if (status === 'upcoming') {
     return {
@@ -293,6 +287,7 @@ const buildEventStatusFilter = (status: string): Prisma.eventsWhereInput => {
  * @param {Date} [data.endTime] - The end time of the event (Time(0) column).
  * @param {string} [data.eventDate] - The event date.
  * @param {Date} [data.updatedOn] - The timestamp of the last update.
+ * @param {number} [data.updatedBy] - User ID of the update actor (connected as `userEventUpdated`).
  * @param {Object} foreignKeys - The foreign keys for the event.
  * @param {number} foreignKeys.type - The ID of the event type.
  * @param {Object} where - The conditions to identify the event to update.
@@ -303,15 +298,21 @@ export const updateEventById = async (
   foreignKeys: UpdateEventForeignKeys,
   where: Prisma.eventsWhereUniqueInput
 ): Promise<Event> => {
+  const { updatedBy, ...eventData } = data;
   const result = await prisma.events.update({
     where,
     data: {
-      ...data,
-      ...(data.type !== undefined && {
+      ...eventData,
+      ...(foreignKeys.type !== undefined && {
         eventTypes: {
           connect: {
             id: foreignKeys.type,
           },
+        },
+      }),
+      ...(updatedBy !== undefined && {
+        userEventUpdated: {
+          connect: { id: updatedBy },
         },
       }),
     },
@@ -357,10 +358,14 @@ export const softDeleteEventById = async (
  * Restores a soft-deleted event by clearing deletedAt and deletedBy fields.
  *
  * @param {number} id - The ID of the event to restore.
+ * @param {number} [userId] - Authenticated user performing the restore (`updatedBy`).
  * @returns {Promise<Object|null>} The restored event or null if not found.
  * @throws {Error} If database operation fails.
  */
-export const restoreEventById = async (id: number): Promise<Event | null> => {
+export const restoreEventById = async (
+  id: number,
+  userId?: number
+): Promise<Event | null> => {
   const event = await prisma.events.findUnique({ where: { id } });
 
   if (!event) {
@@ -373,6 +378,7 @@ export const restoreEventById = async (id: number): Promise<Event | null> => {
       deletedAt: null,
       deletedBy: null,
       updatedOn: new Date(),
+      ...(userId !== undefined ? { updatedBy: userId } : {}),
     },
   });
 

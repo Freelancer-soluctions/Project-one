@@ -1,4 +1,7 @@
 import * as eventDao from './dao.js';
+import { promoteFromWaitlist } from './attendee/service.js';
+import { prisma } from '../../config/db.js';
+import ClientError from '../../utils/responses&Errors/errors.js';
 import { getSafePagination } from '../../utils/pagination/pagination.js';
 import type {
   CreateEventInput,
@@ -10,6 +13,7 @@ import type {
   EventServiceResult,
   EventType,
   UpdateEventData,
+  UpdateEventForeignKeys,
   UpdateEventInput,
   UpdateEventPayload,
 } from './types.js';
@@ -195,18 +199,21 @@ export const getAllEventTypes = async (): Promise<EventType[]> => {
  * @param {string} [params.modality] - Filter by modality: 'ONLINE', 'IN_PERSON', or 'HYBRID'.
  * @returns {Promise<Object>} A paginated list of events matching the filters.
  */
-export const getAllEvents = async ({
-  searchQuery,
-  page,
-  limit,
-  showDeleted = false,
-  type,
-  dateFrom,
-  dateTo,
-  speaker,
-  status,
-  modality,
-}: EventFilters): Promise<EventServiceResult> => {
+export const getAllEvents = async (
+  {
+    searchQuery,
+    page,
+    limit,
+    showDeleted = false,
+    type,
+    dateFrom,
+    dateTo,
+    speaker,
+    status,
+    modality,
+  }: EventFilters,
+  userId?: number
+): Promise<EventServiceResult> => {
   const { take, skip } = getSafePagination({ page, limit });
   const result = await eventDao.getAllEvents({
     searchQuery,
@@ -221,6 +228,7 @@ export const getAllEvents = async ({
     speaker,
     status,
     modality,
+    userId,
   });
   // Format startTime/endTime from Date to HH:mm for all events in response.
   // (El response cambia la forma respecto a las columnas Time/Date del schema, así que se
@@ -228,14 +236,241 @@ export const getAllEvents = async ({
   if (result.data && Array.isArray(result.data)) {
     return {
       ...result,
-      data: result.data.map((event) => ({
+      data: result.data.map(({ attendees, ...event }) => ({
         ...event,
         startTime: formatTime(event.startTime),
         endTime: formatTime(event.endTime),
+        userStatus: attendees?.[0]?.status ?? null,
       })),
     };
   }
   return result;
+};
+
+/**
+ * Validates a partial PATCH of `startTime`/`endTime` against the persisted value
+ * of the missing side (task 6.1). Both values are "HH:mm" strings, so the
+ * lexicographic comparison is equivalent to chronological order.
+ *
+ * @param {Object} currentEvent - Persisted event row.
+ * @param {string} [startTime] - New start time (HH:mm) when provided.
+ * @param {string} [endTime] - New end time (HH:mm) when provided.
+ * @throws {ClientError} 400 when the resulting range is not start < end.
+ */
+const assertTimeRangeStillValid = (
+  currentEvent: Event,
+  startTime?: string,
+  endTime?: string
+): void => {
+  const effectiveStart = startTime ?? formatTime(currentEvent.startTime);
+  const effectiveEnd = endTime ?? formatTime(currentEvent.endTime);
+  if (
+    effectiveStart !== null &&
+    effectiveEnd !== null &&
+    effectiveStart >= effectiveEnd
+  ) {
+    throw new ClientError('startTime must be earlier than endTime', 400);
+  }
+};
+
+/**
+ * Rejects a capacity edit that would drop below the number of confirmed
+ * attendees (task 6.2, RN-EVT-013). Capacity 0 means unlimited and is always
+ * allowed.
+ *
+ * @param {number} capacity - New capacity (0 = unlimited).
+ * @param {Object} currentEvent - Persisted event row with `attendeeCount`.
+ * @throws {ClientError} 400 when capacity < attendeeCount.
+ */
+const assertCapacityNotBelowAttendees = (
+  capacity: number,
+  currentEvent: Event
+): void => {
+  if (capacity > 0 && capacity < currentEvent.attendeeCount) {
+    throw new ClientError(
+      'capacity cannot be lower than current attendeeCount',
+      400
+    );
+  }
+};
+
+/**
+ * Whether a capacity change frees seats for waitlisted attendees: raising a
+ * limited capacity, or switching to unlimited (0).
+ *
+ * @param {number} previousCapacity - Capacity persisted before the update.
+ * @param {number} newCapacity - Capacity requested in the PATCH.
+ * @returns {boolean} true when a FIFO promotion pass is required.
+ */
+const shouldPromoteForCapacity = (
+  previousCapacity: number,
+  newCapacity: number
+): boolean =>
+  newCapacity === 0 ? previousCapacity !== 0 : newCapacity > previousCapacity;
+
+/**
+ * Promotes waitlisted attendees FIFO until the new capacity is filled or the
+ * waitlist is exhausted (task 6.2, design D10). Runs in a single transaction.
+ *
+ * @param {number} eventId - Event ID.
+ * @param {number} capacity - New capacity (0 = unlimited → promote all).
+ * @param {number} confirmedCount - Confirmed attendees counted before promotion.
+ */
+const promoteWaitlistToCapacity = async (
+  eventId: number,
+  capacity: number,
+  confirmedCount: number
+): Promise<void> => {
+  await prisma.$transaction(async (tx) => {
+    let confirmed = confirmedCount;
+    while (capacity === 0 || confirmed < capacity) {
+      const promoted = await promoteFromWaitlist(eventId, tx);
+      if (!promoted) break;
+      confirmed += 1;
+    }
+  });
+};
+
+/**
+ * Whether the PATCH touches modality-related fields (needs modality rules and
+ * a lookup of the persisted event).
+ *
+ * @param {Object} data - Validated update payload.
+ * @returns {boolean} true when any modality field is present.
+ */
+const hasModalityFields = (data: UpdateEventInput): boolean =>
+  data.modality !== undefined ||
+  data.meetingUrl !== undefined ||
+  data.location !== undefined;
+
+/**
+ * Runs the validations that need the persisted event row: modality rules,
+ * partial time cross-validation (6.1) and capacity floor (6.2).
+ *
+ * @param {Object} currentEvent - Persisted event row.
+ * @param {Object} data - Validated update payload.
+ * @param {string} [startTime] - New start time (HH:mm) when provided.
+ * @param {string} [endTime] - New end time (HH:mm) when provided.
+ * @param {boolean} isRestoreRequest - true when the PATCH restores a soft-deleted event.
+ * @returns {Object|null} Modality-validated payload when modality changed, else null.
+ */
+const applyCurrentEventValidations = (
+  currentEvent: Event,
+  data: UpdateEventInput,
+  startTime: string | undefined,
+  endTime: string | undefined,
+  isRestoreRequest: boolean
+): CreateEventInput | UpdateEventInput | null => {
+  const validated = hasModalityFields(data)
+    ? validateEventModality(data, currentEvent)
+    : null;
+  if (startTime !== undefined || endTime !== undefined) {
+    assertTimeRangeStillValid(currentEvent, startTime, endTime);
+  }
+  if (data.capacity !== undefined && !isRestoreRequest) {
+    assertCapacityNotBelowAttendees(data.capacity, currentEvent);
+  }
+  return validated;
+};
+
+/**
+ * Serializes an event row with `startTime`/`endTime` as "HH:mm".
+ *
+ * @param {Object} event - Event row with Date times.
+ * @returns {Object} Event response with formatted times.
+ */
+const formatEventResponse = (event: Event): EventResponse => ({
+  ...event,
+  startTime: formatTime(event.startTime),
+  endTime: formatTime(event.endTime),
+});
+
+/**
+ * Normalizes the PATCH payload to persistence shape: converts provided times
+ * to Time(0) Dates and stamps `updatedOn`/`updatedBy`.
+ *
+ * @param {Object} params - Payload inputs.
+ * @param {Object} params.dataToSave - Mutable payload holding the remaining fields.
+ * @param {string} [params.startTime] - New start time (HH:mm).
+ * @param {string} [params.endTime] - New end time (HH:mm).
+ * @param {number} [params.userId] - Authenticated user (`updatedBy`).
+ * @returns {Object} Ready-to-persist update data.
+ */
+const buildUpdateData = ({
+  dataToSave,
+  startTime,
+  endTime,
+  userId,
+}: {
+  dataToSave: UpdateEventPayload;
+  startTime: string | undefined;
+  endTime: string | undefined;
+  userId: number | undefined;
+}): UpdateEventData => {
+  if (startTime !== undefined) {
+    dataToSave.startTime = timeStrToDate(startTime);
+  }
+  if (endTime !== undefined) {
+    dataToSave.endTime = timeStrToDate(endTime);
+  }
+  dataToSave.updatedOn = new Date();
+  if (userId !== undefined) {
+    dataToSave.updatedBy = userId;
+  }
+  // En este punto las horas ya son `Date` (timeStrToDate): el cast único documenta
+  // esa garantía frente al payload de persistencia del dao.
+  return dataToSave as UpdateEventData;
+};
+
+/**
+ * Restore branch of PATCH (`deletedAt: null`): restores the event and, when
+ * other fields came in the same body, applies them afterwards.
+ *
+ * @param {number} rowId - Event ID.
+ * @param {Object} dataToSave - Normalized payload (length > 1 means extra fields).
+ * @param {Object} updateData - Payload cast for persistence.
+ * @param {Object} foreignKeys - FK changes (type).
+ * @returns {Promise<Object|null>} Restored event response or null if not found.
+ */
+const restoreEventOnPatch = async (
+  rowId: number,
+  dataToSave: UpdateEventPayload,
+  updateData: UpdateEventData,
+  foreignKeys: UpdateEventForeignKeys
+): Promise<EventResponse | null> => {
+  const restoredEvent = await eventDao.restoreEventById(rowId);
+  if (!restoredEvent) return null;
+  if (Object.keys(dataToSave).length <= 1) {
+    return formatEventResponse(restoredEvent);
+  }
+  const updatedEvent = await eventDao.updateEventById(updateData, foreignKeys, {
+    id: rowId,
+  });
+  return formatEventResponse(updatedEvent);
+};
+
+/**
+ * Promotes the waitlist AFTER a capacity edit when the change frees seats.
+ *
+ * @param {number} rowId - Event ID.
+ * @param {Object} data - Original PATCH payload.
+ * @param {Object|null} currentEvent - Persisted row before the update.
+ * @param {boolean} hasCapacityUpdate - Whether the PATCH carried `capacity`.
+ */
+const promoteAfterCapacityUpdate = async (
+  rowId: number,
+  data: UpdateEventInput,
+  currentEvent: Event | null,
+  hasCapacityUpdate: boolean
+): Promise<void> => {
+  if (!hasCapacityUpdate || !currentEvent) return;
+  const newCapacity = data.capacity ?? 0;
+  if (!shouldPromoteForCapacity(currentEvent.capacity, newCapacity)) return;
+  await promoteWaitlistToCapacity(
+    rowId,
+    newCapacity,
+    currentEvent.attendeeCount
+  );
 };
 
 /**
@@ -253,11 +488,13 @@ export const getAllEvents = async ({
  * @param {string} [data.type] - The type of the event item.
  * @param {Date|null} [data.deletedAt] - Set to null to restore a soft-deleted event.
  * @param {number|null} [data.deletedBy] - User ID who deleted (cleared on restore).
+ * @param {number} [userId] - Authenticated user ID, persisted as `updatedBy`.
  * @returns {Promise<Object|null>} The updated/restored event item, or null if not found.
  */
 export const updateEventById = async (
   eventId: number | string,
-  data: UpdateEventInput
+  data: UpdateEventInput,
+  userId?: number
 ): Promise<EventResponse | null> => {
   const rowId = Number(eventId);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -266,72 +503,54 @@ export const updateEventById = async (
   // normalización de abajo, igual que en el objeto original sin tipos.
   const dataToSave: UpdateEventPayload = { ...restData };
   const isRestoreRequest = deletedAt === null;
+  const hasTimeUpdate = startTime !== undefined || endTime !== undefined;
+  const hasCapacityUpdate = data.capacity !== undefined;
 
-  // Fetch current event for modality validation when modality-related fields are updated
-  let currentEvent = null;
-  if (
-    data.modality !== undefined ||
-    data.meetingUrl !== undefined ||
-    data.location !== undefined
-  ) {
+  // Fetch current event when a field needs validation/derivation against the
+  // persisted row: modality rules, partial time cross-validation (6.1) and
+  // capacity checks/promotions (6.2).
+  let currentEvent: Event | null = null;
+  if (hasModalityFields(data) || hasTimeUpdate || hasCapacityUpdate) {
     currentEvent = await eventDao.getEventById(rowId);
     if (!currentEvent) {
       return null; // Event not found
     }
-    // Validate modality and clear opposing fields
-    Object.assign(dataToSave, validateEventModality(data, currentEvent));
+    const validated = applyCurrentEventValidations(
+      currentEvent,
+      data,
+      startTime,
+      endTime,
+      isRestoreRequest
+    );
+    if (validated) {
+      Object.assign(dataToSave, validated);
+    }
   }
 
-  if (startTime !== undefined) {
-    dataToSave.startTime = timeStrToDate(startTime);
-  }
-  if (endTime !== undefined) {
-    dataToSave.endTime = timeStrToDate(endTime);
-  }
-  dataToSave.updatedOn = new Date();
-  const foreignKeys = { type: Number(type) };
-  // En este punto las horas ya son `Date` (timeStrToDate): el cast único documenta
-  // esa garantía frente al payload de persistencia del dao.
-  const updateData = dataToSave as UpdateEventData;
+  const updateData = buildUpdateData({
+    dataToSave,
+    startTime,
+    endTime,
+    userId,
+  });
+  const foreignKeys: UpdateEventForeignKeys =
+    type !== undefined ? { type: Number(type) } : {};
 
   if (isRestoreRequest) {
-    // Attempt restore first — DAO returns null if not found
-    const restoredEvent = await eventDao.restoreEventById(rowId);
-    if (!restoredEvent) {
-      // Event not found
-      return null;
-    }
-    // If there are other fields to update besides restore fields, apply them
-    if (Object.keys(dataToSave).length > 1) {
-      // more than just updatedOn
-      const updatedEvent = await eventDao.updateEventById(
-        updateData,
-        foreignKeys,
-        { id: rowId }
-      );
-      return {
-        ...updatedEvent,
-        startTime: formatTime(updatedEvent.startTime),
-        endTime: formatTime(updatedEvent.endTime),
-      };
-    }
-    // Restore-only, no other field changes
-    return {
-      ...restoredEvent,
-      startTime: formatTime(restoredEvent.startTime),
-      endTime: formatTime(restoredEvent.endTime),
-    };
+    return restoreEventOnPatch(rowId, dataToSave, updateData, foreignKeys);
   }
 
   // Normal update (no restore)
   const updatedEvent = await eventDao.updateEventById(updateData, foreignKeys, {
     id: rowId,
   });
-  return {
-    ...updatedEvent,
-    startTime: formatTime(updatedEvent.startTime),
-    endTime: formatTime(updatedEvent.endTime),
-  };
+  await promoteAfterCapacityUpdate(
+    rowId,
+    data,
+    currentEvent,
+    hasCapacityUpdate
+  );
+  return formatEventResponse(updatedEvent);
 };
 
 /**
@@ -356,4 +575,21 @@ export const deleteEventById = async (
   }
   // status === 'deleted'
   return { status: 200, event: result.event };
+};
+
+/**
+ * Restores a soft-deleted event by its ID (dedicated POST /:id/restore flow).
+ *
+ * @param {number|string} id - The ID of the event to restore.
+ * @param {number} [userId] - Authenticated user performing the restore (`updatedBy`).
+ * @returns {Promise<EventResponse|null>} The restored event with HH:mm times, or null if not found.
+ */
+export const restoreEventById = async (
+  id: number | string,
+  userId?: number
+): Promise<EventResponse | null> => {
+  const rowId = Number(id);
+  const restoredEvent = await eventDao.restoreEventById(rowId, userId);
+  if (!restoredEvent) return null;
+  return formatEventResponse(restoredEvent);
 };

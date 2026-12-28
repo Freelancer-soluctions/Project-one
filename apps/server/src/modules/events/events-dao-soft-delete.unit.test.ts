@@ -16,6 +16,7 @@ const eventRow = (overrides: Partial<events> = {}): events => ({
   createdBy: 1,
   createdOn: new Date('2024-01-01T00:00:00.000Z'),
   updatedOn: null,
+  updatedBy: null,
   deletedAt: null,
   deletedBy: null,
   eventTypeId: 1,

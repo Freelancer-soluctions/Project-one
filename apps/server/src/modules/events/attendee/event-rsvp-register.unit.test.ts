@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as eventAttendeeService from './service.js';
 import * as attendeeDao from './dao.js';
 const mockedAttendeeDao = vi.mocked(attendeeDao);
+import type { EventCapacityRow } from './types.js';
 import {
   attendeeRow,
   auditLogRow,
@@ -43,6 +44,11 @@ describe('Event RSVP — register', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it('throws 404 if event not found', async () => {
@@ -167,6 +173,62 @@ describe('Event RSVP — register', () => {
     expect(result.status).toBe('WAITLIST');
   });
 
+  it('registers to a same-day event whose startTime is still in the future', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T10:00:00.000Z'));
+
+    const sameDayEvent = eventCapacityRow({
+      id: 10,
+      capacity: 10,
+      attendeeCount: 0,
+      eventDate: new Date('2026-06-15T00:00:00.000Z'),
+      startTime: new Date('1970-01-01T15:00:00.000Z'),
+    } as Partial<EventCapacityRow> & { startTime: Date });
+
+    mockedAttendeeDao.findEventById.mockResolvedValue(sameDayEvent);
+    mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(null);
+    mockedAttendeeDao.countConfirmedAttendees.mockResolvedValue(0);
+    mockedAttendeeDao.updateEventAttendeeCountWithLock.mockResolvedValue(1);
+    mockedAttendeeDao.createAttendee.mockResolvedValue(
+      attendeeRow({ id: 9, eventId: 10, userId: 1 })
+    );
+    mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
+
+    const result = await eventAttendeeService.register(10, 1);
+
+    expect(result.status).toBe('CONFIRMED');
+    vi.useRealTimers();
+  });
+
+  it('uses BUSINESS_TIMEZONE when deciding if the event start is in the past', async () => {
+    vi.useFakeTimers();
+    // 2026-06-15T02:00Z is 2026-06-14 21:00 in America/Bogota (UTC-5).
+    vi.setSystemTime(new Date('2026-06-15T02:00:00.000Z'));
+    vi.stubEnv('BUSINESS_TIMEZONE', 'America/Bogota');
+
+    const bogotaEvent = eventCapacityRow({
+      id: 11,
+      capacity: 10,
+      attendeeCount: 0,
+      eventDate: new Date('2026-06-14T00:00:00.000Z'),
+      // 22:00 local = 2026-06-15T03:00Z (still in the future).
+      startTime: new Date('1970-01-01T22:00:00.000Z'),
+    } as Partial<EventCapacityRow> & { startTime: Date });
+
+    mockedAttendeeDao.findEventById.mockResolvedValue(bogotaEvent);
+    mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(null);
+    mockedAttendeeDao.countConfirmedAttendees.mockResolvedValue(0);
+    mockedAttendeeDao.updateEventAttendeeCountWithLock.mockResolvedValue(1);
+    mockedAttendeeDao.createAttendee.mockResolvedValue(
+      attendeeRow({ id: 10, eventId: 11, userId: 1 })
+    );
+    mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
+
+    const result = await eventAttendeeService.register(11, 1);
+
+    expect(result.status).toBe('CONFIRMED');
+  });
+
   it('re-registers from CANCELLED status (update instead of create)', async () => {
     const cancelledAttendee = attendeeRow({
       id: 5,
@@ -194,5 +256,19 @@ describe('Event RSVP — register', () => {
     );
     expect(mockedAttendeeDao.createAttendee).not.toHaveBeenCalled();
     expect(result.status).toBe('CONFIRMED');
+  });
+
+  it('rejects registration on a soft-deleted event (404) without creating an attendee', async () => {
+    const deletedEvent = eventCapacityRow({
+      id: 12,
+      deletedAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    mockedAttendeeDao.findEventById.mockResolvedValue(deletedEvent);
+
+    await expect(eventAttendeeService.register(12, 1)).rejects.toThrow(
+      'Event not found'
+    );
+    expect(mockedAttendeeDao.createAttendee).not.toHaveBeenCalled();
+    expect(mockedAttendeeDao.findAttendeeByUserAndEvent).not.toHaveBeenCalled();
   });
 });

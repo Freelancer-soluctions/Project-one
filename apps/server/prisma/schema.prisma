@@ -42,6 +42,7 @@ model users {
   settingsCreated                  settings[]              @relation("userSettingCreated")
   eventsCreated                    events[]                @relation("userEventCreated")
   eventsDeleted                    events[]                @relation("userEventDeleted")
+  eventsUpdated                    events[]                @relation("userEventUpdated")
   userProductCreated               products[]              @relation("userProductCreated")
   userProductUpdated               products[]              @relation("userProductUpdated")
   userProvidersUpdated             productProviders[]      @relation("userProvidersUpdated")
@@ -85,6 +86,7 @@ model users {
   mentionedAs                      mentions[]              @relation("MentionedUser")
   mentionedBy                      mentions[]              @relation("MentionedByUser")
   attendees                        attendees[]             @relation("userAttendees")
+  registrationLogsChanged          registration_log[]      @relation("userRegistrationLogChanged")
 }
 
 model refreshToken {
@@ -269,9 +271,9 @@ enum AttendeeStatus {
 
 model events {
   id               Int           @id @default(autoincrement())
-  title            String        @db.VarChar(50)
+  title            String        @db.VarChar(100)
   description      String        @db.VarChar(200)
-  speaker          String?       @db.VarChar(20)
+  speaker          String?       @db.VarChar(50)
   startTime        DateTime      @db.Time(0)
   endTime          DateTime      @db.Time(0)
   eventDate        DateTime      @db.Timestamp(3)
@@ -285,9 +287,12 @@ model events {
   deletedAt        DateTime?     @db.Timestamp(3)
   deletedBy        Int?          @db.Integer
   userEventDeleted users?        @relation("userEventDeleted", fields: [deletedBy], references: [id])
+  updatedBy        Int?          @db.Integer
+  userEventUpdated users?        @relation("userEventUpdated", fields: [updatedBy], references: [id])
   eventTypes       eventTypes    @relation("eventTypes", fields: [eventTypeId], references: [id])
   eventTypeId      Int
 
+  /// 0 = ilimitado (sin cupo). >0 = máximo de asistentes CONFIRMED.
   capacity      Int @default(0)
   attendeeCount Int @default(0)
 
@@ -312,7 +317,6 @@ model attendees {
 
   @@unique([eventId, userId])
   @@index([eventId, status])
-  @@index([eventId, userId])
   @@index([userId])
 }
 
@@ -325,8 +329,10 @@ model registration_log {
   changedBy      Int?
   createdOn      DateTime @default(now()) @db.Timestamp(3)
 
-  attendee attendees @relation("attendeeLogs", fields: [attendeeId], references: [id], onDelete: Cascade)
+  // Restrict: la auditoría no debe perderse al borrar un attendee.
+  attendee attendees @relation("attendeeLogs", fields: [attendeeId], references: [id], onDelete: Restrict)
   event    events    @relation("eventRegistrationLogs", fields: [eventId], references: [id])
+  user     users?    @relation("userRegistrationLogChanged", fields: [changedBy], references: [id])
 
   @@index([eventId, createdOn])
   @@index([attendeeId])

@@ -1,5 +1,9 @@
 import * as attendeeDao from './dao.js';
 import { canTransition } from '../stateMachine.js';
+import {
+  buildEventStartInstant,
+  getBusinessTimeZone,
+} from '../businessTimeZone.js';
 import { prisma } from '../../../config/db.js';
 import ClientError from '../../../utils/responses&Errors/errors.js';
 import type { Prisma } from '@prisma/client';
@@ -40,9 +44,18 @@ export const register = async (
   if (!event) {
     throw createError(404, 'Event not found');
   }
+  // Soft-deleted events cannot receive new registrations.
+  if (event.deletedAt) {
+    throw createError(404, 'Event not found');
+  }
 
-  // 2. Check event is not in the past
-  if (new Date(event.eventDate) < new Date()) {
+  // 2. Check event is not in the past (event start instant in BUSINESS_TIMEZONE)
+  const startInstant = buildEventStartInstant(
+    event.eventDate,
+    event.startTime,
+    getBusinessTimeZone()
+  );
+  if (startInstant < new Date()) {
     throw createError(400, 'Cannot register for past events');
   }
 
@@ -157,6 +170,21 @@ export const cancel = async (
   // 3. Validate state transition
   if (!canTransition(attendee.status, 'CANCELLED')) {
     throw createError(400, `Cannot cancel from ${attendee.status} status`);
+  }
+
+  // 3.b Self-service cancellation is only allowed before the event starts
+  // (past events: policy documented in docs/modules/events.md; admins can
+  // still adjust attendees via PATCH .../attendees/:attendeeId).
+  const event = await attendeeDao.findEventById(eventId);
+  if (event) {
+    const startInstant = buildEventStartInstant(
+      event.eventDate,
+      event.startTime,
+      getBusinessTimeZone()
+    );
+    if (startInstant < new Date()) {
+      throw createError(400, 'Cannot cancel registration for past events');
+    }
   }
 
   const previousStatus = attendee.status;

@@ -28,10 +28,10 @@ const startBeforeEndValidator = (
 };
 
 export const EventsCreateSchema = Joi.object({
-  title: Joi.string().max(50).required(),
+  title: Joi.string().max(100).required(),
   description: Joi.string().max(200).required(),
   // Converts "" to undefined via .empty('') — makes speaker truly optional
-  speaker: Joi.string().max(20).empty('').optional(),
+  speaker: Joi.string().max(50).empty('').optional(),
   startTime: Joi.string().pattern(TIME_REGEX).required().messages({
     'string.pattern.base': 'startTime must be in HH:mm format (00:00-23:59)',
   }),
@@ -82,9 +82,9 @@ export const EventsCreateSchema = Joi.object({
 }).custom(startBeforeEndValidator);
 
 export const EventsUpdateSchema = Joi.object({
-  title: Joi.string().max(50).optional(),
+  title: Joi.string().max(100).optional(),
   description: Joi.string().max(200).optional(),
-  speaker: Joi.string().max(20).allow('').optional(),
+  speaker: Joi.string().max(50).allow('').optional(),
   startTime: Joi.string().pattern(TIME_REGEX).optional().messages({
     'string.pattern.base': 'startTime must be in HH:mm format (00:00-23:59)',
   }),

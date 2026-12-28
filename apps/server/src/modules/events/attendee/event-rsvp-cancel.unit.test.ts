@@ -2,7 +2,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as eventAttendeeService from './service.js';
 import * as attendeeDao from './dao.js';
 const mockedAttendeeDao = vi.mocked(attendeeDao);
-import { attendeeRow, auditLogRow, eventRow } from './rsvp-fixtures.js';
+import {
+  attendeeRow,
+  auditLogRow,
+  eventCapacityRow,
+  eventRow,
+} from './rsvp-fixtures.js';
 import * as stateMachine from '../stateMachine.js';
 const mockedStateMachine = vi.mocked(stateMachine);
 
@@ -35,6 +40,7 @@ describe('Event RSVP — cancel', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockedAttendeeDao.findEventById.mockResolvedValue(eventCapacityRow());
   });
 
   it('throws 404 if registration not found', async () => {
@@ -157,5 +163,21 @@ describe('Event RSVP — cancel', () => {
       1,
       expect.anything()
     );
+  });
+
+  it('rejects self-service cancellation for past events (400)', async () => {
+    const pastEvent = eventCapacityRow({
+      id: 1,
+      eventDate: new Date('2020-01-01T00:00:00.000Z'),
+    });
+    mockedAttendeeDao.findEventById.mockResolvedValue(pastEvent);
+    mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(
+      mockConfirmed
+    );
+
+    await expect(eventAttendeeService.cancel(1, 1)).rejects.toThrow(
+      'Cannot cancel registration for past events'
+    );
+    expect(mockedAttendeeDao.updateAttendeeStatus).not.toHaveBeenCalled();
   });
 });
