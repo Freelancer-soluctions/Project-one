@@ -1,309 +1,398 @@
-# Módulo: Vacation (Server + Client)
+# Módulo: Vacation (Vacaciones) — Server + Client
 
-> Documentación técnica integral del módulo **Vacation** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
-> Cubre backend (`apps/server/src/modules/vacation/`) y frontend (`apps/client/src/modules/vacation/`).
->
-> **Audiencia:** Arquitectos, Tech Leads, desarrolladores backend/frontend, revisores, auditores de seguridad, QA.
+> Documentación técnica **actualizada** del módulo **Vacation**.
+> arc42 / C4 / IEEE 1016 · End-to-end (frontend → backend).
+> Backend: `apps/server/src/modules/vacation/` (TypeScript). Client: `apps/client/src/modules/vacation/`.
+> **Estado real**: solicitudes, aprobación con trazabilidad, saldo anual y devengo operativos; `createdBy/updatedBy` ya se populan (hallazgo previo resuelto). Última revisión: 2026-12-28.
 
 ---
 
-## 1. Metadatos del Documento e Historial de Revisiones
+## 1. Metadatos
 
-| Campo            | Valor                                         |
-| ---------------- | --------------------------------------------- |
-| **Módulo**       | `vacation`                                    |
-| **Estado**       | Released / Implementado                       |
-| **Versión**      | `1.0.0`                                       |
-| **Owner**        | Backend Guild — Express Track                 |
-| **Path Server**  | `apps/server/src/modules/vacation/`           |
-| **Path Client**  | `apps/client/src/modules/vacation/`           |
-| **Base URL API** | `/api/v1/vacation`                            |
-| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                |
-| **Audiencia**    | Engineers, Architects, QA, Security Reviewers |
+| Campo            | Valor                                                                         |
+| ---------------- | ----------------------------------------------------------------------------- |
+| **Módulo**       | `vacation`                                                                    |
+| **Estado real**  | Operativo (lifecycle con saldo, aprobación trazable, devengo y balance)       |
+| **Path Server**  | `apps/server/src/modules/vacation/` (`.ts`)                                   |
+| **Path Client**  | `apps/client/src/modules/vacation/` (`.jsx`, `.js`)                           |
+| **Base URL API** | `/api/v1/vacation`                                                            |
+| **Mounted at**   | `apps/server/src/routes/v1/index.ts:52` → `router.use('/vacation', vacation)` |
 
-### Historial
-
-| Versión | Fecha      | Autor    | Cambios                                                                                                                         |
-| ------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial. 4 endpoints server, 4 hooks RTK Query, 3 componentes client, 1 modelo Prisma (vacation), enum vacationStatus. |
+> **Hallazgo previo resuelto**: el bug `HIGH` "`createdBy`/`updatedBy` nunca seteados" ya no aplica. `controller.createVacation` pasa `req.userId` y `service.createVacation` fija `createdBy`; `patchVacationById` fija `updatedBy`. Verificado 2026-12-28.
 
 ---
 
 ## 2. Introducción y Objetivos
 
-Gestiona solicitudes de vacaciones de empleados. CRUD con:
+Gestión de **vacaciones** por empleado con rango de fechas, motivo, comentarios, indicador `paid` y estados `PENDING → APPROVED / REJECTED / CANCELLED`, trazabilidad de aprobación (`approvedBy/At`, `rejectedBy/At`) y **saldo anual** (`vacationBalance`: accruado, usado, restante) con **registro de devengo mensual** (`vacationAccrualRecord`). Al aprobar se descuenta saldo; al editar/reabrir se restaura; el listado incluye nombres de empleado y usuarios.
 
-- **Estados**: `vacationStatus` enum (PENDING, APPROVED, REJECTED).
-- **Filtros**: employeeId, status, fromDate, toDate.
-- **Auditoría**: createdBy/updatedBy con timestamps + JOIN users.
-- **Roles**: Acceso completo a USER (view, create, delete, edit).
+**Funcionalidades previstas:**
+
+- Listado paginado con filtros `employeeId`, `status`, `fromDate`, `toDate`.
+- Alta (solo estado `PENDING`), edición parcial con aprobación y ajuste de saldo, borrado.
+- Devengo mensual manual (`POST /vacation/accrual`, solo ADMIN).
+- Consulta de saldo por empleado/año (`GET /vacation/balance`).
+- Acceso de aprobación (`GET /vacation/approval-access`).
+
+**Funcionalidades operativas hoy:** todas las anteriores.
 
 ---
 
 ## 3. Contexto y Alcance
 
-```text
-[Admin / Manager / User]
-      |
-[Vacation Module] <--CRUD--> [/api/v1/vacation]
-      |
-      |-- N:1 --> [employees]
-      |-- N:1 --> [users] (createdBy/updatedBy)
 ```
+[Admin/Manager/User] ──JWT+CSRF──▶ vacation ──▶ /api/v1/vacation
+                                      ├── N:1 ──▶ employees
+                                      ├── N:1 ──▶ users (createdBy/updatedBy/approvedBy/rejectedBy)
+                                      ├── 1:N ──▶ vacationBalance (por año)
+                                      └── 1:N ──▶ vacationAccrualRecord (ledger por periodo)
+```
+
+**In-Scope**: CRUD de vacaciones, aprobación/rechazo con trazabilidad y permisos, saldo anual, devengo, RBAC.
+**Out-of-Scope**: cálculo de días laborables/hábiles según calendario, integración automática con nómina (payroll lee `paid=false` aprobadas), feriados.
 
 ---
 
 ## 4. Restricciones
 
-| ID   | Restricción                                        |
-| ---- | -------------------------------------------------- |
-| C-01 | PostgreSQL + Prisma ORM                            |
-| C-02 | Express.js + React + RTK Query                     |
-| C-03 | JWT + `verifyToken` obligatorio                    |
-| C-04 | Enum `vacationStatus`: PENDING, APPROVED, REJECTED |
-| C-05 | No sensitive data (datos no encriptados)           |
+| ID   | Restricción                                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| C-01 | PostgreSQL + Prisma ORM                                                                                                                                      |
+| C-02 | Express + React + RTK Query                                                                                                                                  |
+| C-03 | `verifyToken` en todo el router                                                                                                                              |
+| C-04 | Roles: ADMIN, MANAGER, USER + `canViewVacations`, `canRequestVacation`, `canEditRequestVacation`, `canDeleteVacation`; aprobación exige `canApproveVacation` |
+| C-05 | Create solo acepta `status = PENDING`                                                                                                                        |
+| C-06 | `startDate <= endDate`; `reason ≤500`, `comments ≤1000`                                                                                                      |
+| C-07 | Campos de aprobación nunca vienen del cliente (Joi whitelist + `buildApprovalStamps`)                                                                        |
+| C-08 | Aprobar descuenta saldo; dejar de estar aprobada restaura saldo (transacción `FOR UPDATE`)                                                                   |
+| C-09 | Devengo: `period` formato `YYYY-MM`, solo ADMIN                                                                                                              |
+| C-10 | Paginación con `getSafePagination` (cap 100)                                                                                                                 |
 
 ---
 
 ## 5. Stack Tecnológico
 
-Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form.
+Express, Prisma (`$queryRaw`, `$transaction`), PostgreSQL, Joi, React, RTK Query, React Hook Form + Zod, date-fns, react-i18next, shadcn/ui.
 
 ---
 
 ## 6. Arquitectura del Módulo
 
-```text
+```
 apps/server/src/modules/vacation/
-├── routes.js                          # 4 rutas, Swagger inline
-├── controller.js                      # 4 handlers
-├── service.js                         # 4 métodos
-├── dao.js                             # raw SQL + Prisma ORM híbrido
-└── schemas/vacation.joi.js            # filters, create, update
+├── types.ts                   # VacationRecord, VacationListItem, inputs, filtros
+├── dao.ts                     # listado raw + count, create, updateWithBalance (tx), accrual (tx), balance
+├── service.ts                 # paginación, whitelist, approval stamps, devengo, balance
+├── controller.ts              # 7 handlers
+├── routes.ts                  # 7 rutas + RBAC + requireApprovalPermission + Joi
+├── schemas/vacation.joi.ts    # filters, create, update, accrual, balance
+├── accrual.ts / accrual.unit.test.ts
+├── balance.ts / balance.unit.test.ts
+├── vacation.unit.test.ts
+└── schemas/vacation.joi.ts
 
 apps/client/src/modules/vacation/
-├── api/vacationApi.js                 # RTK Query
-├── components/                        # Datatable, Dialog, FiltersForm
-├── pages/
-└── utils/                             # schema.js, enums.js
+├── api/vacationApi.js         # 7 endpoints RTK Query (tags Vacation, VacationBalance, ApprovalAccess)
+├── pages/Vacation.jsx
+├── components/VacationDatatable.jsx, VacationDialog.jsx, VacationFiltersForm.jsx
+└── utils/schema.js, utils/enums.js
 ```
 
 ---
 
 ## 7. Building Blocks — Server
 
-### Router
+### Router (routes.ts)
 
-| Método | Ruta   | Middleware                                                                                                     | Handler              |
-| ------ | ------ | -------------------------------------------------------------------------------------------------------------- | -------------------- |
-| GET    | `/`    | `canViewVacations` (ADMIN/MANAGER/**USER**), `validateQueryParams`                                             | `getAllVacation`     |
-| POST   | `/`    | `canRequestVacation` (ADMIN/MANAGER/**USER**), `validateSchema(vacationCreateSchema)`                          | `createVacation`     |
-| DELETE | `/:id` | `canDeleteVacation` (ADMIN/MANAGER/**USER**), `validatePathParam`                                              | `deleteVacationById` |
-| PATCH  | `/:id` | `canEditRequestVacation` (ADMIN/MANAGER/**USER**), `validatePathParam`, `validateSchema(vacationUpdateSchema)` | `patchVacationById`  |
+Middleware global: `router.use(verifyToken)`.
 
-Roles: USER tiene permisos completos en todos los endpoints.
+| Método | Ruta               | Middlewares                                                                                                                                                           | Handler              |
+| ------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| GET    | `/`                | RBAC `{ADMIN,MANAGER,USER + canViewVacations}` → `validateQueryParams(vacationFiltersSchema)`                                                                         | `getAllVacation`     |
+| POST   | `/`                | RBAC `{ADMIN,MANAGER,USER + canRequestVacation}` → `requireApprovalPermission(canApproveVacation)` → `validateSchema(vacationCreateSchema)`                           | `createVacation`     |
+| DELETE | `/:id`             | RBAC `{ADMIN,MANAGER,USER + canDeleteVacation}` → `validatePathParam`                                                                                                 | `deleteVacationById` |
+| PATCH  | `/:id`             | RBAC `{ADMIN,MANAGER,USER + canEditRequestVacation}` → `validatePathParam` → `requireApprovalPermission(canApproveVacation)` → `validateSchema(vacationUpdateSchema)` | `patchVacationById`  |
+| POST   | `/accrual`         | RBAC `{ADMIN}` → `validateSchema(vacationAccrualSchema)`                                                                                                              | `runAccrual`         |
+| GET    | `/balance`         | RBAC `{ADMIN,MANAGER,USER + canViewVacations}` → `validateQueryParams(vacationBalanceQuerySchema)`                                                                    | `getBalance`         |
+| GET    | `/approval-access` | (solo `verifyToken`)                                                                                                                                                  | `getApprovalAccess`  |
 
-### Controller
+### Controller (controller.ts)
 
-- `getAllVacation(req.safeQuery)` → `globalResponse(res, 200, data)`
-- `createVacation(req.body)` → `globalResponse(res, 201, data)` — **no pasa req.userId** ⚠️
-- `deleteVacationById(req.params.id)` → `globalResponse(res, 200, data, '...')` — 4 args
-- `patchVacationById(req.params.id, req.body)` → `globalResponse(res, 200, data)` — **no pasa req.userId** ⚠️
+- `getAllVacation(req.safeQuery)` → `200 { dataList, total }`.
+- `createVacation(req.body, req.userId)` → `201`.
+- `deleteVacationById(req.params.id)` → `200`.
+- `patchVacationById(id, req.body, req.userId)` → `200`.
+- `runAccrual(req.body.period, req.userId)` → `200`.
+- `getBalance(req.safeQuery)` → `{ employeeId, year, accrued, used, remaining }`.
+- `getApprovalAccess()` → `{ canApproveVacation: boolean }` (calculado desde permisos del usuario).
 
-**Bug crítico**: Controller no pasa `req.userId` a service. `createdBy`/`updatedBy` nunca se setean.
+### Service (service.ts)
 
-### Service
+- `getAllVacation(filters)`: `getSafePagination`, guard `take > 0`, DAO.
+- `createVacation(data, userId)`: whitelist explícita (sin spread): `employeeId`, fechas, `status` (PENDING), `reason`, `comments`, `paid`, `createdBy: userId`, `createdOn = new Date()`; DAO.
+- `deleteVacationById(id)`: borrado físico (DAO).
+- `patchVacationById(id, data, userId)`: whitelist; `buildApprovalStamps(data.status, userId)` (APPROVED → aprobador; REJECTED/CANCELLED → rechazador; PENDING → limpia ambos); `updatedBy: userId`; `updatedOn`; DAO transaccional con saldo.
+- `runVacationAccrual(period, userId)`: delegación al DAO.
+- `getVacationBalance(employeeId, year)`: devuelve ceros si no existe fila.
 
-**`getAllVacation(filters)`**: `getSafePagination`. Throws si `take <= 0`.
+### DAO (dao.ts)
 
-**`createVacation(data)`**: Solo agrega `createdOn: new Date()`. Sin `createdBy`.
+- `getAllVacation`: `$queryRaw` con joins a empleado y usuarios (creador/editor/aprobador/rechazador) + filtros; `count`.
+- `createVacation`: `vacation.create`.
+- `updateVacationWithBalance`: `$transaction` con `SELECT ... FOR UPDATE` sobre la vacación; 404 si no existe; valida `nextEnd >= nextStart`; determina `touchesBalance` (cambia status/employee/fechas); si estaba APPROVED restaura saldo (`balance.ts`); si queda APPROVED descuenta saldo; update final.
+- `deleteVacationById`: `vacation.delete`.
+- `findApprovedUnpaidVacations`: vacaciones `APPROVED` + `paid=false` solapadas con el periodo (lo usa `payroll`).
+- `runVacationAccrual`: `$transaction` (devengo por empleado/periodo, ledger en `vacationAccrualRecord`, unique `(employeeId, period, type)`).
+- `getVacationBalance`: lectura de `vacationBalance` por empleado/año.
 
-**`patchVacationById(id, data)`**: Solo agrega `updatedOn: new Date()`. Sin `updatedBy`.
+### Helpers
 
-**`deleteVacationById(id)`**: `deleteVacationByIdDao(id)` — sin `parseInt(id)` ⚠️.
+- `accrual.ts`: cálculo de días de devengo por periodo.
+- `balance.ts`: `restoreVacationBalance` / `deductVacationBalance` (dentro de transacción).
 
-### DAO
+### Tipos (types.ts)
 
-**`getAllVacation`**: raw SQL `$queryRaw` con LEFT JOIN a `employees` (employeeName), `users` (userVacationCreatedName,
-userVacationUpdatedName).
+`VacationRecord`, `VacationListItem`, `VacationsPage`, `VacationsQuery`, `VacationListFilters`, `VacationCreateData`, `VacationUpdateData`, `VacationInput`.
 
-Filtros: `employeeId` (=), `status` (ILIKE), `type` (ILIKE), `fromDate`/`toDate` sobre `va."createdOn"`.
+### Validación Joi (schemas/vacation.joi.ts)
 
-**Bug DAO**: Verifica `filters.startDate`/`filters.endDate` pero usa `filters.fromDate`/`filters.toDate` en la query.
-`fromDate`/`toDate` del Joi nunca se mapean a `startDate`/`endDate`. Filtro de fechas siempre falla.
-
-**Bug DAO**: Filtra `va."createdOn"` no `va."startDate"` — filtra por fecha de creación, no por fecha de vacación.
-
-`LIMIT ${take || 10}`, `OFFSET ${skip || 0}`.
-
-Count con Prisma `vacation.count({ where })` con lógica equivalente.
-
-**`createVacation`**: `prisma.vacation.create` — sin `createdBy` ⚠️. No conecta user relation.
-
-**`updateVacationById`**: `prisma.vacation.update` con `parseInt(id)`. Construcción dinámica de updateData.
-
-**`deleteVacationById`**: `prisma.vacation.delete` con `parseInt(id)`.
+```ts
+vacationFiltersSchema: employeeId?, status? (PENDING|APPROVED|REJECTED|CANCELLED allow ''),
+                       fromDate?/toDate? (date allow ''), limit (1..100), page (1..1000)
+vacationCreateSchema:  employeeId req, startDate req, endDate >= startDate req,
+                       status (solo PENDING, default PENDING), reason? (≤500),
+                       comments? (≤1000), paid (default true)
+vacationUpdateSchema:  parcial (employeeId?, fechas?, status? 4 estados, reason?, comments?, paid?)
+                       + custom: endDate >= startDate si ambos
+vacationAccrualSchema: period /^\d{4}-(0[1-9]|1[0-2])$/ req
+vacationBalanceQuerySchema: employeeId req, year (2000..2100) req
+```
 
 ---
 
 ## 8. Building Blocks — Client
 
-### RTK Query
+### RTK Query (api/vacationApi.js)
 
-| Endpoint             | Ruta                 | Método |
-| -------------------- | -------------------- | ------ |
-| `getAllVacations`    | `/vacation` (params) | GET    |
-| `createVacation`     | `/vacation`          | POST   |
-| `updateVacationById` | `/vacation/${id}`    | PATCH  |
-| `deleteVacationById` | `/vacation/${id}`    | DELETE |
+Tags `Vacation`, `VacationBalance`, `ApprovalAccess`. Endpoints: `getAllVacations` (`GET /vacation`), `getVacationBalance` (`GET /vacation/balance`), `getApprovalAccess` (`GET /vacation/approval-access`), `createVacation` (`POST /vacation`), `updateVacationById` (`PATCH /vacation/:id`), `deleteVacationById` (`DELETE /vacation/:id`), `runVacationAccrual` (`POST /vacation/accrual`). (La API es consumida también por `permission` para `useGetApprovalAccessQuery`.)
 
-Tag: `'Vacation'`, cache: 5 min.
+### Página y componentes
 
-### Components
-
-**VacationDatatable**: columnas — employeeName, startDate, endDate, status, userVacationCreatedName, createdOn,
-userVacationUpdatedName, updatedOn.
-
-**VacationDialog**: Form con employeeId (Select), startDate (Calendar), endDate (Calendar), status (Select con
-VACATION_STATUS enum). Audit fields deshabilitados.
-
-**VacationFiltersForm**: Filtros employeeId, status, fromDate, toDate.
+- **pages/Vacation.jsx**: listado paginado, filtros, diálogo, alertas; carga `useGetAllEmployeesFiltersQuery` y `useGetApprovalAccessQuery`; pasa `canApprove` al datatable/diálogo.
+- **VacationDatatable.jsx** (+ snapshot): tabla con acciones de aprobar/rechazar según `canApprove`.
+- **VacationDialog.jsx**: formulario con empleado, fechas, motivo, comentarios, `paid`, estado/comentarios de aprobación.
+- **VacationFiltersForm.jsx**: filtros empleado, estado, rango de fechas.
 
 ### Utils
 
-**schema.js**:
-
-```js
-VacationStatusEnum: z.enum(['PENDING', 'APPROVED', 'REJECTED'])
-VacationSchema:
-  employeeId: z.preprocess(Number) → z.number().int().positive()
-  startDate: z.date()
-  endDate: z.date()
-  status: VacationStatusEnum.default('PENDING')
-  .passthrough()
-```
-
-**enums.js**: `VACATION_STATUS = ['PENDING', 'APPROVED', 'REJECTED']`.
+- `schema.js`: `VacationSchema` Zod (`employeeId` numérico, `startDate`/`endDate` Date, `status` enum default PENDING, `reason? ≤500`, `comments? ≤1000`, `paid` default true, refine `endDate >= startDate`).
+- `enums.js`: `VACATION_STATUS = ['PENDING','APPROVED','REJECTED','CANCELLED']`.
 
 ---
 
 ## 9. Modelo de Datos
 
-### Entidad `vacation`
+### `vacation` (schema.prisma:766-788)
 
-| Columna      | Tipo             | Constraints        |
-| ------------ | ---------------- | ------------------ |
-| `id`         | `Int`            | PK, autoincrement  |
-| `employeeId` | `Int`            | FK → employees.id  |
-| `startDate`  | `DateTime`       | `@db.Timestamp(3)` |
-| `endDate`    | `DateTime`       | `@db.Timestamp(3)` |
-| `status`     | `vacationStatus` | DEFAULT `PENDING`  |
-| `createdBy`  | `Int`            | FK → users.id      |
-| `updatedBy`  | `Int?`           | FK → users.id      |
-| `createdOn`  | `DateTime`       | `@db.Timestamp(3)` |
-| `updatedOn`  | `DateTime?`      | `@db.Timestamp(3)` |
+| Columna      | Tipo           | Constraints / default |
+| ------------ | -------------- | --------------------- |
+| `id`         | Int            | PK autoincrement      |
+| `employeeId` | Int            | FK → employees.id     |
+| `startDate`  | DateTime       | Timestamp(3)          |
+| `endDate`    | DateTime       | Timestamp(3)          |
+| `status`     | vacationStatus | default `PENDING`     |
+| `reason`     | String?        | VarChar(500)          |
+| `comments`   | String?        | VarChar(1000)         |
+| `paid`       | Boolean        | default `true`        |
+| `createdBy`  | Int            | FK → users.id         |
+| `createdOn`  | DateTime       | Timestamp(3)          |
+| `updatedBy`  | Int?           | FK → users.id         |
+| `updatedOn`  | DateTime?      | Timestamp(3)          |
+| `approvedBy` | Int?           | FK → users.id         |
+| `approvedAt` | DateTime?      | Timestamp(3)          |
+| `rejectedBy` | Int?           | FK → users.id         |
+| `rejectedAt` | DateTime?      | Timestamp(3)          |
 
-### Enum `vacationStatus`
+### `vacationBalance` (schema.prisma:812-824)
 
-```text
-PENDING, APPROVED, REJECTED
-```
+`id`, `employeeId` FK, `year` Int, `accrued` Decimal(5,2), `used` Decimal(5,2), `remaining` Decimal(5,2), `createdOn`, `updatedOn`; `@@unique([employeeId, year])`.
+
+### `vacationAccrualRecord` (schema.prisma:827-839)
+
+`id`, `employeeId` FK, `period` VarChar(7), `days` Decimal(5,2), `type` default `ACCRUAL`, `createdOn`, `createdBy` FK; `@@unique([employeeId, period, type])`.
+
+### `enum vacationStatus` (schema.prisma:804-809)
+
+`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`.
 
 ### Relaciones
 
-```text
-vacation N:1 employees (employeeId)
-vacation N:1 users (createdBy — userVacationCreated)
-vacation N:1 users? (updatedBy — userVacationUpdated)
-```
+`vacation` N:1 `employees` (`vacationEmployee`), N:1 `users` en 4 relaciones (`userVacationCreated/Updated/Approved/Rejected`). `vacationBalance` y `vacationAccrualRecord` N:1 `employees` y (accrual) `users`.
 
 ---
 
 ## 10. Contratos de API
 
-### GET /api/v1/vacation
+Base `/api/v1` · Auth Bearer · CSRF en mutaciones.
 
-Query: `employeeId`, `status`, `fromDate`, `toDate`, `page`, `limit`.
-Response: `{ dataList: [...], total: N }` con `employeeName`, `userVacationCreatedName`, `userVacationUpdatedName`.
+### `GET /vacation`
 
-### POST /api/v1/vacation
+Query (whitelist): `employeeId?`, `status?`, `fromDate?`/`toDate?` (date), `page?` 1..1000, `limit?` 1..100.
+`200` → `{ dataList: [vacación + nombres de empleado/usuarios], total }`.
 
-Body: `{ employeeId, startDate, endDate, status? }`.
-Response 201: vacation object.
+### `POST /vacation`
 
-### PATCH /api/v1/vacation/:id
+Body `{ employeeId, startDate, endDate >= startDate, status? (solo PENDING), reason?, comments?, paid? }`. `201` → creada · `400` · `401` · `403` (incluye `canApproveVacation` si intenta crear aprobada) · `404`.
 
-Body: parcial.
-Response 200: vacation object.
+### `PATCH /vacation/:id`
 
-### DELETE /api/v1/vacation/:id
+Path numérico. Body parcial. Aprobar/rechazar exige `canApproveVacation` (`requireApprovalPermission`); ajusta saldo. `200` → actualizada · `400` (fechas/saldo insuficiente) · `403` · `404`.
 
-Response 200: vacation object + message.
+### `DELETE /vacation/:id`
+
+`200` → eliminada · `401` · `403` · `404`.
+
+### `POST /vacation/accrual`
+
+Solo ADMIN. Body `{ period: 'YYYY-MM' }`. `200` → resultado del devengo · `400` · `401` · `403`.
+
+### `GET /vacation/balance?employeeId=&year=`
+
+Query validada (`employeeId` req, `year` 2000..2100). `200` → `{ employeeId, year, accrued, used, remaining }` (ceros si no existe).
+
+### `GET /vacation/approval-access`
+
+Cualquier autenticado. `200` → indicador de permiso de aprobación para el usuario.
 
 ---
 
 ## 11. Validación
 
-### Joi (Server)
+### Joi (Server) — `schemas/vacation.joi.ts`
 
-```js
-vacationFiltersSchema: employeeId (int), status (PENDING|APPROVED|REJECTED), fromDate (date), toDate (date), limit, page
-vacationCreateSchema: employeeId (int req), startDate (date req), endDate (date req), status (enum, default PENDING)
-vacationUpdateSchema: employeeId, startDate, endDate, status (todos opcionales). Sin .min(1) ⚠️
-```
+Como en §7; `allowUnknown:false`. `create` solo admite `PENDING`; `update` admite los 4 estados y valida fechas con custom; `requireApprovalPermission` interviene si el body pide `APPROVED`/`REJECTED`.
 
-### Zod (Client)
+### Zod (Client) — `utils/schema.js`
 
-```js
-VacationSchema: employeeId (int positive), startDate (date), endDate (date), status (PENDING|APPROVED|REJECTED default PENDING).passthrough()
-```
+`VacationSchema` (ver §8): fechas Date, refine `endDate >= startDate`, `paid` default true; `.passthrough()`? (según implementación; los campos de aprobación se gestionan en el diálogo).
+
+**Mismatch conocido:** el cliente envía `startDate`/`endDate` como `Date`; Joi los valida como fecha/ISO. La aprobación depende de `useGetApprovalAccessQuery` (UI) más el middleware server-side.
 
 ---
 
 ## 12. Seguridad
 
-- `verifyToken` global.
-- `checkRoleAuthOrPermisssion` con permisos: canViewVacations, canRequestVacation, canDeleteVacation, canEditRequestVacation.
-- Roles: ADMIN, MANAGER, **USER** — USER tiene acceso completo (create, edit, delete).
+**Limpio (verificado):**
+
+- Auth: `router.use(verifyToken)`.
+- Authz: RBAC por endpoint; aprobación/rechazo requiere además `canApproveVacation` (`requireApprovalPermission`, solo si el body transiciona a APPROVED/REJECTED); ADMIN bypass; fail-closed.
+- Trazabilidad no forjable: `approvedBy/At`, `rejectedBy/At`, `createdBy/updatedBy` se derivan del JWT y `buildApprovalStamps`; Joi rechaza campos de aprobación del cliente.
+- Saldo atómico: `SELECT ... FOR UPDATE` + transacción; evita doble descuento y saldo negativo.
+- Devengo restringido a ADMIN.
+- Path param validado (`validatePathParam`).
+- Paginación acotada.
+- SQL crudo del listado parametrizado.
+
+**Hallazgos:**
+
+- **[LOW] A01** — bypass admin en `verifyRole.ts`/`requireApprovalPermission.ts` por `isAdmin`/`roleId===1`/`jwtId===1`.
+- **[MEDIUM] A04** — rate limiter general no registrado.
+- **[LOW] A01** — borrado físico sin auditoría; borrar una vacación APPROVED no restaura el saldo descontado (ver M-1).
+- **[LOW] A04** — `GET /approval-access` sin permiso específico (solo autenticado), expone un booleano del usuario actual (bajo riesgo).
 
 ---
 
-## 13. Riesgos y Deuda Técnica
+## 13. Bugs y Deuda Técnica (estado real)
 
-| ID    | Descripción                                                                                                                                                                      | Severidad    |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| R-001 | **Controller no pasa userId**: `createVacation` y `patchVacationById` no envían `req.userId` → `createdBy`/`updatedBy` NULL en DB.                                               | **CRITICAL** |
-| R-002 | **DAO date filter bug**: Verifica `filters.startDate` pero usa `filters.fromDate` (undefined). Filtro de fechas inoperativo.                                                     | **HIGH**     |
-| R-003 | **DAO filtra `createdOn` en vez de `startDate`**: Date range opera sobre fecha de creación, no de vacación.                                                                      | HIGH         |
-| R-004 | **Swagger/JSDoc fields inexistentes**: `type` (ANNUAL, SICK, PERSONAL, UNPAID) y `reason` documentados pero no existen en Prisma schema. Código legacy/documentación incorrecta. | MEDIUM       |
-| R-005 | **Joi updateSchema sin .min(1)**: Permite body vacío en PATCH.                                                                                                                   | MEDIUM       |
-| R-606 | **deleteVacationById sin parseInt**: `id` string no convertido a número antes de Prisma (aunque Prisma acepta string en `where`).                                                | LOW          |
-| R-007 | **DAO type filter sin campo**: Filtra `va."type"` pero columna no existe en DB → error SQL.                                                                                      | **HIGH**     |
-| R-008 | **Sin tests**: 0% cobertura.                                                                                                                                                     | HIGH         |
-| R-009 | **Sin manejo Prisma errors**: P2025, P2003 no capturados.                                                                                                                        | HIGH         |
+### CRITICAL / HIGH
+
+Ninguno identificado.
+
+### MEDIUM
+
+- **M-1** `[domain:invariant]` — `deleteVacationById` ejecuta `prisma.vacation.delete` sin transacción ni restauración de saldo: borrar una vacación `APPROVED` deja el saldo descontado. Fix: borrar en transacción restaurando saldo si estaba aprobada.
+- **M-2** `[domain:invariant]` — `createVacationSchema` acepta `status` `PENDING` únicamente, pero `requireApprovalPermission` se ejecuta antes de `validateSchema`; con el schema actual no hay transición en create (defensivo, sin impacto).
+- **M-3** `[correctness]` — `patchVacationById`: si solo cambian `reason`/`comments`/`paid`, `touchesBalance` es false y no valida fechas; correcto; pero cambiar `paid` de una vacación APPROVED no ajusta nómina ya calculada (no hay recálculo).
+- **M-4** `[design]` — Sin UNIQUE/anti-solapamiento: dos solicitudes del mismo empleado pueden solaparse en fechas, descontando saldo dos veces.
+- **M-5** `[domain:audit]` — sin historial de transiciones; solo estado actual + sellos de aprobación/rechazo.
+
+### LOW / NIT
+
+- **LOW** — `vacationFiltersSchema`: `fromDate`/`toDate` sin validación cruzada; el DAO aplica rango sobre qué campo (verificar `startDate`).
+- **LOW** — `vacation.service.ts`: JSDoc de create menciona tipos `ANNUAL, SICK, PERSONAL, UNPAID` que no existen en el modelo.
+- **LOW** — `getApprovalAccess` sin `validate` (sin parámetros).
+- **LOW** — `balance` devuelve ceros si no hay fila (no crea registro); aceptable pero silencioso.
+- **NIT** — `vacationApi.js`: comentario `// Check endpoint if different` en endpoint principal.
+- **NIT** — `schemas/vacation.joi.ts`: sin validador `comments`/`reason` trim.
+
+### Reglas de negocio (invariantes)
+
+| #   | Regla                                                       | Cumple?                                          |
+| --- | ----------------------------------------------------------- | ------------------------------------------------ |
+| R1  | Create solo estado PENDING                                  | ✅ Joi                                           |
+| R2  | `startDate <= endDate`                                      | ✅ Joi create/update + DAO update                |
+| R3  | Campos de aprobación calculados server-side                 | ✅ `buildApprovalStamps` + whitelist             |
+| R4  | Aprobar/rechazar exige `canApproveVacation`                 | ✅ `requireApprovalPermission`                   |
+| R5  | Aprobar descuenta saldo (sin negativo)                      | ✅ `updateVacationWithBalance` (tx + FOR UPDATE) |
+| R6  | Dejar de estar APPROVED restaura saldo                      | ✅ DAO                                           |
+| R7  | `createdBy`/`updatedBy` desde token                         | ✅ controller/service (hallazgo previo resuelto) |
+| R8  | Devengo solo ADMIN y periodo válido                         | ✅ RBAC + Joi `YYYY-MM`                          |
+| R9  | Saldo consultable por empleado/año                          | ✅ `GET /vacation/balance`                       |
+| R10 | Vacaciones no remuneradas aprobadas se descuentan en nómina | ✅ `findApprovedUnpaidVacations` (payroll)       |
+| R11 | Sin solapamientos por empleado                              | ❌ no validado (M-4)                             |
+| R12 | Borrar aprobada restaura saldo                              | ❌ (M-1)                                         |
+| R13 | Borrado con trazabilidad                                    | ❌ delete físico                                 |
 
 ---
 
-## 14. Glosario
+## 14. Cobertura y Tests
 
-| Término                     | Definición                                           |
-| --------------------------- | ---------------------------------------------------- |
-| **vacationStatus**          | Enum: PENDING, APPROVED, REJECTED.                   |
-| **userVacationCreatedName** | Nombre del usuario que creó vacación, via LEFT JOIN. |
-| **canRequestVacation**      | Permiso para crear solicitud de vacaciones.          |
+- **Server**: `accrual.unit.test.ts`, `balance.unit.test.ts`, `vacation.unit.test.ts`; integración `tests/integration/vacation/vacation-approval-balance.integration.test.ts`, `vacation-gaps.integration.test.ts`; `tests/integration/authorization/` (aprobación).
+- **Client**: `VacationDatatable.ui.test.jsx` (+ snapshot), `VacationDialog.ui.test.jsx`, `utils/schema.unit.test.js`.
+- **E2E**: sin spec propia.
 
 ---
 
-## 15. Apéndices
+## 15. Seguridad y Permisos (detalle)
 
-### Archivos
+Permisos seedeados: `canViewVacations`, `canRequestVacation`, `canEditRequestVacation`, `canDeleteVacation`, `canApproveVacation`. Roles: `ADMIN`, `MANAGER`, `USER`. El devengo (`POST /vacation/accrual`) es solo `ADMIN`. Aprobar/rechazar exige `canApproveVacation` vía `requireApprovalPermission` (ADMIN bypass; fail-closed); `GET /approval-access` informa al cliente si puede aprobar (usado por `vacation` y `permission`).
 
-```text
-SERVER: routes.js (282), controller.js (84), service.js (87), dao.js (163), schemas/vacation.joi.js (28)
-CLIENT: api/vacationApi.js (60), pages/, 3 components, utils/schema.js (24), utils/enums.js (1)
+---
+
+## 16. Glosario
+
+| Término                   | Definición                                                  |
+| ------------------------- | ----------------------------------------------------------- |
+| **vacation**              | Solicitud de vacaciones con rango y estado                  |
+| **vacationBalance**       | Saldo anual por empleado (`accrued`, `used`, `remaining`)   |
+| **vacationAccrualRecord** | Ledger de devengo por periodo (`YYYY-MM`)                   |
+| **Aproval stamps**        | `approvedBy/At` o `rejectedBy/At` calculados por el service |
+| **paid**                  | `false` = no remunerada; se descuenta en nómina             |
+| **accrual**               | Devengo mensual manual de días (solo ADMIN)                 |
+
+---
+
+## 17. Apéndices
+
+### Archivos (LOC)
+
+```
+SERVER: types.ts, dao.ts, service.ts, controller.ts, routes.ts,
+        schemas/vacation.joi.ts, accrual.ts (+ test), balance.ts (+ test),
+        vacation.unit.test.ts
+CLIENT: api/vacationApi.js, pages/Vacation.jsx,
+        VacationDatatable.jsx, VacationDialog.jsx, VacationFiltersForm.jsx,
+        utils/schema.js, utils/enums.js
 ```
 
-### Middleware Stack
+### Middleware Stack (global, app.ts)
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
-Service → DAO
+`helmet` → `permissions-policy` → `express.urlencoded` → `express.json` → `cookieParser` → `cors` → `telemetry` → `csrfConditional` en `/api/v1` → rutas → 404 → `sentry` → `errorHandler`. Router de vacation: `verifyToken` global + RBAC/`requireApprovalPermission`/Joi por ruta.
+
+### Referencias
+
+- `docs/application-context.md` §4, §8
+- `apps/server/prisma/schema.prisma:766-839`
+- `apps/server/src/utils/approval/approval-stamps.ts`, `apps/server/src/middleware/requireApprovalPermission.ts`
+- `apps/server/src/modules/payroll/` (descuento de no remuneradas)
+- `docs/modules/permission.md` (módulo hermano con el mismo patrón de aprobación)

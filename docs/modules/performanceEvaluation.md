@@ -1,294 +1,329 @@
-# Módulo: PerformanceEvaluation (Server + Client)
+# Módulo: PerformanceEvaluation (Evaluación de Desempeño) — Server + Client
 
-> Documentación técnica integral del módulo **PerformanceEvaluation** siguiendo un enfoque híbrido **arc42 / C4 Model /
-> IEEE 1016**.
-> Cubre backend (`apps/server/src/modules/performanceEvaluation/`) y frontend (`apps/client/src/modules/performanceEvaluation/`).
->
-> **Audiencia:** Arquitectos, Tech Leads, desarrolladores backend/frontend, revisores, auditores de seguridad, QA.
+> Documentación técnica **actualizada** del módulo **PerformanceEvaluation**.
+> arc42 / C4 / IEEE 1016 · End-to-end (frontend → backend).
+> Backend: `apps/server/src/modules/performanceEvaluation/` (TypeScript). Client: `apps/client/src/modules/performanceEvaluation/`.
+> **Estado real**: CRUD de evaluaciones operativo; filtros de fecha con mismatch de nombres (ver §13). Última revisión: 2026-12-28.
 
 ---
 
-## 1. Metadatos del Documento e Historial de Revisiones
+## 1. Metadatos
 
-| Campo            | Valor                                                                           |
-| ---------------- | ------------------------------------------------------------------------------- |
-| **Módulo**       | `performanceEvaluation`                                                         |
-| **Estado**       | Released / Implementado                                                         |
-| **Versión**      | `1.0.0`                                                                         |
-| **Owner**        | Backend Guild — Express Track                                                   |
-| **Path Server**  | `apps/server/src/modules/performanceEvaluation/`                                |
-| **Path Client**  | `apps/client/src/modules/performanceEvaluation/`                                |
-| **Base URL API** | `/api/v1/performance-evaluations` (server) / `/performance-evaluation` (client) |
-| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                                                  |
-| **Audiencia**    | Engineers, Architects, QA, Security Reviewers                                   |
-
-### Historial
-
-| Versión | Fecha      | Autor    | Cambios                                                                                                    |
-| ------- | ---------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial. 4 endpoints server, 4 hooks RTK Query, 3 componentes client, 1 modelo Prisma, enum 1-10. |
+| Campo            | Valor                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| **Módulo**       | `performanceEvaluation`                                                                                  |
+| **Estado real**  | Operativo con hallazgo en filtros de fecha                                                               |
+| **Path Server**  | `apps/server/src/modules/performanceEvaluation/` (`.ts`)                                                 |
+| **Path Client**  | `apps/client/src/modules/performanceEvaluation/` (`.jsx`, `.js`)                                         |
+| **Base URL API** | `/api/v1/performance-evaluation`                                                                         |
+| **Mounted at**   | `apps/server/src/routes/v1/index.ts:57` → `router.use('/performance-evaluation', performanceEvaluation)` |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-Gestiona evaluaciones de desempeño de empleados. CRUD con:
+Registro de **evaluaciones de desempeño** por empleado: fecha (`date`), calificación entera (`calification` 1..10) y comentarios (`comments ≤200`), con trazabilidad de creación/edición (`createdBy/createdOn`, `updatedBy/updatedOn`).
 
-- **Calificación**: Int 1-10.
-- **Comentarios**: VarChar(200) opcional.
-- **Filtros**: employeeId, fromDate, toDate.
-- **Auditoría**: createdBy/updatedBy con timestamps + JOIN users.
+**Funcionalidades previstas:**
+
+- Listado paginado con filtros `employeeId`, `fromDate`, `toDate` (rango sobre `date`).
+- Alta, edición parcial y borrado.
+- Listado con nombre de empleado y usuarios de creación/edición.
+
+**Funcionalidades operativas hoy:** CRUD y listado; los filtros de fecha enviados como `fromDate`/`toDate` no se aplican (M-1/H-1).
 
 ---
 
 ## 3. Contexto y Alcance
 
-```text
-[Admin / Manager]
-      |
-[PerformanceEval Module] <--CRUD--> [/api/v1/performance-evaluations]
-      |
-      |-- N:1 --> [employees]
-      |-- N:1 --> [users] (createdBy/updatedBy)
 ```
+[Admin/Manager] ──JWT+CSRF──▶ performance-evaluation ──▶ /api/v1/performance-evaluation
+                                                  ├── N:1 ──▶ employees (employeeId)
+                                                  └── N:1 ──▶ users (createdBy/updatedBy)
+```
+
+**In-Scope**: CRUD de evaluaciones, filtros por empleado/rango de fechas, paginación, RBAC.
+**Out-of-Scope**: periodos formales (trimestres), escalas de competencias, planes de mejora, metas/OKR, retroalimentación 360°, workflow de aprobación.
 
 ---
 
 ## 4. Restricciones
 
-| ID   | Restricción                     |
-| ---- | ------------------------------- |
-| C-01 | PostgreSQL + Prisma ORM         |
-| C-02 | Express.js + React + RTK Query  |
-| C-03 | JWT + `verifyToken` obligatorio |
-| C-04 | Calificación Int 1-10           |
-| C-05 | Comments max 200 chars          |
-| C-06 | Roles: ADMIN, MANAGER           |
+| ID   | Restricción                                                                                                                                                                        |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C-01 | PostgreSQL + Prisma ORM                                                                                                                                                            |
+| C-02 | Express + React + RTK Query                                                                                                                                                        |
+| C-03 | `verifyToken` en todo el router                                                                                                                                                    |
+| C-04 | Roles: **ADMIN, MANAGER** en todos los endpoints + `canViewPerformanceEvaluations`, `canCreateEvaluatePerformance`, `canEditEvaluatePerformance`, `canDeleteEvaluationPerformance` |
+| C-05 | `calification` entero 1..10; `comments` ≤200; `date` ISO                                                                                                                           |
+| C-06 | Paginación con `getSafePagination` (cap 100)                                                                                                                                       |
 
 ---
 
-## 5. Arquitectura del Módulo
+## 5. Stack Tecnológico
 
-```text
+Express, Prisma (`$queryRaw` listado + `count`), PostgreSQL, Joi, React, RTK Query, React Hook Form + Zod, date-fns, react-i18next, shadcn/ui, TanStack Table.
+
+---
+
+## 6. Arquitectura del Módulo
+
+```
 apps/server/src/modules/performanceEvaluation/
-├── routes.js                          # 4 rutas, OpenAPI inline
-├── controller.js                      # 4 handlers
-├── service.js                         # 4 métodos
-├── dao.js                             # raw SQL + Prisma ORM híbrido
-└── schemas/performanceEvaluation.joi.js
+├── types.ts
+├── dao.ts                                  # listado raw + count, create/patch/delete
+├── service.ts                              # paginación, createdBy/updatedBy
+├── controller.ts                           # 4 handlers
+├── routes.ts                               # 4 rutas + RBAC + Joi
+└── schemas/performanceEvaluation.joi.ts
 
 apps/client/src/modules/performanceEvaluation/
-├── api/performanceEvaluationApi.js    # RTK Query ⚠️ singular path
-├── components/                        # Datatable, Dialog, FiltersForm
-├── pages/
-└── utils/                             # schema.js, enums.js
+├── api/performanceEvaluationApi.js         # 4 endpoints RTK Query (tag 'PerformanceEvaluation')
+├── pages/PerformanceEvaluation.jsx
+├── components/PerformanceEvaluationDatatable.jsx (+ .ui.test + snapshot),
+│             PerformanceEvaluationDialog.jsx, PerformanceEvaluationFiltersForm.jsx
+└── utils/schema.js, utils/enums.js, utils/index.js
 ```
 
 ---
 
 ## 7. Building Blocks — Server
 
-### Router
+### Router (routes.ts)
 
-| Método | Ruta   | Middleware                                                                                        | Handler                           |
-| ------ | ------ | ------------------------------------------------------------------------------------------------- | --------------------------------- |
-| GET    | `/`    | `canViewPerformanceEvaluations` (ADMIN/MANAGER), `validateQueryParams`                            | `getAllPerformanceEvaluations`    |
-| POST   | `/`    | `canCreateEvaluatePerformance` (ADMIN/MANAGER), `validateSchema(createSchema)`                    | `createPerformanceEvaluation`     |
-| PATCH  | `/:id` | `canEditEvaluatePerformance` (ADMIN/MANAGER), `validatePathParam`, `validateSchema(updateSchema)` | `patchPerformanceEvaluationById`  |
-| DELETE | `/:id` | `canDeleteEvaluationPerformance` (ADMIN/MANAGER), `validatePathParam`                             | `deletePerformanceEvaluationById` |
+Middleware global: `router.use(verifyToken)`.
 
-### Controller
+| Método | Ruta   | Middlewares                                                                                                                     | Handler                           |
+| ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| GET    | `/`    | RBAC `{ADMIN,MANAGER + canViewPerformanceEvaluations}` → `validateQueryParams(performanceEvaluationFiltersSchema)`              | `getAllPerformanceEvaluations`    |
+| POST   | `/`    | RBAC `{ADMIN,MANAGER + canCreateEvaluatePerformance}` → `validateSchema(performanceEvaluationCreateSchema)`                     | `createPerformanceEvaluation`     |
+| PATCH  | `/:id` | RBAC `{ADMIN,MANAGER + canEditEvaluatePerformance}` → `validatePathParam` → `validateSchema(performanceEvaluationUpdateSchema)` | `patchPerformanceEvaluationById`  |
+| DELETE | `/:id` | RBAC `{ADMIN,MANAGER + canDeleteEvaluationPerformance}` → `validatePathParam`                                                   | `deletePerformanceEvaluationById` |
 
-- `getAllPerformanceEvaluations(req.safeQuery)` → `globalResponse(res, 200, data)`
-- `createPerformanceEvaluation({...req.body}, req.userId)` → `globalResponse(res, 201, evaluation)`
-- `patchPerformanceEvaluationById(req.params.id, {...req.body}, req.userId)` → `globalResponse(res, 200, evaluation)`
-- `deletePerformanceEvaluationById(req.params.id)` → `globalResponse(res, 200, evaluation)`
+### Controller (controller.ts)
 
-### Service
+- `getAllPerformanceEvaluations(req.safeQuery)` → `globalResponse(res, 200, evaluations)` (`{ dataList, total }`).
+- `createPerformanceEvaluation(req.body, req.userId)` → `201`.
+- `patchPerformanceEvaluationById(id, req.body, req.userId)` → `200`.
+- `deletePerformanceEvaluationById(id)` → `200`.
 
-**`createPerformanceEvaluation(data, userId)`**: agrega `createdOn`, `date: new Date(data.date)`, `createdBy: userId`.
+### Service (service.ts)
 
-**`patchPerformanceEvaluationById(id, data, userId)`**: agrega `updatedOn`, `updatedBy: userId`. `Number(id)`.
+- `getAllPerformanceEvaluations(filters)`: `getSafePagination`, guard `take > 0`, DAO.
+- `createPerformanceEvaluation(data, userId)`: `createdOn = new Date()`, `date: new Date(data.date)`, `createdBy = userId`; DAO.
+- `patchPerformanceEvaluationById(id, data, userId)`: `updatedOn`, `updatedBy = userId`; DAO.
+- `deletePerformanceEvaluationById(id)`: DAO.
 
-**`deletePerformanceEvaluationById(id)`**: `Number(id)`.
+### DAO (dao.ts)
 
-### DAO
+- `getAllPerformanceEvaluations`: `$queryRaw` (`pe.*` + `employeeName`, `userPerformanceCreatedName`, `userPerformanceUpdatedName`) con filtros `employeeId`, `startDate`, `endDate`, `ORDER BY date DESC`, `LIMIT/OFFSET`; `count` con `where` separado.
+- `createPerformanceEvaluation`: `performanceEvaluation.create` con `connect` a `employee` y `userPerformanceEvaluationCreated`.
+- `patchPerformanceEvaluationById`: update parcial; `connect` de employee/updatedBy.
+- `deletePerformanceEvaluationById`: delete físico.
 
-**`getAllPerformanceEvaluations`**: raw SQL `$queryRaw` con LEFT JOIN. Filtros: `employeeId` (=), `startDate` (`>=`),
-`endDate` (`<=`).
+### Tipos (types.ts)
 
-⚠️ Joi filters usa `fromDate`/`toDate`. DAO verifica `filters.startDate`/`filters.endDate`. **Date filter nunca
-funciona** — valor undefined si safeQuery usa nombres Joi.
+`PerformanceEvaluation`, `PerformanceEvaluationListRow`, `PerformanceEvaluationFilters` (usa `startDate`/`endDate`), `CreatePerformanceEvaluationInput`, `UpdatePerformanceEvaluationInput`, `CreatePerformanceEvaluationData`, `UpdatePerformanceEvaluationData`.
 
-Count redundante: 3 bloques condicionales para dates (individual gte, individual lte, combinado).
+### Validación Joi (schemas/performanceEvaluation.joi.ts)
 
-**`createPerformanceEvaluation`**: `prisma.performanceEvaluation.create` con relations.
-
-**`patchPerformanceEvaluationById`**: Construcción dinámica updateData, `Number(id)`.
-
-**`deletePerformanceEvaluationById`**: `prisma.performanceEvaluation.delete({ where: { id } })`.
+```ts
+performanceEvaluationFiltersSchema: employeeId? (int 1..2147483647), fromDate?/toDate? (date allow ''),
+                                    limit (1..100), page (1..1000)
+performanceEvaluationCreateSchema:  employeeId req, date (iso req), calification (int 1..10 req),
+                                    comments? (≤200 allow '')
+performanceEvaluationUpdateSchema:  employeeId?, date (iso)?, calification (int 1..10)?,
+                                    comments? (≤200 allow ''); SIN .min(1)
+```
 
 ---
 
 ## 8. Building Blocks — Client
 
-### RTK Query
+### RTK Query (api/performanceEvaluationApi.js)
 
-| Endpoint                          | Ruta                               | Método |
-| --------------------------------- | ---------------------------------- | ------ |
-| `getAllPerformanceEvaluations`    | `/performance-evaluation` (params) | GET    |
-| `createPerformanceEvaluation`     | `/performance-evaluation`          | POST   |
-| `updatePerformanceEvaluationById` | `/performance-evaluation/${id}`    | PATCH  |
-| `deletePerformanceEvaluationById` | `/performance-evaluation/${id}`    | DELETE |
+Tag `PerformanceEvaluation`. Endpoints: `getAllPerformanceEvaluations` (`GET /performance-evaluation` params), `createPerformanceEvaluation` (`POST /performance-evaluation`), `updatePerformanceEvaluationById` (`PATCH /performance-evaluation/:id`), `deletePerformanceEvaluationById` (`DELETE /performance-evaluation/:id`).
 
-⚠️ **URL mismatch**: Client usa `/performance-evaluation` (singular). Server routes registran `/performance-evaluations`
-(plural) en `v1/index.js`. 404.
+### Página y componentes
 
-### Components
-
-**PerformanceEvaluationDatatable**: 8 columnas — employeeName, date, calification, comments, userPerformanceCreatedName,
-createdOn, userPerformanceUpdatedName, updatedOn. `dataEvaluations.data` nested path.
-
-**PerformanceEvaluationDialog**: Form con employeeId (Select), date (Calendar), calification (Select 1-10), comments
-(Textarea). Audit fields deshabilitados. `pickDirty` para PATCH.
-
-**PerformanceEvaluationFiltersForm**: Filtros employeeId, fromDate, toDate.
+- **pages/PerformanceEvaluation.jsx**: listado paginado con `useLazyGetAllPerformanceEvaluationsQuery`, `useGetAllEmployeesFiltersQuery`, `useQueryData`/`useLoadingState`, filtros, diálogo y alertas.
+- **PerformanceEvaluationDatatable.jsx** (+ snapshot test): tabla con empleado, fecha, calificación, comentarios y usuarios.
+- **PerformanceEvaluationDialog.jsx**: formulario (empleado, fecha, calificación, comentarios); `date` se envía como `yyyy-MM-dd` (`format` de date-fns) y `calification` como número.
+- **PerformanceEvaluationFiltersForm.jsx**: filtros empleado y rango de fechas.
 
 ### Utils
 
-**schema.js**:
-
-```js
-PerformanceEvaluationSchema:
-  employeeId: z.preprocess(Number) → z.number().int().positive()
-  date: z.date()
-  calification: z.preprocess(Number) → z.number().int().min(1).max(10)
-  comments: z.string().max(200).optional()
-  .passthrough()
-```
-
-**enums.js**: `PerformanceEvaluationCalidation` (typo) — array value '1'-'10' / label '01'-'10'.
+- `schema.js`: `PerformanceEvaluationSchema` Zod (`employeeId` preprocess → int positivo, `date` Date, `calification` preprocess → int 1..10, `comments? ≤200`, `.passthrough()`).
+- `enums.js`: `PerformanceEvaluationCalidation` (1..10 con label `01`..`10`; typo en el nombre).
+- `index.js`: re-exports.
 
 ---
 
 ## 9. Modelo de Datos
 
-### Entidad `performanceEvaluation`
+### `performanceEvaluation` (schema.prisma:751-763)
 
-| Columna        | Tipo        | Constraints                  |
-| -------------- | ----------- | ---------------------------- |
-| `id`           | `Int`       | PK, autoincrement            |
-| `employeeId`   | `Int`       | FK → employees.id            |
-| `date`         | `DateTime`  | `@db.Timestamp(3)`           |
-| `calification` | `Int`       | `@db.Integer` (1-10)         |
-| `comments`     | `String?`   | nullable, `@db.VarChar(200)` |
-| `createdBy`    | `Int`       | FK → users.id                |
-| `updatedBy`    | `Int?`      | FK → users.id                |
-| `createdOn`    | `DateTime`  | `@db.Timestamp(3)`           |
-| `updatedOn`    | `DateTime?` | `@db.Timestamp(3)`           |
+| Columna        | Tipo      | Constraints / default |
+| -------------- | --------- | --------------------- |
+| `id`           | Int       | PK autoincrement      |
+| `employeeId`   | Int       | FK → employees.id     |
+| `date`         | DateTime  | Timestamp(3)          |
+| `calification` | Int       | Integer               |
+| `comments`     | String?   | VarChar(200)          |
+| `createdBy`    | Int       | FK → users.id         |
+| `createdOn`    | DateTime  | Timestamp(3)          |
+| `updatedBy`    | Int?      | FK → users.id         |
+| `updatedOn`    | DateTime? | Timestamp(3)          |
+
+Sin constraints de rango en BD (la calificación 1..10 solo la impone Joi/Zod) ni UNIQUE por empleado/fecha.
 
 ### Relaciones
 
-```text
-performanceEvaluation N:1 employees (employeeId)
-performanceEvaluation N:1 users (createdBy — userPerformanceEvaluationCreated)
-performanceEvaluation N:1 users? (updatedBy — userPerformanceEvaluationUpdated)
-```
+`performanceEvaluation` N:1 `employees` (`performanceEvaluationEmployee`), N:1 `users` (`userPerformanceEvaluationCreated/Updated`).
 
 ---
 
 ## 10. Contratos de API
 
-### GET /api/v1/performance-evaluations
+Base `/api/v1` · Auth Bearer · CSRF en mutaciones. Roles: ADMIN, MANAGER.
 
-Query: `employeeId`, `fromDate`, `toDate`, `page`, `limit`.
-Response: `{ dataList: [...], total: N }` con `employeeName`, `userPerformanceCreatedName`, `userPerformanceUpdatedName`.
+### `GET /performance-evaluation`
 
-### POST /api/v1/performance-evaluations
+Query (whitelist): `employeeId?`, `fromDate?`, `toDate?`, `page?` 1..1000, `limit?` 1..100.
+`200` → `{ dataList: [evaluación + employeeName + usuarios], total }` (orden `date DESC`).
+**Nota:** los filtros de fecha `fromDate`/`toDate` no llegan al DAO (espera `startDate`/`endDate`), ver H-1.
 
-Body: `{ employeeId, date, calification, comments? }`.
-Response 201: evaluation object.
+### `POST /performance-evaluation`
 
-### PATCH /api/v1/performance-evaluations/:id
+Body `{ employeeId, date (ISO), calification (1..10), comments? }`. `201` → creada · `400` Joi / FK inválida no mapeada · `401` · `403`.
 
-Body: parcial.
-Response 200: evaluation object.
+### `PATCH /performance-evaluation/:id`
 
-### DELETE /api/v1/performance-evaluations/:id
+Path numérico. Body parcial (sin `.min(1)`). `200` → actualizada · `400` · `401` · `403` · `404`/`500` si no existe (P2025 no mapeado).
 
-Response 200: evaluation object.
+### `DELETE /performance-evaluation/:id`
+
+`200` → eliminada · `401` · `403` · `404`/`500`.
 
 ---
 
 ## 11. Validación
 
-### Joi (Server)
+### Joi (Server) — `schemas/performanceEvaluation.joi.ts`
 
-```js
-filtersSchema: employeeId (int opt), fromDate (date), toDate (date), limit, page
-createSchema: employeeId (int req), date (date iso req), calification (int 1-10 req), comments (max200 opt)
-updateSchema: employeeId, date, calification, comments (todos opcionales). Sin .min(1) ⚠️
-```
+Como en §7; `allowUnknown:false`. Filtros usan `fromDate`/`toDate` (mismatch con DAO). Update sin `.min(1)`.
 
-### Zod (Client)
+### Zod (Client) — `utils/schema.js`
 
-```js
-PerformanceEvaluationSchema: employeeId (int positive), date (date), calification (int 1-10), comments (string max200 opt).passthrough()
-```
+Calificación entero 1..10 y comentarios ≤200; `date` como Date en el form y `yyyy-MM-dd` en el submit. El diálogo convierte `calification` a número y `date` a string.
+
+**Mismatch conocido (H-1):** el formulario de filtros envía `fromDate`/`toDate` al servidor, que el DAO ignora; el rango de fechas no filtra.
 
 ---
 
 ## 12. Seguridad
 
-- `verifyToken` global.
-- `checkRoleAuthOrPermisssion` con permisos: canViewPerformanceEvaluations, canCreateEvaluatePerformance,
-  canEditEvaluatePerformance, canDeleteEvaluationPerformance.
-- Roles: ADMIN, MANAGER (USER sin acceso).
+**Limpio (verificado):**
+
+- Auth: `router.use(verifyToken)`.
+- Authz: RBAC por endpoint; solo ADMIN/MANAGER; permisos específicos de desempeño; fail-closed.
+- `createdBy`/`updatedBy` desde JWT (`req.userId`).
+- `$queryRaw` parametrizado (`Prisma.sql`, `Prisma.join`).
+- Path param validado (`validatePathParam`).
+- Paginación acotada.
+
+**Hallazgos:**
+
+- **[LOW] A01** — bypass admin en `verifyRole.ts` por `isAdmin`/`roleId===1`/`jwtId===1`.
+- **[MEDIUM] A04** — rate limiter general no registrado.
+- **[LOW] A01** — borrado físico sin auditoría; errores Prisma (P2003/P2025) no mapeados.
+- **[LOW] A04** — `GET /` sin filtro efectivo de fechas: permite volcar todo el histórico paginado a un rol con permiso (bajo impacto, solo ADMIN/MANAGER).
 
 ---
 
-## 13. Riesgos y Deuda Técnica
+## 13. Bugs y Deuda Técnica (estado real)
 
-| ID    | Descripción                                                                                                                                                                    | Severidad    |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| R-001 | **Client-server URL mismatch**: Client usa `/performance-evaluation` (singular). Server registra `/performance-evaluations` (plural). **Endpoints no funcionan desde client.** | **CRITICAL** |
-| R-002 | **DAO date filter bug**: Joi valida `fromDate`/`toDate`. DAO verifica `filters.startDate`/`filters.endDate`. Date filter nunca coincide.                                       | **HIGH**     |
-| R-003 | **Count date filter redundante**: 3 bloques condicionales pueden sobrescribir condición date.                                                                                  | MEDIUM       |
-| R-004 | **Joi updateSchema sin .min(1)**: Permite body vacío en PATCH.                                                                                                                 | MEDIUM       |
-| R-005 | **JSDoc fields inexistentes**: `period`, `rating`, `status` documentados pero no existen. Código legacy.                                                                       | MEDIUM       |
-| R-006 | **Datatable nested path**: `dataEvaluations.data` (con .data). Inconsistente con otros módulos.                                                                                | MEDIUM       |
-| R-007 | **Sin tests**: 0% cobertura.                                                                                                                                                   | HIGH         |
-| R-008 | **Sin manejo Prisma errors**: P2025, P2003 no capturados.                                                                                                                      | HIGH         |
+### CRITICAL / HIGH
+
+**H-1 — Filtros de fecha ignorados (`fromDate`/`toDate` vs `startDate`/`endDate`)** `[correctness/invariant]`
+`routes.ts` valida `performanceEvaluationFiltersSchema` con `fromDate` y `toDate`, pero `PerformanceEvaluationFilters`/`dao.ts` leen `startDate` y `endDate`. En consecuencia, `GET /performance-evaluation?fromDate=...&toDate=...` devuelve todas las evaluaciones sin filtrar por fecha. Fix: mapear en controller/service (`startDate = fromDate`, `endDate = toDate`) o alinear nombres en Joi, tipos y DAO; añadir test de integración.
+
+### MEDIUM
+
+- **M-1** `[correctness]` — `performanceEvaluationUpdateSchema` sin `.min(1)`: un PATCH `{}` actualiza `updatedOn`/`updatedBy`. Fix: `.min(1)` como en departments/positions.
+- **M-2** `[correctness]` — `count` en DAO usa un `where` con lógica redundante/incorrecta para `endDate` (objeto `date` con `...(filters.startDate ? {} : undefined)`); puede derivar del `$queryRaw`. Fix: construir un único `where` Prisma consistente.
+- **M-3** `[correctness]` — `patchPerformanceEvaluationById`: `date` no se convierte a `Date` en service (solo en create); si el DAO recibe string funciona por Prisma, pero queda inconsistente. Fix: normalizar `date: new Date(data.date)`.
+- **M-4** `[domain:invariant]` — Sin UNIQUE ni validación de duplicado por empleado+fecha; ni rango 1..10 en BD. Fix: CHECK o validación de servicio + criterio de unicidad.
+- **M-5** `[domain:audit]` — borrado físico sin trazabilidad y P2025/P2003 no mapeados a 404/409.
+
+### LOW / NIT
+
+- **LOW** — Errores de FK al crear una evaluación con `employeeId` inexistente devuelven 500 en lugar de 400/404.
+- **LOW** — `service.ts`: guard `take <= 0` inalcanzable.
+- **LOW** — JSDoc de service/controller documenta campos inexistentes (`period`, `rating`, `status DRAFT/SUBMITTED/...`).
+- **LOW** — `performanceEvaluationApi.js`: comentarios `// Adjust endpoint URL if needed`.
+- **NIT** — `enums.js`: typo `PerformanceEvaluationCalidation` (debería ser `Calification`).
+- **NIT** — `PerformanceEvaluationDialog.jsx` sin test de lógica.
+
+### Reglas de negocio (invariantes)
+
+| #   | Regla                             | Cumple?                          |
+| --- | --------------------------------- | -------------------------------- |
+| R1  | `calification` entero 1..10       | ✅ Joi + Zod; ❌ BD              |
+| R2  | `comments` ≤200                   | ✅ Joi + Zod                     |
+| R3  | `employeeId` FK real              | ✅ Prisma (error 500 no mapeado) |
+| R4  | Rango de fechas filtra el listado | ❌ H-1                           |
+| R5  | `createdBy`/`updatedBy` del token | ✅ controller/service            |
+| R6  | Mutaciones solo ADMIN/MANAGER     | ✅ RBAC                          |
+| R7  | PATCH vacío rechazado             | ❌ sin `.min(1)` (M-1)           |
+| R8  | Borrado con trazabilidad          | ❌ delete físico                 |
 
 ---
 
-## 14. Glosario
+## 14. Cobertura y Tests
 
-| Término                             | Definición                                                                             |
-| ----------------------------------- | -------------------------------------------------------------------------------------- |
-| **calification**                    | Calificación de desempeño, Int 1-10. Nombre de campo no estándar (sugerido: `rating`). |
-| **userPerformanceCreatedName**      | Nombre del usuario que creó evaluación, via LEFT JOIN.                                 |
-| **PerformanceEvaluationCalidation** | Nombre de variable con typo en enums.js (debería ser `Calification`).                  |
+- **Server**: sin tests unitarios ni de integración propios de `performanceEvaluation`.
+- **Client**: `PerformanceEvaluationDatatable.ui.test.jsx` (+ snapshot). Sin tests de schema/dialog/filtros.
+- **E2E**: sin spec propia.
 
 ---
 
-## 15. Apéndices
+## 15. Seguridad y Permisos (detalle)
+
+Permisos seedeados: `canViewPerformanceEvaluations`, `canCreateEvaluatePerformance`, `canEditEvaluatePerformance`, `canDeleteEvaluationPerformance`. Roles admitidos: `ADMIN`, `MANAGER` (USER no). `verifyRole`: ADMIN bypass; no-admin requiere rol + permiso (fail-closed). Sin gating de permisos en frontend.
+
+---
+
+## 16. Glosario
+
+| Término                   | Definición                                                      |
+| ------------------------- | --------------------------------------------------------------- |
+| **performanceEvaluation** | Evaluación de desempeño de un empleado en una fecha             |
+| **calification**          | Puntuación entera 1..10                                         |
+| **comments**              | Observaciones (≤200)                                            |
+| **fromDate/toDate**       | Parámetros de filtro de fecha enviados por el cliente (ver H-1) |
+
+---
+
+## 17. Apéndices
 
 ### Archivos
 
-```text
-SERVER: routes.js (221), controller.js (104), service.js (82), dao.js (154), schemas/joi (24)
-CLIENT: api/performanceEvaluationApi.js (60), pages/, 3 components, utils/schema.js (33), utils/enums.js (12)
+```
+SERVER: types.ts, dao.ts, service.ts, controller.ts, routes.ts,
+        schemas/performanceEvaluation.joi.ts
+CLIENT: api/performanceEvaluationApi.js (~70), pages/PerformanceEvaluation.jsx,
+        PerformanceEvaluationDatatable.jsx (+ .ui.test + snapshot),
+        PerformanceEvaluationDialog.jsx, PerformanceEvaluationFiltersForm.jsx,
+        utils/schema.js, utils/enums.js, utils/index.js
 ```
 
-### Middleware Stack
+### Middleware Stack (global, app.ts)
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
-Service → DAO
+`helmet` → `permissions-policy` → `express.urlencoded` → `express.json` → `cookieParser` → `cors` → `telemetry` → `csrfConditional` en `/api/v1` → rutas → 404 → `sentry` → `errorHandler`. Router de performanceEvaluation: `verifyToken` global + RBAC/Joi por ruta.
 
-### URL Discrepancy
+### Referencias
 
-```text
-Server route:  /performance-evaluations    (plural, correct)
-Client API:    /performance-evaluation     (singular, bug → 404)
-```
+- `docs/application-context.md` §4, §8
+- `apps/server/prisma/schema.prisma:751-763`
+- `apps/server/src/modules/employees/`

@@ -1,334 +1,333 @@
-# Módulo: Attendance (Server + Client)
+# Módulo: Attendance (Asistencia) — Server + Client
 
-> Documentación técnica integral del módulo **Attendance** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
-> Cubre backend (`apps/server/src/modules/attendance/`) y frontend (`apps/client/src/modules/attendance/`).
->
-> **Audiencia:** Arquitectos, Tech Leads, desarrolladores backend/frontend, revisores, auditores de seguridad, QA.
+> Documentación técnica **actualizada** del módulo **Attendance**.
+> arc42 / C4 / IEEE 1016 · End-to-end (frontend → backend).
+> Backend: `apps/server/src/modules/attendance/` (TypeScript). Client: `apps/client/src/modules/attendance/`.
+> **Estado real**: CRUD de registros operativo; sin deduplicación por día y mismatch de `workedHours` (ver §13). Última revisión: 2026-12-28.
 
 ---
 
-## 1. Metadatos del Documento e Historial de Revisiones
+## 1. Metadatos
 
-| Campo            | Valor                                         |
-| ---------------- | --------------------------------------------- |
-| **Módulo**       | `attendance`                                  |
-| **Estado**       | Released / Implementado                       |
-| **Versión**      | `1.0.0`                                       |
-| **Owner**        | Backend Guild — Express Track                 |
-| **Path Server**  | `apps/server/src/modules/attendance/`         |
-| **Path Client**  | `apps/client/src/modules/attendance/`         |
-| **Base URL API** | `/api/v1/attendance`                          |
-| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                |
-| **Audiencia**    | Engineers, Architects, QA, Security Reviewers |
-
-### Historial
-
-| Versión | Fecha      | Autor    | Cambios                                                                                                                       |
-| ------- | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial. 4 endpoints server, 4 hooks RTK Query, 3 componentes client, 1 modelo Prisma (attendance), raw SQL + JOINs. |
+| Campo            | Valor                                                                             |
+| ---------------- | --------------------------------------------------------------------------------- |
+| **Módulo**       | `attendance`                                                                      |
+| **Estado real**  | Operativo con hallazgos de invariantes                                            |
+| **Path Server**  | `apps/server/src/modules/attendance/` (`.ts`)                                     |
+| **Path Client**  | `apps/client/src/modules/attendance/` (`.jsx`, `.js`)                             |
+| **Base URL API** | `/api/v1/attendance`                                                              |
+| **Mounted at**   | `apps/server/src/routes/v1/index.ts:49` → `router.use('/attendance', attendance)` |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-Registra asistencia diaria de empleados. CRUD con:
+Registro de **asistencia** por empleado y fecha: hora de entrada/salida (`entryTime`/`exitTime`, `HH:mm`) y horas trabajadas (`workedHours` Decimal(18,2)). Listado paginado con filtros por empleado y rango de fechas.
 
-- **entryTime/exitTime**: HH:mm (VarChar(5)).
-- **workedHours**: Decimal(18,2) — horas trabajadas.
-- **Date filter**: rango `fromDate`/`toDate` con BETWEEN.
-- **JOINs**: employee name/lastName, user creates/updates names.
-- **Auditoría**: createdBy/updatedBy con timestamps.
+**Funcionalidades previstas:**
+
+- Listado paginado con filtros `employeeId`, `fromDate`, `toDate`.
+- Alta, edición parcial y borrado de registros de asistencia.
+- Registro de autor (`createdBy/createdOn`, `updatedBy/updatedOn`).
+
+**Funcionalidades operativas hoy:** CRUD y listado; `workedHours` se acepta tal cual (no se recalcula desde las horas), no se valida coherencia entrada/salida ni duplicados por empleado+día.
 
 ---
 
 ## 3. Contexto y Alcance
 
-```text
-[Admin / Manager / User]
-      |
-[Attendance Module] <--CRUD--> [/api/v1/attendance]
-      |
-      |-- N:1 --> [employees]
-      |-- N:1 --> [users] (createdBy/updatedBy)
 ```
+[Admin/Manager/User] ──JWT+CSRF──▶ attendance ──▶ /api/v1/attendance
+                                        ├── N:1 ──▶ employees (employeeId)
+                                        └── N:1 ──▶ users (createdBy/updatedBy)
+```
+
+**In-Scope**: CRUD de asistencia, filtros por empleado/rango, paginación, RBAC.
+**Out-of-Scope**: cálculo automático de horas extra, integración con nómina (consume horas por otras vías), turnos/horarios, ausencias (módulo `permission`/`vacation`), biometrico.
 
 ---
 
 ## 4. Restricciones
 
-| ID   | Restricción                                         |
-| ---- | --------------------------------------------------- |
-| C-01 | PostgreSQL + Prisma ORM                             |
-| C-02 | Express.js + React + RTK Query                      |
-| C-03 | JWT + `verifyToken` obligatorio                     |
-| C-04 | entryTime/exitTime como VarChar(5) en formato HH:mm |
-| C-05 | workedHours como Decimal(18,2)                      |
+| ID   | Restricción                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------ |
+| C-01 | PostgreSQL + Prisma ORM                                                                                            |
+| C-02 | Express + React + RTK Query                                                                                        |
+| C-03 | `verifyToken` en todo el router                                                                                    |
+| C-04 | GET: ADMIN, MANAGER, USER + `canViewAttendance`; mutaciones: **ADMIN/MANAGER** + `canCreate/Edit/DeleteAttendance` |
+| C-05 | Fecha y horas obligatorias; `entryTime`/`exitTime` ≤5 chars; `workedHours` > 0                                     |
+| C-06 | Paginación con `getSafePagination` (cap 100)                                                                       |
 
 ---
 
 ## 5. Stack Tecnológico
 
-Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form.
+Express, Prisma, PostgreSQL, Joi, React, RTK Query, React Hook Form + Zod, date-fns, react-i18next, shadcn/ui.
 
 ---
 
 ## 6. Arquitectura del Módulo
 
-```text
+```
 apps/server/src/modules/attendance/
-├── routes.js                          # 4 rutas, OpenAPI inline
-├── controller.js                      # 4 handlers
-├── service.js                         # 5 métodos (incluye patch + update helpers)
-├── dao.js                             # raw SQL + Prisma ORM híbrido
-└── schemas/attendance.joi.js          # filters, create, update
+├── types.ts                       # Attendance, AttendanceListRow, inputs, filtros
+├── dao.ts                         # listado + count, create/update/delete
+├── service.ts                     # paginación, normalización, createdBy/updatedBy
+├── controller.ts                  # 4 handlers
+├── routes.ts                      # 4 rutas + RBAC + Joi
+└── schemas/attendance.joi.ts      # filters, create, update
 
 apps/client/src/modules/attendance/
-├── api/attendanceApi.js               # RTK Query
-├── components/                        # Datatable, Dialog, FiltersForm
-├── pages/
-└── utils/                             # schema.js
+├── api/attendanceApi.js           # 4 endpoints RTK Query (tag 'Attendance')
+├── pages/Attendance.jsx
+├── components/AttendanceDatatable.jsx, AttendanceDialog.jsx, AttendanceFiltersForm.jsx
+└── utils/schema.js
 ```
 
 ---
 
 ## 7. Building Blocks — Server
 
-### Router
+### Router (routes.ts)
 
-| Método | Ruta   | Middleware                                                                                         | Handler                |
-| ------ | ------ | -------------------------------------------------------------------------------------------------- | ---------------------- |
-| GET    | `/`    | `canViewAttendance` (ADMIN/MANAGER/USER), `validateQueryParams`                                    | `getAllAttendance`     |
-| POST   | `/`    | `canCreateAttendance` (ADMIN/MANAGER), `validateSchema(attendanceCreateSchema)`                    | `createAttendance`     |
-| DELETE | `/:id` | `canDeleteAttendance` (ADMIN/MANAGER), `validatePathParam`                                         | `deleteAttendanceById` |
-| PATCH  | `/:id` | `canEditAttendance` (ADMIN/MANAGER), `validatePathParam`, `validateSchema(attendanceUpdateSchema)` | `patchAttendanceById`  |
+Middleware global: `router.use(verifyToken)`.
 
-Roles: USER solo GET (view); ADMIN/MANAGER create/edit/delete.
+| Método | Ruta   | Middlewares                                                                                                 | Handler                |
+| ------ | ------ | ----------------------------------------------------------------------------------------------------------- | ---------------------- |
+| GET    | `/`    | RBAC `{ADMIN,MANAGER,USER + canViewAttendance}` → `validateQueryParams(attendanceFiltersSchema)`            | `getAllAttendance`     |
+| POST   | `/`    | RBAC `{ADMIN,MANAGER + canCreateAttendance}` → `validateSchema(attendanceCreateSchema)`                     | `createAttendance`     |
+| DELETE | `/:id` | RBAC `{ADMIN,MANAGER + canDeleteAttendance}` → `validatePathParam`                                          | `deleteAttendanceById` |
+| PATCH  | `/:id` | RBAC `{ADMIN,MANAGER + canEditAttendance}` → `validatePathParam` → `validateSchema(attendanceUpdateSchema)` | `patchAttendanceById`  |
 
-### Controller
+### Controller (controller.ts)
 
-- `getAllAttendance(req.safeQuery)` → `globalResponse(res, 200, data)`
-- `createAttendance(req.body, req.userId)` → `globalResponse(res, 201, attendance)`
-- `deleteAttendanceById(req.params.id)` → `globalResponse(res, 200, { message: '...' })`
-- `patchAttendanceById(req.params.id, {...req.body}, req.userId)` → `globalResponse(res, 200, attendance)`
+- `getAllAttendance(req.safeQuery)` → `200 { dataList, total }`.
+- `createAttendance(req.body, req.userId)` → `201`.
+- `deleteAttendanceById(req.params.id)` → `200`.
+- `patchAttendanceById(id, req.body, req.userId)` → `200`.
 
-`req.userId` se pasa como segundo parámetro a service. Delete no recibe userId (no auditoría en delete).
+### Service (service.ts)
 
-### Service
+- `getAllAttendance({ employeeId, fromDate, toDate, limit, page })`: `getSafePagination`, guard `take > 0`, DAO.
+- `createAttendance(data, userId)`: normaliza `employeeId`, `date` a Date; `createdOn = new Date()`, `createdBy = userId`; DAO.
+- `updateAttendanceById(id, data, userId)`: `updatedOn`, `updatedBy`, normaliza `employeeId`/`date` (no usado por la ruta; la ruta usa patch).
+- `patchAttendanceById(id, data, userId)`: `updatedOn`, `updatedBy`; DAO update parcial.
+- `deleteAttendanceById(id)`: borrado físico.
 
-**`getAllAttendance({ employeeId, fromDate, toDate, limit, page })`**: `getSafePagination`, pasa filtros + take/skip a DAO.
+### DAO (dao.ts)
 
-**`createAttendance(data, userId)`**: Type coercion: `employeeId: Number(...)`, `date: new Date(...)`, agrega
-`createdOn`, `createdBy`.
+- `getAllAttendance(filters, take, skip)`: `attendance.findMany` con filtros `employeeId`, `date >= fromDate`, `date <= toDate`; includes de empleado/usuarios; `count` separado.
+- `createAttendance`: `attendance.create`.
+- `updateAttendanceById`: `attendance.update` parcial.
+- `deleteAttendanceById`: `attendance.delete`.
 
-**`updateAttendanceById(id, data, userId)`**: Type coercion, agrega `updatedOn`, `updatedBy`. Usa `Number(id)`.
+### Tipos (types.ts)
 
-**`patchAttendanceById(id, data, userId)`**: Solo agrega `updatedOn`, `updatedBy`. Sin coercion de types (porque PATCH
-puede tener subset de campos).
+`Attendance`, `AttendanceListRow`, `CreateAttendanceInput`, `UpdateAttendanceInput`, `AttendanceFilters`, `CreateAttendanceData`, `UpdateAttendanceData`, `AttendanceServiceResult`.
 
-**`deleteAttendanceById(id)`**: `Number(id)`.
+### Validación Joi (schemas/attendance.joi.ts)
 
-### DAO
-
-**`getAllAttendance`**: raw SQL `$queryRaw` con LEFT JOIN a `employees` (employeeName, employeeLastName), `users`
-(userAttendanceCreatedName, userAttendanceUpdatedName).
-
-Filtros: `employeeId` (=), `fromDate`/`toDate` (BETWEEN). Si solo fromDate → `>=`, solo toDate → `<=`.
-
-`LIMIT ${take || 10}`, `OFFSET ${skip || 0}` — default 10/0.
-
-Count: `prisma.attendance.count({ where })` con lógica equivalente.
-
-**`createAttendance`**: `prisma.attendance.create` con `employee: { connect }`, `userAttendanceCreated: { connect }`.
-
-**`updateAttendanceById`**: Construcción dinámica de `updateData` objeto. Seta scalar fields si `!== undefined`.
-Relations via `connect`.
-
-**`deleteAttendanceById`**: `prisma.attendance.delete({ where: { id } })`.
+```ts
+attendanceFiltersSchema: employeeId? (int allow ''), fromDate?/toDate? (date allow ''),
+                         limit (1..100), page (1..1000)
+attendanceCreateSchema:  employeeId req, date req, entryTime (≤5 req), exitTime (≤5 req),
+                         workedHours (positive 2 dec req)
+attendanceUpdateSchema:  parcial + .min(1)
+```
 
 ---
 
 ## 8. Building Blocks — Client
 
-### RTK Query
+### RTK Query (api/attendanceApi.js)
 
-| Endpoint               | Ruta                   | Método |
-| ---------------------- | ---------------------- | ------ |
-| `getAllAttendance`     | `/attendance` (params) | GET    |
-| `createAttendance`     | `/attendance`          | POST   |
-| `updateAttendanceById` | `/attendance/${id}`    | PATCH  |
-| `deleteAttendanceById` | `/attendance/${id}`    | DELETE |
+Tag `Attendance`. Endpoints: `getAllAttendance` (`GET /attendance` params), `createAttendance` (`POST /attendance`), `updateAttendanceById` (`PATCH /attendance/:id`), `deleteAttendanceById` (`DELETE /attendance/:id`).
 
-Tag: `'Attendance'`, cache: 5 min. No endpoint para filters (usa getAllAttendance con params).
+### Página y componentes
 
-### Components
+- **pages/Attendance.jsx**: listado paginado con `useLazyGetAllAttendanceQuery` y catálogo de empleados (`useGetAllEmployeesFiltersQuery`); `useQueryData`/`useLoadingState`; diálogo y alertas.
+- **AttendanceDatatable.jsx** (+ snapshot test): tabla de asistencia.
+- **AttendanceDialog.jsx**: formulario con empleado, fecha, entrada, salida y `workedHours`.
+- **AttendanceFiltersForm.jsx**: filtros empleado y rango de fechas.
 
-**AttendanceDatatable**: 9 columnas — employeeName, date (PPP), entryTime, exitTime, workedHours (toFixed(2)),
-userAttendanceCreatedName, createdOn, userAttendanceUpdatedName, updatedOn.
+### Utils (utils/schema.js)
 
-**AttendanceDialog**: Form con employeeId (Select de employees), date (Calendar), entryTime (type=time HH:mm), exitTime
-(type=time HH:mm), workedHours (type=number step=0.01). Audit fields deshabilitados. `pickDirty` para PATCH. Convierte
-date a `yyyy-MM-dd` string en submit.
-
-**AttendanceFiltersForm**: Filtros employeeId, fromDate, toDate.
-
-### Utils
-
-**schema.js**:
-
-```js
-AttendanceSchema:
-  employeeId: z.preprocess(Number) → z.number().int().positive()
-  date: z.date()
-  entryTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/)  // HH:mm
-  exitTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/)    // HH:mm
-  workedHours: z.preprocess(Number) → z.number().int().positive()
-  .passthrough()
-```
-
-Nota: Zod `workedHours` es `.int()`, pero Joi/Prisma son `.precision(2)` decimal. Discrepancia.
+`AttendanceSchema` Zod: `employeeId` preprocess string→number int positivo, `date` Date, `entryTime`/`exitTime` regex `^([01]\d|2[0-3]):([0-5]\d)$`, `workedHours` preprocess string→number **`.int()`** > 0, `.passthrough()`.
 
 ---
 
 ## 9. Modelo de Datos
 
-### Entidad `attendance`
+### `attendance` (schema.prisma:707-721)
 
-| Columna       | Tipo        | Constraints              |
-| ------------- | ----------- | ------------------------ |
-| `id`          | `Int`       | PK, autoincrement        |
-| `employeeId`  | `Int`       | FK → employees.id        |
-| `date`        | `DateTime`  | `@db.Timestamp(3)`       |
-| `entryTime`   | `String`    | `@db.VarChar(5)` — HH:mm |
-| `exitTime`    | `String`    | `@db.VarChar(5)` — HH:mm |
-| `workedHours` | `Decimal`   | `@db.Decimal(18, 2)`     |
-| `createdBy`   | `Int`       | FK → users.id            |
-| `updatedBy`   | `Int?`      | FK → users.id            |
-| `createdOn`   | `DateTime`  | `@db.Timestamp(3)`       |
-| `updatedOn`   | `DateTime?` | `@db.Timestamp(3)`       |
+| Columna       | Tipo      | Constraints / default |
+| ------------- | --------- | --------------------- |
+| `id`          | Int       | PK autoincrement      |
+| `employeeId`  | Int       | FK → employees.id     |
+| `date`        | DateTime  | Timestamp(3)          |
+| `entryTime`   | String    | VarChar(5)            |
+| `exitTime`    | String    | VarChar(5)            |
+| `workedHours` | Decimal   | Decimal(18,2)         |
+| `createdBy`   | Int       | FK → users.id         |
+| `createdOn`   | DateTime  | Timestamp(3)          |
+| `updatedBy`   | Int?      | FK → users.id         |
+| `updatedOn`   | DateTime? | Timestamp(3)          |
+
+Sin UNIQUE `(employeeId, date)`; sin estado/notas (pese a JSDoc de service); sin índices propios.
 
 ### Relaciones
 
-```text
-attendance N:1 employees (employeeId)
-attendance N:1 users (createdBy — userAttendanceCreated)
-attendance N:1 users? (updatedBy — userAttendanceUpdated)
-```
+`attendance` N:1 `employees` (`attendanceEmployee`), N:1 `users` (`userAttendanceCreated`/`Updated`). `employees` tiene inversa 1:N `attendance`.
 
 ---
 
 ## 10. Contratos de API
 
-### GET /api/v1/attendance
+Base `/api/v1` · Auth Bearer · CSRF en mutaciones.
 
-Query: `employeeId`, `fromDate`, `toDate`, `page`, `limit`.
-Response: `{ dataList: [...], total: N }`.
-Cada item incluye `employeeName`, `employeeLastName`, `userAttendanceCreatedName`, `userAttendanceUpdatedName`.
+### `GET /attendance`
 
-### POST /api/v1/attendance
+Query (whitelist): `employeeId?`, `fromDate?`, `toDate?`, `limit?` 1..100, `page?` 1..1000.
+`200` → `{ dataList: [attendance con empleado/usuarios], total }` · `400` · `401` · `403`.
 
-Body: `{ employeeId, date, entryTime, exitTime, workedHours }`.
-Response 201: attendance object.
+### `POST /attendance`
 
-### PATCH /api/v1/attendance/:id
+Body `{ employeeId, date, entryTime (≤5), exitTime (≤5), workedHours (>0, 2 dec) }`.
+`201` → registro creado · `400` · `401` · `403` (solo ADMIN/MANAGER).
 
-Body: parcial de create fields (min 1).
-Response 200: attendance object.
+### `PATCH /attendance/:id`
 
-### DELETE /api/v1/attendance/:id
+Path numérico. Body parcial (`.min(1)`). `200` → actualizado · `400` · `401` · `403` · `404`.
 
-Response 200: `{ message }`.
+### `DELETE /attendance/:id`
+
+`200` → eliminado · `401` · `403` · `404`.
 
 ---
 
 ## 11. Validación
 
-### Joi (Server)
+### Joi (Server) — `schemas/attendance.joi.ts`
 
-```js
-attendanceFiltersSchema: employeeId (int), fromDate (date), toDate (date), limit, page
-attendanceCreateSchema: employeeId (int req), date (date req), entryTime (string max5 req), exitTime (string max5 req), workedHours (number precision(2) positive req)
-attendanceUpdateSchema: todos opcionales, .min(1)
-```
+Como en §7; `allowUnknown:false`. `entryTime`/`exitTime` solo longitud ≤5 (sin regex de formato); `fromDate`/`toDate` sin validación cruzada.
 
-### Zod (Client)
+### Zod (Client) — `utils/schema.js`
 
-```js
-AttendanceSchema: employeeId (int positive req), date (date req), entryTime (regex HH:mm), exitTime (regex HH:mm), workedHours (int positive req).passthrough()
-```
+Regex `HH:mm` para horas; **`workedHours` como entero (`.int()`)** mientras el servidor admite 2 decimales (`Decimal(18,2)`) → mismatch (H-1).
 
-**Discrepancia**: Zod `workedHours` es `.int()`, API/DB acepta decimal (`.precision(2)`).
+**Mismatches conocidos:**
+
+- El cliente rechaza horas fraccionadas (p. ej. 7.5); el servidor las acepta.
+- El cliente no valida `exitTime > entryTime` ni coherencia con `workedHours`; el servidor tampoco.
 
 ---
 
 ## 12. Seguridad
 
-- `verifyToken` global.
-- `checkRoleAuthOrPermisssion` con permisos: canViewAttendance, canCreateAttendance, canEditAttendance, canDeleteAttendance.
-- Roles: ADMIN, MANAGER, **USER** (solo view). USER no puede create/edit/delete.
+**Limpio (verificado):**
+
+- Auth: `router.use(verifyToken)`.
+- Authz: RBAC por endpoint; GET incluye USER, mutaciones solo ADMIN/MANAGER; fail-closed.
+- Sin SQL crudo (Prisma).
+- Path param validado (`validatePathParam`).
+- `createdBy`/`updatedBy` desde JWT (`req.userId`).
+- Paginación acotada.
+
+**Hallazgos:**
+
+- **[LOW] A01** — bypass admin en `verifyRole.ts` por `isAdmin`/`roleId===1`/`jwtId===1`.
+- **[MEDIUM] A04** — rate limiter general no registrado.
+- **[LOW] A01** — borrado físico sin log de auditoría.
+- **[LOW] A04** — `workedHours` confiado tal cual (no derivado de `entryTime`/`exitTime`), manipulable para inflar horas.
 
 ---
 
-## 13. Riesgos y Deuda Técnica
+## 13. Bugs y Deuda Técnica (estado real)
 
-| ID    | Descripción                                                                                                                                                                                                               | Severidad |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| R-001 | **console.log en DAO**: 4 statements (filters, whereClauses, whereSql, take/skip). Debug leftover.                                                                                                                        | LOW       |
-| R-002 | **workedHours type mismatch**: Zod `.int()` vs DB `Decimal(18,2)`. Datos decimales truncados.                                                                                                                             | MEDIUM    |
-| R-003 | **DAO LIMIT/OFFSET defaults**: `take                                                                                                             \|           \| 10`, `skip \|     \| 0` silencioso si no hay paginación. | MEDIUM    |
-| R-004 | **Sin manejo Prisma errors**: P2025 (not found), P2003 (FK) no capturados.                                                                                                                                                | HIGH      |
-| R-005 | **Sin tests**: 0% cobertura.                                                                                                                                                                                              | HIGH      |
-| R-006 | **Delete no audita**: No registra quién eliminó.                                                                                                                                                                          | MEDIUM    |
-| R-007 | **Joi filters desincronizado con OpenAPI**: OpenAPI menciona `date` y `status` filters que Joi/DAO no soportan.                                                                                                           | LOW       |
-| R-008 | **Service `updateAttendanceById` no usado**: Controller solo llama `patchAttendanceById`. `updateAttendanceById` existe pero es unreferenced.                                                                             | LOW       |
-| R-009 | **Service `updateAttendanceById` hace coercion de tipos** (employeeId Number, date new Date), mientras `patchAttendanceById` no — inconsistente.                                                                          | LOW       |
+### CRITICAL / HIGH
+
+**H-1 — `workedHours` entero en cliente vs decimal en servidor** `[correctness]`
+`apps/client/src/modules/attendance/utils/schema.js`: `workedHours` usa `.int()`, pero `schema.prisma` lo declara `Decimal(18,2)` y Joi `precision(2)`. No se pueden guardar desde la UI registros con horas fraccionadas (p. ej. 7.5). Fix: usar `multipleOf(0.01)`/precisión de 2 decimales en Zod.
+
+### MEDIUM
+
+- **M-1** `[domain:invariant]` — Sin UNIQUE `(employeeId, date)` ni validación de duplicado: se pueden crear múltiples registros para el mismo empleado y día. Fix: constraint + mapeo 409.
+- **M-2** `[correctness]` — `workedHours` no se valida contra `entryTime`/`exitTime`; un cliente puede enviar horas arbitrarias. Fix: calcular o comprobar coherencia en el service.
+- **M-3** `[correctness]` — `updateAttendanceById` (invocado internamente) normaliza `date` a `new Date(data.date)` sin comprobar que venga; el flujo HTTP usa `patchAttendanceById` (parcial), pero la función queda frágil si se reutiliza. Fix: eliminar duplicidad o compartir builder parcial.
+- **M-4** `[correctness]` — JSDoc de service/controller describe campos inexistentes (`checkInTime/checkOutTime`, `status PRESENT/ABSENT/LATE/HALF_DAY`, `notes`); confunde contratos.
+- **M-5** `[domain:audit]` — borrado físico sin trazabilidad.
+
+### LOW / NIT
+
+- **LOW** — `fromDate`/`toDate` sin validación `fromDate <= toDate`.
+- **LOW** — `entryTime`/`exitTime`: Joi solo `max(5)` sin formato; un valor `"999"` pasa si cumple longitud.
+- **LOW** — `service.ts`: guard `take <= 0` inalcanzable.
+- **LOW** — `dao.ts`: listado y count duplican filtros (riesgo de drift).
+- **NIT** — `routes.ts`: JSDoc swagger extenso con ejemplos genéricos.
+- **NIT** — `AttendanceDialog.jsx` sin test propio de lógica.
+
+### Reglas de negocio (invariantes)
+
+| #   | Regla                                                       | Cumple?                                     |
+| --- | ----------------------------------------------------------- | ------------------------------------------- |
+| R1  | `employeeId` es FK real                                     | ✅ Prisma                                   |
+| R2  | `date`, `entryTime`, `exitTime`, `workedHours` obligatorios | ✅ Joi create                               |
+| R3  | `workedHours` > 0                                           | ✅ Joi; ❌ Zod cliente para decimales (H-1) |
+| R4  | Formato `HH:mm` en horas                                    | ✅ Zod; ❌ Joi (solo longitud)              |
+| R5  | Coherencia `workedHours` con entrada/salida                 | ❌ valida nada (M-2)                        |
+| R6  | Un registro por empleado y día                              | ❌ sin constraint (M-1)                     |
+| R7  | `createdBy`/`updatedBy` del token                           | ✅ controller/service                       |
+| R8  | Paginación acotada                                          | ✅ `getSafePagination`                      |
+| R9  | Mutaciones solo ADMIN/MANAGER                               | ✅ RBAC                                     |
+| R10 | Borrado con trazabilidad                                    | ❌ delete físico                            |
 
 ---
 
-## 14. Glosario
+## 14. Cobertura y Tests
 
-| Término                       | Definición                                              |
-| ----------------------------- | ------------------------------------------------------- |
-| **entryTime/exitTime**        | Hora de entrada/salida en formato HH:mm, VarChar(5).    |
-| **workedHours**               | Horas trabajadas, Decimal(18,2).                        |
-| **userAttendanceCreatedName** | Nombre del usuario que creó el registro, via LEFT JOIN. |
+- **Server**: sin tests unitarios ni de integración propios de `attendance`.
+- **Client**: `AttendanceDatatable.ui.test.jsx` (+ snapshot). Sin tests de `AttendanceDialog`, `AttendanceFiltersForm`, `schema`.
+- **E2E**: sin spec propia.
 
 ---
 
-## 15. Apéndices
+## 15. Seguridad y Permisos (detalle)
 
-### Archivos
+Permisos seedeados: `canViewAttendance`, `canCreateAttendance`, `canEditAttendance`, `canDeleteAttendance`. Roles: `ADMIN`, `MANAGER`, `USER` en GET; `ADMIN`, `MANAGER` en POST/PATCH/DELETE. `verifyRole`: ADMIN bypass; no-admin requiere rol + permiso (fail-closed). Sin gating de permisos en frontend.
 
-```text
-SERVER: routes.js (271), controller.js (95), service.js (114), dao.js (180), schemas/attendance.joi.js (26)
-CLIENT: api/attendanceApi.js (60), pages/, 3 components (Datatable 107, Dialog 475), utils/schema.js (37)
+---
+
+## 16. Glosario
+
+| Término                  | Definición                                         |
+| ------------------------ | -------------------------------------------------- |
+| **attendance**           | Registro de asistencia de un empleado en una fecha |
+| **entryTime / exitTime** | Hora de entrada/salida en formato `HH:mm`          |
+| **workedHours**          | Horas trabajadas (Decimal 18,2)                    |
+| **fromDate/toDate**      | Rango de filtro sobre `date`                       |
+| **patchAttendance**      | Actualización parcial usada por HTTP               |
+
+---
+
+## 17. Apéndices
+
+### Archivos (LOC)
+
+```
+SERVER: types.ts, dao.ts, service.ts, controller.ts, routes.ts,
+        schemas/attendance.joi.ts
+CLIENT: api/attendanceApi.js, pages/Attendance.jsx,
+        AttendanceDatatable.jsx, AttendanceDialog.jsx, AttendanceFiltersForm.jsx,
+        utils/schema.js
 ```
 
-### Middleware Stack
+### Middleware Stack (global, app.ts)
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
-Service → DAO
+`helmet` → `permissions-policy` → `express.urlencoded` → `express.json` → `cookieParser` → `cors` → `telemetry` → `csrfConditional` en `/api/v1` → rutas → 404 → `sentry` → `errorHandler`. Router de attendance: `verifyToken` global + RBAC/Joi por ruta.
 
-### DAO Raw SQL Pattern
+### Referencias
 
-```sql
-SELECT a.*, e.name AS "employeeName", u.name AS "userAttendanceCreatedName", uu.name AS "userAttendanceUpdatedName"
-FROM "attendance" a
-LEFT JOIN "employees" e ON a."employeeId" = e.id
-LEFT JOIN "users" u ON a."createdBy" = u.id
-LEFT JOIN "users" uu ON a."updatedBy" = uu.id
-WHERE ...  /* dynamic filters */
-ORDER BY a."date" DESC, a."entryTime" DESC
-LIMIT take OFFSET skip
-```
-
-### Update Dynamic Build Pattern
-
-```js
-const updateData = {};
-if (data.date !== undefined) updateData.date = data.date;
-if (data.entryTime !== undefined) updateData.entryTime = data.entryTime;
-// ... etc
-if (data.employeeId !== undefined) {
-  updateData.employee = { connect: { id: data.employeeId } };
-}
-```
+- `docs/application-context.md` §4, §8
+- `apps/server/prisma/schema.prisma:707-721`
+- `apps/server/src/modules/employees/`
+- `openspec/changes/adjust-global-rate-limit/`

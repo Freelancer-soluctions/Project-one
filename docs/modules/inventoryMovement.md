@@ -1,957 +1,355 @@
-# Módulo: InventoryMovement (Server + Client)
+# Módulo: InventoryMovement (Movimientos de inventario) — Server + Client
 
-> Documentación técnica integral del módulo **InventoryMovement** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE
-> 1016**.
-> Cubre tanto el backend (`apps/server/src/modules/inventoryMovement/`) como el frontend (`apps/client/src/modules/inventoryMovement/`).
->
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
-> de seguridad y QA.
+> Documentación técnica **actualizada** del módulo **InventoryMovement**.
+> arc42 / C4 / IEEE 1016 · End-to-end (frontend → backend).
+> Backend: `apps/server/src/modules/inventoryMovement/` (TypeScript). Client: `apps/client/src/modules/inventoryMovement/`.
+> **Estado real**: listado/CRUD básico; cliente apunta a URL inexistente y create no completa autoría (ver §13). Última revisión: 2026-12-28.
 
 ---
 
-## Tabla de Contenidos
+## 1. Metadatos
 
-1. [Metadatos del Documento e Historial de Revisiones](#1-metadatos-del-documento-e-historial-de-revisiones)
-2. [Introducción y Objetivos](#2-introducción-y-objetivos)
-3. [Contexto y Alcance](#3-contexto-y-alcance)
-4. [Restricciones](#4-restricciones)
-5. [Stack Tecnológico](#5-stack-tecnológico)
-6. [Arquitectura del Módulo (Overview)](#6-arquitectura-del-módulo-overview)
-7. [Vista de Building Blocks — Server](#7-vista-de-building-blocks--server)
-8. [Vista de Building Blocks — Client](#8-vista-de-building-blocks--client)
-9. [Vista de Runtime y Flujo de Datos](#9-vista-de-runtime-y-flujo-de-datos)
-10. [Modelo de Datos](#10-modelo-de-datos)
-11. [Contratos de API](#11-contratos-de-api)
-12. [Reglas de Validación y Esquemas](#12-reglas-de-validación-y-esquemas)
-13. [Seguridad y Autorización](#13-seguridad-y-autorización)
-14. [Manejo de Errores](#14-manejo-de-errores)
-15. [Conceptos Transversales (Cross-Cutting)](#15-conceptos-transversales-cross-cutting)
-16. [Requisitos de Calidad](#16-requisitos-de-calidad)
-17. [Decisiones de Diseño (ADRs)](#17-decisiones-de-diseño-adrs)
-18. [Riesgos y Deuda Técnica](#18-riesgos-y-deuda-técnica)
-19. [Glosario](#19-glosario)
-20. [Apéndices](#20-apéndices)
-
----
-
-## 1. Metadatos del Documento e Historial de Revisiones
-
-| Campo            | Valor                                         |
-| ---------------- | --------------------------------------------- |
-| **Módulo**       | `inventoryMovement`                           |
-| **Estado**       | Released / Implementado                       |
-| **Versión**      | `1.0.0`                                       |
-| **Owner**        | Backend Guild — Express Track                 |
-| **Path Server**  | `apps/server/src/modules/inventoryMovement/`  |
-| **Path Client**  | `apps/client/src/modules/inventoryMovement/`  |
-| **Base URL API** | `/api/v1/inventory-movements`                 |
-| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                |
-| **Audiencia**    | Engineers, Architects, QA, Security Reviewers |
-
-### Historial de Revisiones
-
-| Versión | Fecha      | Autor    | Cambios                                                                                                                                                                                                      |
-| ------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1.0.0   | 2026-06-11 | Docs Bot | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Se documentan 4 endpoints server, 4 hooks RTK Query client, 3 componentes client, esquemas Joi/Zod, 1 modelo Prisma. |
+| Campo            | Valor                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| **Módulo**       | `inventoryMovement`                                                                              |
+| **Estado real**  | Listado operativo · Create bloqueado en persistencia · Cliente con URL rota (C-1, H-1)           |
+| **Path Server**  | `apps/server/src/modules/inventoryMovement/` (`.ts`)                                             |
+| **Path Client**  | `apps/client/src/modules/inventoryMovement/` (`.jsx`, `.js`)                                     |
+| **Base URL API** | `/api/v1/inventory-movement` (server) · cliente llama `/inventory-movements`                     |
+| **Mounted at**   | `apps/server/src/routes/v1/index.ts:42` → `router.use('/inventory-movement', inventoryMovement)` |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-### 2.1 Propósito
+Registro de **movimientos de inventario** por producto/almacén con tipo (`ENTRY`, `EXIT`, `TRANSFERENCE`, `ADJUSTMENT`), cantidad, motivo y opcionales `purchaseId`/`saleId`.
 
-El módulo **InventoryMovement** registra todos los movimientos de inventario del sistema: entradas, salidas,
-transferencias y ajustes. Cada movimiento está vinculado a un producto y almacén, con cantidad, tipo y razón opcional.
-Los movimientos pueden asociarse opcionalmente a compras (`purchaseId`) o ventas (`saleId`) para trazabilidad
-transaccional.
+**Funcionalidades previstas:**
 
-Funcionalidades principales:
+- Listado paginado con filtros por producto, almacén, tipo y rango de fechas.
+- Alta, edición parcial y borrado de movimientos.
+- Vínculo opcional a compra/venta que originó el movimiento.
 
-- **Registro de Movimientos**: CRUD completo de movimientos de inventario con tipo (ENTRY/EXIT/TRANSFERENCE/ADJUSTMENT).
-- **Trazabilidad por Producto/Almacén**: Cada movimiento vinculado a un producto y almacén específico.
-- **Vinculación Transaccional**: Asociación opcional con compras (`purchaseId`) y ventas (`saleId`).
-- **Filtros y Paginación**: Búsqueda por producto, almacén, tipo y rango de fechas.
-- **Auditoría**: Trazabilidad de creador y última modificación con timestamps.
-
-### 2.2 Alcance Funcional
-
-| ID    | Función                                     | Actor         | Cubre                                                                                         |
-| ----- | ------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------- |
-| F-001 | Listar movimientos con filtros y paginación | Autenticado   | GET `/api/v1/inventory-movements` con `checkRoleAuthOrPermisssion(canViewInventory)`          |
-| F-002 | Crear movimiento de inventario              | ADMIN/MANAGER | POST `/api/v1/inventory-movements` con `checkRoleAuthOrPermisssion(canCreateInventory)`       |
-| F-003 | Actualizar movimiento de inventario         | ADMIN/MANAGER | PATCH `/api/v1/inventory-movements/:id` con `checkRoleAuthOrPermisssion(canEditInventory)`    |
-| F-004 | Eliminar movimiento de inventario           | ADMIN/MANAGER | DELETE `/api/v1/inventory-movements/:id` con `checkRoleAuthOrPermisssion(canDeleteInventory)` |
-
-### 2.3 Dependencias
-
-| Módulo        | Relación                     | Detalle                                                                        |
-| ------------- | ---------------------------- | ------------------------------------------------------------------------------ |
-| **Products**  | FK `productId`               | Cada movimiento pertenece a un producto (relación `inventoryMovementProduct`)  |
-| **Warehouse** | FK `warehouseId`             | Cada movimiento pertenece a un almacén (relación `inventoryMovementWarehouse`) |
-| **Users**     | FK `createdBy` / `updatedBy` | Auditoría de creación y modificación                                           |
-| **Purchase**  | FK `purchaseId` (opcional)   | Vinculación con compras (relación `inventoryMovementPurchase`)                 |
-| **Sale**      | FK `saleId` (opcional)       | Vinculación con ventas (relación `inventoryMovementSale`)                      |
+**Funcionalidades operativas hoy:** listado paginado con filtros `productId`, `warehouseId`, `type`. El alta falla al persistir porque `createInventoryMovement` no completa `createdBy`/`createdOn` (obligatorios en BD) y el cliente usa una ruta que no existe. Los filtros `startDate`/`endDate` se aceptan en Joi pero el service no los usa.
 
 ---
 
 ## 3. Contexto y Alcance
 
-### 3.1 Contexto de Negocio
+```
+[Admin/Manager] ──JWT+CSRF──▶ inventoryMovement ──▶ /api/v1/inventory-movement
+                                         ├── N:1 ──▶ products (productId)
+                                         ├── N:1 ──▶ warehouse (warehouseId)
+                                         ├── N:1? ─▶ purchase (purchaseId)
+                                         ├── N:1? ─▶ sale (saleId)
+                                         └── N:1 ──▶ users (createdBy/updatedBy)
+```
 
-El módulo InventoryMovement es el registro de auditoría de todos los cambios en el inventario. A diferencia del módulo
-Stock (que refleja el estado actual), InventoryMovement captura eventos: cuando entra stock, cuando sale, cuando se
-transfiere entre almacenes o cuando se realiza un ajuste manual. Está diseñado para ser el "libro mayor" del inventario.
-
-### 3.2 Límites del Módulo
-
-**Incluye:**
-
-- CRUD completo de movimientos de inventario
-- Filtros por producto, almacén, tipo y rango de fechas
-- Paginación con COUNT separado (metadatos correctos)
-- Segregación por permisos CRUD (canViewInventory, canCreateInventory, canEditInventory, canDeleteInventory)
-
-**No incluye:**
-
-- Actualización automática de stock al crear movimiento (no hay trigger que sincronice stock con movimientos)
-- Notificaciones de movimientos
-- Reportes agregados de movimientos (solo listado plano)
-- Historial de cambios por movimiento (solo timestamps de última modificación)
+**In-Scope**: CRUD de movimientos, filtros y paginación.
+**Out-of-Scope**: recálculo de stock (módulo `stock`; aquí no se actualiza `stock.quantity` al crear/editar/borrar), transferencias multi-almacén reales, validación de stock disponible.
 
 ---
 
 ## 4. Restricciones
 
-| ID   | Restricción                                                                            | Tipo         |
-| ---- | -------------------------------------------------------------------------------------- | ------------ |
-| R-01 | PostgreSQL como única base de datos soportada (Prisma ORM)                             | Técnica      |
-| R-02 | Paginación obligatoria en GET `/` — `getSafePagination` requiere `limit` y `page`      | Técnica      |
-| R-03 | `type` restringido a enum `movementType` (ENTRY, EXIT, TRANSFERENCE, ADJUSTMENT)       | Dominio      |
-| R-04 | `reason` limitado a 200 caracteres (`VarChar(200)` en BD)                              | Datos        |
-| R-05 | `quantity` debe ser positivo (>0 en server Joi, >0 en client Zod)                      | Dominio      |
-| R-06 | Autenticación JWT obligatoria en todos los endpoints (middleware global `verifyToken`) | Seguridad    |
-| R-07 | POST/PATCH/DELETE restringidos a roles ADMIN y MANAGER (USER no puede mutar)           | Autorización |
+| ID   | Restricción                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------- |
+| C-01 | PostgreSQL + Prisma ORM                                                                     |
+| C-02 | Express + React + RTK Query                                                                 |
+| C-03 | `verifyToken` en todo el router                                                             |
+| C-04 | Roles: ADMIN, MANAGER, USER en GET; **ADMIN/MANAGER** en POST/PATCH/DELETE                  |
+| C-05 | Permisos `canViewInventory`, `canCreateInventory`, `canEditInventory`, `canDeleteInventory` |
+| C-06 | `type` enum `movementType` (ENTRY/EXIT/TRANSFERENCE/ADJUSTMENT)                             |
+| C-07 | `quantity` entero positivo                                                                  |
+| C-08 | Paginación con `getSafePagination` (cap 100)                                                |
 
 ---
 
 ## 5. Stack Tecnológico
 
-| Capa             | Tecnología                | Versión | Uso                                                           |
-| ---------------- | ------------------------- | ------- | ------------------------------------------------------------- |
-| Server Runtime   | Node.js                   | —       | Entorno de ejecución del backend                              |
-| Server Framework | Express.js                | —       | Router HTTP y middleware pipeline                             |
-| ORM              | Prisma                    | —       | `prisma.inventoryMovement.*` para todas las operaciones       |
-| DB               | PostgreSQL                | —       | Persistencia de datos                                         |
-| Validation       | Joi                       | —       | Esquemas de validación en server (`inventoryMovement.joi.js`) |
-| Auth             | JWT + custom middleware   | —       | `verifyToken`, `checkRoleAuthOrPermisssion`                   |
-| Client Runtime   | React 18                  | —       | UI del módulo                                                 |
-| Client State     | Redux Toolkit (RTK Query) | —       | API calls y caching (`inventoryMovementAPI.js`)               |
-| Client Forms     | react-hook-form + Zod     | —       | Validación de formularios client-side                         |
-| Client UI        | shadcn/ui + Tailwind      | —       | Componentes de UI                                             |
-| Client Dates     | date-fns                  | —       | Formateo de fechas                                            |
-| Client i18n      | react-i18next             | —       | Traducciones                                                  |
+Express, Prisma, PostgreSQL, Joi, React, RTK Query, React Hook Form + Zod, react-i18next, shadcn/ui.
 
 ---
 
-## 6. Arquitectura del Módulo (Overview)
+## 6. Arquitectura del Módulo
 
-### 6.1 C4 Nivel 1 (Contexto)
-
-```text
-[Usuario Autenticado] --> [InventoryMovement API /api/v1/inventory-movements]
-    |
-    |--> [GET /] con filtros → PostgreSQL (Prisma findMany + count)
-    |--> [POST /] Crear → PostgreSQL (Prisma create)
-    |--> [PATCH /:id] Actualizar → PostgreSQL (Prisma update)
-    |--> [DELETE /:id] Eliminar → PostgreSQL (Prisma delete)
 ```
-
-### 6.2 C4 Nivel 2 (Contenedores — Server)
-
-```text
-[Routes] --> [Controller] --> [Service] --> [DAO]
-                                              |
-                                              v
-                                        [Prisma ORM]
-                                              |
-                                              v
-                                        [PostgreSQL]
-```
-
-### 6.3 C4 Nivel 2 (Contenedores — Client)
-
-```text
-[InventoryMovement.jsx (Page)]
-    |
-    |--> [InventoryMovementFiltersForm] → react-hook-form → dispatches filters
-    |--> [InventoryMovementDatatable] → DataTable → 7 columnas
-    |--> [InventoryMovementDialog] → react-hook-form + Zod → CRUD mutations
-    |
-    v
-[inventoryMovementAPI.js (RTK Query)]
-    |
-    v
-[InventoryMovement API /api/v1/inventory-movements]
-```
-
----
-
-## 7. Vista de Building Blocks — Server
-
-### 7.1 Estructura de Archivos
-
-```text
 apps/server/src/modules/inventoryMovement/
-├── routes.js              # Definición de rutas + middleware + OpenAPI docs
-├── controller.js          # Handlers HTTP (4 funciones exportadas)
-├── service.js             # Lógica de negocio (4 funciones exportadas)
-├── dao.js                 # Acceso a datos (Prisma ORM)
-└── schemas/
-    └── inventoryMovement.joi.js  # Esquemas de validación Joi (3 schemas)
-```
+├── types.ts                              # InventoryMovement, inputs, filtros
+├── dao.ts                                # getAllInventoryMovements + count, create/update/delete
+├── service.ts                            # paginación, delegación
+├── controller.ts                         # 4 handlers
+├── routes.ts                             # 4 rutas + RBAC + Joi
+└── schemas/inventoryMovement.joi.ts      # filters, create, update
 
-### 7.2 Capa de Rutas (`routes.js`)
-
-**Middleware global:** `router.use(verifyToken)` — todas las rutas requieren JWT.
-
-| Método | Ruta   | Middleware Adicional                                                                                                 | Handler                       | Permiso            |
-| ------ | ------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------ |
-| GET    | `/`    | `checkRoleAuthOrPermisssion(canViewInventory)`, `validateQueryParams(inventoryMovementFiltersSchema)`                | `getAllInventoryMovements`    | canViewInventory   |
-| POST   | `/`    | `checkRoleAuthOrPermisssion(canCreateInventory)`, `validateSchema(inventoryMovementCreateSchema)`                    | `createInventoryMovement`     | canCreateInventory |
-| PATCH  | `/:id` | `checkRoleAuthOrPermisssion(canEditInventory)`, `validatePathParam`, `validateSchema(inventoryMovementUpdateSchema)` | `updateInventoryMovementById` | canEditInventory   |
-| DELETE | `/:id` | `checkRoleAuthOrPermisssion(canDeleteInventory)`, `validatePathParam`                                                | `deleteInventoryMovementById` | canDeleteInventory |
-
-**Roles permitidos:**
-
-- GET: ADMIN, MANAGER, USER
-- POST/PATCH/DELETE: ADMIN, MANAGER (USER no tiene permisos de mutación)
-
-**OpenAPI docs:** Decoradores `@openapi` incluidos en GET, POST y DELETE (PATCH no tiene decorador).
-
-### 7.3 Capa de Controlador (`controller.js`)
-
-4 funciones exportadas, todas envueltas en `handleCatchErrorAsync`:
-
-| Función                       | Parámetros                                                                                     | Respuesta                             |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `getAllInventoryMovements`    | `req.safeQuery` (productId, warehouseId, type, limit, page) — **no propaga startDate/endDate** | `globalResponse(res, 200, movements)` |
-| `createInventoryMovement`     | `req.body`                                                                                     | `globalResponse(res, 201, ...)`       |
-| `updateInventoryMovementById` | `req.params.id`, `req.body`                                                                    | `globalResponse(res, 200, ...)`       |
-| `deleteInventoryMovementById` | `req.params.id`                                                                                | `globalResponse(res, 200, ...)`       |
-
-**⚠️ Bug R-001:** `startDate` y `endDate` están definidos en el Joi filters schema pero el controlador no los lee ni
-propaga al service/DAO.
-
-**⚠️ Bug R-002:** `createInventoryMovement` no recibe `req.userId` — no se setea `createdBy` en el service. El campo
-`createdBy` es NOT NULL en Prisma, por lo que la creación fallaría o usaría un valor por defecto inexistente.
-
-### 7.4 Capa de Servicio (`service.js`)
-
-Delegación directa a DAO:
-
-- **`getAllInventoryMovements`**: Extrae `getSafePagination({ page, limit })`, valida `take > 0`, delega a DAO
-- **`createInventoryMovement`**: Delegación directa a DAO (sin agregar createdBy/createdOn)
-- **`updateInventoryMovementById`**: Delegación directa a DAO (sin agregar updatedBy/updatedOn)
-- **`deleteInventoryMovementById`**: Conversión de id a Number, delega a DAO
-
-### 7.5 Capa de Acceso a Datos (`dao.js`)
-
-**Prisma ORM** exclusivamente (sin raw SQL).
-
-#### `getAllInventoryMovements` — Prisma findMany
-
-```js
-prisma.inventoryMovement.findMany({
-  where: {
-    ...(productId ? { productId: { equals: productId } } : {}),
-    ...(warehouseId ? { warehouseId: { equals: warehouseId } } : {}),
-    ...(type ? { type: { equals: type } } : {}),
-  },
-  include: { product: true, warehouse: true },
-  orderBy: { createdAt: 'desc' },
-  take,
-  skip,
-});
-```
-
-**⚠️ Bug R-003:** `orderBy` usa `createdAt` pero el campo real en Prisma es `createdOn`. Esto causaría error de columna
-inexistente (Prisma lanza error si el campo no existe en el modelo).
-
-**COUNT separado** — Query independiente para `total` con los mismos filtros:
-
-```js
-const total = await prisma.inventoryMovement.count({ where: { ... } });
-```
-
-Retorna `{ dataList: inventoryMovements, total }`.
-
-#### `createInventoryMovement` — Prisma create
-
-```js
-prisma.inventoryMovement.create({ data, include: { product, warehouse } });
-```
-
-#### `updateInventoryMovementById` — Prisma update
-
-```js
-prisma.inventoryMovement.update({
-  where: { id },
-  data,
-  include: { product, warehouse },
-});
-```
-
-#### `deleteInventoryMovementById` — Prisma delete
-
-```js
-prisma.inventoryMovement.delete({ where: { id } });
-```
-
----
-
-## 8. Vista de Building Blocks — Client
-
-### 8.1 Estructura de Archivos
-
-```text
 apps/client/src/modules/inventoryMovement/
-├── api/
-│   └── inventoryMovementAPI.js         # RTK Query (4 endpoints)
-├── pages/
-│   └── InventoryMovement.jsx           # Página principal
-├── components/
-│   ├── InventoryMovementFiltersForm.jsx # Formulario de filtros (5 campos)
-│   ├── InventoryMovementDatatable.jsx   # Tabla de datos (7 columnas)
-│   └── InventoryMovementDialog.jsx      # Dialog de creación/edición
-└── utils/
-    ├── schema.js                        # Zod schema (InventoryMovementSchema)
-    └── enums.js                         # movementTypes + MOVEMENT_TYPES
-```
-
-### 8.2 RTK Query API (`inventoryMovementAPI.js`)
-
-```js
-const inventoryMovementAPI = createApi({
-  reducerPath: 'inventoryMovementAPI',
-  baseQuery: axiosPrivateBaseQuery({ baseUrl: '...' }),
-  tagTypes: ['InventoryMovement'],
-  endpoints: (builder) => ({ ... })
-})
-```
-
-**Endpoints mapeados:**
-
-| Hook                                     | Método | Ruta                       | Query/Body          | Tags                                     |
-| ---------------------------------------- | ------ | -------------------------- | ------------------- | ---------------------------------------- |
-| `useLazyGetAllInventoryMovementsQuery`   | GET    | `/inventory-movements`     | Sin parámetros (⚠️) | `providesTags: ['InventoryMovement']`    |
-| `useCreateInventoryMovementMutation`     | POST   | `/inventory-movements`     | `body: data`        | `invalidatesTags: ['InventoryMovement']` |
-| `useUpdateInventoryMovementByIdMutation` | PATCH  | `/inventory-movements/:id` | `{ id, data }`      | `invalidatesTags: ['InventoryMovement']` |
-| `useDeleteInventoryMovementByIdMutation` | DELETE | `/inventory-movements/:id` | `id` en path        | `invalidatesTags: ['InventoryMovement']` |
-
-**⚠️ Bug R-004:** `getAllInventoryMovements` query no acepta parámetros (`query: () => ...`). La página llama
-`getAllInventoryMovements({ page, limit, ...filters })` pero los argumentos son ignorados — el backend siempre recibe
-GET sin query params.
-
-### 8.3 Página Principal (`InventoryMovement.jsx`)
-
-Mismo patrón que Stock.jsx con ciclo de vida reactivo:
-
-- **Hooks RTK Query**: `useLazyGetAllInventoryMovementsQuery`, `useUpdateInventoryMovementByIdMutation`,
-  `useCreateInventoryMovementMutation`, `useDeleteInventoryMovementByIdMutation`
-- **Hooks de datos auxiliares**: `useGetAllProductsFiltersQuery`, `useGetAllWarehousesFiltersQuery`
-- **useEffect 2**: Dispara `getAllInventoryMovements` con `{ page, limit, ...filters }` (aunque RTK Query ignora los params)
-- **handleSubmitFilters**: Resetea pageIndex a 0 y actualiza filters
-- **handleSubmit/Delete**: Mismo patrón de AlertDialog en dos pasos
-
-### 8.4 Componentes
-
-#### InventoryMovementFiltersForm
-
-Formulario con `react-hook-form`, 5 campos:
-
-| Campo         | Tipo       | Placeholder        | Source                                               |
-| ------------- | ---------- | ------------------ | ---------------------------------------------------- |
-| `productId`   | Select     | `select_product`   | `products` prop                                      |
-| `warehouseId` | Select     | `select_warehouse` | `warehouses` prop                                    |
-| `type`        | Select     | `select_type`      | `movementTypes` (ENTRY/EXIT/TRANSFERENCE/ADJUSTMENT) |
-| `fdate`       | DatePicker | `from_date`        | Calendar (sin restricción de fecha futura/pasada)    |
-| `tdate`       | DatePicker | `to_date`          | Calendar                                             |
-
-**⚠️ Bug R-005:** Filtro envía `fdate` y `tdate` como nombres de campo pero el backend espera `startDate` y `endDate`.
-Además, los valores son objetos Date mientras que Joi espera strings ISO.
-
-Botones: Search (submit), Add (abre dialog), Clear (resetea form y envía `{}`).
-
-#### InventoryMovementDatatable
-
-Tabla con `DataTable` genérico, 7 columnas:
-
-| Columna   | Accessor         | Formato                                       |
-| --------- | ---------------- | --------------------------------------------- |
-| product   | `product.name`   | raw (acceso a nested object via dot notation) |
-| warehouse | `warehouse.name` | raw                                           |
-| quantity  | `quantity`       | raw number                                    |
-| type      | `type`           | raw enum value                                |
-| reason    | `reason`         | raw string                                    |
-| createdOn | `createdOn`      | `format(new Date(), 'PPP')`                   |
-| updatedOn | `updatedOn`      | `format(new Date(), 'PPP')` o ''              |
-
-Row click → `onEditDialog(row.original)`.
-
-Paginación correcta con `totalRows={total}` (el backend devuelve `{ dataList, total }`).
-
-#### InventoryMovementDialog
-
-Dialog de creación/actualización con `react-hook-form` + `zodResolver(InventoryMovementSchema)`.
-
-**Campos:**
-
-- `productId`: Select (usa native `<select>` con `<option>`, no shadcn Select)
-- `warehouseId`: Select (native)
-- `quantity`: Input type="number"
-- `type`: Select (native) con `Object.values(MOVEMENT_TYPES)`
-- `reason`: Textarea con `maxLength={FIELD_LIMITS.inventoryMovement.reason}` (200)
-
-**Modo edición:**
-
-- Usa `pickDirty` para enviar solo campos modificados
-- Botón Delete visible solo si `selectedRow?.id`
-
-**⚠️ Bug R-006:** El dialog usa native `<select>`/`<option>` en lugar de shadcn `<SelectTrigger>`/`<SelectItem>` —
-inconsistente con otros módulos (Stock, Products).
-
-**⚠️ Bug R-007:** `handleCloseDialog` se llama dentro de `handleSubmit` ANTES de que `await onSubmit(...)` resuelva,
-causando cierre del dialog antes de la confirmación del backend.
-
----
-
-## 9. Vista de Runtime y Flujo de Datos
-
-### 9.1 Flujo: Listar Movimientos
-
-```text
-[Usuario] → [InventoryMovement.jsx useEffect]
-  → useLazyGetAllInventoryMovementsQuery({ page, limit, productId, ... })
-  → (RTK Query ignora params — Bug R-004)
-  → GET /api/v1/inventory-movements
-  → [verifyToken] → [checkRoleAuthOrPermisssion(canViewInventory)]
-  → [validateQueryParams(filtersSchema)] (startDate/endDate no propagados — Bug R-001)
-  → [getAllInventoryMovements controller → service → DAO]
-  → [prisma.inventoryMovement.findMany + count] (orderBy createdAt — Bug R-003)
-  → PostgreSQL
-  → Response: { dataList: [...], total: N } → [InventoryMovementDatatable]
-```
-
-### 9.2 Flujo: Crear Movimiento
-
-```text
-[Usuario] → [InventoryMovementDialog] → react-hook-form → Zod validation
-  → handleSubmit(data) → createInventoryMovement(data).unwrap()
-  → POST /api/v1/inventory-movements
-  → [verifyToken] → [checkRoleAuthOrPermisssion(canCreateInventory)]
-  → [validateSchema(createSchema)] Joi
-  → [createInventoryMovement controller → service → DAO]
-  → [prisma.inventoryMovement.create(data)] (sin createdBy — Bug R-002)
-  → Response 201 → AlertDialog éxito → refetch
-```
-
-### 9.3 Mapa de Estados (State Machine)
-
-| Estado               | Trigger                                        | Siguiente Estado                  |
-| -------------------- | ---------------------------------------------- | --------------------------------- |
-| Idle (carga inicial) | `useEffect` dispara `getAllInventoryMovements` | Loading                           |
-| Loading              | Respuesta OK                                   | Data (tabla renderizada)          |
-| Data                 | Usuario cambia filtros                         | Loading (resetea pageIndex a 0)   |
-| Data                 | Usuario cambia página                          | Loading (nueva pageIndex)         |
-| Data                 | Usuario abre dialog                            | Dialog (create o edit)            |
-| Dialog visible       | Submit exitoso                                 | Data (refetch automático)         |
-| Dialog visible       | Delete exitoso                                 | Data (refetch automático)         |
-| Cualquiera           | Error                                          | Console.error (sin manejo visual) |
-
----
-
-## 10. Modelo de Datos
-
-### 10.1 Modelo Prisma
-
-```prisma
-model inventoryMovement {
-  id                  Int          @id @default(autoincrement())
-  productId           Int          @db.Integer
-  warehouseId         Int          @db.Integer
-  quantity            Int          @db.Integer
-  type                movementType
-  reason              String?      @db.VarChar(200)
-  product             products     @relation("inventoryMovementProduct", fields: [productId], references: [id])
-  warehouse           warehouse    @relation("inventoryMovementWarehouse", fields: [warehouseId], references: [id])
-  createdOn           DateTime     @db.Timestamp(3)
-  createdBy           Int          @db.Integer
-  userMovementCreated users        @relation("inventoryMovementUserCreated", fields: [createdBy], references: [id])
-  updatedOn           DateTime?    @db.Timestamp(3)
-  updatedBy           Int?         @db.Integer
-  userMovementUpdated users?       @relation("inventoryMovementUserUpdated", fields: [updatedBy], references: [id])
-  purchase            purchase?    @relation("inventoryMovementPurchase", fields: [purchaseId], references: [id])
-  purchaseId          Int?         @db.Integer
-  sale                sale?        @relation("inventoryMovementSale", fields: [saleId], references: [id])
-  saleId              Int?         @db.Integer
-}
-
-enum movementType {
-  ENTRY
-  EXIT
-  TRANSFERENCE
-  ADJUSTMENT
-}
-```
-
-### 10.2 Diagrama ER
-
-```text
-┌─────────────────────────────┐
-│      inventoryMovement      │
-├─────────────────────────────┤
-│ id (PK)                     │
-│ productId (FK) ─────────────┼───→ products (id)
-│ warehouseId (FK) ───────────┼───→ warehouse (id)
-│ quantity (Int, > 0)         │
-│ type (movementType enum)    │
-│ reason (VarChar(200)?)      │
-│ createdOn (TS)              │
-│ createdBy (FK) ─────────────┼───→ users (id) "userMovementCreated"
-│ updatedOn (TS?)             │
-│ updatedBy (FK?) ────────────┼───→ users (id) "userMovementUpdated"
-│ purchaseId (FK?) ───────────┼───→ purchase (id)
-│ saleId (FK?) ───────────────┼───→ sale (id)
-└─────────────────────────────┘
-```
-
-### 10.3 Mapeo de Tipos
-
-| Campo       | Prisma       | PostgreSQL     | Joi                                               | Zod Client          |
-| ----------- | ------------ | -------------- | ------------------------------------------------- | ------------------- |
-| id          | Int          | INTEGER        | —                                                 | —                   |
-| productId   | Int          | INTEGER        | number().integer().positive()                     | string().min(1)     |
-| warehouseId | Int          | INTEGER        | number().integer().positive()                     | string().min(1)     |
-| quantity    | Int          | INTEGER        | number().integer().positive()                     | string → int, > 0   |
-| type        | movementType | "movementType" | valid('ENTRY','EXIT','TRANSFERENCE','ADJUSTMENT') | z.enum([...])       |
-| reason      | String?(200) | VARCHAR(200)   | string().max(200).optional()                      | string().optional() |
-| purchaseId  | Int?         | INTEGER        | number().integer().positive().optional()          | string().optional() |
-| saleId      | Int?         | INTEGER        | number().integer().positive().optional()          | string().optional() |
-| createdOn   | DateTime     | TIMESTAMP(3)   | —                                                 | —                   |
-| updatedOn   | DateTime?    | TIMESTAMP(3)   | —                                                 | —                   |
-| createdBy   | Int          | INTEGER        | —                                                 | —                   |
-| updatedBy   | Int?         | INTEGER        | —                                                 | —                   |
-
-### 10.4 Índices y Constraints
-
-| Nombre | Tipo        | Columnas                        |
-| ------ | ----------- | ------------------------------- |
-| PK     | PRIMARY KEY | `(id)`                          |
-| FK     | FOREIGN KEY | `productId` → `products(id)`    |
-| FK     | FOREIGN KEY | `warehouseId` → `warehouse(id)` |
-| FK     | FOREIGN KEY | `createdBy` → `users(id)`       |
-| FK     | FOREIGN KEY | `updatedBy` → `users(id)`       |
-| FK     | FOREIGN KEY | `purchaseId` → `purchase(id)`   |
-| FK     | FOREIGN KEY | `saleId` → `sale(id)`           |
-
----
-
-## 11. Contratos de API
-
-### 11.1 GET /api/v1/inventory-movements — Listar
-
-**Query Parameters:**
-
-| Parámetro   | Tipo     | Requerido | Descripción                                           |
-| ----------- | -------- | --------- | ----------------------------------------------------- |
-| page        | number   | Sí        | Número de página                                      |
-| limit       | number   | Sí        | Items por página                                      |
-| productId   | number   | No        | Filtrar por producto                                  |
-| warehouseId | number   | No        | Filtrar por almacén                                   |
-| type        | enum     | No        | Filtrar por tipo (ENTRY/EXIT/TRANSFERENCE/ADJUSTMENT) |
-| startDate   | ISO date | No        | Fecha inicio (en schema Joi pero no implementado)     |
-| endDate     | ISO date | No        | Fecha fin (en schema Joi pero no implementado)        |
-
-**Response 200:**
-
-```json
-{
-  "error": false,
-  "statusCode": 200,
-  "data": {
-    "dataList": [
-      {
-        "id": 1,
-        "productId": 5,
-        "warehouseId": 2,
-        "quantity": 50,
-        "type": "ENTRY",
-        "reason": "Initial stock",
-        "createdOn": "2026-01-15T10:00:00.000Z",
-        "updatedOn": null,
-        "product": { "id": 5, "name": "Widget A" },
-        "warehouse": { "id": 2, "name": "Main Warehouse" }
-      }
-    ],
-    "total": 1
-  }
-}
-```
-
-### 11.2 POST /api/v1/inventory-movements — Crear
-
-**Request Body:**
-
-```json
-{
-  "productId": 5,
-  "warehouseId": 2,
-  "quantity": 50,
-  "type": "ENTRY",
-  "reason": "Initial stock"
-}
-```
-
-**Response 201:**
-
-```json
-{
-  "error": false,
-  "statusCode": 201,
-  "message": "Inventory movement created successfully",
-  "data": { "id": 1, "productId": 5, ... }
-}
-```
-
-### 11.3 PATCH /api/v1/inventory-movements/:id — Actualizar
-
-**Request Body:** (campos parciales)
-
-```json
-{
-  "quantity": 60,
-  "reason": "Corrected count"
-}
-```
-
-**Response 200:**
-
-```json
-{
-  "error": false,
-  "statusCode": 200,
-  "message": "Inventory movement updated successfully"
-}
-```
-
-### 11.4 DELETE /api/v1/inventory-movements/:id — Eliminar
-
-**Response 200:**
-
-```json
-{
-  "error": false,
-  "statusCode": 200,
-  "data": {
-    "message": "Inventory movement deleted successfully"
-  }
-}
+├── api/inventoryMovementAPI.js           # 4 endpoints RTK Query (tag 'InventoryMovement')
+├── pages/InventoryMovement.jsx           # 349 LOC
+├── components/InventoryMovementDatatable.jsx, InventoryMovementDialog.jsx, InventoryMovementFiltersForm.jsx
+└── utils/schema.js, utils/enums.js
 ```
 
 ---
 
-## 12. Reglas de Validación y Esquemas
+## 7. Building Blocks — Server
 
-### 12.1 Server — Joi (`inventoryMovement.joi.js`)
+### Router (routes.ts)
 
-#### `inventoryMovementFiltersSchema`
+Middleware global: `router.use(verifyToken)`.
 
-| Campo       | Tipo   | Reglas                                                             |
-| ----------- | ------ | ------------------------------------------------------------------ |
-| productId   | number | `.integer().positive().optional()`                                 |
-| warehouseId | number | `.integer().positive().optional()`                                 |
-| type        | string | `.valid('ENTRY', 'EXIT', 'TRANSFERENCE', 'ADJUSTMENT').optional()` |
-| startDate   | date   | `.iso().optional()`                                                |
-| endDate     | date   | `.iso().min(Joi.ref('startDate')).optional()`                      |
-| limit       | number | `.integer()`                                                       |
-| page        | number | `.integer()`                                                       |
+| Método | Ruta   | Middlewares                                                                                | Handler                       |
+| ------ | ------ | ------------------------------------------------------------------------------------------ | ----------------------------- |
+| GET    | `/`    | RBAC `{ADMIN,MANAGER,USER + canViewInventory}` → `validateQueryParams(filters)`            | `getAllInventoryMovements`    |
+| POST   | `/`    | RBAC `{ADMIN,MANAGER + canCreateInventory}` → `validateSchema(create)`                     | `createInventoryMovement`     |
+| PATCH  | `/:id` | RBAC `{ADMIN,MANAGER + canEditInventory}` → `validatePathParam` → `validateSchema(update)` | `updateInventoryMovementById` |
+| DELETE | `/:id` | RBAC `{ADMIN,MANAGER + canDeleteInventory}` → `validatePathParam`                          | `deleteInventoryMovementById` |
 
-#### `inventoryMovementCreateSchema`
+### Controller (controller.ts)
 
-| Campo       | Tipo   | Reglas                                                             |
-| ----------- | ------ | ------------------------------------------------------------------ |
-| productId   | number | `.integer().positive().required()`                                 |
-| warehouseId | number | `.integer().positive().required()`                                 |
-| quantity    | number | `.integer().positive().required()`                                 |
-| type        | string | `.valid('ENTRY', 'EXIT', 'TRANSFERENCE', 'ADJUSTMENT').required()` |
-| reason      | string | `.max(200).optional()`                                             |
-| purchaseId  | number | `.integer().positive().optional()`                                 |
-| saleId      | number | `.integer().positive().optional()`                                 |
+- `getAllInventoryMovements(req.safeQuery)` → `200 { dataList, total }` (pasa `productId`, `warehouseId`, `type`, `limit`, `page`; **no** `startDate`/`endDate`).
+- `createInventoryMovement(req.body)` → `201` registro creado (sin `req.userId`).
+- `updateInventoryMovementById(req.params.id, req.body)` → `200` (sin `req.userId`).
+- `deleteInventoryMovementById(req.params.id)` → `200`.
 
-#### `inventoryMovementUpdateSchema`
+### Service (service.ts)
 
-Mismos campos que create, todos `.optional()`.
+- `getAllInventoryMovements({ productId, warehouseId, type, limit, page })`: `getSafePagination`, guard `take > 0`, DAO con `take/skip`; `startDate`/`endDate` no se propagan.
+- `createInventoryMovement(data)`: cast directo a `CreateInventoryMovementData`; **no completa `createdBy`/`createdOn`** (gap reconocido en comentario).
+- `updateInventoryMovementById(id, data)`: delegación directa (no setea `updatedBy`/`updatedOn`).
+- `deleteInventoryMovementById(id)`: lu00ednea recta al DAO.
 
-### 12.2 Client — Zod (`schema.js`)
+### DAO (dao.ts)
 
-**`InventoryMovementSchema`:**
+- `getAllInventoryMovements`: `prisma.inventoryMovement.findMany` con filtros `productId`, `warehouseId`, `type`, `include` de relaciones (product/warehouse/usuarios/purchase/sale), `ORDER BY` implícito + `take/skip`; `count` separado con mismo `where`.
+- `createInventoryMovement`: `prisma.inventoryMovement.create` con `data` (relaciones o FKs según implementación; requiere `createdBy`/`createdOn`).
+- `updateInventoryMovementById`: `prisma.inventoryMovement.update({ where: { id }, data })`.
+- `deleteInventoryMovementById`: `prisma.inventoryMovement.delete`.
 
-| Campo       | Tipo         | Reglas                                            |
-| ----------- | ------------ | ------------------------------------------------- |
-| productId   | string       | `.min(1)`                                         |
-| warehouseId | string       | `.min(1)`                                         |
-| quantity    | string → int | `transform(parseInt)`, `refine(val > 0)`          |
-| type        | enum         | `z.enum([ENTRY, EXIT, TRANSFERENCE, ADJUSTMENT])` |
-| reason      | string       | `.optional()`                                     |
-| purchaseId  | string       | `.optional()`                                     |
-| saleId      | string       | `.optional()`                                     |
+### Tipos (types.ts)
 
-**`passthrough()`:** Permite campos adicionales.
+`InventoryMovement`, `MovementType` (enum Prisma), `InventoryMovementWithRelations`, `CreateInventoryMovementInput`, `UpdateInventoryMovementInput`, `InventoryMovementFilters`, `InventoryMovementDaoFilters`, `CreateInventoryMovementData`, `UpdateInventoryMovementData`, `InventoryMovementServiceResult`.
 
-### 12.3 Field Limits
+### Validación Joi (schemas/inventoryMovement.joi.ts)
 
-| Ubicación                               | Campo                    | Límite         |
-| --------------------------------------- | ------------------------ | -------------- |
-| `FIELD_LIMITS.inventoryMovement.reason` | reason (client Textarea) | 200 caracteres |
-| Joi schema                              | reason (server)          | `max(200)`     |
-| Prisma schema                           | reason                   | `VarChar(200)` |
-
-**Consistente:** Límite 200 en las 3 capas.
-
----
-
-## 13. Seguridad y Autorización
-
-### 13.1 Autenticación
-
-- Middleware `verifyToken` aplicado globalmente via `router.use(verifyToken)`
-- JWT requerido en header `Authorization: Bearer <token>`
-
-### 13.2 Permisos CRUD
-
-| Acción              | Permiso              | Roles                    |
-| ------------------- | -------------------- | ------------------------ |
-| Ver movimientos     | `canViewInventory`   | ADMIN, MANAGER, **USER** |
-| Crear movimiento    | `canCreateInventory` | ADMIN, MANAGER           |
-| Editar movimiento   | `canEditInventory`   | ADMIN, MANAGER           |
-| Eliminar movimiento | `canDeleteInventory` | ADMIN, MANAGER           |
-
-**Diferencia clave con Stock:** USER solo puede **ver** movimientos, no puede crearlos/editarlos/eliminarlos.
-
-### 13.3 Validación de Parámetros
-
-- `validateQueryParams(filtersSchema)` en GET — sanitiza query params
-- `validatePathParam` en PATCH/DELETE — valida que `id` sea número
-- `validateSchema(createSchema/updateSchema)` — valida body
-
-### 13.4 OWASP Consideraciones
-
-| Riesgo          | Mitigación                                                                                               |
-| --------------- | -------------------------------------------------------------------------------------------------------- |
-| SQL Injection   | Prisma ORM parametriza automáticamente — sin raw SQL                                                     |
-| IDOR            | No hay verificación de propiedad — cualquier ADMIN/MANAGER puede modificar/eliminar cualquier movimiento |
-| Mass Assignment | `validateSchema` con Joi evita campos extra. Zod usa `.passthrough()` pero no afecta al backend          |
-
----
-
-## 14. Manejo de Errores
-
-### 14.1 Patrón General
-
-- Controller: `handleCatchErrorAsync` async wrapper
-- Errores de validación Joi: manejados por middleware `validateSchema` / `validateQueryParams` / `validatePathParam`
-- Errores de Prisma: **sin manejo específico** — errores `P2025` (not found) y `P2002` (unique) se propagan como 500
-
-### 14.2 Formatos de Error
-
-Mismo formato estándar que otros módulos:
-
-```json
-{
-  "error": true,
-  "statusCode": 400,
-  "message": "\"quantity\" must be a positive number"
-}
+```ts
+inventoryMovementFiltersSchema: productId?, warehouseId?, type? (ENTRY|EXIT|TRANSFERENCE|ADJUSTMENT),
+                                startDate?/endDate? (iso, endDate >= startDate), limit (1..100), page (1..1000)
+inventoryMovementCreateSchema:  productId req, warehouseId req, quantity (int > 0 req), type req,
+                                reason (≤200), purchaseId?, saleId?
+inventoryMovementUpdateSchema:  todos opcionales (mismos campos)
 ```
 
-**⚠️ Bug R-008:** Sin manejo de Prisma `P2025` (record not found) en update/delete — devuelve 500 en lugar de 404.
+---
+
+## 8. Building Blocks — Client
+
+### RTK Query (api/inventoryMovementAPI.js)
+
+Tag `InventoryMovement`. Endpoints: `getAllInventoryMovements` (`GET /inventory-movements`), `createInventoryMovement` (`POST /inventory-movements`), `updateInventoryMovementById` (`PATCH /inventory-movements/:id`), `deleteInventoryMovementById` (`DELETE /inventory-movements/:id`).
+
+⚠️ El server monta `/api/v1/inventory-movement` (singular) → **todas las llamadas del cliente devuelven 404** (H-1).
+
+### Página (pages/InventoryMovement.jsx, 349 LOC)
+
+Estado de listado, filtros, paginación y diálogo; handlers de guardar/eliminar con alertas; carga catálogos de productos y almacenes para el formulario.
+
+### Componentes
+
+- **InventoryMovementDatatable.jsx** (72 LOC): tabla de movimientos (producto, almacén, tipo, cantidad, motivo, fecha, usuario).
+- **InventoryMovementDialog.jsx** (306 LOC): formulario alta/edición (`productId`, `warehouseId`, `quantity`, `type`, `reason`, `purchaseId`, `saleId`).
+- **InventoryMovementFiltersForm.jsx** (290 LOC): filtros por producto, almacén, tipo y fechas (`startDate`, `endDate`).
+
+### Utils
+
+- `schema.js` (34 LOC): `InventoryMovementSchema` Zod: `productId`/`warehouseId` string no vacío, `quantity` string→int > 0, `type` enum, `reason?`, `purchaseId?`, `saleId?`, `.passthrough()`.
+- `enums.js` (13 LOC): `movementTypes` y `MOVEMENT_TYPES` (`ENTRY`, `EXIT`, `TRANSFERENCE`, `ADJUSTMENT`).
 
 ---
 
-## 15. Conceptos Transversales (Cross-Cutting)
+## 9. Modelo de Datos
 
-### 15.1 Paginación
+### `inventoryMovement` (schema.prisma:510-530)
 
-- Server: `getSafePagination({ page, limit })` → `{ take, skip }`
-- DAO: `findMany` con `take`/`skip` + `count` separado con mismos filtros
-- Client: Estado `pagination` con `pageIndex` (0-based) y `pageSize` (default 20)
-- **Metadatos correctos:** `{ dataList, total }` — a diferencia de Stock
+| Columna       | Tipo         | Constraints / default    |
+| ------------- | ------------ | ------------------------ |
+| `id`          | Int          | PK autoincrement         |
+| `productId`   | Int          | FK → products.id         |
+| `warehouseId` | Int          | FK → warehouse.id        |
+| `quantity`    | Int          |                          |
+| `type`        | movementType |                          |
+| `reason`      | String?      | VarChar(200)             |
+| `createdBy`   | Int          | FK → users.id (NOT NULL) |
+| `createdOn`   | DateTime     | Timestamp(3) (NOT NULL)  |
+| `updatedBy`   | Int?         | FK → users.id            |
+| `updatedOn`   | DateTime?    | Timestamp(3)             |
+| `purchaseId`  | Int?         | FK → purchase.id         |
+| `saleId`      | Int?         | FK → sale.id             |
 
-### 15.2 i18n
+### `enum movementType` (schema.prisma:531-536)
 
-Todas las etiquetas UI usan `useTranslation()` con claves como:
+`ENTRY`, `EXIT`, `TRANSFERENCE`, `ADJUSTMENT`.
 
-- `inventory_movements`, `add_inventory_movement`, `edit_inventory_movement`
-- `from_date`, `to_date`, `select_type`, `reason`
-- `zod.inventoryMovement.*` — mensajes de error Zod internacionalizados
+### Relaciones
 
-### 15.3 Auditoría
-
-- `createdOn` / `createdBy`: Existen en el modelo Prisma pero **no se setean** en service.createInventoryMovement (⚠️
-  Bug R-002)
-- `updatedOn` / `updatedBy`: Existen en el modelo pero **no se setean** en service.updateInventoryMovementById
-- Prisma no usa `@default(now())` para `createdOn` — el campo debe ser provisto explícitamente
-
-### 15.4 Vinculación Transaccional
-
-- `purchaseId` opcional: vincula movimiento a una compra
-- `saleId` opcional: vincula movimiento a una venta
-- Estas relaciones solo se usan para trazabilidad, no para lógica automática
+N:1 `products` (`inventoryMovementProduct`), N:1 `warehouse` (`inventoryMovementWarehouse`), N:1 `users` (`inventoryMovementUserCreated`/`UserUpdated`), N:1 opcional `purchase` (`inventoryMovementPurchase`) y `sale` (`inventoryMovementSale`). Sin soft-delete, sin índices propios.
 
 ---
 
-## 16. Requisitos de Calidad
+## 10. Contratos de API
 
-| ID   | Atributo       | Escenario                                            | Métrica                    |
-| ---- | -------------- | ---------------------------------------------------- | -------------------------- |
-| Q-01 | Rendimiento    | GET con `findMany` + `count` con includes            | < 200ms para 10K registros |
-| Q-02 | Consistencia   | Datos referencialmente íntegros (FKs)                | Zero huérfanos             |
-| Q-03 | Seguridad      | Endpoints de mutación restringidos a ADMIN/MANAGER   | Sin accesos no autorizados |
-| Q-04 | Mantenibilidad | Arquitectura 4-capas (routes→controller→service→dao) | Bajo acoplamiento          |
-| Q-05 | Cobertura      | Sin tests unitarios ni de integración                | ❌ 0% cobertura            |
+Base `/api/v1` · Auth Bearer · CSRF en mutaciones.
 
----
+### `GET /inventory-movement`
 
-## 17. Decisiones de Diseño (ADRs)
+Query (whitelist): `productId?`, `warehouseId?`, `type?` (enum), `startDate?`/`endDate?` (ISO, `endDate >= startDate`), `page?` 1..1000, `limit?` 1..100 (default 20).
+`200` → `{ dataList: [movement con relaciones], total }` · `400` · `401` · `403`. **Fechas aceptadas pero ignoradas en el filtro (M-1).**
 
-### ADR-001: Prisma ORM Exclusivo vs Raw SQL
+### `POST /inventory-movement`
 
-| Contexto     | El módulo InventoryMovement no requiere consultas complejas con JOINs ni campos computados            |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| Decisión     | Usar `prisma.inventoryMovement.*` con `include` para todas las operaciones                            |
-| Consecuencia | + Type-safety de Prisma. + Código más legible. - Dependencia de Prisma para queries complejas futuras |
+Body: `{ productId, warehouseId, quantity (>0), type, reason?, purchaseId?, saleId? }`.
+`201` → registro creado · `400` · `401` · `403` (solo ADMIN/MANAGER) · `500` (hoy: falta `createdBy`/`createdOn`, C-1).
 
-### ADR-002: COUNT Separado vs SQL_CALC_FOUND_ROWS
+### `PATCH /inventory-movement/:id`
 
-| Contexto     | Se requiere paginación con metadatos de total                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- |
-| Decisión     | Usar `prisma.inventoryMovement.count()` con los mismos filtros que `findMany`                                       |
-| Consecuencia | + Dos queries separadas (una para datos, otra para count). - Consistencia garantizada al duplicar lógica de filtros |
+Path numérico. Body parcial. `200` → actualizado · `400` · `401` · `403` · `404`/`204`.
 
-### ADR-003: Servicio Sin Lógica de Auditoría
+### `DELETE /inventory-movement/:id`
 
-| Contexto     | El service.createInventoryMovement no agrega `createdBy`/`createdOn`                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Decisión     | No implementar auditoría en service (actual)                                                                                               |
-| Consecuencia | - `createdBy` no se setea → error en BD (NOT NULL). - `updatedBy` no se setea en updates. - Inconsistencia con módulo Stock que sí lo hace |
+`200` → eliminado · `401` · `403` · `404`.
 
 ---
 
-## 18. Riesgos y Deuda Técnica
+## 11. Validación
 
-### 18.1 Bugs Conocidos
+### Joi (Server) — `schemas/inventoryMovement.joi.ts`
 
-| ID        | Severidad     | Descripción                                                                                                                       | Archivo                            | Línea              |
-| --------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------ |
-| **R-001** | 🟠 **Medium** | `startDate`/`endDate` en Joi filters schema pero controlador no los propaga al service/DAO. Filtros de fecha inoperantes.         | `controller.js`                    | L25                |
-| **R-002** | 🔴 **High**   | `createInventoryMovement` no recibe `req.userId` — no setea `createdBy`. Campo NOT NULL en Prisma → error 500.                    | `service.js`                       | L53-55             |
-| **R-003** | 🔴 **High**   | DAO usa `orderBy: { createdAt: 'desc' }` pero el campo Prisma es `createdOn`. Columna inexistente → error.                        | `dao.js`                           | L49-51             |
-| **R-004** | 🟠 **Medium** | RTK Query `getAllInventoryMovements` no acepta params. Filtros/paginación del cliente nunca llegan al backend.                    | `inventoryMovementAPI.js`          | L12-17             |
-| **R-005** | 🟡 **Low**    | Filtros `fdate`/`tdate` enviados desde el cliente pero backend espera `startDate`/`endDate`. Además, Date objects vs ISO strings. | `InventoryMovementFiltersForm.jsx` | L163-243           |
-| **R-006** | 🟢 **Info**   | Dialog usa native `<select>`/`<option>` en vez de shadcn `<SelectTrigger>`/`<SelectItem>` — inconsistencia UI                     | `InventoryMovementDialog.jsx`      | L104-134, L156-164 |
-| **R-007** | 🟡 **Low**    | `handleCloseDialog()` llamado antes de que `await onSubmit()` resuelva en `handleSubmit` → dialog se cierra antes de confirmación | `InventoryMovementDialog.jsx`      | L67-74             |
-| **R-008** | 🟠 **Medium** | Sin manejo de Prisma `P2025` (not found) en update/delete — devuelve 500 en lugar de 404                                          | `dao.js`                           | —                  |
-| **R-009** | 🟢 **Info**   | Sin OpenAPI decorator para PATCH `/:id` (GET, POST, DELETE tienen, PATCH no)                                                      | `routes.js`                        | L143               |
-| **R-010** | 🟢 **Info**   | Sin unit tests ni integration tests                                                                                               | —                                  | —                  |
+Como en §7; `allowUnknown:false` estricto.
 
-### 18.2 Deuda Técnica
+### Zod (Client) — `utils/schema.js`
 
-| ID   | Deuda                                  | Impacto                                     | Esfuerzo estimado                                |
-| ---- | -------------------------------------- | ------------------------------------------- | ------------------------------------------------ |
-| D-01 | Auditoría no implementada (R-002)      | Funcional — creación falla por NOT NULL     | Bajo (agregar userId al service)                 |
-| D-02 | `createdAt` vs `createdOn` (R-003)     | Funcional — query falla con error de BD     | Bajo (corregir a `createdOn`)                    |
-| D-03 | RTK Query sin params (R-004)           | Funcional — filtros/paginación no funcionan | Medio (agregar `params` a la query)              |
-| D-04 | Filtros de fecha rotos (R-001 + R-005) | Funcional — filtros de fecha inoperantes    | Medio (propagar en controller y alinear nombres) |
-| D-05 | Sin tests                              | QA — riesgo de regresiones                  | Alto                                             |
+`InventoryMovementSchema`: `productId`/`warehouseId` string; `quantity` string → int > 0; `type` enum; opcionales; `.passthrough()`.
+
+**Mismatch conocido:** el cliente envía `productId`/`warehouseId` como strings (Joi exige números enteros → 400). El formulario debe convertir a número.
 
 ---
 
-## 19. Glosario
+## 12. Seguridad
 
-| Término                      | Definición                                                               |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| **Movimiento de Inventario** | Registro de entrada, salida, transferencia o ajuste de stock             |
-| **ENTRY**                    | Movimiento que incrementa el stock (compra, devolución, ajuste positivo) |
-| **EXIT**                     | Movimiento que decrementa el stock (venta, consumo, pérdida)             |
-| **TRANSFERENCE**             | Movimiento entre almacenes (cambia ubicación, no cantidad total)         |
-| **ADJUSTMENT**               | Corrección manual de inventario (sobrante/faltante)                      |
-| **Razón (Reason)**           | Descripción textual opcional del motivo del movimiento (max 200 chars)   |
+**Limpio (verificado):**
+
+- Auth: `router.use(verifyToken)`.
+- Authz: RBAC por endpoint; GET permite USER; mutaciones solo ADMIN/MANAGER; fail-closed.
+- Sin SQL crudo (Prisma).
+- Path param validado (`validatePathParam`).
+- Joi whitelist estricta.
+- Paginación acotada.
+
+**Hallazgos:**
+
+- **[HIGH] A04** — `createInventoryMovement`: `createdBy` no se toma del JWT (no pasa `req.userId`); el JSDoc de controller no lo contempla. Si llegara desde el body sería spoofeable; actualmente el service no lo rellena (C-1).
+- **[LOW] A01** — `verifyRole.ts`: bypass ADMIN por `isAdmin`/`roleId===1`/`jwtId===1`.
+- **[MEDIUM] A04** — rate limiter general no registrado.
+- **[LOW] A01** — Create/update/delete no auditan quién realiza la operación ni si se ajustó stock.
 
 ---
 
-## 20. Apéndices
+## 13. Bugs y Deuda Técnica (estado real)
 
-### 20.1 Referencias
+### CRITICAL (bloqueantes)
 
-| Recurso               | Ubicación                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| Prisma Model          | `apps/server/prisma/schema.prisma` (línea 397, model `inventoryMovement`)                |
-| Server Routes         | `apps/server/src/modules/inventoryMovement/routes.js`                                    |
-| Server Controller     | `apps/server/src/modules/inventoryMovement/controller.js`                                |
-| Server Service        | `apps/server/src/modules/inventoryMovement/service.js`                                   |
-| Server DAO            | `apps/server/src/modules/inventoryMovement/dao.js`                                       |
-| Server Joi Schemas    | `apps/server/src/modules/inventoryMovement/schemas/inventoryMovement.joi.js`             |
-| Client API            | `apps/client/src/modules/inventoryMovement/api/inventoryMovementAPI.js`                  |
-| Client Page           | `apps/client/src/modules/inventoryMovement/pages/InventoryMovement.jsx`                  |
-| Client Filters        | `apps/client/src/modules/inventoryMovement/components/InventoryMovementFiltersForm.jsx`  |
-| Client Datatable      | `apps/client/src/modules/inventoryMovement/components/InventoryMovementDatatable.jsx`    |
-| Client Dialog         | `apps/client/src/modules/inventoryMovement/components/InventoryMovementDialog.jsx`       |
-| Client Zod Schema     | `apps/client/src/modules/inventoryMovement/utils/schema.js`                              |
-| Client Enums          | `apps/client/src/modules/inventoryMovement/utils/enums.js`                               |
-| Field Limits Config   | `apps/client/src/config/fieldLimits.js` (línea 70: `inventoryMovement: { reason: 200 }`) |
-| Permissions Constants | `apps/server/src/utils/constants/enums.js` (PERMISSIONCODES.canViewInventory, etc.)      |
+**C-1 — `POST /inventory-movement` no puede persistir** `[correctness]`
+El modelo exige `createdBy` (FK users) y `createdOn`; `service.createInventoryMovement` pasa el body sin añadirlos (`data as CreateInventoryMovementData`, comentario "esta ruta todavía no completa") y el controller no pasa `req.userId`. Resultado: Prisma falla en `create` → 500.
+**Fix:** controller pasa `req.userId`; service fija `createdBy: Number(userId)`, `createdOn: new Date()`; idem `updatedBy`/`updatedOn` en PATCH.
 
-### 20.2 Endpoints Resumidos
+### HIGH
 
-| Método | Ruta                              | Permiso            | Roles                | Uso                   |
-| ------ | --------------------------------- | ------------------ | -------------------- | --------------------- |
-| GET    | `/api/v1/inventory-movements`     | canViewInventory   | ADMIN, MANAGER, USER | Listar movimientos    |
-| POST   | `/api/v1/inventory-movements`     | canCreateInventory | ADMIN, MANAGER       | Crear movimiento      |
-| PATCH  | `/api/v1/inventory-movements/:id` | canEditInventory   | ADMIN, MANAGER       | Actualizar movimiento |
-| DELETE | `/api/v1/inventory-movements/:id` | canDeleteInventory | ADMIN, MANAGER       | Eliminar movimiento   |
+**H-1 — URLs del cliente no coinciden con el mount del servidor** `[correctness]`
+Server: `router.use('/inventory-movement', inventoryMovement)` (`routes/v1/index.ts:42`). Cliente: `inventoryMovementAPI.js` usa `/inventory-movements` (plural) en los 4 endpoints → todas las peticiones del cliente son 404.
+**Fix:** alinear el path (cliente a `/inventory-movement` o montar `/inventory-movements` en servidor) y fijar test de contrato.
 
-### 20.3 Hooks RTK Exportados
+**H-2 — El create no actualiza `stock`; no valida stock disponible** `[domain:invariant]`
+Crear un movimiento `ENTRY`/`EXIT`/`ADJUSTMENT` no modifica `stock.quantity` y no comprueba disponibilidad en `EXIT`/`TRANSFERENCE`. El inventario queda inconsistente con los movimientos. Fix: aplicar el efecto en transacción (`stock` upsert/ajuste) y rechazar EXIT sin stock suficiente.
 
-```js
-useLazyGetAllInventoryMovementsQuery; // GET /inventory-movements (lazy, sin params — Bug R-004)
-useCreateInventoryMovementMutation; // POST /inventory-movements
-useUpdateInventoryMovementByIdMutation; // PATCH /inventory-movements/:id
-useDeleteInventoryMovementByIdMutation; // DELETE /inventory-movements/:id
+### MEDIUM
+
+- **M-1** `[correctness]` — Filtros `startDate`/`endDate`: Joi los valida pero el controller/service/DAO no los aplican; el listado ignora el rango.
+- **M-2** `[correctness]` — `PATCH` puede cambiar `type`, `quantity`, `productId`/`warehouseId` sin compensar el efecto en stock (si se implementa H-2, recalcular diferencia).
+- **M-3** `[domain:audit]` — `DELETE` físico de un movimiento sin log; edición/borrado alteran el historial de inventario.
+- **M-4** `[correctness]` — Cliente `schema.js` envía `productId`/`warehouseId` como string a un Joi que espera enteros (si se corrige H-1, aparecerá 400).
+- **M-5** `[correctness]` — `inventoryMovementUpdateSchema` no tiene `.min(1)`; un PATCH `{}` llega a Prisma.
+
+### LOW / NIT
+
+- **LOW** — `dao.ts`: listado y count duplican los filtros (riesgo de drift).
+- **LOW** — `service.ts`: guard `take <= 0` inalcanzable.
+- **LOW** — `controller.ts`: JSDoc habla de tipos `IN/OUT`; el enum es `ENTRY/EXIT/TRANSFERENCE/ADJUSTMENT`.
+- **LOW** — `routes.ts`: JSDoc/OpenAPI dice `/api/v1/inventory-movements` (plural), incoherente con el mount real.
+- **NIT** — Cliente: `utils/schema.js` no valida `reason` ≤200 del server.
+- **NIT** — `types.ts`: comentarios de `createInventoryMovement` mencionan "type (IN/OUT)".
+
+### Reglas de negocio (invariantes)
+
+| #   | Regla                                    | Cumple?                                |
+| --- | ---------------------------------------- | -------------------------------------- |
+| R1  | `quantity` entero > 0                    | ✅ Joi                                 |
+| R2  | `type` ∈ enum `movementType`             | ✅ Joi + Prisma                        |
+| R3  | `createdBy`/`createdOn` siempre al crear | ❌ service no los completa (C-1)       |
+| R4  | `updatedBy`/`updatedOn` al editar        | ❌ service/controller no los completan |
+| R5  | Movimiento afecta `stock.quantity`       | ❌ no implementado (H-2)               |
+| R6  | EXIT no permitido sin stock suficiente   | ❌ no validado                         |
+| R7  | Filtro por rango de fechas               | ❌ ignorado (M-1)                      |
+| R8  | Paginación acotada                       | ✅ `getSafePagination`                 |
+| R9  | Mutaciones solo ADMIN/MANAGER            | ✅ RBAC por endpoint                   |
+| R10 | Borrado con trazabilidad                 | ❌ delete físico                       |
+
+---
+
+## 14. Cobertura y Tests
+
+- **Server**: sin tests propios de `inventoryMovement`; cobertura indirecta con `tests/integration/authorization/permission-guard-inventory.integration.test.ts`.
+- **Client**: `InventoryMovementDatatable.ui.test.jsx` (+ snapshot). Sin tests de `InventoryMovementDialog`, `InventoryMovementFiltersForm`, `schema`.
+- **E2E**: sin spec propia.
+
+---
+
+## 15. Seguridad y Permisos (detalle)
+
+Permisos seedeados: `canViewInventory`, `canCreateInventory`, `canEditInventory`, `canDeleteInventory`. Roles: `ADMIN`, `MANAGER`, `USER` en GET; solo `ADMIN`, `MANAGER` en POST/PATCH/DELETE. `verifyRole`: ADMIN bypass; no-admin requiere rol + permiso (fail-closed). Sin gating de permisos en frontend.
+
+---
+
+## 16. Glosario
+
+| Término               | Definición                                                    |
+| --------------------- | ------------------------------------------------------------- |
+| **Movimiento**        | Registro de entrada/salida/transferencia/ajuste de inventario |
+| **ENTRY**             | Ingreso de unidades                                           |
+| **EXIT**              | Salida de unidades                                            |
+| **TRANSFERENCE**      | Transferencia (sin campo de almacén destino en el modelo)     |
+| **ADJUSTMENT**        | Ajuste de inventario                                          |
+| **purchaseId/saleId** | Vínculo opcional al documento de origen                       |
+
+---
+
+## 17. Apéndices
+
+### Archivos (LOC)
+
+```
+SERVER: types.ts, dao.ts, service.ts, controller.ts, routes.ts (210),
+        schemas/inventoryMovement.joi.ts
+CLIENT: api/inventoryMovementAPI.js (51), pages/InventoryMovement.jsx (349),
+        InventoryMovementDatatable.jsx (72), InventoryMovementDialog.jsx (306),
+        InventoryMovementFiltersForm.jsx (290), utils/schema.js (34), utils/enums.js (13)
 ```
 
-### 20.4 Diferencias con Stock Module
+### Middleware Stack (global, app.ts)
 
-| Aspecto    | Stock                                       | InventoryMovement                                 |
-| ---------- | ------------------------------------------- | ------------------------------------------------- |
-| Endpoints  | 6 (incluye GET /:id y GET /alerts)          | 4 (solo CRUD básico)                              |
-| DAO        | Raw SQL con JOINs                           | Prisma ORM con `include`                          |
-| Paginación | Sin COUNT (bug)                             | Con COUNT correcto                                |
-| Auditoría  | `createdBy`/`updatedBy` seteados en service | No seteados (bug)                                 |
-| Roles USER | CRUD completo                               | Solo lectura (canView)                            |
-| Filtros    | 6 filtros implementados en SQL              | 3 filtros implementados + 2 sin conexión          |
-| Type enum  | unitMeasureStock (PIECES/KG/L/M)            | movementType (ENTRY/EXIT/TRANSFERENCE/ADJUSTMENT) |
+`helmet` → `permissions-policy` → `express.urlencoded` → `express.json` → `cookieParser` → `cors` → `telemetry` → `csrfConditional` en `/api/v1` → rutas → 404 → `sentry` → `errorHandler`. Router de inventoryMovement: `verifyToken` global + RBAC/Joi por ruta.
 
-### 20.5 Checklist de Verificación
+### Referencias
 
-| Aspecto                       | Estado | Notas                                        |
-| ----------------------------- | ------ | -------------------------------------------- |
-| Server endpoints documentados | ✅     | 4 endpoints                                  |
-| Client hooks documentados     | ✅     | 4 hooks RTK Query                            |
-| Componentes documentados      | ✅     | 3 componentes                                |
-| Validación server (Joi)       | ✅     | 3 schemas                                    |
-| Validación client (Zod)       | ✅     | 1 schema                                     |
-| Modelo de datos (Prisma)      | ✅     | Modelo inventoryMovement + enum movementType |
-| Seguridad/Auth                | ✅     | verifyToken + 4 permisos CRUD                |
-| Filtros documentados          | ✅     | 5 filtros (3 implementados, 2 no)            |
-| Bugs documentados             | ✅     | 10 bugs (R-001 a R-010)                      |
-| Tests                         | ❌     | Sin tests                                    |
+- `docs/application-context.md` §4, §8
+- `apps/server/prisma/schema.prisma:510-536`
+- `apps/server/src/modules/stock/` (efecto en stock no implementado)
+- `apps/server/src/modules/purchase/`, `apps/server/src/modules/sales/`

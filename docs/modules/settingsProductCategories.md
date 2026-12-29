@@ -1,220 +1,223 @@
-# Módulo: SettingsProductCategories (Client only)
+# Módulo: SettingsProductCategories (Categorías de Producto) — Client-only
 
-> Documentación técnica del módulo **SettingsProductCategories**. arc42 / C4 / IEEE 1016.
-> Client: `apps/client/src/modules/settingsProductCategories/`. No tiene servidor propio — endpoints servidos por módulo
-> `settings`.
+> Documentación técnica **actualizada** del módulo **SettingsProductCategories**.
+> arc42 / C4 / IEEE 1016 · Frontend (React) sobre API de `settings`.
+> Backend: **No aplica como módulo propio** (consume `/api/v1/settings/product/categories`, documentado en `settings.md`). Client: `apps/client/src/modules/settingsProductCategories/`.
+> **Estado real**: CRUD de categorías de producto operativo; se renderiza embebido en la pestaña Producto de Settings. Última revisión: 2026-12-28.
 
 ---
 
 ## 1. Metadatos
 
-| Campo            | Valor                                                     |
-| ---------------- | --------------------------------------------------------- |
-| **Módulo**       | `settingsProductCategories`                               |
-| **Estado**       | Released                                                  |
-| **Path Client**  | `apps/client/src/modules/settingsProductCategories/`      |
-| **Path Server**  | N/A (endpoints via `/api/v1/settings/product/categories`) |
-| **Base URL API** | `/api/v1/settings/product/categories`                     |
+| Campo            | Valor                                                                 |
+| ---------------- | --------------------------------------------------------------------- |
+| **Módulo**       | `settingsProductCategories` (client-only)                             |
+| **Estado real**  | Operativo (CRUD de categorías dentro de Settings → Producto)          |
+| **Path Server**  | No aplica (API en `apps/server/src/modules/settings/`)                |
+| **Path Client**  | `apps/client/src/modules/settingsProductCategories/` (`.jsx`, `.js`)  |
+| **Base URL API** | No aplica (usa `/api/v1/settings/product/categories`)                 |
+| **Ruta UI**      | Sin ruta propia: embebido en `/home/settings` (`SettingsProduct.jsx`) |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-Gestión de categorías de producto desde la configuración del sistema. CRUD con código (3 chars) y descripción.
+Gestión de **categorías de producto** (`productCategories`: `code` ≤3, `description` ≤50) desde la UI: listado paginado con filtros, alta, edición y borrado. Las categorías se usan luego en el módulo `products`.
 
-Funcionalidades:
+**Funcionalidades previstas:**
 
-- Listar categorías con filtros por código/descripción y paginación
-- Crear, editar, eliminar categorías de producto
-- Código de 3 caracteres (único)
-- Vista dual: lista (DataTable) / formulario (Card)
+- Listado paginado con filtros `code`/`description`.
+- Diálogo de alta/edición con validación Zod (`code` ≤3 obligatorio, `description` obligatoria).
+- Borrado con confirmación y alertas de éxito/error.
+- Integración como pestaña/sección "Producto" de la página Settings.
+
+**Funcionalidades operativas hoy:** todas las anteriores.
 
 ---
 
 ## 3. Contexto y Alcance
 
-```text
-[Admin / Manager]
-      |
-[SettingsProductCategories Module] <--CRUD--> [/api/v1/settings/product/categories]
-      |                                        (servido por módulo settings server)
-      |-- Sin dependencias externas
+```
+[Admin/Manager] ──▶ Settings (tab Producto)
+                       └── SettingsProduct (embebe)
+                             └── SettingsProductCategories (UI) ──RTK──▶ /api/v1/settings/product/categories
 ```
 
-**In-Scope**: CRUD categorías de producto, filtros, paginación.
-
-**Out-of-Scope**: Jerarquía de categorías, atributos por categoría, mapping a productos.
+**In-Scope**: UI de categorías de producto, validación cliente, filtros, paginación, diálogo, confirmación de borrado.
+**Out-of-Scope**: backend de categorías (`settings` server + modelo `productCategories`), asignación de categorías a productos (módulo `products`), permisos (server-side).
 
 ---
 
 ## 4. Restricciones
 
-| ID   | Restricción                                   |
-| ---- | --------------------------------------------- |
-| C-01 | Client-only module (sin server module propio) |
-| C-02 | Express.js + React + RTK Query                |
-| C-03 | `code` max 3 chars (único)                    |
-| C-04 | `description` con field limits desde config   |
+| ID   | Restricción                                                                                                             |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- |
+| C-01 | React 18 + Vite + Tailwind + shadcn/ui                                                                                  |
+| C-02 | RTK Query (`SettingsProductCategoriesAPI.js`) como slice propio en el store                                             |
+| C-03 | React Hook Form + Zod + react-i18next                                                                                   |
+| C-04 | Permisos efectivos en servidor: `canViewCategory` (ADMIN/MANAGER/USER), `canCreate/Edit/DeleteCategory` (ADMIN/MANAGER) |
+| C-05 | `code` ≤3 obligatorio; `description` ≤50 obligatoria (PATCH parcial en servidor)                                        |
+| C-06 | Sin gating de permisos en frontend                                                                                      |
 
 ---
 
 ## 5. Stack Tecnológico
 
-React, RTK Query, Zod, react-hook-form, shadcn/ui, date-fns, react-i18next.
+React, RTK Query, React Hook Form, Zod, react-i18next, shadcn/ui, TanStack Table, Vitest + Testing Library.
 
 ---
 
 ## 6. Arquitectura del Módulo
 
-```text
-apps/client/src/modules/settingsProductCategories/
-├── api/SettingsProductCategoriesAPI.js     # RTK Query (4 endpoints)
-├── components/
-│   ├── SettingsProductCategoriesDatatable.jsx
-│   ├── SettingsProductCategoriesFiltersForm.jsx
-│   ├── SettingsProductsCategoryForm.jsx      # Form contenedor (tabs)
-│   ├── SettingsProductCategoriesBasicInfo.jsx # Card form (usado)
-│   ├── SettingsProductCategoriesDialog.jsx    # Modal form (no usado)
-│   └── index.js
-├── page/SettingsProductCategories.jsx
-└── utils/
-    ├── schema.js
-    └── index.js
 ```
+apps/client/src/modules/settingsProductCategories/
+├── api/SettingsProductCategoriesAPI.js       # 4 endpoints RTK Query (tag 'SettingsProductCategories')
+├── page/SettingsProductCategories.jsx
+├── components/
+│   ├── SettingsProductCategoriesDatatable.jsx (+ .ui.test + snapshot)
+│   ├── SettingsProductCategoriesDialog.jsx
+│   ├── SettingsProductCategoriesBasicInfo.jsx
+│   ├── SettingsProductCategoriesFiltersForm.jsx
+│   ├── SettingsProductsCategoryForm.jsx
+│   └── index.js
+└── utils/{schema.js, index.js}
+```
+
+Integración: `apps/client/src/modules/settings/components/SettingsProduct.jsx` renderiza `<SettingsProductCategories />`. Reducer/middleware registrados en `redux/store.js`.
 
 ---
 
 ## 7. Building Blocks — Server
 
-Módulo client-only. Endpoints servidos por módulo `settings` server:
-
-| Método | Ruta                               | Propósito          |
-| ------ | ---------------------------------- | ------------------ |
-| GET    | `/settings/product/categories`     | Listar con filtros |
-| POST   | `/settings/product/categories/`    | Crear              |
-| PATCH  | `/settings/product/categories/:id` | Editar             |
-| DELETE | `/settings/product/categories/:id` | Eliminar           |
+**No aplica.** El módulo es solo cliente; el backend que consume es el de `settings` (`/api/v1/settings/product/categories`), documentado en [`settings.md`](settings.md) §7 y §10 (RBAC `can*Category`, Joi `SettingsProductCategory*`).
 
 ---
 
 ## 8. Building Blocks — Client
 
-### RTK Query
+### RTK Query (`api/SettingsProductCategoriesAPI.js`)
 
-| Endpoint             | Ruta                                    | Método |
-| -------------------- | --------------------------------------- | ------ |
-| `getAllCategories`   | `/settings/product/categories` (params) | GET    |
-| `createCategory`     | `/settings/product/categories/`         | POST   |
-| `updateCategoryById` | `/settings/product/categories/:id`      | PATCH  |
-| `deleteCategoryById` | `/settings/product/categories/:id`      | DELETE |
+Tag `SettingsProductCategories`.
 
-Tag: `'SettingsProductCategories'`. Lazy query con paginación reactiva.
+- `getAllCategories(params)` → `GET /settings/product/categories`.
+- `createCategory(data)` → `POST /settings/product/categories/`.
+- `updateCategoryById({ id, data })` → `PATCH /settings/product/categories/:id`.
+- `deleteCategoryById(id)` → `DELETE /settings/product/categories/:id`.
 
-### Page
+### Página y componentes
 
-**SettingsProductCategories.jsx**: Dual view — lista (DataTable) o formulario (BasicInfo). Estados: `showForm`,
-`selectedRow`, `pagination`, `filters`. `useEffect` único fuente de verdad para API.
+- **page/SettingsProductCategories.jsx**: página/sección con listado, filtros, diálogo y alertas.
+- **SettingsProductCategoriesBasicInfo.jsx**: campos básicos del formulario (`code`, `description`).
+- **SettingsProductsCategoryForm.jsx**: composición del formulario de categoría.
+- **SettingsProductCategoriesDialog.jsx**: diálogo de alta/edición.
+- **SettingsProductCategoriesFiltersForm.jsx**: filtros de listado.
+- **SettingsProductCategoriesDatatable.jsx** (+ snapshot test): tabla de categorías.
 
-### Components
+### Validación cliente (`utils/schema.js`)
 
-**SettingsProductCategoriesDatatable**: Columnas — code, description, createdOn (PPP), updatedOn.
-
-**SettingsProductCategoriesFiltersForm**: Filtros description, code. Search/Add/Clear buttons.
-
-**SettingsProductsCategoryForm**: Contenedor tabbed (1 tab: Basic Information). Orquesta create/update/delete.
-
-**SettingsProductCategoriesBasicInfo**: Card form con code (Input max3) + description (Textarea). `zodResolver` +
-`pickDirty` para PATCH.
-
-**SettingsProductCategoriesDialog**: Modal alternativo con name + status + description. **No usado en page actual**
-(posible legacy).
-
-### Utils
-
-**schema.js (Zod)**:
-
-```js
-SettingsProductCategoriesSchema: description: z.string().min(1);
-code: z.string().min(1).max(3).passthrough();
-```
+`SettingsProductCategoriesSchema` Zod: `description` min1, `code` min1 max3, `.passthrough()`.
 
 ---
 
 ## 9. Modelo de Datos
 
-### `product_categories` (vía módulo settings)
-
-| Columna       | Tipo     | Constraints         |
-| ------------- | -------- | ------------------- |
-| `id`          | `Int`    | PK                  |
-| `code`        | `String` | UNIQUE `VarChar(3)` |
-| `description` | `String` |                     |
+**No aplica** (sin persistencia propia). Modelo `productCategories` en backend; ver `docs/modules/settings.md` §9 y `docs/application-context.md`.
 
 ---
 
 ## 10. Contratos de API
 
-### GET /api/v1/settings/product/categories
-
-Query: `page`, `limit`, `description`, `code`.
-Response 200: `{ dataList: [...], total: N }`.
-
-### POST /api/v1/settings/product/categories/
-
-Body: `{ code, description }`.
-Response 201: category object.
-
-### PATCH /api/v1/settings/product/categories/:id
-
-Body: parcial. Response 200: category object.
-
-### DELETE /api/v1/settings/product/categories/:id
-
-Response 200: `{ message }`.
+**No aplica** como contrato propio. Consume los endpoints documentados en `settings.md` §10:
+`GET/POST /api/v1/settings/product/categories`, `PATCH/DELETE /api/v1/settings/product/categories/:id`.
 
 ---
 
 ## 11. Validación
 
-### Zod (Client)
-
-```js
-SettingsProductCategoriesSchema: description: z.string().min(1);
-code: z.string().min(1).max(3);
-```
+**No aplica en servidor** (propia del módulo). Validación cliente: Zod (`code` 1..3, `description` ≥1). La validación autoritativa es la Joi de `settings` en el servidor.
 
 ---
 
 ## 12. Seguridad
 
-- Autenticación vía módulo settings server (verifyToken)
-- Roles: ADMIN, MANAGER (consistente con módulo settings)
+**Cliente:**
+
+- Solo accesible autenticado a través de Settings (`/home/settings`).
+- Sin gating por permiso en la UI; el servidor aplica RBAC (`canViewCategory`, `canCreateCategory`, `canEditCategory`, `canDeleteCategory`).
+- Sin lógica sensible propia.
+
+**Dependencias de seguridad (ver `settings.md` §12):** IDOR en `GET /settings/:id` y upserts, rate limiter general no registrado, bypass admin en `verifyRole`, errores Prisma sin mapear.
 
 ---
 
-## 13. Riesgos y Deuda Técnica
+## 13. Bugs y Deuda Técnica (estado real)
 
-| ID   | Descripción                                                                                                                                 | Severidad |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| R-01 | **Dialog no usado**: `SettingsProductCategoriesDialog` existe pero no está conectado al page flow. Posible dead code o refactor incompleto. | MEDIUM    |
-| R-02 | **Dual form implementations**: BasicInfo (Card) y Dialog (Modal) con schemas ligeramente diferentes (Dialog tiene `name` y `status`).       | MEDIUM    |
-| R-03 | **Sin tests**: 0% cobertura.                                                                                                                | HIGH      |
+### CRITICAL / HIGH
+
+Ninguno identificado en el cliente.
+
+### MEDIUM
+
+- **M-1** `[design]` — Duplicación de UI de categorías: este módulo y `settings/components/SettingsProduct.jsx` coexisten; hoy `SettingsProduct` embebe este módulo, pero existe lógica/estructura redundante.
+- **M-2** `[design]` — Sin gating de permisos en UI: USER puede ver la pestaña y los botones CRUD (el GET sí está permitido a USER; POST/PATCH/DELETE fallan con 403).
+- **M-3** `[correctness]` — `SettingsProductCategoriesSchema` permite `description` de longitud ilimitada en cliente (servidor limita a 50) → error 400 tardío.
+
+### LOW / NIT
+
+- **LOW** — API con nombre de archivo en mayúsculas inconsistente (`SettingsProductCategoriesAPI.js`) frente a convención `camelCaseApi.js`.
+- **LOW** — Sin tests del diálogo, filtros ni schema (solo datatable UI/snapshot).
+- **LOW** — Ruta singular `page/` en lugar de `pages/`.
+- **NIT** — `code`/`description` del backend `SettingsProductCategoryUpdateSchema` sin `.min(1)`; el cliente siempre envía campos.
+
+### Reglas de negocio (invariantes)
+
+| #   | Regla                                         | Cumple?                                |
+| --- | --------------------------------------------- | -------------------------------------- |
+| R1  | `code` 1..3 y `description` ≥1                | ✅ Zod; ❌ sin max 50 en cliente (M-3) |
+| R2  | CRUD delega en `/settings/product/categories` | ✅                                     |
+| R3  | Confirmación antes de borrar                  | ✅                                     |
+| R4  | Acciones limitadas por permiso en UI          | ❌ sin gating (M-2)                    |
 
 ---
 
-## 14. Glosario
+## 14. Cobertura y Tests
 
-| Término                | Definición                                                  |
-| ---------------------- | ----------------------------------------------------------- |
-| **product_categories** | Catálogo de categorías de producto con code (3 chars) único |
+- **Client**: `SettingsProductCategoriesDatatable.ui.test.jsx` (+ snapshot). Sin tests de diálogo/schema/filtros.
+- **Server**: `settings-service.unit.test.ts`, `settings-controller-patch.unit.test.ts` (categorías cubiertas en `settings`).
+- **E2E**: sin spec propia.
 
 ---
 
-## 15. Apéndices
+## 15. Seguridad y Permisos (detalle)
+
+**Cliente:** sesión autenticada vía Settings; sin comprobación de permisos en componentes. **Servidor:** RBAC en `settings` (`canViewCategory` ADMIN/MANAGER/USER; `canCreateCategory`/`canEditCategory`/`canDeleteCategory` ADMIN/MANAGER).
+
+---
+
+## 16. Glosario
+
+| Término             | Definición                                           |
+| ------------------- | ---------------------------------------------------- |
+| **productCategory** | Categoría de producto (`code` ≤3, `description` ≤50) |
+| **code**            | Código corto único de la categoría                   |
+
+---
+
+## 17. Apéndices
 
 ### Archivos
 
-```text
-CLIENT: api/SettingsProductCategoriesAPI.js, page/SettingsProductCategories.jsx,
-        5 components, utils/schema.js
 ```
+CLIENT: api/SettingsProductCategoriesAPI.js, page/SettingsProductCategories.jsx,
+        components/{SettingsProductCategoriesDatatable,SettingsProductCategoriesDialog,
+        SettingsProductCategoriesBasicInfo,SettingsProductCategoriesFiltersForm,
+        SettingsProductsCategoryForm}.jsx, components/index.js,
+        utils/{schema.js,index.js},
+        components/SettingsProductCategoriesDatatable.ui.test.jsx (+ snapshot)
+```
+
+### Referencias
+
+- `apps/client/src/modules/settings/components/SettingsProduct.jsx`
+- `apps/client/src/redux/store.js`
+- `docs/modules/settings.md`, `docs/modules/products.md`

@@ -1,219 +1,247 @@
-# Módulo: Home (Client only)
+# Módulo: Home (Dashboard & Layout) — Client-only
 
-> Documentación técnica del módulo **Home**. arc42 / C4 / IEEE 1016.
-> Client: `apps/client/src/modules/home/`. No tiene backend — es layout shell + dashboard aggregator.
+> Documentación técnica **actualizada** del módulo **Home**.
+> arc42 / C4 / IEEE 1016 · Frontend (React) layout principal y dashboard.
+> Backend: **No aplica como módulo propio** (consume endpoints de `events`, `notes`, `stock` vía RTK Query). Client: `apps/client/src/modules/home/`.
+> **Estado real**: layout autenticado (navbar + sidebar) con dashboard de acceso a módulos, calendario de eventos, resumen de notas y alertas de stock. Última revisión: 2026-12-28.
 
 ---
 
 ## 1. Metadatos
 
-| Campo            | Valor                                                  |
-| ---------------- | ------------------------------------------------------ |
-| **Módulo**       | `home`                                                 |
-| **Estado**       | Released                                               |
-| **Path Client**  | `apps/client/src/modules/home/`                        |
-| **Path Server**  | N/A (client-only)                                      |
-| **Dependencias** | events, notes, stock, settings, auth (RTK Query hooks) |
+| Campo            | Valor                                                                         |
+| ---------------- | ----------------------------------------------------------------------------- |
+| **Módulo**       | `home` (client-only)                                                          |
+| **Estado real**  | Operativo (layout + accesos + widgets)                                        |
+| **Path Server**  | No aplica                                                                     |
+| **Path Client**  | `apps/client/src/modules/home/` (`.jsx`, `.js`)                               |
+| **Base URL API** | No aplica (usa `/api/v1/events`, `/api/v1/notes/notesCount`, `/api/v1/stock`) |
+| **Ruta UI**      | `/home` (layout) + `/home` index → `AccessCardModules`                        |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-Layout principal del dashboard. Renderiza sidebar + navbar + contenido de rutas anidadas. Agrega datos de eventos,
-notas, stock y settings desde otros módulos.
+**Shell autenticado** de la aplicación:
 
-Funcionalidades:
+- **Home.jsx**: layout con `Navbar` (header), `SideBar` (navegación, solo desktop `lg:flex`) y `<Outlet />` con `Suspense`/`Spinner` para las rutas hijas.
+- **AccessCardModules**: cuadrícula de tarjetas de acceso a los módulos (filas 1..3) con enlaces.
+- **Widgets**: `EventCalendar`/`EventCalendarWidget` (calendario de eventos con colores), `NotesSummary` (conteo de notas), `StockSummary` (alertas de stock).
+- **Navbar / SideBar**: marca, menú móvil, enlaces filtrados por `settings.display*` del usuario y logout.
 
-- Layout shell con NavBar + SideBar + Outlet para rutas hijas
-- Sidebar condicional según displaySettings (news, notes, stock, events, profile, language, reports, payroll)
-- Dashboard cards de acceso a 15+ módulos (AccessCardModules)
-- Vista previa de próximos eventos (carousel con embla-carousel-autoplay)
-- Calendario de eventos mensual (desktop grid / mobile list)
-- Alertas de stock (expirado/bajo) en sidebar popover
-- Resumen de notas (backlog/active/completed) en sidebar popover
-- Badge de menciones no leídas
+**Funcionalidades previstas:**
+
+- Layout responsive (sidebar oculto en móvil).
+- Dashboard con tarjetas de todos los módulos.
+- Resumen de notas, calendario de eventos y alertas de stock.
+- Navegación condicionada por preferencias de visualización (`displayNews`, `displayNotes`, `displayStock`, ...).
+- Cierre de sesión desde SideBar.
+
+**Funcionalidades operativas hoy:** todas las anteriores.
 
 ---
 
 ## 3. Contexto y Alcance
 
-```text
-[Usuario autenticado]
-      |
-[Home Layout] ----<Outlet>----> [Rutas anidadas (events, notes, stock, etc.)]
-      |
-      |-- eventos: useGetAllEventsQuery (eventsAPI)
-      |-- notas: useGetAllCountNotesQuery (notesAPI)
-      |-- stock: useGetStockAlertsQuery (stockAPI)
-      |-- settings: settingsSlice (Redux)
-      |-- auth: authSlice (Redux)
+```
+[Usuario autenticado] ──▶ /home (Home layout)
+                             ├── Navbar / SideBar ──▶ links a módulos + logout
+                             ├── Access (AccessCardModules) ──▶ cards a módulos
+                             ├── EventCalendar/Widget ──RTK──▶ GET /events
+                             ├── NotesSummary ──RTK──▶ GET /notes/notesCount
+                             └── StockSummary / Home ──RTK──▶ GET /stock/alerts
 ```
 
-**In-Scope**: Layout shell, dashboard, sidebar navegación, agregación cross-module.
-
-**Out-of-Scope**: Endpoints propios, lógica de negocio, almacenamiento persistente.
+**In-Scope**: layout autenticado, navegación, dashboard de accesos, widgets resumen, filtrado visual por preferencias del usuario, logout.
+**Out-of-Scope**: backend propio (sin módulo server), lógica de negocio de los widgets (pertenece a `events`/`notes`/`stock`), gestión de sesión/tokens (módulo `auth`).
 
 ---
 
 ## 4. Restricciones
 
-| ID   | Restricción                                                   |
-| ---- | ------------------------------------------------------------- |
-| C-01 | Client-only (React)                                           |
-| C-02 | React Router v7 con `<Outlet />` para anidación               |
-| C-03 | Redux Toolkit para settings + auth state                      |
-| C-04 | Datos agregados desde módulos externos (events, notes, stock) |
+| ID   | Restricción                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------------------- |
+| C-01 | React 18 + React Router + Vite + Tailwind + shadcn/ui                                                         |
+| C-02 | Rutas hijas bajo `/home` protegidas con `ProtectedRoutes`                                                     |
+| C-03 | Preferencias del usuario vía `useUserSettings()` (settingsSlice/API)                                          |
+| C-04 | `homeAPI.js` vacío (solo reducer; los widgets usan las APIs de cada módulo)                                   |
+| C-05 | Sin gating de permisos por módulo en las tarjetas/sidebar: visibilidad por `display*`                         |
+| C-06 | Datos de widgets con RTK Query (`useGetAllEventsQuery`, `useGetAllCountNotesQuery`, `useGetStockAlertsQuery`) |
 
 ---
 
 ## 5. Stack Tecnológico
 
-React 18, React Router v7, Redux Toolkit, RTK Query, date-fns, embla-carousel-autoplay, react-i18next, shadcn/ui,
-Tailwind CSS, prop-types.
+React, React Router (`Outlet`, `Link`, `useNavigate`), RTK Query, Redux Toolkit (`settingsSlice`, `authSlice`), react-i18next, shadcn/ui, TanStack Table, date-fns, FullCalendar (o librería de calendario equivalente usada en `EventCalendar.jsx`), Vitest + Testing Library.
 
 ---
 
 ## 6. Arquitectura del Módulo
 
-```text
-apps/client/src/modules/home/
-├── api/homeAPI.js                      # STUB — sin endpoints propios
-├── components/
-│   ├── Navbar.jsx                      # Top bar + hamburger + avatar
-│   ├── SideBar.jsx                     # Navegación lateral + popovers
-│   ├── Content.jsx                     # (dead code — duplica Home.jsx)
-│   ├── AccessCardModules.jsx           # Grid de 15+ cards de acceso
-│   ├── UpcomingEvents.jsx              # Carousel de eventos próximos
-│   ├── EventCalendar.jsx               # Calendario mensual
-│   ├── StockSummary.jsx                # Alertas stock (popover)
-│   ├── NotesSummary.jsx                # Resumen notas (popover)
-│   └── index.js
-├── pages/
-│   └── Home.jsx                        # Layout shell
 ```
+apps/client/src/modules/home/
+├── pages/Home.jsx                    # layout Navbar + SideBar + Outlet
+├── api/homeAPI.js                    # API vacía (reducer)
+└── components/
+    ├── Navbar.jsx (+ .ui.test)
+    ├── SideBar.jsx (+ .ui.test)
+    ├── AccessCardModules.jsx (+ .ui.test)
+    ├── EventCalendar.jsx (+ .ui.test, .color.unit.test)
+    ├── EventCalendarWidget.jsx (+ .ui.test)
+    ├── NotesSummary.jsx (+ .ui.test)
+    └── StockSummary.jsx (+ .ui.test)
+```
+
+Rutas hijas montadas en `apps/client/src/App.jsx` bajo `/home` (index → `Access`, luego `news`, `notes`, `settings`, `events`, `products`, ..., `employeeCatalogs`, `attendance`, `payroll`, `performanceEvaluation`, `vacations`, `permission`, `clientOrder`, `providerOrder`).
 
 ---
 
 ## 7. Building Blocks — Server
 
-Módulo client-only. Sin servidor.
+**No aplica.** Módulo solo cliente. Datos consumidos desde endpoints de otros módulos (ver docs de `events`, `notes`, `stock`).
 
 ---
 
 ## 8. Building Blocks — Client
 
-### Page: Home.jsx
+### `pages/Home.jsx`
 
-Layout structure:
+- `useUserSettings()` → `settings` (banderas display).
+- `useGetStockAlertsQuery()` → `dataCountStock` para el badge de alertas en SideBar.
+- Estructura: `header` con `<NavBar />`; contenedor flex con `nav` (sidebar `hidden lg:flex`) y `main` con `<Suspense fallback={<Spinner />}><Outlet /></Suspense>`.
 
-```text
-<header>   [NavBar]
-<nav>      [SideBar]
-<main>     <Suspense><Outlet /></Suspense>
-```
+### `SideBar.jsx`
 
-Fetches `useGetStockAlertsQuery()` y pasa `dataCountStock` a SideBar. Sidebar toggleable en mobile.
+- Enlace `/home`.
+- Enlaces condicionales: `settings.displayNews` → `news`, `settings.displayNotes` → `notes`; bloque de stock (`displayStock`) con indicador de alertas; enlace `settings`.
+- Enlace de logout usando `dispatch(logout())` de `authSlice`.
+- `SideBarLink` reutilizable; testeado en `SideBar.ui.test.jsx`.
 
-### Components
+### `Navbar.jsx`
 
-**Navbar.jsx**: Top header bar con hamburger toggle (mobile), logo/App link, user avatar button.
+Header con botón de menú móvil (`AiOutlineMenu`), marca (`SiAnalogue`), enlaces; `Navbar.ui.test.jsx`.
 
-**SideBar.jsx**: Navigation rail con links condicionales basados en `displaySettings` (news, notes, stock, events,
-profile, language, reports, payroll). Muestra `NotesSummary` y `StockSummary` en popovers. Badge de menciones no leídas
-via `useMentionCount()`.
+### `AccessCardModules.jsx`
 
-**AccessCardModules.jsx**: Grid de 15+ module access cards (Users, Expenses, Reports, News, Notes, Events, Products,
-Providers, Warehouse, Stock, Sales, Clients, Purchases, etc.). Cada card es un link con icon + label.
+Constantes `MODULES_ROW_1..3` con `{to, titleKey, msgKey, Icon}` (usuarios, gastos, reportes, noticias, notas, eventos, productos, proveedores, almacenes, stock, ventas, clientes, compras, movimientos, órdenes de compra/venta, empleados, asistencia, nómina, evaluación, vacaciones, permisos laborales, catálogos de empleados). Renderiza `ModuleCardGrid` (3 filas) con `Link`. Comportamiento verificado en `AccessCardModules.ui.test.jsx`.
 
-**UpcomingEvents.jsx**: Collapsible carousel de eventos próximos. `embla-carousel-autoplay` con 4s delay,
-stopOnInteraction. Eventos agrupados por fecha con badges de tipo. Skeleton loading.
+### Widgets
 
-**EventCalendar.jsx**: Calendario mensual completo — date-fns driven. Desktop: month grid (5 rows × 7 cols). Mobile:
-flat day list. Eventos agrupados por día con tooltips. Empty state y skeleton loading.
+- **EventCalendar.jsx / EventCalendarWidget.jsx**: obtiene eventos (`useGetAllEventsQuery` con filtros, p.ej. próximos/próximos días) y los muestra en calendario; colores por tipo/estado (`EventCalendar.color.unit.test.js`), tests UI.
+- **NotesSummary.jsx**: `useGetAllCountNotesQuery({ scope })` y muestra conteos por columna; test UI.
+- **StockSummary.jsx**: resumen de alertas de stock (`useGetStockAlertsQuery`); test UI.
 
-**StockSummary.jsx**: Lista de alertas de stock expirado/bajo. Click → navega a stock module con filter state via React
-Router.
+### `api/homeAPI.js`
 
-**NotesSummary.jsx**: Conteo de notas por columna (backlog/active/completed). Colores dinámicos vía regex parse de
-`COLUMN_STYLES`. Click → navega a notes module con scope + filter state.
-
-**Content.jsx**: Dead code — duplica `<Suspense><Outlet /></Suspense>` de Home.jsx, no importado.
-
-### API: homeAPI.js
-
-**Stub** — `homeApi` con `reducerPath: 'homeApi'` y CERO endpoints. Todos los datos vienen de otros módulos.
-
-### Cross-module data flow
-
-| Componente         | Fuente                                 | Mecanismo         |
-| ------------------ | -------------------------------------- | ----------------- |
-| SideBar            | settingsSlice + authSlice              | Redux useSelector |
-| SideBar (mentions) | `useMentionCount()`                    | Custom hook       |
-| UpcomingEvents     | `useGetAllEventsQuery()`               | eventsAPI         |
-| NotesSummary       | `useGetAllCountNotesQuery({ scope })`  | notesAPI          |
-| StockSummary       | `useGetStockAlertsQuery()` (via props) | stockAPI          |
+`createApi` sin endpoints (solo `reducerPath: 'homeApi'`); comentario indica que `getAllCountNotes` se movió a `notesAPI`.
 
 ---
 
 ## 9. Modelo de Datos
 
-N/A. Sin modelo propio. Datos agregados desde events, notes, stock.
+**No aplica** (sin persistencia propia). Preferencias del usuario: `settings` (ver `docs/modules/settings.md` §9).
 
 ---
 
 ## 10. Contratos de API
 
-N/A. Sin endpoints propios.
+**No aplica** como contrato propio. Consume:
+
+- `GET /api/v1/events` (`events.md` §10).
+- `GET /api/v1/notes/notesCount` (`notes.md` §10).
+- `GET /api/v1/stock/...` (`stock.md` §10).
 
 ---
 
 ## 11. Validación
 
-N/A. Sin formularios propios.
+**No aplica** (módulo de presentación, sin formularios propios).
 
 ---
 
 ## 12. Seguridad
 
-- Depende de auth module para autenticación
-- Sidebar links condicionales según displaySettings del usuario
-- Sin protección adicional
+**Cliente:**
+
+- Todas las rutas hijas bajo `/home` están protegidas con `ProtectedRoutes redirectTo="/signIn"` (`App.jsx`).
+- Sin gating de permisos por módulo en las tarjetas/sidebar: se muestran por `display*` (preferencia), no por autorización; los endpoints subyacentes aplican RBAC server-side.
+- Logout limpia el estado de `authSlice`.
+- `AccessCardModules` incluye enlace a `reports` (módulo sin ruta ni backend implementado) → enlace muerto.
+
+**Dependencias de seguridad:** la seguridad efectiva depende de `auth` (JWT/refresh) y del RBAC de cada módulo.
 
 ---
 
-## 13. Riesgos y Deuda Técnica
+## 13. Bugs y Deuda Técnica (estado real)
 
-| ID   | Descripción                                                                                                                   | Severidad |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------- |
-| R-01 | **homeAPI stub**: reducer registrado en store sin endpoints. Podría eliminarse.                                               | LOW       |
-| R-02 | **Content.jsx dead code**: No importado, duplica funcionalidad de Home.jsx.                                                   | LOW       |
-| R-03 | **Cross-module coupling**: Dependencias directas a eventsAPI, notesAPI, stockAPI. Cambios en esos módulos pueden romper home. | MEDIUM    |
-| R-04 | **Sin tests**: 0% cobertura.                                                                                                  | HIGH      |
+### CRITICAL / HIGH
+
+Ninguno identificado.
+
+### MEDIUM
+
+- **M-1** `[correctness]` — Enlace `reports` en `AccessCardModules` sin ruta en `App.jsx` ni backend → navegación a 404 (`NotFound`).
+- **M-2** `[design]` — Visibilidad del sidebar/tarjetas por `display*` (preferencia) y no por permisos/rol: un usuario sin permiso ve el módulo y recibe 403/errores al entrar.
+- **M-3** `[correctness]` — `Home.jsx` hace `useGetStockAlertsQuery()` para el sidebar aunque `displayStock` esté desactivado (petición innecesaria).
+- **M-4** `[correctness]` — Sidebar oculto en móvil (`hidden lg:flex`) sin drawer/alternativa: en pantallas pequeñas no hay navegación lateral (solo botón de menú en Navbar; verificar que abra el menú).
+
+### LOW / NIT
+
+- **LOW** — `homeAPI.js` vacío pero registrado en el store.
+- **LOW** — `AccessCardModules` duplica la lista de módulos del `SideBar` y de `App.jsx` (tres fuentes de verdad).
+- **LOW** — Sin gating de permisos en tarjetas/widgets.
+- **NIT** — `Home.jsx` conserva imports/comentarios sin uso (`// import { NavBar, SideBar }`, bloque `{/* graficos */}`).
+
+### Reglas de negocio (invariantes)
+
+| #   | Regla                                               | Cumple?              |
+| --- | --------------------------------------------------- | -------------------- |
+| R1  | `/home` y hijas requieren sesión                    | ✅ `ProtectedRoutes` |
+| R2  | Sidebar respeta `display*` de settings              | ✅                   |
+| R3  | Widgets consumen APIs de sus módulos                | ✅                   |
+| R4  | Logout disponible desde SideBar                     | ✅                   |
+| R5  | Enlaces de tarjetas corresponden a rutas existentes | ❌ `reports` (M-1)   |
+| R6  | Navegación accesible en móvil                       | ⚠️ verificar (M-4)   |
 
 ---
 
-## 14. Glosario
+## 14. Cobertura y Tests
 
-| Término             | Definición                                                           |
-| ------------------- | -------------------------------------------------------------------- |
-| **Outlet**          | React Router v7 nested route renderer                                |
-| **displaySettings** | Preferencias de visibilidad de módulos por usuario (settings module) |
+- **Client**: tests UI de `AccessCardModules`, `EventCalendar` (+ color unit), `EventCalendarWidget`, `Navbar`, `NotesSummary`, `SideBar`, `StockSummary`.
+- **E2E**: sin spec propia.
 
 ---
 
-## 15. Apéndices
+## 15. Seguridad y Permisos (detalle)
+
+**Cliente:** acceso restringido por sesión (`ProtectedRoutes`). Sin comprobación de rol/permiso en el dashboard; la autorización se delega a los endpoints de cada módulo.
+
+---
+
+## 16. Glosario
+
+| Término         | Definición                                                   |
+| --------------- | ------------------------------------------------------------ |
+| **Access**      | Dashboard de tarjetas de acceso a módulos (`/home` index)    |
+| **display\***   | Banderas de preferencia que controlan visibilidad en sidebar |
+| **SideBarLink** | Componente de enlace de navegación lateral                   |
+| **Widget**      | Tarjeta resumen (notas, stock, calendario de eventos)        |
+
+---
+
+## 17. Apéndices
 
 ### Archivos
 
-```text
-CLIENT: pages/Home.jsx, api/homeAPI.js (stub), 9 components (1 dead, 8 activos)
+```
+CLIENT: pages/Home.jsx, api/homeAPI.js,
+        components/{Navbar,SideBar,AccessCardModules,EventCalendar,EventCalendarWidget,
+        NotesSummary,StockSummary}.jsx + 7 tests UI/unit
 ```
 
-### Navigation State Pattern
+### Referencias
 
-```js
-// Navegación a notes con filtro + scope
-navigate('notes', { state: { filter: StatusColumn.BACKLOG, scope: 'mixed' } });
-// Navegación a stock con filtro
-navigate('stock', { state: { filter: { stocksExpirated: true } } });
-```
+- `apps/client/src/App.jsx` (rutas hijas `/home/*`)
+- `apps/client/src/modules/settings/slice/settingsSlice.js`, `hooks/useUserSettings`
+- `apps/client/src/modules/auth/slice/authSlice.js`
+- `docs/modules/{events,notes,stock,settings,auth}.md`
