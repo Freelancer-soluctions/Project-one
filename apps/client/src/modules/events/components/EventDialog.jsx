@@ -1,4 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
+import PropTypes from 'prop-types';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { LuCalendarDays, LuVideo, LuMapPin } from 'react-icons/lu';
+import { format } from 'date-fns';
+import { useTranslation } from 'react-i18next';
+
 import {
   Dialog,
   DialogContent,
@@ -33,16 +40,10 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import PropTypes from 'prop-types';
-import { useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { pickDirty } from '@/utils/pickDirty';
-import { LuCalendarDays, LuVideo, LuMapPin } from 'react-icons/lu';
-import { format } from 'date-fns';
-
-import { createEventsDialogSchema } from '../utils';
-import { useTranslation } from 'react-i18next';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { createEventsDialogSchema } from '../utils/schema';
 
 /**
  * Fila de form genérica: FormField de un campo de texto/input.

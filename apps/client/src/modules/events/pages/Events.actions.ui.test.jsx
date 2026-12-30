@@ -13,7 +13,7 @@ vi.mock('@/config/axios', () => ({
   axiosPrivateBaseQuery: () => async () => ({ data: {} }),
 }));
 
-vi.mock('../api/eventsAPI', () => ({
+vi.mock('@/api/eventsAPI', () => ({
   useCreateEventMutation: () => [vi.fn(), { isLoading: false }],
   useGetAllEventTypesQuery: () => ({
     data: {

@@ -26,7 +26,7 @@ vi.mock('@/components/ui/select', async (importOriginal) => {
   return { ...actual, SelectItem };
 });
 
-vi.mock('../api/eventsAPI', () => ({
+vi.mock('@/api/eventsAPI', () => ({
   useCreateEventMutation: () => [vi.fn(), { isLoading: false }],
   useGetAllEventTypesQuery: () => ({
     data: { data: [{ id: 2, code: 'C02', description: 'Conference' }] },

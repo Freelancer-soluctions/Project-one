@@ -5,7 +5,7 @@ vi.mock('@/config/axios', () => ({
   axiosPrivateBaseQuery: () => async () => ({ data: {} }),
 }));
 
-import { buildEventsQueryParams } from './eventsAPI';
+import { buildEventsQueryParams } from '@/api/eventsAPI';
 
 describe('eventsAPI – buildEventsQueryParams (Unit)', () => {
   it('maps search to searchQuery and keeps pagination', () => {

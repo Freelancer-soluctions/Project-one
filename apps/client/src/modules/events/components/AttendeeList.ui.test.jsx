@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
 import { AttendeeList } from './AttendeeList';
 
 // Radix `Select.Item` throws on `value=""` (the "all" option of the status
@@ -16,8 +17,8 @@ vi.mock('@/components/ui/select', async (importOriginal) => {
 });
 
 // Precedent NotesCard.ui.test.jsx: the test lives inside `components/` so
-// `vi.mock('../api/eventsAPI')` resolves exactly as the component's import.
-vi.mock('../api/eventsAPI', () => ({
+// `vi.mock('@/api/eventsAPI')` resolves exactly as the component's import.
+vi.mock('@/api/eventsAPI', () => ({
   useLazyListAttendeesQuery: () => [
     vi.fn(),
     {

@@ -1,12 +1,18 @@
 import { LuPencil, LuTrash2, LuExternalLink, LuUsers } from 'react-icons/lu';
-import { Button } from '@/components/ui/button';
 import { format, parseISO, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { getEventTypeColor, getModalityIcon, getModalityColor } from '../utils';
 import { useMemo } from 'react';
 import PropTypes from 'prop-types';
-import { PaginationControls } from '@/components/PaginationControls';
 import { useTranslation } from 'react-i18next';
+
+import { PaginationControls } from '@/components/PaginationControls';
+import {
+  getEventTypeColor,
+  getModalityIcon,
+  getModalityColor,
+} from '@/utils/eventsHelpers';
+import { Button } from '@/components/ui/button';
+
 import { AttendButton } from './AttendButton';
 
 /** Claves i18n de modalidad (`apps/client/src/locale/*.json`). */

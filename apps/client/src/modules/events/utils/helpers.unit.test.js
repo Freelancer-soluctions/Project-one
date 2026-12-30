@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   getEventTypeColor,
   getModalityColor,
   getModalityIcon,
   sortedEvents,
-} from './helpers';
+} from '@/utils/eventsHelpers';
 
 const event = (overrides = {}) => ({
   id: 1,

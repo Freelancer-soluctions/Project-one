@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+
 import { EventFiltersForm } from './EventFiltersForm';
 
 beforeAll(() => {

@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 
 // AttendButton renders RTK Query hooks; stub them to avoid Redux/axios setup.
-vi.mock('../api/eventsAPI', () => ({
+vi.mock('@/api/eventsAPI', () => ({
   useRegisterForEventMutation: () => [vi.fn(), { isLoading: false }],
   useCancelRegistrationMutation: () => [vi.fn(), { isLoading: false }],
 }));

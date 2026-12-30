@@ -7,7 +7,7 @@ const { registerMock, cancelMock } = vi.hoisted(() => ({
   cancelMock: vi.fn(),
 }));
 
-vi.mock('../api/eventsAPI', () => ({
+vi.mock('@/api/eventsAPI', () => ({
   useRegisterForEventMutation: () => [registerMock, { isLoading: false }],
   useCancelRegistrationMutation: () => [cancelMock, { isLoading: false }],
 }));

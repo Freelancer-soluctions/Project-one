@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+
 import {
   useLazyListAttendeesQuery,
   useUpdateAttendeeStatusMutation,
-} from '../api/eventsAPI';
+} from '@/api/eventsAPI';
 import { Spinner } from '@/components/loader/Spinner';
 import { Pagination } from '@/components/ui/pagination';
 import {
@@ -15,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
+
 import { AttendeeStatus } from './AttendeeStatus';
 
 /**
