@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { ClientOrderSchema } from './index';
-import { ProviderOrderSchema } from '@/modules/providerOrder/utils';
+
+import { ProviderOrderSchema } from '@/modules/providerOrder/utils/schema';
+
+import { ClientOrderSchema } from './schema';
 
 /**
  * Client-side mirror of the server constraints: at least one detail line,
