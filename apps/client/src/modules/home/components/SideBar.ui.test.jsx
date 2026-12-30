@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
 import { describe, it, expect, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
+
 import SideBar from './SideBar';
 
 // Breaks the config/axios <-> redux/store import cycle (NotesColumn precedent).

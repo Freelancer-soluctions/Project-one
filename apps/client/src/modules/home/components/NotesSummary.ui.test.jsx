@@ -1,11 +1,12 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi } from 'vitest';
+
 import { NotesSummary } from './NotesSummary';
 
 // Fixed RTK Query count fixture (deterministic, no network/MSW round-trip;
 // there is no server.use() precedent in src — every suite uses vi.mock).
-vi.mock('@/modules/notes/api/notesAPI', () => ({
+vi.mock('@/api/notesAPI', () => ({
   useGetAllCountNotesQuery: () => ({
     data: { data: { backlog: 2, active: 3, completed: 1 } },
     isLoading: false,

@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
 import { EventCalendar } from './EventCalendar';
 
 // Small fixed `events` prop fixture: two events in the frozen month.

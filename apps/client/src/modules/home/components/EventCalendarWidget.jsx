@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
-import { useGetAllEventsQuery } from '@/modules/events/api/eventsAPI';
-import { sortedEvents } from '@/modules/events/utils';
-import EventCalendar from './EventCalendar';
 import PropTypes from 'prop-types';
+
+import { useGetAllEventsQuery } from '@/api/eventsAPI';
+import { sortedEvents } from '@/utils/eventsHelpers';
+
+import EventCalendar from './EventCalendar';
 
 export function EventCalendarWidget({ onEventClick }) {
   const { data, isLoading } = useGetAllEventsQuery({

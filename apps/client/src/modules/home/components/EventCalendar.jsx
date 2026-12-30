@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { EventTypeCodes } from '@/modules/events/utils/enums';
+import { EventTypeCodes } from '@/constants/events';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';

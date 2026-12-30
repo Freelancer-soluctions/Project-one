@@ -1,11 +1,12 @@
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 import { LuArrowRight } from 'react-icons/lu';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import PropTypes from 'prop-types';
+
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 export function StockSummary({ dataCountStock }) {
   const { t } = useTranslation();

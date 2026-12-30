@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
 import { EventCalendarWidget } from './EventCalendarWidget';
 
 // Query shape of `useGetAllEventsQuery` (RTK Query + axios base query): the
@@ -7,7 +8,7 @@ import { EventCalendarWidget } from './EventCalendarWidget';
 // and whose own `data` holds the event rows — the component reads
 // `data?.data?.data`, so the fixture must nest one level deeper than a bare
 // row array (before this test could only ever assert the empty state).
-vi.mock('@/modules/events/api/eventsAPI', () => ({
+vi.mock('@/api/eventsAPI', () => ({
   useGetAllEventsQuery: vi.fn(() => ({
     data: {
       data: {
