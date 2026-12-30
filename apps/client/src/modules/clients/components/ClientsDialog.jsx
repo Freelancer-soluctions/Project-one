@@ -1,8 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
-import { pickDirty } from '@/utils/pickDirty';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { format } from 'date-fns';
+import { LuUsersRound } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
+import { pickDirty } from '@/utils/pickDirty';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
 import {
   Dialog,
@@ -27,14 +32,11 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon } from '@radix-ui/react-icons';
-import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuUsersRound } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { ClientSchema } from '../utils';
+
+import { ClientSchema } from '../utils/schema';
 
 /** Normalizes a raw row to form values (audit fields included). */
 const mapRowToFormValues = (row) => ({
