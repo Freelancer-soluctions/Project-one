@@ -1,6 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import PropTypes from 'prop-types';
+import { useEffect } from 'react';
+
 import {
   Dialog,
   DialogContent,
@@ -20,10 +23,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
-import PropTypes from 'prop-types';
-import { useEffect } from 'react';
-import { InventoryMovementSchema, MOVEMENT_TYPES } from '../utils';
 import { pickDirty } from '@/utils/pickDirty';
+
+import { InventoryMovementSchema } from '../utils/schema';
+import { MOVEMENT_TYPES } from '../utils/enums';
 
 const EMPTY_FORM_VALUES = {
   productId: '',

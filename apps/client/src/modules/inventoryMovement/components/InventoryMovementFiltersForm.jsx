@@ -1,5 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+import { LuCalendarDays, LuSearch, LuPlus, LuEraser } from 'react-icons/lu';
+import { format } from 'date-fns';
+
 import {
   Form,
   FormControl,
@@ -16,9 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import PropTypes from 'prop-types';
-import { movementTypes } from '../utils';
-import { LuCalendarDays, LuSearch, LuPlus, LuEraser } from 'react-icons/lu';
 import { cn } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -26,7 +27,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { format } from 'date-fns';
+
+import { movementTypes } from '../utils/enums';
 
 /** Entity select filter (products/warehouses keyed by id). */
 function FilterEntitySelectField({

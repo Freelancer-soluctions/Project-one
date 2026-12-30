@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
 import { InventoryMovementDatatable } from './InventoryMovementDatatable';
 
 // El setup global mockea @tanstack/react-table; este snapshot necesita la
