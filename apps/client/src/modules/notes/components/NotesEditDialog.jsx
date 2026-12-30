@@ -1,4 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+import { CgNotes } from 'react-icons/cg';
+import { LuTags, LuStar } from 'react-icons/lu';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,22 +37,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { useTranslation } from 'react-i18next';
-import PropTypes from 'prop-types';
-import { CgNotes } from 'react-icons/cg';
-import { LuTags, LuStar } from 'react-icons/lu';
 import { Switch } from '@/components/ui/switch';
-import {
-  useGetActiveUsers,
-  useGetHashtagItems,
-  useGetNoteColumns,
-} from '../hooks';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
-import { HashtagsSelector } from './NotesHashtagSelector';
-import { useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { notesEditDialogSchema } from '../utils';
 import { pickDirty } from '@/utils/pickDirty';
+
+import { useGetActiveUsers } from '../hooks/useGetActiveUsers';
+import { useGetHashtagItems } from '../hooks/useGetHashtagItems';
+import { useGetNoteColumns } from '../hooks/useGetNoteColumns';
+import { notesEditDialogSchema } from '../utils/schema';
+
+import { HashtagsSelector } from './NotesHashtagSelector';
 
 /** Note title text field. */
 function NoteEditTitleField({ control }) {

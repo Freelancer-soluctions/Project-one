@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 import { LuTrash2, LuPencil, LuCheck, LuEye } from 'react-icons/lu';
-import { Button } from '@/components/ui/button';
-import { NotesEditDialog } from './NotesEditDialog';
-import { NotesViewDialog } from './NotesViewDialog';
-import { FavoriteToggle } from '@/components/favoriteToggle/favoriteToggle';
-import { useToggleFavoriteMutation } from '../api/notesAPI';
 import { useTranslation } from 'react-i18next';
-import { useMarkMentionsReadMutation } from '../api/notesAPI';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
-import { NOTE_CARD_STYLES } from '../utils/noteStyles';
+
+import { FavoriteToggle } from '@/components/favoriteToggle/favoriteToggle';
+import { useToggleFavoriteMutation } from '@/api/notesAPI';
+import { useMarkMentionsReadMutation } from '@/api/notesAPI';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { NOTE_CARD_STYLES } from '@/utils/noteStyles';
 import { toast } from '@/components/ui/use-toast';
+
+import { NotesViewDialog } from './NotesViewDialog';
+import { NotesEditDialog } from './NotesEditDialog';
 
 /** Owner quick-actions: edit + delete. */
 function OwnerActions({ onEdit, onDelete }) {

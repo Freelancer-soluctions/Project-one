@@ -1,4 +1,4 @@
-import { useGetAllNotesColumnsQuery } from '../api/notesAPI';
+import { useGetAllNotesColumnsQuery } from '@/api/notesAPI';
 
 /**
  * Custom hook to fetch note status columns.

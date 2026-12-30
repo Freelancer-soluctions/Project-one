@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useGetAllHashtagsQuery } from '@/modules/notes/api/notesAPI';
+
+import { useGetAllHashtagsQuery } from '@/api/notesAPI';
 
 /**
  * Custom hook to fetch hashtags and transform them into HashtagItem format.

@@ -3,10 +3,11 @@
 import * as React from 'react';
 import PropTypes from 'prop-types';
 import { X, Search, Pencil, Plus, Check, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useTranslation } from 'react-i18next';
 
 /**
  * @typedef {Object} HashtagItem
