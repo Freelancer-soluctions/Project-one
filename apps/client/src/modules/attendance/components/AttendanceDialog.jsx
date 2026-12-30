@@ -1,13 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { pickDirty } from '@/utils/pickDirty';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import PropTypes from 'prop-types';
-
-import { AttendanceSchema } from '../utils'; // Import attendance schema
+import { CalendarIcon, ClockIcon } from '@radix-ui/react-icons'; // Using ClockIcon for time fields
 
 import {
   Dialog,
@@ -41,7 +38,10 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { CalendarIcon, ClockIcon } from '@radix-ui/react-icons'; // Using ClockIcon for time fields
+import { cn } from '@/lib/utils';
+import { pickDirty } from '@/utils/pickDirty';
+
+import { AttendanceSchema } from '../utils/schema';
 
 /** Normalizes a raw row to form values (date as Date for the Calendar). */
 const mapRowToFormValues = (row) => ({

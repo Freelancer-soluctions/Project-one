@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
 import { AttendanceDatatable } from './AttendanceDatatable';
 
 // El setup global mockea @tanstack/react-table (aislamiento de
