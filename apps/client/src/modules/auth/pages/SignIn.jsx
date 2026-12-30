@@ -1,8 +1,6 @@
-import {
-  AuthWelcomeMessage,
-  SignInForm,
-  AuthFooter,
-} from '../components/index';
+import { AuthWelcomeMessage } from '../components/AuthWelcomeMessage';
+import { SignInForm } from '../components/SignInForm';
+import { AuthFooter } from '../components/AuthFooter';
 
 const SignIn = () => {
   return (

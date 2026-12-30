@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect } from 'vitest';
+
 import { AuthFooter } from './AuthFooter';
 
 describe('AuthFooter - UI snapshot', () => {

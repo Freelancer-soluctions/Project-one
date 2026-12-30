@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { DataTable } from '@/components/dataTable';
-import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
+
+import { DataTable } from '@/components/dataTable/dataTable';
+import { Badge } from '@/components/ui/badge';
 
 export const EmployeeCatalogDatatable = ({
   dataList,

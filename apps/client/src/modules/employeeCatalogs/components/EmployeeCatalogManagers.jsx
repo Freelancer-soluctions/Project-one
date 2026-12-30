@@ -7,13 +7,9 @@ import {
   useCreateDepartmentMutation,
   useUpdateDepartmentByIdMutation,
   useDeleteDepartmentByIdMutation,
-} from '@/modules/employees/api/employeesApi';
-import { EmployeeCatalogManager } from './EmployeeCatalogManager';
+} from '@/api/employeesApi';
 
-export { EmployeeCatalogFiltersForm } from './EmployeeCatalogFiltersForm';
-export { EmployeeCatalogDatatable } from './EmployeeCatalogDatatable';
-export { EmployeeCatalogDialog } from './EmployeeCatalogDialog';
-export { EmployeeCatalogManager } from './EmployeeCatalogManager';
+import { EmployeeCatalogManager } from './EmployeeCatalogManager';
 
 const POSITIONS_CONFIG = {
   kind: 'position',

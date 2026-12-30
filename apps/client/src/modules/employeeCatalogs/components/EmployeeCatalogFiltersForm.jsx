@@ -1,6 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
 import {
   Form,
   FormControl,
@@ -18,10 +21,9 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { EmployeeCatalogFiltersSchema } from '../utils';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { EmployeeCatalogFiltersSchema } from '../utils/schema';
 
 /** Text filter field (code / name). */
 function CatalogFilterTextField({ control, name, labelKey }) {
