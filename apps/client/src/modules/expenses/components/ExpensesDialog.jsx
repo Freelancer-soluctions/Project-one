@@ -1,8 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
-import { pickDirty } from '@/utils/pickDirty';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { format } from 'date-fns';
+import { LuTrendingDown } from 'react-icons/lu'; // Changed icon
+import PropTypes from 'prop-types';
+
+import { pickDirty } from '@/utils/pickDirty';
 import {
   Dialog,
   DialogContent,
@@ -33,21 +38,18 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon } from '@radix-ui/react-icons';
-import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuTrendingDown } from 'react-icons/lu'; // Changed icon
-import PropTypes from 'prop-types';
-import { ExpenseSchema, expenseCategories } from '../utils';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
 import {
   PAYMENT_METHOD_OPTIONS,
   paymentMethodLabelKey,
 } from '@/utils/salePurchaseStatus';
+
+import { ExpenseSchema } from '../utils/schema';
+import { expenseCategories } from '../utils/enums';
 
 /** Normalizes a raw row to form values (audit names from object or string). */
 const mapRowToFormValues = (row) => ({

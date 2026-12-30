@@ -1,5 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+import { zodResolver } from '@hookform/resolvers/zod';
+
 import {
   Form,
   FormControl,
@@ -17,11 +21,10 @@ import {
 } from '@/components/ui/select'; // Added for status filter
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { ExpensesFiltersSchema, expenseCategories } from '../utils'; // Changed from ClientsFiltersSchema
-import { zodResolver } from '@hookform/resolvers/zod';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { ExpensesFiltersSchema } from '../utils/schema';
+import { expenseCategories } from '../utils/enums';
 
 const EMPTY_FILTERS = {
   description: '',
