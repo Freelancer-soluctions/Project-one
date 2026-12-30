@@ -1,21 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { pickDirty } from '@/utils/pickDirty';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import PropTypes from 'prop-types';
-
-import { EmployeeSchema, EmployeeAccountSchema } from '../utils';
-import { selectableCatalogItems } from '../utils/catalog-options';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { LuUsersRound } from 'react-icons/lu';
 
 import {
   Dialog,
@@ -40,7 +30,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon } from '@radix-ui/react-icons';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,9 +39,20 @@ import {
   useCreateEmployeeUserAccountMutation,
   useLinkEmployeeUserMutation,
   useGetEmployeeAccountOptionsQuery,
-} from '../api/employeesApi';
-import { LuUsersRound } from 'react-icons/lu';
+} from '@/api/employeesApi';
+import { cn } from '@/lib/utils';
+import { pickDirty } from '@/utils/pickDirty';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { selectableCatalogItems } from '../utils/catalog-options';
+import { EmployeeSchema, EmployeeAccountSchema } from '../utils/schema';
 
 /** Normalizes a raw row to form values (audit fields included). */
 const mapRowToFormValues = (row) => ({

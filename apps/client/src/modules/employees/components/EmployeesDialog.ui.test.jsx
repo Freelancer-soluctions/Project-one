@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { EmployeesDialog } from './EmployeesDialog';
 
 // Mocks hoisted: catálogos configurables y mutación de vínculo de cuenta.
@@ -15,7 +16,7 @@ const { linkEmployeeUserMock, positionOptionsMock, departmentOptionsMock } =
 
 // Los selects cargan los catálogos desde RTK Query; aquí se sustituyen por
 // fixtures para probar el cableado del diálogo sin red.
-vi.mock('../api/employeesApi', () => ({
+vi.mock('@/api/employeesApi', () => ({
   useGetPositionOptionsQuery: () => positionOptionsMock(),
   useGetDepartmentOptionsQuery: () => departmentOptionsMock(),
   useGetEmployeeAccountOptionsQuery: () => ({
@@ -42,7 +43,7 @@ vi.mock('../api/employeesApi', () => ({
 }));
 
 // El panel de cuenta consulta los roles de usuarios; sin Provider se mockea.
-vi.mock('@/modules/users/api/usersApi', () => ({
+vi.mock('@/api/usersApi', () => ({
   useGetAllUsersRolQuery: () => ({
     data: {
       data: [
