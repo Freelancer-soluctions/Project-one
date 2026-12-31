@@ -1,3 +1,5 @@
+> **SUPERSEDED por `document-all-modules` (2026-12-28) — no ejecutar este change.** Plantilla canónica: 17 secciones de `docs/modules/news.md`. Ver `openspec/changes/document-all-modules/`.
+
 # Proposal: Document System Modules (Updated)
 
 ## Why (Problem)
@@ -6,7 +8,7 @@ El sistema actual carece de documentación técnica integral para la mayoría de
 
 - **events.md** y **notes.md** existen como documentos de referencia completos, siguiendo un formato híbrido arc42 / C4 Model / IEEE 1016.
 - El resto de módulos (~23) no tienen ningún tipo de documentación técnica estructurada.
-- Existen **stubs ligeros** (server-*.md y client-*.md) que son versiones incompletas y separadas por capa, sin valor arquitectónico real.
+- Existen **stubs ligeros** (server-_.md y client-_.md) que son versiones incompletas y separadas por capa, sin valor arquitectónico real.
 - No hay trazabilidad entre el código fuente (`apps/server/src/modules/*` y `apps/client/src/modules/*`) y documentación formal.
 - La incorporación de nuevos desarrolladores requiere un esfuerzo significativo de descubrimiento del código.
 - El conocimiento del sistema reside únicamente en el código fuente y en la memoria del equipo.
@@ -24,10 +26,10 @@ Documentar todos los módulos del sistema usando el mismo formato y nivel de det
 
 ### Alcance
 
-| Tipo | Detalle |
-|------|---------|
-| **In-Scope** | Documentación de todos los módulos del sistema con el formato arc42/C4/IEEE 1016. Revisión de cada módulo contra código fuente real. INDEX.md actualizado. Stubs legacy eliminados. |
-| **Out-of-Scope** | Generación automatizada de documentación. Cambios en el código fuente. Refactorización de módulos. Pruebas de documentación archivos. |
+| Tipo             | Detalle                                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **In-Scope**     | Documentación de todos los módulos del sistema con el formato arc42/C4/IEEE 1016. Revisión de cada módulo contra código fuente real. INDEX.md actualizado. Stubs legacy eliminados. |
+| **Out-of-Scope** | Generación automatizada de documentación. Cambios en el código fuente. Refactorización de módulos. Pruebas de documentación archivos.                                               |
 
 ### Estrategia de Ejecución
 

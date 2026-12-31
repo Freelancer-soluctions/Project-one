@@ -86,9 +86,9 @@ THEN no `BEGIN:VALARM` block is present
 
 The system SHALL create `src/modules/events/exportService.ts` for iCal generation.
 
-#### Scenario: IE-05a — generateIcal(event) function
+#### Scenario: IE-05a — generateIcalCalendar(events, timezone) function
 
-WHEN exportService.generateIcal(event) is called with a single event object
+WHEN exportService.generateIcalCalendar([event], timezone) is called with an event array and IANA timezone
 THEN it returns a valid iCalendar string with one VEVENT entry
 
 ### Requirement: IE-06 — List iCal Export Endpoint
@@ -96,6 +96,8 @@ THEN it returns a valid iCalendar string with one VEVENT entry
 The system SHALL expose `GET /api/v1/events/export/ical` returning an RFC 5545 `.ics` file with active (non soft-deleted) events, with optional `startDate`, `endDate` (ISO dates, `endDate >= startDate`) and `eventType` (type code) query filters.
 
 #### Scenario: IE-06a — Export filtered list
+
+- **Note:** `endDate` is inclusive to the end of that UTC day (`23:59:59.999Z`), matching `getAllEvents` `dateTo` semantics.
 
 WHEN an authenticated user with `canViewEvents` calls `GET /api/v1/events/export/ical?startDate=2025-01-01&endDate=2025-12-31&eventType=C01`
 THEN the system returns `200 OK`, `Content-Type: text/calendar; charset=utf-8`, `Content-Disposition: attachment; filename="events.ics"`

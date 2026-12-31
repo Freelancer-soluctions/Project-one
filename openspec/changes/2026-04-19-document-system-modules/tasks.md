@@ -1,3 +1,5 @@
+> **SUPERSEDED por `document-all-modules` (2026-12-28) — no ejecutar este change.** Plantilla canónica: 17 secciones de `docs/modules/news.md`. Ver `openspec/changes/document-all-modules/`.
+
 # Tasks: Document System Modules
 
 > Tareas secuenciales para documentar todos los módulos del sistema usando el formato arc42 / C4 Model / IEEE 1016 (consolidado server+client).

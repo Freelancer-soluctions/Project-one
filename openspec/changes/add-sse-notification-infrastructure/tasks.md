@@ -37,10 +37,10 @@
 - [x] 2.2 Invalid/missing/expired ticket → 401/JSON (or 401 on ticket endpoint without access JWT)
 - [x] 2.3 Channel validation (`user:<id>`, `event:<id>`, `global`) — `src/sse/channels.ts`
 - [x] 2.4 Channel authorization (user channel only for its owner)
-- [x] 2.5 400 for invalid/forbidden channels with descriptive error
+- [x] 2.5 400 for malformed channels; 403 Forbidden for unauthorized channels (`user:<other>`) with descriptive error
 - [x] 2.6 Default subscription (`user:<userId>`, `global`) when none requested
 - [x] 2.7 `GET /api/v1/sse/subscribe` sets SSE headers (`text/event-stream`, `no-cache`, `X-Accel-Buffering: no`) — `src/sse/routes.ts` mounted in `routes/v1/index.ts`
-- [x] 2.8 Initial `id: 0` `connected` event on subscription
+- [x] 2.8 Initial `connected` event on subscription **without `id:`** (so EventSource keeps Last-Event-ID for replay)
 - [x] 2.9 Mounted SSE route in Express v1 router
 - [x] 2.10 Ticket TTL env var (`SSE_TICKET_TTL_SECONDS`, default 60s)
 - [x] 2.11 CORS credentials already enabled in Express/axios; SSE works over same API base
@@ -60,7 +60,7 @@
 - [x] 4.2 `src/sse/redisBridge.ts` with separate pub/sub `Redis` clients
 - [x] 4.3 Publish local events to `sse:<event>` channels
 - [x] 4.4 Pattern subscribe `sse:*` and deliver to local SseManager
-- [x] 4.5 Loop prevention: busBridge ignores `_origin === 'redis'`; Redis deliveries bypass the bus
+- [x] 4.5 Loop prevention: Redis deliveries bypass the bus; published messages carry `origin` instance id and the publisher skips its own echo; busBridge also ignores `_origin === 'redis'`
 - [x] 4.6 Explicit exponential-backoff reconnection config for the Redis clients (`retryStrategy` capped at 30s)
 - [x] 4.7 Graceful shutdown (`stop()` quits both clients)
 - [x] 4.8 Integrated in `initializeSseBridges()` when `REDIS_URL` is defined
@@ -94,7 +94,7 @@
 - [x] 7.6 Auth ticket unit tests (valid, missing, malformed, wrong audience/purpose, expired)
 - [x] 7.7 Channel authorization unit tests (cross-user rejection)
 - [x] 7.8 Integration test `tests/integration/sse/sse-routes.integration.test.ts` (ticket + streaming + bus event)
-- [x] 7.9 `busBridge` unit tests (forwarding, `_origin` loop prevention, dispose)
+- [x] 7.9 `busBridge` unit tests (forwarding, `_origin` loop prevention, error logging/continue, dispose)
 - [x] 7.10 `redisBridge` unit tests (`sse-redisbridge.unit.test.ts`: connect/backoff, publish, message delivery, stop, failure)
 - [x] 7.11 KeepAlive unit test
 - [x] 7.12 k6 load test script `e2e/load/sse-load.js` (+ `e2e/load/README.md`, requires `xk6-sse`)

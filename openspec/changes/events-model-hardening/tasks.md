@@ -54,6 +54,9 @@
 - [x] 8.3 Tests de autorización RSVP (un USER solo sobre sí mismo salvo canManageAttendees)
 - [x] 8.4 Test de regresión: tipo de evento se actualiza vía PATCH
 - [x] 8.5 Verificar cobertura >= 80% en server y client para módulo events
+  - **Evidencia 2026-12-28 (medición dirigida con `--coverage.include` al módulo events):**
+    - Server (`src/modules/events/**` + `tests/integration/events`): 38 archivos / 266 tests PASS → statements **94.13%**, branches **86.95%**, functions **91.57%**, lines **94.95%**.
+    - Client (`src/modules/events/**`): 17 archivos / 62 tests PASS → statements **88.00%**, branches **74.03%**, functions **76.98%**, lines **89.23%** (statements/lines ≥80%; branches/functions por debajo de 80 — gap conocido en ramas de componentes UI).
 
 ## 9. Verificación final
 

@@ -2,7 +2,7 @@
 
 ## Capability: event-reminders
 
-Automated 24-hour and 1-hour reminders delivered via Socket.IO notification to registered attendees.
+Automated 24-hour and 1-hour reminders delivered via SSE notification (notificationBus → busBridge → SseManager) to registered attendees.
 
 ## Model: events.reminders (flag-based, no separate table)
 
@@ -116,7 +116,7 @@ THEN it adds a BullMQ job with data: { eventId, type: '1h' }
 
 ### Requirement: RM-07 — Notification delivery
 
-The system SHALL deliver notifications via notificationBus to connected Socket.IO clients.
+The system SHALL deliver notifications via notificationBus to connected SSE clients (busBridge → SseManager).
 
 #### Scenario: RM-07a — Fetch attendees
 
@@ -127,18 +127,18 @@ AND skips attendees whose user settings have remindersEnabled = false
 #### Scenario: RM-07b — Bus emit
 
 WHEN the worker processes a reminder for an attendee
-THEN it calls notificationBus.emit('event:reminder', { eventId, userId, type: '24h'|'1h', title, startTime })
+THEN it calls notificationBus.emit('event:reminder', { userId, eventId, eventTitle, type: '24h'|'1h', eventStart, timestamp })
 
-#### Scenario: RM-07c — Socket.IO forward
+#### Scenario: RM-07c — SSE forward
 
 WHEN notificationBus emits 'event:reminder'
-THEN the Socket.IO handler sends the notification to the user's room
+THEN busBridge sends the `event:reminder` SSE frame to the user's `user:<id>` channel
 AND the client shows a toast/notification
 
 #### Scenario: RM-07d — User offline
 
-WHEN the user is not connected to Socket.IO
-THEN the notification is silently dropped (fire-and-forget)
+WHEN the user is not connected to SSE
+THEN the notification is silently dropped (fire-and-forget; replay buffer only covers brief reconnects)
 
 ### Requirement: RM-08 — Mark sent
 
@@ -179,9 +179,11 @@ The system SHALL mount Bull Board Express router at /admin/queues.
 
 #### Scenario: RM-10a — Dashboard access
 
-GIVEN the server is running
-WHEN GET /admin/queues is requested
+GIVEN the server is running with REDIS_URL configured
+WHEN GET /admin/queues is requested with valid credentials
 THEN the Bull Board dashboard renders with job stats, retries, and failure details
+
+Auth: mounted before the app 404 handler; accepts `Authorization: Bearer <ADMIN JWT>` or HTTP Basic (`BULL_BOARD_USER`/`BULL_BOARD_PASSWORD`, used by browser navigation).
 
 #### Scenario: RM-10b — Protected route
 
@@ -195,9 +197,9 @@ The system SHALL retry failed send-reminder jobs with exponential backoff.
 #### Scenario: RM-11a — Job failure
 
 WHEN a send-reminder job throws an error
-THEN BullMQ retries with backoff: 10s, 30s, 90s, 270s (4 attempts total)
-AFTER 4 failed attempts
-THEN the job moves to the dead-letter queue
+THEN BullMQ retries with backoff: 10s, 30s, 90s, 270s (5 attempts total = initial + 4 retries)
+AFTER the retries are exhausted
+THEN the job moves to the failed/dead-letter queue (removeOnFail: 100)
 
 #### Scenario: RM-11b — Scheduler failure
 
