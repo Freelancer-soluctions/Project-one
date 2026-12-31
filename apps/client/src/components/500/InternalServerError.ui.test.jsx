@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import InternalServerError from './InternalServerError';
 
 // Fixture fija: sin ella el snapshot contendría el mensaje y la stack trace

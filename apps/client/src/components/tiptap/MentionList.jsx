@@ -1,8 +1,8 @@
 import React from 'react';
 import { AtSign } from 'lucide-react';
-import { cn } from '@/lib/utils';
-
 import PropTypes from 'prop-types';
+
+import { cn } from '@/lib/utils';
 
 // Componente para renderizar la lista de sugerencias
 export const MentionList = React.forwardRef(({ items, command }, ref) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   DEFAULT_SERVICE_NAME,
   DEFAULT_TRACES_SAMPLE_RATE,

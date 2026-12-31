@@ -1,4 +1,4 @@
-import { useGetSettingLanguageByIdQuery } from '@/modules/settings/slice/settingsSlice';
+import { useGetSettingLanguageByIdQuery } from '@/redux/settingsSlice';
 
 export const useGetTranslation = (userId) => {
   const {

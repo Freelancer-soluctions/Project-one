@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
+
 import { useNotificationStream } from '@/hooks/useNotificationStream';
-import { useGetMentionsBacklogQuery } from '@/modules/notes/api/notesAPI';
+import { useGetMentionsBacklogQuery } from '@/api/notesAPI';
 import { SSE_EVENTS } from '@/lib/sseClient';
+
 import { MentionCountContext } from './useMentionCount';
 
 export const MentionCountProvider = ({ children }) => {

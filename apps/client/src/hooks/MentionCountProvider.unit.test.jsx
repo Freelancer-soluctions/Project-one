@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { MentionCountProvider } from './MentionCountProvider';
 import { useMentionCount } from './useMentionCount';
 
@@ -10,7 +11,7 @@ const { handlers, useNotificationStream, backlogResponse } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/hooks/useNotificationStream', () => ({ useNotificationStream }));
-vi.mock('@/modules/notes/api/notesAPI', () => ({
+vi.mock('@/api/notesAPI', () => ({
   useGetMentionsBacklogQuery: () => ({ data: backlogResponse.current }),
 }));
 vi.mock('@/lib/sseClient', () => ({

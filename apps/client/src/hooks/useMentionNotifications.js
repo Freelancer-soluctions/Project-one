@@ -6,8 +6,9 @@
 // ============================================================
 
 import { useEffect } from 'react';
+
 import { useNotificationStream } from '@/hooks/useNotificationStream';
-import { useMarkMentionsReadMutation } from '@/modules/notes/api/notesAPI';
+import { useMarkMentionsReadMutation } from '@/api/notesAPI';
 import { SSE_EVENTS } from '@/lib/sseClient';
 // El proyecto usa shadcn toast (use-toast.js), no sonner
 import { useToast } from '@/components/ui/use-toast';

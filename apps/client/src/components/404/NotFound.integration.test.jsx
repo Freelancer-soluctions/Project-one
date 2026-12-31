@@ -1,6 +1,5 @@
 // Importa utilidades de testing
 import { render, screen, fireEvent } from '@testing-library/react';
-
 // Importa MemoryRouter y rutas reales
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 

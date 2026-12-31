@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+
 import { useNotificationStream } from '@/hooks/useNotificationStream';
 import { SSE_EVENTS } from '@/lib/sseClient';
 import { useToast } from '@/components/ui/use-toast';

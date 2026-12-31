@@ -1,8 +1,9 @@
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router';
 import { useEffect, useState } from 'react';
-import { getUserFromToken } from '../../utils/jwt-decode';
 import PropTypes from 'prop-types';
+
+import { getUserFromToken } from '../../utils/jwt-decode';
 
 /**
  * Decide si el guard debe redirigir al login: o no hay sesión ni token

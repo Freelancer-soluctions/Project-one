@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,8 +11,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useTranslation } from 'react-i18next';
-import PropTypes from 'prop-types';
 
 const AlertDialogComponent = ({
   openAlertDialog,

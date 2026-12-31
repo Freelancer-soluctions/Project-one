@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { useUserSettings } from './useUserSettings';
 
 const { dispatch, selectors, changeLanguage } = vi.hoisted(() => ({
@@ -23,7 +24,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ i18n: { changeLanguage } }),
 }));
 
-vi.mock('@/modules/settings/slice/settingsSlice', () => ({
+vi.mock('@/redux/settingsSlice', () => ({
   getSettingsByUserIdFetch: (userId) => ({
     type: 'settings/fetch',
     payload: userId,

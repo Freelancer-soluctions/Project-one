@@ -1,5 +1,6 @@
-import { cn } from '@/lib/utils';
 import PropTypes from 'prop-types';
+
+import { cn } from '@/lib/utils';
 
 function Skeleton({ className, ...props }) {
   return (

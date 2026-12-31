@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   createSentryClient,
   DEFAULT_TRACES_SAMPLE_RATE,

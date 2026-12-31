@@ -1,5 +1,6 @@
 /* eslint-disable vitest/no-identical-title, vitest/expect-expect, vitest/valid-title -- bench fixture calls (`bench(...)`) are misread as test titles */
 import { expect, test } from 'vitest';
+
 import { cn } from './utils.js';
 
 const SAMPLE = [

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Input } from '@/components/ui/input';
 import PropTypes from 'prop-types';
+
+import { Input } from '@/components/ui/input';
 
 // A typical debounced input react component
 export function DebouncedInput({

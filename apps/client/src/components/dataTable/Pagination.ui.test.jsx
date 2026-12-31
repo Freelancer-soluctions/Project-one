@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { Pagination } from './Pagination';
 
 // Fixed fixture: page 2 of 5 (pageIndex is 0-based), 10 rows per page.

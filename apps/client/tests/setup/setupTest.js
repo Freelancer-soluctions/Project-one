@@ -1,10 +1,12 @@
 import { expect, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import * as matchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
-import { server } from './msw/server';
+import * as fc from 'fast-check';
+
 import i18n from '@/config/i18n';
-import fc from 'fast-check';
 import { registerTableSnapshotMatcher } from '@/test/matchers/tableSnapshot';
+
+import { server } from './msw/server';
 
 /**
  * Configuración global de fast-check (change `pbt-hardening`, tareas 4.3 y 6.3).

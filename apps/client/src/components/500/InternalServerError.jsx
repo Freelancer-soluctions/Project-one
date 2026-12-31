@@ -1,6 +1,7 @@
-import { Button } from '@/components/ui/button';
 import { AiOutlineHome } from 'react-icons/ai';
 import PropTypes from 'prop-types';
+
+import { Button } from '@/components/ui/button';
 
 const InternalServerError = ({ error, resetErrorBoundary }) => {
   // const navigate = useNavigate()

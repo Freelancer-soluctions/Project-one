@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
+
 import i18n from '@/config/i18n';
-import { getZodErrorMessage } from './zod-i18n-map';
 import { EmployeeSchema } from '@/modules/employees/utils/schema';
+
+import { getZodErrorMessage } from './zod-i18n-map';
 
 const VALID_EMPLOYEE = {
   name: 'Ana',

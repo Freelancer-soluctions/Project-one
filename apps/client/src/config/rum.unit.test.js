@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   ALLOWED_USER_META_KEYS,
   DEFAULT_APP_NAME,

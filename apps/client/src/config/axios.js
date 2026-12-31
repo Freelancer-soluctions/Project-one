@@ -1,7 +1,9 @@
 import axios from 'axios';
-import { store } from '../redux/store';
-import { refreshTokenFecth } from '../modules/auth/slice/authSlice';
 import Cookies from 'js-cookie';
+
+import { refreshTokenFecth } from '@/redux/authSlice';
+
+import { store } from '../redux/store';
 
 // Axios instance
 export const axiosPublic = axios.create({

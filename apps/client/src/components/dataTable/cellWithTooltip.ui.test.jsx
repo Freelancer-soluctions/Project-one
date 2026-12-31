@@ -1,6 +1,8 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { TooltipProvider } from '@/components/ui/tooltip';
+
 import { CellWithTooltip } from './cellWithTooltip';
 
 const MOCK_CELL = {

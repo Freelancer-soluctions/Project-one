@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { DebouncedInput } from './DebouncedInput';
 
 describe('DebouncedInput - UI snapshot', () => {

@@ -1,6 +1,5 @@
 import PropTypes from 'prop-types';
 import * as React from 'react';
-
 import {
   Bold,
   Italic,
@@ -27,6 +26,7 @@ import {
   RemoveFormatting,
   Minus,
 } from 'lucide-react';
+
 import { Toggle } from '@/components/ui/toggle';
 
 /**

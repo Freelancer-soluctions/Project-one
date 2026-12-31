@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { PaginationControls } from './PaginationControls';
 
 // Fixed fixture: page 3 of 10 (pageIndex is 0-based).

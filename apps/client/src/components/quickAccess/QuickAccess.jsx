@@ -1,10 +1,11 @@
+import PropTypes from 'prop-types';
+
 import { Button } from '@/components/ui/button';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import PropTypes from 'prop-types';
 
 export function QuickAccessButton({
   icon: Icon,

@@ -1,14 +1,16 @@
-import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import * as fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
+
 import { pickDirty } from '@/utils/pickDirty';
 import { cn } from '@/lib/utils';
 import { generateRandomBarcode } from '@/modules/products/utils/barcode';
+import { currencyFormatter } from '@/modules/products/utils/currencyFormat';
 import { getUserFromToken } from '@/utils/jwt-decode';
 
 describe('pickDirty properties', () => {
-  it('returns {} when dirtyFields is invalid', () => {
-    fc.assert(
-      fc.property(
+  it('returns {} when dirtyFields is invalid', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.oneof(
           fc.constant(null),
           fc.constant(undefined),
@@ -23,9 +25,26 @@ describe('pickDirty properties', () => {
     );
   });
 
-  it('only includes dirty keys', () => {
-    fc.assert(
-      fc.property(
+  it('returns {} when data is invalid', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.oneof(
+          fc.constant(null),
+          fc.constant(undefined),
+          fc.integer(),
+          fc.string(),
+          fc.boolean()
+        ),
+        (data) => {
+          expect(pickDirty(data, { a: true })).toEqual({});
+        }
+      )
+    );
+  });
+
+  it('only includes dirty keys', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.record({ a: fc.integer(), b: fc.integer(), c: fc.integer() }),
         (data) => {
           const dirty = { a: true };
@@ -37,9 +56,9 @@ describe('pickDirty properties', () => {
     );
   });
 
-  it('recurses into nested dirty objects', () => {
-    fc.assert(
-      fc.property(fc.integer(), (v) => {
+  it('recurses into nested dirty objects', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer(), (v) => {
         const data = { status: { id: v, code: 'TODO' } };
         const dirty = { status: { id: true } };
         expect(pickDirty(data, dirty)).toEqual({ status: { id: v } });
@@ -47,9 +66,9 @@ describe('pickDirty properties', () => {
     );
   });
 
-  it('array dirty => whole data[key]', () => {
-    fc.assert(
-      fc.property(fc.array(fc.integer(), { maxLength: 5 }), (arr) => {
+  it('array dirty => whole data[key]', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.integer(), { maxLength: 5 }), (arr) => {
         const data = { items: arr };
         const dirty = { items: [true] };
         expect(pickDirty(data, dirty)).toEqual({ items: arr });
@@ -59,17 +78,17 @@ describe('pickDirty properties', () => {
 });
 
 describe('cn properties', () => {
-  it('is deterministic', () => {
-    fc.assert(
-      fc.property(fc.array(fc.string(), { maxLength: 5 }), (inputs) => {
+  it('is deterministic', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.string(), { maxLength: 5 }), (inputs) => {
         expect(cn(...inputs)).toBe(cn(...inputs));
       })
     );
   });
 
-  it('twMerge idempotency', () => {
-    fc.assert(
-      fc.property(fc.array(fc.string(), { maxLength: 5 }), (inputs) => {
+  it('twMerge idempotency', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.string(), { maxLength: 5 }), (inputs) => {
         const once = cn(...inputs);
         expect(cn(once)).toBe(once);
       })
@@ -78,29 +97,56 @@ describe('cn properties', () => {
 });
 
 describe('generateRandomBarcode properties', () => {
-  it('has exact length', () => {
-    fc.assert(
-      fc.property(fc.integer({ min: 1, max: 20 }), (len) => {
+  it('has exact length', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 20 }), (len) => {
         expect(generateRandomBarcode(len).length).toBe(len);
       })
     );
   });
 
-  it('only digits', () => {
-    fc.assert(
-      fc.property(fc.integer({ min: 1, max: 20 }), (len) => {
+  it('uses a default length of 10', () => {
+    expect(generateRandomBarcode().length).toBe(10);
+  });
+
+  it('only digits', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 20 }), (len) => {
         expect(generateRandomBarcode(len)).toMatch(/^\d+$/);
       })
     );
   });
 
   it('pads with leading zeros', () => {
-    // length 1 always a single digit
-    fc.assert(
-      fc.property(fc.constant(1), () => {
-        expect(generateRandomBarcode(1).length).toBe(1);
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      expect(generateRandomBarcode(10)).toBe('0000000000');
+      expect(generateRandomBarcode(1)).toBe('0');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('currencyFormat MXN properties', () => {
+  const amountArb = fc.double({
+    min: -1_000_000_000,
+    max: 1_000_000_000,
+    noNaN: true,
+    noDefaultInfinity: true,
+  });
+
+  it('uses MXN and always renders two decimal digits', async () => {
+    expect(currencyFormatter.resolvedOptions().currency).toBe('MXN');
+    await fc.assert(
+      fc.asyncProperty(amountArb, (amount) => {
+        expect(currencyFormatter.format(amount)).toMatch(/\.\d{2}$/);
       })
     );
+  });
+
+  it('formats 12.5 as 12.50', () => {
+    expect(currencyFormatter.format(12.5)).toContain('12.50');
   });
 });
 
@@ -110,18 +156,20 @@ describe('getUserFromToken properties', () => {
     expect(getUserFromToken()).toBeNull();
   });
 
-  it('invalid token returns an error object (not null)', () => {
-    fc.assert(
-      fc.property(fc.string({ minLength: 1, maxLength: 40 }), (tok) => {
-        try {
-          sessionStorage.setItem('accessToken', tok);
-          const res = getUserFromToken();
-          // either decoded object or error object; never null for non-empty token
-          expect(res).not.toBeNull();
-        } finally {
-          sessionStorage.removeItem('accessToken');
+  it('invalid token returns an error object (not null)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.string({ maxLength: 40 }).map((value) => `invalid-${value}`),
+        (token) => {
+          try {
+            sessionStorage.setItem('accessToken', token);
+            const result = getUserFromToken();
+            expect(result).toBeInstanceOf(Error);
+          } finally {
+            sessionStorage.removeItem('accessToken');
+          }
         }
-      })
+      )
     );
   });
 });

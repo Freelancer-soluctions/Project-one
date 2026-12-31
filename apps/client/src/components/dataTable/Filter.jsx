@@ -1,5 +1,6 @@
-import { DebouncedInput } from './DebouncedInput'; // need it to column filtering
 import PropTypes from 'prop-types';
+
+import { DebouncedInput } from './DebouncedInput'; // need it to column filtering
 
 export function Filter({ column }) {
   const columnFilterValue = column.getFilterValue();

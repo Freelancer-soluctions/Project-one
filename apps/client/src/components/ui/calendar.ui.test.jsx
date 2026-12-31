@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+
 import { Calendar } from '@/components/ui/calendar';
 
 // Fecha congelada: el "today" del DayPicker y el mes mostrado no dependen
