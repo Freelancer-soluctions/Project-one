@@ -139,22 +139,19 @@
         "src/config/zod-i18n.js": ["exports"],
         "src/hooks/useFetch.js": ["exports"],
         "src/hooks/useInitializeI18n.js": ["exports"],
-        "src/modules/auth/api/authAPI.js": ["exports"],
+        "src/api/authAPI.js": ["exports"],
         "src/modules/events/constants.js": ["exports"],
-        "src/modules/events/utils/enums.js": ["exports"],
+        "src/constants/events.js": ["exports"],
         "src/modules/events/utils/schema.js": ["exports"],
         "src/modules/expenses/utils/enums.js": ["exports"],
         "src/modules/news/utils/adapters.js": ["exports"],
         "src/modules/products/utils/currencyFormat.js": ["exports"],
         "src/modules/providers/utils/enums.js": ["exports"],
         "src/services/socketService.js": ["exports"],
-        "src/modules/settings/api/settingsAPI.js": ["exports"],
+        "src/api/settingsAPI.js": ["exports"],
         // (PR #133): export default duplicado del named (deuda a refactorizar);
         // silenciado para el gate hasta que se unifique el patrón de export.
         "src/hooks/useChangedFields.js": ["exports"],
-        "src/modules/settingsProductCategories/components/index.js": [
-          "exports",
-        ],
       },
     },
     // Workspace backend Express
@@ -187,7 +184,7 @@
         "src/docs/**",
         "src/socket/levels/**",
         "src/config/aws/secrets.{js,ts}",
-        "src/modules/users/constants/users.{js,ts}",
+        "src/constants/users.js",
         "src/utils/cloudinary/cloudinary.{js,ts}",
         "src/utils/joiSchemas/joi.{js,ts}",
         "src/utils/prisma-dinamic-service/service.{js,ts}",
@@ -229,6 +226,9 @@
         "src/modules/events/schemas/event-rsvp.{js,ts}": ["exports"],
         "src/modules/news/schemas/news.joi.{js,ts}": ["exports"],
         "src/modules/notes/dao.{js,ts}": ["exports"],
+        // `registerExit` (change `ci-narrow-integration-gaps`): primitiva atómica
+        // usada por el narrow test de oversell; aún sin consumidor en routes.
+        "src/modules/stock/dao.{js,ts}": ["exports"],
         "src/modules/products/controller.{js,ts}": ["exports"],
         "src/modules/products/service.{js,ts}": ["exports"],
         // (2026-10-20, tarea 9.4 — deuda de la rama `typescript-migration`, NO de este

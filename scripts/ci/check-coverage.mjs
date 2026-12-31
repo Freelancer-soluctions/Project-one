@@ -10,7 +10,7 @@
  * workspace, and is the pipeline's sole per-file enforcer:
  *   - global thresholds are compared against `summary.total`
  *   - glob thresholds are compared against the aggregate of matched files
- *   - `perFile: true` inside a glob compares EVERY matched file (Vitest 4.1.11
+ *   - `perFile: true` inside a glob compares EVERY matched file (Vitest 5.1.2
  *     ignores this option inside globs; this script is its sole enforcer)
  *   - a negative threshold means "at most N uncovered items", not a percentage
  *
@@ -210,10 +210,32 @@ if (type === 'integration') {
     }
     process.exit(1);
   }
+  const workspaceIdForBranch =
+    workspace === 'client' || workspace === 'server'
+      ? workspace
+      : wsRoot.split(/[\\/]/).filter(Boolean).at(-1);
+  const integrationPolicyPath = policyFile
+    ? resolve(policyFile)
+    : join(ROOT, '.coverage-policy.json');
+  let integrationThresholdsDeclared = false;
+  try {
+    const policy = JSON.parse(readFileSync(integrationPolicyPath, 'utf8'));
+    integrationThresholdsDeclared = Boolean(
+      policy?.thresholds?.[workspaceIdForBranch]?.integration
+    );
+  } catch {
+    // A missing/corrupt policy is handled by the main loader below; without a
+    // declared integration set the report stays presence-only.
+  }
+  if (!integrationThresholdsDeclared) {
+    console.log(
+      `✅ Integration coverage report present (${instrumented.length} file(s)) — presence-only, lcov for Sonar: ${summaryPath}`
+    );
+    process.exit(0);
+  }
   console.log(
-    `✅ Integration coverage report present (${instrumented.length} file(s)) — presence-only, lcov for Sonar: ${summaryPath}`
+    `Integration coverage thresholds declared in ${integrationPolicyPath} — enforcing with guard`
   );
-  process.exit(0);
 }
 
 // Locate a real coverage-summary.json when no explicit directory was given.
@@ -320,21 +342,26 @@ try {
   );
   process.exit(advisory ? 0 : 1);
 }
-const policyErrors = validateCriticalPaths(
-  {
-    ...criticalPathPolicy,
-    paths: criticalPathPolicy.paths?.filter(
-      (entry) => entry.workspace === workspaceId
-    ),
-    criticalRoots: criticalPathPolicy.criticalRoots?.filter(
-      (entry) => entry.workspace === workspaceId
-    ),
-  },
-  {
-    workspaceConfigs: { [workspaceId]: config },
-    workspaceRoots: { [workspaceId]: wsRoot },
-  }
-);
+// Critical-path floors are unit thresholds; integration runs only enforce the
+// declared integration threshold set from the coverage policy.
+const policyErrors =
+  type === 'unit'
+    ? validateCriticalPaths(
+        {
+          ...criticalPathPolicy,
+          paths: criticalPathPolicy.paths?.filter(
+            (entry) => entry.workspace === workspaceId
+          ),
+          criticalRoots: criticalPathPolicy.criticalRoots?.filter(
+            (entry) => entry.workspace === workspaceId
+          ),
+        },
+        {
+          workspaceConfigs: { [workspaceId]: config },
+          workspaceRoots: { [workspaceId]: wsRoot },
+        }
+      )
+    : [];
 if (policyErrors.length) {
   for (const error of policyErrors) console.error(`❌ ${error}`);
   process.exit(advisory ? 0 : 1);
@@ -605,12 +632,19 @@ for (const [glob, spec] of globThresholds) {
 }
 
 // ---- Critical business paths -------------------------------------------
-const enforcedCriticalPaths = criticalPathPolicy.paths.filter(
-  (entry) => entry.workspace === workspaceId && entry.status === 'enforced'
-);
-const exemptCriticalPaths = criticalPathPolicy.paths.filter(
-  (entry) => entry.workspace === workspaceId && entry.status === 'exempt'
-);
+const enforcedCriticalPaths =
+  type === 'unit'
+    ? criticalPathPolicy.paths.filter(
+        (entry) =>
+          entry.workspace === workspaceId && entry.status === 'enforced'
+      )
+    : [];
+const exemptCriticalPaths =
+  type === 'unit'
+    ? criticalPathPolicy.paths.filter(
+        (entry) => entry.workspace === workspaceId && entry.status === 'exempt'
+      )
+    : [];
 if (enforcedCriticalPaths.length || exemptCriticalPaths.length) {
   console.log(
     `\nCritical paths (${enforcedCriticalPaths.length} enforced, ${exemptCriticalPaths.length} exempt):`

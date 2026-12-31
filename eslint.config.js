@@ -8,6 +8,8 @@
 
 // Importa la configuración base oficial de ESLint para JavaScript.
 // @eslint/js expone las reglas recomendadas mantenidas por el core team de ESLint.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
 
 // Plugin oficial de ESLint para React.
@@ -56,6 +58,12 @@ import security from 'eslint-plugin-security';
 // inputs sin label, elementos no interactivos con handlers... Se aplica SOLO al
 // frontend (bloque 4) con su preset `recommended`.
 import jsxA11y from 'eslint-plugin-jsx-a11y';
+
+// Plugin de importaciones: orden de imports y límites entre features
+// (change `refactor-react-modules`, tarea 29).
+import importPlugin from 'eslint-plugin-import';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Exporta la configuración usando Flat Config (formato recomendado por ESLint 9+)
 // envuelta en `defineConfig` para tipado y `extends` acotado por `files`.
@@ -322,6 +330,8 @@ export default defineConfig([
       vitest,
       // Plugin de accesibilidad (preset `recommended` en `rules`, abajo).
       'jsx-a11y': jsxA11y,
+      // Plugin de imports (orden + boundaries entre features).
+      import: importPlugin,
     },
 
     // Opciones del lenguaje para frontend.
@@ -390,6 +400,231 @@ export default defineConfig([
       // Con el nuevo JSX transform (Vite + React 18) el import React es
       // innecesario; exigirlo añadiría imports muertos en cada fichero.
       'react/react-in-jsx-scope': 'off',
+
+      // Orden de imports (guía React §4): builtin -> external -> internal
+      // (`@/`) -> parent -> sibling -> index, con línea en blanco entre
+      // grupos. `import/no-restricted-paths` impone los límites: ninguna
+      // feature importa otra y la capa compartida no depende de features;
+      // la composición entre features vive en `app/` (`src/App.jsx`).
+      'import/order': [
+        'error',
+        {
+          groups: [
+            'builtin',
+            'external',
+            'internal',
+            'parent',
+            'sibling',
+            'index',
+          ],
+          pathGroups: [{ pattern: '@/**', group: 'internal' }],
+          pathGroupsExcludedImportTypes: ['builtin'],
+          'newlines-between': 'always',
+        },
+      ],
+      'import/no-restricted-paths': [
+        'error',
+        {
+          basePath: path.join(__dirname, 'apps/client'),
+          zones: [
+            {
+              target: './src/modules/attendance',
+              from: './src/modules',
+              except: ['./attendance'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/auth',
+              from: './src/modules',
+              except: ['./auth'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/clientOrder',
+              from: './src/modules',
+              except: ['./clientOrder'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/clients',
+              from: './src/modules',
+              except: ['./clients'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/employeeCatalogs',
+              from: './src/modules',
+              except: ['./employeeCatalogs'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/employees',
+              from: './src/modules',
+              except: ['./employees'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/events',
+              from: './src/modules',
+              except: ['./events'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/expenses',
+              from: './src/modules',
+              except: ['./expenses'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/home',
+              from: './src/modules',
+              except: ['./home'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/inventoryMovement',
+              from: './src/modules',
+              except: ['./inventoryMovement'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/news',
+              from: './src/modules',
+              except: ['./news'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/notes',
+              from: './src/modules',
+              except: ['./notes'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/payroll',
+              from: './src/modules',
+              except: ['./payroll'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/performanceEvaluation',
+              from: './src/modules',
+              except: ['./performanceEvaluation'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/permission',
+              from: './src/modules',
+              except: ['./permission'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/products',
+              from: './src/modules',
+              except: ['./products'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/providerOrder',
+              from: './src/modules',
+              except: ['./providerOrder'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/providers',
+              from: './src/modules',
+              except: ['./providers'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/purchase',
+              from: './src/modules',
+              except: ['./purchase'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/sales',
+              from: './src/modules',
+              except: ['./sales'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/settings',
+              from: './src/modules',
+              except: ['./settings'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/settingsProductCategories',
+              from: './src/modules',
+              except: ['./settingsProductCategories'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/stock',
+              from: './src/modules',
+              except: ['./stock'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/users',
+              from: './src/modules',
+              except: ['./users'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/vacation',
+              from: './src/modules',
+              except: ['./vacation'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: './src/modules/warehouse',
+              from: './src/modules',
+              except: ['./warehouse'],
+              message:
+                'No importes otra feature: mueve lo compartido a la capa compartida o compón en app/.',
+            },
+            {
+              target: [
+                './src/components',
+                './src/hooks',
+                './src/lib',
+                './src/utils',
+                './src/api',
+                './src/constants',
+              ],
+              from: './src/modules',
+              message:
+                'La capa compartida no puede depender de features (shared -> features -> app).',
+            },
+          ],
+        },
+      ],
     },
   },
 
@@ -660,6 +895,17 @@ export default defineConfig([
         __ITER: 'readonly',
         __VU: 'readonly',
       },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // (7b) Tests del cliente: los límites entre features y el orden de imports
+  // quedan exentos en tests (fixtures/properties pueden leer cualquier schema).
+  // ---------------------------------------------------------------------------
+  {
+    files: ['apps/client/**/*.test.{js,jsx}'],
+    rules: {
+      'import/no-restricted-paths': 'off',
     },
   },
 

@@ -44,6 +44,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readQuarantine, toExcludeGlobs } from './quarantine-exclude.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -221,15 +222,41 @@ export function readInjectedFiles(wsDir) {
 }
 
 /**
+ * F7 (change ci-tia-gaps-implementation): filtrar injectedFiles contra los
+ * globs de quarantine antes de contarlos.
+ */
+export function isQuarantined(filePath, quarantineGlobs) {
+  const norm = String(filePath).replace(/\\\\/g, '/');
+  return (quarantineGlobs || []).some((glob) => {
+    const re = String(glob)
+      .replace(/\\*\\*/g, '.*')
+      .replace(/\\*/g, '[^/]*');
+    return new RegExp('^' + re + '$').test(norm);
+  });
+}
+
+export function filterQuarantined(files, quarantineGlobs) {
+  const kept = (files || []).filter((f) => !isQuarantined(f, quarantineGlobs));
+  const quarantined = (files || []).filter((f) =>
+    isQuarantined(f, quarantineGlobs)
+  );
+  return { kept, quarantined };
+}
+
+/**
  * Write `<ws>/reports/tia-selection.json` as `{ injected, diff }`.
  * Returns the file path, or null when it cannot be written (non-fatal).
  */
-export function writeSelection(wsDir, injected, diff) {
+export function writeSelection(wsDir, injected, diff, selected = []) {
   try {
     const dir = path.join(wsDir, 'reports');
     mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'tia-selection.json');
-    fs.writeFileSync(file, `${JSON.stringify({ injected, diff }, null, 2)}\n`);
+    const payload = { injected, diff };
+    if (Array.isArray(selected) && selected.length > 0) {
+      payload.selected = selected;
+    }
+    fs.writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`);
     return file;
   } catch {
     return null;
@@ -286,12 +313,48 @@ function main() {
     30000
   );
   const injectedFiles = readInjectedFiles(wsDir);
-  const files = [...new Set([...diffFiles, ...injectedFiles])];
 
-  const written = writeSelection(wsDir, injectedFiles.length, diffFiles.length);
+  // F7: filtrar injectedFiles contra quarantine globs antes de contar.
+  // Usar toExcludeGlobs para derivar globs reales (repo-relativos) y
+  // normalizar paths de injected (workspace-relativos) antes de comparar.
+  let quarantineGlobs = [];
+  try {
+    const q = readQuarantine(ROOT);
+    quarantineGlobs = (q.entries || []).flatMap((e) =>
+      toExcludeGlobs(e, ROOT).map((g) => g.replace(/^--exclude=/, ''))
+    );
+  } catch {
+    quarantineGlobs = [];
+  }
+  // Normalize injected paths to repo-relative forward slashes for matching,
+  // but keep the original (workspace-relative) strings in the final list.
+  const injectedNorm = injectedFiles.map((f) =>
+    path.relative(ROOT, path.resolve(wsDir, f)).replace(/\\\\/g, '/')
+  );
+  const quarantinedIdx = new Set();
+  injectedNorm.forEach((nf, i) => {
+    if (isQuarantined(nf, quarantineGlobs)) quarantinedIdx.add(i);
+  });
+  const filteredInjected = injectedFiles.filter(
+    (_, i) => !quarantinedIdx.has(i)
+  );
+  const quarantined = injectedFiles.filter((_, i) => quarantinedIdx.has(i));
+  if (quarantined.length > 0) {
+    console.error(
+      `tia-select: filtered ${quarantined.length} quarantined injected file(s)`
+    );
+  }
+  const files = [...new Set([...diffFiles, ...filteredInjected])];
+
+  const written = writeSelection(
+    wsDir,
+    filteredInjected.length,
+    diffFiles.length,
+    files
+  );
   console.log(
     `tia-select: workspace=${workspaceArg} diff=${diffFiles.length} ` +
-      `injected=${injectedFiles.length} total=${files.length}` +
+      `injected=${filteredInjected.length} total=${files.length}` +
       (written ? ` selection=${written}` : ' selection not written')
   );
 

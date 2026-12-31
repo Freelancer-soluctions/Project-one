@@ -1,5 +1,7 @@
 {
   "version": 1,
+  "primaryMetric": "branches",
+  "primaryMetricRationale": "Branch coverage is the primary quality indicator (Inozemtseva & Hopkins, ISSTA 2014). Ratchet proposals order and flag branches first.",
   "objectives": {
     "client": {
       "statements": 80,
@@ -16,6 +18,13 @@
   },
   "thresholds": {
     "client": {},
-    "server": {}
+    "server": {
+      "integration": {
+        "statements": 10,
+        "branches": 10,
+        "functions": 10,
+        "lines": 10
+      }
+    }
   }
 }

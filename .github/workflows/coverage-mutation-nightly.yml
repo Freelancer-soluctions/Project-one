@@ -247,6 +247,23 @@ jobs:
           --summary reports/mutation/shard-merge-summary.md
           --github-summary
 
+      # Mutation × coverage cross-analysis (change
+      # `ci-coverage-enforcement-improvements`): `coverageAnalysis: 'off'`
+      # cannot distinguish NoCoverage from Survived-on-covered-code. The unit
+      # suite runs in this job to produce the coverage summary consumed by the
+      # cross-analysis gate for enforced critical paths.
+      - name: Run unit coverage for mutation cross-analysis
+        run: npm run test:coverage:unit --workspace=apps/server
+      - name: Cross mutation survivors with coverage
+        run: >-
+          node scripts/ci/mutation-coverage-cross.mjs
+          --mutation reports/mutation/mutation.json
+          --coverage apps/server/tests/coverage/coverage-summary.json
+          --workspace server
+          --json-out reports/mutation/coverage-cross.json
+          --summary reports/mutation/coverage-cross.md
+          --github-summary
+
       - name: Evaluate mutation baseline
         id: baseline
         if: always()
@@ -368,7 +385,14 @@ jobs:
   # ping ausente vive fuera de GitHub Actions (Healthchecks.io). `always()`
   # garantiza el ping también cuando el preflight hace skip (task 1.10).
   dead-man-ping:
-    needs: [shard-plan, mutation-dry-run, mutation-shard, mutation-merge, record-last-run]
+    needs:
+      [
+        shard-plan,
+        mutation-dry-run,
+        mutation-shard,
+        mutation-merge,
+        record-last-run,
+      ]
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5

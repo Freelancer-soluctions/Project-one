@@ -106,6 +106,9 @@ jobs:
               # disparar los jobs shared (p. ej. el lockstep plantilla↔política
               # que corre en `openspec-validate` vía `npm run test:scripts`).
               - 'scripts/**'
+              # Latente (change ci-tia-gaps-implementation, F8): pre-add para
+              # cuando se cree un paquete compartido en packages/.
+              - 'packages/**'
               # Allowlist del guard del manifest raíz (change
               # `ci-quality-gates-blocking-hardening`, P2.1): un cambio aquí debe
               # re-ejecutar `root-manifest-guard`.
@@ -1423,6 +1426,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -1495,6 +1499,16 @@ jobs:
           node scripts/ci/check-coverage.mjs apps/client --type unit
       - name: Diff coverage (client)
         run: node scripts/ci/diff-coverage.mjs 80 apps/client/coverage/coverage-summary.json
+      # Sticky PR comment surface for the diff-coverage verdict (change
+      # `ci-coverage-enforcement-improvements`). Runs on failure too so a red
+      # gate is visible in the PR without opening job logs.
+      - name: Publish diff coverage comment (client)
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/diff-coverage-comment.mjs client apps/client/coverage/coverage-summary.json --post-comment
       # Propagación de fallo de shards — change `coverage-merge-gate` (D7). Un verde
       # parcial que oculta shards rojas no es aceptable. Va DESPUÉS del D18 para que la
       # evaluación de cobertura siga siendo visible en el log cuando una shard falla;
@@ -1530,6 +1544,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -1595,6 +1610,13 @@ jobs:
           node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage --type unit
       - name: Diff coverage (server)
         run: node scripts/ci/diff-coverage.mjs 80 apps/server/tests/coverage/coverage-summary.json
+      - name: Publish diff coverage comment (server)
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/diff-coverage-comment.mjs server apps/server/tests/coverage/coverage-summary.json --post-comment
       # Propagación de fallo de shards — change `coverage-merge-gate` (D7), tras el D18
       # para no esconder la evaluación de cobertura. ACTIVO desde 2026-10-29:
       # `test-unit-server` ya NO tiene `continue-on-error` (task 3.1 del change
@@ -1811,7 +1833,8 @@ jobs:
       # markers needs an auditable exception in the versioned baseline.
       - name: Check exclusion budget
         run: npm run coverage:exclusions:check
-
+      - name: Check coverage include configured
+        run: node scripts/ci/coverage-include-check.mjs
   # Full-suite coverage is evaluated independently of TIA, so partial reports
   # remain advisory under D18 while every PR gets one blocking full-suite
   # verdict from the same guard used by `npm run coverage:check`.
@@ -3980,11 +4003,13 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-      # Guard presence-only (change `db-contract-testing-update`, task 2.8): valida
-      # que el lcov de integración existe y es parseable, sin aplicar thresholds.
-      - name: Validate integration coverage presence
+      # Integration thresholds (change `ci-coverage-enforcement-improvements`):
+      # the guard enforces the integration threshold set declared in
+      # `.coverage-policy.json` (blocking, no `|| true`). When no integration
+      # thresholds are declared it stays presence-only.
+      - name: Enforce integration coverage thresholds
         if: always() && steps.tia.outputs.scope == 'full'
-        run: node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage-integration --type integration || true
+        run: node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage-integration --type integration
         shell: bash
 
       # Contrato de artefacto (change `db-contract-testing-update`, task 2.6):

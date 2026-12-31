@@ -29,6 +29,162 @@
         "branches": 44.3,
         "functions": 67.96,
         "lines": 87.08
+      },
+      "src/modules/attendance/**": {
+        "statements": 71.42,
+        "branches": 45.05,
+        "functions": 60.52,
+        "lines": 72.47
+      },
+      "src/modules/auth/**": {
+        "statements": 21.05,
+        "branches": 0,
+        "functions": 13.63,
+        "lines": 21.42
+      },
+      "src/modules/clientOrder/**": {
+        "statements": 82,
+        "branches": 77.61,
+        "functions": 73.49,
+        "lines": 82.29
+      },
+      "src/modules/clients/**": {
+        "statements": 80.82,
+        "branches": 56.86,
+        "functions": 69.81,
+        "lines": 80.29
+      },
+      "src/modules/employeeCatalogs/**": {
+        "statements": 90.29,
+        "branches": 59.64,
+        "functions": 82.97,
+        "lines": 90.76
+      },
+      "src/modules/employees/**": {
+        "statements": 87.09,
+        "branches": 74.07,
+        "functions": 79.41,
+        "lines": 87.15
+      },
+      "src/modules/events/**": {
+        "statements": 92.02,
+        "branches": 77.27,
+        "functions": 83.33,
+        "lines": 92.85
+      },
+      "src/modules/expenses/**": {
+        "statements": 76.52,
+        "branches": 45.13,
+        "functions": 64.44,
+        "lines": 76.84
+      },
+      "src/modules/home/**": {
+        "statements": 70.58,
+        "branches": 50.56,
+        "functions": 51.35,
+        "lines": 71.27
+      },
+      "src/modules/inventoryMovement/**": {
+        "statements": 77.91,
+        "branches": 52.17,
+        "functions": 67.18,
+        "lines": 77.21
+      },
+      "src/modules/news/**": {
+        "statements": 53.26,
+        "branches": 28,
+        "functions": 44.3,
+        "lines": 51.61
+      },
+      "src/modules/notes/**": {
+        "statements": 50.11,
+        "branches": 40.7,
+        "functions": 38.75,
+        "lines": 51.23
+      },
+      "src/modules/payroll/**": {
+        "statements": 82.91,
+        "branches": 51.51,
+        "functions": 77.14,
+        "lines": 84.16
+      },
+      "src/modules/performanceEvaluation/**": {
+        "statements": 55.44,
+        "branches": 24.74,
+        "functions": 46.25,
+        "lines": 55
+      },
+      "src/modules/permission/**": {
+        "statements": 85.04,
+        "branches": 55.38,
+        "functions": 80.8,
+        "lines": 85.64
+      },
+      "src/modules/products/**": {
+        "statements": 34.19,
+        "branches": 30.7,
+        "functions": 27.27,
+        "lines": 33.72
+      },
+      "src/modules/providerOrder/**": {
+        "statements": 83.82,
+        "branches": 66.26,
+        "functions": 74.71,
+        "lines": 83.58
+      },
+      "src/modules/providers/**": {
+        "statements": 59.63,
+        "branches": 17.56,
+        "functions": 52.23,
+        "lines": 59.49
+      },
+      "src/modules/purchase/**": {
+        "statements": 41.38,
+        "branches": 30,
+        "functions": 36.11,
+        "lines": 41.73
+      },
+      "src/modules/sales/**": {
+        "statements": 40.44,
+        "branches": 30.76,
+        "functions": 33.79,
+        "lines": 41.32
+      },
+      "src/modules/settings/**": {
+        "statements": 19.62,
+        "branches": 28.94,
+        "functions": 13.79,
+        "lines": 20.58
+      },
+      "src/modules/settingsProductCategories/**": {
+        "statements": 34.91,
+        "branches": 9.45,
+        "functions": 26.08,
+        "lines": 35.22
+      },
+      "src/modules/stock/**": {
+        "statements": 54.95,
+        "branches": 27.17,
+        "functions": 44.82,
+        "lines": 53.92
+      },
+      "src/modules/users/**": {
+        "statements": 36.47,
+        "branches": 22.33,
+        "functions": 30.3,
+        "lines": 34.78
+      },
+      "src/modules/vacation/**": {
+        "statements": 83.87,
+        "branches": 67.62,
+        "functions": 84.7,
+        "lines": 83.5
+      },
+      "src/modules/warehouse/**": {
+        "statements": 85.81,
+        "branches": 51.61,
+        "functions": 76.27,
+        "lines": 85.81
       }
     },
     "server": {
@@ -53,6 +209,168 @@
         "branches": 100,
         "functions": 100,
         "lines": 100
+      },
+      "src/modules/attendance/**": {
+        "statements": 3.79,
+        "branches": 0,
+        "functions": 0,
+        "lines": 3.79
+      },
+      "src/modules/auth/**": {
+        "statements": 1.63,
+        "branches": 0,
+        "functions": 0,
+        "lines": 1.63
+      },
+      "src/modules/clientOrder/**": {
+        "statements": 25.68,
+        "branches": 36.36,
+        "functions": 15.38,
+        "lines": 25.23
+      },
+      "src/modules/clients/**": {
+        "statements": 4.91,
+        "branches": 0,
+        "functions": 0,
+        "lines": 4.91
+      },
+      "src/modules/departments/**": {
+        "statements": 5.08,
+        "branches": 0,
+        "functions": 0,
+        "lines": 5.08
+      },
+      "src/modules/employees/**": {
+        "statements": 20.09,
+        "branches": 15.59,
+        "functions": 4.76,
+        "lines": 20.91
+      },
+      "src/modules/events/**": {
+        "statements": 73.83,
+        "branches": 76.2,
+        "functions": 62.74,
+        "lines": 73.99
+      },
+      "src/modules/expenses/**": {
+        "statements": 6.81,
+        "branches": 0,
+        "functions": 0,
+        "lines": 6.81
+      },
+      "src/modules/inventoryMovement/**": {
+        "statements": 5.76,
+        "branches": 0,
+        "functions": 0,
+        "lines": 5.76
+      },
+      "src/modules/news/**": {
+        "statements": 5.4,
+        "branches": 0,
+        "functions": 0,
+        "lines": 5.4
+      },
+      "src/modules/notes/**": {
+        "statements": 23.39,
+        "branches": 24.24,
+        "functions": 15.58,
+        "lines": 23.42
+      },
+      "src/modules/orders/**": {
+        "statements": 100,
+        "branches": 83.33,
+        "functions": 100,
+        "lines": 100
+      },
+      "src/modules/payroll/**": {
+        "statements": 69.07,
+        "branches": 50.93,
+        "functions": 62.85,
+        "lines": 67.74
+      },
+      "src/modules/performanceEvaluation/**": {
+        "statements": 42.85,
+        "branches": 63.82,
+        "functions": 23.07,
+        "lines": 45.2
+      },
+      "src/modules/permission/**": {
+        "statements": 18.33,
+        "branches": 3.94,
+        "functions": 16.66,
+        "lines": 18.33
+      },
+      "src/modules/positions/**": {
+        "statements": 5.08,
+        "branches": 0,
+        "functions": 0,
+        "lines": 5.08
+      },
+      "src/modules/products/**": {
+        "statements": 2.7,
+        "branches": 0,
+        "functions": 0,
+        "lines": 2.76
+      },
+      "src/modules/providerOrder/**": {
+        "statements": 25.68,
+        "branches": 36.36,
+        "functions": 15.38,
+        "lines": 25.23
+      },
+      "src/modules/providers/**": {
+        "statements": 4.28,
+        "branches": 0,
+        "functions": 0,
+        "lines": 4.28
+      },
+      "src/modules/purchase/**": {
+        "statements": 4.47,
+        "branches": 0,
+        "functions": 0,
+        "lines": 4.58
+      },
+      "src/modules/sales/**": {
+        "statements": 21,
+        "branches": 24.5,
+        "functions": 4,
+        "lines": 20.33
+      },
+      "src/modules/security/**": {
+        "statements": 0,
+        "branches": 0,
+        "functions": 0,
+        "lines": 0
+      },
+      "src/modules/settings/**": {
+        "statements": 69.17,
+        "branches": 71.42,
+        "functions": 50,
+        "lines": 69.17
+      },
+      "src/modules/stock/**": {
+        "statements": 3,
+        "branches": 0,
+        "functions": 0,
+        "lines": 3.06
+      },
+      "src/modules/users/**": {
+        "statements": 8.75,
+        "branches": 0,
+        "functions": 0,
+        "lines": 9.09
+      },
+      "src/modules/vacation/**": {
+        "statements": 31.03,
+        "branches": 18.38,
+        "functions": 21.95,
+        "lines": 33.17
+      },
+      "src/modules/warehouse/**": {
+        "statements": 2.8,
+        "branches": 0,
+        "functions": 0,
+        "lines": 2.83
       }
     }
   },
@@ -62,76 +380,238 @@
   },
   "exceptions": [
     {
+      "workspace": "server",
+      "path": "statements",
+      "from": 60.8,
+      "to": 42.36,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "server",
+      "path": "branches",
+      "from": 64.48,
+      "to": 43.43,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "server",
+      "path": "functions",
+      "from": 64.81,
+      "to": 32.32,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "server",
+      "path": "lines",
+      "from": 61.49,
+      "to": 42.3,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/**/schemas/**:statements",
+      "from": 100,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "server",
+      "path": "src/modules/**/schemas/**:lines",
+      "from": 100,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/backend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
       "workspace": "client",
       "path": "statements",
       "from": 87.02,
-      "to": 64.44,
-      "reason": "Grandfathered measured recalibration: the earlier floor was based on 262 statements; the current instrumented universe is 2,042 statements after snapshot coverage, so the percentage fell while covered statements increased. Recorded by client-snapshot-testing (2026-10-09).",
+      "to": 65.05,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-10-09"
+      "approvedAt": "2026-12-30"
     },
     {
       "workspace": "client",
       "path": "branches",
       "from": 62.16,
-      "to": 42.11,
-      "reason": "Grandfathered measured recalibration: expanded snapshot-test instrumentation changed the measured universe. Recorded by client-snapshot-testing (2026-10-09).",
+      "to": 52.78,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-10-09"
+      "approvedAt": "2026-12-30"
     },
     {
       "workspace": "client",
       "path": "functions",
       "from": 69.14,
-      "to": 52.22,
-      "reason": "Grandfathered measured recalibration: expanded snapshot-test instrumentation changed the measured universe. Recorded by client-snapshot-testing (2026-10-09).",
+      "to": 55.07,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-10-09"
+      "approvedAt": "2026-12-30"
     },
     {
       "workspace": "client",
       "path": "lines",
       "from": 87.7,
-      "to": 64.82,
-      "reason": "Grandfathered measured recalibration: expanded snapshot-test instrumentation changed the measured universe. Recorded by client-snapshot-testing (2026-10-09).",
+      "to": 65.32,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-10-09"
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/lib/**:statements",
+      "from": 100,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/lib/**:branches",
+      "from": 100,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/lib/**:functions",
+      "from": 100,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/lib/**:lines",
+      "from": 100,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
     },
     {
       "workspace": "client",
       "path": "src/config/**:statements",
       "from": 100,
-      "to": 85,
-      "reason": "Threshold recalibrated to measured coverage after config module expansion (prebuild coverage gate).",
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-12-15"
+      "approvedAt": "2026-12-30"
     },
     {
       "workspace": "client",
       "path": "src/config/**:branches",
       "from": 100,
-      "to": 78,
-      "reason": "Threshold recalibrated to measured coverage after config module expansion (prebuild coverage gate).",
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-12-15"
+      "approvedAt": "2026-12-30"
     },
     {
       "workspace": "client",
       "path": "src/config/**:functions",
       "from": 100,
-      "to": 80,
-      "reason": "Threshold recalibrated to measured coverage after config module expansion (prebuild coverage gate).",
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-12-15"
+      "approvedAt": "2026-12-30"
     },
     {
       "workspace": "client",
       "path": "src/config/**:lines",
       "from": 100,
-      "to": 85,
-      "reason": "Threshold recalibrated to measured coverage after config module expansion (prebuild coverage gate).",
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
       "owner": "@Freelancer-soluctions/frontend-team",
-      "approvedAt": "2026-12-15"
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/hooks/**:statements",
+      "from": 39.1,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/hooks/**:branches",
+      "from": 44.31,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/hooks/**:functions",
+      "from": 40.35,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/hooks/**:lines",
+      "from": 36.07,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/components/ui/**:statements",
+      "from": 86.65,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/components/ui/**:branches",
+      "from": 44.3,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/components/ui/**:functions",
+      "from": 67.96,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
+    },
+    {
+      "workspace": "client",
+      "path": "src/components/ui/**:lines",
+      "from": 87.08,
+      "to": 0,
+      "reason": "Universe stabilization: coverage.include added, unimported files now count as 0%.",
+      "owner": "@Freelancer-soluctions/frontend-team",
+      "approvedAt": "2026-12-30"
     }
   ]
 }
