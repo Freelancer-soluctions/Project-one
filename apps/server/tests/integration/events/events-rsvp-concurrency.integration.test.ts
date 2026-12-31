@@ -110,4 +110,71 @@ describe('Events RSVP – Concurrency (Integration)', () => {
     });
     expect(updated?.attendeeCount).toBe(2);
   });
+
+  it('concurrent cancel of the same attendee decrements once and audits once', async () => {
+    const event = await createRsvpEvent(createdIds, {
+      capacity: 5,
+      attendeeCount: 0,
+    });
+    const reg = await request(app)
+      .post(`/api/v1/events/${event.id}/register`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reg.status).toBe(201);
+
+    const [first, second] = await Promise.all([
+      request(app)
+        .delete(`/api/v1/events/${event.id}/register`)
+        .set('Authorization', `Bearer ${adminToken}`),
+      request(app)
+        .delete(`/api/v1/events/${event.id}/register`)
+        .set('Authorization', `Bearer ${adminToken}`),
+    ]);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body.data.status).toBe('CANCELLED');
+
+    const updated = await prisma.events.findUnique({
+      where: { id: event.id },
+    });
+    expect(updated?.attendeeCount).toBe(0);
+    const cancelLogs = await prisma.registration_log.findMany({
+      where: { eventId: event.id, newStatus: 'CANCELLED' },
+    });
+    expect(cancelLogs).toHaveLength(1);
+  });
+
+  it('concurrent admin promotions to CONFIRMED respect capacity (one succeeds, one 409)', async () => {
+    const event = await createRsvpEvent(createdIds, {
+      capacity: 1,
+      attendeeCount: 0,
+    });
+    const [a1, a2] = await Promise.all([
+      prisma.attendees.create({
+        data: { eventId: event.id, userId: 1, status: 'WAITLIST' },
+      }),
+      prisma.attendees.create({
+        data: { eventId: event.id, userId: 2, status: 'WAITLIST' },
+      }),
+    ]);
+
+    const promote = (attendeeId: number) =>
+      request(app)
+        .patch(`/api/v1/events/${event.id}/attendees/${attendeeId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'CONFIRMED' });
+
+    const [first, second] = await Promise.all([promote(a1.id), promote(a2.id)]);
+    const statuses = [first.status, second.status].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    const updated = await prisma.events.findUnique({
+      where: { id: event.id },
+    });
+    expect(updated?.attendeeCount).toBe(1);
+    const confirmed = await prisma.attendees.count({
+      where: { eventId: event.id, status: 'CONFIRMED' },
+    });
+    expect(confirmed).toBe(1);
+  });
 });

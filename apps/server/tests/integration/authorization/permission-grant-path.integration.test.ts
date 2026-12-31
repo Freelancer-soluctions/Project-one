@@ -42,7 +42,9 @@ const ADMIN_EMAIL = 'admin@gmail.com';
 
 let userWithPermitId = 0;
 let adminId = 0;
+let managerId = 0;
 let permissionId = 0;
+const MANAGER_EMAIL = 'manager-permit-path@example.com';
 
 const getUsers = async () => {
   const user = await prisma.users.findUnique({
@@ -79,23 +81,29 @@ const permissionIdFor = async (code: string): Promise<number> => {
   return permission.id;
 };
 
-const grantPermission = async (code: string) => {
+const grantPermissionFor = async (userId: number, code: string) => {
   const pid = await permissionIdFor(code);
   await prisma.userPermits.upsert({
     where: {
-      userId_permissionId: { userId: userWithPermitId, permissionId: pid },
+      userId_permissionId: { userId, permissionId: pid },
     },
     update: {},
-    create: { userId: userWithPermitId, permissionId: pid },
+    create: { userId, permissionId: pid },
   });
 };
 
-const revokePermission = async (code: string) => {
+const revokePermissionFor = async (userId: number, code: string) => {
   const pid = await permissionIdFor(code);
   await prisma.userPermits.deleteMany({
-    where: { userId: userWithPermitId, permissionId: pid },
+    where: { userId, permissionId: pid },
   });
 };
+
+const grantPermission = (code: string) =>
+  grantPermissionFor(userWithPermitId, code);
+
+const revokePermission = (code: string) =>
+  revokePermissionFor(userWithPermitId, code);
 
 /**
  * Revoca SOLO el permiso de este test. `user2` es compartido con otras suites
@@ -139,6 +147,35 @@ describe('permission grant path (integration, BD real) — GET /api/v1/events', 
     }
     permissionId = permission.id;
 
+    const managerRole = await prisma.roles.findUnique({
+      where: { code: ROLESCODES.MANAGER },
+    });
+    const status = await prisma.userStatus.findFirst();
+    if (!managerRole || !status) {
+      throw new Error('BD de test sin sembrar: faltan rol MANAGER/userStatus');
+    }
+    const manager = await prisma.users.upsert({
+      where: { email: MANAGER_EMAIL },
+      create: {
+        name: 'Manager Permit Path',
+        email: MANAGER_EMAIL,
+        password: 'not-a-real-login',
+        birthday: new Date('1990-01-01T00:00:00.000Z'),
+        socialSecurity: '000000000',
+        state: 'N/A',
+        telephone: '0000000000',
+        zipcode: '00000',
+        roleId: managerRole.id,
+        statusId: status.id,
+        lastUpdatedBy: 1,
+        startDate: new Date('2024-01-01T00:00:00.000Z'),
+        isAdmin: false,
+      },
+      update: { roleId: managerRole.id, statusId: status.id },
+    });
+    managerId = manager.id;
+    await prisma.userPermits.deleteMany({ where: { userId: managerId } });
+
     await revokeViewEvents();
     await grantViewEvents();
   });
@@ -150,6 +187,8 @@ describe('permission grant path (integration, BD real) — GET /api/v1/events', 
     await revokePermission(PERMISSIONCODES.canDeleteEvents);
     await revokePermission(PERMISSIONCODES.canEditEvents);
     await revokePermission(PERMISSIONCODES.canManageAttendees);
+    await prisma.userPermits.deleteMany({ where: { userId: managerId } });
+    await prisma.users.deleteMany({ where: { email: MANAGER_EMAIL } });
   });
 
   it('3.1 USER (C02) con canViewEvents asignado: accede a GET /events (pre-fix: 403)', async () => {
@@ -215,18 +254,73 @@ describe('permission grant path (integration, BD real) — GET /api/v1/events', 
       expect(allowed.status).toBe(200);
     });
 
-    it('attendee listing: 403 without canViewAttendees, 404 with it (missing event)', async () => {
+    it('attendee listing: USER role is rejected by the role gate; MANAGER with canViewAttendees reaches handler (404 missing event)', async () => {
       await revokePermission(PERMISSIONCODES.canViewAttendees);
       const denied = await request(app)
         .get('/api/v1/events/99999999/attendees')
         .set('Authorization', auth());
       expect(denied.status).toBe(403);
 
+      // USER C02 is not in allowedRoles for attendee admin routes.
       await grantPermission(PERMISSIONCODES.canViewAttendees);
-      const allowed = await request(app)
+      const userDenied = await request(app)
         .get('/api/v1/events/99999999/attendees')
         .set('Authorization', auth());
-      expect(allowed.status).toBe(404);
+      expect(userDenied.status).toBe(403);
+
+      // MANAGER C03 with the permission passes the real guard chain and reaches
+      // the handler (404 because the event does not exist).
+      await revokePermissionFor(managerId, PERMISSIONCODES.canViewAttendees);
+      const managerDenied = await request(app)
+        .get('/api/v1/events/99999999/attendees')
+        .set('Authorization', `Bearer ${tokenFor(managerId)}`);
+      expect(managerDenied.status).toBe(403);
+
+      await grantPermissionFor(managerId, PERMISSIONCODES.canViewAttendees);
+      const managerAllowed = await request(app)
+        .get('/api/v1/events/99999999/attendees')
+        .set('Authorization', `Bearer ${tokenFor(managerId)}`);
+      expect(managerAllowed.status).toBe(404);
+      await revokePermissionFor(managerId, PERMISSIONCODES.canViewAttendees);
+    });
+
+    it('attendee status update: real guard chain (role gate + canManageAttendees)', async () => {
+      const csrf = {
+        Cookie: 'csrfToken=sweep-csrf',
+        'csrf-token': 'sweep-csrf',
+      };
+      await revokePermission(PERMISSIONCODES.canManageAttendees);
+      const denied = await request(app)
+        .patch('/api/v1/events/99999999/attendees/1')
+        .set('Authorization', auth())
+        .set(csrf)
+        .send({ status: 'CANCELLED' });
+      expect(denied.status).toBe(403);
+
+      await grantPermission(PERMISSIONCODES.canManageAttendees);
+      const userDenied = await request(app)
+        .patch('/api/v1/events/99999999/attendees/1')
+        .set('Authorization', auth())
+        .set(csrf)
+        .send({ status: 'CANCELLED' });
+      expect(userDenied.status).toBe(403);
+
+      await revokePermissionFor(managerId, PERMISSIONCODES.canManageAttendees);
+      const managerDenied = await request(app)
+        .patch('/api/v1/events/99999999/attendees/1')
+        .set('Authorization', `Bearer ${tokenFor(managerId)}`)
+        .set(csrf)
+        .send({ status: 'CANCELLED' });
+      expect(managerDenied.status).toBe(403);
+
+      await grantPermissionFor(managerId, PERMISSIONCODES.canManageAttendees);
+      const managerAllowed = await request(app)
+        .patch('/api/v1/events/99999999/attendees/1')
+        .set('Authorization', `Bearer ${tokenFor(managerId)}`)
+        .set(csrf)
+        .send({ status: 'CANCELLED' });
+      expect(managerAllowed.status).toBe(404);
+      await revokePermissionFor(managerId, PERMISSIONCODES.canManageAttendees);
     });
 
     it('restore POST: 403 without canDeleteEvents, 404 with it (missing event)', async () => {

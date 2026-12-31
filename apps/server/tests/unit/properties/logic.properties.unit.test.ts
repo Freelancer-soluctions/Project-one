@@ -1,12 +1,12 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { getSafePagination } from '../../../src/utils/pagination/pagination.js';
 import { assertBalancedGenerator } from './generatorHealth.js';
 
 describe('logic properties', () => {
-  it('array sort is idempotent', () => {
-    fc.assert(
-      fc.property(fc.array(fc.integer()), (xs) => {
+  it('array sort is idempotent', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.integer()), (xs) => {
         const s1 = [...xs].sort((a, b) => a - b);
         const s2 = [...s1].sort((a, b) => a - b);
         expect(s2).toEqual(s1);
@@ -14,9 +14,9 @@ describe('logic properties', () => {
     );
   });
 
-  it('array sort produces non-decreasing sequence', () => {
-    fc.assert(
-      fc.property(fc.array(fc.integer()), (xs) => {
+  it('array sort produces non-decreasing sequence', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.integer()), (xs) => {
         const s = [...xs].sort((a, b) => a - b);
         for (let i = 1; i < s.length; i++) {
           expect(s[i - 1] as number).toBeLessThanOrEqual(s[i] as number);
@@ -25,9 +25,9 @@ describe('logic properties', () => {
     );
   });
 
-  it('getSafePagination: take <= MAX (100) and skip >= 0', () => {
-    fc.assert(
-      fc.property(
+  it('getSafePagination: take <= MAX (100) and skip >= 0', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.option(fc.integer()),
         fc.option(fc.integer()),
         (page, limit) => {
@@ -52,9 +52,9 @@ describe('logic properties', () => {
     );
   });
 
-  it('getSafePagination: page 1 skip is 0', () => {
-    fc.assert(
-      fc.property(fc.integer({ min: 1, max: 100 }), (limit) => {
+  it('getSafePagination: page 1 skip is 0', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 100 }), (limit) => {
         const { skip } = getSafePagination({ page: 1, limit });
         expect(skip).toBe(0);
       })
@@ -82,7 +82,7 @@ describe('logic properties', () => {
         fc.integer({ min: 101, max: 100000 })
       ),
     });
-    const distribution = assertBalancedGenerator({
+    const distribution = await assertBalancedGenerator({
       arbitrary: fc.oneof(inRange, outOfRange),
       classify: ({ page, limit }) =>
         Number.isInteger(page) &&

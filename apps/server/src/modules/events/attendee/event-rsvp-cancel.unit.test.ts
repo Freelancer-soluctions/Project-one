@@ -10,6 +10,7 @@ import {
 } from './rsvp-fixtures.js';
 import * as stateMachine from '../stateMachine.js';
 const mockedStateMachine = vi.mocked(stateMachine);
+import bus, { BUS_EVENTS } from '../../../common/notificationBus.js';
 
 vi.mock('./dao.js', () => ({
   findEventById: vi.fn(),
@@ -27,9 +28,13 @@ vi.mock('../stateMachine.js', () => ({
   getAllowedNextStates: vi.fn(() => []),
 }));
 
+const { transactionMock } = vi.hoisted(() => ({
+  transactionMock: vi.fn((cb: (tx: unknown) => unknown) => cb({})),
+}));
+
 vi.mock('../../../config/db.js', () => ({
   prisma: {
-    $transaction: vi.fn((cb) => cb({})),
+    $transaction: transactionMock,
   },
   Prisma: {},
 }));
@@ -164,6 +169,44 @@ describe('Event RSVP — cancel', () => {
       1,
       expect.anything()
     );
+  });
+
+  it('does not emit waitlist-promoted if the transaction fails (post-commit emission)', async () => {
+    const waitlistUser = attendeeRow({
+      id: 10,
+      userId: 10,
+      status: 'WAITLIST',
+    });
+    mockedStateMachine.canTransition.mockReturnValue(true);
+    mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(
+      mockConfirmed
+    );
+    mockedAttendeeDao.updateAttendeeStatus
+      .mockResolvedValueOnce({ ...mockConfirmed, status: 'CANCELLED' })
+      .mockResolvedValueOnce({ ...waitlistUser, status: 'CONFIRMED' });
+    mockedAttendeeDao.decrementAttendeeCount.mockResolvedValue(eventRow());
+    mockedAttendeeDao.createAuditLog.mockResolvedValue(auditLogRow());
+    mockedAttendeeDao.findEarliestWaitlist.mockResolvedValue(waitlistUser);
+    mockedAttendeeDao.incrementAttendeeCount.mockResolvedValue(eventRow());
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    transactionMock.mockImplementationOnce(
+      async (cb: (tx: unknown) => unknown) => {
+        await cb({});
+        throw new Error('commit failed');
+      }
+    );
+    const received: unknown[] = [];
+    const listener = (payload: unknown) => received.push(payload);
+    bus.on(BUS_EVENTS.WAITLIST_PROMOTED, listener);
+    try {
+      await expect(eventAttendeeService.cancel(1, 1)).rejects.toThrow(
+        'commit failed'
+      );
+      expect(received).toHaveLength(0);
+    } finally {
+      bus.off(BUS_EVENTS.WAITLIST_PROMOTED, listener);
+      errorSpy.mockRestore();
+    }
   });
 
   it('rejects self-service cancellation for past events (400)', async () => {

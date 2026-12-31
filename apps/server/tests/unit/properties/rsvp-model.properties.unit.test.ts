@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   canTransition,
@@ -159,9 +159,9 @@ describe('RSVP state machine model-based properties', () => {
     expect(currentStatus(state, 1)).toBe('CONFIRMED');
   });
 
-  it('register then cancel makes the user CANCELLED and decrements confirmedCount', () => {
-    fc.assert(
-      fc.property(
+  it('register then cancel makes the user CANCELLED and decrements confirmedCount', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.integer({ min: 1, max: 100 }),
         fc.constantFrom<TargetStatus>('CONFIRMED', 'WAITLIST'),
         (userId, target) => {

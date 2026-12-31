@@ -12,8 +12,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 //     job fallaría por un umbral que no le corresponde (Fowler: integración se
 //     recolecta, no se gatea).
 //   - `reportsDirectory` separado evita pisar `tests/coverage` (unitario).
-//   - El único consumidor del lcov es Sonar (`ci-stage4-sonar-quality-gate`);
-//     el guard `check-coverage.mjs --type integration` es presence-only.
+//   - El lcov lo consume Sonar (`ci-stage4-sonar-quality-gate`). Los thresholds
+//     de integración viven en `.coverage-policy.json`
+//     (`thresholds.server.integration`) y los enforce
+//     `check-coverage.mjs --type integration` (change
+//     `ci-coverage-enforcement-improvements`).
 export default defineConfig({
   test: {
     root: __dirname,
@@ -45,7 +48,8 @@ export default defineConfig({
         'src/**/__tests__/**',
         'src/bin/**',
       ],
-      // Sin thresholds: solo recolección (design D2).
+      // Los thresholds de integración viven en `.coverage-policy.json`; este
+      // config no declara thresholds unitarios para no mezclar tipos.
       thresholds: {},
     },
   },

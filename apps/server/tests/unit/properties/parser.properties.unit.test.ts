@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   extractMentionIds,
@@ -67,9 +67,9 @@ const injectionPattern =
   /<\s*script|onerror\s*=|onload\s*=|union\s+select|drop\s+table|insert\s+into|delete\s+from|--\s|\/\*|\*\//i;
 
 describe('mention parser properties', () => {
-  it('parseMentions never throws for arbitrary binary strings', () => {
-    fc.assert(
-      fc.property(binaryStringArb, (input) => {
+  it('parseMentions never throws for arbitrary binary strings', async () => {
+    await fc.assert(
+      fc.asyncProperty(binaryStringArb, (input) => {
         const result = parseMentions(input);
         expect(Array.isArray(result)).toBe(true);
       })
@@ -128,9 +128,9 @@ describe('sanitizePrismaMessage properties', () => {
     message: fc.string({ unit: 'binary', maxLength: 200 }),
   });
 
-  it('never throws and default output contains no injection patterns', () => {
-    fc.assert(
-      fc.property(prismaErrorArb, (err) => {
+  it('never throws and default output contains no injection patterns', async () => {
+    await fc.assert(
+      fc.asyncProperty(prismaErrorArb, (err) => {
         let output = '';
         expect(() => {
           output = sanitizePrismaMessage(err);

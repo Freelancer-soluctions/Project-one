@@ -135,6 +135,23 @@ export const buildRsvpMiddlewareMock = (tokens: {
         next();
       },
 
+    checkRoleAuth:
+      ({ allowedRoles = [] }: { allowedRoles?: string[] }) =>
+      (req: Request, res: Response, next: NextFunction): Response | void => {
+        const user = mockUsers[req.userId as keyof typeof mockUsers];
+        if (!user || !user.roles?.code) {
+          return res.status(403).json({ error: 'Could not verify user role' });
+        }
+        const role = user.roles.code;
+        if (role === ROLESCODES.ADMIN) return next();
+        if (allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+          return res
+            .status(403)
+            .json({ error: 'Role not authorized for this action' });
+        }
+        next();
+      },
+
     validateQueryParams: queryParamsMiddleware,
     validateSchema: passthroughFactory,
     validatePathParam: passthroughMiddleware,

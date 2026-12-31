@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   stockCreateSchema,
@@ -8,9 +8,9 @@ import { attendanceCreateSchema } from '../../../src/modules/attendance/schemas/
 import { assertBalancedGenerator } from './generatorHealth.js';
 
 describe('Joi schema properties', () => {
-  it('stockCreateSchema accepts generated valid values', () => {
-    fc.assert(
-      fc.property(
+  it('stockCreateSchema accepts generated valid values', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.record({
           quantity: fc.integer({ min: 0 }),
           minimum: fc.integer({ min: 0 }),
@@ -44,9 +44,9 @@ describe('Joi schema properties', () => {
     );
   });
 
-  it('stockUpdateSchema accepts generated valid values', () => {
-    fc.assert(
-      fc.property(
+  it('stockUpdateSchema accepts generated valid values', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.record({
           quantity: fc.option(fc.integer({ min: 0 }), { nil: undefined }),
           minimum: fc.option(fc.integer({ min: 0 }), { nil: undefined }),
@@ -91,9 +91,9 @@ describe('Joi schema properties', () => {
     );
   });
 
-  it('attendanceCreateSchema accepts generated valid values', () => {
-    fc.assert(
-      fc.property(
+  it('attendanceCreateSchema accepts generated valid values', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.record({
           employeeId: fc.integer({ min: 1, max: 100000 }),
           date: fc.date({
@@ -139,7 +139,7 @@ describe('Joi schema generator health', () => {
       productId: fc.integer({ min: 1, max: 100000 }),
       warehouseId: fc.integer({ min: 1, max: 100000 }),
     });
-    const distribution = assertBalancedGenerator({
+    const distribution = await assertBalancedGenerator({
       arbitrary: stockInputArb,
       classify: (candidate) =>
         stockCreateSchema.validate(candidate, {
@@ -155,9 +155,9 @@ describe('Joi schema generator health', () => {
 });
 
 describe('Joi schema negative properties', () => {
-  it('stockCreateSchema rejects negative quantity', () => {
-    fc.assert(
-      fc.property(fc.integer({ max: -1 }), (q: number) => {
+  it('stockCreateSchema rejects negative quantity', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ max: -1 }), (q: number) => {
         const { error } = stockCreateSchema.validate(
           {
             quantity: q,
@@ -173,9 +173,9 @@ describe('Joi schema negative properties', () => {
     );
   });
 
-  it('attendanceCreateSchema rejects invalid type', () => {
-    fc.assert(
-      fc.property(
+  it('attendanceCreateSchema rejects invalid type', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc
           .string()
           .filter((s: string) => !['CHECK_IN', 'CHECK_OUT'].includes(s)),

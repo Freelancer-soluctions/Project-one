@@ -64,6 +64,29 @@ export default async function setup({ provide }: GlobalSetupContext) {
     );
   }
 
+  // Seed de datos de referencia (roles, admin, eventTypes, …) para desbloquear
+  // tests contra modelos con FK `createdBy` (change `ci-narrow-integration-gaps`,
+  // tarea 1.2). `prisma/seed.ts` es idempotente (upsert + createMany skipDuplicates).
+  const tsxCli = require.resolve('tsx/cli');
+  const seed = spawnSync(
+    process.execPath,
+    [tsxCli, path.join('prisma', 'seed.ts')],
+    {
+      cwd: serverRoot,
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      encoding: 'utf8',
+    }
+  );
+
+  if (seed.status !== 0) {
+    await container.stop();
+    throw new Error(
+      '[narrow-integration] `prisma/seed.ts` falló contra el ' +
+        `contenedor efímero (exit ${seed.status ?? 'null'}).\n` +
+        `stdout:\n${seed.stdout ?? ''}\nstderr:\n${seed.stderr ?? ''}`
+    );
+  }
+
   provide('databaseUrl', databaseUrl);
 
   return async () => {

@@ -1,5 +1,5 @@
 import { appendFileSync } from 'node:fs';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { expect } from 'vitest';
 
 const LINE_PATTERN = /^(.*?)\.\.\s*([\d.]+)%$/;
@@ -37,7 +37,7 @@ export function parseStatisticsLines(lines: string[]): Record<string, number> {
  * runs `fc.statistics`, logs the table, appends it to the CI step summary when
  * available, and fails when any category is below 15% or above 85%.
  */
-export function assertBalancedGenerator<T>({
+export async function assertBalancedGenerator<T>({
   arbitrary,
   classify,
   label,
@@ -49,11 +49,10 @@ export function assertBalancedGenerator<T>({
   label: string;
   minShare?: number;
   maxShare?: number;
-}): Record<string, number> {
+}): Promise<Record<string, number>> {
+  const stats = await fc.statistics(arbitrary, classify);
   const lines: string[] = [];
-  fc.statistics(arbitrary, classify, {
-    logger: (line) => lines.push(line),
-  });
+  fc.logStatistics(stats, (line) => lines.push(line));
   for (const line of lines) {
     console.log(`[generator-health:${label}] ${line}`);
   }

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type Joi from 'joi';
 import { describe, expect, it } from 'vitest';
 import {
@@ -62,9 +62,9 @@ const optionalShockValues: fc.Arbitrary<number | null> = fc.option(
 );
 
 describe('stock domain invariants', () => {
-  it('accepted create payloads never carry negative stock', () => {
-    fc.assert(
-      fc.property(
+  it('accepted create payloads never carry negative stock', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         shockValues,
         shockValues,
         optionalShockValues,
@@ -91,9 +91,9 @@ describe('stock domain invariants', () => {
     );
   });
 
-  it('accepted update patches never introduce negative stock', () => {
-    fc.assert(
-      fc.property(shockValues, shockValues, (quantity, minimum) => {
+  it('accepted update patches never introduce negative stock', async () => {
+    await fc.assert(
+      fc.asyncProperty(shockValues, shockValues, (quantity, minimum) => {
         const { error, value } = validate(stockUpdateSchema, {
           quantity,
           minimum,
@@ -106,9 +106,9 @@ describe('stock domain invariants', () => {
     );
   });
 
-  it('rejects negative quantity and negative minimum', () => {
-    fc.assert(
-      fc.property(
+  it('rejects negative quantity and negative minimum', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.integer({ max: -1 }),
         fc.constantFrom('quantity', 'minimum'),
         (negative, field) => {
@@ -129,7 +129,7 @@ describe('stock domain invariants', () => {
     expect(validate(stockUpdateSchema, {}).error).toBeDefined();
   });
 
-  it('keeps a balanced split between accepted and rejected stock inputs', () => {
+  it('keeps a balanced split between accepted and rejected stock inputs', async () => {
     const validStock = fc
       .record({
         quantity: fc.integer({ min: 0, max: 1000 }),
@@ -142,7 +142,7 @@ describe('stock domain invariants', () => {
     const invalidStock = fc
       .integer({ min: -1000, max: -1 })
       .map((quantity) => stockCandidate(quantity, 0, null));
-    const distribution = assertBalancedGenerator({
+    const distribution = await assertBalancedGenerator({
       arbitrary: fc.oneof(validStock, invalidStock),
       classify: (candidate) =>
         validate(stockCreateSchema, candidate).error ? 'rejected' : 'accepted',
@@ -153,9 +153,9 @@ describe('stock domain invariants', () => {
 });
 
 describe('attendance domain invariants (schema scope)', () => {
-  it('accepted records always have positive worked hours and bounded times', () => {
-    fc.assert(
-      fc.property(
+  it('accepted records always have positive worked hours and bounded times', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.integer({ min: -100, max: 100 }),
         fc.double({ min: -50, max: 50, noNaN: true }),
         fc.string({ maxLength: 10 }),
@@ -182,21 +182,24 @@ describe('attendance domain invariants (schema scope)', () => {
     );
   });
 
-  it('rejects non-positive worked hours', () => {
-    fc.assert(
-      fc.property(fc.double({ min: -100, max: 0, noNaN: true }), (hours) => {
-        const { error } = validate(
-          attendanceCreateSchema,
-          attendanceCandidate({ workedHours: hours })
-        );
-        expect(error).toBeDefined();
-      })
+  it('rejects non-positive worked hours', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.double({ min: -100, max: 0, noNaN: true }),
+        (hours) => {
+          const { error } = validate(
+            attendanceCreateSchema,
+            attendanceCandidate({ workedHours: hours })
+          );
+          expect(error).toBeDefined();
+        }
+      )
     );
   });
 
-  it('rejects times longer than the stored 5-character format', () => {
-    fc.assert(
-      fc.property(fc.string({ minLength: 6, maxLength: 20 }), (time) => {
+  it('rejects times longer than the stored 5-character format', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.string({ minLength: 6, maxLength: 20 }), (time) => {
         expect(
           validate(
             attendanceCreateSchema,
@@ -217,14 +220,14 @@ describe('attendance domain invariants (schema scope)', () => {
     expect(validate(attendanceUpdateSchema, {}).error).toBeDefined();
   });
 
-  it('keeps a balanced split between accepted and rejected attendance inputs', () => {
+  it('keeps a balanced split between accepted and rejected attendance inputs', async () => {
     const validAttendance = fc
       .double({ min: 0.01, max: 100, noNaN: true })
       .map((workedHours) => attendanceCandidate({ workedHours }));
     const invalidAttendance = fc
       .double({ min: -100, max: 0, noNaN: true })
       .map((workedHours) => attendanceCandidate({ workedHours }));
-    const distribution = assertBalancedGenerator({
+    const distribution = await assertBalancedGenerator({
       arbitrary: fc.oneof(validAttendance, invalidAttendance),
       classify: (candidate) =>
         validate(attendanceCreateSchema, candidate).error

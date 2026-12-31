@@ -5,7 +5,16 @@
  * real (Testcontainers). No compila, no levanta la app ni usa la imagen del
  * Stage 3; opera directamente sobre `src/`.
  */
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
+import { resetTables } from '../../../../tests/narrow/resetTables.js';
 
 type WarehouseDao = typeof import('../dao.js');
 type PrismaClient = (typeof import('../../../config/db.js'))['prisma'];
@@ -24,12 +33,15 @@ beforeAll(async () => {
 
   ({ prisma } = await import('../../../config/db.js'));
   warehouseDao = await import('../dao.js');
-  await prisma.warehouse.deleteMany();
+});
+
+beforeEach(async () => {
+  await resetTables(prisma);
 });
 
 afterAll(async () => {
   if (prisma) {
-    await prisma.warehouse.deleteMany();
+    await resetTables(prisma);
     await prisma.$disconnect();
   }
 });
