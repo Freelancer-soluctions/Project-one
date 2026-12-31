@@ -68,7 +68,7 @@ export const buildRsvpMiddlewareMock = (tokens: {
     (schema: unknown) =>
     (req: Request, res: Response, next: NextFunction): Response | void => {
       void schema;
-      (req as unknown as Record<string, unknown>)['safeQuery'] = req.query;
+      (req as Request & { safeQuery?: unknown }).safeQuery = req.query;
       return next();
     };
 
