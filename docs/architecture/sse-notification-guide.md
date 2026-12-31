@@ -35,7 +35,11 @@ opaque refresh token, so SSE uses a short-lived signed ticket:
    Ticket is a HS256 JWT (`iss: mi-api`, `aud: mi-sse`, `purpose: sse`, TTL
    `SSE_TICKET_TTL_SECONDS`, default 60 s, secret `SECRETKEY`).
 2. `GET /api/v1/sse/subscribe?ticket=<ticket>&channels=user:7,global` opens the
-   stream. Invalid/expired ticket → 401; malformed or unauthorized channel → 400;
+   stream. Invalid/expired ticket → 401; malformed channel → 400; channel not
+   authorized for the ticket owner (e.g. another `user:<id>`) → 403. The ticket
+   travels in the query string (EventSource cannot set headers), so it can
+   appear in reverse-proxy access logs; its 60s TTL limits exposure — consider
+   redacting the `ticket` query param at the proxy in production.
    connection limit reached → 503.
 
 Channels: `user:<id>` (only the matching user), `event:<id>` (any authenticated
