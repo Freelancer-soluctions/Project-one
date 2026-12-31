@@ -1,8 +1,13 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { pickDirty } from '@/utils/pickDirty';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { format } from 'date-fns';
+import { LuBuilding2 } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
+import { pickDirty } from '@/utils/pickDirty';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
 import {
   Dialog,
@@ -34,14 +39,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon } from '@radix-ui/react-icons';
-import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuBuilding2 } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { ProvidersDialogSchema } from '../utils';
+
+import { ProvidersDialogSchema } from '../utils/schema';
 
 const EMPTY_FORM_VALUES = {
   name: '',

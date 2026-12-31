@@ -1,6 +1,10 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { LuPlus, LuSearch, LuEraser, LuCalendarDays } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+import { format, formatISO } from 'date-fns';
+
 import {
   Form,
   FormControl,
@@ -23,16 +27,14 @@ import {
 } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuPlus, LuSearch, LuEraser, LuCalendarDays } from 'react-icons/lu';
-import PropTypes from 'prop-types';
 import { Calendar } from '@/components/ui/calendar';
-import { format, formatISO } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { PurchaseFiltersSchema } from '../utils';
 import {
   PURCHASE_STATUS_OPTIONS,
   statusLabelKey,
 } from '@/utils/salePurchaseStatus';
+
+import { PurchaseFiltersSchema } from '../utils/schema';
 
 /** Provider select filter. */
 function FilterProviderSelectField({ control, providers }) {

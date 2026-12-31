@@ -1,3 +1,18 @@
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useTranslation } from 'react-i18next';
+import { useEffect, useMemo } from 'react';
+import PropTypes from 'prop-types';
+
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import {
   Form,
   FormControl,
@@ -6,24 +21,10 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { SettingsProductCategoriesSchema } from '../utils';
-import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo } from 'react';
-import PropTypes from 'prop-types';
 import { pickDirty } from '@/utils/pickDirty';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { SettingsProductCategoriesSchema } from '../utils/schema';
 
 /** Category input field (parametrized name/label/placeholder). */
 function CategoryInputField({

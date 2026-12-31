@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
+import { LuWifi, LuWifiOff } from 'react-icons/lu';
+
 import { useNotificationStream } from '@/hooks/useNotificationStream';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { LuWifi, LuWifiOff } from 'react-icons/lu';
 
 export function SettingsWsStatus() {
   const { t } = useTranslation();

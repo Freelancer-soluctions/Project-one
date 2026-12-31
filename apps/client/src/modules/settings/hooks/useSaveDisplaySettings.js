@@ -1,5 +1,6 @@
 import { useDispatch } from 'react-redux';
-import { saveSettingDisplayFetch } from '../slice/settingsSlice';
+
+import { saveSettingDisplayFetch } from '@/redux/settingsSlice';
 
 export const useSaveDisplaySettings = (settings) => {
   const dispatch = useDispatch();

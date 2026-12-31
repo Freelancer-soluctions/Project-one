@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
+import { LuBell } from 'react-icons/lu';
+
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { LuBell } from 'react-icons/lu';
-import { PatchSettingsById } from '../api/settingsAPI';
-import { getSettingsByUserIdFetch } from '../slice/settingsSlice';
+import { PatchSettingsById } from '@/api/settingsAPI';
+import { getSettingsByUserIdFetch } from '@/redux/settingsSlice';
 import { useToast } from '@/components/ui/use-toast';
 
 /**

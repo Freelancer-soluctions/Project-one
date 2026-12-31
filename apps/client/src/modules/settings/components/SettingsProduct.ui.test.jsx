@@ -1,19 +1,12 @@
 import { render } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import { SettingsProduct } from './SettingsProduct';
+import { describe, it, expect } from 'vitest';
 
-vi.mock(
-  '@/modules/settingsProductCategories/page/SettingsProductCategories',
-  () => ({
-    SettingsProductCategories: () => (
-      <div data-testid="categories-stub">Categories stub</div>
-    ),
-  })
-);
+import { SettingsProduct } from './SettingsProduct';
 
 describe('SettingsProduct - UI snapshot', () => {
   it('renders the product settings card with closed accordions', () => {
     const { container } = render(<SettingsProduct />);
+
     const [cardHeader, cardContent] =
       container.firstChild.firstElementChild.children;
     const [categoriesItem, inventoryItem] =

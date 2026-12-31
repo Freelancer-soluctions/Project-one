@@ -1,3 +1,12 @@
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { format } from 'date-fns';
+import PropTypes from 'prop-types';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useMemo } from 'react';
+import { LuPackagePlus } from 'react-icons/lu';
+
 import {
   Dialog,
   DialogContent,
@@ -8,8 +17,6 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { useForm } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
 import {
   Form,
   FormControl,
@@ -28,7 +35,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { CalendarIcon } from '@radix-ui/react-icons';
 import { Calendar } from '@/components/ui/calendar';
 import {
   Popover,
@@ -36,13 +42,9 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-import PropTypes from 'prop-types';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { pickDirty } from '@/utils/pickDirty';
-import { StockSchema } from '../utils';
-import { useEffect, useMemo } from 'react';
-import { LuPackagePlus } from 'react-icons/lu';
+
+import { StockSchema } from '../utils/schema';
 
 /** Normalizes a raw row to form values (ids/numbers as strings). */
 const mapRowToFormValues = (row) => ({

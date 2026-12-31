@@ -1,5 +1,8 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
 import {
   Form,
   FormControl,
@@ -8,12 +11,8 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
-
-import PropTypes from 'prop-types';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
 
 /** Category text filter field (parametrized name/label/placeholder). */

@@ -2,6 +2,11 @@ import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { format } from 'date-fns';
+import { LuUsersRound } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
 import {
   Dialog,
   DialogContent,
@@ -25,15 +30,12 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon } from '@radix-ui/react-icons';
-import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuUsersRound } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { UserSchema } from '../utils';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { UserSchema } from '../utils/schema';
 
 /** Text input field (parametrized name/label/placeholder/type). */
 function UserTextField({

@@ -1,5 +1,8 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -17,8 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
-import PropTypes from 'prop-types';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
 
 /** Entity select filter (products/warehouses keyed by id). */

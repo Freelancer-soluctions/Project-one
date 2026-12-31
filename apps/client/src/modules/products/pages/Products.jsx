@@ -1,110 +1,49 @@
-import { ProductsFiltersForm, ProductsDatatable } from '../components/index';
+import { useTranslation } from 'react-i18next';
+
 import { Spinner } from '@/components/loader/Spinner';
 import { BackDashBoard } from '@/components/backDash/BackDashBoard';
 
-import { useLazyGetAllProductsQuery } from '../api/productsAPI';
-import { useLoadingState } from '@/hooks';
-import { useProductsFilterData } from '../hooks';
-import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
-import { useState, useEffect } from 'react';
+import { ProductsFiltersForm } from '../components/ProductsFiltersForm';
+import { ProductsDatatable } from '../components/ProductsDatatable';
+import { useProductsPage } from '../hooks/useProductsPage';
+import {
+  makeFilterHandlers,
+  makeNavigationHandlers,
+} from '../utils/productsHandlers';
+
 const Products = () => {
-  const { t } = useTranslation(); // Accede a las traducciones
-  const navigate = useNavigate();
-  const [pagination, setPagination] = useState({
-    pageIndex: 0,
-    pageSize: 20,
+  const { t } = useTranslation();
+  const page = useProductsPage();
+  const filterHandlers = makeFilterHandlers({
+    setPagination: page.setPagination,
+    setFilters: page.setFilters,
   });
-  const [filters, setFilters] = useState({});
-
-  const {
-    datastatus,
-    dataCategory,
-    dataProviders,
-    isLoadingFilters,
-    isFetchingFilters,
-  } = useProductsFilterData();
-
-  // filter form
-  const [
-    trigger,
-    { data: dataProducts = { data: [] }, isLoading, isFetching },
-  ] = useLazyGetAllProductsQuery();
-
-  const { isLoading: isLoadingAny, isFetching: isFetchingAny } =
-    useLoadingState([
-      { isLoading, isFetching },
-      { isLoading: isLoadingFilters, isFetching: isFetchingFilters },
-    ]);
-
-  /**
-   * Este efecto es la única fuente de verdad para disparar
-   * la consulta al backend.
-   *
-   * Se ejecuta automáticamente:
-   * - Al montar el componente (primer render)
-   * - Cuando cambia la página
-   * - Cuando cambia el tamaño de página
-   * - Cuando cambian los filtros
-   *
-   * No se realizan llamadas manuales al backend desde handlers
-   * para evitar duplicación de lógica y estados inconsistentes.
-   */
-  useEffect(() => {
-    trigger({
-      page: pagination.pageIndex + 1,
-      limit: pagination.pageSize,
-      ...filters,
-    });
-  }, [pagination.pageIndex, pagination.pageSize, filters, trigger]);
-
-  /**
-   * Al aplicar nuevos filtros:
-   * - Se resetea la página a la primera (pageIndex = 0)
-   * - Se actualiza el estado de filtros
-   *
-   * No se llama directamente al backend aquí.
-   * El cambio de estado dispara el useEffect, manteniendo
-   * un flujo reactivo y predecible.
-   */
-  const handleSubmitFilters = (newFilters) => {
-    setPagination((prev) => ({
-      ...prev,
-      pageIndex: 0,
-    }));
-
-    setFilters(newFilters);
-  };
-
-  const handleProductsForms = (row) => {
-    navigate('/home/productsForms', { state: { row } });
-  };
+  const navigationHandlers = makeNavigationHandlers(page.navigate);
 
   return (
     <>
       <BackDashBoard link={'/home'} moduleName={t('products')} />
       <div className="relative">
-        {/* Show spinner when loading or fetching */}
-        {(isLoadingAny || isFetchingAny) && <Spinner />}
+        {(page.isLoadingAny || page.isFetchingAny) && <Spinner />}
 
         <div className="grid grid-cols-2 grid-rows-4 gap-4 md:grid-cols-5">
-          {/* filters */}
           <div className="col-span-2 row-span-1 md:col-span-5">
             <ProductsFiltersForm
-              onSubmit={handleSubmitFilters}
-              onOpenProductsForms={handleProductsForms}
-              datastatus={datastatus}
-              dataCategory={dataCategory}
-              dataProviders={dataProviders}
+              onSubmit={filterHandlers.handleSubmitFilters}
+              onOpenProductsForms={navigationHandlers.handleProductsForms}
+              datastatus={page.datastatus}
+              dataCategory={page.dataCategory}
+              dataProviders={page.dataProviders}
             />
           </div>
-          {/* Datatable */}
           <div className="flex flex-wrap w-full col-span-2 row-span-3 row-start-2 md:col-span-5">
             <ProductsDatatable
-              dataProducts={dataProducts?.data ?? { dataList: [], total: 0 }}
-              onOpenProductsForms={handleProductsForms}
-              pagination={pagination}
-              onPaginationChange={setPagination}
+              dataProducts={
+                page.dataProducts?.data ?? { dataList: [], total: 0 }
+              }
+              onOpenProductsForms={navigationHandlers.handleProductsForms}
+              pagination={page.pagination}
+              onPaginationChange={page.setPagination}
             />
           </div>
         </div>

@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import {
@@ -7,8 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useTranslation } from 'react-i18next';
-import PropTypes from 'prop-types';
 
 export const SettingsLanguage = ({ onChangeLanguage }) => {
   const {

@@ -1,6 +1,8 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import PropTypes from 'prop-types';
+import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
+
 import {
   Form,
   FormControl,
@@ -18,8 +20,8 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input'; // Using Input for Year filter
 import { Button } from '@/components/ui/button';
-import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
-import { months } from '../utils';
+
+import { months } from '../utils/enums';
 
 const EMPTY_FILTERS = {
   employeeId: '',

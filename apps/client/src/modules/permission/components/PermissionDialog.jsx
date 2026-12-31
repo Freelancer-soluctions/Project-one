@@ -2,19 +2,15 @@ import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { pickDirty } from '@/utils/pickDirty';
 import { format } from 'date-fns';
+import PropTypes from 'prop-types';
+import { CalendarIcon } from '@radix-ui/react-icons'; // Using ClipboardIcon
+import { LuClipboard } from 'react-icons/lu';
+
+import { pickDirty } from '@/utils/pickDirty';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import PropTypes from 'prop-types';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
-
-import {
-  PermissionSchema,
-  PERMISSION_TYPES,
-  PERMISSION_STATUS,
-} from '../utils'; // Import schema
-
 import {
   Dialog,
   DialogContent,
@@ -48,8 +44,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea'; // Import Textarea
 import { Button } from '@/components/ui/button';
-import { CalendarIcon } from '@radix-ui/react-icons'; // Using ClipboardIcon
-import { LuClipboard } from 'react-icons/lu';
+
+import { PERMISSION_TYPES, PERMISSION_STATUS } from '../utils/enums';
+import { PermissionSchema } from '../utils/schema';
 
 /** Normalizes a raw row to form values (dates as Date for the Calendar). */
 const mapRowToFormValues = (row) => ({

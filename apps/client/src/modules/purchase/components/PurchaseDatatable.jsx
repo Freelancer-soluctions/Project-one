@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { DataTable } from '@/components/dataTable';
-import { StatusBadge } from '@/components/statusBadge';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
+
+import { DataTable } from '@/components/dataTable/dataTable';
+import { StatusBadge } from '@/components/statusBadge/StatusBadge';
 
 export const PurchaseDatatable = ({
   dataPurchases,

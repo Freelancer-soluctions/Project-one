@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { getZodErrorMessage } from '@/utils/zod-i18n-map';
 
 export const SettingsProductCategoriesSchema = z

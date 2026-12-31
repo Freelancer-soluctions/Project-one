@@ -1,15 +1,16 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+import { LuTags, LuBox } from 'react-icons/lu';
+
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { LuTags, LuBox } from 'react-icons/lu';
-import { SettingsProductCategories } from '@/modules/settingsProductCategories/page/SettingsProductCategories';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-export function SettingsProduct() {
+export function SettingsProduct({ productCategoriesContent }) {
   const { t } = useTranslation();
 
   return (
@@ -34,7 +35,7 @@ export function SettingsProduct() {
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pt-4 pb-2 px-4 max-h-[50vh] overflow-y-auto scrollbar-thin">
-                <SettingsProductCategories />
+                {productCategoriesContent}
               </AccordionContent>
             </AccordionItem>
 
@@ -63,3 +64,7 @@ export function SettingsProduct() {
     </div>
   );
 }
+
+SettingsProduct.propTypes = {
+  productCategoriesContent: PropTypes.node,
+};

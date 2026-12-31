@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { PayrollSchema } from './schema';
 
 const basePayroll = {

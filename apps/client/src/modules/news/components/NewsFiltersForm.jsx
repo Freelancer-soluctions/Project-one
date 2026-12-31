@@ -1,5 +1,10 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuPlus, LuCalendarDays, LuSearch, LuEraser } from 'react-icons/lu';
+import { format, formatISO } from 'date-fns';
+import PropTypes from 'prop-types';
+import { zodResolver } from '@hookform/resolvers/zod';
+
 import {
   Form,
   FormControl,
@@ -22,15 +27,11 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuPlus, LuCalendarDays, LuSearch, LuEraser } from 'react-icons/lu';
-
 import { Calendar } from '@/components/ui/calendar';
-import { format, formatISO } from 'date-fns';
 import { cn } from '@/lib/utils';
-import PropTypes from 'prop-types';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { NewsFiltersSchema } from '../utils';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { NewsFiltersSchema } from '../utils/schema';
 
 /** Free-text description filter. */
 function FilterDescriptionField({ control }) {

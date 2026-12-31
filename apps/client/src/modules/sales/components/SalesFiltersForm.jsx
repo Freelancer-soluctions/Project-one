@@ -1,13 +1,17 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuPlus, LuSearch, LuEraser, LuCalendarDays } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { format, formatISO } from 'date-fns';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -16,23 +20,21 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { LuPlus, LuSearch, LuEraser, LuCalendarDays } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { SalesFiltersSchema } from '../utils';
-import { format, formatISO } from 'date-fns';
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import {
   SALE_STATUS_OPTIONS,
   statusLabelKey,
 } from '@/utils/salePurchaseStatus';
+
+import { SalesFiltersSchema } from '../utils/schema';
 
 /** Client select filter. */
 function FilterClientSelectField({ control, clients }) {
