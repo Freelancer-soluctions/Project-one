@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ============================================================
-# Dockerfile multi-stage para API Express + Socket.IO
+# Dockerfile multi-stage para API Express + SSE
 # change `ci-dockerfile-multi-stage`
 #
 # Build context: RAÍZ del monorepo (acceso a package-lock.json + workspaces)
@@ -128,7 +128,7 @@ COPY --from=build --chown=app:app /app/apps/server/prisma ./prisma
 
 USER app
 
-# El Express + Socket.IO escuchan en 3000.
+# El Express + SSE escuchan en 3000.
 EXPOSE 3000
 
 # /health (src/app.ts): 200 si la DB responde, 503 si degradado. BusyBox wget ya

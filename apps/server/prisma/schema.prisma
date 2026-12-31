@@ -253,7 +253,7 @@ model settings {
   language           String?   @db.VarChar(2)
   remindersEnabled   Boolean?  @default(true)
   userSettingCreated users     @relation("userSettingCreated", fields: [userId], references: [id])
-  userId             Int       @db.Integer
+  userId             Int       @unique @db.Integer
   createdOn          DateTime  @default(now()) @db.Timestamp(3)
   updatedOn          DateTime? @db.Timestamp(3)
 }

@@ -9,12 +9,34 @@ import type {
 } from './types.js';
 
 /**
+ * Normalizes an inclusive `endDate` filter to the end of that UTC day
+ * (23:59:59.999). Joi parses `toDate=YYYY-MM-DD` as UTC midnight, so a plain
+ * `<=` would drop every evaluation on the last day (same criterion as
+ * `events/exportService.ts` `normalizeEndDate`).
+ */
+const normalizeEndDate = (value: string | Date): Date => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return date;
+  return new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+      23,
+      59,
+      59,
+      999
+    )
+  );
+};
+
+/**
  * Get all performance evaluations with optional filters.
  *
  * @param {Object} filters - Optional filters for the query.
  * @param {string} [filters.employeeId] - Filter by employee ID.
- * @param {string} [filters.startDate] - Filter by start date.
- * @param {string} [filters.endDate] - Filter by end date.
+ * @param {string} [filters.startDate] - Filter by start date (inclusive).
+ * @param {string} [filters.endDate] - Filter by end date (inclusive, normalized to end-of-day UTC).
  * @param {number} take - Number of records to retrieve.
  * @param {number} skip - Number of records to skip.
  * @returns {Promise<Object>} Object containing dataList and total count.
@@ -33,11 +55,13 @@ export const getAllPerformanceEvaluations = async (
   }
 
   if (filters.startDate) {
-    whereClauses.push(Prisma.sql`pe."date" >= ${filters.startDate}`);
+    whereClauses.push(Prisma.sql`pe."date" >= ${new Date(filters.startDate)}`);
   }
 
   if (filters.endDate) {
-    whereClauses.push(Prisma.sql`pe."date" <= ${filters.endDate}`);
+    whereClauses.push(
+      Prisma.sql`pe."date" <= ${normalizeEndDate(filters.endDate)}`
+    );
   }
 
   const whereSql = whereClauses.length
@@ -60,32 +84,17 @@ export const getAllPerformanceEvaluations = async (
     OFFSET ${skip}
   `;
 
+  const dateFilter: Prisma.DateTimeFilter = {
+    ...(filters.startDate && { gte: new Date(filters.startDate) }),
+    ...(filters.endDate && { lte: normalizeEndDate(filters.endDate) }),
+  };
+
   const total = await prisma.performanceEvaluation.count({
     where: {
       ...(filters.employeeId && {
         employeeId: Number(filters.employeeId),
       }),
-
-      ...(filters.startDate && {
-        date: {
-          gte: filters.startDate,
-        },
-      }),
-
-      ...(filters.endDate && {
-        date: {
-          ...(filters.startDate ? {} : undefined),
-          lte: filters.endDate,
-        },
-      }),
-
-      ...(filters.startDate &&
-        filters.endDate && {
-          date: {
-            gte: filters.startDate,
-            lte: filters.endDate,
-          },
-        }),
+      ...(Object.keys(dateFilter).length > 0 && { date: dateFilter }),
     },
   });
   return { dataList: evaluations, total };

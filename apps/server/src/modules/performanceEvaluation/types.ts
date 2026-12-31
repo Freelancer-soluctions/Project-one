@@ -40,8 +40,12 @@ export interface UpdatePerformanceEvaluationInput {
 /** Filtros de `GET /performance-evaluations` (`req.safeQuery`). */
 export interface PerformanceEvaluationFilters {
   employeeId?: number | string;
-  startDate?: string;
-  endDate?: string;
+  /** Public API/Joi names for the date range. */
+  fromDate?: string | Date;
+  toDate?: string | Date;
+  /** Internal aliases consumed by the dao. */
+  startDate?: string | Date;
+  endDate?: string | Date;
   period?: string;
   status?: string;
   page?: number;

@@ -12,78 +12,79 @@ import type {
 } from './types.js';
 
 /**
- * Create or update language settings.
+ * Create or update language settings for a user.
  *
- * @param {number} id - Settings ID (0 for new record).
+ * Uses a single atomic `upsert` on the unique `userId` column. The previous
+ * check-then-create flow (service reads the row, then creates if missing) had
+ * a race on first login: two concurrent requests both saw no row, the second
+ * `create` failed with P2002 and surfaced as a 500.
+ *
  * @param {Object} data - Settings data to save.
  * @param {string} data.language - Language code.
- * @param {Date} [data.createdOn] - Creation timestamp (for new records).
- * @param {Date} [data.updatedOn] - Update timestamp (for updates).
+ * @param {Date} [data.createdOn] - Creation timestamp (create branch only).
+ * @param {Date} [data.updatedOn] - Update timestamp (update branch only).
  * @param {number} userId - User ID to associate settings with.
  * @returns {Promise<Object>} The created or updated settings object.
  */
 export const createOrUpdateSettingsLanguage = async (
-  id: number | undefined,
   data: SettingLanguageData,
   userId: number
 ): Promise<Setting> => {
-  if (id) {
-    // Actualiza el registro si el id existe
-    return await prisma.settings.update({
-      where: { id },
-      data,
-    });
-  } else {
-    // Crea un nuevo registro si el id no existe
-    return await prisma.settings.create({
-      data: {
-        language: data.language,
-        ...(data.createdOn !== undefined && { createdOn: data.createdOn }),
-        userSettingCreated: {
-          connect: {
-            id: userId,
-          },
+  const { createdOn, updatedOn, ...fields } = data;
+
+  return await prisma.settings.upsert({
+    where: { userId },
+    create: {
+      ...fields,
+      ...(createdOn !== undefined && { createdOn }),
+      userSettingCreated: {
+        connect: {
+          id: userId,
         },
       },
-    });
-  }
+    },
+    update: {
+      ...fields,
+      ...(updatedOn !== undefined && { updatedOn }),
+    },
+  });
 };
 
 /**
- * Create or update display settings.
+ * Create or update display settings for a user.
  *
- * @param {number} id - Settings ID (0 for new record).
+ * Uses a single atomic `upsert` on the unique `userId` column (same race fix
+ * as `createOrUpdateSettingsLanguage`).
+ *
  * @param {Object} data - Display settings data to save.
- * @param {Object} data.displayOptions - Display options object.
- * @param {Date} [data.createdOn] - Creation timestamp (for new records).
- * @param {Date} [data.updatedOn] - Update timestamp (for updates).
+ * @param {Object} data.displayOptions - Display options object (flat columns).
+ * @param {Date} [data.createdOn] - Creation timestamp (create branch only).
+ * @param {Date} [data.updatedOn] - Update timestamp (update branch only).
  * @param {number} userId - User ID to associate settings with.
  * @returns {Promise<Object>} The created or updated settings object.
  */
 export const createOrUpdateSettingsDisplay = async (
-  id: number | undefined,
   data: SettingDisplayData,
   userId: number
 ): Promise<Setting> => {
-  if (id) {
-    // Actualiza el registro si el id existe
-    return await prisma.settings.update({
-      where: { id },
-      data,
-    });
-  } else {
-    // Crea un nuevo registro si el id no existe
-    return await prisma.settings.create({
-      data: {
-        ...data,
-        userSettingCreated: {
-          connect: {
-            id: userId,
-          },
+  const { createdOn, updatedOn, ...fields } = data;
+
+  return await prisma.settings.upsert({
+    where: { userId },
+    create: {
+      ...fields,
+      ...(createdOn !== undefined && { createdOn }),
+      userSettingCreated: {
+        connect: {
+          id: userId,
         },
       },
-    });
-  }
+    },
+    update: {
+      ...fields,
+      ...(updatedOn !== undefined && { updatedOn }),
+    },
+  });
 };
 
 /**

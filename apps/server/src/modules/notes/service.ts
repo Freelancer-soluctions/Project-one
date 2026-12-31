@@ -2,6 +2,7 @@ import * as notesDao from './dao.js';
 import { computeColorFromCode, extractMentionIds } from './utils/index.js';
 import bus, { BUS_EVENTS } from '../../common/notificationBus.js';
 import ClientError from '../../utils/responses&Errors/errors.js';
+import { ROLESCODES } from '../../utils/constants/enums.js';
 import type {
   FavoriteToggleResult,
   NoteColumnRecord,
@@ -128,19 +129,57 @@ export const getAllNotesColumns = async (): Promise<NoteColumnRecord[]> => {
 };
 
 /**
+ * Loads a note and checks that the requester may mutate it.
+ * Only the note owner, a MANAGER or an ADMIN can modify or delete a note.
+ *
+ * @param {number} noteId - Note ID.
+ * @param {number} userId - Authenticated user ID.
+ * @param {string} [userRole] - Authenticated user role code.
+ * @returns {Promise<Object>} The persisted note row.
+ * @throws {ClientError} 404 when the note does not exist, 403 when forbidden.
+ */
+const assertCanMutateNote = async (
+  noteId: number,
+  userId: number,
+  userRole?: string
+) => {
+  const note = await notesDao.getNoteById(noteId);
+  if (!note) {
+    throw new ClientError('Note not found', 404);
+  }
+  const isPrivileged =
+    userRole === ROLESCODES.ADMIN || userRole === ROLESCODES.MANAGER;
+  if (Number(note.createdBy) !== Number(userId) && !isPrivileged) {
+    throw new ClientError('Forbidden: cannot modify another user note', 403);
+  }
+  return note;
+};
+
+/**
  * Update a note's column assignment (drag-and-drop).
  *
  * @param {Object} data - Update payload.
  * @param {number} data.id - Note ID.
  * @param {number} data.columnId - New column ID.
+ * @param {number} userId - Authenticated user ID.
+ * @param {string} [userRole] - Authenticated user role code.
  * @returns {Promise<Object>} Updated note.
  */
-export const updateNoteColumId = async (data: NoteColumnUpdateInput) => {
+export const updateNoteColumId = async (
+  data: NoteColumnUpdateInput,
+  userId: number,
+  userRole?: string
+) => {
   const { id, columnId } = data;
+  await assertCanMutateNote(Number(id), userId, userRole);
+
   const column = await notesDao.getColumnById(Number(columnId));
+  if (!column) {
+    throw new ClientError('Column not found', 404);
+  }
   return notesDao.updateNoteColumId(Number(id), {
     columnId: Number(columnId),
-    color: computeColorFromCode(column!.code),
+    color: computeColorFromCode(column.code),
     updatedOn: new Date(),
   });
 };
@@ -161,20 +200,23 @@ export const updateNoteColumId = async (data: NoteColumnUpdateInput) => {
 export const updateNoteById = async (
   id: string,
   data: NoteUpdateInput,
-  userId: number
+  userId: number,
+  userRole?: string
 ): Promise<{ message: string }> => {
+  const currentNote = await assertCanMutateNote(Number(id), userId, userRole);
+
   const { hashtagIds, columnId, ...restData } = data;
   const dataToSave: NoteUpdateData = { ...restData };
   dataToSave.updatedOn = new Date();
 
   // If columnId changed, recompute color
   if (columnId) {
-    const currentNote = await notesDao.getNoteById(Number(id));
-    if (!currentNote) throw new Error('Note not found');
-
     if (Number(columnId) !== currentNote.columnId) {
       const column = await notesDao.getColumnById(Number(columnId));
-      dataToSave.color = computeColorFromCode(column!.code);
+      if (!column) {
+        throw new ClientError('Column not found', 404);
+      }
+      dataToSave.color = computeColorFromCode(column.code);
       dataToSave.columnId = Number(columnId);
     }
   }
@@ -319,13 +361,20 @@ export const toggleFavorite = async (
 };
 
 /**
- * Delete a note by ID.
+ * Delete a note by ID (owner, MANAGER or ADMIN only).
  *
  * @param {string} id - Note ID to delete.
+ * @param {number} userId - Authenticated user ID.
+ * @param {string} [userRole] - Authenticated user role code.
  * @returns {Promise<void>}
  */
-export const deleteById = async (id: string): Promise<void> => {
+export const deleteById = async (
+  id: string,
+  userId: number,
+  userRole?: string
+): Promise<void> => {
   const rowId = Number(id);
+  await assertCanMutateNote(rowId, userId, userRole);
   return notesDao.deleteRow(rowId);
 };
 

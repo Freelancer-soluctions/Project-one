@@ -69,8 +69,22 @@ export const createOrUpdateSettingsDisplay = handleCatchErrorAsync(
  * @returns {Promise<void>} Sends response with user settings data
  */
 export const getSettingsById = handleCatchErrorAsync(async (req, res) => {
-  const { id } = req.params;
-  const result = await settingsService.getSettingsById(Number(id));
+  const settingsUserId = Number(req.params['id']);
+
+  // Ownership check (IDOR fix): the path carries the user ID whose settings
+  // are requested. Only that user or an ADMIN may read them.
+  const requesterId = req.userId as number | undefined;
+  const isAdmin = req.userRole === ROLESCODES.ADMIN;
+  if (!isAdmin && settingsUserId !== requesterId) {
+    res.status(403).json({
+      success: false,
+      statusCode: 403,
+      message: 'Forbidden: cannot view another user settings',
+    });
+    return;
+  }
+
+  const result = await settingsService.getSettingsById(settingsUserId);
   globalResponse(res, 200, result);
 });
 

@@ -90,7 +90,9 @@ export const getAllNotesColumns = handleCatchErrorAsync(async (req, res) => {
  */
 export const updateNoteColumId = handleCatchErrorAsync(async (req, res) => {
   const body = req.body as NoteColumnUpdateInput;
-  await notesService.updateNoteColumId(body);
+  const userId = req.userId as number;
+  const userRole = req.userRole as string | undefined;
+  await notesService.updateNoteColumId(body, userId, userRole);
   globalResponse(res, 200, { message: 'Item updated successfully' });
 });
 
@@ -112,7 +114,8 @@ export const updateNoteById = handleCatchErrorAsync(async (req, res) => {
   const body = req.body as NoteUpdateInput;
   const { id } = req.params;
   const userId = req.userId as number;
-  await notesService.updateNoteById(id!, body, userId);
+  const userRole = req.userRole as string | undefined;
+  await notesService.updateNoteById(id!, body, userId, userRole);
   globalResponse(res, 200, { message: 'Item updated successfully' });
 });
 
@@ -170,7 +173,9 @@ export const markMentionsRead = handleCatchErrorAsync(async (req, res) => {
  */
 export const deleteById = handleCatchErrorAsync(async (req, res) => {
   const { id } = req.params;
-  await notesService.deleteById(id!);
+  const userId = req.userId as number;
+  const userRole = req.userRole as string | undefined;
+  await notesService.deleteById(id!, userId, userRole);
   globalResponse(res, 200, { message: 'Item deleted successfully' });
 });
 
