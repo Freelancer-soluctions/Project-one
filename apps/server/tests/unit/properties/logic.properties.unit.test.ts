@@ -61,7 +61,7 @@ describe('logic properties', () => {
     );
   });
 
-  it('keeps a balanced split between in-range and normalized pagination inputs', () => {
+  it('keeps a balanced split between in-range and normalized pagination inputs', async () => {
     const inRange = fc.record({
       page: fc.integer({ min: 1, max: 100 }),
       limit: fc.integer({ min: 1, max: 100 }),

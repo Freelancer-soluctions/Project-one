@@ -122,7 +122,7 @@ describe('Joi schema properties', () => {
 });
 
 describe('Joi schema generator health', () => {
-  it('keeps a balanced split between accepted and rejected stock inputs', () => {
+  it('keeps a balanced split between accepted and rejected stock inputs', async () => {
     const stockInputArb = fc.record({
       quantity: fc.oneof(
         fc.integer({ min: 0, max: 1000 }),
