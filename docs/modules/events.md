@@ -290,7 +290,7 @@ Self-service. `200` → cancelado (y posible promoción) · `404` · `409` (tran
 
 ### `GET /events/:eventId/attendees`
 
-ADMIN/MANAGER + `canViewAttendees`. Query `status?`, paginación. `200` → `{ dataList, total }`.
+ADMIN/MANAGER + `canViewAttendees`. Query `status?`, paginación. `200` → `{ data, total, page, limit, totalPages }` (cada attendee incluye `user: { id, name, email }`).
 
 ### `PATCH /events/:eventId/attendees/:attendeeId`
 

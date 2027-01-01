@@ -47,13 +47,10 @@ const isAdminUser = (
     | { rol?: { code?: string }; id?: number }
     | undefined;
   const jwtRole = jwtPayload?.rol?.code;
-  const jwtId = jwtPayload?.id;
   return (
     user.roles?.code === ROLESCODES.ADMIN ||
     jwtRole === ROLESCODES.ADMIN ||
-    user.isAdmin === true ||
-    user.roleId === 1 ||
-    jwtId === 1
+    user.isAdmin === true
   );
 };
 

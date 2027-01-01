@@ -21,8 +21,8 @@
 - [x] 2.2 Add `canCancelRegistration` permission code to the PERMISSIONCODES enum (self-service cancellation)
 - [x] 2.3 Add `canViewAttendees` permission code to the PERMISSIONCODES enum (admin list attendees)
 - [x] 2.4 Add `canManageAttendees` permission code to the PERMISSIONCODES enum (admin update attendee status)
-- [x] 2.5 Add `canViewAttendeeDetail` permission code to the PERMISSIONCODES enum (view attendee details)
-- [x] 2.6 Seed the 5 new permission codes into the `permissions` table (IDs 78-82, appended to prisma/seed.js)
+- [x] 2.5 Permission codes: `canRegisterForEvent`, `canCancelRegistration`, `canViewAttendees`, `canManageAttendees` (no `canViewAttendeeDetail` — removed as dead permission)
+- [x] 2.6 Seed the 4 permission codes into the `permissions` table (IDs 78-81, appended to prisma/seed.ts; canViewAttendeeDetail removed)
 
 ## 3. State Machine Logic
 
@@ -117,7 +117,7 @@
 - Indexes: `@@index([eventId, status])`, `@@index([eventId, userId])`, `@@index([userId])`
 - Registration_log indexes: `@@index([eventId, createdOn])`, `@@index([attendeeId])`
 - FK constraint: event deletion is soft delete (use `onDelete: Restrict` on attendees FK)
-- Permission codes: `canRegisterForEvent`, `canCancelRegistration`, `canViewAttendees`, `canManageAttendees`, `canViewAttendeeDetail`
+- Permission codes: `canRegisterForEvent`, `canCancelRegistration`, `canViewAttendees`, `canManageAttendees` (no `canViewAttendeeDetail`)
 - Dead code removed: `events/schemas/events.zod.js` (never imported), `stateMachine.js` `export default` (never imported)
 
 ## Refactored Module Structure

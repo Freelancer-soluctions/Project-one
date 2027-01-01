@@ -13,6 +13,7 @@ import {
 vi.mock('./dao.js', () => ({
   findEventById: vi.fn(),
   findAttendeeByUserAndEvent: vi.fn(),
+  lockEventForUpdate: vi.fn(),
   countConfirmedAttendees: vi.fn(),
   createAttendee: vi.fn(),
   updateAttendeeStatus: vi.fn(),
