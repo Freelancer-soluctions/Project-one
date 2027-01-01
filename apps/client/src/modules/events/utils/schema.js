@@ -38,7 +38,7 @@ const baseDialogSchema = z.object({
   remindersEnabled: z.boolean().optional(),
 });
 
-export const createEventsDialogSchema = (isEditMode = false) =>
+export const createEventsDialogSchema = () =>
   baseDialogSchema
     // `.passthrough()` solo existe en ZodObject: debe encadenarse ANTES de
     // los `.refine()` (que devuelven ZodEffects, sin `.passthrough()`).
@@ -52,11 +52,9 @@ export const createEventsDialogSchema = (isEditMode = false) =>
         if (!data.modality) return true;
         if (data.modality === 'ONLINE') return !!data.meetingUrl;
         if (data.modality === 'IN_PERSON') {
-          if (isEditMode) return true; // allow legacy null location on edit
           return !!data.location;
         }
         if (data.modality === 'HYBRID') {
-          if (isEditMode) return !!data.meetingUrl; // meetingUrl required, location optional on edit
           return !!data.meetingUrl && !!data.location;
         }
         return true;
