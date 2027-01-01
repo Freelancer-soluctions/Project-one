@@ -39,6 +39,92 @@ import { loadHistoryFile, selectFailingFiles } from './tia-history.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const DEFAULT_X_PCT = 20;
 
+/** Ruta del trend jsonl. */
+export function trendPath(wsDir) {
+  return path.join(wsDir, 'reports', 'ttff-trend.jsonl');
+}
+
+/** Construye una línea de trend a partir de un reporte. */
+export function buildTrendLine(report) {
+  return {
+    recordedAt: new Date().toISOString(),
+    workspace: report.workspace,
+    ok: report.ok,
+    noFirstFailure: report.noFirstFailure === true,
+    ttffMs: report.ok && !report.noFirstFailure ? report.ttffMs : null,
+    suitePctBeforeFirstFailure:
+      report.ok && !report.noFirstFailure
+        ? report.suitePctBeforeFirstFailure
+        : null,
+    failuresInFirstXPct:
+      report.ok && !report.noFirstFailure ? report.failuresInFirstXPct : null,
+    hitRatePct: report.hitRate ? report.hitRate.pct : null,
+    historyAvailable: report.historyAvailable === true,
+    failedCount: report.ok ? report.failedCount : null,
+    totalFiles: report.ok ? report.totalFiles : null,
+  };
+}
+
+/** Append de una línea al trend file. */
+export function appendTrend(wsDir, report) {
+  try {
+    const file = trendPath(wsDir);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const line = JSON.stringify(buildTrendLine(report));
+    fs.appendFileSync(file, `${line}\n`);
+    return file;
+  } catch {
+    return null;
+  }
+}
+
+/** Lee las líneas del trend file. */
+export function readTrend(wsDir) {
+  const file = trendPath(wsDir);
+  try {
+    const raw = fs.readFileSync(file, 'utf8');
+    return raw
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        try {
+          return JSON.parse(l);
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** Render del trend. */
+export function renderTrend(wsDir) {
+  const entries = readTrend(wsDir);
+  if (entries.length === 0) {
+    return '## TTFF trend — no data yet';
+  }
+  const lines = [
+    '## TTFF trend',
+    '',
+    '| recordedAt | ttff (s) | suite% | hit-rate |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const e of entries) {
+    const ttff = e.ttffMs === null ? 'n/a' : (e.ttffMs / 1000).toFixed(2);
+    const hit =
+      typeof e.hitRatePct === 'number' ? e.hitRatePct.toFixed(1) : 'n/a';
+    const suiteVal =
+      typeof e.suitePctBeforeFirstFailure === 'number'
+        ? e.suitePctBeforeFirstFailure.toFixed(1)
+        : 'n/a';
+    lines.push(`| ${e.recordedAt} | ${ttff} | ${suiteVal} | ${hit} |`);
+  }
+  return lines.join('\n');
+}
+
 /** Porcentaje X de "--x" o env `TTFF_X_PCT`; default 20. */
 export function firstXPct(raw) {
   const value = Number(raw);
@@ -300,6 +386,8 @@ function main() {
   const argv = process.argv.slice(2);
   const workspaceArg = argv.find((a) => !a.startsWith('--')) || null;
   const formatMd = argv.includes('--format=md');
+  const appendMode = argv.includes('--append');
+  const reportMode = argv.includes('--report');
   const xArg = argv.find((a) => a.startsWith('--x='));
   const xPct = firstXPct(
     xArg ? xArg.slice('--x='.length) : process.env.TTFF_X_PCT
@@ -320,6 +408,19 @@ function main() {
     report = { ok: false, workspace: workspaceArg || 'unknown' };
   }
 
+  if (reportMode) {
+    const wsDir = resolveWorkspaceDir(workspaceArg);
+    const rendered = wsDir
+      ? renderTrend(wsDir)
+      : '## TTFF trend — no workspace';
+    console.log(rendered);
+    process.exit(0);
+    return;
+  }
+  if (appendMode && report && report.ok !== false) {
+    const wsDir = resolveWorkspaceDir(workspaceArg);
+    if (wsDir) appendTrend(wsDir, report);
+  }
   const markdown = buildMarkdown(report);
   emitMarkdown(markdown);
   console.log(formatMd ? markdown : buildShort(report));

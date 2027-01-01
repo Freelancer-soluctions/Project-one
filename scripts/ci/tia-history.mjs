@@ -92,7 +92,10 @@ export function extractFileStats(resultsJson, baseDir = null) {
             testfile = rel.split(path.sep).join('/');
           }
         }
-        return { testfile, failures };
+        const startTime = Number(entry.startTime) || 0;
+        const endTime = Number(entry.endTime) || startTime;
+        const duration = Math.max(0, endTime - startTime);
+        return { testfile, failures, duration };
       });
   } catch {
     return [];

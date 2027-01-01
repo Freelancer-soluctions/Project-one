@@ -6,11 +6,16 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, afterEach } from 'vitest';
 import {
   analyzeRun,
+  appendTrend,
   buildMarkdown,
   buildShort,
+  buildTrendLine,
   computeHitRate,
   firstXPct,
+  readTrend,
   redFilesOf,
+  renderTrend,
+  trendPath,
 } from './ttff-metric.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -263,5 +268,52 @@ describe('CLI exit-0 contract', () => {
     const run = runCli([ws]);
     expect(run.status).toBe(0);
     expect(run.stdout).toContain('no first failure (sin primer fallo)');
+  });
+});
+
+describe('trend helpers', () => {
+  it('appendTrend + readTrend roundtrip', () => {
+    const ws = makeWorkspace();
+    const report = {
+      ok: true,
+      workspace: 'ws',
+      noFirstFailure: true,
+      totalFiles: 1,
+      failedCount: 0,
+      historyAvailable: true,
+      hitRate: null,
+    };
+    const file = appendTrend(ws, report);
+    expect(file).toBe(trendPath(ws));
+    const entries = readTrend(ws);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].noFirstFailure).toBe(true);
+  });
+
+  it('renderTrend outputs markdown for empty and non-empty', () => {
+    const ws = makeWorkspace();
+    expect(renderTrend(ws)).toContain('no data yet');
+    const report = {
+      ok: true,
+      workspace: 'ws',
+      noFirstFailure: false,
+      ttffMs: 100,
+      suitePctBeforeFirstFailure: 10,
+      failuresInFirstXPct: 50,
+      historyAvailable: false,
+      failedCount: 1,
+      totalFiles: 2,
+      hitRate: { pct: 100 },
+    };
+    appendTrend(ws, report);
+    const rendered = renderTrend(ws);
+    expect(rendered).toContain('## TTFF trend');
+    expect(rendered).toContain('0.10');
+  });
+
+  it('buildTrendLine handles missing fields without throwing', () => {
+    const line = buildTrendLine({ ok: false, workspace: 'x' });
+    expect(line.ok).toBe(false);
+    expect(line.ttffMs).toBeNull();
   });
 });
