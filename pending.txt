@@ -236,3 +236,9 @@ como controlar lo que hace el agente suele eliminar o alterar cosas que no se le
 
 ci-test-sharding-gaps 
 coverage-merge-gate-sota
+
+revision
+add-sse-notification-infrastructure
+add-ical-export
+add-event-reminders
+server-fix-role-permits-authorization
