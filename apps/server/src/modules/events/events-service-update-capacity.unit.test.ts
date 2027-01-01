@@ -49,11 +49,20 @@ vi.mock('./attendee/service.js', () => ({
   lockEventForUpdate: vi.fn(),
 }));
 
+vi.mock('./attendee/dao.js', () => ({
+  countConfirmedAttendees: vi.fn().mockResolvedValue(5),
+  findEventById: vi.fn(),
+  findEarliestWaitlist: vi.fn(),
+  lockEventForUpdate: vi.fn(),
+}));
+
 import * as eventService from './service.js';
 import * as eventDao from './dao.js';
 import * as attendeeService from './attendee/service.js';
+import * as attendeeDao from './attendee/dao.js';
 const mockedEventDao = vi.mocked(eventDao);
 const mockedAttendeeService = vi.mocked(attendeeService);
+const mockedAttendeeDao = vi.mocked(attendeeDao);
 
 describe('Events Service – capacity edit validation and promotion (Unit, 6.2)', () => {
   beforeEach(() => {
@@ -61,6 +70,7 @@ describe('Events Service – capacity edit validation and promotion (Unit, 6.2)'
     mockedEventDao.getEventById.mockResolvedValue(eventRow());
     mockedEventDao.updateEventById.mockResolvedValue(eventRow());
     mockedAttendeeService.promoteFromWaitlist.mockResolvedValue(null);
+    mockedAttendeeDao.countConfirmedAttendees.mockResolvedValue(5);
   });
 
   it('rejects capacity below current attendeeCount (400) without persisting', async () => {

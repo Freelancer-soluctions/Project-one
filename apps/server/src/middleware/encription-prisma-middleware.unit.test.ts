@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any -- test mocks use untyped Prisma clients */
 import { describe, it, expect, vi } from 'vitest';
 
 // Mock dotenv

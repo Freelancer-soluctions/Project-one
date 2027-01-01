@@ -393,6 +393,7 @@ export const softDeleteEventById = async (
       deletedAt: new Date(),
       deletedBy: userId,
       updatedOn: new Date(),
+      updatedBy: userId,
     },
   });
 
@@ -432,7 +433,8 @@ export const restoreEventById = async (
 ): Promise<Event | null> => {
   const event = await prisma.events.findUnique({ where: { id } });
 
-  if (!event) {
+  // Only restore events that are actually soft-deleted.
+  if (!event || event.deletedAt === null) {
     return null;
   }
 
