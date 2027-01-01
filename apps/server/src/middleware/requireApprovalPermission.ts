@@ -38,23 +38,10 @@ const isAdminUser = (
   user: {
     roles?: { code?: string } | null;
     isAdmin?: boolean | null;
-    roleId?: number | null;
-  } | null,
-  req: Request
+  } | null
 ): boolean => {
   if (!user) return false;
-  const jwtPayload = req.user as
-    | { rol?: { code?: string }; id?: number }
-    | undefined;
-  const jwtRole = jwtPayload?.rol?.code;
-  const jwtId = jwtPayload?.id;
-  return (
-    user.roles?.code === ROLESCODES.ADMIN ||
-    jwtRole === ROLESCODES.ADMIN ||
-    user.isAdmin === true ||
-    user.roleId === 1 ||
-    jwtId === 1
-  );
+  return user.roles?.code === ROLESCODES.ADMIN || user.isAdmin === true;
 };
 
 export const requireApprovalPermission =
@@ -76,7 +63,7 @@ export const requireApprovalPermission =
           .status(403)
           .json({ error: 'Could not verify user role or permissions' });
       }
-      if (isAdminUser(user, req)) {
+      if (isAdminUser(user)) {
         return next();
       }
       const codes =

@@ -99,6 +99,7 @@ report.json
 # Generated artifacts (coverage/vitest/perch/mutation/audit)
 .stryker-tmp/
 .perch/
+.vitest/
 .vitest-reports/
 apps/client/.vitest-reports/
 apps/server/.vitest-reports/

@@ -19,6 +19,7 @@
     "lint": "eslint \"**/*.{js,jsx}\" --max-warnings 0 --cache --cache-location .cache/eslint/ --cache-strategy content",
     "lint:fix": "eslint \"**/*.{js,jsx}\" --fix",
     "test": "vitest run",
+    "test:last-failed": "vitest run --last-failed --passWithNoTests",
     "test:pact": "vitest run --config vitest.pact.config.js",
     "test:watch": "vitest",
     "test:unit": "vitest run",

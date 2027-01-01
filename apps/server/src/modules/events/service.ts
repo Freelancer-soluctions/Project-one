@@ -1,7 +1,9 @@
 import * as eventDao from './dao.js';
 import { lockEventForUpdate, promoteFromWaitlist } from './attendee/service.js';
+import * as attendeeDao from './attendee/dao.js';
 import bus, { BUS_EVENTS } from '../../common/notificationBus.js';
 import { prisma } from '../../config/db.js';
+import type { Prisma } from '@prisma/client';
 import ClientError from '../../utils/responses&Errors/errors.js';
 import { getSafePagination } from '../../utils/pagination/pagination.js';
 import type {
@@ -317,31 +319,43 @@ const shouldPromoteForCapacity = (
 const promoteWaitlistToCapacity = async (
   eventId: number,
   capacity: number,
-  confirmedCount: number,
-  eventTitle = ''
-): Promise<void> => {
-  const promotedUsers = await prisma.$transaction(async (tx) => {
-    await lockEventForUpdate(eventId, tx);
+  tx?: Prisma.TransactionClient
+): Promise<number[]> => {
+  const run = async (transactionClient: Prisma.TransactionClient) => {
+    await lockEventForUpdate(eventId, transactionClient);
+    // Seed from the live count inside the locked transaction (not the stale
+    // scalar) so concurrent capacity edits cannot over/under-promote.
+    const confirmedCount = await attendeeDao.countConfirmedAttendees(
+      eventId,
+      transactionClient
+    );
     const userIds: number[] = [];
     let confirmed = confirmedCount;
     while (capacity === 0 || confirmed < capacity) {
-      const promoted = await promoteFromWaitlist(eventId, tx);
+      const promoted = await promoteFromWaitlist(eventId, transactionClient);
       if (!promoted) break;
       userIds.push(promoted.userId);
       confirmed += 1;
     }
     return userIds;
-  });
+  };
 
+  if (tx) {
+    // Caller owns the transaction (and post-commit notification emission).
+    return run(tx);
+  }
+
+  const promotedUsers = await prisma.$transaction(run);
   // Notify after commit so a rolled-back promotion never notifies users.
   for (const userId of promotedUsers) {
     bus.emit(BUS_EVENTS.WAITLIST_PROMOTED, {
       userId,
       eventId,
-      eventTitle,
+      eventTitle: '',
       timestamp: new Date().toISOString(),
     });
   }
+  return promotedUsers;
 };
 
 /**
@@ -468,9 +482,10 @@ const restoreEventOnPatch = async (
   rowId: number,
   dataToSave: UpdateEventPayload,
   updateData: UpdateEventData,
-  foreignKeys: UpdateEventForeignKeys
+  foreignKeys: UpdateEventForeignKeys,
+  userId?: number
 ): Promise<EventResponse | null> => {
-  const restoredEvent = await eventDao.restoreEventById(rowId);
+  const restoredEvent = await eventDao.restoreEventById(rowId, userId);
   if (!restoredEvent) return null;
   if (Object.keys(dataToSave).length <= 1) {
     return formatEventResponse(restoredEvent);
@@ -489,23 +504,6 @@ const restoreEventOnPatch = async (
  * @param {Object|null} currentEvent - Persisted row before the update.
  * @param {boolean} hasCapacityUpdate - Whether the PATCH carried `capacity`.
  */
-const promoteAfterCapacityUpdate = async (
-  rowId: number,
-  data: UpdateEventInput,
-  currentEvent: Event | null,
-  hasCapacityUpdate: boolean
-): Promise<void> => {
-  if (!hasCapacityUpdate || !currentEvent) return;
-  const newCapacity = data.capacity ?? 0;
-  if (!shouldPromoteForCapacity(currentEvent.capacity, newCapacity)) return;
-  await promoteWaitlistToCapacity(
-    rowId,
-    newCapacity,
-    currentEvent.attendeeCount,
-    currentEvent.title
-  );
-};
-
 /**
  * Updates an existing event item in the database by its ID.
  * Handles restore operation when deletedAt is explicitly set to null in the request body.
@@ -524,13 +522,15 @@ const promoteAfterCapacityUpdate = async (
  * @param {number} [userId] - Authenticated user ID, persisted as `updatedBy`.
  * @returns {Promise<Object|null>} The updated/restored event item, or null if not found.
  */
+// eslint-disable-next-line max-lines-per-function -- capacity update is a single transactional unit
 export const updateEventById = async (
   eventId: number | string,
   data: UpdateEventInput,
   userId?: number
+  // eslint-disable-next-line complexity -- updateEventById validation/promotion flow
 ): Promise<EventResponse | null> => {
   const rowId = Number(eventId);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructuring omits non-persisted fields
   const { type, startTime, endTime, deletedAt, _deletedBy, ...restData } = data;
   // El payload vuelve a aceptar `startTime`/`endTime` (ya como `Date`) tras la
   // normalización de abajo, igual que en el objeto original sin tipos.
@@ -579,19 +579,59 @@ export const updateEventById = async (
     type !== undefined ? { type: Number(type) } : {};
 
   if (isRestoreRequest) {
-    return restoreEventOnPatch(rowId, dataToSave, updateData, foreignKeys);
+    return restoreEventOnPatch(
+      rowId,
+      dataToSave,
+      updateData,
+      foreignKeys,
+      userId
+    );
+  }
+
+  // Capacity changes must be serialized with concurrent registrations/capacity
+  // edits: lock the event row, re-read the persisted count, re-validate the
+  // floor and promote from the fresh count (design §Decision 5 / tasks 6.7).
+  if (hasCapacityUpdate && !isRestoreRequest) {
+    const newCapacity = data.capacity ?? 0;
+
+    const result = await prisma.$transaction(async (tx) => {
+      await lockEventForUpdate(rowId, tx);
+      const fresh = await eventDao.getEventById(rowId, tx);
+      if (!fresh) return null;
+      assertCapacityNotBelowAttendees(newCapacity, fresh);
+      const shouldPromote = shouldPromoteForCapacity(
+        fresh.capacity,
+        newCapacity
+      );
+      const updated = await eventDao.updateEventById(
+        updateData,
+        foreignKeys,
+        { id: rowId },
+        tx
+      );
+      let promotedUsers: number[] = [];
+      if (shouldPromote) {
+        promotedUsers = await promoteWaitlistToCapacity(rowId, newCapacity, tx);
+      }
+      return { updated, promotedUsers, title: fresh.title };
+    });
+
+    if (!result) return null;
+    for (const userId of result.promotedUsers) {
+      bus.emit(BUS_EVENTS.WAITLIST_PROMOTED, {
+        userId,
+        eventId: rowId,
+        eventTitle: result.title,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    return formatEventResponse(result.updated);
   }
 
   // Normal update (no restore)
   const updatedEvent = await eventDao.updateEventById(updateData, foreignKeys, {
     id: rowId,
   });
-  await promoteAfterCapacityUpdate(
-    rowId,
-    data,
-    currentEvent,
-    hasCapacityUpdate
-  );
   return formatEventResponse(updatedEvent);
 };
 

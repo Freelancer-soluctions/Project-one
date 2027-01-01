@@ -62,8 +62,12 @@ export const createEvent = async (
  * (validación de modalidad en `updateEventById`) pero la función no existía en el dao:
  * el fallo era `TypeError: eventDao.getEventById is not a function` en tiempo de ejecución.
  */
-export const getEventById = async (id: number) => {
-  return prisma.events.findUnique({
+export const getEventById = async (
+  id: number,
+  tx?: Prisma.TransactionClient
+) => {
+  const client = tx || prisma;
+  return client.events.findUnique({
     where: { id },
   });
 };
@@ -123,7 +127,7 @@ export const getAllEvents = async ({
   status,
   modality,
   userId,
-  // eslint-disable-next-line complexity
+  // eslint-disable-next-line complexity -- getAllEvents filter builder has many optional branches
 }: EventDaoFilters): Promise<EventDaoResult> => {
   const conditions: Prisma.eventsWhereInput[] = [];
 
@@ -335,10 +339,12 @@ export const getEventsForExport = async ({
 export const updateEventById = async (
   data: UpdateEventData,
   foreignKeys: UpdateEventForeignKeys,
-  where: Prisma.eventsWhereUniqueInput
+  where: Prisma.eventsWhereUniqueInput,
+  tx?: Prisma.TransactionClient
 ): Promise<Event> => {
+  const client = tx || prisma;
   const { updatedBy, ...eventData } = data;
-  const result = await prisma.events.update({
+  const result = await client.events.update({
     where,
     data: {
       ...eventData,
@@ -387,6 +393,7 @@ export const softDeleteEventById = async (
       deletedAt: new Date(),
       deletedBy: userId,
       updatedOn: new Date(),
+      updatedBy: userId,
     },
   });
 
@@ -426,7 +433,8 @@ export const restoreEventById = async (
 ): Promise<Event | null> => {
   const event = await prisma.events.findUnique({ where: { id } });
 
-  if (!event) {
+  // Only restore events that are actually soft-deleted.
+  if (!event || event.deletedAt === null) {
     return null;
   }
 

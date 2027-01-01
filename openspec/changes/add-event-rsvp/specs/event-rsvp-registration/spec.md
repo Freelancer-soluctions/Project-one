@@ -54,8 +54,8 @@ Registration SHALL be idempotent — if the user is already CONFIRMED, return su
 #### Scenario: Registration for past event
 
 - **WHEN** an authenticated user sends POST /events/:eventId/register
-- **AND** the event's end date is in the past
-- **THEN** the system SHALL return 400 with error "Cannot register for a past event"
+- **AND** the event's start datetime has already passed (BUSINESS_TIMEZONE)
+- **THEN** the system SHALL return 400 with error "Cannot register for past events"
 
 #### Scenario: Registration without authentication
 

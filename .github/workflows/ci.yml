@@ -981,10 +981,34 @@ jobs:
       # Métrica first-failure / TTFF — change `smart-test-ordering` (task 2.2).
       # Advisory con el mismo contrato no-gating que el summary TIA: `if: always()`
       # y `|| true` para que un fallo de la observabilidad nunca voltee el job.
+      - name: Restore TTFF trend (best-effort)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p apps/client/reports || true
+          RUN_ID=$(gh api repos/${{ github.repository }}/actions/workflows/nightly-full-suite.yml/runs --jq '.workflow_runs[0].id' 2> /dev/null || true)
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" -n ttff-trend-client -d /tmp/ttff-trend-restore --dir > /dev/null 2>&1 && [ -f /tmp/ttff-trend-restore/ttff-trend.jsonl ]; then
+            cp /tmp/ttff-trend-restore/ttff-trend.jsonl apps/client/reports/ttff-trend.jsonl || true
+            echo "::notice::ttff-trend: restored from nightly run $RUN_ID."
+          else
+            echo "::notice::ttff-trend: no prior trend artifact available — starting fresh."
+          fi
+        shell: bash
+
       - name: Resolve first-failure metric
         if: always()
-        run: node scripts/ci/ttff-metric.mjs apps/client || true
+        run: node scripts/ci/ttff-metric.mjs apps/client --append || true
         shell: bash
+
+      - name: Upload TTFF trend (advisory)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ttff-trend-client
+          path: apps/client/reports/ttff-trend.jsonl
+          retention-days: 90
+          if-no-files-found: ignore
 
       # Coverage-map build — task 7.1/7.2 (design D5). El mapa se publica como
       # artefacto versionado por base-sha para que los PRs scoped lo consuman
@@ -1312,10 +1336,34 @@ jobs:
       # Métrica first-failure / TTFF — change `smart-test-ordering` (task 2.2).
       # Advisory con el mismo contrato no-gating que el summary TIA: `if: always()`
       # y `|| true` para que un fallo de la observabilidad nunca voltee el job.
+      - name: Restore TTFF trend (best-effort)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p apps/server/reports || true
+          RUN_ID=$(gh api repos/${{ github.repository }}/actions/workflows/nightly-full-suite.yml/runs --jq '.workflow_runs[0].id' 2> /dev/null || true)
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" -n ttff-trend-server -d /tmp/ttff-trend-restore --dir > /dev/null 2>&1 && [ -f /tmp/ttff-trend-restore/ttff-trend.jsonl ]; then
+            cp /tmp/ttff-trend-restore/ttff-trend.jsonl apps/server/reports/ttff-trend.jsonl || true
+            echo "::notice::ttff-trend: restored from nightly run $RUN_ID."
+          else
+            echo "::notice::ttff-trend: no prior trend artifact available — starting fresh."
+          fi
+        shell: bash
+
       - name: Resolve first-failure metric
         if: always()
-        run: node scripts/ci/ttff-metric.mjs apps/server || true
+        run: node scripts/ci/ttff-metric.mjs apps/server --append || true
         shell: bash
+
+      - name: Upload TTFF trend (advisory)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ttff-trend-server
+          path: apps/server/reports/ttff-trend.jsonl
+          retention-days: 90
+          if-no-files-found: ignore
 
       # Coverage-map build — task 7.1/7.2 (design D5). Espejo del job client:
       # el mapa se publica versionado por base-sha

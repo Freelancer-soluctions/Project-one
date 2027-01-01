@@ -434,3 +434,14 @@ Ninguna acción toca los safety nets: guard D7, D18, la cuarentena, `.husky/pre-
 [nightly]: ../../.github/workflows/nightly-full-suite.yml
 [quarantine]: ../../scripts/ci/quarantine-exclude.mjs
 [prepush]: ../../.husky/pre-push
+
+## Local TIA workflow
+
+- `npm run test:last-failed` runs only previously-failing tests (`vitest run --last-failed --passWithNoTests`), useful for the local dev loop after a red run.
+
+## Framework limits and non-goals
+
+- **Per-test ordering**: framework limitation — `sort()` is file-level; Vitest does not expose per-test reordering.
+- **ML ordering**: overkill at current scale; documented as non-goal.
+- **Mutation × ordering**: no Stryker hook available; marginal benefit.
+- **Cross-workspace ordering**: client/server/e2e are parallel CI jobs, out of sequencer scope.

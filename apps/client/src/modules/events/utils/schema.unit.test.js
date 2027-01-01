@@ -121,17 +121,17 @@ describe('events schema – modality conditional fields (Unit)', () => {
     expect(both.success).toBe(true);
   });
 
-  it('allows legacy IN_PERSON events without location in edit mode', () => {
+  it('requires location for IN_PERSON events in edit mode (aligned with backend)', () => {
     const result = createEventsDialogSchema(true).safeParse({
       ...baseBody,
       modality: 'IN_PERSON',
       meetingUrl: undefined,
       location: '',
     });
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
   });
 
-  it('requires meetingUrl but not location for HYBRID events in edit mode', () => {
+  it('requires both meetingUrl and location for HYBRID events in edit mode (aligned with backend)', () => {
     const withoutUrl = createEventsDialogSchema(true).safeParse({
       ...baseBody,
       modality: 'HYBRID',
@@ -144,7 +144,14 @@ describe('events schema – modality conditional fields (Unit)', () => {
       meetingUrl: 'https://example.com/meeting',
       location: '',
     });
+    const withBoth = createEventsDialogSchema(true).safeParse({
+      ...baseBody,
+      modality: 'HYBRID',
+      meetingUrl: 'https://example.com/meeting',
+      location: 'Sala 1',
+    });
     expect(withoutUrl.success).toBe(false);
-    expect(withUrlOnly.success).toBe(true);
+    expect(withUrlOnly.success).toBe(false);
+    expect(withBoth.success).toBe(true);
   });
 });

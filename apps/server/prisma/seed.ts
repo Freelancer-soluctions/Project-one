@@ -164,10 +164,6 @@ const permissions = [
   },
   { code: 'canViewAttendees', description: 'Puede ver asistentes' },
   { code: 'canManageAttendees', description: 'Puede gestionar asistentes' },
-  {
-    code: 'canViewAttendeeDetail',
-    description: 'Puede ver detalle de asistentes',
-  },
 
   // { code: 'canViewReports', description: 'Puede ver reportes' }
 ];

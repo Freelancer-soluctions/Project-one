@@ -108,7 +108,7 @@ describe('Event RSVP — admin updateAttendeeStatus', () => {
 
     await expect(
       eventAttendeeService.updateAttendeeStatus(1, 'CONFIRMED', 1)
-    ).rejects.toThrow('Event at capacity');
+    ).rejects.toThrow('Event is at capacity');
   });
 
   it('promotes WAITLIST to CONFIRMED — increments count', async () => {

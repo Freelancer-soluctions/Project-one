@@ -119,12 +119,16 @@ describe('Events Service – Soft Delete (Unit)', () => {
       endTime: new Date(Date.UTC(1970, 0, 1, 11, 0)),
     });
 
-    const result = await eventService.updateEventById(1, {
-      deletedAt: null,
-      title: 'New Title',
-    });
+    const result = await eventService.updateEventById(
+      1,
+      {
+        deletedAt: null,
+        title: 'New Title',
+      },
+      1
+    );
 
-    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1);
+    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1, 1);
     expect(result!.deletedAt).toBeNull();
     expect(result!.deletedBy).toBeNull();
     expect(result!.title).toBe('New Title');
@@ -135,10 +139,14 @@ describe('Events Service – Soft Delete (Unit)', () => {
     setupMocks();
     mockedEventDao.restoreEventById.mockResolvedValue(mockActiveEvent);
 
-    const result = await eventService.updateEventById(1, { deletedAt: null });
+    const result = await eventService.updateEventById(
+      1,
+      { deletedAt: null },
+      1
+    );
 
     // Service always calls restoreEventById for restore requests
-    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1);
+    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1, 1);
     expect(result!.deletedAt).toBeNull();
     expect(result!.id).toBe(1);
   });

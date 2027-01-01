@@ -7,7 +7,7 @@ import {
 } from '../businessTimeZone.js';
 import { prisma } from '../../../config/db.js';
 import ClientError from '../../../utils/responses&Errors/errors.js';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
   Attendee,
   AttendeeListQuery,
@@ -74,76 +74,109 @@ export const register = async (
     // If CANCELLED, allow re-registration (will update existing row)
   }
 
-  // 4. Determine status based on capacity
-  let status: AttendeeStatus;
-  if (event.capacity === 0) {
-    // Unlimited capacity
-    status = 'CONFIRMED';
-  } else {
-    const confirmedCount = await attendeeDao.countConfirmedAttendees(eventId);
-    if (confirmedCount >= event.capacity) {
-      status = 'WAITLIST';
-    } else {
-      status = 'CONFIRMED';
-    }
-  }
+  // 4-5. Decide status and persist inside a transaction that locks the event
+  // row, re-reads capacity/count (no stale snapshot) and handles a concurrent
+  // same-user double submit via the unique constraint (idempotent 200).
+  try {
+    // eslint-disable-next-line complexity -- transactional RSVP decision inside locked tx
+    const result = await prisma.$transaction(async (tx) => {
+      await attendeeDao.lockEventForUpdate(eventId, tx);
+      const freshEvent = await attendeeDao.findEventById(eventId, tx);
+      if (!freshEvent || freshEvent.deletedAt) {
+        throw createError(404, 'Event not found');
+      }
 
-  // 5. Execute in transaction
-  const attendee = await prisma.$transaction(async (tx) => {
-    // Handle capacity check with optimistic lock for CONFIRMED with limited capacity
-    if (event.capacity > 0 && status === 'CONFIRMED') {
-      const updatedRows = await attendeeDao.updateEventAttendeeCountWithLock(
+      const freshExisting = await attendeeDao.findAttendeeByUserAndEvent(
         eventId,
-        event.attendeeCount,
+        userId,
         tx
       );
-      if (updatedRows === 0) {
-        // Race condition - someone else took the spot, put on waitlist
-        status = 'WAITLIST';
+      if (
+        freshExisting &&
+        (freshExisting.status === 'CONFIRMED' ||
+          freshExisting.status === 'WAITLIST')
+      ) {
+        return { attendee: freshExisting, created: false };
+      }
+
+      // Determine status based on the fresh capacity/count.
+      let status: AttendeeStatus;
+      if (freshEvent.capacity === 0) {
+        status = 'CONFIRMED';
+      } else {
+        const confirmedCount = await attendeeDao.countConfirmedAttendees(
+          eventId,
+          tx
+        );
+        status =
+          confirmedCount >= freshEvent.capacity ? 'WAITLIST' : 'CONFIRMED';
+      }
+
+      // Handle capacity check with optimistic lock for CONFIRMED with limited capacity
+      if (freshEvent.capacity > 0 && status === 'CONFIRMED') {
+        const updatedRows = await attendeeDao.updateEventAttendeeCountWithLock(
+          eventId,
+          freshEvent.attendeeCount,
+          tx
+        );
+        if (updatedRows === 0) {
+          // Race condition - someone else took the spot, put on waitlist
+          status = 'WAITLIST';
+        }
+      }
+
+      let attendee: Attendee;
+      const previousStatus = freshExisting?.status || null;
+
+      if (freshExisting) {
+        attendee = await attendeeDao.updateAttendeeStatus(
+          freshExisting.id,
+          status,
+          tx
+        );
+      } else {
+        attendee = await attendeeDao.createAttendee(
+          { eventId, userId, status },
+          tx
+        );
+      }
+
+      // Optimistic lock already incremented attendeeCount for capacity > 0 above.
+      // Only need explicit increment for unlimited capacity (no lock path).
+      if (status === 'CONFIRMED' && freshEvent.capacity === 0) {
+        await attendeeDao.incrementAttendeeCount(eventId, tx);
+      }
+
+      // Create audit log
+      await attendeeDao.createAuditLog(
+        {
+          attendeeId: attendee.id,
+          eventId,
+          previousStatus,
+          newStatus: status,
+          changedBy: userId,
+        },
+        tx
+      );
+
+      return { attendee, created: !freshExisting };
+    });
+    return result;
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const concurrent = await attendeeDao.findAttendeeByUserAndEvent(
+        eventId,
+        userId
+      );
+      if (concurrent) {
+        return { attendee: concurrent, created: false };
       }
     }
-
-    let attendee: Attendee;
-    const previousStatus = existing?.status || null;
-
-    if (existing) {
-      // Re-registration: update existing attendee
-      attendee = await attendeeDao.updateAttendeeStatus(
-        existing.id,
-        status,
-        tx
-      );
-    } else {
-      // New registration
-      attendee = await attendeeDao.createAttendee(
-        { eventId, userId, status },
-        tx
-      );
-    }
-
-    // Optimistic lock already incremented attendeeCount for capacity > 0 above.
-    // Only need explicit increment for unlimited capacity (no lock path).
-    if (status === 'CONFIRMED' && event.capacity === 0) {
-      // Unlimited capacity - simple increment
-      await attendeeDao.incrementAttendeeCount(eventId, tx);
-    }
-
-    // Create audit log
-    await attendeeDao.createAuditLog(
-      {
-        attendeeId: attendee.id,
-        eventId,
-        previousStatus,
-        newStatus: status,
-        changedBy: userId,
-      },
-      tx
-    );
-
-    return attendee;
-  });
-
-  return { attendee, created: !existing };
+    throw error;
+  }
 };
 
 /** Row-lock helper re-exported for callers that promote waitlists in their own tx. */
@@ -305,6 +338,7 @@ export const listAttendees = async (
  * @returns {Promise<Object>} The updated attendee record.
  * @throws {Error} If attendee not found, already in target status, invalid transition, or capacity exceeded.
  */
+// eslint-disable-next-line max-lines-per-function -- admin status update is a single transactional unit
 export const updateAttendeeStatus = async (
   attendeeId: number,
   newStatus: AttendeeStatus,
@@ -334,26 +368,50 @@ export const updateAttendeeStatus = async (
   }
 
   const eventId = attendee.eventId;
-  const previousStatus = attendee.status;
+  let previousStatus: AttendeeStatus = attendee.status;
   const event = await attendeeDao.findEventById(eventId);
-  const transitionEventTitle = event?.title ?? '';
+  if (!event || event.deletedAt) {
+    throw createError(404, 'Event not found');
+  }
+  let transitionEventTitle = event.title ?? '';
 
   // 4. Execute in transaction: lock the event row so the capacity check and
   // count updates are serialized (no TOCTOU oversell), and emit notifications
   // only after the transaction commits.
+  // eslint-disable-next-line complexity -- transactional admin status update
   const result = await prisma.$transaction(async (tx) => {
     await attendeeDao.lockEventForUpdate(eventId, tx);
+    const freshEvent = await attendeeDao.findEventById(eventId, tx);
+    if (!freshEvent || freshEvent.deletedAt) {
+      throw createError(404, 'Event not found');
+    }
+    const freshAttendee = await attendeeDao.findAttendeeById(attendeeId, tx);
+    if (
+      !freshAttendee ||
+      (eventIdScope !== undefined &&
+        freshAttendee.eventId !== Number(eventIdScope))
+    ) {
+      throw createError(404, 'Attendee not found');
+    }
+    if (freshAttendee.status === newStatus) {
+      throw createError(409, `Attendee already has status ${newStatus}`);
+    }
+    if (!canTransition(freshAttendee.status, newStatus)) {
+      throw createError(
+        400,
+        `Cannot transition from ${freshAttendee.status} to ${newStatus}`
+      );
+    }
+    previousStatus = freshAttendee.status;
+    transitionEventTitle = freshEvent.title ?? transitionEventTitle;
 
-    if (newStatus === 'CONFIRMED' && event && event.capacity > 0) {
+    if (newStatus === 'CONFIRMED' && freshEvent.capacity > 0) {
       const confirmedCount = await attendeeDao.countConfirmedAttendees(
         eventId,
         tx
       );
-      if (confirmedCount >= event.capacity) {
-        throw createError(
-          409,
-          'Event at capacity, cannot promote to CONFIRMED'
-        );
+      if (confirmedCount >= freshEvent.capacity) {
+        throw createError(409, 'Event is at capacity');
       }
     }
 
