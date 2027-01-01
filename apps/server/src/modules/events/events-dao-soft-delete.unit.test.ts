@@ -73,6 +73,7 @@ describe('Events DAO – Soft Delete (Unit)', () => {
         deletedAt: expect.any(Date),
         deletedBy: 99,
         updatedOn: expect.any(Date),
+        updatedBy: 99,
       },
     });
     expect(result.status).toBe('deleted');

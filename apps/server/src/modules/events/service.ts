@@ -482,9 +482,10 @@ const restoreEventOnPatch = async (
   rowId: number,
   dataToSave: UpdateEventPayload,
   updateData: UpdateEventData,
-  foreignKeys: UpdateEventForeignKeys
+  foreignKeys: UpdateEventForeignKeys,
+  userId?: number
 ): Promise<EventResponse | null> => {
-  const restoredEvent = await eventDao.restoreEventById(rowId);
+  const restoredEvent = await eventDao.restoreEventById(rowId, userId);
   if (!restoredEvent) return null;
   if (Object.keys(dataToSave).length <= 1) {
     return formatEventResponse(restoredEvent);
@@ -578,7 +579,13 @@ export const updateEventById = async (
     type !== undefined ? { type: Number(type) } : {};
 
   if (isRestoreRequest) {
-    return restoreEventOnPatch(rowId, dataToSave, updateData, foreignKeys);
+    return restoreEventOnPatch(
+      rowId,
+      dataToSave,
+      updateData,
+      foreignKeys,
+      userId
+    );
   }
 
   // Capacity changes must be serialized with concurrent registrations/capacity

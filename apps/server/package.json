@@ -27,6 +27,7 @@
     "lint:api": "spectral lint openapi.yaml --ruleset .spectral.yaml",
     "test": "concurrently -m 1 --success first -n unit,integration -c cyan,yellow \"npm run test:unit --if-present\" \"npm run test:integration --if-present\"",
     "test:watch": "vitest --watch",
+    "test:last-failed": "vitest run --last-failed --passWithNoTests",
     "test:unit": "vitest run \".unit.test\"",
     "test:bench": "vitest bench --config vitest.bench.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.js \".integration.test\"",
