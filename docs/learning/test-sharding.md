@@ -460,3 +460,7 @@ npx vitest run --shard=2/4
 ```
 
 Fijar el mismo seed/variables de CI para reproducir exactamente el mismo conjunto de tests.
+
+## Duration-based balancing (F2) — decision
+
+Decision: do NOT implement a custom duration sequencer. Delegate to Vitest#9184 or `vitest-shard-balancer` in the enabling change. Renegotiate `sequence.sequencer` ownership boundary if adopted. No code changes in this change.
