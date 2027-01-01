@@ -422,6 +422,10 @@ export default defineConfig([
           'newlines-between': 'always',
         },
       ],
+      // Detecta importaciones circulares estáticas en el editor y en CI.
+      // Complementa la regla `no-circular` de dependency-cruiser (CI).
+      'import/no-cycle': ['error', { maxDepth: 10, ignoreExternal: true }],
+
       'import/no-restricted-paths': [
         'error',
         {
