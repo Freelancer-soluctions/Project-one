@@ -17,6 +17,7 @@ Events need a structured attendee registration system. Currently there is no way
 ## Capabilities
 
 ### New Capabilities
+
 - `event-rsvp-registration`: Self-service registration, cancellation, capacity enforcement, and waitlist management
 - `event-rsvp-admin`: Admin attendee listing, status management, and attendee lookup
 - `event-rsvp-audit`: Audit logging of all registration state changes
