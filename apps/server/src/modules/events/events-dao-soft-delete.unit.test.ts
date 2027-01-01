@@ -33,6 +33,7 @@ vi.mock('../../config/db.js', () => ({
     events: {
       findUnique: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
     },
@@ -57,18 +58,19 @@ describe('Events DAO – Soft Delete (Unit)', () => {
 
   // 9.1 softDeleteEventById updates fields instead of deleting
   it('softDeleteEventById updates fields instead of deleting', async () => {
-    mockedPrisma.events.findUnique.mockResolvedValue(mockEvent);
-    mockedPrisma.events.update.mockResolvedValue({
+    mockedPrisma.events.updateMany.mockResolvedValue({ count: 1 });
+    mockedPrisma.events.findUnique.mockResolvedValue({
       ...mockEvent,
       deletedAt: new Date(),
       deletedBy: 99,
       updatedOn: new Date(),
+      updatedBy: 99,
     });
 
     const result = await mockedEventDao.softDeleteEventById(1, 99);
 
-    expect(mockedPrisma.events.update).toHaveBeenCalledWith({
-      where: { id: 1 },
+    expect(mockedPrisma.events.updateMany).toHaveBeenCalledWith({
+      where: { id: 1, deletedAt: null },
       data: {
         deletedAt: expect.any(Date),
         deletedBy: 99,
@@ -83,6 +85,7 @@ describe('Events DAO – Soft Delete (Unit)', () => {
 
   // 9.2 Returns { status: 'not-found' } for non-existent event
   it('returns { status: "not-found" } for non-existent event', async () => {
+    mockedPrisma.events.updateMany.mockResolvedValue({ count: 0 });
     mockedPrisma.events.findUnique.mockResolvedValue(null);
     const result = await mockedEventDao.softDeleteEventById(999, 1);
     expect(result).toEqual({ status: 'not-found' });
@@ -95,6 +98,7 @@ describe('Events DAO – Soft Delete (Unit)', () => {
       deletedAt: new Date(),
       deletedBy: 5,
     });
+    mockedPrisma.events.updateMany.mockResolvedValue({ count: 0 });
     mockedPrisma.events.findUnique.mockResolvedValue(deletedEvent);
     const result = await mockedEventDao.softDeleteEventById(1, 10);
     expect(result).toEqual({ status: 'already-deleted' });

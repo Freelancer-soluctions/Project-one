@@ -54,7 +54,6 @@ describe('Events Service – Soft Delete (Unit)', () => {
     deletedAt: new Date(),
     deletedBy: 5,
   });
-  const mockActiveEvent = eventRow({ id: 1, deletedAt: null, deletedBy: null });
   const mockRestoredEvent = eventRow({
     id: 1,
     deletedAt: null,
@@ -134,10 +133,10 @@ describe('Events Service – Soft Delete (Unit)', () => {
     expect(result!.title).toBe('New Title');
   });
 
-  // 9.10 restore-only request results in no-op on active event
-  it('restore-only request results in no-op on active event', async () => {
+  // 9.10 restore-only request on an already-active event yields null
+  it('restore-only request on an already-active event yields null', async () => {
     setupMocks();
-    mockedEventDao.restoreEventById.mockResolvedValue(mockActiveEvent);
+    mockedEventDao.restoreEventById.mockResolvedValue(null);
 
     const result = await eventService.updateEventById(
       1,
@@ -147,7 +146,6 @@ describe('Events Service – Soft Delete (Unit)', () => {
 
     // Service always calls restoreEventById for restore requests
     expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1, 1);
-    expect(result!.deletedAt).toBeNull();
-    expect(result!.id).toBe(1);
+    expect(result).toBeNull();
   });
 });
