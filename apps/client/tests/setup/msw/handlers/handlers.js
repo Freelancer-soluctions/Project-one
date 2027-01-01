@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+
 import { me, logout } from '../fixtures/auth';
 
 export const handlers = [

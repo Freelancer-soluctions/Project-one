@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { getSettingsByUserIdFetch } from '@/modules/settings/slice/settingsSlice';
 import { useTranslation } from 'react-i18next';
+
+import { getSettingsByUserIdFetch } from '@/redux/settingsSlice';
 
 export const useUserSettings = () => {
   const dispatch = useDispatch();

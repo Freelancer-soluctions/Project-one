@@ -72,7 +72,7 @@
     },
     "routingRule": {
       "name": "cloudwatch-alarms-to-oncall",
-      "source": "sns:project-one-alerts",
+      "source": "sns:project-one-{environment}-alerts",
       "match": "CloudWatch alarm state ALARM",
       "targetSchedule": "platform-oncall",
       "escalationPolicy": "platform-escalation",

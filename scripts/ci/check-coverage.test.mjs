@@ -149,6 +149,36 @@ describe('check-coverage.mjs --advisory contract (task 2.0)', () => {
     expect(runResult.stdout).toContain('Glob `src/**` (1 file(s))');
   });
 
+  it('enforces a per-module glob floor and names the module and metric on failure', () => {
+    const config = `export default { test: { coverage: { thresholds: {
+  statements: 40, branches: 40, functions: 40, lines: 40,
+  'src/modules/auth/**': { statements: 90, branches: 90, functions: 90, lines: 90 }
+} } } };\n`;
+    const { ws, covDir } = makeWs(summaryWith(50), config);
+    const summaryPath = path.join(covDir, 'coverage-summary.json');
+    const base = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+    fs.writeFileSync(
+      summaryPath,
+      JSON.stringify({
+        ...base,
+        [path.join(ws, 'src', 'modules', 'auth', 'service.ts')]:
+          Object.fromEntries(
+            ['statements', 'branches', 'functions', 'lines'].map((m) => [
+              m,
+              metric(100, 50),
+            ])
+          ),
+      })
+    );
+    const runResult = run(ws, covDir);
+
+    expect(runResult.status).toBe(1);
+    expect(runResult.stdout).toContain('Glob `src/modules/auth/**`');
+    expect(runResult.stdout).toContain(
+      'aggregate statements: 50% (threshold 90%)'
+    );
+  });
+
   it('fails when a file breaches its per-file threshold despite passing global totals', () => {
     const { ws, covDir } = makeWs(summaryWith(50), PER_FILE_CONFIG_JS);
     const runResult = run(ws, covDir);
@@ -389,6 +419,58 @@ describe('coverage policy: objective and per-type thresholds', () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('objective 80% (30pp to go; floor 40%)');
+  });
+
+  it('enforces declared integration thresholds (passes above and fails below)', () => {
+    const { ws, covDir } = makeWs(summaryWith(50), HIGH_FLAT);
+    const passingPolicy = makePolicy(ws, {
+      version: 1,
+      objectives: {},
+      thresholds: {
+        [path.basename(ws)]: {
+          integration: {
+            statements: 40,
+            branches: 40,
+            functions: 40,
+            lines: 40,
+          },
+        },
+      },
+    });
+    const pass = run(ws, covDir, [
+      '--policy',
+      passingPolicy,
+      '--type',
+      'integration',
+    ]);
+    expect(pass.status).toBe(0);
+    expect(pass.stdout).toContain(
+      'Test type: integration (policy:integration)'
+    );
+    expect(pass.stdout).not.toContain('presence-only');
+
+    const failingPolicy = makePolicy(ws, {
+      version: 1,
+      objectives: {},
+      thresholds: {
+        [path.basename(ws)]: {
+          integration: {
+            statements: 80,
+            branches: 80,
+            functions: 80,
+            lines: 80,
+          },
+        },
+      },
+    });
+    const fail = run(ws, covDir, [
+      '--policy',
+      failingPolicy,
+      '--type',
+      'integration',
+    ]);
+    expect(fail.status).toBe(1);
+    expect(fail.stderr).toContain('Coverage below integration thresholds');
   });
 
   it('rejects a declared per-type set that omits metrics', () => {

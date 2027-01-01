@@ -115,16 +115,37 @@ function normalize(p) {
 export function failureCounts(history) {
   const counts = new Map();
   const runs = history && Array.isArray(history.runs) ? history.runs : [];
-  for (const run of runs) {
+  const n = runs.length;
+  runs.forEach((run, index) => {
     const files = run && Array.isArray(run.files) ? run.files : [];
     for (const entry of files) {
       if (!entry || typeof entry.testfile !== 'string') continue;
       const failures = Number(entry.failures) || 0;
       if (failures <= 0) continue;
-      counts.set(entry.testfile, (counts.get(entry.testfile) || 0) + failures);
+      const weight = failures * ((index + 1) / (n || 1));
+      counts.set(entry.testfile, (counts.get(entry.testfile) || 0) + weight);
+    }
+  });
+  return counts;
+}
+
+/** Duración por fichero del historial: última aparición gana. */
+export function durations(history) {
+  const map = new Map();
+  const runs = history && Array.isArray(history.runs) ? history.runs : [];
+  for (const run of runs) {
+    const files = run && Array.isArray(run.files) ? run.files : [];
+    for (const entry of files) {
+      if (!entry || typeof entry.testfile !== 'string') continue;
+      if (
+        typeof entry.duration === 'number' &&
+        Number.isFinite(entry.duration)
+      ) {
+        map.set(entry.testfile, entry.duration);
+      }
     }
   }
-  return counts;
+  return map;
 }
 
 /**
@@ -249,9 +270,13 @@ export function seededShuffle(items, seed) {
  * Orden fail-first puro y determinista sobre las specs. Exportado para poder
  * verificarlo sin arrancar Vitest (tasks 3.1/3.2/5.1).
  */
-export function orderSpecs(files, { workspaceRoot, counts, degraded }) {
+export function orderSpecs(
+  files,
+  { workspaceRoot, counts, degraded, durations }
+) {
   const relative = (spec) =>
     normalize(path.relative(workspaceRoot, spec.moduleId));
+  const dur = durations instanceof Map ? durations : new Map();
   return [...files].sort((a, b) => {
     const ra = relative(a);
     const rb = relative(b);
@@ -263,7 +288,19 @@ export function orderSpecs(files, { workspaceRoot, counts, degraded }) {
     const ca = counts.get(ra) || 0;
     const cb = counts.get(rb) || 0;
     if (ca !== cb) return cb - ca;
-    // 3) tie-break estable y determinista.
+    // 3) duration tie-break: más largo primero (missing -> path tie-break).
+    const dra = dur.get(ra);
+    const drb = dur.get(rb);
+    if (
+      typeof dra === 'number' &&
+      Number.isFinite(dra) &&
+      typeof drb === 'number' &&
+      Number.isFinite(drb) &&
+      dra !== drb
+    ) {
+      return drb - dra;
+    }
+    // 4) tie-break estable y determinista.
     return ra.localeCompare(rb);
   });
 }
@@ -299,13 +336,38 @@ export default class HistorySequencer extends BaseSequencer {
             historyCandidates(workspaceRoot).join(' or ')
         );
       }
-      const counts = failureCounts(historyFile ? readJson(historyFile) : null);
+      const history = historyFile ? readJson(historyFile) : null;
+      const counts = failureCounts(history);
       const degraded = degradedFiles(files, {
         workspaceRoot,
         candidates: flakyCandidates(workspaceRoot),
       });
+      let dur;
+      if (history) {
+        dur = durations(history);
+      } else {
+        dur = new Map();
+        const cache = this.ctx && this.ctx.cache;
+        for (const spec of files) {
+          const result =
+            cache && typeof cache.getTestSpecificationResult === 'function'
+              ? cache.getTestSpecificationResult(spec)
+              : null;
+          if (result && typeof result.duration === 'number') {
+            dur.set(
+              normalize(path.relative(workspaceRoot, spec.moduleId)),
+              result.duration
+            );
+          }
+        }
+      }
 
-      return orderSpecs(files, { workspaceRoot, counts, degraded });
+      return orderSpecs(files, {
+        workspaceRoot,
+        counts,
+        degraded,
+        durations: dur,
+      });
     } catch (error) {
       // El orden jamás puede tumbar el run: se degrada al BaseSequencer.
       console.log(

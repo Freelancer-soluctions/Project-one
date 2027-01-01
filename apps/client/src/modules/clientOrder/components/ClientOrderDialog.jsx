@@ -2,6 +2,9 @@ import { useEffect, useMemo } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { LuUsersRound, LuPlus, LuTrash2 } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
 import {
   Dialog,
   DialogContent,
@@ -28,10 +31,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { LuUsersRound, LuPlus, LuTrash2 } from 'react-icons/lu';
-import PropTypes from 'prop-types';
 import { pickDirty } from '@/utils/pickDirty';
-import { ClientOrderSchema, ORDER_STATUSES } from '../utils';
+
+import { ClientOrderSchema, ORDER_STATUSES } from '../utils/schema';
 
 /** Blank detail line for create mode. */
 const EMPTY_DETAIL = { productId: '', quantity: 1, unitPrice: '' };

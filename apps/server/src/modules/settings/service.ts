@@ -1,5 +1,6 @@
 import {
   getSettingsById as getSettingsByIdDao,
+  findSettingsById as findSettingsByIdDao,
   createOrUpdateSettingsLanguage as createOrUpdateSettingsLanguageDao,
   createOrUpdateSettingsDisplay as createOrUpdateSettingsDisplayDao,
   getAllProductCategories as getAllProductCategoriesDao,
@@ -25,51 +26,57 @@ import { getSafePagination } from '../../utils/pagination/pagination.js';
 /**
  * Create or update language settings based on the provided data.
  *
+ * Ownership (IDOR fix): the row is always resolved from the token user; any
+ * `id` sent in the body is ignored so it cannot target another user.
+ * Persistence is a single atomic upsert on the unique `userId` (no
+ * check-then-create race on first login).
+ *
  * @param {Object} data - The data for creating or updating language settings.
- * @param {number} [data.id] - The ID of the language settings (optional for creating new settings).
+ * @param {number} [data.id] - Ignored; kept for backwards compatibility.
  * @param {string} data.language - The language code to be saved.
  * @param {number} userId - The user ID associated with the language settings.
  * @returns {Promise<Object>} The created or updated language settings.
  * @throws {ClientError} If there is an error during the database operation.
  */
 export const createOrUpdateSettingsLanguage = async (
-  { language, id }: SettingLanguageInput,
+  { language }: SettingLanguageInput,
   userId: number
 ): Promise<Setting> => {
-  const rowId = Number(id);
   const user = Number(userId);
   const timestamp = new Date();
 
-  const settingsObject = id
-    ? { updatedOn: timestamp, language }
-    : { language, createdOn: timestamp };
-
-  return await createOrUpdateSettingsLanguageDao(rowId, settingsObject, user);
+  return await createOrUpdateSettingsLanguageDao(
+    { language, createdOn: timestamp, updatedOn: timestamp },
+    user
+  );
 };
 
 /**
  * Create or update display settings based on the provided data.
  *
+ * Ownership (IDOR fix): the row is always resolved from the token user; any
+ * `id` sent in the body is ignored so it cannot target another user.
+ * Persistence is a single atomic upsert on the unique `userId` (no
+ * check-then-create race on first login).
+ *
  * @param {Object} data - The data for creating or updating display settings.
- * @param {number} [data.id] - The ID of the settings (optional for creating new settings).
+ * @param {number} [data.id] - Ignored; kept for backwards compatibility.
  * @param {Object} data.displayOptions - Display options object to be saved.
  * @param {number} userId - The user ID associated with the settings.
  * @returns {Promise<Object>} The created or updated display settings.
  * @throws {ClientError} If there is an error during the database operation.
  */
 export const createOrUpdateSettingsDisplay = async (
-  { id, displayOptions }: SettingDisplayInput,
+  { displayOptions }: SettingDisplayInput,
   userId: number
 ): Promise<Setting> => {
-  const rowId = Number(id);
   const user = Number(userId);
   const timestamp = new Date();
 
-  const settingsObject = rowId
-    ? { updatedOn: timestamp, ...displayOptions }
-    : { ...displayOptions, createdOn: timestamp };
-
-  return await createOrUpdateSettingsDisplayDao(rowId, settingsObject, user);
+  return await createOrUpdateSettingsDisplayDao(
+    { ...displayOptions, createdOn: timestamp, updatedOn: timestamp },
+    user
+  );
 };
 
 /**
@@ -84,6 +91,13 @@ export const getSettingsById = async (
 ): Promise<Setting | null> => {
   const rowId = Number(userId);
   return await getSettingsByIdDao(rowId);
+};
+
+/** Finds a settings row by its primary key (used for ownership checks). */
+export const getSettingsRecordById = async (
+  settingsId: number
+): Promise<Setting | null> => {
+  return await findSettingsByIdDao(Number(settingsId));
 };
 
 /**
@@ -190,11 +204,12 @@ export const patchSettingsById = async (
   settingsId: number,
   data: UpdateSettingInput
 ): Promise<Setting> => {
-  const { language, displayOptions } = data;
+  const { language, displayOptions, remindersEnabled } = data;
 
   const updateData: PatchSettingData = {
     ...(language !== undefined && { language }),
     ...(displayOptions !== undefined && { ...displayOptions }),
+    ...(remindersEnabled !== undefined && { remindersEnabled }),
   };
 
   return await patchSettingsByIdDao(Number(settingsId), updateData);

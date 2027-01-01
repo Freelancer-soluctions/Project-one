@@ -1,3 +1,5 @@
+import PropTypes from 'prop-types';
+
 import {
   Pagination,
   PaginationContent,
@@ -7,7 +9,6 @@ import {
   PaginationNext,
   PaginationEllipsis,
 } from '@/components/ui/pagination';
-import PropTypes from 'prop-types';
 
 /**
  * Estilos del Previous/Next cuando están deshabilitados.

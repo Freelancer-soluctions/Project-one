@@ -54,6 +54,12 @@ jobs:
           --proposal reports/coverage-ratchet-proposal.json
           --summary reports/coverage-ratchet-proposal.md
 
+      # Trend history (change `ci-coverage-enforcement-improvements`): appends
+      # the measured totals to the versioned history file consumed by the
+      # Shields.io dynamic JSON badge.
+      - name: Append coverage totals to history
+        run: node scripts/ci/coverage-history.mjs record --date "$(date -u +%F)"
+
       - name: Open or update ratchet PR
         uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
@@ -70,6 +76,7 @@ jobs:
             apps/server/vitest.config.ts
             .coverage-baseline.json
             docs/learning/coverage-tripwire-floor-ratchet.md
+            reports/coverage-history.json
           draft: false
 
   # Dead-man's switch (change `ci-stage11-dead-man-switch`): ping de frescura

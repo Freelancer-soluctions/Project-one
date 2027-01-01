@@ -29,7 +29,7 @@ fi
 KERNEL="$(uname -r)"
 PROBE="$(bpftool feature probe kernel 2>&1 || true)"
 
-if ! printf '%s' "$PROBE" | grep -qi "BTF"; then
+if ! printf '%s' "$PROBE" | grep -qiE '(^|[[:space:]])BTF([[:space:]]|$|:)'; then
   fail "bpftool reports no BTF support (kernel $KERNEL)"
 fi
 

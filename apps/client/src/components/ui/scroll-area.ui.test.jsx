@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 describe('ScrollArea - UI snapshot', () => {

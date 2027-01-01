@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 describe('RadioGroup - UI snapshot', () => {

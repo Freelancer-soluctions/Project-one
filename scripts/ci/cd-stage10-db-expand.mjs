@@ -25,7 +25,7 @@
 //     [--migrations apps/server/prisma/migrations] \
 //     [--files a.sql,b.sql] [--iac-status PASS|N/A] \
 //     [--dry-run] [--now <iso>] [--out stage10-reports/db-expand.json]
-// Exit 0 PASS / N/A, 1 FAIL, 2 error de uso.
+// Exit 0 PASS / N/A, 1 FAIL (incl. errores de uso, fail-closed).
 // ============================================================================
 
 import fs from 'node:fs';

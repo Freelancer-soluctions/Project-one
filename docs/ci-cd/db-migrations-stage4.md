@@ -48,16 +48,17 @@ El job `db-contract` bloquea el PR si detecta una operación destructiva
 mantenedor. Política completa, orden del deploy e IAM: `docs/ci-cd/stage-6-db-migrations.md`.
 La fase contract y producción son Stage 10 (`cd-stage10-contract-migrations`).
 
-## 4. Cobertura de integración (solo recolección)
+## 4. Cobertura de integración (recolección + thresholds)
 
-El mismo job recolecta cobertura de la suite de integración para Sonar:
+El mismo job recolecta cobertura de la suite de integración para Sonar y hace cumplir los thresholds declarados:
 
 - **Script**: `npm run test:coverage:integration --workspace=apps/server`
   (`vitest run --config vitest.integration-coverage.config.ts`).
 - **Config dedicada** (`apps/server/vitest.integration-coverage.config.ts`): incluye solo
   `tests/integration/**/*.integration.test.{js,ts}`, `reportsDirectory` separado
-  `apps/server/tests/coverage-integration/`, reporter **lcov**, **sin thresholds** (Fowler: la cobertura de
-  integración se recolecta, no se gatea con el piso unitario).
+  `apps/server/tests/coverage-integration/`, reporter **lcov**, sin thresholds unitarios en el config; los
+  thresholds de integración viven en `.coverage-policy.json` (`thresholds.server.integration`) y son
+  conservadores (cambio `ci-coverage-enforcement-improvements`).
 - **Semántica TIA**: solo se recolecta cuando `scope=full` (merge queue, `ci:full-suite`, shared o fallback
   D7). En `scope=changed` se ejecuta el diff-scoped sin cobertura y el artifact no se genera (warn
   esperado, no fallo).
@@ -67,8 +68,9 @@ El mismo job recolecta cobertura de la suite de integración para Sonar:
   - formato: `lcov.info` (+ HTML opcional si se añade reporter);
   - subida con `if: always()` y `if-no-files-found: warn`;
   - retención 30 días (≤400, misma política que `ci-test-evidence`).
-- **Guard presence-only**: `check-coverage.mjs --type integration` solo exige que el reporte exista, tenga
-  `total` y al menos un fichero. No carga thresholds ni policy y no puede fallar por el piso unitario.
+- **Guard**: `check-coverage.mjs --type integration` exige que el reporte exista, tenga `total` y al menos
+  un fichero, y además hace cumplir el conjunto `thresholds.server.integration` del policy (blocking, sin
+  `|| true`). Si el policy no declara thresholds de integración, permanece presence-only.
 
 ## 5. Wiring
 

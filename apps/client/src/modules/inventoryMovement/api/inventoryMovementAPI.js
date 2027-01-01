@@ -1,4 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
+
 import { axiosPrivateBaseQuery } from '@/config/axios';
 
 export const inventoryMovementAPI = createApi({

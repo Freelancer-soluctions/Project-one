@@ -40,7 +40,7 @@
     "lowRiskFeatureOnly": true,
     "requiresStopCondition": true,
     "minStopConditionLength": 10,
-    "stopConditionExample": "Restaurar el flag ON y abortar si /health devuelve != 200 o error rate > 1%",
+    "stopConditionExample": "Restaurar el flag ON y abortar si /health devuelve != 200 en 3 checks consecutivos post-OFF",
     "artifact": "evidence-kill-switch-game-day"
   },
   "attestation": {

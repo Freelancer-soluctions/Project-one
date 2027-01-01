@@ -233,7 +233,9 @@ async function loadProviderSnapshot(
   timeoutMs: number
 ): Promise<FlagSnapshot> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
+  let settleTimeout: (() => void) | undefined;
+  const timeout = new Promise<never>((resolve, reject) => {
+    settleTimeout = resolve as () => void;
     timer = setTimeout(
       () =>
         reject(
@@ -247,6 +249,7 @@ async function loadProviderSnapshot(
     return toSnapshot(snapshot);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    settleTimeout?.();
   }
 }
 

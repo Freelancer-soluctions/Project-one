@@ -51,6 +51,7 @@ export interface SettingDisplayInput {
 export interface UpdateSettingInput {
   language?: string;
   displayOptions?: SettingDisplayOptions;
+  remindersEnabled?: boolean;
 }
 
 /** Payload de persistencia de idioma (lo que el dao escribe en Prisma). */
@@ -77,6 +78,7 @@ export interface SettingDisplayData extends SettingDisplayOptions {
  */
 export interface PatchSettingData extends SettingDisplayOptions {
   language?: string;
+  remindersEnabled?: boolean;
 }
 
 /** Body de `POST /settings/product/categories` (`SettingsProductCategoryCreate`). */

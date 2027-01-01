@@ -25,7 +25,7 @@
 // verificación: artifact expirado → FAIL.
 // Salida: reporte `stage9-performance-verification.json` con veredicto
 // PASS/FAIL y referencia al record (`--out`).
-// Exit 0 PASS, 1 FAIL, 2 error de uso.
+// Exit 0 PASS, 1 FAIL (incl. errores de uso, fail-closed).
 // ============================================================================
 
 import crypto from 'node:crypto';

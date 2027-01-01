@@ -2,7 +2,7 @@
 
 ## Context
 
-Análisis del researcher (2026-11-06) identificó ~25 candidatos para PBT distribuidos en 5 capas. La infraestructura PBT ya existe (fast-check, setup global, gate blocking, numRuns/seeds).
+Análisis del researcher (2026-11-06) identificó ~25 candidatos para PBT distribuidos en 5 capas. La infraestructura PBT ya existe (fast-check, setup global, gate blocking, numRuns/seeds). El change `ci-pbt-gaps-implementation` ya cubre los P1 (sanitizePrismaMessage, parseMentions, extractMentionIds, getSafePagination, RSVP model-based, JWT round-trip/tamper/expiry, mutation coordination, generator health). Este change implementa los candidatos restantes de prioridad media y baja.
 
 ## Goals / Non-Goals
 
@@ -14,7 +14,9 @@ Análisis del researcher (2026-11-06) identificó ~25 candidatos para PBT distri
 
 **Non-Goals:**
 
-- No implementar código en este change (solo catálogo y plan); la implementación va en changes separados por capa.
+- No reimplementar candidatos ya cubiertos por `ci-pbt-gaps-implementation` (sanitizePrismaMessage, parseMentions, extractMentionIds, getSafePagination, RSVP model-based, JWT round-trip/tamper/expiry, mutation coordination, generator health).
+- No implementar candidatos que requieran DB real (Prisma DB invariants) — esos van en un change separado.
+- No migrar a `@fast-check/vitest` ni fast-check 5.0 — esos son P2/P3.
 
 ## Decisions
 

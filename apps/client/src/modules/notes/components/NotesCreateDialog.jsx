@@ -1,4 +1,11 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { CgNotes } from 'react-icons/cg';
+import { LuTags, LuStar } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,18 +37,15 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { useTranslation } from 'react-i18next';
-import { CgNotes } from 'react-icons/cg';
-import { LuTags, LuStar } from 'react-icons/lu';
 import { Switch } from '@/components/ui/switch';
-import PropTypes from 'prop-types';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { NotesCreateDialogSchema } from '../utils/index';
-import { useGetActiveUsers } from '../hooks/useGetActiveUsers';
-import { useGetHashtagItems, useGetNoteColumns } from '../hooks';
-import { HashtagsSelector } from './NotesHashtagSelector';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { NotesCreateDialogSchema } from '../utils/schema';
+import { useGetActiveUsers } from '../hooks/useGetActiveUsers';
+import { useGetHashtagItems } from '../hooks/useGetHashtagItems';
+import { useGetNoteColumns } from '../hooks/useGetNoteColumns';
+
+import { HashtagsSelector } from './NotesHashtagSelector';
 
 /** Status (column) select field for the create dialog. */
 function CreateNoteStatusField({ control, dataColumns }) {

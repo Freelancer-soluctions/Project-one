@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { getZodErrorMessage } from '@/utils/zod-i18n-map';
 
 /** Catálogo de puestos/departamentos: code (VarChar 20) + name (VarChar 100). */

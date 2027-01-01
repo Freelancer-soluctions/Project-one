@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
-import { Button } from '../ui/button';
 import PropTypes from 'prop-types';
+
+import { Button } from '../ui/button';
 
 const NotFound = ({ link }) => {
   const navigate = useNavigate();

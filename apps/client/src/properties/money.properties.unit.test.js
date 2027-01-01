@@ -1,7 +1,10 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+
 import { sumLineItems } from '@/utils/money';
 import { currencyFormatter } from '@/modules/products/utils/currencyFormat';
+
+import { assertBalancedGenerator } from './generatorHealth';
 
 /**
  * Propiedades del cálculo monetario REAL del repo (change `pbt-hardening`,
@@ -18,11 +21,24 @@ const priceArb = fc.integer({ min: 0, max: 100_000 });
 const quantityArb = fc.integer({ min: 0, max: 1_000 });
 const lineArb = fc.record({ price: priceArb, quantity: quantityArb });
 const linesArb = fc.array(lineArb, { maxLength: 20 });
+const unusableValueArb = fc.oneof(
+  fc.constant(undefined),
+  fc.constant(null),
+  fc.constant(''),
+  fc.constant('not-a-number'),
+  fc.constant(Number.NaN)
+);
+const healthLineArb = fc.oneof(
+  lineArb.map((line) => ({ line, usable: true })),
+  fc
+    .record({ price: unusableValueArb, quantity: unusableValueArb })
+    .map((line) => ({ line, usable: false }))
+);
 
 describe('sumLineItems properties', () => {
-  it('an empty detail has zero total', () => {
-    fc.assert(
-      fc.property(linesArb, (lines) => {
+  it('an empty detail has zero total', async () => {
+    await fc.assert(
+      fc.asyncProperty(linesArb, (lines) => {
         if (lines.length > 0) return;
         expect(sumLineItems(lines)).toBe(0);
       }),
@@ -30,17 +46,17 @@ describe('sumLineItems properties', () => {
     );
   });
 
-  it('a detail of non-negative prices and quantities never totals negative', () => {
-    fc.assert(
-      fc.property(linesArb, (lines) => {
+  it('a detail of non-negative prices and quantities never totals negative', async () => {
+    await fc.assert(
+      fc.asyncProperty(linesArb, (lines) => {
         expect(sumLineItems(lines)).toBeGreaterThanOrEqual(0);
       })
     );
   });
 
-  it('the total is additive over concatenation', () => {
-    fc.assert(
-      fc.property(linesArb, linesArb, (left, right) => {
+  it('the total is additive over concatenation', async () => {
+    await fc.assert(
+      fc.asyncProperty(linesArb, linesArb, (left, right) => {
         expect(sumLineItems([...left, ...right])).toBe(
           sumLineItems(left) + sumLineItems(right)
         );
@@ -56,9 +72,9 @@ describe('sumLineItems properties', () => {
     );
   });
 
-  it('a line totals the same as its quantity of single-unit lines', () => {
-    fc.assert(
-      fc.property(
+  it('a line totals the same as its quantity of single-unit lines', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         priceArb,
         fc.integer({ min: 0, max: 50 }),
         (price, quantity) => {
@@ -81,17 +97,17 @@ describe('sumLineItems properties', () => {
     );
   });
 
-  it('a zero price contributes nothing regardless of the quantity', () => {
-    fc.assert(
-      fc.property(fc.integer({ min: 0, max: 100_000 }), (quantity) => {
+  it('a zero price contributes nothing regardless of the quantity', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 0, max: 100_000 }), (quantity) => {
         expect(sumLineItems([{ price: 0, quantity }])).toBe(0);
       })
     );
   });
 
-  it('numeric strings coming from the form inputs total the same as numbers', () => {
-    fc.assert(
-      fc.property(linesArb, (lines) => {
+  it('numeric strings coming from the form inputs total the same as numbers', async () => {
+    await fc.assert(
+      fc.asyncProperty(linesArb, (lines) => {
         const asStrings = lines.map((line) => ({
           price: String(line.price),
           quantity: String(line.quantity),
@@ -101,21 +117,22 @@ describe('sumLineItems properties', () => {
     );
   });
 
-  it('rows without a usable price or quantity contribute zero', () => {
-    const unusable = fc.oneof(
-      fc.constant(undefined),
-      fc.constant(null),
-      fc.constant(''),
-      fc.constant('not-a-number'),
-      fc.constant(Number.NaN)
-    );
+  it('keeps a balanced split between usable and unusable input rows', async () => {
+    const distribution = await assertBalancedGenerator({
+      arbitrary: healthLineArb,
+      classify: (input) => (input.usable ? 'accepted' : 'rejected'),
+      label: 'sumLineItems rows',
+    });
+    expect(Object.keys(distribution).sort()).toEqual(['accepted', 'rejected']);
+  });
 
-    fc.assert(
-      fc.property(
+  it('rows without a usable price or quantity contribute zero', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         linesArb,
         fc.record({ price: priceArb, quantity: quantityArb }),
-        unusable,
-        unusable,
+        unusableValueArb,
+        unusableValueArb,
         (validLines, validLine, badPrice, badQuantity) => {
           const expected = sumLineItems(validLines);
           const withBrokenPrice = [
@@ -135,9 +152,9 @@ describe('sumLineItems properties', () => {
     );
   });
 
-  it('rounding to cents always yields a value with at most two decimals', () => {
-    fc.assert(
-      fc.property(
+  it('rounding to cents always yields a value with at most two decimals', async () => {
+    await fc.assert(
+      fc.asyncProperty(
         fc.array(
           fc.record({
             price: fc.integer({ min: 0, max: 100_000 }),
@@ -166,26 +183,26 @@ describe('currencyFormatter properties', () => {
 
   const parseAmount = (formatted) => Number(formatted.replace(/[^\d.-]/g, ''));
 
-  it('always renders exactly two fraction digits', () => {
-    fc.assert(
-      fc.property(amountArb, (amount) => {
+  it('always renders exactly two fraction digits', async () => {
+    await fc.assert(
+      fc.asyncProperty(amountArb, (amount) => {
         expect(currencyFormatter.format(amount)).toMatch(/\.\d{2}$/);
       })
     );
   });
 
-  it('round-trips back to the amount within half a cent', () => {
-    fc.assert(
-      fc.property(amountArb, (amount) => {
+  it('round-trips back to the amount within half a cent', async () => {
+    await fc.assert(
+      fc.asyncProperty(amountArb, (amount) => {
         const parsed = parseAmount(currencyFormatter.format(amount));
         expect(Math.abs(parsed - amount)).toBeLessThanOrEqual(0.005);
       })
     );
   });
 
-  it('formatting is idempotent', () => {
-    fc.assert(
-      fc.property(amountArb, (amount) => {
+  it('formatting is idempotent', async () => {
+    await fc.assert(
+      fc.asyncProperty(amountArb, (amount) => {
         const once = currencyFormatter.format(amount);
         expect(currencyFormatter.format(parseAmount(once))).toBe(once);
       }),

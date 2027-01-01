@@ -178,7 +178,8 @@ regexes = [
   '''example''',
   '''placeholder''',
   '''localhost''',
-  '''postgres(ql)?:\/\/postgres:[^@]*@localhost'''
+  '''postgres(ql)?:\/\/postgres:[^@]*@localhost''',
+  '''redis://redis:6379'''
 ]
 
 tags = ["database","connection"]

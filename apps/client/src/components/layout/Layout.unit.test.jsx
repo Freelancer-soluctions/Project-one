@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import Layout from './index';
+
+import Layout from './Layout';
 
 describe('Layout - Unit Test', () => {
   it('renders Header, Main, and Footer', () => {

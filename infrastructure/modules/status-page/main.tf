@@ -106,7 +106,25 @@ resource "aws_vpc_security_group_egress_rule" "tasks_smtp" {
   ip_protocol       = "tcp"
 }
 
-# checkov:skip=CKV_AWS_184: AWS-managed key (encrypted=true) is sufficient for status page data
+resource "aws_vpc_security_group_ingress_rule" "tasks_nfs_self" {
+  security_group_id            = aws_security_group.tasks.id
+  description                  = "NFS EFS mount (self)"
+  referenced_security_group_id = aws_security_group.tasks.id
+  from_port                    = 2049
+  to_port                      = 2049
+  ip_protocol                  = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "tasks_nfs_self" {
+  security_group_id            = aws_security_group.tasks.id
+  description                  = "NFS EFS mount (self)"
+  referenced_security_group_id = aws_security_group.tasks.id
+  from_port                    = 2049
+  to_port                      = 2049
+  ip_protocol                  = "tcp"
+}
+
+# checkov:skip=CKV_AWS_184: AWS-managed key (encrypted=true) is sufficient for status page data (owner: devops-team, review: 2026-06-28)
 resource "aws_efs_file_system" "data" {
   creation_token = "${local.service_name}-data"
   encrypted      = true
@@ -258,17 +276,29 @@ resource "aws_lb_target_group" "status_page" {
   tags = merge(local.tags, { Name = "${local.service_name}-tg" })
 }
 
+# checkov:skip=CKV_AWS_2: HTTP listener redirects to HTTPS when certificate_arn is set; plain HTTP only used for no-cert staging
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.this.arn
   port              = 80
   protocol          = "HTTP"
 
-  default_action {
-    type = "redirect"
-    redirect {
-      port        = "443"
-      protocol    = "HTTPS"
-      status_code = "HTTP_301"
+  dynamic "default_action" {
+    for_each = var.certificate_arn == null ? [1] : []
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.status_page.arn
+    }
+  }
+
+  dynamic "default_action" {
+    for_each = var.certificate_arn == null ? [] : [1]
+    content {
+      type = "redirect"
+      redirect {
+        port        = "443"
+        protocol    = "HTTPS"
+        status_code = "HTTP_301"
+      }
     }
   }
 }

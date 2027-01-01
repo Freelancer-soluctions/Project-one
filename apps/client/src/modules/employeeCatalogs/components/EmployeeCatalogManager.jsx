@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PropTypes from 'prop-types';
 
+import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
+import { Spinner } from '@/components/loader/Spinner';
+
 import { EmployeeCatalogFiltersForm } from './EmployeeCatalogFiltersForm';
 import { EmployeeCatalogDatatable } from './EmployeeCatalogDatatable';
 import { EmployeeCatalogDialog } from './EmployeeCatalogDialog';
-import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
-import { Spinner } from '@/components/loader/Spinner';
 
 /** Success alert props for create/update/delete flows. */
 const buildSuccessAlertProps = ({ t, messageKey, setOpenDialog }) => ({

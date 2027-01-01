@@ -1,5 +1,9 @@
 # WebSocket Implementation Guide
 
+> **Deprecated (2026-12-28):** Socket.IO was replaced by Server-Sent Events.
+> See [sse-notification-guide.md](./sse-notification-guide.md). This document
+> describes the removed implementation and its study levels.
+
 ## Cómo estudiar los niveles (guía de lectura)
 
 ```text

@@ -321,10 +321,8 @@ export function validateConfig(config) {
  * @param {{ frontendEnabled?: string | boolean | null }} [input]
  */
 export function evaluateActivation({ frontendEnabled } = {}) {
-  const active =
-    frontendEnabled === true ||
-    (typeof frontendEnabled === 'string' &&
-      frontendEnabled.trim().toLowerCase() === 'true');
+  // Strict literal contract to match workflow: vars.FRONTEND_ENABLED == 'true'
+  const active = frontendEnabled === true || frontendEnabled === 'true';
   if (active) {
     return {
       kind: ACTIVATION_KIND,

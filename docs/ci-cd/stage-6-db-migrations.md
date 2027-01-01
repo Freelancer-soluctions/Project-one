@@ -231,7 +231,7 @@ el stack).
 ## 11. Produccion (Stage 10 DEPLOY — change `cd-stage10-db-expand`)
 
 La fase EXPAND de produccion reutiliza la misma politica expand-only de §3 a
-medias `scripts/ci/cd-stage10-db-expand.mjs` (importa `analyzeMigrations` de
+mediante `scripts/ci/cd-stage10-db-expand.mjs` (importa `analyzeMigrations` de
 `migration-expand-guard.mjs`; no se duplica la logica):
 
 - **Solo aditiva**: DROP/RENAME/TRUNCATE (CONTRACT) → FAIL (fail-closed).

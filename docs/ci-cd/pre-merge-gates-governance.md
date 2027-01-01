@@ -1187,6 +1187,36 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 | Async leak detection       | detectAsyncLeaks: true, logHeapUsage: true (parcial)                                       | vitest.config.\*                     |
 | MSW for API mocking        | Mock Service Worker para tests de integración                                              | apps/client                          |
 
+#### Distinción: Testing Library vs Vitest Snapshot
+
+Testing Library (@testing-library/react, @testing-library/user-event, @testing-library/jest-dom) y Vitest snapshot son complementarios pero tienen roles distintos:
+
+| Herramienta                                   | Que hace                                                                                  | API de snapshot                            |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Testing Library (@testing-library/react)      | Renderiza componentes React y produce el DOM (render, screen, fireEvent, waitFor, within) | No tiene API de snapshot                   |
+| Testing Library (@testing-library/user-event) | Simula interacciones de usuario (click, type, select)                                     | No tiene API de snapshot                   |
+| Testing Library (@testing-library/jest-dom)   | Matchers adicionales (toBeInTheDocument, toHaveClass, toBeVisible)                        | No tiene API de snapshot                   |
+| Vitest                                        | Ejecuta tests y captura snapshots del DOM renderizado                                     | toMatchSnapshot(), toMatchInlineSnapshot() |
+
+Un test tipico combina ambos:
+
+```jsx
+import { render } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+
+describe('MyComponent', () => {
+  it('renders correctly', () => {
+    const { container } = render(<MyComponent />);
+    expect(container).toMatchSnapshot();
+  });
+});
+```
+
+En el diagrama 23.3:
+
+- Linea 3577 (caja TESTING, Stage 2): Snapshot Tests (Vitest) - los snapshots son de Vitest
+- Linea 3782 (caja TESTING, Stage 4): Component Tests (Testing Library/Vitest) - Testing Library renderiza + Vitest ejecuta
+
 #### Traps de Vitest que evitamos correctamente
 
 1. Results cache en CI: No cacheamos results cache (reordena tests, señal no-determinista)
@@ -1198,7 +1228,7 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 
 #### Gaps identificados (research 2026-12-26)
 
-##### P0 — CI runs serializados: maxWorkers: 1 (NO implementado)
+##### P0 — CI runs serializados: maxWorkers: 1 (IMPLEMENTADO)
 
 **Qué es:** Ambos configs fuerzan maxWorkers: 1 en CI, serializando toda la ejecución. Vitest 5 (v5.0.0 Sep 2026) entrega paralelización mejorada (pool: threads más rápido que forks, shared Vite server para inline projects, fewer worker round-trips).
 
@@ -1213,11 +1243,13 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 
 **Por qué implementarlo:** Single-worker CI es el costo dominante de wall-clock. La paralelización es el lever de mayor ROI. Vitest 5 existe precisamente para esto.
 
+**Estado de implementación:** `pool: 'threads'`, `maxWorkers: 2` en CI y `isolate: true` en ambos configs; `vitest doctor` ejecutado (task 2.1). Nota local: en la máquina de desarrollo `threads` midió más lento que `forks` y `vitest bench` se cuelga con `threads`, por lo que la comparación definitiva de duración queda pendiente en CI (task 2.5).
+
 **Prioridad:** P0 — alto valor, medio riesgo (65 breaking changes).
 
 ---
 
-##### P0 — Vitest 4 a 5 upgrade (NO implementado)
+##### P0 — Vitest 4 a 5 upgrade (IMPLEMENTADO)
 
 **Qué es:** Actualizar de Vitest v4.1.12 a v5.1.2+. v5 tiene 65 breaking changes pero entrega paralelización mejorada, fsModuleCache estable, --last-failed, bench rewrite y vitest doctor.
 
@@ -1236,7 +1268,7 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 
 ---
 
-##### P1 — Transform-cache CI caching (NO implementado)
+##### P1 — Transform-cache CI caching (IMPLEMENTADO)
 
 **Qué es:** Cachear node_modules/.vite (Vite transform cache) keyed on hashFiles('package-lock.json') con restore-keys. La línea exclude: node_modules/.cache/vitest en setup-monorepo es no-op (actions/cache no soporta exclude).
 
@@ -1254,7 +1286,7 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 
 ---
 
-##### P1 — Flaky auto-detection cross-run (NO implementado)
+##### P1 — Flaky auto-detection cross-run (IMPLEMENTADO — detección + propuesta por PR bot, merge humano)
 
 **Qué es:** Detección cross-run de tests flaky (mismo SHA, outcomes flippantes) con auto-quarantine por failure-rate policy. La industry baseline (BuildPulse, Trunk, Datadog Test Optimization) es detección cross-run con auto-quarantine.
 
@@ -1273,7 +1305,7 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 
 ---
 
-##### P1 — Async leak detection (NO implementado)
+##### P1 — Async leak detection (IMPLEMENTADO)
 
 **Qué es:** Activar detectAsyncLeaks: true y logHeapUsage: true en configs de CI. Agregar heap-based retention assertions con @memlab/core (tagObject + hasObjectWithTag).
 
@@ -1287,11 +1319,13 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 
 **Por qué implementarlo:** Config-only, bajo riesgo. Detecta bug class que el reporter solo insinúa. @memlab/core proporciona assertions de retención.
 
+**Estado de implementación:** `detectAsyncLeaks: true` y `logHeapUsage: true` activos en ambos configs; `@memlab/core` instalado y test de retención en `use-toast.unit.test.js`. Nota: `detectAsyncLeaks` reporta leaks de handles Prisma en 8 ficheros unit del server (advisory, exit 0).
+
 **Prioridad:** P1 — config-only, bajo riesgo.
 
 ---
 
-##### P2 — Benchmark regression gate (NO implementado)
+##### P2 — Benchmark regression gate (IMPLEMENTADO — FASE 1 advisory)
 
 **Qué es:** Crear .bench.\* files con baselines commiteadas. Gate nightly non-blocking a blocking tras calibración. Vitest 5 reescribió benchmarking (bench fixture, writeResult, bench.compare).
 
@@ -1310,13 +1344,240 @@ Nuestro pipeline de unit tests (Vitest v4.1.12, client jsdom + server node) impl
 
 ---
 
-##### P2 — Vitest Browser Mode (NO implementado)
+##### P2 — Vitest Browser Mode (IMPLEMENTADO — advisory)
 
 **Qué es:** Configurar Vitest Browser Mode con @vitest/browser-playwright para componentes DOM-heavy que jsdom sub-testea (focus, overlays, eventos reales).
 
-**Por qué no lo tenemos:** Client es jsdom-only. No hay configuración de Browser Mode.
+**Por qué no lo teníamos:** Client era jsdom-only. No había configuración de Browser Mode.
+
+**Qué se implementó (change `ci-unit-test-optimization`):**
+
+- `@vitest/browser-playwright` instalado como devDependency
+- `apps/client/vitest.browser.config.js` selectivo: solo `src/**/*.browser.test.{js,jsx}` en Chromium; el resto sigue en jsdom (`vitest.config.js`)
+- Job `browser-mode-tests` en `ci.yml`, advisory (`continue-on-error: true`) hasta calibración
+- Primer test: `src/components/ui/dialog.browser.test.jsx`
+
+**Estado:** implementado en FASE advisory. Los items restantes del change están en `openspec/changes/ci-unit-test-optimization/tasks.md`.
+
+### 4.17 Snapshot Tests (Vitest) — capacidades implementadas y gaps identificados (research 2026-12-26)
+
+**Capa:** L3 (infraestructura del pipeline) · **No es check de governance por sí mismo**
+
+#### Capacidades Snapshot Tests ya implementadas
+
+Nuestro pipeline de snapshot testing (Vitest v5.1.2, 87 componentes snapshotted: 37 inline F1 + 20 externo F2 + 26 inline F3 + 4 gap candidates) implementa una política formalizada y auditable:
+
+| Capacidad               | Implementación                                                                                                                                           | Referencia                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Snapshot configuration  | test.snapshotFormat (maxOutputLength: 25000), test.update: 'none' en CI / 'new' local, custom serializers de campos volátiles                            | apps/client/vitest.config.js                   |
+| Snapshot update scripts | test:snapshot (--update=new), test:snapshot:refresh (-u)                                                                                                 | apps/client/package.json:30-31                 |
+| CI gates                | snapshot-update-gate (BLOCKING) + client-snapshot-size (BLOCKING) + snapshot-pr-diff (sticky comment) + snapshot-coverage (ratchet)                      | ci.yml (PREBUILD snapshot hygiene)             |
+| Nightly drift           | nightly-snapshot-drift (refresca en checkout disposable, falla si drift)                                                                                 | nightly-full-suite.yml:229                     |
+| Determinism             | CI: pool 'threads' + maxWorkers 2, isolate: true; custom serializers para volátiles; frozen fixtures, vi.setSystemTime, i18n fixed to 'en', MSW per-test | vitest.config.js                               |
+| Spec formalizada        | client-snapshot-testing (16 requirements)                                                                                                                | openspec/specs/client-snapshot-testing/spec.md |
+| Matcher                 | toMatchSnapshot() (externo .snap) + toMatchInlineSnapshot() (inline) + toMatchTableSnapshot() (subtree F2)                                               | apps/client/src/test/matchers                  |
+| Rendering               | @testing-library/react para render, Vitest para snapshot capture                                                                                         | apps/client/src                                |
+
+#### Distinción: Testing Library vs Vitest Snapshot
+
+Testing Library (@testing-library/react, @testing-library/user-event, @testing-library/jest-dom) y Vitest snapshot son complementarios pero tienen roles distintos:
+
+| Herramienta                                   | Qué hace                                                                                  | API de snapshot                            |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Testing Library (@testing-library/react)      | Renderiza componentes React y produce el DOM (render, screen, fireEvent, waitFor, within) | No tiene API de snapshot                   |
+| Testing Library (@testing-library/user-event) | Simula interacciones de usuario (click, type, select)                                     | No tiene API de snapshot                   |
+| Testing Library (@testing-library/jest-dom)   | Matchers adicionales (toBeInTheDocument, toHaveClass, toBeVisible)                        | No tiene API de snapshot                   |
+| Vitest                                        | Ejecuta tests y captura snapshots del DOM renderizado                                     | toMatchSnapshot(), toMatchInlineSnapshot() |
+
+Un test típico combina ambos: Testing Library renderiza el componente, Vitest captura el snapshot.
+
+En el diagrama 23.3:
+
+- Línea 3577 (caja TESTING, Stage 2): Snapshot Tests (Vitest) — los snapshots son de Vitest
+- Línea 3782 (caja TESTING, Stage 4): Component Tests (Testing Library/Vitest) — Testing Library renderiza + Vitest ejecuta
+
+---
+
+#### Gaps identificados (research 2026-12-26)
+
+##### P1 — PR snapshot-diff comment (implementado en `ci-snapshot-test-optimization`)
+
+**Qué es:** Sticky PR comment con el diff de snapshots (.snap + inline) vs merge-base, listando entries added/modified/removed por componente. No existe herramienta off-the-shelf para Vitest inline snapshots (qain/emdash/agentsnap solo cubren .snap externos).
 
 **Qué se implementaría:**
 
-- Instalar @vitest/browser-playwright como devDependency
-- Configurar Browser Mode para com
+- Script `scripts/ci/snapshot-pr-diff.mjs` que diffee .snap files e inline snapshots vs merge-base
+- Publicación/actualización de sticky PR comment (actions/github-script o gh)
+- Job en ci.yml para PRs de cliente
+
+**Por qué implementarlo:** Bajo esfuerzo (script propio, matches existing gate culture), cierra el mayor gap de review-visibility. No requiere nuevas dependencias ni conflictos con gates existentes.
+
+**Prioridad:** P1 — bajo esfuerzo, alto valor.
+
+---
+
+##### P1 — Snapshot coverage metric + ratchet gate (implementado en `ci-snapshot-test-optimization`)
+
+**Qué es:** Métrica de % componentes snapshotted con ratchet gate. Enumera componentes → grep snapshot assertions → emite % + ratchet gate. No existe herramienta estándar.
+
+**Qué se implementaría:**
+
+- Script `scripts/ci/snapshot-coverage.mjs` que enumere componentes y detecte snapshot assertions
+- Gate que falla si % < ratchet floor (versionado, no puede decrecer sin aprobación)
+- Reutiliza template de `client-snapshot-size`
+
+**Por qué implementarlo:** Da al spec un target medible. Respaldado por estudio empírico 2026 (arXiv 2610.29549): suites con snapshots detectan >1.3x más mutants.
+
+**Prioridad:** P1 — da target medible al spec.
+
+---
+
+##### P1 — ARIA snapshots (implementado advisory en `ci-snapshot-test-optimization`)
+
+**Qué es:** Playwright `toMatchAriaSnapshot()` (v1.60+) para a11y regression protection. Asserta el accessibility tree (YAML) en lugar de raw HTML. Determinístico (texto, no pixels).
+
+**Qué se implementaría:**
+
+- Tests ARIA en apps/e2e con toMatchAriaSnapshot() para componentes críticos
+- Advisory (non-blocking) inicialmente, blocking tras calibración
+
+**Por qué implementarlo:** Closes a11y + snapshot gaps en un solo patrón. Complementa accessibility-review skill. Playwright ya instalado.
+
+**Prioridad:** P1 — a11y regression protection determinística.
+
+---
+
+##### P1 — Vitest 5 upgrade (implementado en `ci-unit-test-optimization`)
+
+**Qué es:** Actualizar a Vitest v5.1.2+ como prerequisito para VRT built-in (toMatchScreenshot) y custom matchers API.
+
+**Qué se implementaría:**
+
+- Actualizar vitest a v5.1.2+
+- Auditar snapshot churn (pretty-format replaces loupe → snapshots pueden cambiar)
+- Verificar unawaited toMatchFileSnapshot/resolves ahora fallan
+- Verificar .vitest/ artifact paths
+
+**Por qué implementarlo:** Prerequisito para VRT built-in y custom serializers. v5 tiene breaking changes que afectan snapshots.
+
+**Prioridad:** P1 — prerequisito para P2.
+
+---
+
+##### P2 — Visual Regression Testing (VRT) pilot (reutiliza la infraestructura VRT existente)
+
+**Qué es:** Playwright `toHaveScreenshot()` para un subset de componentes críticos, advisory primero.
+
+**Qué se implementaría:**
+
+- Tests VRT en apps/e2e para componentes críticos
+- Baselines en Docker (determinism)
+- Threshold tolerante inicialmente, tightening tras calibración
+
+**Por qué implementarlo:** Cheapest VRT path (Playwright ya instalado). Patrón advisory→blocking calibración ya establecido.
+
+**Prioridad:** P2 — requiere Vitest 5 upgrade (P1) primero.
+
+---
+
+##### P2 — Custom serializers (implementado en `ci-snapshot-test-optimization`)
+
+**Qué es:** `expect.addSnapshotSerializer()` para strip volatile fields (ids, timestamps, random keys) en serialization time.
+
+**Qué se implementaría:**
+
+- Serializers en apps/client/src/test/serializers/ para campos comunes
+- Configurar en vitest.config.js via snapshotSerializers
+
+**Por qué implementarlo:** Ataca la causa raíz de las constraints de determinism (fixture freezing). Habilita paralelismo futuro.
+
+**Prioridad:** P2 — reduce fixture-freezing burden.
+
+---
+
+##### P2 — Subtree custom matchers (implementado en `ci-snapshot-test-optimization`)
+
+**Qué es:** `Snapshots` composable para matchers de dominio que capturen solo subárboles (e.g., `<table>`).
+
+**Qué se implementaría:**
+
+- Matcher `toMatchTableSnapshot()` que captura solo el subtree de `<table>`
+- Aplicar a datatables (F2 set) para reducir tamaño de snapshots
+
+**Por qué implementarlo:** Alimenta la deuda de remediation (19 inline >50 líneas, 74 .snap entries). Snapshots más pequeños son más revisables.
+
+**Prioridad:** P2 — alimenta deuda de remediation.
+
+---
+
+##### P3 — No se implementan ahora (y por qué)
+
+- **"Unexplained snapshot update" check (P3):** Se solapa con review humano una vez que P1 (PR diff comment) esté. Gate barato, pero bajo valor marginal.
+- **Locale/viewport snapshot matrix (P3):** Riesgo real (expansión de texto) pero valor limitado sin VRT. Hacer después de P2 (VRT pilot).
+- **Snapshot update bot (P3):** Conflicto deliberado con `snapshot-update-gate` (el gate prohíbe exemptions por label/env-var). Requiere amendment del spec. Chromatic (SaaS) es la alternativa.
+- **Global parallelism (P3):** Win de performance pero riesgo de determinism. Medir primero (ya documentado en ci-unit-test-optimization).
+- **Monorepo shared snapshots (Low):** Solo hay un client app que snapshotea. Acoplamiento prematuro.
+- **RSC snapshot testing (Non-goal):** No aplicable — Vite SPA, no Server Components.
+
+#### Comparación con otras herramientas
+
+| Herramienta | Capacidad distintiva que no tenemos                                                 | Vale la pena?         |
+| ----------- | ----------------------------------------------------------------------------------- | --------------------- |
+| Vitest 5    | toMatchScreenshot, custom matchers API, fsModuleCache, --last-failed, vitest doctor | Si (P1, prerequisito) |
+
+---
+
+#### Referencias
+
+1. https://vitest.dev/guide/snapshot
+2. https://vitest.dev/guide/migration
+3. https://vitest.dev/guide/browser/visual-regression-testing
+4. https://vitest.dev/guide/browser/aria-snapshots
+5. https://playwright.dev/docs/test-snapshots (toHaveScreenshot)
+6. https://playwright.dev/docs/api/class-pageassertions (toMatchAriaSnapshot, v1.60)
+7. https://shinyaigeek.github.io/qain/docs/github-action.html
+8. https://arxiv.org/pdf/2610.29549 (On the Effectiveness of Snapshot Testing, 2026)
+9. https://raw.githubusercontent.com/primer/react/main/contributor-docs/adrs/adr-011-snapshot-tests.md
+
+#### Decisiones de implementacion (2026-12-26)
+
+Se decidio implementar los siguientes gaps en el change ci-snapshot-test-optimization (OpenSpec):
+
+| Orden | Gap                      | Prioridad | Que se implementa                               | Por que                                     |
+| ----- | ------------------------ | --------- | ----------------------------------------------- | ------------------------------------------- |
+| 1     | Vitest 5 upgrade         | P1        | Actualizar a v5.1.2+, auditar snapshot churn    | Prerequisito para VRT y custom matchers     |
+| 2     | PR snapshot-diff comment | P1        | Script snapshot-pr-diff.mjs + sticky PR comment | Bajo esfuerzo, alto valor review-visibility |
+| 3     | Snapshot coverage metric | P1        | Script snapshot-coverage.mjs + ratchet gate     | Da target medible al spec                   |
+| 4     | ARIA snapshots           | P1        | Playwright toMatchAriaSnapshot en e2e           | a11y regression protection deterministica   |
+| 5     | Custom serializers       | P2        | Serializers para volatile fields                | Reduce fixture-freezing burden              |
+| 6     | Subtree custom matchers  | P2        | Snapshots composable para oversized snapshots   | Alimenta deuda de remediation               |
+| 7     | VRT pilot                | P2        | Playwright toHaveScreenshot advisory a blocking | Cheapest VRT path                           |
+
+**No se implementan ahora (y por que):**
+
+- **Unexplained snapshot update check (P3):** Se solapa con review humano una vez que P1 (PR diff comment) este. Gate barato, bajo valor marginal.
+- **Locale/viewport snapshot matrix (P3):** Riesgo real (expansion de texto) pero valor limitado sin VRT. Hacer despues de P2 (VRT pilot).
+- **Snapshot update bot (P3):** Conflicto deliberado con snapshot-update-gate. Requiere amendment del spec. Chromatic (SaaS) es la alternativa.
+- **Global parallelism (P3):** Win de performance pero riesgo de determinism. Medir primero.
+- **Monorepo shared snapshots (Low):** Solo hay un client app que snapshotea. Acoplamiento prematuro.
+- **RSC snapshot testing (Non-goal):** No aplicable — Vite SPA, no Server Components.
+  | Playwright toHaveScreenshot | VRT con maxDiffPixelRatio, mask, baseline-in-Docker | Si (P2, cheapest VRT path) |
+  | Playwright toMatchAriaSnapshot | ARIA tree snapshots (YAML), deterministico a11y regression | Si (P1) |
+  | qain / emdash / agentsnap | Sticky PR comment diffing snapshot baselines vs merge-base | Si (P1, build our own) |
+  | Chromatic | Side-by-side diff, accept/reject per snapshot, review gate on PR | Alternativa SaaS (P3) |
+  | Custom serializers | Strip volatile fields at serialization time | Si (P2) |
+
+#### Implementación 2026-12-26 (`ci-snapshot-test-optimization`)
+
+| Gap                | Implementación                                                                                                                      | Verificación                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Vitest 5 upgrade   | `vitest@5.1.2` ya activo; auditoría de churn sin cambios en snapshots existentes                                                    | suite client 148 files / 361 tests PASS; sin `.snap` modificados |
+| PR snapshot-diff   | `scripts/ci/snapshot-pr-diff.mjs` + job `snapshot-pr-diff` (sticky comment, actualiza sin duplicar, omite si no hay cambios)        | unit tests `snapshot-pr-diff.test.mjs`                           |
+| Snapshot coverage  | `scripts/ci/snapshot-coverage.mjs`, ratchet floor 93.5%, job `snapshot-coverage`                                                    | 88/94 = 93.62% PASS; unit tests                                  |
+| ARIA snapshots     | `e2e/tests/aria/aria.spec.js`, config `playwright.aria.config.js`, job `aria-snapshots` advisory                                    | 2 ARIA snapshots generados y PASS locales                        |
+| Custom serializers | `apps/client/src/test/serializers/volatileFields.js` vía `snapshotSerializers`                                                      | 4 unit tests; snapshots existentes sin cambios                   |
+| Subtree matcher    | `toMatchTableSnapshot` en `apps/client/src/test/matchers/tableSnapshot.js`, aplicado a los 20 Datatables F2                         | 148 files PASS; entradas F2 ≤40 líneas                           |
+| VRT pilot          | Reutiliza `playwright.visual.config.js` / `e2e/tests/visual/visual.spec.js` (baselines Linux en Docker); no se crea config paralela | Job `visual-regression` existente (blocking calibrado)           |
+| `maxOutputLength`  | Reconciliado a 25000 en config y spec `client-snapshot-testing`                                                                     | `openspec validate`                                              |
+
+**Verificación CI-only pendiente:** comentario real en un PR de prueba (task 2.5), ARIA en PR (4.3), VRT en PR (7.4) y pipeline completo en PR (9.5).

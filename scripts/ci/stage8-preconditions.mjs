@@ -39,9 +39,10 @@ export const SIMULATED_EVENTS_MIN_WEEKS = 2;
 
 /** Compara la paridad documentada staging↔producción. */
 export function evaluateParity(manifest) {
-  const fields = Array.isArray(manifest?.fields)
+  const rawFields = Array.isArray(manifest?.fields)
     ? manifest.fields
     : PARITY_FIELDS;
+  const fields = rawFields.length > 0 ? rawFields : PARITY_FIELDS;
   const staging = manifest?.staging ?? {};
   const production = manifest?.production ?? {};
   const differences = [];

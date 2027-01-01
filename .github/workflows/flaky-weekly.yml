@@ -19,8 +19,9 @@ name: Weekly Flaky Metric
 #   - Totalmente ADVISORY: no es un required status check y no toca `ci-complete`
 #     ni el merge gate. Los candidatos y la alerta de share ≥1% se publican como
 #     anotación + step summary.
-#   - `permissions` least-privilege (OQ3 cerrado en D8): `actions: read` para
-#     leer corridas y artifacts vía API, `contents: read` para el checkout.
+#   - `permissions`: `actions: read` para leer corridas/artifacts; `contents: write`
+#     y `pull-requests: write` solo para que el PR de bot pueda proponer cambios
+#     en una rama (nunca commitea a main; requiere merge humano).
 
 on:
   schedule:
@@ -31,7 +32,8 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
+  pull-requests: write
 
 concurrency:
   group: flaky-weekly-metric
@@ -72,7 +74,7 @@ jobs:
             JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?created=>=${SINCE}&per_page=100&page=${PAGE}")
             COUNT=$(echo "$JSON" | jq '.workflow_runs | length')
             [ "$COUNT" -eq 0 ] && break
-            IDS=$(echo "$JSON" | jq -r '.workflow_runs[] | select(.conclusion != "skipped") | .id')
+            IDS=$(echo "$JSON" | jq -r '.workflow_runs[] | select(.conclusion != "skipped") | "\(.id) \(.head_sha)"')
             RUN_IDS="${RUN_IDS}${IDS}"$'\n'
             PAGE=$((PAGE + 1))
             [ "$PAGE" -gt 10 ] && break
@@ -85,8 +87,13 @@ jobs:
           # unzip manual); cada corrida va a su propio directorio para que el
           # agregador distinga "una ejecución por test".
           DOWNLOADED=0
-          while read -r RUN_ID; do
+          while read -r RUN_ID RUN_SHA; do
             [ -z "$RUN_ID" ] && continue
+            # Metadato de run para la detección cross-run (mismo SHA).
+            mkdir -p "$DATA_DIR/${RUN_ID}"
+            if [ -n "$RUN_SHA" ]; then
+              printf '{"sha":"%s"}\n' "$RUN_SHA" > "$DATA_DIR/${RUN_ID}/run-metadata.json"
+            fi
             ARTS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
                     | jq -r '.artifacts[] | select(.name | startswith("flaky-evidence-")) | .name')
             [ -z "$ARTS" ] && continue
@@ -116,9 +123,37 @@ jobs:
             --data-dir=.flaky-data \
             --quarantine=.github/flaky-quarantine.yml \
             --json-out=flaky-metric.json \
+            --proposals-out=flaky-proposals.json \
+            --apply-proposals \
             | tee flaky-metric.md
           cat flaky-metric.md >> "$GITHUB_STEP_SUMMARY"
         shell: bash
+
+      # PR de bot con la PROPUESTA (change `ci-unit-test-optimization`, D4).
+      # El fichero de cuarentena solo cambia en main cuando un humano mergea
+      # este PR; el workflow nunca lo commitea a main directamente.
+      - name: Create GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open or update quarantine proposal PR (bot)
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: flaky-quarantine/weekly-proposals
+          sign-commits: true
+          title: 'chore(ci): propose flaky quarantine updates from weekly metric'
+          body-path: flaky-metric.md
+          commit-message: 'chore(ci): propose flaky quarantine updates from weekly metric'
+          labels: flaky-quarantine
+          delete-branch: false
+          add-paths: |
+            .github/flaky-quarantine.yml
 
       - name: Publish advisory alerts (non-blocking)
         if: always()
@@ -136,6 +171,7 @@ jobs:
           path: |
             flaky-metric.md
             flaky-metric.json
+            flaky-proposals.json
           retention-days: 90
           if-no-files-found: warn
 

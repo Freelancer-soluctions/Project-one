@@ -391,3 +391,21 @@ solo aporta la evidencia de la ventana de calibración.
 [qg]: quality-gates.md
 [snap]: snapshot-testing.md
 [emp]: ../ci-cd/ci-cd-pipeline-empresarial.md
+
+## TIA para integration / narrow / E2E (F9)
+
+- Reutilizar `scripts/ci/tia-select.mjs` para suites de integración y narrow: mismo
+  two-phase (diff ∪ injected) con el filtro posicional del workspace.
+- Narrow TIA es **condicional**: solo se activa cuando la selección tiene ≥8
+  archivos (por debajo, correr la suite completa es más barato que el overhead).
+- E2E: evaluar `--last-failed` vs. mapeo black-box path→spec; documentado como
+  pendiente de adopción (no implementado en este change).
+
+## Evaluación ML-based (F10) — decisión: no adoptar
+
+- Launchable/Meta PTS y herramientas ML-based se descartan por:
+  - opacidad del modelo (no auditable),
+  - dependencia SaaS (conflicto con diseño portable-node-only),
+  - coste de entrenamiento y mantenimiento.
+- Condiciones de revisit: selection ratio plateau >70% en 3 corridas consecutivas
+  (medido via `reports/tia-trend.jsonl` + `tia-trend.mjs --report`).

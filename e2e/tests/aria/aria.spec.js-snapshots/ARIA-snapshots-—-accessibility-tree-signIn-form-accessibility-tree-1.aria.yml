@@ -1,0 +1,8 @@
+- text: Correo electrónico
+- textbox "m@ejemplo.com"
+- text: Contraseña
+- textbox "Ingrese su contraseña"
+- paragraph: Recordarme
+- link "¿Olvidó su contraseña?":
+  - /url: /signIn
+- button "¡Inicie sesión ahora!"

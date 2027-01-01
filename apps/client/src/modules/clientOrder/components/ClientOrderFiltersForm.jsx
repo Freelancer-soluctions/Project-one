@@ -1,5 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+import { zodResolver } from '@hookform/resolvers/zod';
+
 import {
   Form,
   FormControl,
@@ -10,10 +14,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { ClientOrderFiltersSchema } from '../utils';
+
+import { ClientOrderFiltersSchema } from '../utils/schema';
 
 /** Parametrized text input for the client order filters. */
 const FilterClientOrderField = ({

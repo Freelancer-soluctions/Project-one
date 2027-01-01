@@ -1,10 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { pickDirty } from '@/utils/pickDirty';
-import { NewsDialogSchema, NewsStatusCode } from '../utils';
-import { FIELD_LIMITS } from '@/config/fieldLimits';
+import { LuNewspaper } from 'react-icons/lu';
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
 
+import { pickDirty } from '@/utils/pickDirty';
+import { FIELD_LIMITS } from '@/config/fieldLimits';
 import {
   Dialog,
   DialogContent,
@@ -22,7 +24,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-
 import {
   Select,
   SelectContent,
@@ -33,9 +34,9 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuNewspaper } from 'react-icons/lu';
-import { useTranslation } from 'react-i18next';
-import PropTypes from 'prop-types';
+
+import { NewsStatusCode } from '../utils/enums';
+import { NewsDialogSchema } from '../utils/schema';
 
 /**
  * Normaliza una fecha ISO a 'yyyy-MM-dd' (cadena vacía si es falsy).

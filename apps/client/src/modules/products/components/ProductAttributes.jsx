@@ -1,13 +1,10 @@
 import { useForm } from 'react-hook-form';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { LuTrash2, LuPlus } from 'react-icons/lu';
+import { useTranslation } from 'react-i18next';
+import { useEffect } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import PropTypes from 'prop-types';
+
 import {
   Form,
   FormField,
@@ -16,13 +13,18 @@ import {
   FormControl,
   FormMessage,
 } from '@/components/ui/form';
-import { attributesSchema } from '../utils';
-import { LuTrash2, LuPlus } from 'react-icons/lu';
-import { useTranslation } from 'react-i18next';
-import { useEffect } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import PropTypes from 'prop-types';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from '@/components/ui/card';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { attributesSchema } from '../utils/schema';
 
 /** Editable attribute input that mirrors changes to the parent state. */
 function AttributeInputField({

@@ -36,6 +36,12 @@ import {
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const DOC_PATH = join(ROOT, 'docs/learning/coverage-tripwire-floor-ratchet.md');
 const METRICS = ['statements', 'branches', 'functions', 'lines'];
+export const PRIMARY_METRIC = 'branches';
+// Branch coverage is the primary quality indicator, so proposals list it first.
+const ORDERED_METRICS = [
+  PRIMARY_METRIC,
+  ...METRICS.filter((m) => m !== PRIMARY_METRIC),
+];
 const WORKSPACES = [
   {
     id: 'client',
@@ -69,13 +75,18 @@ export function measuredGlobalMetrics(summary) {
 /** Candidate raises: measured above the current floor, rounded down. */
 export function computeGlobalProposals({ measured, thresholds }) {
   const proposals = [];
-  for (const metric of METRICS) {
+  for (const metric of ORDERED_METRICS) {
     const current = thresholds?.[metric];
     const value = measured?.[metric];
     if (typeof current !== 'number' || typeof value !== 'number') continue;
     if (current < 0) continue; // uncovered-item caps are not percentages
     if (value > current) {
-      proposals.push({ metric, from: current, to: value });
+      proposals.push({
+        metric,
+        from: current,
+        to: value,
+        primary: metric === PRIMARY_METRIC,
+      });
     }
   }
   return proposals;
@@ -179,7 +190,7 @@ function parseArgs(argv) {
   return options;
 }
 
-function renderSummary(changes, generatedAt) {
+export function renderSummary(changes, generatedAt) {
   const lines = [
     '## Coverage ratchet proposal',
     '',
@@ -190,11 +201,11 @@ function renderSummary(changes, generatedAt) {
     lines.push('No floor can be raised from the current measurement.');
     return `${lines.join('\n')}\n`;
   }
-  lines.push('| Workspace | Metric | Before | After |');
-  lines.push('| --- | --- | ---: | ---: |');
+  lines.push('| Workspace | Metric | Before | After | Primary |');
+  lines.push('| --- | --- | ---: | ---: | --- |');
   for (const change of changes) {
     lines.push(
-      `| ${change.workspace} | ${change.metric} | ${change.from} | ${change.to} |`
+      `| ${change.workspace} | ${change.metric} | ${change.from} | ${change.to} | ${change.primary ? 'yes' : ''} |`
     );
   }
   lines.push(
@@ -253,7 +264,9 @@ async function main() {
 
     console.log(`⬆️  ${workspace.id}: proposed raises`);
     for (const proposal of proposals) {
-      console.log(`   ${proposal.metric}: ${proposal.from} -> ${proposal.to}`);
+      console.log(
+        `   ${proposal.metric}: ${proposal.from} -> ${proposal.to}${proposal.primary ? ' (primary)' : ''}`
+      );
       changes.push({ workspace: workspace.id, ...proposal });
     }
 

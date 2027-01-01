@@ -6,9 +6,16 @@ import { smokeProdCredentials } from '../fixtures/test-data.js';
 // Solo lectura: guard estatico anti-escritura sobre los specs `@smoke-prod`.
 // Identidad dedicada de solo lectura via SMOKE_PROD_EMAIL/SMOKE_PROD_PASSWORD.
 
-const READ_ONLY = smokeProdCredentials();
+const READ_ONLY = (() => {
+  try {
+    return smokeProdCredentials();
+  } catch {
+    return null;
+  }
+})();
 
-test.describe('Production Smoke (read-only)', () => {
+const describeFn = READ_ONLY ? test.describe : test.describe.skip;
+describeFn('Production Smoke (read-only)', () => {
   test('public sign-in route loads @smoke-prod @critical', async ({ page }) => {
     test.setTimeout(45000);
     const loginPage = new LoginPage(page);

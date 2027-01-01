@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { CellWithTooltip } from './cellWithTooltip';
+
 import { TooltipProvider } from '@/components/ui/tooltip';
+
+import { CellWithTooltip } from './cellWithTooltip';
 
 describe('CellWithTooltip - Unit', () => {
   it('renders cell content', () => {

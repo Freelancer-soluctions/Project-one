@@ -81,7 +81,7 @@ Datos críticos (fuente: `config/backup-restore-policy.json`):
 
 `scripts/ci/backup-restore-drill.test.mjs`: política RPO/RTO y rechazos;
 cadencia mensual y nota de coste/teardown; drill PASS con RTO 35 min y RPO
-360 min; RTO excedido; RPO excedido; teardown ausente/fuera de orden/lento;
+5 min; RTO excedido; RPO excedido; teardown ausente/fuera de orden/lento;
 campos, entorno y fechas inválidas; CLI `measure` y `policy` (PASS/FAIL/errores);
 wiring del workflow (cron mensual, gate, OIDC, snapshot/restore/teardown/trap,
 measure, artifact); doc y marca `(exists)` en `§23.3`.

@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+
 import { MenuBar } from './MenuBar';
 
 // Flat `editor` prop stub (D1): MenuBar is prop-driven, so no `vi.mock` of

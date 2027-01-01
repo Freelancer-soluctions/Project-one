@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "latest": {
+    "date": "2026-12-30",
+    "client": {
+      "statements": 65.05,
+      "branches": 52.78,
+      "functions": 55.07,
+      "lines": 65.32
+    },
+    "server": {
+      "statements": 42.36,
+      "branches": 43.43,
+      "functions": 32.32,
+      "lines": 42.3
+    }
+  },
+  "history": [
+    {
+      "date": "2026-12-30",
+      "client": {
+        "statements": 65.05,
+        "branches": 52.78,
+        "functions": 55.07,
+        "lines": 65.32
+      },
+      "server": {
+        "statements": 42.36,
+        "branches": 43.43,
+        "functions": 32.32,
+        "lines": 42.3
+      }
+    }
+  ]
+}

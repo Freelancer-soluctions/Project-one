@@ -381,7 +381,10 @@ function optionalJson(file) {
   if (!fs.existsSync(path.resolve(file))) return null;
   try {
     return readJsonFile(file);
-  } catch {
+  } catch (error) {
+    console.error(
+      `⚠️ optionalJson: no se pudo parsear ${file}: ${error instanceof Error ? error.message : String(error)}`
+    );
     return null;
   }
 }

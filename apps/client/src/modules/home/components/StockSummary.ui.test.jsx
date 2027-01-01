@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect } from 'vitest';
+
 import { StockSummary } from './StockSummary';
 
 // Prop-driven fixture (no query/MSW involved): both alerts visible.

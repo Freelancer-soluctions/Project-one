@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 import { LuTrash2, LuPencil, LuCheck, LuEye } from 'react-icons/lu';
-import { Button } from '@/components/ui/button';
-import { NotesEditDialog } from './NotesEditDialog';
-import { NotesViewDialog } from './NotesViewDialog';
-import { FavoriteToggle } from '@/components/favoriteToggle/favoriteToggle';
-import { useToggleFavoriteMutation } from '../api/notesAPI';
 import { useTranslation } from 'react-i18next';
-import { useSocket } from '@/hooks/useSocket';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
-import { NOTE_CARD_STYLES } from '../utils/noteStyles';
+
+import { FavoriteToggle } from '@/components/favoriteToggle/favoriteToggle';
+import { useToggleFavoriteMutation } from '@/api/notesAPI';
+import { useMarkMentionsReadMutation } from '@/api/notesAPI';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { NOTE_CARD_STYLES } from '@/utils/noteStyles';
 import { toast } from '@/components/ui/use-toast';
+
+import { NotesViewDialog } from './NotesViewDialog';
+import { NotesEditDialog } from './NotesEditDialog';
 
 /** Owner quick-actions: edit + delete. */
 function OwnerActions({ onEdit, onDelete }) {
@@ -146,7 +148,7 @@ NoteCardHeader.propTypes = {
 /** Favorite-toggle and mark-as-read actions for a note card. */
 function useNoteCardActions({ note, toggleFavorite }) {
   const { t } = useTranslation();
-  const { socket } = useSocket();
+  const [markMentionsRead] = useMarkMentionsReadMutation();
 
   const handleToggleFavorite = async () => {
     try {
@@ -160,11 +162,15 @@ function useNoteCardActions({ note, toggleFavorite }) {
     }
   };
 
-  const handleMarkAsRead = () => {
-    if (socket && note.mentionIds?.length) {
-      socket.emit('message', {
-        type: 'mention:read',
-        payload: { mentionIds: note.mentionIds },
+  const handleMarkAsRead = async () => {
+    if (!note.mentionIds?.length) return;
+    try {
+      await markMentionsRead({ mentionIds: note.mentionIds }).unwrap();
+    } catch {
+      toast({
+        title: t('error'),
+        description: t('error_occurred_message'),
+        variant: 'destructive',
       });
     }
   };

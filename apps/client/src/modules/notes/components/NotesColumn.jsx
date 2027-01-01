@@ -1,10 +1,12 @@
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { COLUMN_STYLES } from '@/utils/noteStyles';
+
 import { NotesCard } from './NotesCard';
-import { useTranslation } from 'react-i18next';
-import { COLUMN_STYLES } from '../utils/noteStyles';
-import PropTypes from 'prop-types';
 
 export function NotesColumn({
   data,

@@ -47,17 +47,26 @@ const eventRow = (overrides: Partial<events> = {}): events => ({
   createdBy: 1,
   createdOn: new Date('2024-01-01T00:00:00.000Z'),
   updatedOn: null,
+  updatedBy: null,
   deletedAt: null,
   deletedBy: null,
   eventTypeId: 1,
   capacity: 10,
   attendeeCount: 0,
+  remindersEnabled: true,
+  reminder24hSentAt: null,
+  reminder1hSentAt: null,
   ...overrides,
 });
 
 import * as eventService from './service.js';
 import * as eventDao from './dao.js';
 const mockedEventDao = vi.mocked(eventDao);
+
+vi.mock('../../config/db.js', () => ({
+  prisma: {},
+  Prisma: {},
+}));
 
 vi.mock('./dao.js', () => ({
   getAllEvents: vi.fn(),
@@ -193,6 +202,7 @@ describe('Events Service – Combined Filters (Unit)', () => {
         }),
         eventTypes: eventTypeRow(),
         userEventCreated: userRow(),
+        attendees: [],
       };
       mockedEventDao.getAllEvents.mockResolvedValue({
         data: [mockEvent],

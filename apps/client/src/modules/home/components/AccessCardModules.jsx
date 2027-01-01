@@ -1,12 +1,3 @@
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-} from '@/components/ui/card';
-import { cn } from '@/lib/utils';
-import { EventCalendarWidget } from './EventCalendarWidget';
 import { Link, useNavigate } from 'react-router';
 import { useCallback } from 'react';
 import { CgNotes } from 'react-icons/cg';
@@ -36,6 +27,17 @@ import {
 } from 'react-icons/lu';
 import { useTranslation } from 'react-i18next';
 import PropTypes from 'prop-types';
+
+import { cn } from '@/lib/utils';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardDescription,
+} from '@/components/ui/card';
+
+import { EventCalendarWidget } from './EventCalendarWidget';
 
 /** Fila superior: gestión de contenido y administración básica. */
 const MODULES_ROW_1 = [

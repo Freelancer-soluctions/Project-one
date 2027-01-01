@@ -10,12 +10,13 @@ import Highlight from '@tiptap/extension-highlight';
 import Mention from '@tiptap/extension-mention';
 import CharacterCount from '@tiptap/extension-character-count';
 import Link from '@tiptap/extension-link';
+import tippy from 'tippy.js';
+import PropTypes from 'prop-types';
 
 import { cn } from '@/lib/utils';
-import tippy from 'tippy.js';
+
 import { MenuBar } from './MenuBar';
 import { MentionList } from './MentionList';
-import PropTypes from 'prop-types';
 
 /**
  * Factoría del renderer de sugerencias de mención (TipTap Suggestion API).

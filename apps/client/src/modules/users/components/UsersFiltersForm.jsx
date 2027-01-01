@@ -1,5 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { LuSearch, LuEraser } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+import { zodResolver } from '@hookform/resolvers/zod';
+
 import {
   Form,
   FormControl,
@@ -17,11 +21,9 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuSearch, LuEraser } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { UsersFiltersSchema } from '../utils';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { UsersFiltersSchema } from '../utils/schema';
 
 /** Text filter field (parametrized name/label/placeholder/type). */
 function FilterTextField({ control, name, labelKey, placeholderKey, type }) {

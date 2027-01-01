@@ -4,11 +4,13 @@ import express from 'express';
 import corsOptions from './config/cors.js';
 import routes from './routes/v1/index.js';
 import cookieParser from 'cookie-parser';
+import type { RequestHandler } from 'express';
 import { errorHandler } from './middleware/index.js';
+import { adminQueuesAuth } from './middleware/adminQueuesAuth.js';
 import { sentry } from './config/sentry.js';
 import { telemetry } from './config/telemetry.js';
 import { csrfConditional } from './middleware/verifyCsrf.js';
-import { register } from './socket/monitor/metrics.js';
+import { register } from './metrics.js';
 import { secretsClient } from './config/aws/secret-manager.client.js';
 import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { prisma } from './config/db.js';
@@ -52,7 +54,7 @@ app.use(telemetry.middleware);
 // Health check endpoint (para validación de preview/CI)
 // Checks DB connectivity via Prisma; returns 200 if healthy, 503 if degraded
 app.get('/health', async (req, res) => {
-  const timeoutMs = 500; // Keep health check fast (<500ms)
+  const timeoutMs = 2000; // Allow cold DB connection (CI runner)
 
   let dbStatus = 'ok';
 
@@ -150,6 +152,24 @@ app.get('/metrics', async (req, res) => {
   } catch {
     res.status(500).json({ error: 'Error al generar métricas' });
   }
+});
+
+// Bull Board (`/admin/queues`): el router se inyecta desde el bootstrap al
+// inicializar el scheduler, pero DEBE quedar montado ANTES del 404/error
+// handlers registrados en este archivo. Un `app.use('/admin/queues', ...)` en
+// bin/index.ts se añadía después del catch-all y nunca se alcanzaba.
+let adminQueuesRouter: RequestHandler | null = null;
+
+export const setAdminQueuesRouter = (router: RequestHandler | null): void => {
+  adminQueuesRouter = router;
+};
+
+app.use('/admin/queues', (req, res, next) => {
+  if (!adminQueuesRouter) return next();
+  return adminQueuesAuth(req, res, (error?: unknown) => {
+    if (error) return next(error);
+    return adminQueuesRouter!(req, res, next);
+  });
 });
 
 app.use('/api', (req, res, next) => {

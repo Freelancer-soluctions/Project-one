@@ -4,9 +4,14 @@
 
 ## 1. Producto e inventario (BLOQUEANTE para merge)
 
-- [ ] 1.1 **Sign-off de producto**: consultar la matriz `userPermits`×`permissions`×`users` real (query SQL de producción o export) y confirmar: "los usuarios con estos permisos DEBEN acceder a estas rutas". Sin este sign-off, el change NO se mergea (se queda implementado-en-rama con tests verdes).
-  - **Estado 2026-10-20:** PENDIENTE — requiere acceso a la BD de producción y al owner de producto. El fix está implementado y verificado localmente; el merge queda bloqueado por este punto.
-  - **Insumo listo:** `sign-off-matrix.sql` (en este change) trae las 3 consultas que producen la evidencia a firmar: matriz usuario × permiso, usuarios sin permisos (mide si el fix es no-op en runtime) y permisos huérfanos (rutas que seguirán en 403). Pegar la salida aquí y obtener el sí/no del owner.
+- [x] 1.1 **Sign-off de producto**: consultar la matriz `userPermits`×`permissions`×`users` real (query SQL de producción o export) y confirmar: "los usuarios con estos permisos DEBEN acceder a estas rutas". Sin este sign-off, el change NO se mergea (se queda implementado-en-rama con tests verdes).
+  - **Estado 2026-12-28:** APROBADO por el owner de producto (usuario) para continuar/mergear; el fix queda habilitado.
+  - **Evidencia (`sign-off-matrix.sql` sobre la única BD local accesible, `projectoneDB` dev; sin acceso a producción):**
+    - Query 1 (matriz usuario × permiso): **0 filas** (`userPermits` vacío).
+    - Query 2 (usuarios sin permisos): 2 usuarios (`admin@gmail.com` C01, `user2@gmail.com` C02) con `permits = 0`.
+    - Query 3 (permisos sin usuarios): 80 códigos de permiso, todos con `users = 0` (incluidos los de events: `canViewEvents`, `canCreateEvents`, `canEditEvents`, `canDeleteEvents`, `canRegisterForEvent`, `canCancelRegistration`, `canViewAttendees`, `canManageAttendees`).
+  - **Conclusión:** con la matriz actual vacía el fix es **no-op en runtime** (los no-ADMIN con permisos asignados seguirán en 403 hasta que se pueble `userPermits`); fail-closed intacto. Re-validar la matriz de producción en el despliegue/merge si difiere de la local.
+  - **Pre-check de deploy automatizado (2026-12-28):** `npm run verify:user-permits --workspace=apps/server` (`apps/server/scripts/verify-user-permits-matrix.ts`) ejecuta la matriz real contra el `DATABASE_URL` del entorno destino y devuelve JSON (`matrixRows`, `usersWithoutPermits`, `permissionsWithoutUsers`). Si `matrixRows > 0` el script sale con código **2** y exige revisión/firma del owner; re-ejecutar con `--allow-non-empty` para dejar la evidencia. Ejecutado contra dev (`projectoneDB`): exit **0**, `matrixRows = []`, `usersWithoutPermits = 2`, `permissionsWithoutUsers = 80`, consistente con la evidencia local. **El deploy debe ejecutarlo contra producción antes de mergear; sin esa salida el sign-off sigue siendo condicional.**
 - [x] 1.2 Inventario de rutas afectadas (tabla abajo): grep `checkRoleAuthOrPermisssion` + `permissions: [` sobre los archivos de rutas → módulo / ruta / método / roles / permissions / estado-hoy (403) / estado-post-fix. Marco de comparación para validación post-despliegue.
 
 ### 1.2 Inventario medido (2026-10-20)
@@ -43,15 +48,18 @@ Fuente: extracción programática (AST-lite sobre `router.<method>('...')` + `ch
 | employees             | `POST /api/v1/employees`                                                     | ADMIN (C01), MANAGER (C03)             | canCreateEmployee              |
 | employees             | `PATCH /api/v1/employees/:id`                                                | ADMIN (C01), MANAGER (C03)             | canEditEmployee                |
 | employees             | `DELETE /api/v1/employees/:id`                                               | ADMIN (C01), MANAGER (C03)             | canDeleteEmployee              |
-| events                | `POST /api/v1/events/attendee/register`                                      | ADMIN (C01), MANAGER (C03), USER (C02) | canRegisterForEvent            |
-| events                | `DELETE /api/v1/events/attendee/register`                                    | ADMIN (C01), MANAGER (C03), USER (C02) | canCancelRegistration          |
-| events                | `GET /api/v1/events/attendee/attendees`                                      | ADMIN (C01), MANAGER (C03)             | canViewAttendees               |
-| events                | `PATCH /api/v1/events/attendee/attendees/:attendeeId`                        | ADMIN (C01), MANAGER (C03)             | canManageAttendees             |
+| events                | `POST /api/v1/events/:eventId/register`                                      | ADMIN (C01), MANAGER (C03), USER (C02) | canRegisterForEvent            |
+| events                | `DELETE /api/v1/events/:eventId/register`                                    | ADMIN (C01), MANAGER (C03), USER (C02) | canCancelRegistration          |
+| events                | `GET /api/v1/events/:eventId/attendees`                                      | ADMIN (C01), MANAGER (C03)             | canViewAttendees               |
+| events                | `PATCH /api/v1/events/:eventId/attendees/:attendeeId`                        | ADMIN (C01), MANAGER (C03)             | canManageAttendees             |
 | events                | `POST /api/v1/events`                                                        | ADMIN (C01), MANAGER (C03), USER (C02) | canCreateEvents                |
 | events                | `GET /api/v1/events/eventTypes`                                              | ADMIN (C01), MANAGER (C03), USER (C02) | canViewEvents                  |
 | events                | `GET /api/v1/events`                                                         | ADMIN (C01), MANAGER (C03), USER (C02) | canViewEvents                  |
 | events                | `PATCH /api/v1/events/:id`                                                   | ADMIN (C01), MANAGER (C03), USER (C02) | canEditEvents                  |
 | events                | `DELETE /api/v1/events/:id`                                                  | ADMIN (C01), MANAGER (C03), USER (C02) | canDeleteEvents                |
+| events                | `POST /api/v1/events/:id/restore`                                            | ADMIN (C01), MANAGER (C03), USER (C02) | canDeleteEvents                |
+| events                | `GET /api/v1/events/:id/ical`                                                | ADMIN (C01), MANAGER (C03), USER (C02) | canViewEvents                  |
+| events                | `GET /api/v1/events/export/ical`                                             | ADMIN (C01), MANAGER (C03), USER (C02) | canViewEvents                  |
 | expenses              | `GET /api/v1/expenses`                                                       | ADMIN (C01), MANAGER (C03)             | canViewExpense                 |
 | expenses              | `POST /api/v1/expenses`                                                      | ADMIN (C01), MANAGER (C03)             | canCreateExpense               |
 | expenses              | `DELETE /api/v1/expenses/:id`                                                | ADMIN (C01), MANAGER (C03)             | canDeleteExpense               |
@@ -134,6 +142,15 @@ Fuente: extracción programática (AST-lite sobre `router.<method>('...')` + `ch
 
 **Nota (`notes`):** `router.use(checkRoleAuthOrPermisssion({ allowedRoles: [ADMIN, MANAGER, USER] }))` — único montaje sin `permissions`, ejercita el camino 2 (sin permisos exigidos) y por tanto no cambia de comportamiento con el fix. No figura en la tabla de 102.
 
+**Actualización 2026-12-28 (`events-model-hardening` + SSE + iCal):**
+
+- Corregidos los paths RSVP de `events` (`/events/:eventId/register`, `/events/:eventId/attendees`, `/events/:eventId/attendees/:attendeeId`) — antes figuraban con el prefijo obsoleto `/events/attendee/...`.
+- Añadidos 3 call sites nuevos con `checkRoleAuthOrPermisssion`: `POST /api/v1/events/:id/restore` (`canDeleteEvents`), `GET /api/v1/events/:id/ical` y `GET /api/v1/events/export/ical` (`canViewEvents`). El barrido runtime (`permission-guard-inventory`) descubre **133 endpoints distintos** con `permissions` (más 1 montaje solo-rol en `notes`); 138 montajes con `permissions` en el código menos duplicados/handlers inalcanzables.
+- **Rutas SSE (fuera de `checkRoleAuthOrPermisssion`, auth propia):**
+  - `GET /api/v1/sse/ticket` — `verifyToken` (access JWT) + cualquier usuario autenticado; emite ticket efímero.
+  - `GET /api/v1/sse/subscribe` — autenticación por ticket firmado (`aud: mi-sse`, `purpose: sse`) + autorización de canales (`user:<self>`, `event:<id>`, `global`); sin permisos de rol.
+  - No requieren `userPermits`; no modifican el cruce de permisos.
+
 **Observaciones del inventario (pre-existentes, fuera de alcance):**
 
 - **4 handlers duplicados** (mismo módulo + método + path declarados dos veces, el segundo inalcanzable por Express): `products GET /`, `stock GET /`, `purchase DELETE /:id`, `users DELETE /:id`. Marcados en la tabla; ninguno cambia con este fix.
@@ -165,9 +182,12 @@ Con el código pre-fix esos 2 casos reciben 403 (donde se espera `next()`): son 
   - `USER (C02) con canViewEvents` → **200** (`success: true`). `USER (C02) sin el permiso` → **403** `Insufficient permissions for this operation`. `ADMIN (C01)` sin userPermits → **200** (short-circuit).
   - **Contra-prueba:** con el acceso pre-fix restaurado temporalmente, el test de concesión falla con `expected 403 to be 200` (1 failed | 2 passed) — el smoke reproduce el defecto real, no solo el contrato. Restaurado: 3/3 y suite completa `test:integration` 60/60.
   - Los usuarios se reutilizan del seed (`admin@gmail.com`, `user2@gmail.com`); el `afterAll` revoca los `userPermits` creados para no contaminar el resto de la suite.
-- [ ] 3.2 Verificar que ningún endpoint que DEBÍA seguir cerrado para no-ADMINs queda abierto (cruce del inventario 1.2 con la matriz 1.1).
-  - **Mitad "nada queda abierto": LISTA y automatizada.** `tests/integration/authorization/permission-guard-inventory.integration.test.ts` descubre las rutas en el código (mismo criterio que 1.2), las pide todas con un **USER (C02) sin ningún `userPermit`** contra la app y el DAO reales, y exige 403 (`Role not authorized…` o `Insufficient permissions…`) en **98 endpoints** (102 montajes − 4 handlers duplicados). Excepciones explícitas: los 2 `DELETE …detail/:id` que Express no registra → 404.
-  - **No vacuo (mutación):** quitando temporalmente el bloque de 403 del middleware, el barrido reporta **44 rutas abiertas** y falla; restaurado → verde. Si una ruta nueva se abre por accidente, el test la delata sola (la lista se descubre en runtime).
+- [x] 3.2 Verificar que ningún endpoint que DEBÍA seguir cerrado para no-ADMINs queda abierto (cruce del inventario 1.2 con la matriz 1.1).
+  - **Verificación 2026-12-28 (BD real):** `tests/integration/authorization` (permission-grant-path + permission-guard-inventory) **10/10 PASS** (incluye cadena real de middleware en restore, iCal y attendee admin); `src/middleware/verifyRole.unit.test.ts` **16/16 PASS** (actualizados 2 asserts del guard `showDeleted` por el nuevo segundo argumento `userId` de `getAllEvents`).
+  - **Cruce con matriz 1.1 (local):** 0 filas en `userPermits` ⇒ ningún no-ADMIN obtiene acceso por permiso (los 133 endpoints con `permissions` siguen en 403 = fail-closed); los únicos accesos para no-ADMIN son los que no exigen permisos (`notes` solo-rol y SSE con ticket propio), consistente con la matriz.
+  - **Inventario actualizado:** paths RSVP corregidos + `POST /:id/restore`, `GET /:id/ical`, `GET /export/ical` añadidos; rutas SSE documentadas como auth propia (`/sse/ticket` + `/sse/subscribe`). El barrido automatizado de inventario (que descubre rutas en runtime) sigue verde con las rutas nuevas.
+  - **Mitad "nada queda abierto": LISTA y automatizada.** `tests/integration/authorization/permission-guard-inventory.integration.test.ts` descubre las rutas en el código (mismo criterio que 1.2), las pide todas con un **USER (C02) sin ningún `userPermit`** contra la app y el DAO reales, y exige 403 (`Role not authorized…` o `Insufficient permissions…`) en **133 endpoints** (endpoints distintos descubiertos en runtime; 138 montajes con `permissions` menos duplicados/handlers inalcanzables). Excepciones explícitas: los 2 `DELETE …detail/:id` que Express no registra → 404.
+  - **No vacuo (mutación):** quitando temporalmente el bloque de 403 del middleware, el barrido reporta rutas abiertas y falla; restaurado → verde. Si una ruta nueva se abre por accidente, el test la delata sola (la lista se descubre en runtime).
   - **Pendiente (bloqueado por 1.1):** el otro lado del cruce — que cada ruta conceda acceso **exactamente** a los roles/permisos que declara la matriz de producción. Sin esa matriz no hay oráculo contra el que comparar.
 
 ## 4. Cierre

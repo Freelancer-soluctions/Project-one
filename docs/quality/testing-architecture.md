@@ -94,16 +94,50 @@ Si falla cualquiera → Stage 4 (post-build), no Stage 2.
 - **Naming:** sufijo `.narrow.integration.test.ts` (p. ej.
   `src/modules/warehouse/__tests__/warehouse-dao.narrow.integration.test.ts`), distinto de los
   `*.integration.test.ts` amplios del Stage 4.
+- **Seed de referencia:** `globalSetup` ejecuta `prisma/seed.ts` (idempotente: `upsert` +
+  `createMany skipDuplicates`) tras `migrate deploy`, poblando roles, admin user (id=1),
+  eventTypes, productStatus, etc. Así los tests pueden usar `createdBy: 1` sin violar FKs.
+- **Factories por test:** `tests/narrow/factories.ts` expone `createTestUser`,
+  `createTestWarehouse`, `createTestStock`, `createTestEvent` (y helpers de apoyo como
+  `createTestProduct`, `createTestProvider`, `createTestEmployee`, `createTestVacation`).
+- **Aislamiento:** `vitest.narrow.config.ts` fija `fileParallelism: false` (los archivos comparten
+  BD). Cada test llama `resetTables(prisma)` (`tests/narrow/resetTables.ts`) en `beforeEach`, que
+  ejecuta `TRUNCATE ... RESTART IDENTITY CASCADE` sobre las tablas de aplicación excluyendo
+  `_prisma_migrations` y las tablas de seed de referencia.
+
+**Patrón per-worker DB (para escalar la suite)**
+
+Cuando el número de archivos narrow crezca (~10+), se puede aislar por worker con una base de datos
+por proceso usando `VITEST_POOL_ID` (p. ej. `project_one_test_${process.env.VITEST_POOL_ID}`),
+creándola en `globalSetup` y sustituyendo el nombre en la URL antes de `provide('databaseUrl', …)`.
+Hasta entonces `fileParallelism: false` + `TRUNCATE` es suficiente y más simple. No implementado
+aún; solo documentado.
+
+**Patrones de test**
+
+- **Concurrencia (invariantes críticas):** `Promise.allSettled` con N llamadas concurrentes al
+  SUT y conteos exactos de éxito/fallo. Ejemplos:
+  - stock oversell: 20 salidas concurrentes de 1 unidad contra stock de 5 → 5 éxito, 15 fallo,
+    cantidad final 0 (decremento condicional atómico `where: { quantity: { gte: 1 } }`);
+  - unicidad P2002: 2 `createPurchase` concurrentes con mismo `providerId` + `invoiceNumber` →
+    1 éxito + 1 `P2002`;
+  - doble aprobación de vacaciones: 2 `updateVacationWithBalance` concurrentes a `APPROVED` →
+    1 éxito + 1 fallo (guard de estado + lock `FOR UPDATE`).
+- **Audit/FK/soft-delete:** se ejecutan contra PostgreSQL real para validar constraints:
+  persistencia de `createdOn`/`updatedOn`, violación de FK (`P2003`, p. ej. `createdBy: 999999`),
+  y state machine de soft-delete de eventos (`not-found` / `deleted` / `already-deleted`).
 
 **Cuidados**
 
 - **No mockear lo que se prueba:** si la BD está mockeada, el test deja de ser integración. Usa el
   contenedor real.
-- **Limpieza:** el teardown global para el contenedor; los tests limpian sus filas. No debe quedar
-  estado residual entre corridas.
+- **Limpieza:** el teardown global para el contenedor; los tests resetean las tablas con
+  `resetTables` en `beforeEach`. No debe quedar estado residual entre corridas.
 - **Sin skip silencioso:** sin Docker la suite **falla** con un mensaje de prerequisito.
 - **No tests lentos:** si un caso supera ~2 min, se reclasifica a Stage 4; no se sube el budget de
   Stage 2.
+- **Concurrencia y pool:** los tests de concurrencia asumen un pool suficiente para N conexiones;
+  si aparecen timeouts por pool en CI, considerar fijar `connection_limit` en la URL de test.
 
 **CI:** job `test-integration-narrow` (`.github/workflows/ci.yml`), `ubuntu-latest` con Docker, sin
 service container, blocking y agregado en `prebuild-tests-complete`; un fallo aborta antes del build.

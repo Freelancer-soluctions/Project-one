@@ -120,7 +120,7 @@ export function evaluateNodes({
 
   if (platform === 'ecs-fargate') {
     const nonFargate = nodes.filter(
-      (node) => node && node.runtime && node.runtime !== 'ecs-fargate'
+      (node) => !node || (node && node.runtime !== 'ecs-fargate')
     );
     if (nonFargate.length > 0) {
       errors.push(
@@ -571,9 +571,7 @@ export function checkComputeValidity(input, options = {}) {
     };
   }
   const platform = input.platform;
-  if (!PLATFORMS.includes(platform)) {
-    errors.push(`platform must be one of ${PLATFORMS.join(', ')}`);
-  }
+  // platform validity is enforced inside evaluateNodes (single source of truth).
   if (
     input.environment !== undefined &&
     (typeof input.environment !== 'string' || input.environment.trim() === '')
@@ -687,6 +685,9 @@ function writeReport(outPath, report) {
 }
 
 function parsePositiveArg(value, name) {
+  if (value === true) {
+    throw new Error(`${name} requires a value`);
+  }
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) {
     throw new Error(`${name} must be a positive number`);

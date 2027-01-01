@@ -1,13 +1,6 @@
 import Joi from 'joi';
 
 /**
- * Registration params schema — eventId from route param.
- */
-export const RegisterParamsSchema = Joi.object({
-  eventId: Joi.number().integer().positive().max(2147483647).required(),
-});
-
-/**
  * Admin attendee status update schema.
  */
 export const UpdateAttendeeStatusSchema = Joi.object({

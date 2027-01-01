@@ -1,8 +1,13 @@
 import { lazy, Suspense } from 'react';
-import Layout from './components/layout';
-import { ProtectedRoutes, ProtectedFormRoute } from './components/guards';
-import NotFound from './components/404/NotFound';
 import { Routes, Route } from 'react-router';
+
+import { useEventReminderNotifications } from '@/hooks/useEventReminderNotifications';
+import { useEventAttendanceNotifications } from '@/hooks/useEventAttendanceNotifications';
+
+import Layout from './components/layout/Layout';
+import { ProtectedRoutes } from './components/guards/ProtectedRoutes';
+import { ProtectedFormRoute } from './components/guards/ProtectedFormRoute';
+import NotFound from './components/404/NotFound';
 import { Spinner } from './components/loader/Spinner';
 import { Toaster } from './components/ui/toaster';
 
@@ -52,8 +57,15 @@ const ProviderOrder = lazy(
   () => import('@/modules/providerOrder/pages/ProviderOrders')
 );
 const UsersForms = lazy(() => import('@/modules/users/pages/UsersForm'));
+const SettingsProductCategories = lazy(() =>
+  import('@/modules/settingsProductCategories/page/SettingsProductCategories').then(
+    (mod) => ({ default: mod.SettingsProductCategories })
+  )
+);
 
 const App = () => {
+  useEventReminderNotifications();
+  useEventAttendanceNotifications();
   return (
     <Suspense fallback={<Spinner />}>
       <Routes>
@@ -74,7 +86,14 @@ const App = () => {
           <Route index element={<Access />} />
           <Route path="news" element={<News />} />
           <Route path="notes" element={<Notes />} />
-          <Route path="settings" element={<Settings />} />
+          <Route
+            path="settings"
+            element={
+              <Settings
+                productSettingsContent={<SettingsProductCategories />}
+              />
+            }
+          />
           <Route path="events" element={<Events />} />
           <Route path="products" element={<Products />} />
           <Route

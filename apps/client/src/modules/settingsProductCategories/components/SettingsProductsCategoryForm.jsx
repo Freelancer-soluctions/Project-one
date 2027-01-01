@@ -1,15 +1,18 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Spinner } from '@/components/loader/Spinner';
+import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
+
 import {
   useUpdateCategoryByIdMutation,
   useCreateCategoryMutation,
   useDeleteCategoryByIdMutation,
 } from '../api/SettingsProductCategoriesAPI';
-import { Spinner } from '@/components/loader/Spinner';
+
 import { SettingsProductCategoriesBasicInfo } from './SettingsProductCategoriesBasicInfo';
-import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
-import { useState } from 'react';
-import PropTypes from 'prop-types';
 
 /** Success alert props for the create/update flow (closes on OK). */
 const buildSuccessAlertProps = ({ t, isEdit, onClose }) => ({

@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { Input } from '@/components/ui/input';
 
 describe('Input - UI snapshot', () => {

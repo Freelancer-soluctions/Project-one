@@ -738,8 +738,7 @@ function checkAlertRules({ config, rulesText, errors, checks }) {
 
 function checkTrafficExclusion({ config, root, overrides, errors, checks }) {
   const metricsText =
-    readText(root, 'apps/server/src/socket/monitor/metrics.ts', overrides) ??
-    '';
+    readText(root, 'apps/server/src/metrics.ts', overrides) ?? '';
   const telemetryText =
     readText(root, 'apps/server/src/config/telemetry.ts', overrides) ?? '';
   const smokeText =

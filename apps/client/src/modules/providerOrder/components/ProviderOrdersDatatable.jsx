@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { DataTable } from '@/components/dataTable';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
+
+import { DataTable } from '@/components/dataTable/dataTable';
 
 export const ProviderOrdersDatatable = ({
   dataProviderOrders,

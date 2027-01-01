@@ -1,4 +1,3 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   LuBell,
   LuUser,
@@ -9,21 +8,22 @@ import {
   LuPackage,
   LuWifi,
 } from 'react-icons/lu';
-import { Separator } from '@/components/ui/separator';
-import {
-  SettingsLanguage,
-  SettingsDisplay,
-  SettingsProduct,
-  SettingsWsStatus,
-} from '../components/index';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import {
-  useChangeLanguage,
-  useActiveTab,
-  useDisplaySettings,
-  useSaveDisplaySettings,
-} from '../hooks';
+import PropTypes from 'prop-types';
+
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+import { SettingsLanguage } from '../components/SettingsLanguage';
+import { SettingsDisplay } from '../components/SettingsDisplay';
+import { SettingsProduct } from '../components/SettingsProduct';
+import { SettingsWsStatus } from '../components/SettingsWsStatus';
+import { SettingsNotifications } from '../components/SettingsNotifications';
+import { useChangeLanguage } from '../hooks/useChangeLanguage';
+import { useActiveTab } from '../hooks/useActiveTab';
+import { useDisplaySettings } from '../hooks/useDisplaySettings';
+import { useSaveDisplaySettings } from '../hooks/useSaveDisplaySettings';
 
 /** Settings tab definitions in render order. */
 const SETTINGS_TABS = [
@@ -58,6 +58,7 @@ const renderTabsContent = ({
   onChangeLanguage,
   userDisplaySettings,
   onSaveDisplaySettings,
+  productSettingsContent,
 }) => (
   <>
     <TabsContent value="language" className="space-y-6">
@@ -71,7 +72,11 @@ const renderTabsContent = ({
     </TabsContent>
 
     <TabsContent value="product" className="space-y-6">
-      <SettingsProduct />
+      <SettingsProduct productCategoriesContent={productSettingsContent} />
+    </TabsContent>
+
+    <TabsContent value="notifications" className="space-y-6">
+      <SettingsNotifications />
     </TabsContent>
 
     <TabsContent value="websocket" className="space-y-6">
@@ -80,22 +85,16 @@ const renderTabsContent = ({
   </>
 );
 
-export default function Settings() {
+export default function Settings({ productSettingsContent }) {
   const { t } = useTranslation();
-  // `userSettings` arranca en null y se llena tras el fetch; sin el fallback
-  // el primer render desestructura null y tumba la página.
   const { data } =
     useSelector((state) => state.settings.dataSettings?.userSettings) ?? {};
-  //language
   const { onChangeLanguage } = useChangeLanguage();
-  //display
   const { activeTab, setActiveTab } = useActiveTab('profile');
   const userDisplaySettings = useDisplaySettings(data);
   const { onSaveDisplaySettings } = useSaveDisplaySettings(data);
 
   return (
-    // {(isLoading || isFetching || isLoadingPost) && <Spinner />}
-
     <div className="w-full px-4 py-10">
       <div className="space-y-6">
         <div>
@@ -117,9 +116,14 @@ export default function Settings() {
             onChangeLanguage,
             userDisplaySettings,
             onSaveDisplaySettings,
+            productSettingsContent,
           })}
         </Tabs>
       </div>
     </div>
   );
 }
+
+Settings.propTypes = {
+  productSettingsContent: PropTypes.node,
+};

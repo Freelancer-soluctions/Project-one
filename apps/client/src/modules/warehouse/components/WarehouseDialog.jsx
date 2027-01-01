@@ -1,10 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
-import { pickDirty } from '@/utils/pickDirty';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { WarehouseSchema } from '../utils/index';
-import { FIELD_LIMITS } from '@/config/fieldLimits';
+import { LuBuilding2 } from 'react-icons/lu';
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { format } from 'date-fns';
 
+import { FIELD_LIMITS } from '@/config/fieldLimits';
 import {
   Dialog,
   DialogContent,
@@ -36,13 +39,11 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuBuilding2 } from 'react-icons/lu';
-import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import PropTypes from 'prop-types';
-import { CalendarIcon } from '@radix-ui/react-icons';
 import { Calendar } from '@/components/ui/calendar';
-import { format } from 'date-fns';
+import { pickDirty } from '@/utils/pickDirty';
+
+import { WarehouseSchema } from '../utils/schema';
 
 /** Text input field (parametrized name/label/placeholder). */
 function WarehouseTextField({

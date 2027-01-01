@@ -72,73 +72,42 @@ describe('settings service – delegadores (unit)', () => {
     expect(mockedGetByIdDao).toHaveBeenCalledExactlyOnceWith(4);
   });
 
-  it('createOrUpdateSettingsLanguage en actualización envía updatedOn, no createdOn', async () => {
-    await createOrUpdateSettingsLanguage({ id: 5, language: 'en' }, 7);
+  it('createOrUpdateSettingsLanguage hace upsert por userId (ignora id del body) con createdOn y updatedOn', async () => {
+    await createOrUpdateSettingsLanguage({ id: 999, language: 'en' }, 7);
 
+    // Sin lectura previa: un solo upsert atómico (sin carrera check-then-create).
+    expect(mockedGetByIdDao).not.toHaveBeenCalled();
     expect(mockedLangDao).toHaveBeenCalledOnce();
-    const [rowId, payload, user] = mockedLangDao.mock.calls[0]!;
+    const [payload, user] = mockedLangDao.mock.calls[0]!;
 
-    expect(rowId).toBe(5);
+    // 999 (id ajeno en el body) se ignora; la fila se resuelve por token userId.
     expect(user).toBe(7);
     expect(payload).toEqual({
       language: 'en',
+      createdOn: expect.any(Date),
       updatedOn: expect.any(Date),
     });
-    expect(payload).not.toHaveProperty('createdOn');
   });
 
-  it('createOrUpdateSettingsLanguage en alta envía createdOn, no updatedOn', async () => {
-    await createOrUpdateSettingsLanguage({ language: 'es' }, 7);
-
-    expect(mockedLangDao).toHaveBeenCalledOnce();
-    const [rowId, payload, user] = mockedLangDao.mock.calls[0]!;
-
-    // `Number(undefined)` es NaN: el dao recibe el id normalizado, no undefined.
-    expect(Number.isNaN(rowId)).toBe(true);
-    expect(user).toBe(7);
-    expect(payload).toEqual({
-      language: 'es',
-      createdOn: expect.any(Date),
-    });
-    expect(payload).not.toHaveProperty('updatedOn');
-  });
-
-  it('createOrUpdateSettingsDisplay en actualización despliega las opciones con updatedOn', async () => {
+  it('createOrUpdateSettingsDisplay hace upsert por userId desplegando las opciones como columnas planas', async () => {
     await createOrUpdateSettingsDisplay(
-      { id: 9, displayOptions: { displayEvents: true, displayNotes: false } },
+      { id: 999, displayOptions: { displayEvents: true, displayNotes: false } },
       3
     );
 
+    expect(mockedGetByIdDao).not.toHaveBeenCalled();
     expect(mockedDisplayDao).toHaveBeenCalledOnce();
-    const [rowId, payload, user] = mockedDisplayDao.mock.calls[0]!;
+    const [payload, user] = mockedDisplayDao.mock.calls[0]!;
 
-    expect(rowId).toBe(9);
     expect(user).toBe(3);
     // Columnas planas, NUNCA anidadas bajo `displayOptions`.
     expect(payload).toEqual({
       displayEvents: true,
       displayNotes: false,
+      createdOn: expect.any(Date),
       updatedOn: expect.any(Date),
     });
-    expect(payload).not.toHaveProperty('createdOn');
     expect(payload).not.toHaveProperty('displayOptions');
-  });
-
-  it('createOrUpdateSettingsDisplay en alta despliega las opciones con createdOn', async () => {
-    await createOrUpdateSettingsDisplay(
-      { displayOptions: { displayStock: true } },
-      3
-    );
-
-    expect(mockedDisplayDao).toHaveBeenCalledOnce();
-    const [rowId, payload] = mockedDisplayDao.mock.calls[0]!;
-
-    expect(Number.isNaN(rowId)).toBe(true);
-    expect(payload).toEqual({
-      displayStock: true,
-      createdOn: expect.any(Date),
-    });
-    expect(payload).not.toHaveProperty('updatedOn');
   });
 
   it('updateProductCategoryById adjunta updatedOn y normaliza el id del filtro', async () => {

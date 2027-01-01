@@ -8,11 +8,12 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-vi.mock('../api/vacationApi', () => ({
+vi.mock('@/api/vacationApi', () => ({
   useGetVacationBalanceQuery: vi.fn(),
 }));
 
-import { useGetVacationBalanceQuery } from '../api/vacationApi';
+import { useGetVacationBalanceQuery } from '@/api/vacationApi';
+
 import { VacationDialog } from './VacationDialog';
 
 const selectedRow = {

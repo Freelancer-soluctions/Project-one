@@ -106,6 +106,9 @@ jobs:
               # disparar los jobs shared (p. ej. el lockstep plantilla↔política
               # que corre en `openspec-validate` vía `npm run test:scripts`).
               - 'scripts/**'
+              # Latente (change ci-tia-gaps-implementation, F8): pre-add para
+              # cuando se cree un paquete compartido en packages/.
+              - 'packages/**'
               # Allowlist del guard del manifest raíz (change
               # `ci-quality-gates-blocking-hardening`, P2.1): un cambio aquí debe
               # re-ejecutar `root-manifest-guard`.
@@ -860,6 +863,30 @@ jobs:
           STEPS_TIA_OUTPUTS_SCOPE: ${{ steps.tia.outputs.scope }}
           STEPS_QUARANTINE_OUTPUTS_ARGS: ${{ steps.quarantine.outputs.args }}
 
+      # Reporte de flaky de esta corrida (change `ci-unit-test-optimization`,
+      # task 4.4): advisory, se publica como artifact.
+      - name: Generate flaky test report (advisory)
+        if: always()
+        run: |
+          mkdir -p apps/client/reports
+          node scripts/ci/flaky-metric.mjs \
+            --data-dir=apps/client/reports \
+            --quarantine=.github/flaky-quarantine.yml \
+            --sha="${{ github.sha }}" \
+            --json-out=apps/client/reports/flaky-report.json \
+            > apps/client/reports/flaky-report.md || echo "::warning::flaky report skipped (no JUnit report)"
+        shell: bash
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: flaky-report-client
+          path: |
+            apps/client/reports/flaky-report.json
+            apps/client/reports/flaky-report.md
+          retention-days: 30
+          if-no-files-found: warn
+
       # Duración del step de tests — G1.1 del change `test-sharding` (advisory:
       # `if: always()`, append-only al step summary, nunca gate ni exit 1).
       - name: Report test step duration (advisory)
@@ -954,10 +981,34 @@ jobs:
       # Métrica first-failure / TTFF — change `smart-test-ordering` (task 2.2).
       # Advisory con el mismo contrato no-gating que el summary TIA: `if: always()`
       # y `|| true` para que un fallo de la observabilidad nunca voltee el job.
+      - name: Restore TTFF trend (best-effort)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p apps/client/reports || true
+          RUN_ID=$(gh api repos/${{ github.repository }}/actions/workflows/nightly-full-suite.yml/runs --jq '.workflow_runs[0].id' 2> /dev/null || true)
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" -n ttff-trend-client -d /tmp/ttff-trend-restore --dir > /dev/null 2>&1 && [ -f /tmp/ttff-trend-restore/ttff-trend.jsonl ]; then
+            cp /tmp/ttff-trend-restore/ttff-trend.jsonl apps/client/reports/ttff-trend.jsonl || true
+            echo "::notice::ttff-trend: restored from nightly run $RUN_ID."
+          else
+            echo "::notice::ttff-trend: no prior trend artifact available — starting fresh."
+          fi
+        shell: bash
+
       - name: Resolve first-failure metric
         if: always()
-        run: node scripts/ci/ttff-metric.mjs apps/client || true
+        run: node scripts/ci/ttff-metric.mjs apps/client --append || true
         shell: bash
+
+      - name: Upload TTFF trend (advisory)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ttff-trend-client
+          path: apps/client/reports/ttff-trend.jsonl
+          retention-days: 90
+          if-no-files-found: ignore
 
       # Coverage-map build — task 7.1/7.2 (design D5). El mapa se publica como
       # artefacto versionado por base-sha para que los PRs scoped lo consuman
@@ -1175,6 +1226,30 @@ jobs:
           STEPS_TIA_OUTPUTS_SCOPE: ${{ steps.tia.outputs.scope }}
           STEPS_QUARANTINE_OUTPUTS_ARGS: ${{ steps.quarantine.outputs.args }}
 
+      # Reporte de flaky de esta corrida (change `ci-unit-test-optimization`,
+      # task 4.4): advisory, se publica como artifact.
+      - name: Generate flaky test report (advisory)
+        if: always()
+        run: |
+          mkdir -p apps/server/reports
+          node scripts/ci/flaky-metric.mjs \
+            --data-dir=apps/server/reports \
+            --quarantine=.github/flaky-quarantine.yml \
+            --sha="${{ github.sha }}" \
+            --json-out=apps/server/reports/flaky-report.json \
+            > apps/server/reports/flaky-report.md || echo "::warning::flaky report skipped (no JUnit report)"
+        shell: bash
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: flaky-report-server
+          path: |
+            apps/server/reports/flaky-report.json
+            apps/server/reports/flaky-report.md
+          retention-days: 30
+          if-no-files-found: warn
+
       # Duración del step de tests — G1.1 del change `test-sharding` (advisory:
       # `if: always()`, append-only al step summary, nunca gate ni exit 1).
       - name: Report test step duration (advisory)
@@ -1261,10 +1336,34 @@ jobs:
       # Métrica first-failure / TTFF — change `smart-test-ordering` (task 2.2).
       # Advisory con el mismo contrato no-gating que el summary TIA: `if: always()`
       # y `|| true` para que un fallo de la observabilidad nunca voltee el job.
+      - name: Restore TTFF trend (best-effort)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p apps/server/reports || true
+          RUN_ID=$(gh api repos/${{ github.repository }}/actions/workflows/nightly-full-suite.yml/runs --jq '.workflow_runs[0].id' 2> /dev/null || true)
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" -n ttff-trend-server -d /tmp/ttff-trend-restore --dir > /dev/null 2>&1 && [ -f /tmp/ttff-trend-restore/ttff-trend.jsonl ]; then
+            cp /tmp/ttff-trend-restore/ttff-trend.jsonl apps/server/reports/ttff-trend.jsonl || true
+            echo "::notice::ttff-trend: restored from nightly run $RUN_ID."
+          else
+            echo "::notice::ttff-trend: no prior trend artifact available — starting fresh."
+          fi
+        shell: bash
+
       - name: Resolve first-failure metric
         if: always()
-        run: node scripts/ci/ttff-metric.mjs apps/server || true
+        run: node scripts/ci/ttff-metric.mjs apps/server --append || true
         shell: bash
+
+      - name: Upload TTFF trend (advisory)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ttff-trend-server
+          path: apps/server/reports/ttff-trend.jsonl
+          retention-days: 90
+          if-no-files-found: ignore
 
       # Coverage-map build — task 7.1/7.2 (design D5). Espejo del job client:
       # el mapa se publica versionado por base-sha
@@ -1375,6 +1474,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -1447,6 +1547,16 @@ jobs:
           node scripts/ci/check-coverage.mjs apps/client --type unit
       - name: Diff coverage (client)
         run: node scripts/ci/diff-coverage.mjs 80 apps/client/coverage/coverage-summary.json
+      # Sticky PR comment surface for the diff-coverage verdict (change
+      # `ci-coverage-enforcement-improvements`). Runs on failure too so a red
+      # gate is visible in the PR without opening job logs.
+      - name: Publish diff coverage comment (client)
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/diff-coverage-comment.mjs client apps/client/coverage/coverage-summary.json --post-comment
       # Propagación de fallo de shards — change `coverage-merge-gate` (D7). Un verde
       # parcial que oculta shards rojas no es aceptable. Va DESPUÉS del D18 para que la
       # evaluación de cobertura siga siendo visible en el log cuando una shard falla;
@@ -1482,6 +1592,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -1547,6 +1658,13 @@ jobs:
           node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage --type unit
       - name: Diff coverage (server)
         run: node scripts/ci/diff-coverage.mjs 80 apps/server/tests/coverage/coverage-summary.json
+      - name: Publish diff coverage comment (server)
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/diff-coverage-comment.mjs server apps/server/tests/coverage/coverage-summary.json --post-comment
       # Propagación de fallo de shards — change `coverage-merge-gate` (D7), tras el D18
       # para no esconder la evaluación de cobertura. ACTIVO desde 2026-10-29:
       # `test-unit-server` ya NO tiene `continue-on-error` (task 3.1 del change
@@ -1680,6 +1798,69 @@ jobs:
         if: success() || failure()
         run: npm run snapshot:orphan-check
 
+  # PR snapshot-diff comment (change `ci-snapshot-test-optimization`): sticky
+  # comment con entries added/modified/removed por componente vs merge-base.
+  # Path-scoped a PRs de cliente. El script actualiza el comentario existente
+  # (no crea duplicados) y omite publicar si no hay cambios de snapshots.
+  snapshot-pr-diff:
+    if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
+    name: 'Prebuild: Snapshot PR Diff'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Publish or update sticky snapshot diff comment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Ejecuta la versión del script de la rama base (trusted) con el
+          # token de escritura; si aún no existe en la base, usa la del PR.
+          SCRIPT="$RUNNER_TEMP/snapshot-pr-diff.mjs"
+          if git show "$PR_BASE_SHA:scripts/ci/snapshot-pr-diff.mjs" > "$SCRIPT" 2>/dev/null; then
+            node "$SCRIPT" --root "$GITHUB_WORKSPACE" --post-comment
+          else
+            node scripts/ci/snapshot-pr-diff.mjs --root "$GITHUB_WORKSPACE" --post-comment
+          fi
+        shell: bash
+
+  # Snapshot coverage metric + ratchet gate (change
+  # `ci-snapshot-test-optimization`): enumera `*.ui.test.jsx` y falla si el %
+  # de componentes con snapshot assertions cae del floor versionado. Path-scoped
+  # a PRs de cliente; script puro Node (sin setup-monorepo).
+  snapshot-coverage:
+    if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
+    name: 'Prebuild: Snapshot Coverage'
+    needs: repo-discovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Check snapshot coverage ratchet
+        run: node scripts/ci/snapshot-coverage.mjs --markdown-out reports/snapshot-coverage.md
+        shell: bash
+      - name: Upload snapshot coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: snapshot-coverage-${{ github.run_id }}
+          path: reports/snapshot-coverage.md
+          retention-days: 30
+          if-no-files-found: warn
+
   coverage-floor-guard:
     name: 'Prebuild Quality: Coverage Floor Guard'
     if: github.event_name == 'pull_request'
@@ -1700,7 +1881,8 @@ jobs:
       # markers needs an auditable exception in the versioned baseline.
       - name: Check exclusion budget
         run: npm run coverage:exclusions:check
-
+      - name: Check coverage include configured
+        run: node scripts/ci/coverage-include-check.mjs
   # Full-suite coverage is evaluated independently of TIA, so partial reports
   # remain advisory under D18 while every PR gets one blocking full-suite
   # verdict from the same guard used by `npm run coverage:check`.
@@ -3869,11 +4051,13 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-      # Guard presence-only (change `db-contract-testing-update`, task 2.8): valida
-      # que el lcov de integración existe y es parseable, sin aplicar thresholds.
-      - name: Validate integration coverage presence
+      # Integration thresholds (change `ci-coverage-enforcement-improvements`):
+      # the guard enforces the integration threshold set declared in
+      # `.coverage-policy.json` (blocking, no `|| true`). When no integration
+      # thresholds are declared it stays presence-only.
+      - name: Enforce integration coverage thresholds
         if: always() && steps.tia.outputs.scope == 'full'
-        run: node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage-integration --type integration || true
+        run: node scripts/ci/check-coverage.mjs apps/server apps/server/tests/coverage-integration --type integration
         shell: bash
 
       # Contrato de artefacto (change `db-contract-testing-update`, task 2.6):
@@ -4918,6 +5102,51 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  # ARIA snapshots (change `ci-snapshot-test-optimization`): accessibility tree
+  # de componentes críticos con Playwright `toMatchAriaSnapshot`. Advisory
+  # (`continue-on-error: true`) hasta calibración; sin rebuild, sirve `client-dist`.
+  aria-snapshots:
+    if: always() && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build-complete.result == 'success'
+    name: 'Postbuild Tests: ARIA Snapshots (advisory)'
+    needs: [repo-discovery, build-complete]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-monorepo
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: client-dist
+          path: apps/client/dist/
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright with System Dependencies
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        shell: bash
+        working-directory: e2e
+      - name: Run ARIA snapshots
+        run: npx playwright test --config=playwright.aria.config.js
+        shell: bash
+        working-directory: e2e
+      - name: Upload ARIA snapshot evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-aria-snapshots-${{ github.run_id }}
+          path: e2e/aria-reports
+          retention-days: 30
+          if-no-files-found: warn
+
   # Visual regression (change `ci-visual-regression`, §23.3/§36.3.2): Playwright
   # `toHaveScreenshot` sobre `client-dist`, sin rebuild. Entorno FIJO: contenedor
   # pineado `mcr.microsoft.com/playwright:v1.65.1-noble` sobre `ubuntu-24.04` —
@@ -5730,6 +5959,52 @@ jobs:
           fi
           echo "✅ Security substage succeeded: los 10 jobs terminaron en success o con skip autorizado por evento/diff"
 
+  # Benchmark regression gate (change `ci-unit-test-optimization`, D6):
+  # FASE 1 advisory (`continue-on-error: true`) hasta calibrar el threshold,
+  # luego blocking. Corre en PRs y dispatch manual; no es dependencia de ningún
+  # agregador para no bloquear el merge en la fase de calibración.
+  benchmark-regression:
+    name: 'Tests: Benchmarks (advisory)'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+      - name: Run benchmarks against committed baselines (advisory)
+        run: npm run test:bench
+        shell: bash
+
+  # Vitest Browser Mode selectivo (change `ci-unit-test-optimization`, task 7):
+  # solo `*.browser.test.{js,jsx}` corren en Chromium real; advisory
+  # (`continue-on-error: true`) hasta calibración.
+  browser-mode-tests:
+    name: 'Tests: Browser Mode (advisory)'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-monorepo
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        shell: bash
+      - name: Run Browser Mode tests (advisory)
+        run: npm run test:browser --workspace=client-react
+        shell: bash
+
   # Renamed by change `ci-stage-aggregator-topology` (D9): the aggregator carries the whole tier-1
   # testing surface, not only unit tests, so the `unit` wording became false and the id now mirrors
   # `postbuild-tests-complete`.
@@ -5757,6 +6032,12 @@ jobs:
       # `client-snapshot-size` (G4+G5, promovido a blocking): tamaño/orphan de snapshots
       # de cliente. Path-scoped (skipped fuera de PRs de cliente, tolerado por el agregador).
       - client-snapshot-size
+      # `snapshot-pr-diff`: sticky PR comment con diff de snapshots vs merge-base.
+      # `snapshot-coverage`: métrica de % componentes snapshotted + ratchet gate.
+      # Ambos son gates de higiene sin ejecución de la suite (change
+      # `ci-snapshot-test-optimization`), path-scoped a PRs de cliente.
+      - snapshot-pr-diff
+      - snapshot-coverage
       # Coverage baseline integrity and full-suite floors are independent blocking
       # members; neither changes the existing TIA/advisory coverage lane.
       - coverage-floor-guard

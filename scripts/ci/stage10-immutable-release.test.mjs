@@ -495,12 +495,7 @@ describe('CLI (tasks 1.2-1.5, 2.1, 2.2)', () => {
 
   it('smoke failure exits 1 and does not publish', () => {
     const dir = seedDir();
-    const result = runCli(
-      argsFor(dir, ['--smoke-result', 'failure']).map((item, index, list) =>
-        // replace the smoke value used in argsFor
-        list[index - 1] === '--smoke-result' ? 'failure' : item
-      )
-    );
+    const result = runCli(argsFor(dir, ['--smoke-result', 'failure']));
     expect(result.code).toBe(1);
     const report = JSON.parse(
       fs.readFileSync(path.join(dir, 'immutable-release.json'), 'utf8')

@@ -355,9 +355,23 @@ export function validateStage11Topology({ jobs = {} } = {}) {
   const root = jobsMap['deploy-production'];
   if (root) {
     const rootNeeds = asArray(root.needs);
-    for (const mode of Object.keys(STAGE11_TOPOLOGY)) {
+    const nestedModes = new Set(
+      Object.values(STAGE11_TOPOLOGY).flatMap((members) => asArray(members))
+    );
+    const rootModes = Object.keys(STAGE11_TOPOLOGY).filter(
+      (mode) => !nestedModes.has(mode)
+    );
+    for (const mode of rootModes) {
       if (!rootNeeds.includes(mode)) {
-        errors.push(`deploy-production.needs sin agregador ${mode}`);
+        errors.push(`deploy-production.needs sin agregador raiz ${mode}`);
+      }
+    }
+    for (const mode of Object.keys(STAGE11_TOPOLOGY)) {
+      if (rootModes.includes(mode)) continue;
+      if (rootNeeds.includes(mode)) {
+        errors.push(
+          `deploy-production.needs engancha sub-agregador ${mode} (debe enganchar solo raiz)`
+        );
       }
     }
     for (const member of memberToMode.keys()) {
@@ -467,6 +481,14 @@ const CONDITIONAL_SKIP_FLAGS = {
     [
       'cd-stage11-rum-core-web-vitals',
       (flags) => flags.frontendEnabled !== 'true',
+    ],
+    [
+      'cd-stage11-auto-remediation-ecs',
+      (flags) => flags.awsAvailable !== 'true',
+    ],
+    [
+      'cd-stage11-incident-response-alerting',
+      (flags) => flags.awsAvailable !== 'true',
     ],
   ]),
 };
@@ -608,6 +630,7 @@ export function evaluateStageAggregator({
   frontendEnabled = '',
   rateLimitActive = '',
   btfAvailable = '',
+  awsAvailable = '',
 }) {
   const areas = needs?.['repo-discovery']?.outputs ?? {};
 
@@ -628,6 +651,7 @@ export function evaluateStageAggregator({
           frontendEnabled,
           rateLimitActive,
           btfAvailable,
+          awsAvailable,
         },
         needs
       )
@@ -665,6 +689,7 @@ function main() {
     frontendEnabled: process.env.FRONTEND_ENABLED ?? '',
     rateLimitActive: process.env.RATE_LIMIT_LOAD_ACTIVE ?? '',
     btfAvailable: process.env.BTF_AVAILABLE ?? '',
+    awsAvailable: process.env.AWS_ROLE_ARN ? 'true' : '',
   });
 
   if (problematic.length > 0) {

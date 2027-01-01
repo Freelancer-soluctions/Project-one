@@ -1,1 +1,0 @@
-export { useProductsFilterData } from './useProductsFilterData';

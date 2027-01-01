@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "kind": "stage7-waiver-register",
+  "generatedAt": "2026-12-28T00:42:23.087Z",
+  "runId": "local",
+  "entries": [],
+  "references": {
+    "runId": "local",
+    "a11y": {
+      "baseline": "e2e/a11y-baseline.json",
+      "fingerprints": [
+        "/signIn::color-contrast::.text-center:nth-child(1) > .text-gray-500.dark\\:text-gray-400",
+        "/signIn::color-contrast::.text-center.text-gray-500.dark\\:text-gray-400 > p",
+        "/signUp::color-contrast::.text-center:nth-child(1) > p",
+        "/signUp::color-contrast::.text-center.text-gray-500.dark\\:text-gray-400 > p"
+      ],
+      "artifact": "evidence-quality-a11y-audit-local"
+    },
+    "dast": {
+      "artifact": "evidence-security-dast-active-scan-local",
+      "findings": "see artifact reports/dast/ for the run"
+    },
+    "quarantinedTests": []
+  },
+  "expiry": {
+    "ok": true,
+    "today": "2026-12-28",
+    "expired": [],
+    "valid": [],
+    "errors": []
+  }
+}

@@ -192,10 +192,9 @@ describe('inventario de rutas con permissions (integration, BD real) — 3.2', (
   });
 
   it('descubre el inventario completo', () => {
-    // 102 montajes con `permissions` − 4 handlers duplicados (mismo módulo +
-    // método + path, el segundo inalcanzable) = 98 endpoints distintos hoy.
-    // El umbral es laxo a propósito: si se añaden rutas, entran al barrido.
-    expect(guardedRoutes.length).toBeGreaterThanOrEqual(98);
+    // Endpoints distintos con `permissions` en el código actual (incluye
+    // restore + 2 export iCal de events). Si se añaden rutas, entran al barrido.
+    expect(guardedRoutes.length).toBe(133);
   });
 
   it('ninguna ruta con permissions queda abierta para un USER sin userPermits', async () => {

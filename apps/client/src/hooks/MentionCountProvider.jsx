@@ -1,48 +1,55 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { useSocket } from '@/hooks/useSocket';
-import { EVENTS } from '@/services/socketService';
+
+import { useNotificationStream } from '@/hooks/useNotificationStream';
+import { useGetMentionsBacklogQuery } from '@/api/notesAPI';
+import { SSE_EVENTS } from '@/lib/sseClient';
+
 import { MentionCountContext } from './useMentionCount';
 
 export const MentionCountProvider = ({ children }) => {
-  const { socket, isConnected } = useSocket();
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const { subscribe, isConnected } = useNotificationStream();
+  const [eventState, setEventState] = useState({
+    newCount: 0,
+    readCount: 0,
+    allRead: false,
+  });
+
+  const { data: backlogResponse } = useGetMentionsBacklogQuery(undefined, {
+    skip: !isConnected,
+  });
 
   useEffect(() => {
-    if (!socket || !isConnected) return;
+    if (!isConnected) return;
 
-    const handleNew = () => setUnreadCount((c) => c + 1);
+    const offNew = subscribe(SSE_EVENTS.MENTION_NEW, () =>
+      setEventState((prev) => ({ ...prev, newCount: prev.newCount + 1 }))
+    );
 
-    const handleBacklog = (data) => {
-      const count = data?.mentions?.length ?? data?.mentionIds?.length ?? 0;
-      setUnreadCount(count);
-      setIsLoaded(true);
-    };
-
-    const handleRead = (data) => {
+    const offRead = subscribe(SSE_EVENTS.MENTION_READ, (data) => {
       const readCount = data?.mentionIds?.length;
-      if (readCount) {
-        setUnreadCount((c) => Math.max(0, c - readCount));
-      } else {
-        setUnreadCount(0);
-      }
-    };
-
-    socket.on(EVENTS.MENTION_NEW, handleNew);
-    socket.on(EVENTS.MENTION_BACKLOG, handleBacklog);
-    socket.on(EVENTS.MENTION_READ, handleRead);
-
-    // Request backlog explicitly to handle race condition where server
-    // sent mention:backlog before this provider registered its listener
-    socket.emit('message', { type: 'mention:backlog:request' });
+      setEventState((prev) =>
+        readCount
+          ? { ...prev, readCount: prev.readCount + readCount }
+          : { newCount: 0, readCount: 0, allRead: true }
+      );
+    });
 
     return () => {
-      socket.off(EVENTS.MENTION_NEW, handleNew);
-      socket.off(EVENTS.MENTION_BACKLOG, handleBacklog);
-      socket.off(EVENTS.MENTION_READ, handleRead);
+      offNew();
+      offRead();
     };
-  }, [socket, isConnected]);
+  }, [isConnected, subscribe]);
+
+  const backlogMentions = Array.isArray(backlogResponse?.data)
+    ? backlogResponse.data
+    : [];
+  const isLoaded = Boolean(backlogResponse) || eventState.allRead;
+  const baseCount = eventState.allRead ? 0 : backlogMentions.length;
+  const unreadCount = Math.max(
+    0,
+    baseCount + eventState.newCount - eventState.readCount
+  );
 
   return (
     <MentionCountContext.Provider value={{ unreadCount, isLoaded }}>

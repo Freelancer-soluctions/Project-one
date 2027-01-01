@@ -5,6 +5,11 @@ import {
   getFilteredRowModel,
   getSortedRowModel,
 } from '@tanstack/react-table';
+import { useState } from 'react';
+import { CaretSortIcon } from '@radix-ui/react-icons';
+import { MdOutlineArrowDropDown, MdOutlineArrowDropUp } from 'react-icons/md';
+import PropTypes from 'prop-types';
+
 import {
   Table,
   TableBody,
@@ -14,14 +19,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { CellWithTooltip } from './cellWithTooltip';
 
+import { CellWithTooltip } from './cellWithTooltip';
 import { Filter } from './Filter';
 import { Pagination } from './Pagination';
-import { useState } from 'react';
-import { CaretSortIcon } from '@radix-ui/react-icons';
-import { MdOutlineArrowDropDown, MdOutlineArrowDropUp } from 'react-icons/md';
-import PropTypes from 'prop-types';
 
 /**
  * Encabezado de columna: título ordenable + icono de dirección + filtro.

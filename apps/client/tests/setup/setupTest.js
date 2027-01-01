@@ -1,9 +1,12 @@
 import { expect, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import * as matchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
-import { server } from './msw/server';
+import * as fc from 'fast-check';
+
 import i18n from '@/config/i18n';
-import fc from 'fast-check';
+import { registerTableSnapshotMatcher } from '@/test/matchers/tableSnapshot';
+
+import { server } from './msw/server';
 
 /**
  * Configuración global de fast-check (change `pbt-hardening`, tareas 4.3 y 6.3).
@@ -62,6 +65,9 @@ vi.mock('@tanstack/react-table', () => ({
 // This ensures matchers are registered on the correct expect instance
 // when using pool: 'forks' with isolate: false (CI mode)
 expect.extend(matchers);
+// Subtree custom matcher (change `ci-snapshot-test-optimization`, D6):
+// captura solo el subárbol `<table>` en vez del container completo.
+registerTableSnapshotMatcher(expect);
 
 // MSW lifecycle
 // Ciclo de vida oficial de MSW:

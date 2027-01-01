@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { SettingsProductCategoriesSchema } from '../utils';
+import { LuFolderTree } from 'react-icons/lu';
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
 
 import {
   Dialog,
@@ -28,11 +30,10 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuFolderTree } from 'react-icons/lu';
-import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import PropTypes from 'prop-types';
 import { Textarea } from '@/components/ui/textarea';
+
+import { SettingsProductCategoriesSchema } from '../utils/schema';
 
 /** Name text input field. */
 function CategoryNameField({ control }) {

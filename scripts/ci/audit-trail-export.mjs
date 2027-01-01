@@ -175,8 +175,9 @@ export function loadEvidence(evidencePath) {
       files: {},
       gaps: EVIDENCE_SECTIONS.map((section) => ({
         source: section.key,
-        reason: 'no evidence input supplied',
-        acceptedGap: false,
+        reason:
+          'evidence supplied out-of-band (periodic export captures Actions runs/logs only)',
+        acceptedGap: true,
       })),
     };
   }

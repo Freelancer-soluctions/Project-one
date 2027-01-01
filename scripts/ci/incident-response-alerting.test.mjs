@@ -615,6 +615,7 @@ describe('CLI', () => {
       'verify',
       '--attestation',
       path.join(ROOT, 'config', 'incident-response-attestation.sample.json'),
+      '--allow-missing-sns-status',
       '--now',
       NOW.toISOString(),
       '--out',

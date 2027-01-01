@@ -11,6 +11,8 @@
  *   - `test:snapshot` / `test:snapshot:refresh` en `apps/client/package.json`
  *     (uso local deliberado; CI nunca los invoca — el drift probe nocturno los
  *     invoca en un checkout desechable, y lo hace por nombre exacto de script).
+ *   - `a11y:baseline:update` (raíz): actualiza el baseline de accesibilidad, no
+ *     snapshots de Vitest; el patrón `--update` es genérico y da falso positivo.
  *
  * Patrón anclado `-u([ =]|$)|--update|updateSnapshots` (evita falsos positivos
  * de substrings como `-url`, `--max-warnings`, URLs). Heredado de la task 5.5d
@@ -24,8 +26,16 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** Allowlist: scripts npm cuyo VALOR puede contener flags de update (uso local). */
-const ALLOWED_SCRIPTS = new Set(['test:snapshot', 'test:snapshot:refresh']);
+/**
+ * Allowlist: scripts npm cuyo VALOR puede contener flags de update (uso local).
+ * `a11y:baseline:update` actualiza el baseline de accesibilidad, no snapshots
+ * de Vitest; se allowlistea porque el patrón `--update` es genérico.
+ */
+const ALLOWED_SCRIPTS = new Set([
+  'test:snapshot',
+  'test:snapshot:refresh',
+  'a11y:baseline:update',
+]);
 
 /**
  * Patrón anclado: `--update`, `updateSnapshots`, o `-u` corto SOLO con contexto

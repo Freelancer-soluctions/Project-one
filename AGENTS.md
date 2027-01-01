@@ -118,6 +118,7 @@ Skills for the specification-driven development lifecycle, run directly by the p
 | `vercel-react-best-practices` | React/Next.js performance optimization: waterfall elimination, bundle size, re-renders             | [SKILL.md](.agents/skills/vercel-react-best-practices/SKILL.md) |
 | `shadcn`                      | shadcn/ui: CLI components, theming, composition patterns, Tailwind integration                     | [SKILL.md](.agents/skills/shadcn/SKILL.md)                      |
 | `tailwind-design-system`      | Tailwind CSS v4: design tokens, component libraries, responsive patterns                           | [SKILL.md](.agents/skills/tailwind-design-system/SKILL.md)      |
+| `react-style-guide`           | Project One React style guide: ordering, architecture, state, hooks, TS, a11y, security, testing   | [SKILL.md](.opencode/skills/react-style-guide/SKILL.md)         |
 | `storybook`                   | Storybook stories, CSF 3.0, Args, Decorators, Parameters                                           | [SKILL.md](.agents/skills/storybook/SKILL.md)                   |
 | `modern-javascript-patterns`  | ES6+ patterns: async/await, destructuring, functional programming, modules                         | [SKILL.md](.agents/skills/modern-javascript-patterns/SKILL.md)  |
 | `modern-web-guidance`         | Modern web best practices: HTML/CSS, client JS, accessibility, performance, security               | [SKILL.md](.agents/skills/modern-web-guidance/SKILL.md)         |
@@ -212,6 +213,7 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST. The 
 | Refactoring legacy code to modern JavaScript patterns                  | `modern-javascript-patterns`  | legacy JS modernization                            |                                 |
 | Starting caveman mode for ultra-compressed communication               | `caveman`                     | only if explicitly asked                           |                                 |
 | Styling components with Tailwind CSS classes                           | `tailwind-design-system`      | styling/Tailwind work                              |                                 |
+| Organizing/refactoring React client code (apps/client)                 | `react-style-guide`           | any work under apps/client/src                     | style guide enforcement         |
 | Modern web best practices (HTML/CSS/JS, accessibility, perf)           | `modern-web-guidance`         | web best practices                                 |                                 |
 | Syncing delta specs to main specs                                      | `openspec-sync-specs`         | `/opsx-sync`                                       |                                 |
 | Verifying implementation matches change artifacts                      | `openspec-verify-change`      | `/opsx-verify`                                     |                                 |

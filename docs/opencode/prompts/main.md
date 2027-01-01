@@ -98,6 +98,7 @@ Load via `skill(id="<id>")`. Mentioning a skill in text does not load it. Load o
 | Storybook stories                                              | `storybook`                                                                                           | stories                   |                       |
 | React performance                                              | `vercel-react-best-practices`                                                                         | React perf work           |                       |
 | Modern web (HTML/CSS/JS)                                       | `modern-web-guidance`                                                                                 | web best practices        |                       |
+| React style guide (apps/client)                                | `react-style-guide`                                                                                   | React client work         |                       |
 
 ### Testing
 

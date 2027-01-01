@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   replaceCoverageFigures,
   verifyCoverageDoc,
+  verifyPrimaryMetric,
 } from './coverage-docs-verify.mjs';
 
 describe('coverage documentation verifier', () => {
+  it('requires branches as the documented primary metric', () => {
+    expect(verifyPrimaryMetric({ primaryMetric: 'branches' })).toEqual([]);
+    expect(verifyPrimaryMetric({ primaryMetric: 'lines' })[0]).toContain(
+      'primaryMetric must be "branches"'
+    );
+  });
   it('accepts a block matching the current figures', () => {
     expect(
       verifyCoverageDoc(

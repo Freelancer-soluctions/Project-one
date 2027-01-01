@@ -35,6 +35,7 @@ function fakeCtx(root, sequence = {}) {
   return {
     config: { root, sequence },
     cache: {
+      getTestSpecificationResult: () => null,
       getFileTestResults: () => null,
       getFileStats: () => null,
       setFileTestResult: () => {},
@@ -64,7 +65,7 @@ describe('failureCounts', () => {
         { files: [{ testfile: 'src/a.test.js', failures: 2 }] },
       ],
     });
-    expect(counts.get('src/a.test.js')).toBe(3);
+    expect(counts.get('src/a.test.js')).toBe(2.5);
     expect(counts.has('src/clean.test.js')).toBe(false);
   });
 
@@ -203,6 +204,46 @@ describe('orderSpecs', () => {
       degraded: new Set(),
     });
     expect(ordered[0].moduleId).toBe(path.join(root, 'src/a.unit.test.js'));
+  });
+});
+
+describe('orderSpecs — duration tie-break', () => {
+  const root = path.join(path.sep, 'ws');
+  const files = () => [
+    spec(root, 'src/a.unit.test.js'),
+    spec(root, 'src/b.unit.test.js'),
+  ];
+
+  it('longer test runs first when failure counts are equal', () => {
+    const durations = new Map([
+      ['src/a.unit.test.js', 100],
+      ['src/b.unit.test.js', 500],
+    ]);
+    const ordered = orderSpecs(files(), {
+      workspaceRoot: root,
+      counts: new Map(),
+      degraded: new Set(),
+      durations,
+    });
+    expect(ordered.map((s) => path.basename(s.moduleId))).toEqual([
+      'b.unit.test.js',
+      'a.unit.test.js',
+    ]);
+  });
+
+  it('missing duration falls through to path tie-break (not 0)', () => {
+    const durations = new Map([['src/a.unit.test.js', 500]]);
+    const ordered = orderSpecs(files(), {
+      workspaceRoot: root,
+      counts: new Map(),
+      degraded: new Set(),
+      durations,
+    });
+    // b has no duration -> path tie-break => a, b
+    expect(ordered.map((s) => path.basename(s.moduleId))).toEqual([
+      'a.unit.test.js',
+      'b.unit.test.js',
+    ]);
   });
 });
 

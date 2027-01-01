@@ -31,6 +31,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseQuarantine } from './quarantine-exclude.mjs';
 
 /** Ventana de observación (spec `ci-flaky-quarantine`). */
 const WINDOW_DAYS = 14;
@@ -44,12 +45,49 @@ const MIN_RUNS = 10;
 const PASS_RATE_MIN = 0.95;
 /** Share de cuarentena sobre el total de la suite que dispara alerta advisory. */
 const QUARANTINE_SHARE_MAX = 0.01;
+/**
+ * Política de failure-rate (change `ci-unit-test-optimization`, D4): un test
+ * con ≥3 fallos en sus últimos 5 runs es candidato a propuesta de cuarentena.
+ */
+const FAILURE_RATE_WINDOW = 5;
+const FAILURE_RATE_MIN_FAILURES = 3;
+/**
+ * Runs consecutivos en verde para proponer la retirada de cuarentena
+ * ("auto-move to Fixed" se limita a PROPONER: el merge lo hace un humano).
+ */
+const CONSECUTIVE_RUNS_FOR_RESTORATION = 5;
+
+/**
+ * Protected paths (spec `ci-flaky-quarantine`): nunca se propone cuarentena
+ * para auth, pagos, migraciones DB, contract tests ni security gates.
+ */
+const PROTECTED_PATH_PATTERNS = [
+  /(^|\/)(auth|authentication|authorization)(\/|$)/i,
+  /(^|\/)(pagos?|payments?|billing)(\/|$)/i,
+  /(^|\/)(migrations?|migrate)(\/|$)/i,
+  /\.contract\.(test|spec)\./i,
+  /(^|\/)(contract|contracts)(\/|$)/i,
+  /(^|\/)(security)(\/|$)/i,
+];
+
+/** ¿La ruta de test pertenece a un protected path (no cuarentenable)? */
+export function isProtectedPath(file) {
+  const normalized = String(file || '').replace(/\\/g, '/');
+  return PROTECTED_PATH_PATTERNS.some((pattern) => pattern.test(normalized));
+}
 
 function parseArgs(argv) {
   const args = {
     dataDir: '.flaky-data',
     quarantine: '.github/flaky-quarantine.yml',
     jsonOut: null,
+    sha: null,
+    proposalsOut: null,
+    applyProposals: false,
+    consecutiveRuns: CONSECUTIVE_RUNS_FOR_RESTORATION,
+    failureRateWindow: FAILURE_RATE_WINDOW,
+    failureRateMinFailures: FAILURE_RATE_MIN_FAILURES,
+    today: null,
   };
   for (const arg of argv) {
     const match = arg.match(/^--([^=]+)(?:=(.*))?$/);
@@ -58,9 +96,18 @@ function parseArgs(argv) {
     if (key === 'data-dir') args.dataDir = value ?? '.flaky-data';
     else if (key === 'quarantine') args.quarantine = value ?? args.quarantine;
     else if (key === 'json-out') args.jsonOut = value ?? null;
+    else if (key === 'proposals-out') args.proposalsOut = value ?? null;
+    else if (key === 'apply-proposals') args.applyProposals = true;
+    else if (key === 'sha') args.sha = value ?? null;
+    else if (key === 'today') args.today = value ?? null;
     else if (key === 'window-days') args.windowDays = Number(value);
     else if (key === 'min-runs') args.minRuns = Number(value);
     else if (key === 'pass-rate-min') args.passRateMin = Number(value);
+    else if (key === 'consecutive-runs') args.consecutiveRuns = Number(value);
+    else if (key === 'failure-rate-window')
+      args.failureRateWindow = Number(value);
+    else if (key === 'failure-rate-min-failures')
+      args.failureRateMinFailures = Number(value);
   }
   return args;
 }
@@ -156,16 +203,50 @@ function collectRunDirs(dataDir) {
 }
 
 /**
- * Agrega los resultados. Devuelve candidatos, insufficient-data y flaky.
+ * Lee el SHA del commit de un run (si existe) buscando `run-metadata.json`
+ * en el directorio del junit o en hasta 3 directorios padre (layout
+ * `.flaky-data/<run-id>/<artifact>/reports/junit.xml`).
+ */
+export function readRunSha(junitFile) {
+  let dir = path.dirname(junitFile);
+  for (let depth = 0; depth < 4; depth += 1) {
+    const candidate = path.join(dir, 'run-metadata.json');
+    if (fs.existsSync(candidate)) {
+      try {
+        const meta = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+        if (meta && typeof meta.sha === 'string' && meta.sha.length > 0)
+          return meta.sha;
+      } catch {
+        // metadato ilegible → se sigue buscando hacia arriba
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+/**
+ * Agrega los resultados. Devuelve candidatos, insufficient-data y flaky, y
+ * además la señal cross-run (mismo SHA con outcomes flippantes) y la política
+ * de failure-rate (≥3 fallos en los últimos 5 runs).
  * La clave de un test es `fichero::nombre completo del test` (estable entre runs).
  */
-export function aggregate(junitFiles, retryEvidenceByJUnit) {
+export function aggregate(junitFiles, retryEvidenceByJUnit, options = {}) {
+  const {
+    shaByJUnit = new Map(),
+    defaultSha = null,
+    failureRateWindow = FAILURE_RATE_WINDOW,
+    failureRateMinFailures = FAILURE_RATE_MIN_FAILURES,
+  } = options;
   const stats = new Map(); // key → { file, name, runs, passed, flaky, skipped }
 
   for (const junitFile of junitFiles) {
     const xml = fs.readFileSync(junitFile, 'utf8', 'utf8');
     const cases = parseJUnit(xml);
     const retryMap = retryEvidenceByJUnit.get(junitFile) || new Map();
+    const sha = shaByJUnit.get(junitFile) ?? defaultSha ?? null;
 
     for (const testCase of cases) {
       // El JUnit no distingue "pasa" de "pasa tras retry": se busca la
@@ -189,6 +270,8 @@ export function aggregate(junitFiles, retryEvidenceByJUnit) {
           passed: 0,
           flakyRuns: 0,
           skippedRuns: 0,
+          outcomes: [],
+          shaOutcomes: new Map(),
         };
         stats.set(testCase.key, entry);
       }
@@ -196,18 +279,48 @@ export function aggregate(junitFiles, retryEvidenceByJUnit) {
         entry.skippedRuns += 1;
         continue; // un test omitido no cuenta como ejecución ni como fallo
       }
+      const failed = testCase.failed || testCase.errored;
       entry.runs += 1;
-      if (!testCase.failed && !testCase.errored) entry.passed += 1;
-      if (flaky && !testCase.failed && !testCase.errored) entry.flakyRuns += 1;
+      entry.outcomes.push(!failed);
+      if (!failed) entry.passed += 1;
+      if (flaky && !failed) entry.flakyRuns += 1;
+      if (sha) {
+        const bucket = entry.shaOutcomes.get(sha) || { passed: 0, failed: 0 };
+        if (failed) bucket.failed += 1;
+        else bucket.passed += 1;
+        entry.shaOutcomes.set(sha, bucket);
+      }
     }
   }
 
   const candidates = [];
   const insufficient = [];
   const flaky = [];
+  const crossRunFlaky = [];
+  const failureRateFlaky = [];
+  const records = [];
 
   for (const entry of stats.values()) {
     const passRate = entry.runs > 0 ? entry.passed / entry.runs : 0;
+    const recent = entry.outcomes.slice(-failureRateWindow);
+    const recentFailures = recent.filter((ok) => !ok).length;
+    let consecutivePasses = 0;
+    for (let i = entry.outcomes.length - 1; i >= 0; i -= 1) {
+      if (!entry.outcomes[i]) break;
+      consecutivePasses += 1;
+    }
+    const crossRun = [];
+    for (const [sha, bucket] of entry.shaOutcomes) {
+      // ≥2 runs del mismo SHA con outcome pass y fail → flaky cross-run.
+      if (bucket.passed > 0 && bucket.failed > 0) {
+        crossRun.push({
+          sha,
+          passed: bucket.passed,
+          failed: bucket.failed,
+          runs: bucket.passed + bucket.failed,
+        });
+      }
+    }
     const record = {
       file: entry.file,
       name: entry.name,
@@ -215,8 +328,14 @@ export function aggregate(junitFiles, retryEvidenceByJUnit) {
       passed: entry.passed,
       passRate: Number(passRate.toFixed(3)),
       flakyRuns: entry.flakyRuns,
+      recentFailures,
+      consecutivePasses,
+      crossRunFlaky: crossRun,
     };
+    records.push(record);
     if (entry.flakyRuns > 0) flaky.push(record);
+    if (crossRun.length > 0) crossRunFlaky.push(record);
+    if (recentFailures >= failureRateMinFailures) failureRateFlaky.push(record);
     if (entry.runs < MIN_RUNS) insufficient.push(record);
     else if (passRate < PASS_RATE_MIN) candidates.push(record);
   }
@@ -225,8 +344,18 @@ export function aggregate(junitFiles, retryEvidenceByJUnit) {
   candidates.sort(byPassRate);
   flaky.sort((a, b) => b.flakyRuns - a.flakyRuns);
   insufficient.sort((a, b) => a.runs - b.runs);
+  crossRunFlaky.sort(byPassRate);
+  failureRateFlaky.sort((a, b) => b.recentFailures - a.recentFailures);
 
-  return { candidates, insufficient, flaky, totalTests: stats.size };
+  return {
+    candidates,
+    insufficient,
+    flaky,
+    crossRunFlaky,
+    failureRateFlaky,
+    records,
+    totalTests: stats.size,
+  };
 }
 
 /** Cuenta entradas de la lista de cuarentena reutilizando el parser del repo. */
@@ -248,8 +377,193 @@ function countQuarantine(quarantineFile) {
   return count;
 }
 
-function renderMarkdown(result, quarantineCount, windowDays) {
-  const { candidates, insufficient, flaky, totalTests } = result;
+/**
+ * Construye las propuestas de cuarentena (additions) y de restauración
+ * (removals) a partir de la métrica. NUNCA modifica el fichero de cuarentena:
+ * solo produce evidencia para que un PR de bot (merge humano) la aplique.
+ */
+export function buildProposals({
+  result,
+  quarantineEntries = [],
+  today = new Date().toISOString().slice(0, 10),
+  consecutiveRuns = CONSECUTIVE_RUNS_FOR_RESTORATION,
+}) {
+  const records = result.records || [];
+  const quarantined = quarantineEntries.map((entry) => ({
+    test: entry.test,
+    file: entry.file,
+  }));
+
+  const isQuarantined = (record) =>
+    quarantined.some(
+      (entry) =>
+        (entry.test === record.name || entry.test === bareTitle(record.name)) &&
+        entry.file === record.file
+    );
+  const isQuarantinedByTest = (record) =>
+    quarantined.some(
+      (entry) =>
+        entry.test === record.name || entry.test === bareTitle(record.name)
+    );
+
+  const eligible = new Map();
+  for (const record of [
+    ...(result.candidates || []),
+    ...(result.crossRunFlaky || []),
+    ...(result.failureRateFlaky || []),
+  ]) {
+    eligible.set(`${record.file}::${record.name}`, record);
+  }
+
+  const additions = [];
+  const blockedProtected = [];
+  for (const record of eligible.values()) {
+    if (isQuarantinedByTest(record)) continue;
+    if (isProtectedPath(record.file)) {
+      blockedProtected.push({ test: record.name, file: record.file });
+      continue;
+    }
+    const reasons = [];
+    if (record.crossRunFlaky && record.crossRunFlaky.length > 0) {
+      const shas = record.crossRunFlaky
+        .map((c) => c.sha.slice(0, 7))
+        .join(', ');
+      reasons.push(`cross-run flaky (same SHA with flaky outcomes: ${shas})`);
+    }
+    if (record.runs >= MIN_RUNS && record.passRate < PASS_RATE_MIN) {
+      reasons.push(
+        `pass-rate ${(record.passRate * 100).toFixed(1)}% in ${record.runs} runs`
+      );
+    }
+    if (record.recentFailures >= FAILURE_RATE_MIN_FAILURES) {
+      reasons.push(
+        `failure-rate ${record.recentFailures}/${FAILURE_RATE_WINDOW} recent runs`
+      );
+    }
+    additions.push({
+      test: record.name,
+      file: record.file,
+      date: today,
+      reason: reasons.join('; ') || 'flaky evidence',
+      owner: 'unassigned',
+    });
+  }
+
+  const removals = [];
+  for (const entry of quarantined) {
+    const record = records.find(
+      (r) =>
+        r.file === entry.file &&
+        (r.name === entry.test || bareTitle(r.name) === entry.test)
+    );
+    if (record && record.consecutivePasses >= consecutiveRuns) {
+      removals.push({
+        test: entry.test,
+        file: entry.file,
+        consecutivePasses: record.consecutivePasses,
+      });
+    }
+  }
+
+  additions.sort(
+    (a, b) => a.file.localeCompare(b.file) || a.test.localeCompare(b.test)
+  );
+  blockedProtected.sort((a, b) => a.file.localeCompare(b.file));
+
+  return { additions, removals, blockedProtected, isQuarantined };
+}
+
+function yamlQuote(value) {
+  return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+function yamlUnquote(value) {
+  const v = String(value ?? '').trim();
+  if (
+    (v.startsWith('"') && v.endsWith('"') && v.length > 1) ||
+    (v.startsWith("'") && v.endsWith("'") && v.length > 1)
+  ) {
+    return v.slice(1, -1);
+  }
+  return v;
+}
+
+/**
+ * Reescribe el contenido de `.github/flaky-quarantine.yml` aplicando
+ * additions/removals. Pensado para ejecutarse en una RAMA DE BOT: el fichero
+ * solo cambia en main cuando un humano mergea el PR.
+ */
+export function rewriteQuarantine(source, additions = [], removals = []) {
+  if (additions.length === 0 && removals.length === 0) return source;
+  const lines = source.split(/\r?\n/);
+  const start = lines.findIndex((l) =>
+    /^quarantine:\s*(\[\s*\])?\s*(#.*)?$/.test(l)
+  );
+  if (start === -1) {
+    throw new Error('clave "quarantine:" no encontrada en el fichero');
+  }
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^\S/.test(lines[i]) && lines[i].trim() !== '') {
+      end = i;
+      break;
+    }
+  }
+  if (/^quarantine:\s*\[\s*\]\s*(#.*)?$/.test(lines[start])) {
+    lines[start] = 'quarantine:';
+  }
+
+  const removeKeys = new Set(removals.map((r) => `${r.test}::${r.file}`));
+  const spans = [];
+  let current = null;
+  for (let i = start + 1; i < end; i += 1) {
+    const itemMatch = lines[i].match(/^\s*-\s+test:\s*(.*)$/);
+    if (itemMatch) {
+      if (current) spans.push({ ...current, endLine: i });
+      current = { startLine: i, test: yamlUnquote(itemMatch[1]) };
+      continue;
+    }
+    if (current) {
+      const fileMatch = lines[i].match(/^\s+file:\s*(.*)$/);
+      if (fileMatch) current.file = yamlUnquote(fileMatch[1]);
+    }
+  }
+  if (current) spans.push({ ...current, endLine: end });
+
+  const drop = new Set();
+  for (const span of spans) {
+    if (removeKeys.has(`${span.test}::${span.file}`)) {
+      for (let i = span.startLine; i < span.endLine; i += 1) drop.add(i);
+    }
+  }
+
+  const additionLines = [];
+  for (const entry of additions) {
+    additionLines.push(`  - test: ${yamlQuote(entry.test)}`);
+    additionLines.push(`    file: ${yamlQuote(entry.file)}`);
+    additionLines.push(`    date: ${yamlQuote(entry.date)}`);
+    additionLines.push(`    reason: ${yamlQuote(entry.reason)}`);
+    additionLines.push(`    owner: ${yamlQuote(entry.owner)}`);
+  }
+
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (i === end) out.push(...additionLines);
+    if (!drop.has(i)) out.push(lines[i]);
+  }
+  if (end >= lines.length) out.push(...additionLines);
+  return out.join('\n');
+}
+
+function renderMarkdown(result, quarantineCount, windowDays, proposals) {
+  const {
+    candidates,
+    insufficient,
+    flaky,
+    crossRunFlaky = [],
+    failureRateFlaky = [],
+    totalTests,
+  } = result;
   const share = totalTests > 0 ? quarantineCount / totalTests : 0;
   const shareAlert = share >= QUARANTINE_SHARE_MAX;
 
@@ -287,6 +601,81 @@ function renderMarkdown(result, quarantineCount, windowDays) {
     lines.push('| --- | --- | --- |');
     for (const f of flaky) {
       lines.push(`| ${escapePipes(f.name)} | \`${f.file}\` | ${f.flakyRuns} |`);
+    }
+  }
+
+  lines.push('', '### Cross-run flaky (mismo SHA, outcomes flippantes)', '');
+  if (!crossRunFlaky.length) {
+    lines.push(
+      '_Ninguno: ningún test cambió de outcome dentro del mismo SHA._'
+    );
+  } else {
+    lines.push('| Test | Fichero | SHA (pass/fail) |');
+    lines.push('| --- | --- | --- |');
+    for (const f of crossRunFlaky) {
+      const shas = f.crossRunFlaky
+        .map((c) => `${c.sha.slice(0, 7)} (${c.passed}/${c.failed})`)
+        .join(', ');
+      lines.push(`| ${escapePipes(f.name)} | \`${f.file}\` | ${shas} |`);
+    }
+  }
+
+  lines.push(
+    '',
+    `### Failure-rate policy (≥${FAILURE_RATE_MIN_FAILURES} fallos en los últimos ${FAILURE_RATE_WINDOW} runs)`,
+    ''
+  );
+  if (!failureRateFlaky.length) {
+    lines.push('_Ninguno por debajo de la política de failure-rate._');
+  } else {
+    lines.push('| Test | Fichero | Fallos últimos 5 |');
+    lines.push('| --- | --- | --- |');
+    for (const f of failureRateFlaky) {
+      lines.push(
+        `| ${escapePipes(f.name)} | \`${f.file}\` | ${f.recentFailures}/${FAILURE_RATE_WINDOW} |`
+      );
+    }
+  }
+
+  if (proposals) {
+    lines.push(
+      '',
+      '### Propuestas de cuarentena (PR bot — requiere merge humano)',
+      ''
+    );
+    if (!proposals.additions.length) {
+      lines.push('_Sin propuestas de alta._');
+    } else {
+      lines.push('| Test | Fichero | Motivo |');
+      lines.push('| --- | --- | --- |');
+      for (const p of proposals.additions) {
+        lines.push(
+          `| ${escapePipes(p.test)} | \`${p.file}\` | ${escapePipes(p.reason)} |`
+        );
+      }
+    }
+    if (proposals.blockedProtected.length) {
+      lines.push('');
+      lines.push(
+        `> **Protected paths (no cuarentenables):** ${proposals.blockedProtected.length} test(s) omitido(s) de la propuesta ` +
+          `(${proposals.blockedProtected.map((p) => `\`${p.file}\``).join(', ')}).`
+      );
+    }
+    lines.push(
+      '',
+      '### Propuestas de restauración (PR bot — requiere merge humano)',
+      ''
+    );
+    if (!proposals.removals.length) {
+      lines.push('_Sin propuestas de retirada._');
+    } else {
+      lines.push('| Test | Fichero | Runs consecutivos en verde |');
+      lines.push('| --- | --- | --- |');
+      for (const p of proposals.removals) {
+        lines.push(
+          `| ${escapePipes(p.test)} | \`${p.file}\` | ${p.consecutivePasses} |`
+        );
+      }
     }
   }
 
@@ -374,9 +763,47 @@ function main() {
     }
   }
 
-  const result = aggregate(junitFiles, retryEvidenceByJUnit);
+  const shaByJUnit = new Map();
+  for (const junitFile of junitFiles) {
+    const sha = readRunSha(junitFile);
+    if (sha) shaByJUnit.set(junitFile, sha);
+  }
+
+  const result = aggregate(junitFiles, retryEvidenceByJUnit, {
+    shaByJUnit,
+    defaultSha: args.sha,
+    failureRateWindow: args.failureRateWindow,
+    failureRateMinFailures: args.failureRateMinFailures,
+  });
+
+  let quarantineEntries = [];
+  if (fs.existsSync(args.quarantine)) {
+    try {
+      quarantineEntries = parseQuarantine(
+        fs.readFileSync(args.quarantine, 'utf8')
+      );
+    } catch (error) {
+      console.log(
+        `::warning::quarantine ilegible (${args.quarantine}): ${error.message}`
+      );
+    }
+  }
+
+  const today = args.today || new Date().toISOString().slice(0, 10);
+  const proposals = buildProposals({
+    result,
+    quarantineEntries,
+    today,
+    consecutiveRuns: args.consecutiveRuns,
+  });
+
   const quarantineCount = countQuarantine(args.quarantine);
-  const markdown = renderMarkdown(result, quarantineCount, windowDays);
+  const markdown = renderMarkdown(
+    result,
+    quarantineCount,
+    windowDays,
+    proposals
+  );
 
   console.log(markdown);
 
@@ -390,12 +817,54 @@ function main() {
           passRateMin: PASS_RATE_MIN,
           quarantineCount,
           ...result,
+          proposals: {
+            additions: proposals.additions,
+            removals: proposals.removals,
+            blockedProtected: proposals.blockedProtected,
+          },
         },
         null,
         2
       )
     );
     console.log(`\nMétrica escrita en ${args.jsonOut}`);
+  }
+
+  if (args.proposalsOut) {
+    fs.writeFileSync(
+      args.proposalsOut,
+      JSON.stringify(
+        {
+          today,
+          additions: proposals.additions,
+          removals: proposals.removals,
+          blockedProtected: proposals.blockedProtected,
+        },
+        null,
+        2
+      )
+    );
+    console.log(`\nPropuestas escritas en ${args.proposalsOut}`);
+  }
+
+  // Auto-quarantine / auto-restore = PROPUESTA en rama de bot (PR con merge
+  // humano). Sin `--apply-proposals` este script NUNCA escribe la lista.
+  if (
+    args.applyProposals &&
+    (proposals.additions.length > 0 || proposals.removals.length > 0)
+  ) {
+    const original = fs.readFileSync(args.quarantine, 'utf8');
+    const next = rewriteQuarantine(
+      original,
+      proposals.additions,
+      proposals.removals
+    );
+    if (next !== original) {
+      fs.writeFileSync(args.quarantine, next);
+      console.log(
+        `\nPropuestas aplicadas a ${args.quarantine} (rama de bot; requiere PR + merge humano).`
+      );
+    }
   }
 
   // Los candidatos y la alerta de share son ADVISORY: exit 0 siempre que la

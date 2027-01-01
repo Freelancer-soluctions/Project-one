@@ -108,7 +108,7 @@ function primaryTarget(policy) {
 
 export function evaluateDrill({ drill, policy, now = new Date() } = {}) {
   const errors = [];
-  const checks = {};
+  const checks = { rto: false, rpo: false, teardown: false, costBudget: false };
   const nowDate = now instanceof Date ? now : parseDate(now);
   if (!nowDate) {
     return {
@@ -244,6 +244,7 @@ export function evaluateDrill({ drill, policy, now = new Date() } = {}) {
       errors.push(
         `drill took ${drillDurationMinutes} min (max ${policy.drillMaxDurationMinutes}); ephemeral cost too high`
       );
+      checks.costBudget = false;
     } else {
       checks.costBudget = true;
     }

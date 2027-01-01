@@ -24,6 +24,10 @@ export default mergeConfig(
       globalSetup: ['./tests/narrow/globalSetup.ts'],
       setupFiles: ['./tests/setupTest.ts'],
       include: ['src/**/*.narrow.integration.test.ts'],
+      // Los archivos comparten una única base de datos; ejecutarlos en serie
+      // evita que un TRUNCATE de un archivo borre filas de otro (change
+      // `ci-narrow-integration-gaps`, tarea 2.1).
+      fileParallelism: false,
       testTimeout: 30000,
       // El arranque/parada del contenedor y las migraciones viven en globalSetup,
       // pero se da margen al primer test que importa el cliente Prisma.

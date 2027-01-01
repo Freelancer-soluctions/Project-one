@@ -23,6 +23,7 @@
  */
 export function pickDirty(data, dirtyFields) {
   if (!dirtyFields || typeof dirtyFields !== 'object') return {};
+  if (!data || typeof data !== 'object') return {};
 
   return Object.keys(dirtyFields).reduce((acc, key) => {
     const dirtyVal = dirtyFields[key];
@@ -32,7 +33,7 @@ export function pickDirty(data, dirtyFields) {
       acc[key] = data[key];
     } else if (isObject(dirtyVal)) {
       // Objeto anidado — recursión para campos como address.street
-      const nested = pickDirty(data[key], dirtyVal);
+      const nested = pickDirty(data?.[key], dirtyVal);
       if (Object.keys(nested).length > 0) {
         acc[key] = nested;
       }

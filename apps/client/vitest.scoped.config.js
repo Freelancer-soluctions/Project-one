@@ -1,4 +1,5 @@
 import { mergeConfig, defineConfig } from 'vitest/config';
+
 import baseConfig from './vitest.config.js';
 
 // Runs scoped (`--changed` + `--coverage.changed`) con thresholds nativos

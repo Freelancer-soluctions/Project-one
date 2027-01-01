@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import React from 'react';
 import { configureStore } from '@reduxjs/toolkit';
+
 import { NotesColumn } from './NotesColumn';
 
 vi.mock('react-redux', async (importOriginal) => {
@@ -13,28 +14,15 @@ vi.mock('react-redux', async (importOriginal) => {
   };
 });
 
-vi.mock('../api/notesAPI', () => ({
+vi.mock('@/api/notesAPI', () => ({
   useToggleFavoriteMutation: () => [() => {}, { isLoading: false }],
+  useMarkMentionsReadMutation: () => [() => {}, { isLoading: false }],
   useGetAllHashtagsQuery: () => ({ data: { data: [] } }),
   useGetAllNotesColumnsQuery: () => ({ data: { data: [] } }),
   useGetMentionsByNoteIdQuery: () => ({ data: { data: [] }, isLoading: false }),
 }));
 
-vi.mock('../hooks', () => ({
-  useGetActiveUsers: () => ({
-    dataUsers: [],
-    isLoadingUsers: false,
-    isFetchingUsers: false,
-  }),
-  useGetHashtagItems: () => ({ hashtagItems: [] }),
-  useGetNoteColumns: () => ({
-    dataColumns: [],
-    isLoadingColumns: false,
-    isFetchingColumns: false,
-  }),
-}));
-
-vi.mock('@/modules/users/api/usersApi', () => ({
+vi.mock('@/api/usersApi', () => ({
   useGetUsersByStatusQuery: () => ({
     data: { data: [] },
     isLoading: false,

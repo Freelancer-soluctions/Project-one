@@ -1,9 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import PropTypes from 'prop-types';
-import { PERMISSION_TYPES, PERMISSION_STATUS } from '../utils';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
 
 import {
   Form,
@@ -27,8 +27,9 @@ import {
 } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
-import { CalendarIcon } from '@radix-ui/react-icons';
-import { LuPlus, LuSearch, LuEraser } from 'react-icons/lu';
+import { cn } from '@/lib/utils';
+
+import { PERMISSION_TYPES, PERMISSION_STATUS } from '../utils/enums';
 
 const EMPTY_FILTERS = {
   employeeId: '',

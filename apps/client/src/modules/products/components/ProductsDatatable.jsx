@@ -1,7 +1,8 @@
-import { DataTable } from '@/components/dataTable/index';
 import { useTranslation } from 'react-i18next';
 import { format } from 'date-fns';
 import PropTypes from 'prop-types';
+
+import { DataTable } from '@/components/dataTable/dataTable';
 
 /** Cell renderer for short dates (empty when absent). */
 const buildFormattedShortDateCell = (info) =>

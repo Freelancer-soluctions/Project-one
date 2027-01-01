@@ -1,9 +1,9 @@
 import {
   useGetAllProductsStatusQuery,
   useGetAllProductCategoriesQuery,
-} from '../api/productsAPI';
-import { useGetAllProvidersFiltersQuery } from '../../providers/api/providersAPI';
-import { useQueryData } from '@/hooks';
+} from '@/api/productsAPI';
+import { useGetAllProvidersFiltersQuery } from '@/api/providersAPI';
+import { useQueryData } from '@/hooks/useQueryData';
 
 /**
  * Shared hook for Products filter dropdown data.

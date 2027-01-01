@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { useInitializeI18n } from './useInitializeI18n';
 
 const { selected, changeLanguage } = vi.hoisted(() => ({

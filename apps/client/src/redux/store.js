@@ -1,32 +1,35 @@
 // @ts-check
 import { configureStore, combineReducers } from '@reduxjs/toolkit';
-import authSlice from '../modules/auth/slice/authSlice';
-import newsApi from '../modules/news/api/newsAPI';
-import notesApi from '../modules/notes/api/notesAPI';
-import eventsApi from '@/modules/events/api/eventsAPI';
-import homeApi from '@/modules/home/api/homeAPI';
-import productsApi from '@/modules/products/api/productsAPI';
-import providersApi from '@/modules/providers/api/providersAPI';
-import settingsSlice from '@/modules/settings/slice/settingsSlice';
-import settingsProductCategoriesApi from '@/modules/settingsProductCategories/api/SettingsProductCategoriesAPI';
-import warehouseApi from '@/modules/warehouse/api/warehouseAPI';
-import stockApi from '@/modules/stock/api/stockAPI';
-import clientsApi from '@/modules/clients/api/clientsApi';
-import salesApi from '@/modules/sales/api/salesAPI';
-import purchaseApi from '@/modules/purchase/api/purchaseAPI';
 import storageSession from 'redux-persist/lib/storage/session';
 import { persistStore, persistReducer } from 'redux-persist';
+
+import { injectStore } from '@/config/axios';
+import notesApi from '@/api/notesAPI';
+import eventsApi from '@/api/eventsAPI';
+import homeApi from '@/modules/home/api/homeAPI';
+import productsApi from '@/api/productsAPI';
+import providersApi from '@/api/providersAPI';
+import settingsSlice from '@/redux/settingsSlice';
+import settingsProductCategoriesApi from '@/modules/settingsProductCategories/api/SettingsProductCategoriesAPI';
+import warehouseApi from '@/api/warehouseAPI';
+import stockApi from '@/api/stockAPI';
+import clientsApi from '@/api/clientsApi';
+import salesApi from '@/modules/sales/api/salesAPI';
+import purchaseApi from '@/modules/purchase/api/purchaseAPI';
+import authSlice from '@/redux/authSlice';
 import inventoryMovementApi from '@/modules/inventoryMovement/api/inventoryMovementAPI';
-import usersApi from '@/modules/users/api/usersApi';
+import usersApi from '@/api/usersApi';
 import expensesApi from '@/modules/expenses/api/expensesApi';
 import attendanceApi from '@/modules/attendance/api/attendanceApi';
-import employeesApi from '@/modules/employees/api/employeesApi';
+import employeesApi from '@/api/employeesApi';
 import payrollApi from '@/modules/payroll/api/payrollApi';
 import performanceEvaluationApi from '@/modules/performanceEvaluation/api/performanceEvaluationApi';
-import vacationApi from '@/modules/vacation/api/vacationApi';
+import vacationApi from '@/api/vacationApi';
 import permissionApi from '@/modules/permission/api/permissionApi';
 import clientOrderApi from '@/modules/clientOrder/api/clientOrderApi';
 import providerOrderApi from '@/modules/providerOrder/api/providerOrderApi';
+
+import newsApi from '../modules/news/api/newsAPI';
 
 const persistConfig = {
   key: 'root',
@@ -114,6 +117,7 @@ const store = configureStore({
 // store.subscribe(() => {
 //   console.log('Estado persistido:', store.getState());
 // });
+injectStore(store);
 const persistor = persistStore(store);
 
 export { store, persistor };

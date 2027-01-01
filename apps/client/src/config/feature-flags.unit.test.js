@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   ALL_FLAGS_OFF,
   createFlagClient,

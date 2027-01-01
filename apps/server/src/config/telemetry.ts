@@ -17,10 +17,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import {
-  httpRequestDurationMs,
-  httpRequestsTotal,
-} from '../socket/monitor/metrics.js';
+import { httpRequestDurationMs, httpRequestsTotal } from '../metrics.js';
 
 export const OTEL_ENDPOINT_ENV = 'OTEL_EXPORTER_OTLP_ENDPOINT';
 export const OTEL_SERVICE_NAME_ENV = 'OTEL_SERVICE_NAME';

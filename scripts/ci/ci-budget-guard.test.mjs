@@ -177,4 +177,27 @@ describe('runBudgetGuard', () => {
     });
     expect(result.ok).toBe(true);
   });
+
+  it('fails closed in private mode when cross-stage budget is exceeded', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ visibility: 'private' })
+    );
+    const result = await runBudgetGuard({
+      env: {
+        GITHUB_REPOSITORY: 'org/repo',
+        GITHUB_TOKEN: 't',
+        USAGE_MINUTES: '100',
+        PLANNED_MINUTES: '35',
+      },
+      fetchImpl,
+      crossStage: [
+        {
+          name: 'soak',
+          monthlyMinutes: 3000,
+        },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    expect(result.crossStage.ok).toBe(false);
+  });
 });

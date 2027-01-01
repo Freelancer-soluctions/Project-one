@@ -3,10 +3,9 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import PropTypes from 'prop-types';
-
-import { PayrollSchema, months } from '../utils'; // Import payroll schema
+import { CalendarIcon } from '@radix-ui/react-icons'; // Using FileTextIcon for payroll
+import { LuFile } from 'react-icons/lu';
 
 import {
   Dialog,
@@ -41,9 +40,11 @@ import { Calendar } from '@/components/ui/calendar'; // Keep for potential date 
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { CalendarIcon } from '@radix-ui/react-icons'; // Using FileTextIcon for payroll
-import { LuFile } from 'react-icons/lu';
+import { cn } from '@/lib/utils';
 import { pickDirty } from '@/utils/pickDirty';
+
+import { months } from '../utils/enums';
+import { PayrollSchema } from '../utils/schema';
 
 /** Normalizes a raw row to form values (Selects need strings). */
 const mapRowToFormValues = (row) => ({

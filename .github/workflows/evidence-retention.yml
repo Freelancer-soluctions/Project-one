@@ -92,17 +92,17 @@ jobs:
           gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
             | jq -s '[.[].artifacts[]]' > stage11-reports/github-artifacts.json
           echo '[]' > stage11-reports/class-c-objects.json
-          KEYS="$(aws s3api list-objects-v2 --bucket "${CLASS_C_BUCKET}" --query 'Contents[].Key' --output text 2>/dev/null || true)"
-          if [ -n "${KEYS}" ] && [ "${KEYS}" != "None" ]; then
-            : > stage11-reports/class-c-raw.jsonl
-            for key in ${KEYS}; do
-              HEAD_JSON="$(aws s3api head-object --bucket "${CLASS_C_BUCKET}" --key "${key}" --output json 2>/dev/null || echo '{}')"
-              jq -n --arg key "${key}" --argjson head "${HEAD_JSON}" \
-                '{key: $key, lastModified: ($head.LastModified // null), objectLockMode: ($head.ObjectLockMode // null), objectLockRetainUntilDate: ($head.ObjectLockRetainUntilDate // null), size: ($head.ContentLength // null)}' \
-                >> stage11-reports/class-c-raw.jsonl
-            done
-            jq -s '.' stage11-reports/class-c-raw.jsonl > stage11-reports/class-c-objects.json
-          fi
+          : > stage11-reports/class-c-raw.jsonl
+          aws s3api list-objects-v2 --bucket "${CLASS_C_BUCKET}" --query 'Contents[].Key' --output json 2>/dev/null \
+            | jq -r '.[]? // empty' \
+            | while IFS= read -r key; do
+                [ -z "${key}" ] && continue
+                HEAD_JSON="$(aws s3api head-object --bucket "${CLASS_C_BUCKET}" --key "${key}" --output json 2>/dev/null || echo '{}')"
+                jq -n --arg key "${key}" --argjson head "${HEAD_JSON}" \
+                  '{key: $key, lastModified: ($head.LastModified // null), objectLockMode: ($head.ObjectLockMode // null), objectLockRetainUntilDate: ($head.ObjectLockRetainUntilDate // null), size: ($head.ContentLength // null)}' \
+                  >> stage11-reports/class-c-raw.jsonl
+              done
+          jq -s '.' stage11-reports/class-c-raw.jsonl > stage11-reports/class-c-objects.json
 
       - name: Build retention inventory and plan per class
         run: |-
@@ -130,7 +130,9 @@ jobs:
                 SOURCE_ID="$(printf '%s' "${item}" | jq -r '.sourceId // empty')"
                 if [ -z "${SOURCE_ID}" ]; then continue; fi
                 echo "Class A expire: artifact ${SOURCE_ID}"
-                gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}" || true
+                if ! gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}"; then
+                  echo "::warning::No se pudo borrar artifact ${SOURCE_ID} (continuando)"
+                fi
               done
           jq -c '.actions[] | select(.class == "B" and .action == "archive")' stage11-reports/evidence-retention-plan.json \
             | while IFS= read -r item; do
@@ -142,7 +144,9 @@ jobs:
                 gh api "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}/zip" > "${ZIP}"
                 KEY="class-b/$(date -u +%Y/%m/%d)/${NAME}-${SOURCE_ID}.zip"
                 aws s3 cp "${ZIP}" "s3://${CLASS_B_BUCKET}/${KEY}" --sse AES256 --only-show-errors
-                gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}" || true
+                if ! gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/actions/artifacts/${SOURCE_ID}"; then
+                  echo "::warning::No se pudo borrar artifact ${SOURCE_ID} tras archivar (continuando)"
+                fi
               done
 
       - name: Class C disposition (manual approval only)
@@ -157,7 +161,9 @@ jobs:
                   KEY="$(printf '%s' "${item}" | jq -r '.name // empty')"
                   if [ -z "${KEY}" ]; then continue; fi
                   echo "Class C expire (approved): ${KEY}"
-                  aws s3api delete-object --bucket "${CLASS_C_BUCKET}" --key "${KEY}" || true
+                  if ! aws s3api delete-object --bucket "${CLASS_C_BUCKET}" --key "${KEY}"; then
+                    echo "::warning::No se pudo borrar objeto clase C ${KEY} (continuando)"
+                  fi
                 done
           else
             echo "Class C expire omitido: requiere workflow_dispatch con confirm_class_c_expire=true"

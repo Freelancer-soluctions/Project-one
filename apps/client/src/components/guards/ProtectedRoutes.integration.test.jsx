@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { ProtectedRoutes } from './ProtectedRoutes';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router';
+
+import { ProtectedRoutes } from './ProtectedRoutes';
 
 vi.mock('../../utils/jwt-decode', () => ({
   getUserFromToken: () => ({ id: 1 }),

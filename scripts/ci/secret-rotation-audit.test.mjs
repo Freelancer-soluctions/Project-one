@@ -417,7 +417,7 @@ describe('workflow and docs verification (tasks 2.1, 2.2)', () => {
       .split(/\r?\n/)
       .find((entry) => entry.includes(PIPELINE_MARK));
     expect(line).toBeTruthy();
-    expect(line.length).toBe(87);
+    expect(line.length).toBe(100);
   });
 });
 

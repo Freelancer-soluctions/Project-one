@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { LuPlus, LuEraser, LuTags } from 'react-icons/lu';
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -14,14 +18,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { LuPlus, LuEraser, LuTags } from 'react-icons/lu';
 import { FavoriteToggle } from '@/components/favoriteToggle/favoriteToggle';
-import { useTranslation } from 'react-i18next';
-import PropTypes from 'prop-types';
+import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { useGetHashtagItems } from '../hooks/useGetHashtagItems';
+import { useGetNoteColumns } from '../hooks/useGetNoteColumns';
+
 import { HashtagsSelector } from './NotesHashtagSelector';
 import { HashtagCreator } from './NotesHashtagCreator';
-import { useGetHashtagItems, useGetNoteColumns } from '../hooks/index';
-import { FIELD_LIMITS } from '@/config/fieldLimits';
 
 /** Search input bound to filters.searchTerm. */
 function SearchInput({ value, onSearch }) {

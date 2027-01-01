@@ -2,6 +2,9 @@ import { useEffect, useMemo, useCallback, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { LuTrash2, LuShoppingCart } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
 import { pickDirty } from '@/utils/pickDirty';
 import { sumLineItems } from '@/utils/money';
 import { buildCreatePayload } from '@/utils/buildCreatePayload';
@@ -31,17 +34,16 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { LuTrash2, LuShoppingCart } from 'react-icons/lu';
-import PropTypes from 'prop-types';
-import { SaleSchema } from '../utils';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/components/ui/use-toast';
-import { StatusPaymentPanel } from '@/components/statusPaymentPanel';
+import { StatusPaymentPanel } from '@/components/statusPaymentPanel/StatusPaymentPanel';
 import {
   NO_PAYMENT_METHOD,
   PAYMENT_METHOD_OPTIONS,
   paymentMethodLabelKey,
 } from '@/utils/salePurchaseStatus';
+
+import { SaleSchema } from '../utils/schema';
 
 /** Clears the form and closes the dialog. */
 const makeCloseHandler =

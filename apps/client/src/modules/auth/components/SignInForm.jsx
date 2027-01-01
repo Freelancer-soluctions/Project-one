@@ -1,9 +1,12 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { signInSchema } from '../utils/schema';
 import { Link, useNavigate } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
-import { signInFetch } from '../slice/authSlice';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
+
+import { signInFetch } from '@/redux/authSlice';
 import {
   Form,
   FormControl,
@@ -14,10 +17,9 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+
 import { Spinner } from '../../../components/loader/Spinner';
-import { useEffect, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
-import PropTypes from 'prop-types';
+import { signInSchema } from '../utils/schema';
 
 /** Sign-in input field (email/password). */
 function SignInTextField({

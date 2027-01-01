@@ -1,285 +1,343 @@
-# Módulo: Expenses (Server + Client)
+# Módulo: Expenses (Gastos) — Server + Client
 
-> Documentación técnica del módulo **Expenses**. arc42 / C4 / IEEE 1016.
-> Backend: `apps/server/src/modules/expenses/`. Client: `apps/client/src/modules/expenses/`.
+> Documentación técnica **actualizada** del módulo **Expenses**.
+> arc42 / C4 / IEEE 1016 · End-to-end (frontend → backend).
+> Backend: `apps/server/src/modules/expenses/` (TypeScript). Client: `apps/client/src/modules/expenses/`.
+> **Estado real**: CRUD de gastos operativo con proveedor opcional y categoría/pago tipados; filtros y filtering de cliente con brechas menores (ver §13). Última revisión: 2026-12-28.
 
 ---
 
 ## 1. Metadatos
 
-| Campo            | Valor                               |
-| ---------------- | ----------------------------------- |
-| **Módulo**       | `expenses`                          |
-| **Estado**       | Released                            |
-| **Path Server**  | `apps/server/src/modules/expenses/` |
-| **Path Client**  | `apps/client/src/modules/expenses/` |
-| **Base URL API** | `/api/v1/expenses`                  |
+| Campo            | Valor                                                                         |
+| ---------------- | ----------------------------------------------------------------------------- |
+| **Módulo**       | `expenses`                                                                    |
+| **Estado real**  | Operativo (importe Decimal, proveedor opcional, categoría enum)               |
+| **Path Server**  | `apps/server/src/modules/expenses/` (`.ts`)                                   |
+| **Path Client**  | `apps/client/src/modules/expenses/` (`.jsx`, `.js`)                           |
+| **Base URL API** | `/api/v1/expenses`                                                            |
+| **Mounted at**   | `apps/server/src/routes/v1/index.ts:56` → `router.use('/expenses', expenses)` |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-Registro de gastos empresariales categorizados con Prisma native enum `expenseCategory`. Ciclo de vida auditado con
-createdBy/createdOn + updatedBy/updatedOn.
+Registro de **gastos operativos**: descripción, importe (`total` Decimal(18,2)), categoría (`expenseCategory`), método de pago opcional (`paymentMethod`), proveedor opcional (`providerId` → `productProviders`) y evidencia (`receiptUrl` URL http/https). Listado paginado con filtros por descripción/categoría/método/proveedor/rango de fechas/rango de importe y trazabilidad de creación/edición.
 
-Funcionalidades:
+**Funcionalidades previstas:**
 
-- CRUD gastos con categorías (14 tipos, Prisma native enum)
-- Filtros por descripción, categoría, estado, rango de montos, rango de fechas
-- Paginación server-side forzada
-- Auditoría: createdBy/updatedBy con nombres via LEFT JOIN
-- Roles restringidos: ADMIN/MANAGER (USER excluido)
+- Listado paginado con joins a usuarios creador/editor (y proveedor).
+- Alta con validación de proveedor existente.
+- Edición parcial con `updatedBy` y validación de proveedor.
+- Borrado.
+- Validación Joi estricta (categoría enum, método de pago enum, importe > 0 2 decimales, URL de recibo).
+
+**Funcionalidades operativas hoy:** todas las anteriores.
 
 ---
 
 ## 3. Contexto y Alcance
 
-```text
-[Admin / Manager]
-      |
-[Expenses Module] <--CRUD--> [/api/v1/expenses]
-      |
-      |-- N:1 --> [users] (createdBy/updatedBy)
+```
+[Admin/Manager] ──JWT+CSRF──▶ expenses ──▶ /api/v1/expenses
+                                     ├── N:1 ──▶ users (createdBy/updatedBy)
+                                     └── N:1 opcional ──▶ productProviders (providerId, Restrict)
 ```
 
-**In-Scope**: CRUD gastos, filtros, paginación, categorías por enum PostgreSQL.
-
-**Out-of-Scope**: Workflow de aprobación multi-paso, reportes contables, exportación.
+**In-Scope**: CRUD de gastos, categorización, método de pago, proveedor opcional, URL de recibo, filtros y paginación, RBAC.
+**Out-of-Scope**: carga de archivos de recibo (solo URL), aprobación/workflow, contabilidad/IVA, presupuestos, pago efectivo y conciliación, recurrencia.
 
 ---
 
 ## 4. Restricciones
 
-| ID   | Restricción                                             |
-| ---- | ------------------------------------------------------- |
-| C-01 | PostgreSQL + Prisma ORM + native enum `expenseCategory` |
-| C-02 | Express.js + React + RTK Query                          |
-| C-03 | JWT + `verifyToken` obligatorio                         |
-| C-04 | Roles: ADMIN, MANAGER (USER no tiene acceso)            |
-| C-05 | Paginación requerida (lanza error si `take <= 0`)       |
+| ID   | Restricción                                                                                                     |
+| ---- | --------------------------------------------------------------------------------------------------------------- |
+| C-01 | PostgreSQL + Prisma ORM                                                                                         |
+| C-02 | Express + React + RTK Query                                                                                     |
+| C-03 | `verifyToken` en todo el router                                                                                 |
+| C-04 | Roles: **ADMIN, MANAGER** + permisos `canViewExpense`, `canCreateExpense`, `canEditExpense`, `canDeleteExpense` |
+| C-05 | `description` ≤255 req; `total` > 0 con 2 decimales; `category` enum de 14 valores                              |
+| C-06 | `paymentMethod` ∈ {CASH, CARD, TRANSFER, OTHER} opcional; `providerId` opcional y existente                     |
+| C-07 | `receiptUrl` URL http/https ≤2048 opcional                                                                      |
+| C-08 | `providerId` con `onDelete: Restrict`: no se borra proveedor con gastos                                         |
+| C-09 | Paginación `limit` 1..100, `page` 1..1000                                                                       |
 
 ---
 
 ## 5. Stack Tecnológico
 
-Express, Prisma, PostgreSQL, React, RTK Query, Joi, Zod, react-hook-form, date-fns.
+Express, Prisma (`$queryRaw` listado + count), PostgreSQL, Joi, React, RTK Query, React Hook Form + Zod, react-i18next, shadcn/ui, TanStack Table.
 
 ---
 
 ## 6. Arquitectura del Módulo
 
-```text
+```
 apps/server/src/modules/expenses/
-├── routes.js                          # 4 rutas, OpenAPI inline
-├── controller.js                      # 4 handlers
-├── service.js                         # 4 métodos
-├── dao.js                             # raw SQL + Prisma ORM híbrido
-└── schemas/expenses.joi.js            # filters, create, update
+├── types.ts
+├── dao.ts                                   # listado raw + count, providerExists, CRUD
+├── service.ts                               # paginación, validación proveedor, createdBy/updatedBy
+├── controller.ts                            # 4 handlers
+├── routes.ts                                # 4 rutas + RBAC + Joi
+└── schemas/expenses.joi.ts                  # filters, create, update
 
 apps/client/src/modules/expenses/
-├── api/expensesApi.js                 # RTK Query (4 hooks)
-├── components/                        # Datatable, Dialog, FiltersForm
-├── pages/                             # Expenses.jsx
-└── utils/                             # schema.js, enums.js
+├── api/expensesApi.js                       # 4 endpoints RTK Query (tag 'Expenses')
+├── pages/Expenses.jsx
+├── components/ExpensesDatatable.jsx (+ .ui.test + snapshot),
+│             ExpensesDialog.jsx, ExpensesFiltersForm.jsx
+└── utils/{schema.js, enums.js, index.js}    # + schema.test.js, schema.unit.test.js
 ```
 
 ---
 
 ## 7. Building Blocks — Server
 
-### Router
+### Router (routes.ts)
 
-| Método | Ruta   | Middleware                                                                     | Handler             |
-| ------ | ------ | ------------------------------------------------------------------------------ | ------------------- |
-| GET    | `/`    | `canViewExpense` + `validateQueryParams(expenseFiltersSchema)`                 | `getAllExpenses`    |
-| POST   | `/`    | `canCreateExpense` + `validateSchema(expenseCreateSchema)`                     | `createExpense`     |
-| DELETE | `/:id` | `canDeleteExpense` + `validatePathParam`                                       | `deleteExpenseById` |
-| PATCH  | `/:id` | `canEditExpense` + `validatePathParam` + `validateSchema(expenseUpdateSchema)` | `patchExpenseById`  |
+Middleware global: `router.use(verifyToken)`.
 
-Roles: ADMIN, MANAGER.
+| Método | Ruta   | Middlewares                                                                                           | Handler             |
+| ------ | ------ | ----------------------------------------------------------------------------------------------------- | ------------------- |
+| GET    | `/`    | RBAC `{ADMIN,MANAGER + canViewExpense}` → `validateQueryParams(expenseFiltersSchema)`                 | `getAllExpenses`    |
+| POST   | `/`    | RBAC `{ADMIN,MANAGER + canCreateExpense}` → `validateSchema(expenseCreateSchema)`                     | `createExpense`     |
+| DELETE | `/:id` | RBAC `{ADMIN,MANAGER + canDeleteExpense}` → `validatePathParam`                                       | `deleteExpenseById` |
+| PATCH  | `/:id` | RBAC `{ADMIN,MANAGER + canEditExpense}` → `validatePathParam` → `validateSchema(expenseUpdateSchema)` | `patchExpenseById`  |
 
-### Controller
+### Controller (controller.ts)
 
-- `getAllExpenses(req.safeQuery)` → `globalResponse(res, 200, { dataList, total })`
-- `createExpense(req.body, req.userId)` → `globalResponse(res, 201, expense)`
-- `deleteExpenseById(req.params.id)` → `globalResponse(res, 200, { message })`
-- `patchExpenseById(req.params.id, req.body, req.userId)` → `globalResponse(res, 200, expense)`
+- `getAllExpenses(req.safeQuery)` → `200 { dataList, total }`.
+- `createExpense(req.body, req.userId)` → `201`.
+- `deleteExpenseById(id)` → `200 { message: 'Expense deleted successfully' }`.
+- `patchExpenseById(id, req.body, req.userId)` → `200`.
 
-### Service
+### Service (service.ts)
 
-- `getAllExpenses(filters)`: `getSafePagination`, pasa filters + take/skip a DAO
-- `createExpense(data, userId)`: Agrega `createdOn: new Date()`, `createdBy: userId`
-- `deleteExpenseById(id)`: `Number(id)` — aunque el Swagger doc dice "CUID string", Prisma schema es Int autoincrement
-- `patchExpenseById(id, data, userId)`: Agrega `updatedOn: new Date()`, `updatedBy: userId`. `Number(id)`
+- `assertProviderExists(providerId?)`: si viene `providerId` y no existe → `ClientError('Provider not found', 400)`.
+- `getAllExpenses(filters)`: `getSafePagination`, guard `take > 0`, DAO.
+- `createExpense(data, userId)`: valida proveedor; `createdOn = new Date()`, `createdBy = userId`; DAO.
+- `deleteExpenseById(id)`: DAO.
+- `patchExpenseById(id, data, userId)`: valida proveedor si viene; `updatedOn`, `updatedBy = userId`; DAO.
 
-### DAO (raw SQL + Prisma ORM híbrido)
+### DAO (dao.ts)
 
-- `getAllExpenses`: **raw SQL** `$queryRaw` con LEFT JOIN a `users` (userExpenseCreatedName, userExpenseUpdatedName).
-  Filtros: description ILIKE, category ILIKE, status exact match. `ORDER BY createdOn DESC`. Count via
-  `prisma.expenses.count` con misma lógica de filtros (Prisma ORM)
-- **Bug**: Date range filters (`fromDate`/`toDate`) y amount range filters (`minTotal`/`maxTotal`) definidos en Joi pero
-  NO implementados en raw SQL
-- `createExpense`: `prisma.expenses.create` con `userExpenseCreated: { connect }`
-- `patchExpenseById`: Construcción dinámica de `updateData` objeto + `userExpenseUpdated: { connect }`
-- `deleteExpenseById`: `prisma.expenses.delete({ where: { id } })`
+- `getAllExpenses`: `$queryRaw` con joins a `users` (creador/editor) y proveedor; filtros (`description`/`category` contains, `paymentMethod`, `providerId`, rango `createdOn` o fechas, rango `total`); `ORDER BY createdOn DESC`; `LIMIT/OFFSET`; count.
+- `providerExists(id)`: count > 0.
+- `createExpense`: `expenses.create` con `connect` a `userExpenseCreated` y `expenseProvider` opcional.
+- `deleteExpenseById`: delete físico.
+- `patchExpenseById`: update parcial con `connect` de `userExpenseUpdated` y proveedor opcional.
+
+### Validación Joi (schemas/expenses.joi.ts)
+
+```ts
+expenseFiltersSchema: description? ≤255 allow '', category? ≤100 allow '',
+  paymentMethod? (CASH|CARD|TRANSFER|OTHER allow ''), providerId? (int >0 allow ''),
+  fromDate?/toDate? (iso, toDate ≥ fromDate), minTotal? ≥0, maxTotal? ≥ minTotal,
+  limit 1..100, page 1..1000
+expenseCreateSchema:  description ≤255 req, total >0 precision(2) req,
+  category (RENTAL|UTILITIES|SALARIES|SUPPLIES|TRANSPORT|MAINTENANCE|MARKETING|SOFTWARE|
+            PROFESSIONAL_SERVICES|TAXES|BANK_FEES|TRAVEL|TRAINING|OTHER) req,
+  paymentMethod? (enum allow null), providerId? (int >0 allow null),
+  receiptUrl? (uri http/https ≤2048 allow '', null)
+expenseUpdateSchema:  mismos campos opcionales, allow null/'' donde aplique; .min(1)
+```
 
 ---
 
 ## 8. Building Blocks — Client
 
-### RTK Query
+### RTK Query (api/expensesApi.js)
 
-| Endpoint            | Ruta                 | Método |
-| ------------------- | -------------------- | ------ |
-| `getAllExpenses`    | `/expenses` (params) | GET    |
-| `createExpense`     | `/expenses`          | POST   |
-| `updateExpenseById` | `/expenses/${id}`    | PATCH  |
-| `deleteExpenseById` | `/expenses/${id}`    | DELETE |
+Tag `Expenses`. Endpoints: `getAllExpenses` (`GET /expenses` params), `createExpense` (`POST /expenses`), `updateExpenseById` (`PATCH /expenses/:id`), `deleteExpenseById` (`DELETE /expenses/:id`).
 
-Tag: `'Expenses'`. Cache 5 min. Custom hooks: `useQueryData`, `useLoadingState`.
+### Página y componentes
 
-### Components
-
-**ExpensesDatatable**: Columnas — description, total, category, userExpenseCreatedName, createdOn,
-userExpenseUpdatedName, updatedOn.
-
-**ExpensesDialog**: Form con description (Textarea), total (number step=0.01), category (Select con expenseCategories).
-Audit fields deshabilitados. `pickDirty` para PATCH. `parseFloat(data.total)` en submit.
-
-**ExpensesFiltersForm**: Filtros description, category (Select con categorías).
+- **pages/Expenses.jsx**: listado paginado con `useLazyGetAllExpensesQuery` y catálogo de proveedores (`useGetAllProvidersFiltersQuery`), `useQueryData`/`useLoadingState`, filtros, diálogo y alertas.
+- **ExpensesDatatable.jsx** (+ snapshot test): tabla de gastos (descripción, categoría, importe, método, proveedor, recibo, usuarios).
+- **ExpensesDialog.jsx**: formulario con descripción, importe, categoría, método de pago, proveedor, URL de recibo.
+- **ExpensesFiltersForm.jsx**: filtros de descripción/categoría (el schema cliente solo declara `description` y `category`).
 
 ### Utils
 
-**schema.js (Zod)**:
-
-```js
-ExpenseSchema: description (min1), total (preprocess parseFloat → positive number), category (min1).passthrough()
-ExpensesFiltersSchema: description (opt), category (opt)
-```
-
-**enums.js**: `expenseCategories` array con `{ value, labelKey }` para Select.
-
-**⚠️ Category mismatch**: Client enums usa espacios (`'BANK FEES'`, `'PROFESSIONAL SERVICES'`). Server Joi enum usa
-underscores (`'BANK_FEES'`, `'PROFESSIONAL_SERVICES'`). Peticiones de filtro por categoría fallan.
+- `schema.js`: `ExpenseSchema` Zod (`description` min1, `total` preprocess string→number >0, `category` min1, `paymentMethod?`, `providerId?` string, `receiptUrl?` URL ≤200 o `''`, `.passthrough()`); `ExpensesFiltersSchema` (`description?`, `category?`).
+- `enums.js`: categorías de gasto y métodos de pago.
+- `index.js`: re-exports.
 
 ---
 
 ## 9. Modelo de Datos
 
-### `expenses`
+### `expenses` (schema.prisma:944-965)
 
-| Columna       | Tipo              | Constraints        |
-| ------------- | ----------------- | ------------------ |
-| `id`          | `Int`             | PK autoincrement   |
-| `description` | `String`          |                    |
-| `total`       | `Float`           |                    |
-| `category`    | `expenseCategory` | Prisma native enum |
-| `createdBy`   | `Int`             | FK → users.id      |
-| `updatedBy`   | `Int?`            | FK → users.id      |
-| `createdOn`   | `DateTime`        |                    |
-| `updatedOn`   | `DateTime?`       |                    |
+| Columna         | Tipo            | Constraints / default                                      |
+| --------------- | --------------- | ---------------------------------------------------------- |
+| `id`            | Int             | PK autoincrement                                           |
+| `description`   | String          |                                                            |
+| `total`         | Decimal         | Decimal(18,2)                                              |
+| `createdBy`     | Int             | FK → users.id                                              |
+| `updatedBy`     | Int?            | FK → users.id                                              |
+| `createdOn`     | DateTime        | Timestamp(3)                                               |
+| `updatedOn`     | DateTime?       | Timestamp(3)                                               |
+| `category`      | expenseCategory |                                                            |
+| `paymentMethod` | paymentMethod?  |                                                            |
+| `providerId`    | Int?            | FK → productProviders.id (`onDelete: Restrict`) — indexado |
+| `receiptUrl`    | String?         | VarChar(2048)                                              |
 
-### `expenseCategory` (Prisma enum)
+### Enums
 
-```text
-RENTAL, UTILITIES, SALARIES, SUPPLIES, TRANSPORT, MAINTENANCE,
-MARKETING, SOFTWARE, PROFESSIONAL_SERVICES, TAXES, BANK_FEES,
-TRAVEL, TRAINING, OTHER
-```
+`expenseCategory` (schema.prisma:970-986): `RENTAL`, `UTILITIES`, `SALARIES`, `SUPPLIES`, `TRANSPORT`, `MAINTENANCE`, `MARKETING`, `SOFTWARE`, `PROFESSIONAL_SERVICES`, `TAXES`, `BANK_FEES`, `TRAVEL`, `TRAINING`, `OTHER`.
+`paymentMethod` (compartido): `CASH`, `CARD`, `TRANSFER`, `OTHER`.
+
+### Relaciones
+
+`expenses` N:1 `users` (`userExpenseCreated`/`Updated`), N:1 opcional `productProviders` (`expenseProvider`).
 
 ---
 
 ## 10. Contratos de API
 
-### GET /api/v1/expenses
+Base `/api/v1` · Auth Bearer · CSRF en mutaciones. Roles: ADMIN, MANAGER.
 
-Query: `description`, `category`, `status`, `fromDate`, `toDate`, `minTotal`, `maxTotal`, `page`, `limit`.
-Response 200: `{ dataList: [...], total: N }`. Items incluyen `userExpenseCreatedName`, `userExpenseUpdatedName`.
+### `GET /expenses`
 
-### POST /api/v1/expenses
+Query (whitelist): `description?`, `category?`, `paymentMethod?`, `providerId?`, `fromDate?`, `toDate?`, `minTotal?`, `maxTotal?`, `page?`, `limit?`.
+`200` → `{ dataList: [gasto + usuarios + proveedor], total }`.
 
-Body: `{ description, total, category }`.
-Response 201: expense object.
+### `POST /expenses`
 
-### PATCH /api/v1/expenses/:id
+Body `expenseCreateSchema`. `201` · `400` (Joi o proveedor inexistente) · `401` · `403`.
 
-Body: parcial (min 1 field).
-Response 200: expense object.
+### `PATCH /expenses/:id`
 
-### DELETE /api/v1/expenses/:id
+Body parcial `expenseUpdateSchema`. `200` · `400` · `401` · `403` · `404`/`500` (P2025 no mapeado).
 
-Response 200: `{ message }`.
+### `DELETE /expenses/:id`
+
+`200` · `401` · `403` · `404`/`500`.
 
 ---
 
 ## 11. Validación
 
-### Joi (Server)
+### Joi (Server) — `schemas/expenses.joi.ts`
 
-```js
-expenseCreateSchema: description (max255 req), total (float precision2 positive req), category (enum req)
-expenseUpdateSchema: description (max255 null), total (float precision2 positive), category (enum null).min(1)
-expenseFiltersSchema: description (max255), category (max100), status (enum opt),
-                      fromDate (iso), toDate (iso .min(Joi.ref('fromDate'))),
-                      minTotal (min0), maxTotal (conditional), page (int), limit (int)
-```
+`allowUnknown:false`; create con todos los enums y longitudes; update `.min(1)`; filtros con rangos y coherencia `toDate ≥ fromDate`, `maxTotal ≥ minTotal`.
 
-### Zod (Client)
+### Zod (Client) — `utils/schema.js`
 
-```js
-ExpenseSchema: description (min1), total (preprocess parseFloat → positive number), category (min1).passthrough()
-ExpensesFiltersSchema: description (opt), category (opt)
-```
+`total` > 0; `receiptUrl` URL válida o vacío; enums por `category`/`paymentMethod`. `providerId` se maneja como string en el form y se adapta a número.
+
+**Mismatches conocidos:**
+
+- El filtro cliente solo define `description` y `category`, aunque el servidor admite más filtros (método, proveedor, fechas, importe) — el `ExpensesFiltersForm` no los expone todos.
+- `providerId` vacío: el cliente debe convertir `''` → `null`/omitir; el servidor acepta `''`/`null` en create/update.
 
 ---
 
 ## 12. Seguridad
 
-- `verifyToken` global
-- Permisos: canViewExpense, canCreateExpense, canEditExpense, canDeleteExpense
-- Roles: **ADMIN, MANAGER** (USER excluido — único módulo con esta restricción junto con ProviderOrder)
-- Auditoría: createdBy/updatedBy trackeados
+**Limpio (verificado):**
+
+- Auth: `router.use(verifyToken)`.
+- Authz: RBAC por endpoint; solo ADMIN/MANAGER; permisos específicos de gastos; fail-closed.
+- `createdBy`/`updatedBy` desde JWT.
+- Prisma parametrizado (`$queryRaw` con filtros seguros); proveedor validado antes de conectar (evita FK error).
+- Path param validado (`validatePathParam`).
+- `receiptUrl` restringido a http/https (evita `javascript:`/`data:`).
+
+**Hallazgos:**
+
+- **[LOW] A01** — bypass admin en `verifyRole.ts` por `isAdmin`/`roleId===1`/`jwtId===1`.
+- **[MEDIUM] A04** — rate limiter general no registrado.
+- **[LOW] A01** — borrado físico sin auditoría; P2025/P2003 no mapeados.
+- **[LOW] A03** — `receiptUrl` es URL externa; el cliente la renderiza como enlace (verificar `rel=noopener noreferrer` en el datatable).
 
 ---
 
-## 13. Pruebas
+## 13. Bugs y Deuda Técnica (estado real)
 
-Único módulo con archivo de test: `apps/client/src/modules/expenses/schema.test.js`. Script manual con `safeParse` +
-`console.log`, NO integrado con Vitest.
+### CRITICAL / HIGH
+
+Ninguno identificado.
+
+### MEDIUM
+
+- **M-1** `[correctness]` — `expenseFiltersSchema` define filtros de fecha (`fromDate`/`toDate`) y de importe (`minTotal`/`maxTotal`) con `Joi.date().iso()`, pero el DAO/handlers deben mapearlos a `createdOn` y `total`; verificar que el controller/service los pasen completos (el JSDoc habla de `startDate`/`endDate`). Si no se pasan, los filtros se ignoran silenciosamente.
+- **M-2** `[design]` — `ExpensesFiltersSchema` cliente solo declara `description`/`category`; la UI no ofrece filtros de método/fechas/importe/proveedor pese a que el backend los soporta.
+- **M-3** `[correctness]` — `PATCH /:id` y `DELETE /:id`: P2025 (id inexistente) no se mapea a 404 (respuesta 500).
+- **M-4** `[domain:invariant]` — `total` no se valida como `Decimal` con precisión en el DAO; Joi exige 2 decimales, pero el cliente usa `parseFloat` libre (un monto con >2 decimales debería redondearse o rechazarse en el servidor; Joi `precision(2)` lo convierte, no rechaza).
+- **M-5** `[domain:audit]` — delete físico sin trazabilidad y sin restricción por estado.
+
+### LOW / NIT
+
+- **LOW** — `controller.ts` conserva `// console.log(...)` comentados.
+- **LOW** — `category` en filtros es `string` libre (no enum), a diferencia de create/update.
+- **LOW** — `service.ts`: guard `take <= 0` inalcanzable.
+- **LOW** — `schema.js`: `.passthrough().passthrough()` duplicado.
+- **NIT** — `ExpensesDatatable` con snapshot; sin tests de `ExpensesDialog`/`ExpensesFiltersForm`.
+
+### Reglas de negocio (invariantes)
+
+| #   | Regla                               | Cumple?                                            |
+| --- | ----------------------------------- | -------------------------------------------------- |
+| R1  | `total` > 0 con 2 decimales         | ✅ Joi `precision(2)`; ⚠️ parseFloat cliente (M-4) |
+| R2  | `category` en enum de 14 valores    | ✅ Joi + BD                                        |
+| R3  | `paymentMethod` en enum o nulo      | ✅ Joi + BD                                        |
+| R4  | `providerId` existe si se envía     | ✅ service (`400`)                                 |
+| R5  | No borrar proveedor con gastos      | ✅ FK Restrict                                     |
+| R6  | `receiptUrl` http/https ≤2048       | ✅ Joi + Zod                                       |
+| R7  | `createdBy`/`updatedBy` desde token | ✅ controller/service                              |
+| R8  | Filtros de fecha/importe funcionan  | ❌/⚠️ verificar mapeo (M-1)                        |
+| R9  | PATCH/DELETE inexistente → 404      | ❌ P2025 sin mapear (M-3)                          |
+| R10 | Borrado con trazabilidad            | ❌ delete físico                                   |
 
 ---
 
-## 14. Riesgos y Deuda Técnica
+## 14. Cobertura y Tests
 
-| ID   | Descripción                                                                                                                | Severidad |
-| ---- | -------------------------------------------------------------------------------------------------------------------------- | --------- |
-| R-01 | **Category enum mismatch**: Client envía `'BANK FEES'` (espacio), server espera `'BANK_FEES'` (underscore). Filtros rotos. | **HIGH**  |
-| R-02 | **Date range filters no implementados**: `fromDate`/`toDate` en Joi pero NO en raw SQL.                                    | MEDIUM    |
-| R-03 | **Range filters no implementados**: `minTotal`/`maxTotal` en Joi pero NO en SQL.                                           | MEDIUM    |
-| R-04 | **Sin tests Vitest**: schema.test.js es script manual.                                                                     | HIGH      |
-| R-05 | **Swagger docs inconsistentes**: ID documentado como "CUID string" pero Prisma schema es `Int`.                            | LOW       |
+- **Server**: `tests/integration/expenses/expenses-payment-supplier.integration.test.ts`.
+- **Client**: `schema.test.js`, `schema.unit.test.js`, `ExpensesDatatable.ui.test.jsx` (+ snapshot).
+- **E2E**: sin spec propia.
 
 ---
 
-## 15. Glosario
+## 15. Seguridad y Permisos (detalle)
 
-| Término             | Definición                                                   |
-| ------------------- | ------------------------------------------------------------ |
-| **expenseCategory** | Prisma native enum PostgreSQL — 14 categorías de gasto       |
-| **Native enum**     | Tipo de dato PostgreSQL almacenado como enum, no como string |
+Permisos seedeados: `canViewExpense`, `canCreateExpense`, `canEditExpense`, `canDeleteExpense`. Roles: `ADMIN`, `MANAGER` (USER no). `verifyRole`: ADMIN bypass; no-admin requiere rol + permiso (fail-closed). Sin gating de permisos en frontend.
 
 ---
 
-## 16. Apéndices
+## 16. Glosario
+
+| Término             | Definición                                              |
+| ------------------- | ------------------------------------------------------- |
+| **expense**         | Gasto operativo con importe, categoría y método de pago |
+| **expenseCategory** | Enum de 14 categorías contables de gasto                |
+| **paymentMethod**   | CASH / CARD / TRANSFER / OTHER                          |
+| **receiptUrl**      | URL de evidencia del pago (sin subida de archivo en v1) |
+| **providerId**      | Proveedor opcional (`productProviders`)                 |
+
+---
+
+## 17. Apéndices
 
 ### Archivos
 
-```text
-SERVER: routes.js (261), controller.js (100), service.js (87), dao.js (163), schemas/expenses.joi.js (59)
-CLIENT: api/expensesApi.js (67), pages/Expenses.jsx (235), 3 components, utils/schema.js (32), utils/enums.js (37)
+```
+SERVER: types.ts, dao.ts, service.ts, controller.ts, routes.ts,
+        schemas/expenses.joi.ts
+CLIENT: api/expensesApi.js, pages/Expenses.jsx,
+        ExpensesDatatable.jsx (+ .ui.test + snapshot), ExpensesDialog.jsx,
+        ExpensesFiltersForm.jsx, utils/{schema.js,enums.js,index.js} + tests
 ```
 
-### Middleware Stack
+### Middleware Stack (global, app.ts)
 
-`verifyToken` → `checkRoleAuthOrPermisssion` → `validateQueryParams/validateSchema/validatePathParam` → Controller →
-Service → DAO
+`helmet` → `permissions-policy` → `express.urlencoded` → `express.json` → `cookieParser` → `cors` → `telemetry` → `csrfConditional` en `/api/v1` → rutas → 404 → `sentry` → `errorHandler`. Router de expenses: `verifyToken` global + RBAC/Joi por ruta.
+
+### Referencias
+
+- `docs/application-context.md` §4, §8
+- `apps/server/prisma/schema.prisma:944-986`
+- `apps/server/src/modules/providers/`

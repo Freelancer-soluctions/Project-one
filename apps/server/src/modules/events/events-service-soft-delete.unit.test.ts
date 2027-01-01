@@ -16,11 +16,15 @@ const eventRow = (overrides: Partial<events> = {}): events => ({
   createdBy: 1,
   createdOn: new Date('2024-01-01T00:00:00.000Z'),
   updatedOn: null,
+  updatedBy: null,
   deletedAt: null,
   deletedBy: null,
   eventTypeId: 1,
   capacity: 10,
   attendeeCount: 0,
+  remindersEnabled: true,
+  reminder24hSentAt: null,
+  reminder1hSentAt: null,
   ...overrides,
 });
 
@@ -32,6 +36,7 @@ vi.mock('../../config/db.js', () => ({
 
 vi.mock('./dao.js', () => ({
   softDeleteEventById: vi.fn(),
+  getAttendeeUserIdsForEvent: vi.fn(),
   restoreEventById: vi.fn(),
   updateEventById: vi.fn(),
   getEventById: vi.fn(),
@@ -65,12 +70,14 @@ describe('Events Service – Soft Delete (Unit)', () => {
     mockedEventDao.restoreEventById.mockResolvedValue(mockEvent);
     mockedEventDao.updateEventById.mockResolvedValue(eventRow());
     mockedEventDao.getEventById.mockResolvedValue(mockEvent);
+    mockedEventDao.getAttendeeUserIdsForEvent.mockResolvedValue([]);
 
     if (overrides && typeof overrides === 'function') overrides();
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockedEventDao.getAttendeeUserIdsForEvent.mockResolvedValue([]);
   });
 
   // 9.8 deleteEventById passes userId to DAO and translates status codes
@@ -112,12 +119,16 @@ describe('Events Service – Soft Delete (Unit)', () => {
       endTime: new Date(Date.UTC(1970, 0, 1, 11, 0)),
     });
 
-    const result = await eventService.updateEventById(1, {
-      deletedAt: null,
-      title: 'New Title',
-    });
+    const result = await eventService.updateEventById(
+      1,
+      {
+        deletedAt: null,
+        title: 'New Title',
+      },
+      1
+    );
 
-    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1);
+    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1, 1);
     expect(result!.deletedAt).toBeNull();
     expect(result!.deletedBy).toBeNull();
     expect(result!.title).toBe('New Title');
@@ -128,10 +139,14 @@ describe('Events Service – Soft Delete (Unit)', () => {
     setupMocks();
     mockedEventDao.restoreEventById.mockResolvedValue(mockActiveEvent);
 
-    const result = await eventService.updateEventById(1, { deletedAt: null });
+    const result = await eventService.updateEventById(
+      1,
+      { deletedAt: null },
+      1
+    );
 
     // Service always calls restoreEventById for restore requests
-    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1);
+    expect(mockedEventDao.restoreEventById).toHaveBeenCalledWith(1, 1);
     expect(result!.deletedAt).toBeNull();
     expect(result!.id).toBe(1);
   });

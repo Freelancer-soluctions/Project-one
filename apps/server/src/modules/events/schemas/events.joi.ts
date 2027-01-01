@@ -28,10 +28,10 @@ const startBeforeEndValidator = (
 };
 
 export const EventsCreateSchema = Joi.object({
-  title: Joi.string().max(50).required(),
+  title: Joi.string().max(100).required(),
   description: Joi.string().max(200).required(),
   // Converts "" to undefined via .empty('') — makes speaker truly optional
-  speaker: Joi.string().max(20).empty('').optional(),
+  speaker: Joi.string().max(50).empty('').optional(),
   startTime: Joi.string().pattern(TIME_REGEX).required().messages({
     'string.pattern.base': 'startTime must be in HH:mm format (00:00-23:59)',
   }),
@@ -41,6 +41,7 @@ export const EventsCreateSchema = Joi.object({
   eventDate: Joi.date().required(),
   type: Joi.number().integer().min(1).max(2147483647).required(),
   capacity: Joi.number().integer().min(0).optional(),
+  remindersEnabled: Joi.boolean().optional(),
   modality: Joi.string().valid('ONLINE', 'IN_PERSON', 'HYBRID').required(),
   meetingUrl: Joi.string()
     .uri()
@@ -82,9 +83,9 @@ export const EventsCreateSchema = Joi.object({
 }).custom(startBeforeEndValidator);
 
 export const EventsUpdateSchema = Joi.object({
-  title: Joi.string().max(50).optional(),
+  title: Joi.string().max(100).optional(),
   description: Joi.string().max(200).optional(),
-  speaker: Joi.string().max(20).allow('').optional(),
+  speaker: Joi.string().max(50).allow('').optional(),
   startTime: Joi.string().pattern(TIME_REGEX).optional().messages({
     'string.pattern.base': 'startTime must be in HH:mm format (00:00-23:59)',
   }),
@@ -94,6 +95,7 @@ export const EventsUpdateSchema = Joi.object({
   eventDate: Joi.date().optional(),
   type: Joi.number().integer().min(1).max(2147483647).optional(),
   capacity: Joi.number().integer().min(0).optional(),
+  remindersEnabled: Joi.boolean().optional(),
   deletedAt: Joi.date().valid(null).optional().raw(),
   deletedBy: Joi.any().valid(null).optional(),
   modality: Joi.string().valid('ONLINE', 'IN_PERSON', 'HYBRID').optional(),
@@ -152,6 +154,16 @@ export const EventsUpdateSchema = Joi.object({
     }
     return value;
   });
+
+/**
+ * Query schema for the list iCal export (`GET /events/export/ical`).
+ * `endDate` must not be earlier than `startDate`.
+ */
+export const EventsExportSchema = Joi.object({
+  startDate: Joi.date().iso().optional(),
+  endDate: Joi.date().iso().min(Joi.ref('startDate')).optional(),
+  eventType: Joi.string().max(3).optional(),
+});
 
 export const EventsFilters = Joi.object({
   searchQuery: Joi.string().min(1).max(100),

@@ -7,6 +7,7 @@ import {
 import type {
   CreatePerformanceEvaluationInput,
   PerformanceEvaluation,
+  PerformanceEvaluationDaoFilters,
   PerformanceEvaluationFilters,
   PerformanceEvaluationServiceResult,
   UpdatePerformanceEvaluationInput,
@@ -36,7 +37,20 @@ export const getAllPerformanceEvaluations = async (
   if (!take || take <= 0) {
     throw new Error('Pagination is required');
   }
-  return await getAllPerformanceEvaluationsDao(filters, take, skip);
+
+  // API/Joi filters arrive as `fromDate`/`toDate`; the dao reads
+  // `startDate`/`endDate`. Map them here so the date range is applied.
+  const startDate = filters.startDate ?? filters.fromDate;
+  const endDate = filters.endDate ?? filters.toDate;
+  const daoFilters: PerformanceEvaluationDaoFilters = {
+    ...(filters.employeeId !== undefined && {
+      employeeId: filters.employeeId,
+    }),
+    ...(startDate !== undefined && { startDate }),
+    ...(endDate !== undefined && { endDate }),
+  };
+
+  return await getAllPerformanceEvaluationsDao(daoFilters, take, skip);
 };
 
 /**

@@ -1,8 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { LuBriefcase, LuBuilding2 } from 'react-icons/lu';
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BackDashBoard } from '@/components/backDash/BackDashBoard';
-import { PositionsManager, DepartmentsManager } from '../components';
+
+import {
+  PositionsManager,
+  DepartmentsManager,
+} from '../components/EmployeeCatalogManagers';
 
 const EmployeeCatalogs = () => {
   const { t } = useTranslation();

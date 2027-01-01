@@ -59,23 +59,25 @@ Registra las precondiciones de cada corrida **sin gate** y es dueño de los modo
 `scripts/ci/stage-aggregator-verdict.mjs` ya contiene:
 
 - `stage8-performance`: estricto salvo skips condicionales declarados:
-  `performance-autoscaling-validation` cuando `PROD_HPA_ENABLED != 'true'` y
-  `performance-lighthouse-budget` cuando `FRONTEND_ENABLED != 'true'`.
+  `performance-autoscaling-validation` cuando `PROD_HPA_ENABLED != 'true'`,
+  `performance-lighthouse-budget` cuando `FRONTEND_ENABLED != 'true'` y
+  `performance-rate-limit-load` cuando `RATE_LIMIT_LOAD_ACTIVE != 'true'`.
   Cualquier otro skip o failure tiñe el agregador.
 - `stage8-complete`: ningún skip autorizado; falla si
   `stage8-performance-complete` no es `success`.
 - Jobs en `deploy.yml`: `stage8-performance-complete` (needs: lighthouse,
-  perf-smoke, load-test-gate, autoscaling) y `stage8-complete`.
+  perf-smoke, load-test-gate, autoscaling, spike-test, rate-limit-load) y
+  `stage8-complete`.
 
 ## 7. Variables
 
-| Nombre                                                    | Uso                                     |
-| --------------------------------------------------------- | --------------------------------------- |
-| `AWS_PENTEST_APPROVAL_REF`                                | aprobación AWS para volumen completo    |
-| `AWS_EKS_CONFIRMATION_REF` / `AWS_SIMULATED_EVENTS_WEEKS` | confirmación EKS o ≥2 semanas simuladas |
-| `STAGE8_THIRD_PARTIES_STUBBED`                            | terceros en stub (`true`)               |
-| `STAGE8_DATA_SEEDED` / `STAGE8_DATA_CLEANED`              | datos sembrados/limpiados (`true`)      |
-| `PROD_HPA_ENABLED` / `FRONTEND_ENABLED`                   | condiciones de jobs condicionales       |
+| Nombre                                                             | Uso                                     |
+| ------------------------------------------------------------------ | --------------------------------------- |
+| `AWS_PENTEST_APPROVAL_REF`                                         | aprobación AWS para volumen completo    |
+| `AWS_EKS_CONFIRMATION_REF` / `AWS_SIMULATED_EVENTS_WEEKS`          | confirmación EKS o ≥2 semanas simuladas |
+| `STAGE8_THIRD_PARTIES_STUBBED`                                     | terceros en stub (`true`)               |
+| `STAGE8_DATA_SEEDED` / `STAGE8_DATA_CLEANED`                       | datos sembrados/limpiados (`true`)      |
+| `PROD_HPA_ENABLED` / `FRONTEND_ENABLED` / `RATE_LIMIT_LOAD_ACTIVE` | condiciones de jobs condicionales       |
 
 ## 8. Pruebas
 

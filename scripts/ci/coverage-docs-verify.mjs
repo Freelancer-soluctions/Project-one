@@ -12,6 +12,17 @@ const METRICS = ['statements', 'branches', 'functions', 'lines'];
 const START = '<!-- coverage-floor-ratchet:start -->';
 const END = '<!-- coverage-floor-ratchet:end -->';
 
+/** Verify the coverage policy documents branches as the primary metric. */
+export function verifyPrimaryMetric(policy) {
+  const errors = [];
+  if (policy?.primaryMetric !== 'branches') {
+    errors.push(
+      'coverage policy primaryMetric must be "branches" (branches is the primary indicator)'
+    );
+  }
+  return errors;
+}
+
 /** Verify the manually maintained documentation block against generated data. */
 export function verifyCoverageDoc(document, expected) {
   const start = document.indexOf(START);
@@ -118,6 +129,15 @@ async function loadWorkspaceConfig(workspace) {
 async function main() {
   try {
     const document = readFileSync(DOC_PATH, 'utf8');
+    const coveragePolicy = JSON.parse(
+      readFileSync(join(ROOT, '.coverage-policy.json'), 'utf8')
+    );
+    const primaryErrors = verifyPrimaryMetric(coveragePolicy);
+    if (primaryErrors.length) {
+      for (const error of primaryErrors) console.error(`❌ ${error}`);
+      process.exitCode = 1;
+      return;
+    }
     const policy = JSON.parse(readFileSync(POLICY_PATH, 'utf8'));
     const workspaceConfigs = Object.fromEntries(
       await Promise.all(

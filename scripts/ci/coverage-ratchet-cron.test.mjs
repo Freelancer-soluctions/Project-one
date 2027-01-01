@@ -4,6 +4,7 @@ import {
   applyThresholdEdits,
   computeGlobalProposals,
   measuredGlobalMetrics,
+  renderSummary,
 } from './coverage-ratchet-cron.mjs';
 
 const CONFIG = `export default mergeConfig(
@@ -73,8 +74,31 @@ describe('computeGlobalProposals', () => {
         },
       })
     ).toEqual([
-      { metric: 'statements', from: 60.8, to: 70 },
-      { metric: 'lines', from: 61.49, to: 62 },
+      { metric: 'statements', from: 60.8, to: 70, primary: false },
+      { metric: 'lines', from: 61.49, to: 62, primary: false },
+    ]);
+  });
+
+  it('orders branch proposals first and flags them as primary', () => {
+    expect(
+      computeGlobalProposals({
+        measured: {
+          statements: 70,
+          branches: 75,
+          functions: 64.81,
+          lines: 62,
+        },
+        thresholds: {
+          statements: 60.8,
+          branches: 64.48,
+          functions: 64.81,
+          lines: 61.49,
+        },
+      })
+    ).toEqual([
+      { metric: 'branches', from: 64.48, to: 75, primary: true },
+      { metric: 'statements', from: 60.8, to: 70, primary: false },
+      { metric: 'lines', from: 61.49, to: 62, primary: false },
     ]);
   });
 
@@ -118,6 +142,36 @@ describe('applyThresholdEdits', () => {
       text: CONFIG,
       changed: 0,
     });
+  });
+});
+
+describe('renderSummary', () => {
+  it('marks the branch proposal as primary in the proposal summary', () => {
+    const summary = renderSummary(
+      [
+        {
+          workspace: 'client',
+          metric: 'branches',
+          from: 50,
+          to: 60,
+          primary: true,
+        },
+        {
+          workspace: 'client',
+          metric: 'lines',
+          from: 60,
+          to: 65,
+          primary: false,
+        },
+      ],
+      '2026-12-30T00:00:00.000Z'
+    );
+
+    expect(summary).toContain(
+      '| Workspace | Metric | Before | After | Primary |'
+    );
+    expect(summary).toContain('| client | branches | 50 | 60 | yes |');
+    expect(summary).toContain('| client | lines | 60 | 65 |  |');
   });
 });
 

@@ -1,5 +1,5 @@
-import { useGetUsersByStatusQuery } from '@/modules/users/api/usersApi';
-import { USER_STATUS_CODE } from '@/modules/users/constants/users';
+import { useGetUsersByStatusQuery } from '@/api/usersApi';
+import { USER_STATUS_CODE } from '@/constants/users';
 
 /**
  * Custom hook que encapsula la consulta de usuarios activos.

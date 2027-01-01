@@ -1,34 +1,12 @@
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { UserSchema } from '../utils';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo } from 'react';
+import { LuUser } from 'react-icons/lu';
+import { LucideUserCheck } from 'lucide-react';
+import PropTypes from 'prop-types';
+
 import { pickDirty } from '@/utils/pickDirty';
 import { cn } from '@/lib/utils';
 import {
@@ -37,10 +15,34 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { LuUser } from 'react-icons/lu';
-import { LucideUserCheck } from 'lucide-react';
-import PropTypes from 'prop-types';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { UserSchema } from '../utils/schema';
 
 /** Maps the selected row + permits catalog to nested form values. */
 const mapRowToFormValues = (selectedRow, dataPermits) => ({

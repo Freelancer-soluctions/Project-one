@@ -191,6 +191,8 @@ describe('conditional skip path (tasks 1.4, 1.6)', () => {
       'false',
       '0',
       'no',
+      'TRUE',
+      ' true ',
     ]) {
       const result = evaluateActivation({ frontendEnabled });
       expect(result).toEqual({
@@ -203,8 +205,8 @@ describe('conditional skip path (tasks 1.4, 1.6)', () => {
     }
   });
 
-  it('activates only when FRONTEND_ENABLED is literal true', () => {
-    for (const frontendEnabled of [true, 'true', 'TRUE', ' true ']) {
+  it('activates only when FRONTEND_ENABLED is literal true (strict, matches workflow)', () => {
+    for (const frontendEnabled of [true, 'true']) {
       const result = evaluateActivation({ frontendEnabled });
       expect(result).toEqual({
         kind: 'stage11-rum-core-web-vitals-activation',

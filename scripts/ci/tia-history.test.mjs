@@ -58,9 +58,9 @@ const RESULTS_FIXTURE = {
 describe('extractFileStats', () => {
   it('extracts {testfile, failures} per file', () => {
     expect(extractFileStats(RESULTS_FIXTURE)).toEqual([
-      { testfile: '/ws/src/a.unit.test.js', failures: 0 },
-      { testfile: '/ws/src/b.unit.test.js', failures: 2 },
-      { testfile: '/ws/src/c.unit.test.js', failures: 0 },
+      { testfile: '/ws/src/a.unit.test.js', failures: 0, duration: 0 },
+      { testfile: '/ws/src/b.unit.test.js', failures: 2, duration: 0 },
+      { testfile: '/ws/src/c.unit.test.js', failures: 0, duration: 0 },
     ]);
   });
 
@@ -77,6 +77,7 @@ describe('extractFileStats', () => {
     const [entry] = extractFileStats(json, base);
     expect(entry.testfile).toBe('src/a.unit.test.js');
     expect(entry.failures).toBe(1);
+    expect(entry.duration).toBe(0);
   });
 
   it('returns [] for unexpected shapes (never throws)', () => {

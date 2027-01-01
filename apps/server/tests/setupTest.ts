@@ -1,5 +1,5 @@
 import { config } from 'dotenv';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 config({
   path: './.env.test',

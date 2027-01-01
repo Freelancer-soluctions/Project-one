@@ -1,1 +1,0 @@
-export { StatusPaymentPanel } from './StatusPaymentPanel';

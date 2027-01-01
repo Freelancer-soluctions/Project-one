@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
+
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/loader/Spinner';
 import {
   useRegisterForEventMutation,
   useCancelRegistrationMutation,
-} from '../api/eventsAPI';
+} from '@/api/eventsAPI';
 import AlertDialogComponent from '@/components/alertDialog/AlertDialog';
 
 /**

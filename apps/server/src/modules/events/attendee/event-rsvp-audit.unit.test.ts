@@ -23,6 +23,7 @@ vi.mock('./dao.js', () => ({
   updateEventAttendeeCountWithLock: vi.fn(),
   createAuditLog: vi.fn(),
   findEarliestWaitlist: vi.fn(),
+  lockEventForUpdate: vi.fn(),
 }));
 
 vi.mock('../../../config/db.js', () => ({
@@ -96,6 +97,7 @@ describe('Event RSVP — audit log', () => {
 
   it('cancel creates audit log', async () => {
     const confirmedAttendee = attendeeRow({ id: 1, userId: 1 });
+    mockedAttendeeDao.findEventById.mockResolvedValue(mockEvent);
     mockedAttendeeDao.findAttendeeByUserAndEvent.mockResolvedValue(
       confirmedAttendee
     );

@@ -6,6 +6,7 @@ import {
   NoteUpdate,
   CreateHashtagSchema,
   HashtagUpdateSchema,
+  MarkMentionsReadSchema,
 } from './schemas/notes.joi.js';
 import * as noteController from './controller.js';
 import {
@@ -36,6 +37,22 @@ router.use(
  * @access Private
  */
 router.get('/', validateQueryParams(NotesFilters), noteController.getAllNotes);
+
+/**
+ * @route GET /api/v1/notes/mentions/backlog
+ * @description Unread mentions backlog for the authenticated user (SSE reconnect).
+ */
+router.get('/mentions/backlog', noteController.getMentionsBacklog);
+
+/**
+ * @route PATCH /api/v1/notes/mentions/read
+ * @description Mark mentions as read for the authenticated user.
+ */
+router.patch(
+  '/mentions/read',
+  validateSchema(MarkMentionsReadSchema),
+  noteController.markMentionsRead
+);
 
 /**
  * @route POST /api/v1/notes

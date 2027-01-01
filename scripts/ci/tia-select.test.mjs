@@ -233,7 +233,15 @@ describe('--inject with real history shape', () => {
     const selection = JSON.parse(
       fs.readFileSync(path.join(dir, 'reports', 'tia-selection.json'), 'utf8')
     );
-    expect(selection).toEqual({ injected: 1, diff: 2 });
+    expect(selection).toEqual({
+      injected: 1,
+      diff: 2,
+      selected: [
+        'src/a.unit.test.js',
+        'src/b.unit.test.js',
+        'src/c.unit.test.js',
+      ],
+    });
   });
 
   it('forwards --changed to list only, never to the run', () => {
@@ -300,6 +308,10 @@ describe('audit mode', () => {
     const selection = JSON.parse(
       fs.readFileSync(path.join(dir, 'reports', 'tia-selection.json'), 'utf8')
     );
-    expect(selection).toEqual({ injected: 1, diff: 1 });
+    expect(selection).toEqual({
+      injected: 1,
+      diff: 1,
+      selected: ['src/a.unit.test.js', 'src/z.unit.test.js'],
+    });
   });
 });

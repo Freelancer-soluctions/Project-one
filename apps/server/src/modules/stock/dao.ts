@@ -232,3 +232,23 @@ export const deleteStock = async (
 
   return stock;
 };
+
+/**
+ * Registra una salida de stock condicional y atómica: sólo descuenta si hay
+ * existencias suficientes (`quantity >= amount`). Si el UPDATE afecta 0 filas
+ * no hay stock suficiente y se rechaza (previene oversell bajo concurrencia).
+ */
+export const registerExit = async (
+  stockId: number,
+  quantity: number
+): Promise<void> => {
+  await prisma.$transaction(async (tx) => {
+    const result = await tx.stock.updateMany({
+      where: { id: stockId, quantity: { gte: quantity } },
+      data: { quantity: { decrement: quantity } },
+    });
+    if (result.count === 0) {
+      throw new Error('Insufficient stock');
+    }
+  });
+};

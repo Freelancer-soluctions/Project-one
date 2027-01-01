@@ -840,7 +840,7 @@ export function verifyObservabilityStack({
   );
   const serverBin = text('apps/server/src/bin/index.ts');
   const serverApp = text('apps/server/src/app.ts');
-  const serverMetrics = text('apps/server/src/socket/monitor/metrics.ts');
+  const serverMetrics = text('apps/server/src/metrics.ts');
   const clientMain = text('apps/client/src/main.jsx');
   const instrumentationErrors = [];
   // Se validan las rutas de cableado declaradas en config.

@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import Layout from './index';
+
+import Layout from './Layout';
 
 describe('Layout - UI snapshot', () => {
   it('renders header, main and footer in order', () => {

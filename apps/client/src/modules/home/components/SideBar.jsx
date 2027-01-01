@@ -14,12 +14,14 @@ import {
 import { Link, useNavigate } from 'react-router';
 import { useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { logout } from '@/modules/auth/slice/authSlice';
 import PropTypes from 'prop-types';
+
+import { logout } from '@/redux/authSlice';
 import { QuickAccessButton } from '@/components/quickAccess/QuickAccess';
+import { useMentionCount } from '@/hooks/useMentionCount';
+
 import { NotesSummary } from './NotesSummary';
 import { StockSummary } from './StockSummary';
-import { useMentionCount } from '@/hooks';
 
 // Clases compartidas por todos los links del sidebar (una sola fuente).
 const SIDEBAR_LINK_CLASS =

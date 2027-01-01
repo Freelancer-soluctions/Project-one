@@ -77,6 +77,8 @@ El uptime se calcula con **tráfico real de usuario**, no solo con synthetic:
 - `watchdog --input <json> [--config ...] [--now ISO] [--out]`: evalúa el
   heartbeat (`UP`/`LATE`/`DOWN`) y emite `alert: true` si la corrida se perdió
   más allá de la tolerancia. Salida `kind: stage11-uptime-watchdog-evaluation`.
+  Nota: el ping se envía con `if: always()` (detecta corrida perdida); un ping
+  recibido no implica que el smoke haya pasado.
 
 ## 5. Validación local (task 2.3)
 

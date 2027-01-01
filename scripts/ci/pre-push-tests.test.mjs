@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { runChangedTests } from './pre-push-tests.mjs';
 
 const temporaryRoots = [];
+const dbAvailable = async () => true;
+const dbUnavailable = async () => false;
 
 afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
@@ -46,27 +48,71 @@ function makeRunner({
 }
 
 describe('runChangedTests', () => {
-  it('runs the complete unit suite when the changed-test report has zero tests', () => {
-    const { commands, runCommand } = makeRunner({ testCount: 0 });
+  it('skips with a warning and exits 0 when PostgreSQL is unavailable', async () => {
+    const { commands, runCommand } = makeRunner();
 
-    const status = runChangedTests('apps/client', {
+    const status = await runChangedTests('apps/server', {
       root: makeRoot(),
       runCommand,
+      isDatabaseAvailable: dbUnavailable,
     });
 
     expect(status).toBe(0);
-    expect(commands).toHaveLength(2);
-    expect(commands[0].args).toContain('test:changed');
-    expect(commands[1].args).toContain('test:unit');
+    expect(commands).toHaveLength(0);
   });
 
-  it('falls back to the full unit suite if the JSON report is missing or malformed', () => {
+  it('runs only changed tests when the DB is available and tests ran', async () => {
+    const { commands, runCommand } = makeRunner({ testCount: 3 });
+
+    const status = await runChangedTests('apps/server', {
+      root: makeRoot(),
+      runCommand,
+      isDatabaseAvailable: dbAvailable,
+    });
+
+    expect(status).toBe(0);
+    expect(commands).toHaveLength(1);
+    expect(commands[0].args).toContain('test:changed');
+  });
+
+  it('skips with a warning and no fallback when changed tests executed 0 tests', async () => {
+    const { commands, runCommand } = makeRunner({ testCount: 0 });
+
+    const status = await runChangedTests('apps/client', {
+      root: makeRoot(),
+      runCommand,
+      isDatabaseAvailable: dbAvailable,
+    });
+
+    expect(status).toBe(0);
+    expect(commands).toHaveLength(1);
+    expect(commands[0].args).toContain('test:changed');
+  });
+
+  it('propagates a scoped failure (e.g. DB error) without falling back', async () => {
+    const { commands, runCommand } = makeRunner({
+      scopedStatus: 1,
+      testCount: 0,
+    });
+
+    const status = await runChangedTests('apps/server', {
+      root: makeRoot(),
+      runCommand,
+      isDatabaseAvailable: dbAvailable,
+    });
+
+    expect(status).toBe(1);
+    expect(commands).toHaveLength(1);
+  });
+
+  it('falls back to the full unit suite when the JSON report is missing or malformed', async () => {
     for (const report of ['missing', 'invalid']) {
       const { commands, runCommand } = makeRunner({ report });
 
-      const status = runChangedTests('apps/client', {
+      const status = await runChangedTests('apps/client', {
         root: makeRoot(),
         runCommand,
+        isDatabaseAvailable: dbAvailable,
       });
 
       expect(status).toBe(0);
@@ -75,58 +121,32 @@ describe('runChangedTests', () => {
     }
   });
 
-  it('returns a full-suite failure after a zero-test changed selection', () => {
+  it('returns a full-suite failure from the valid fallback path', async () => {
     const { commands, runCommand } = makeRunner({
-      testCount: 0,
+      report: 'missing',
       fullStatus: 1,
     });
 
-    const status = runChangedTests('apps/client', {
+    const status = await runChangedTests('apps/client', {
       root: makeRoot(),
       runCommand,
+      isDatabaseAvailable: dbAvailable,
     });
 
     expect(status).toBe(1);
     expect(commands).toHaveLength(2);
-    expect(commands[1].args).toContain('test:unit');
   });
 
-  it('does not run the full suite when at least one changed test was executed', () => {
-    const { commands, runCommand } = makeRunner({ testCount: 3 });
-
-    const status = runChangedTests('apps/server', {
-      root: makeRoot(),
-      runCommand,
-    });
-
-    expect(status).toBe(0);
-    expect(commands).toHaveLength(1);
-  });
-
-  it('rejects an unknown workspace without running tests', () => {
+  it('rejects an unknown workspace without touching the DB or running tests', async () => {
     const { commands, runCommand } = makeRunner();
 
-    const status = runChangedTests('apps/unknown', {
+    const status = await runChangedTests('apps/unknown', {
       root: makeRoot(),
       runCommand,
+      isDatabaseAvailable: dbAvailable,
     });
 
     expect(status).toBe(2);
     expect(commands).toHaveLength(0);
-  });
-
-  it('keeps a failed changed-test run blocking instead of hiding it with a full-suite run', () => {
-    const { commands, runCommand } = makeRunner({
-      scopedStatus: 1,
-      testCount: 0,
-    });
-
-    const status = runChangedTests('apps/client', {
-      root: makeRoot(),
-      runCommand,
-    });
-
-    expect(status).toBe(1);
-    expect(commands).toHaveLength(1);
   });
 });

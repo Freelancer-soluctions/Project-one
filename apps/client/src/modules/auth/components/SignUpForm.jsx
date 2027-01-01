@@ -1,6 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { signUpSchema } from '../utils/schema';
+import { CalendarIcon } from '@radix-ui/react-icons';
+import { format } from 'date-fns';
+import { useTranslation } from 'react-i18next';
+import PropTypes from 'prop-types';
 
 import {
   Form,
@@ -18,11 +21,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon } from '@radix-ui/react-icons';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-import { useTranslation } from 'react-i18next';
-import PropTypes from 'prop-types';
+
+import { signUpSchema } from '../utils/schema';
 
 /** Sign-up input field (parametrized name/label/placeholder/type). */
 function SignUpTextField({ control, name, labelKey, placeholderKey, type }) {

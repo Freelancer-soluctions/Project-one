@@ -2,10 +2,12 @@ import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
+
 import { NotesCard } from './NotesCard';
 
-vi.mock('../api/notesAPI', () => ({
+vi.mock('@/api/notesAPI', () => ({
   useToggleFavoriteMutation: () => [() => {}, { isLoading: false }],
+  useMarkMentionsReadMutation: () => [() => {}, { isLoading: false }],
   useGetAllHashtagsQuery: () => ({ data: { data: [] } }),
   useGetAllNotesColumnsQuery: () => ({ data: { data: [] } }),
   useGetMentionsByNoteIdQuery: () => ({
@@ -15,32 +17,12 @@ vi.mock('../api/notesAPI', () => ({
   }),
 }));
 
-vi.mock('../hooks', () => ({
-  useGetActiveUsers: () => ({
-    dataUsers: [],
-    isLoadingUsers: false,
-    isFetchingUsers: false,
-  }),
-  useGetHashtagItems: () => ({ hashtagItems: [] }),
-  useGetNoteColumns: () => ({
-    dataColumns: [],
-    isLoadingColumns: false,
-    isFetchingColumns: false,
-    isErrorColumns: false,
-  }),
-}));
-
-vi.mock('@/modules/users/api/usersApi', () => ({
+vi.mock('@/api/usersApi', () => ({
   useGetUsersByStatusQuery: () => ({
     data: { data: [] },
     isLoading: false,
     isFetching: false,
   }),
-}));
-
-// useSocket inert without a token: no socket connection in the snapshot.
-vi.mock('@/hooks/useSocket', () => ({
-  useSocket: () => ({ socket: null, isConnected: false, isError: false }),
 }));
 
 vi.mock('@/config/axios', () => ({

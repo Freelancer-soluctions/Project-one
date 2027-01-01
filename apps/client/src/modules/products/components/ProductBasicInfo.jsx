@@ -1,3 +1,11 @@
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { useEffect, useMemo } from 'react';
+import { LuBarcode } from 'react-icons/lu';
+import PropTypes from 'prop-types';
+
 import {
   Form,
   FormControl,
@@ -23,16 +31,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { useForm, useFieldArray } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { ProductsSchema, generateRandomBarcode } from '../utils';
-import { useNavigate } from 'react-router';
-import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo } from 'react';
 import { pickDirty } from '@/utils/pickDirty';
-import { LuBarcode } from 'react-icons/lu';
-import PropTypes from 'prop-types';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
+
+import { ProductsSchema } from '../utils/schema';
+import { generateRandomBarcode } from '../utils/barcode';
 
 /** Text input field (parametrized name/label/placeholder/type). */
 function ProductTextField({

@@ -24,6 +24,7 @@ Estos gaps afectan performance (1, 2, 3) y mantenibilidad (4) del pipeline de un
 - **Transform-cache CI caching**: Cachear `node_modules/.vite` keyed on `hashFiles('**/package-lock.json')` con `restore-keys`; NO cachear results cache (reordena tests → señal no-determinista)
 - **Commit-aware flaky auto-detection**: Extender `flaky-metric.mjs` para detección cross-run (mismo SHA, outcomes flippantes) con auto-quarantine por failure-rate policy
 - **Async leak detection**: Activar `detectAsyncLeaks: true` y `logHeapUsage` en configs; agregar heap-based retention assertions
+- **Pre-push scoped tests fix**: Corregir fallback a suite completa cuando --changed falla por DB o 0 tests; skip con aviso en lugar de fallback
 - **Benchmark regression gate**: Crear `.bench.*` files con baselines commiteadas; gate nightly non-blocking → blocking
 
 ## Capabilities
@@ -36,6 +37,7 @@ Estos gaps afectan performance (1, 2, 3) y mantenibilidad (4) del pipeline de un
 - `ci-unit-test-async-leaks`: Async leak detection (detectAsyncLeaks + heap-based retention) (P1)
 - `ci-unit-test-benchmarks`: Benchmark regression gate (nightly, non-blocking → blocking) (P2)
 - `ci-unit-test-browser-mode`: Vitest Browser Mode para componentes DOM-heavy (P2)
+- `ci-prepush-scoped-tests`: Corregir hook pre-push para ejecutar solo tests de archivos cambiados (P1)
 
 ### Modified Capabilities
 

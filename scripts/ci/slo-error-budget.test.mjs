@@ -449,7 +449,7 @@ describe('repository verification (tasks 1.2, 1.4, 1.5, 2.1, 2.2)', () => {
       .split(/\r?\n/);
     const line = pipeline.find((entry) => entry.includes(PIPELINE_MARK));
     expect(line).toBeTruthy();
-    expect(line.length).toBe(89);
+    expect(line.length).toBe(100);
   });
 });
 

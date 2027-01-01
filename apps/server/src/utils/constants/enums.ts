@@ -154,7 +154,6 @@ export const PERMISSIONCODES = {
   canCancelRegistration: 'canCancelRegistration',
   canViewAttendees: 'canViewAttendees',
   canManageAttendees: 'canManageAttendees',
-  canViewAttendeeDetail: 'canViewAttendeeDetail',
 
   canCreateProduct: 'canCreateProduct',
   canEditProduct: 'canEditProduct',

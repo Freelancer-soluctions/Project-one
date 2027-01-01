@@ -1,7 +1,8 @@
 import * as notesDao from './dao.js';
 import { computeColorFromCode, extractMentionIds } from './utils/index.js';
-import bus, { BUS_EVENTS } from '../../socket/notificationBus.js';
+import bus, { BUS_EVENTS } from '../../common/notificationBus.js';
 import ClientError from '../../utils/responses&Errors/errors.js';
+import { ROLESCODES } from '../../utils/constants/enums.js';
 import type {
   FavoriteToggleResult,
   NoteColumnRecord,
@@ -128,19 +129,57 @@ export const getAllNotesColumns = async (): Promise<NoteColumnRecord[]> => {
 };
 
 /**
+ * Loads a note and checks that the requester may mutate it.
+ * Only the note owner, a MANAGER or an ADMIN can modify or delete a note.
+ *
+ * @param {number} noteId - Note ID.
+ * @param {number} userId - Authenticated user ID.
+ * @param {string} [userRole] - Authenticated user role code.
+ * @returns {Promise<Object>} The persisted note row.
+ * @throws {ClientError} 404 when the note does not exist, 403 when forbidden.
+ */
+const assertCanMutateNote = async (
+  noteId: number,
+  userId: number,
+  userRole?: string
+) => {
+  const note = await notesDao.getNoteById(noteId);
+  if (!note) {
+    throw new ClientError('Note not found', 404);
+  }
+  const isPrivileged =
+    userRole === ROLESCODES.ADMIN || userRole === ROLESCODES.MANAGER;
+  if (Number(note.createdBy) !== Number(userId) && !isPrivileged) {
+    throw new ClientError('Forbidden: cannot modify another user note', 403);
+  }
+  return note;
+};
+
+/**
  * Update a note's column assignment (drag-and-drop).
  *
  * @param {Object} data - Update payload.
  * @param {number} data.id - Note ID.
  * @param {number} data.columnId - New column ID.
+ * @param {number} userId - Authenticated user ID.
+ * @param {string} [userRole] - Authenticated user role code.
  * @returns {Promise<Object>} Updated note.
  */
-export const updateNoteColumId = async (data: NoteColumnUpdateInput) => {
+export const updateNoteColumId = async (
+  data: NoteColumnUpdateInput,
+  userId: number,
+  userRole?: string
+) => {
   const { id, columnId } = data;
+  await assertCanMutateNote(Number(id), userId, userRole);
+
   const column = await notesDao.getColumnById(Number(columnId));
+  if (!column) {
+    throw new ClientError('Column not found', 404);
+  }
   return notesDao.updateNoteColumId(Number(id), {
     columnId: Number(columnId),
-    color: computeColorFromCode(column!.code),
+    color: computeColorFromCode(column.code),
     updatedOn: new Date(),
   });
 };
@@ -161,20 +200,23 @@ export const updateNoteColumId = async (data: NoteColumnUpdateInput) => {
 export const updateNoteById = async (
   id: string,
   data: NoteUpdateInput,
-  userId: number
+  userId: number,
+  userRole?: string
 ): Promise<{ message: string }> => {
+  const currentNote = await assertCanMutateNote(Number(id), userId, userRole);
+
   const { hashtagIds, columnId, ...restData } = data;
   const dataToSave: NoteUpdateData = { ...restData };
   dataToSave.updatedOn = new Date();
 
   // If columnId changed, recompute color
   if (columnId) {
-    const currentNote = await notesDao.getNoteById(Number(id));
-    if (!currentNote) throw new Error('Note not found');
-
     if (Number(columnId) !== currentNote.columnId) {
       const column = await notesDao.getColumnById(Number(columnId));
-      dataToSave.color = computeColorFromCode(column!.code);
+      if (!column) {
+        throw new ClientError('Column not found', 404);
+      }
+      dataToSave.color = computeColorFromCode(column.code);
       dataToSave.columnId = Number(columnId);
     }
   }
@@ -221,6 +263,61 @@ export const updateNoteById = async (
 };
 
 // ============================================================
+// MENTION NOTIFICATIONS (SSE)
+// ============================================================
+
+export interface MentionBacklogItem {
+  id: number;
+  actor: { id: number; name: string; picture: string | null };
+  note: { id: number; title: string };
+  excerpt: string;
+  createdAt: string;
+}
+
+/**
+ * Returns the unread mentions backlog for a user (used when the SSE stream
+ * connects/reconnects, replacing the old Socket.IO connection recovery).
+ */
+export const getMentionsBacklog = async (
+  userId: number
+): Promise<MentionBacklogItem[]> => {
+  const mentions = await notesDao.getUnreadMentionsForUser(userId);
+  return mentions.map((mention) => ({
+    id: mention.id,
+    actor: {
+      id: mention.mentionedByUser.id,
+      name: mention.mentionedByUser.name,
+      picture: mention.mentionedByUser.picture,
+    },
+    note: {
+      id: mention.note.id,
+      title: mention.note.title,
+    },
+    excerpt:
+      mention.note.title.substring(0, 100) +
+      (mention.note.title.length > 100 ? '...' : ''),
+    createdAt: mention.createdOn.toISOString(),
+  }));
+};
+
+/**
+ * Marks mentions as read for the authenticated user and emits
+ * `MENTION_READ` on the bus so the SSE bridge notifies the user's other tabs.
+ * An undefined `mentionIds` marks all unread mentions as read.
+ */
+export const markMentionsRead = async (
+  userId: number,
+  mentionIds?: number[]
+): Promise<{ message: string }> => {
+  if (Array.isArray(mentionIds) && mentionIds.length === 0) {
+    return { message: 'No mentions updated' };
+  }
+  await notesDao.markMentionsAsRead(userId, mentionIds);
+  bus.emit(BUS_EVENTS.MENTION_READ, { userId, mentionIds });
+  return { message: 'Mentions marked as read' };
+};
+
+// ============================================================
 // FAVORITE SERVICE FUNCTIONS
 // ============================================================
 
@@ -264,13 +361,20 @@ export const toggleFavorite = async (
 };
 
 /**
- * Delete a note by ID.
+ * Delete a note by ID (owner, MANAGER or ADMIN only).
  *
  * @param {string} id - Note ID to delete.
+ * @param {number} userId - Authenticated user ID.
+ * @param {string} [userRole] - Authenticated user role code.
  * @returns {Promise<void>}
  */
-export const deleteById = async (id: string): Promise<void> => {
+export const deleteById = async (
+  id: string,
+  userId: number,
+  userRole?: string
+): Promise<void> => {
   const rowId = Number(id);
+  await assertCanMutateNote(rowId, userId, userRole);
   return notesDao.deleteRow(rowId);
 };
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+
 import { selectableCatalogItems } from './catalog-options.js';
 
 const ITEMS = [

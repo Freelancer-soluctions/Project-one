@@ -42,7 +42,7 @@
 - [x] 4.1 Validar el YAML con actionlint (o `npx actionlint`) en `.github/workflows/deploy.yml`
 - [~] 4.2 Verificar el flujo fase 1 (workflow dispatch o PR activa): `docker-build` verde y jobs cloud \_skipped\* con razón visible
 - [x] 4.3 Revisión de seguridad: ningún access key de larga vida en secrets; `AWS_ROLE_ARN` se guarda como **repository variable** (no secret — D6); `GITHUB_TOKEN` con permisos mínimos en los jobs
-- [ ] 4.4 Run `openspec validate "cd-aws-deploy-pipeline"` — todos los artifacts pasan
+- [x] 4.4 Run `openspec validate "cd-aws-deploy-pipeline"` — todos los artifacts pasan
 
 ## 5. Fase 2 — Hito ECR (desbloqueo tras learning)
 

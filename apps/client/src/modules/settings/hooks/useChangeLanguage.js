@@ -1,6 +1,7 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { saveSettingLanguageFetch } from '../slice/settingsSlice';
+
+import { saveSettingLanguageFetch } from '@/redux/settingsSlice';
 import { useToast } from '@/components/ui/use-toast';
 
 export function useChangeLanguage() {

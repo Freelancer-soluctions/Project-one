@@ -3,16 +3,12 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
 import PropTypes from 'prop-types';
+import { CalendarIcon, StarIcon } from '@radix-ui/react-icons'; // Using StarIcon
+
+import { cn } from '@/lib/utils';
 import { pickDirty } from '@/utils/pickDirty';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
-
-import {
-  PerformanceEvaluationSchema,
-  PerformanceEvaluationCalidation,
-} from '../utils'; // Import schema
-
 import {
   Dialog,
   DialogContent,
@@ -46,7 +42,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea'; // Import Textarea
 import { Button } from '@/components/ui/button';
-import { CalendarIcon, StarIcon } from '@radix-ui/react-icons'; // Using StarIcon
+
+import { PerformanceEvaluationCalidation } from '../utils/enums';
+import { PerformanceEvaluationSchema } from '../utils/schema';
 
 /** Normalizes a raw row to form values (date as Date, calification as string). */
 const mapRowToFormValues = (row) => ({

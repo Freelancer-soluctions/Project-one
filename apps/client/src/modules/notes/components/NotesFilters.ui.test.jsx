@@ -1,15 +1,18 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+
 import { NotesFilters } from './NotesFilters';
 
-// Same relative specifier the component imports ('../hooks/index').
-vi.mock('../hooks/index', () => ({
+vi.mock('../hooks/useGetHashtagItems', () => ({
   useGetHashtagItems: () => ({
     hashtagItems: [
       { id: '1', name: 'frontend' },
       { id: '2', name: 'backend' },
     ],
   }),
+}));
+
+vi.mock('../hooks/useGetNoteColumns', () => ({
   useGetNoteColumns: () => ({
     dataColumns: [
       { id: 1, code: 'TODO', title: 'Por hacer' },

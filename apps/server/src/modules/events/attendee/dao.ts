@@ -21,6 +21,22 @@ import type {
  * @param {Prisma.TransactionClient} [tx] - Optional Prisma transaction client.
  * @returns {Promise<Object|null>} The attendee or null if not found.
  */
+/**
+ * Takes a row-level lock on the event inside the current transaction.
+ * Serializes capacity-affecting operations (cancel, admin status change,
+ * waitlist promotion) per event so FIFO promotion and capacity checks cannot
+ * race under concurrency.
+ *
+ * @param {number} eventId - The event ID.
+ * @param {Prisma.TransactionClient} tx - Prisma transaction client.
+ */
+export const lockEventForUpdate = async (
+  eventId: number,
+  tx: Prisma.TransactionClient
+): Promise<void> => {
+  await tx.$queryRaw`SELECT id FROM events WHERE id = ${eventId} FOR UPDATE`;
+};
+
 export const findAttendeeByUserAndEvent = async (
   eventId: number,
   userId: number,
@@ -296,9 +312,12 @@ export const findEventById = async (
     where: { id: eventId },
     select: {
       id: true,
+      title: true,
       capacity: true,
       attendeeCount: true,
       eventDate: true,
+      startTime: true,
+      deletedAt: true,
     },
   });
   return event;

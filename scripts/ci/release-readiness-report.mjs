@@ -135,7 +135,11 @@ export function sha256(content) {
 }
 
 function isDateOnly(value) {
-  return typeof value === 'string' && DATE_RE.test(value);
+  return (
+    typeof value === 'string' &&
+    DATE_RE.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`))
+  );
 }
 
 export function addDays(dateOnly, days) {
@@ -835,6 +839,10 @@ export function verifyReadinessFile(
         ...(stored.length > 0
           ? stored
           : ['waivers vencidos en readiness.json (fail-closed)'])
+      );
+    } else {
+      errors.push(
+        'waiver-register.json ausente junto a readiness.json (fail-closed)'
       );
     }
   }

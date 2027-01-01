@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 describe('Alert - UI snapshot', () => {

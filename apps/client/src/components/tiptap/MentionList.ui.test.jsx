@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+
 import { MentionList } from './MentionList';
 
 // Prop-driven popup fixture (coexists with MentionList.test.jsx — no import

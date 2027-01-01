@@ -3,9 +3,10 @@
 > Full-Stack ERP System — Inventory, Sales, HR, and Business Process Management
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Freelancer-soluctions/Project-one/ci.yml?branch=main&style=flat-square)](https://github.com/Freelancer-soluctions/Project-one/actions)
-[![Node](https://img.shields.io/badge/node-%3E%3D22.11-339933?style=flat-square&logo=nodedotjs)]()
-[![License](https://img.shields.io/badge/license-ISC-blue?style=flat-square)]()
+[![Node](https://img.shields.io/badge/node-%3E%3D22.11-339933?style=flat-square&logo=nodedotjs)](https://nodejs.org/)
+[![License](https://img.shields.io/badge/license-ISC-blue?style=flat-square)](https://opensource.org/licenses/ISC)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](http://makeapullrequest.com)
+[![Client Coverage](https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/Freelancer-soluctions/Project-one/main/reports/coverage-history.json&query=$.latest.client.lines&label=client%20coverage&suffix=%25&style=flat-square)](https://github.com/Freelancer-soluctions/Project-one/blob/main/reports/coverage-history.json)
 
 ---
 

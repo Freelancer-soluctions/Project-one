@@ -1,0 +1,15 @@
+- text: Nombre
+- textbox "Por favor, ingrese su nombre."
+- text: Apellido
+- textbox "Por favor, ingrese su apellido."
+- text: Correo electrónico
+- textbox "m@ejemplo.com"
+- text: Contraseña
+- textbox "Ingrese su contraseña"
+- text: Contraseña
+- textbox "Por favor, confirme su contraseña"
+- text: Fecha de nacimiento
+- button "Fecha de nacimiento":
+  - text: Seleccione una fecha
+  - img
+- button "sign_up_button"

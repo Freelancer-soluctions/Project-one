@@ -1,17 +1,19 @@
 import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
-import { store, persistor } from './redux/store';
 import { Provider } from 'react-redux';
-import App from './App';
-import InternalServerError from '@/components/500/InternalServerError';
 import { ErrorBoundary } from 'react-error-boundary';
-import i18n from './config/i18n';
 import { PersistGate } from 'redux-persist/integration/react';
 import { I18nextProvider } from 'react-i18next';
-import { Spinner } from './components/loader/Spinner';
 import { BrowserRouter } from 'react-router';
-// Dynamic import to keep socket.io-client out of the entry chunk
+
+import InternalServerError from '@/components/500/InternalServerError';
+
+import { Spinner } from './components/loader/Spinner';
+import i18n from './config/i18n';
+import App from './App';
+import { store, persistor } from './redux/store';
+// Dynamic import to keep the mention notification provider out of the entry chunk
 // (change `frontend-tbt-optimization` task 4.1)
 const MentionCountProvider = lazy(() =>
   import('@/hooks/MentionCountProvider').then((m) => ({

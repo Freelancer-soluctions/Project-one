@@ -1,489 +1,388 @@
-# Módulo: Users (Server + Client)
+# Módulo: Users (Usuarios y RBAC) — Server + Client
 
-> Documentación técnica integral del módulo **Users** siguiendo un enfoque híbrido **arc42 / C4 Model / IEEE 1016**.
-> Cubre tanto el backend (`apps/server/src/modules/users/`) como el frontend (`apps/client/src/modules/users/`).
->
-> **Audiencia:** Arquitectos de software, Tech Leads, desarrolladores backend/frontend, revisores de código, auditores
-> de seguridad y QA.
-
----
-
-## Tabla de Contenidos
-
-1. [Metadatos del Documento e Historial de Revisiones](#1-metadatos-del-documento-e-historial-de-revisiones)
-2. [Introducción y Objetivos](#2-introducción-y-objetivos)
-3. [Contexto y Alcance](#3-contexto-y-alcance)
-4. [Restricciones](#4-restricciones)
-5. [Stack Tecnológico](#5-stack-tecnológico)
-6. [Arquitectura del Módulo (Overview)](#6-arquitectura-del-módulo-overview)
-7. [Vista de Building Blocks — Server](#7-vista-de-building-blocks--server)
-8. [Vista de Building Blocks — Client](#8-vista-de-building-blocks--client)
-9. [Vista de Runtime y Flujo de Datos](#9-vista-de-runtime-y-flujo-de-datos)
-10. [Modelo de Datos](#10-modelo-de-datos)
-11. [Contratos de API](#11-contratos-de-api)
-12. [Reglas de Validación y Esquemas](#12-reglas-de-validación-y-esquemas)
-13. [Seguridad y Autorización](#13-seguridad-y-autorización)
-14. [Manejo de Errores](#14-manejo-de-errores)
-15. [Conceptos Transversales (Cross-Cutting)](#15-conceptos-transversales-cross-cutting)
-16. [Requisitos de Calidad](#16-requisitos-de-calidad)
-17. [Decisiones de Diseño (ADRs)](#17-decisiones-de-diseño-adrs)
-18. [Riesgos y Deuda Técnica](#18-riesgos-y-deuda-técnica)
-19. [Glosario](#19-glosario)
-20. [Apéndices](#20-apéndices)
+> Documentación técnica **actualizada** del módulo **Users**.
+> arc42 / C4 / IEEE 1016 · End-to-end (frontend → backend).
+> Backend: `apps/server/src/modules/users/` (TypeScript). Client: `apps/client/src/modules/users/`.
+> **Estado real**: listado/roles/status/permisos operativos; creación/edición con gaps de hash y autoría (ver §13). Última revisión: 2026-12-28.
 
 ---
 
-## 1. Metadatos del Documento e Historial de Revisiones
+## 1. Metadatos
 
-| Campo            | Valor                                                  |
-| ---------------- | ------------------------------------------------------ |
-| **Módulo**       | `users`                                                |
-| **Estado**       | Released / Implementado (con bugs críticos detectados) |
-| **Versión**      | `1.0.0`                                                |
-| **Owner**        | Backend Guild — Express Track                          |
-| **Path Server**  | `apps/server/src/modules/users/`                       |
-| **Path Client**  | `apps/client/src/modules/users/`                       |
-| **Base URL API** | `/api/v1/users`                                        |
-| **Estándar**     | arc42 + C4 (L1/L2) + IEEE 1016                         |
-| **Audiencia**    | Engineers, Architects, QA, Security Reviewers          |
-
-### Historial de Revisiones
-
-| Versión | Fecha      | Autor        | Cambios                                                                                                                                                                                                                   |
-| ------- | ---------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.0.0   | 2026-06-11 | Orchestrator | Creación inicial del documento integral (server + client) siguiendo arc42/C4/IEEE 1016. Documenta 7 endpoints server, gestión de roles/permisos, CRUD, filtros y paginación. Se detectan 6 bugs críticos (R-001 a R-006). |
+| Campo            | Valor                                                                   |
+| ---------------- | ----------------------------------------------------------------------- |
+| **Módulo**       | `users`                                                                 |
+| **Estado real**  | CRUD + catálogos + matriz de permisos; gaps de password/auditoría       |
+| **Path Server**  | `apps/server/src/modules/users/` (`.ts`)                                |
+| **Path Client**  | `apps/client/src/modules/users/` (`.jsx`, `.js`)                        |
+| **Base URL API** | `/api/v1/users`                                                         |
+| **Mounted at**   | `apps/server/src/routes/v1/index.ts:55` → `router.use('/users', users)` |
 
 ---
 
 ## 2. Introducción y Objetivos
 
-### 2.1 Propósito
+Administración de **usuarios del sistema** con rol (`roles`), estado (`userStatus`), datos personales y **permisos RBAC granulares por usuario** (`userPermits` ↔ `permissions`). Roles: ADMIN (C01, bypass), USER (C02, default), MANAGER (C03).
 
-El módulo **Users** es el núcleo de gestión de identidad y acceso del sistema. Permite la administración completa de los
-usuarios del sistema, asignando roles (RBAC) y permisos granulares. Gestiona datos personales, laborales y el estado
-operativo de cada cuenta.
+**Funcionalidades previstas:**
 
-Funcionalidades principales:
+- Listado paginado con filtros `name`, `email`, `status`.
+- Alta y edición parcial de usuario (incluye asignación de permisos).
+- Borrado de usuario.
+- Catálogos: estados (`userStatus`), roles (`roles`), usuarios por estado.
+- Matriz de permisos: catálogo `permissions` con marca `assigned` para el usuario autenticado (`GET /users/permits`).
 
-- **Administración de Usuarios**: CRUD completo de cuentas de usuario.
-- **Gestión de Roles**: Asignación de roles predefinidos (ADMIN, MANAGER, etc.).
-- **Permisos Granulares**: Asignación de permisos específicos a usuarios individuales.
-- **Búsqueda y Filtrado**: Filtrado avanzado por nombre, email y estado con paginación server-side.
-- **Auditoría Básica**: Registro de quién creó/modificó el usuario y cuándo.
-
-### 2.2 Alcance Funcional
-
-| ID    | Función                                  | Actor       | Cubre                                                                      |
-| ----- | ---------------------------------------- | ----------- | -------------------------------------------------------------------------- |
-| F-001 | Listar usuarios con filtros y paginación | Autenticado | GET `/api/v1/users` con `checkRoleAuthOrPermisssion(canViewUser)`          |
-| F-002 | Crear usuario nuevo                      | Autenticado | POST `/api/v1/users` con `checkRoleAuthOrPermisssion(canCreateUser)`       |
-| F-003 | Editar perfil de usuario                 | Autenticado | PATCH `/api/v1/users/:id` con `checkRoleAuthOrPermisssion(canEditUser)`    |
-| F-004 | Eliminar usuario                         | Autenticado | DELETE `/api/v1/users/:id` con `checkRoleAuthOrPermisssion(canDeleteUser)` |
-| F-005 | Gestionar permisos individuales          | Autenticado | PATCH `/api/v1/users/:id` (vía `selectedPermissions`)                      |
-| F-006 | Consultar catálogo de Roles y Estados    | Autenticado | GET `/api/v1/users/roles` y GET `/api/v1/users/status`                     |
-| F-007 | Filtrar usuarios por estado              | Autenticado | GET `/api/v1/users/by-status`                                              |
-
-### 2.3 Objetivos de Calidad
-
-| ID    | Prioridad | Objetivo                                                                                                         |
-| ----- | --------- | ---------------------------------------------------------------------------------------------------------------- |
-| Q-001 | Alta      | **Autorización Robusta:** Implementación de `verifyToken` y `checkRoleAuthOrPermisssion` en todos los endpoints. |
-| Q-002 | Alta      | **Cifrado de Datos:** Uso de `decryptResults` para manejar campos sensibles cifrados en la DB.                   |
-| Q-003 | Alta      | **Integridad Referencial:** Validación de existencia de roles y estados vía FKs de PostgreSQL.                   |
-| Q-004 | Media     | **Eficiencia de Red:** Optimización de actualizaciones mediante `pickDirty` (solo envía campos modificados).     |
-| Q-005 | Media     | **UX Fluida:** Integración de RTK Query con cache de 5 minutos y estados de carga globales.                      |
-
-### 2.4 Stakeholders
-
-| Rol                  | Interés                                                                      |
-| -------------------- | ---------------------------------------------------------------------------- |
-| System Administrator | Gestión de cuentas, roles y permisos del sistema.                            |
-| Backend Engineer     | Mantenimiento de la arquitectura DAO/Service/Controller y esquemas Joi.      |
-| Frontend Engineer    | Mantenimiento de formularios reactivos (RHF) y datatables.                   |
-| QA Engineer          | Validación de filtros, permisos y casos de borde en la creación de usuarios. |
+**Funcionalidades operativas hoy:** las anteriores, con creación sin hash de password y edición con `lastUpdatedBy` incorrecto (§13).
 
 ---
 
 ## 3. Contexto y Alcance
 
-### 3.1 Diagrama de Contexto (C4 Nivel 1)
-
-```mermaid
-flowchart LR
-    Admin([👤 Administrador])
-    Client[🖥️ React Client<br/>apps/client]
-    Server[⚙️ Express Server<br/>apps/server]
-    DB[(🗄️ PostgreSQL<br/>via Prisma)]
-    Auth[🔐 Auth Module]
-
-    Admin -->|HTTPS| Client
-    Client -->|REST /api/v1/users| Server
-    Server -->|Prisma Client| DB
-    Server -->|Verify Token / Roles| Auth
+```
+[Admin/Manager] ──JWT+CSRF──▶ users ──▶ /api/v1/users
+                                    ├── N:1 ──▶ roles (roleId)
+                                    ├── N:1 ──▶ userStatus (statusId)
+                                    ├── 1:N ──▶ userPermits ──▶ permissions
+                                    └── 1:N ──▶ refreshToken / entidades de negocio
 ```
 
-### 3.2 Dentro del Alcance (In-Scope)
-
-- Endpoints REST para gestión de usuarios, roles y estados.
-- Lógica de asignación de permisos individuales (relación N:M `userPermits`).
-- Implementación de paginación reactiva en el cliente.
-- Cifrado/Descifrado de datos sensibles en la capa de DAO.
-- Validación de esquemas de entrada mediante Joi (Server) y Zod (Client).
-
-### 3.3 Fuera del Alcance (Out-of-Scope)
-
-- Gestión de contraseñas (reset de password, MFA) — responsabilidad del módulo Auth.
-- Auditoría detallada de cambios (historial de versiones del registro).
-- Importación masiva de usuarios desde CSV/Excel.
-- Gestión de perfiles públicos de usuario.
+**In-Scope**: CRUD de usuarios, roles/estados, asignación de permisos por usuario, filtros, paginación, RBAC.
+**Out-of-Scope**: login/refresh (vive en `auth`), gestión del catálogo de permisos (seeded), herencia rol→permiso (`rolePermits` comentado en schema).
 
 ---
 
 ## 4. Restricciones
 
-| ID    | Tipo        | Restricción                                                                  |
-| ----- | ----------- | ---------------------------------------------------------------------------- |
-| C-001 | Tecnológica | Backend: Express + Prisma + PostgreSQL.                                      |
-| C-002 | Tecnológica | Frontend: React 18 + RTK Query + React Hook Form.                            |
-| C-003 | Seguridad   | Todos los endpoints requieren token JWT válido.                              |
-| C-004 | Seguridad   | El acceso está restringido por permisos específicos (ej. `canViewUser`).     |
-| C-005 | Datos       | Los emails deben ser únicos en la tabla `users`.                             |
-| C-006 | Datos       | Los IDs de roles y estados deben existir previamente en sus tablas maestras. |
+| ID   | Restricción                                                                |
+| ---- | -------------------------------------------------------------------------- |
+| C-01 | PostgreSQL + Prisma ORM (listado con `$queryRaw`)                          |
+| C-02 | Express + React + RTK Query                                                |
+| C-03 | `verifyToken` en todo el router                                            |
+| C-04 | Roles permitidos: ADMIN, MANAGER + permisos `can*User`                     |
+| C-05 | Permisos asignados por usuario (`userPermits`), no por rol                 |
+| C-06 | `email` UNIQUE; `socialSecurity`/`zipcode`/`telephone` con longitud máxima |
+| C-07 | Paginación con `getSafePagination` (cap 100)                               |
+| C-08 | Campos sensibles descifrados con `decryptResults` tras la query            |
 
 ---
 
 ## 5. Stack Tecnológico
 
-| Capa                 | Tecnología                  | Versión / Notas | Justificación                                                |
-| -------------------- | --------------------------- | --------------- | ------------------------------------------------------------ |
-| **Server runtime**   | Node.js                     | LTS (>= 18)     | Estabilidad y compatibilidad.                                |
-| **Server framework** | Express.js                  | 4.x             | Flexibilidad en la definición de rutas y middleware.         |
-| **Server ORM**       | Prisma                      | Cliente Prisma  | Type-safety y facilidad de manejo de relaciones complejas.   |
-| **Database**         | PostgreSQL                  | 14+             | Soporte para tipos de datos robustos y transacciones ACID.   |
-| **Validation**       | Joi (Server) / Zod (Client) | -               | Validación dual para redundancia y seguridad.                |
-| **Frontend**         | React 18 + RTK Query        | -               | Gestión de estado global y sincronización eficiente con API. |
+Express, Prisma (`$queryRaw`, `findMany`, `findUnique`, `create`, `update`, `delete`), PostgreSQL, Joi, React, RTK Query, React Hook Form + Zod, react-i18next, shadcn/ui.
 
 ---
 
-## 6. Arquitectura del Módulo (Overview)
+## 6. Arquitectura del Módulo
 
-### 6.1 Diagrama de Componentes (C4 Nivel 2)
+```
+apps/server/src/modules/users/
+├── constants/users.ts           # constantes del módulo
+├── types.ts                     # User, Role, UserFilters, UserCreateData, etc.
+├── dao.ts                       # listado raw + count, catálogos, create/update/delete, helpers auth
+├── service.ts                   # paginación, create/patch/delete, catálogos, permisos
+├── controller.ts                # 8 handlers
+├── routes.ts                    # 7 rutas registradas (DELETE duplicado) + RBAC + Joi
+└── schemas/users.joi.ts         # userFiltersSchema, userCreateSchema, userUpdateSchema, byStatusCode, Role…
 
-```mermaid
-graph TD
-    subgraph Client["🖥️ Client (React + Vite + RTK Query)"]
-        direction TB
-        UsersPage["Users Page"]
-        UsersFilter["UsersFiltersForm"]
-        UsersTable["UsersDatatable"]
-        UsersForm["UsersForm Page"]
-        UsersBasicInfo["UsersBasicInfo Component"]
-        UsersAPI["Users API Slice"]
-
-        UsersPage --> UsersFilter
-        UsersPage --> UsersTable
-        UsersPage --> UsersForm
-        UsersForm --> UsersBasicInfo
-        UsersFilter --> UsersAPI
-        UsersTable --> UsersAPI
-        UsersBasicInfo --> UsersAPI
-    end
-
-    subgraph Server["⚙️ Server (Express + Prisma)"]
-        direction TB
-        UsersRoutes["Users Router"]
-        UsersCtrl["Users Controller"]
-        UsersSvc["Users Service"]
-        UsersDao["Users DAO"]
-        PrismaClient[Prisma Client]
-
-        UsersRoutes --> UsersCtrl
-        UsersCtrl --> UsersSvc
-        UsersSvc --> UsersDao
-        UsersDao --> PrismaClient
-    end
-
-    UsersAPI -->|HTTP /api/v1/users| UsersRoutes
-    PrismaClient -->|queries| DB[(PostgreSQL)]
+apps/client/src/modules/users/
+├── api/usersApi.js              # endpoints RTK Query, tag 'Users'
+├── pages/Users.jsx              # listado
+├── pages/UsersForm.jsx          # alta/edición + permisos
+├── components/
+│   ├── UsersDatatable.jsx
+│   ├── UsersFiltersForm.jsx
+│   ├── UsersDialog.jsx
+│   └── UsersBasicInfo.jsx       # 646 LOC (formulario + matriz permisos)
+├── constants/users.js
+└── utils/schema.js              # UserSchema, UsersFiltersSchema
 ```
 
-### 6.2 Flujo de Datos Principal
+---
 
-1. **Lectura**: `UsersPage` → `UsersAPI` → `UsersRoutes` → `UsersCtrl` → `UsersSvc` → `UsersDao` → `Prisma` →
-   `decryptResults` → `UsersTable`.
-2. **Actualización**: `UsersBasicInfo` → `pickDirty` → `UsersAPI` → `patchUserById` → `UsersDao` → `prisma.update`.
+## 7. Building Blocks — Server
+
+### Router (routes.ts)
+
+Middleware global: `router.use(verifyToken)`. Todos los endpoints exigen roles `ADMIN`/`MANAGER` + permiso `canViewUser`/`canCreateUser`/`canEditUser`/`canDeleteUser`.
+
+| Método | Ruta          | Middlewares                                                                   | Handler             |
+| ------ | ------------- | ----------------------------------------------------------------------------- | ------------------- |
+| GET    | `/`           | RBAC `canViewUser` → `validateQueryParams(userFiltersSchema)`                 | `getAllUsers`       |
+| GET    | `/permits`    | RBAC `canViewUser`                                                            | `getAllUserPermits` |
+| POST   | `/`           | RBAC `canCreateUser` → `validateSchema(userCreateSchema)`                     | `createUser`        |
+| PATCH  | `/:id`        | RBAC `canEditUser` → `validatePathParam` → `validateSchema(userUpdateSchema)` | `patchUserById`     |
+| DELETE | `/:id`        | RBAC `canDeleteUser` → `validatePathParam`                                    | `deleteUserById`    |
+| DELETE | `/:id`        | **duplicado** (mismo path/middleware; nunca se alcanza)                       | `deleteUserById`    |
+| GET    | `/status`     | RBAC `canViewUser`                                                            | `getAllUsersStatus` |
+| GET    | `/roles`      | RBAC `canViewUser`                                                            | `getAllUsersRoles`  |
+| GET    | `/by-status/` | RBAC `canViewUser` → `validateQueryParams(byStatusCode)`                      | `getUsersByStatus`  |
+
+### Controller (controller.ts)
+
+- `getAllUsers(req.safeQuery)` → `200 { dataList, total }`.
+- `getAllUserPermits`: usa `req.userId` (usuario autenticado), no un id de ruta.
+- `getUsersByStatus(req.safeQuery.statusCode)` → `[{ id, label }]`.
+- `getAllUsersStatus` / `getAllUsersRoles` → catálogos.
+- `createUser`: inyecta `lastUpdatedBy: req.userId` y llama al service.
+- `patchUserById(id, body)` → `200` usuario actualizado.
+- `deleteUserById(id)` → `200 { message }`.
+
+### Service (service.ts)
+
+- `getAllUsers(filters)`: `getSafePagination`, guard `take > 0`, DAO.
+- `getUsersByStatus(status)`: mapea `name → label`.
+- `getAllUserPermits(id)`: cruza catálogo `permissions` con `user.permits` y agrega `assigned`.
+- `createUser(data)`: añade `lastUpdatedOn = new Date()` y delega (no hashea password, ver §13).
+- `patchUserById(id, data)`: añade `lastUpdatedBy = Number(id)` (**bug**, ver §13) y `lastUpdatedOn`; delega.
+- `deleteUserById(id)`: borrado físico.
+- `getUserRoleByCode` / `getUserRoleByUserId`: usados por `auth` y `verifyRole`.
+
+### DAO (dao.ts)
+
+- `getAllUsers(filters, take, skip)`: `$queryRaw` con joins a `users` (lastUpdatedBy), `userStatus` y `roles`; filtros `name ILIKE`, `email ILIKE`, `status.code`; `ORDER BY startDate DESC`; `decryptResults(users)`; `count` separado con Prisma `where` (`contains mode insensitive` y `userStatus.code`).
+- `getUserRoleByUserId`: `findUnique` con `roles` y `permits` (usado por `verifyRole`).
+- `getAllUserPermits(userId)`: `permissions.findMany` + `users.findUnique` con `permits`.
+- Catálogos: `userStatus.findMany`, `roles.findMany`, `users.findMany` por estado.
+- Escritura: `createUser` (unchecked con FK escalares), `updateUserById` (scalars + relations), `deleteUserById` (delete físico).
+- Helpers auth: `getUserByEmail`, `getUserRegisteredByEmail`, `getUserRoleByCode`.
+
+### Tipos (types.ts)
+
+`User`, `Role`, `UserFilters`, `UserServiceResult`, `UserSelectOption`, `UserStatusRow`, `PermissionOption`, `PermissionWithAssignment`, `UserWithDetails`, `UserWithRoleAndPermits`, `CreateUserInput`, `UpdateUserInput`, `UserCreateData`, `UserDaoFilters`.
+
+### Validación Joi (schemas/users.joi.ts)
+
+```ts
+userFiltersSchema: name (≤100 allow ''), email (email allow ''), status (allow ''),
+                   limit (1..100), page (1..1000)
+userCreateSchema:  name (≤100 req), email (req), address, birthday (date req), city,
+                   isAdmin (default false), picture, document, roleId (req),
+                   socialSecurity (≤9 req), startDate (req), state, statusId (req),
+                   telephone (≤15 req), zipcode (≤9 req), permissions (int[])
+userUpdateSchema:  todo opcional (+ password, isManager, accessNews, accessConfiguration,
+                   notesCreated/notesClosed/newsCreated/newsClosed)
+byStatusCode:      statusCode (len 3 allow '')
+Role / RoleUpdate / RoleArray / UserStatus (esquemas de catálogo)
+```
 
 ---
 
-## 7. Vista de Building Blocks — Server
+## 8. Building Blocks — Client
 
-### 7.1 Router (`routes.js`)
+### RTK Query (api/usersApi.js)
 
-Define 7 endpoints con el stack de middleware: `verifyToken` → `checkRoleAuthOrPermisssion` → `validateSchema` → `Controller`.
+Endpoints (tag `Users`): `getAllUsers` (`GET /users`), `getUsersByStatus` (`GET /users/by-status/`), `getAllUsersStatus` (`GET /users/status`), `getAllUsersRoles` (`GET /users/roles`), `getAllUserPermits` (`GET /users/permits`), `createUser` (`POST /users/`), `updateUserById` (`PATCH /users/:id`), `deleteUserById` (`DELETE /users/:id`). Base `axiosPrivateBaseQuery`.
 
-### 7.2 Controller (`controller.js`)
+### Páginas y componentes
 
-Capa delgada que orquestra la petición. Usa `handleCatchErrorAsync` para capturar errores asíncronos y `globalResponse`
-para formatear respuestas.
+- **pages/Users.jsx**: listado con `useLazyGetAllUsersQuery`, catálogos `status`/`roles`, búsqueda y paginación, apertura de diálogo de alta/edición.
+- **pages/UsersForm.jsx**: formulario de alta/edición con `useUpdateUserByIdMutation`, `useDeleteUserByIdMutation`, catálogos y `useGetAllUserPermitsQuery`.
+- **UsersDatatable.jsx**: columnas de usuario (estado, rol, datos) con row-click → editar.
+- **UsersFiltersForm.jsx**: filtros `name`, `email`, `status`.
+- **UsersDialog.jsx**: contenedor del formulario.
+- **UsersBasicInfo.jsx** (646 LOC): formulario completo + selección de rol/estado + matriz de permisos.
 
-### 7.3 Service (`service.js`)
+### Utils
 
-Contiene la lógica de negocio. Realiza transformaciones de datos (ej. mapeo de `name` a `label` en `getUsersByStatus`) y
-gestiona la paginación mediante `getSafePagination`.
-
-### 7.4 DAO (`dao.js`)
-
-Interacción directa con la base de datos:
-
-- Consultas Raw SQL (`$queryRaw`) para optimizar JOINs complejos en `getAllUsers`.
-- Descifrado de datos sensibles mediante `decryptResults`.
-- Lógica de actualización parcial (PATCH) y la sustitución de permisos mediante el patrón `deleteMany` + `create`.
+- `schema.js`: `UserSchema` (`{ user: { name, email, telephone, address, birthday, startDate, socialSecurity 9..9, zipcode 5..9, state, city, isAdmin, picture, document, status, roles }, permissions: permissionSchema[] }`) y `UsersFiltersSchema`.
+- `constants/users.js`: constantes de presentación.
 
 ---
 
-## 8. Vista de Building Blocks — Client
+## 9. Modelo de Datos
 
-### 8.1 Pages
+### `users` (schema.prisma:11-90)
 
-- **Users Page**: Orquestador de la vista de lista. Maneja el estado de filtros y paginación en un `useEffect` reactivo.
-- **UsersForm Page**: Página de edición. Recupera el usuario seleccionado vía `location.state` y gestiona el diálogo de
-  alerta para eliminaciones.
+`id` PK, `name` VarChar(100), `email` UNIQUE VarChar(254), `password` VarChar(100), `address`?, `birthday`, `city?` VarChar(35), `isAdmin?` default false, `picture?`, `document?` VarChar(128), `lastUpdatedBy` Int, `lastUpdatedOn?`, `roleId` FK roles, `socialSecurity` VarChar(128), `startDate`, `state` VarChar(50), `statusId` FK userStatus, `telephone` VarChar(15), `zipcode` VarChar(9). Relaciones inversas con casi todos los módulos de negocio (auditoría `createdBy`/`updatedBy`) y `refreshTokens`, `permits`, `favoriteNotes`, `mentionedAs/By`, `attendees`, `registrationLogsChanged`.
 
-### 8.2 Components
+### `roles` (120-126)
 
-- **UsersFiltersForm**: Formulario de criterios de búsqueda.
-- **UsersDatatable**: Visualización de datos con columnas detalladas y acción de apertura de formulario.
-- **UsersBasicInfo**: Formulario complejo organizado en Accordions. Utiliza `useWatch` para monitorear cambios en tiempo
-  real y `pickDirty` para optimizar el payload de actualización.
+`id`, `code` UNIQUE VarChar(3) (C01/C02/C03), `description` UNIQUE VarChar(50).
 
-### 8.3 API Slice (`usersApi.js`)
+### `permissions` (102-107) y `userPermits` (128-136)
 
-Implementa RTK Query para el fetching. Utiliza tags (`Users`) para invalidar el cache y forzar el refresco de datos tras
-mutaciones.
+`permissions`: `id`, `code` UNIQUE VarChar(50), `description` VarChar(100). `userPermits`: `id`, `userId` FK, `permissionId` FK, `@@unique([userId, permissionId])`. `rolePermits` está **comentado** (sin herencia rol→permiso).
 
----
+### `userStatus` (138-144)
 
-## 9. Vista de Runtime y Flujo de Datos
+`id`, `code` UNIQUE VarChar(3), `description` UNIQUE VarChar(8).
 
-### 9.1 Flujo de Filtrado y Paginación
+### `refreshToken` (92-100)
 
-1. El usuario cambia un filtro en `UsersFiltersForm`.
-2. `handleSubmitFilters` resetea la página a 0 y actualiza el estado `filters`.
-3. El `useEffect` en `Users.jsx` detecta el cambio y dispara la query `getAllUsers` con los nuevos parámetros.
-4. El servidor calcula `take` y `skip` y devuelve la lista cifrada + el total de registros.
-5. El cliente renderiza la tabla y la paginación.
-
-### 9.2 Flujo de Edición Optimizada
-
-1. `UsersBasicInfo` utiliza `react-hook-form`.
-2. Al enviar, `pickDirty` compara el estado actual con los `defaultValues`.
-3. Solo los campos modificados se envían al server (ej. si solo cambió el email, no se envía el resto del perfil).
-4. El servidor aplica un `PATCH` parcial en Prisma.
+Relación 1:N con `users` (`userId`, `token` UNIQUE, `revoked`, `issuedAt`, `revokedAt?`).
 
 ---
 
-## 10. Modelo de Datos
+## 10. Contratos de API
 
-### 10.1 Entidades Principales
+Base `/api/v1` · Auth Bearer · CSRF en mutaciones.
 
-| Entidad       | Descripción                      | Relaciones                                                                              |
-| ------------- | -------------------------------- | --------------------------------------------------------------------------------------- |
-| `users`       | Cuenta de usuario principal.     | `N:1` con `roles`, `N:1` con `userStatus`, `N:M` con `permissions` (via `userPermits`). |
-| `roles`       | Catálogo de roles del sistema.   | `1:N` con `users`.                                                                      |
-| `userStatus`  | Catálogo de estados (ACT/INA).   | `1:N` con `users`.                                                                      |
-| `permissions` | Catálogo de permisos granulares. | `N:M` con `users`.                                                                      |
+### `GET /users`
 
-### 10.2 Atributos Críticos (`users`)
+Query (whitelist): `name?` (≤100), `email?`, `status?` (código), `page?` 1..1000, `limit?` 1..100 (default 20).
+`200` → `{ dataList: [usuario + lastUpdatedByName, statusDescription, statusCode, statusId, roleDescription, roleCode, roleId], total }`.
 
-| Campo           | Tipo   | Restricción          | Notas                            |
-| --------------- | ------ | -------------------- | -------------------------------- |
-| `email`         | String | Unique, VarChar(254) | Identificador único y login.     |
-| `password`      | String | VarChar(100)         | Almacenado cifrado.              |
-| `roleId`        | Int    | FK → `roles`         | Define el rol base del usuario.  |
-| `statusId`      | Int    | FK → `userStatus`    | Define si la cuenta está activa. |
-| `lastUpdatedBy` | Int    | FK → `users`         | Trazabilidad del último editor.  |
+### `GET /users/permits`
 
----
+Sin params. `200` → `[{ id, code, description, assigned }]` del usuario autenticado (`req.userId`).
 
-## 11. Contratos de API
+### `POST /users`
 
-### 11.1 Endpoints de Lectura
+Body `userCreateSchema` (ver §7). `201` → usuario con `roles`, `userStatus`, `permits` · `400` · `401` · `403` · `500`.
+**Nota**: `password` no está en `userCreateSchema`; el DAO lo exige (`data.password`) → ver §13.
 
-| Método | Ruta                      | Permiso       | Descripción                   | Parámetros                                 |
-| ------ | ------------------------- | ------------- | ----------------------------- | ------------------------------------------ |
-| `GET`  | `/api/v1/users`           | `canViewUser` | Listado paginado de usuarios. | `page`, `limit`, `name`, `email`, `status` |
-| `GET`  | `/api/v1/users/roles`     | `canViewUser` | Catálogo de roles.            | -                                          |
-| `GET`  | `/api/v1/users/status`    | `canViewUser` | Catálogo de estados.          | -                                          |
-| `GET`  | `/api/v1/users/permits`   | `canViewUser` | Permisos del usuario actual.  | -                                          |
-| `GET`  | `/api/v1/users/by-status` | `canViewUser` | Usuarios por estado.          | `statusCode` (Query)                       |
+### `PATCH /users/:id`
 
-### 11.2 Endpoints de Escritura
+Path numérico. Body parcial `userUpdateSchema`. `200` → usuario actualizado · `400` · `401` · `403` · `404`/`204`.
 
-| Método   | Ruta                | Permiso         | Descripción            | Body               |
-| -------- | ------------------- | --------------- | ---------------------- | ------------------ |
-| `POST`   | `/api/v1/users`     | `canCreateUser` | Crear nuevo usuario.   | `UserCreateSchema` |
-| `PATCH`  | `/api/v1/users/:id` | `canEditUser`   | Actualización parcial. | `UserUpdateSchema` |
-| `DELETE` | `/api/v1/users/:id` | `canDeleteUser` | Eliminación física.    | -                  |
+### `DELETE /users/:id`
+
+Path numérico. `200` → `{ message: 'User deleted successfully' }` · `401` · `403` · `404`.
+
+### `GET /users/status` · `GET /users/roles`
+
+`200` → listas de catálogo.
+
+### `GET /users/by-status/?statusCode=XXX`
+
+`statusCode` 3 chars. `200` → `[{ id, label }]`.
 
 ---
 
-## 12. Reglas de Validación y Esquemas
+## 11. Validación
 
-### 12.1 Validaciones Server (Joi)
+### Joi (Server)
 
-- `email`: Debe ser un email válido y único.
-- `name`: Longitud máxima 100.
-- `socialSecurity`: Longitud máxima 128.
-- `roleId`/`statusId`: Deben ser enteros positivos.
+`userFiltersSchema`, `userCreateSchema`, `userUpdateSchema`, `byStatusCode` como en §7. `allowUnknown:false` (whitelist estricta).
 
-### 12.2 Validaciones Client (Zod)
+### Zod (Client)
 
-- `email`: Patrón de email RFC.
-- `name`: Requerido, longitud mínima.
-- `telephone`: Formato numérico.
+`UserSchema` (ver §8): exige `status` y `roles` como objetos con `id`; `socialSecurity` exactamente 9; `zipcode` 5..9. `.passthrough()` dentro de `user`.
 
----
+**Mismatches conocidos:**
 
-## 13. Seguridad y Autorización
-
-### 13.1 Control de Acceso
-
-- **Autenticación**: Middleware `verifyToken` valida el JWT en el header `Authorization`.
-- **Autorización**: `checkRoleAuthOrPermisssion` implementa lógica de bypass para ADMIN y verificación de permisos
-  específicos para otros roles.
-
-### 13.2 Protección de Datos
-
-- **Cifrado**: Los datos sensibles se cifran antes de persistir. El DAO utiliza `decryptResults` para devolver el texto
-  plano al cliente autenticado.
+- El cliente usa `status`/`roles` como objetos; el API recibe `statusId`/`roleId` (y Joi no acepta `status`/`roles` → si se envían, 400). El formulario debe mapear.
+- `userCreateSchema` no incluye `password`; el modelo/DAO sí lo requiere (C-1).
 
 ---
 
-## 14. Manejo de Errores
+## 12. Seguridad
 
-- **Errores de Validación**: Retornan `400 Bad Request` con el detalle del campo inválido.
-- **Errores de Autorización**: Retornan `401 Unauthorized` o `403 Forbidden`.
-- **Errores de Base de Datos**: Capturados por `handleCatchErrorAsync` y retornados como `500 Internal Server Error`.
+**Limpio (verificado):**
 
----
+- Auth: `verifyToken` global en el router.
+- Authz: RBAC por endpoint (`canViewUser`, `canCreateUser`, `canEditUser`, `canDeleteUser`); solo ADMIN/MANAGER; fail-closed.
+- SQL: `$queryRaw` con `Prisma.sql` parametrizado.
+- Path param validado (`validatePathParam`).
+- Paginación acotada.
+- Descifrado de campos sensibles con `decryptResults` en el listado.
 
-## 15. Conceptos Transversales (Cross-Cutting)
+**Hallazgos:**
 
-### 15.1 Auditoría y Trazabilidad
-
-- `createdBy` / `updatedBy` se registran en cada operación de escritura.
-- `lastUpdatedBy` referenciado al usuario que realizó la modificación.
-- Datos sensibles cifrados en DB, descifrados via `decryptResults` en el DAO.
-
-### 15.2 Paginación
-
-- Server: `getSafePagination` desde `utils/pagination/pagination.js`.
-- Client: `useEffect` reactivo con estado `pageIndex`/`pageSize`, reset a 0 al cambiar filtros.
-
-### 15.3 Internacionalización (i18n)
-
-- Cliente usa `react-i18next` con claves como `users`, `fullName`, `email`, etc.
-
-### 15.4 Cache de API
-
-- RTK Query con tag `'Users'` e invalidación automática en mutations.
-- `keepUnusedDataFor: 300` (5 min).
-
-### 15.5 Manejo de Errores Global
-
-- Server: `handleCatchErrorAsync` wrapper async.
-- `globalResponse` utility para respuestas estandarizadas.
-
-### 15.6 pickDirty (Optimización de Payload)
-
-- Cliente: `pickDirty(data, dirtyFields)` extrae solo campos modificados.
-- Server: PATCH parcial en Prisma.
+- **[HIGH] A02** — `service.createUser` no hashea `password` y el esquema no lo valida; `dao.createUser` asume "password is pre-hashed". Si el campo llega, se guarda tal cual (texto plano). `PATCH` tampoco hashea. Ver §13.
+- **[MEDIUM] A09** — `controller.getUsersByStatus`: `console.log('STATUSCODE', statusCode)` y `console.log('result', data)`.
+- **[MEDIUM] A01** — `service.patchUserById`: `lastUpdatedBy = Number(id)` usa el id del **usuario editado**, no el del actor (`req.userId`), falseando la auditoría. Ver §13.
+- **[LOW] A01** — `verifyRole.ts`: bypass ADMIN por `roleId === 1` / `jwtId === 1` / `isAdmin` además del código C01.
+- **[MEDIUM] A04** — rate limiter general no registrado.
 
 ---
 
-## 16. Requisitos de Calidad
+## 13. Bugs y Deuda Técnica (estado real)
 
-### 16.1 Rendimiento
+### CRITICAL (bloqueantes)
 
-| Escenario                       | Objetivo | Métrica             |
-| ------------------------------- | -------- | ------------------- |
-| Listar 10K usuarios con filtros | < 500ms  | Tiempo de respuesta |
-| Actualización parcial (PATCH)   | < 200ms  | Tiempo de respuesta |
+Ninguno que bloquee el uso del módulo (login/CRUD/listado), pero ver C-1/H-1 abajo.
 
-### 16.2 Mantenibilidad
+### HIGH
 
-- Código server modular (Controller → Service → DAO).
-- Componentes client separados por responsabilidad.
-- **Cobertura de tests**: Baja (bugs R-001 a R-006 evidencian falta de cobertura).
+**H-1 — POST /users no puede crear un usuario válido** `[correctness]`
+`userCreateSchema` no incluye `password`; `dao.createUser` escribe `password: data.password` y el modelo `users.password` es `NOT NULL`. Con el body validado, Prisma falla (o el campo está `undefined`). El JSDoc del service admite "gap preexistente de POST /users".
+**Fix:** añadir `password` al schema (6..16, igual que auth), hashearlo con `encryptPassword` (await) y no aceptarlo en `PATCH` sin el mismo tratamiento.
 
-### 16.3 Seguridad
+**H-2 — Auditoría de edición falsa** `[domain:audit]`
+`service.patchUserById`: `lastUpdatedBy: Number(id)` usa el id del registro objetivo. Debe ser el actor (`req.userId`); el controller no lo pasa hoy.
+**Fix:** pasar `req.userId` al service y guardarlo en `lastUpdatedBy`.
 
-- CSRF aplicado condicionalmente.
-- Rate limiting aplicado a rutas no auth.
-- JWT obligatorio en todos los endpoints.
-- Cifrado de datos sensibles en reposo.
+### MEDIUM
 
----
+- **M-1** `[correctness]` — `routes.ts`: `DELETE /:id` registrado dos veces (segundo inalcanzable); eliminar el duplicado y su JSDoc (que además se titula "Delete").
+- **M-2** `[domain:invariant]` — `userUpdateSchema` incluye `password` en claro sin validación de fuerza ni hash en el update.
+- **M-3** `[design]` — Sin endpoint para asignar/revocar permisos fuera de PATCH de usuario; la matriz de permisos del cliente depende de `PATCH /users/:id` con el array `permissions` (semántica de reemplazo total, no incremental; verificar).
+- **M-4** `[correctness]` — `GET /users/permits` devuelve solo los permisos del usuario autenticado (`req.userId`), mientras el cliente `UsersForm` lo usa para editar permisos de otros usuarios → la matriz mostrada no corresponde al usuario objetivo.
+- **M-5** `[domain:audit]` — Delete físico de usuario sin soft-delete ni log (posible validación por FKs RESTRICT de entidades de negocio).
 
-## 17. Decisiones de Diseño (ADRs)
+### LOW / NIT
 
-### ADR-001: Prisma ORM con Raw SQL para JOINs complejos
+- **LOW** — `dao.ts`: listado SQL vs `count` duplican filtros (riesgo de drift).
+- **LOW** — `service.createUser`: `lastUpdatedOn` se pasa al DAO y éste lo sobrescribe con `new Date()` (redundante).
+- **LOW** — `getAllUsers` ordena por `startDate DESC` sin índice explícito.
+- **NIT** — `usersApi.js`: comentarios "Indica que este endpoint usa el tag 'Notes'" (copiados de notes).
+- **NIT** — `routes.ts`: JSDoc swagger duplicado para DELETE y referencias `BodyUserCreateUpdate` no definidas en el snippet local.
+- **NIT** — `constants/users.ts` y `client/constants/users.js` muy pequeños (posible consolidación).
 
-- **Contexto**: `getAllUsers` requiere JOINs con `roles`, `userStatus`, `permissions` y descifrado de campos sensibles.
-- **Decisión**: Usar `prisma.$queryRaw` en lugar de `findMany` con `include`.
-- **Consecuencia**: Mayor control sobre la query, pero pérdida de type-safety. Requiere `decryptResults` post-query.
+### Reglas de negocio (invariantes)
 
-### ADR-002: Patrón pickDirty para actualizaciones parciales
-
-- **Contexto**: Los formularios de usuario tienen muchos campos. Enviar todos genera payloads grandes.
-- **Decisión**: Usar `pickDirty` en el cliente para enviar solo campos modificados.
-- **Consecuencia**: Reducción de payload ∼60-80% en actualizaciones típicas. Mayor complejidad en el manejo de arrays de
-  permisos.
-
-### ADR-003: Reemplazo completo de permisos en PATCH
-
-- **Contexto**: La relación N:M `userPermits` se actualiza con un array de IDs.
-- **Decisión**: Patrón `deleteMany` + `create` para reemplazar todos los permisos en cada actualización.
-- **Consecuencia**: Garantiza consistencia pero puede ser ineficiente con grandes volúmenes de permisos.
-
----
-
-## 18. Riesgos y Deuda Técnica
-
-| ID    | Riesgo                                                                                    | Impacto | Mitigación                                        |
-| ----- | ----------------------------------------------------------------------------------------- | ------- | ------------------------------------------------- |
-| R-001 | **Bug en Filtro Name**: DAO no push `name` a `whereClauses`.                              | Alto    | Corregir lógica de `getAllUsers` en `dao.js`.     |
-| R-002 | **Error Auditoría**: `patchUserById` usa el ID del target como editor.                    | Medio   | Usar `req.userId` en lugar de `id` en el service. |
-| R-003 | **Duplicidad de Rutas**: Route DELETE definido dos veces.                                 | Bajo    | Eliminar definición redundante en `routes.js`.    |
-| R-004 | **Inconsistencia Esquema**: `createUser` DAO intenta insertar `userPermitId` inexistente. | Alto    | Alinear DAO con el esquema de Prisma.             |
-| R-005 | **Error de Ejecución**: `getUserRegisteredByEmail` usa `prisma.user` (singular).          | Alto    | Cambiar a `prisma.users` (plural).                |
-| R-006 | **Inversión de Constantes**: Códigos de estado invertidos entre Client y Server.          | Medio   | Sincronizar `USER_STATUS_CODE` en ambos lados.    |
+| #   | Regla                                            | Cumple?                                |
+| --- | ------------------------------------------------ | -------------------------------------- |
+| R1  | Email único                                      | ✅ UNIQUE en BD                        |
+| R2  | Password persistido como hash bcrypt             | ❌ create/update no hashean (H-1, M-2) |
+| R3  | `userPermits` único por `(userId, permissionId)` | ✅ `@@unique`                          |
+| R4  | Permisos por usuario, sin herencia de rol        | ✅ `rolePermits` comentado             |
+| R5  | ADMIN bypass en autorización                     | ✅ `verifyRole` (y en exceso, §12)     |
+| R6  | `lastUpdatedBy` = actor que edita                | ❌ usa id del editado (H-2)            |
+| R7  | `createdBy/createdAt` no existen en users        | N/A (solo `lastUpdated*`)              |
+| R8  | Paginación acotada                               | ✅ `getSafePagination`                 |
+| R9  | Borrado deja trazabilidad                        | ❌ delete físico                       |
 
 ---
 
-## 19. Glosario
+## 14. Cobertura y Tests
 
-- **RBAC**: Role-Based Access Control.
-- **DAO**: Data Access Object.
-- **pickDirty**: Técnica para extraer solo los campos modificados de un formulario.
-- **RTK Query**: Redux Toolkit Query para gestión de caché de API.
+- **Server**: `apps/server/tests/smoke/auth.smoke.test.ts` (indirecto), `apps/server/tests/orphans/users-path-param-validation.test.ts`, `tests/integration/security-functional/authorization-matrix.integration.test.ts`. No hay tests unitarios de `users/service.ts` ni `users/dao.ts`.
+- **Client**: `UsersDatatable.ui.test.jsx` (+ snapshot). Sin tests de `UsersBasicInfo`, `UsersFiltersForm`, `UsersForm`.
+- **E2E**: sin spec propia.
 
 ---
 
-## 20. Apéndices
+## 15. Seguridad y Permisos (detalle)
 
-### A. ADRs Relevantes
+Permisos seedeados: `canViewUser`, `canCreateUser`, `canEditUser`, `canDeleteUser` (`prisma/seed.ts:103` y siguientes). Roles admitidos: `ADMIN`, `MANAGER` (USER no). Los permisos RBAC son por usuario (`userPermits`); el catálogo activo tiene 82 códigos, 90 sembrados en BD. `verifyRole` resuelve rol+permisos del usuario desde BD (`getUserRoleByUserId`) y hace bypass ADMIN; no-admin debe tener rol permitido Y ≥1 permiso (fail-closed). El frontend no tiene gating de permisos (solo `isAuth`).
 
-- **ADR-001**: Uso de Prisma ORM vs Query Raw para JOINs complejos.
-- **ADR-002**: Patrón `pickDirty` para optimización de payloads.
+---
 
-### B. Referencias
+## 16. Glosario
 
-- [Documentación RTK Query](https://redux-toolkit.js.org/api/createApi)
-- [Prisma Client API](https://www.prisma.io/docs/reference/api-client)
+| Término           | Definición                                                |
+| ----------------- | --------------------------------------------------------- |
+| **userPermits**   | Tabla de asignación usuario ↔ permiso RBAC (sin herencia) |
+| **roles**         | Catálogo C01 ADMIN / C02 USER / C03 MANAGER               |
+| **userStatus**    | Catálogo de estados de usuario (código 3 chars)           |
+| **permits**       | Relación inversa `users.permits` → `userPermits`          |
+| **isAdmin**       | Flag legacy de usuario (bypass en `verifyRole`)           |
+| **lastUpdatedBy** | Usuario que realizó la última edición                     |
 
-### C. Histórico de Cambios
+---
 
-| Versión | Fecha      | Autor    | Descripción                    |
-| ------- | ---------- | -------- | ------------------------------ |
-| 1.0.0   | 2026-06-11 | Docs Bot | Primera versión del documento. |
+## 17. Apéndices
+
+### Archivos (LOC)
+
+```
+SERVER: types.ts (176), dao.ts (450), service.ts (188), controller.ts (145),
+        routes.ts (392), schemas/users.joi.ts (138), constants/users.ts
+CLIENT: api/usersApi.js (111), pages/Users.jsx (122), pages/UsersForm.jsx (230),
+        UsersDatatable.jsx (109), UsersFiltersForm.jsx (185), UsersDialog.jsx (458),
+        UsersBasicInfo.jsx (646), constants/users.js (4), utils/schema.js (78)
+```
+
+### Middleware Stack (global, app.ts)
+
+`helmet` → `permissions-policy` → `express.urlencoded` → `express.json` → `cookieParser` → `cors` → `telemetry` → `csrfConditional` en `/api/v1` → rutas → 404 → `sentry` → `errorHandler`. Router de users: `verifyToken` global + RBAC/Joi por ruta.
+
+### Referencias
+
+- `docs/architecture/rbac-system.md`
+- `docs/application-context.md` §2, §7.3
+- `apps/server/prisma/schema.prisma:11-145`
+- `apps/server/src/middleware/verifyRole.ts`
+- `apps/server/prisma/seed.ts` (permisos y roles)

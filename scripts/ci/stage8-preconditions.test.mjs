@@ -37,6 +37,8 @@ const STAGE8_JOBS = [
   'performance-perf-smoke',
   'performance-load-test-gate',
   'performance-autoscaling-validation',
+  'performance-spike-test',
+  'performance-rate-limit-load',
 ];
 
 describe('Stage 8 ordering and concurrency', () => {
@@ -44,18 +46,28 @@ describe('Stage 8 ordering and concurrency', () => {
     for (const name of STAGE8_JOBS) {
       const job = deploy.jobs[name];
       expect(job, name).toBeTruthy();
-      expect(job.needs, name).toContain('deploy-staging');
+      const needsDeployStaging =
+        job.needs.includes('deploy-staging') ||
+        job.needs.includes('performance-perf-smoke') ||
+        job.needs.includes('performance-load-test-gate');
+      expect(needsDeployStaging, name).toBe(true);
       const direct = job.needs.includes('stage7-complete');
       // El load gate depende del perf smoke, que a su vez exige Stage 7 green.
       const viaSmoke = job.needs.includes('performance-perf-smoke');
-      expect(direct || viaSmoke, name).toBe(true);
+      // rate-limit-load depende del load gate, que a su vez exige Stage 7 green.
+      const viaLoad = job.needs.includes('performance-load-test-gate');
+      expect(direct || viaSmoke || viaLoad, name).toBe(true);
       if (direct) {
         expect(String(job.if), name).toContain(
           "needs.stage7-complete.result == 'success'"
         );
-      } else {
+      } else if (viaSmoke) {
         expect(String(job.if), name).toContain(
           "needs.performance-perf-smoke.result == 'success'"
+        );
+      } else if (viaLoad) {
+        expect(String(job.if), name).toContain(
+          "needs.performance-load-test-gate.result == 'success'"
         );
       }
       expect(String(job.if), name).not.toContain('always()');
@@ -342,6 +354,23 @@ describe('Stage 8 aggregator modes ownership', () => {
         prodHpaEnabled: 'true',
       })
     ).toEqual(['performance-autoscaling-validation: skipped']);
+    // rate-limit-load condicional.
+    const rateLimit = {
+      'performance-rate-limit-load': { result: 'skipped' },
+    };
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage8-performance',
+        needs: rateLimit,
+      })
+    ).toEqual([]);
+    expect(
+      evaluateStageAggregator({
+        mode: 'stage8-performance',
+        needs: rateLimit,
+        rateLimitActive: 'true',
+      })
+    ).toEqual(['performance-rate-limit-load: skipped']);
     // Jobs no condicionales: su skip nunca está autorizado.
     for (const name of [
       'stage8-preconditions',

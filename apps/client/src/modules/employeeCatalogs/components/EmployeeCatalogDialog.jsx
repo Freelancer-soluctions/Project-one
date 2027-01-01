@@ -5,9 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { LuBriefcase, LuBuilding2 } from 'react-icons/lu';
 import PropTypes from 'prop-types';
 
-import { EmployeeCatalogSchema } from '../utils';
 import { FIELD_LIMITS } from '@/config/fieldLimits';
-
 import {
   Dialog,
   DialogContent,
@@ -34,6 +32,8 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+
+import { EmployeeCatalogSchema } from '../utils/schema';
 
 const EMPTY_FORM_VALUES = { code: '', name: '', active: true };
 

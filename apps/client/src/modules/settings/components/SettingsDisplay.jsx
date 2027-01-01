@@ -1,6 +1,8 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
+import PropTypes from 'prop-types';
+
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -11,7 +13,6 @@ import {
   FormLabel,
 } from '@/components/ui/form';
 import { useToast } from '@/components/ui/use-toast';
-import PropTypes from 'prop-types';
 
 /** Sidebar display toggles in render order. */
 const DISPLAY_SETTINGS = [

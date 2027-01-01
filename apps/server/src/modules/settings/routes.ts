@@ -12,6 +12,7 @@ import {
   verifyToken,
   validateQueryParams,
   validateSchema,
+  checkRoleAuth,
   checkRoleAuthOrPermisssion,
   validatePathParam,
 } from '../../middleware/index.js';
@@ -480,6 +481,9 @@ router.delete(
  * */
 router.patch(
   '/:id',
+  checkRoleAuth({
+    allowedRoles: [ROLESCODES.ADMIN, ROLESCODES.MANAGER, ROLESCODES.USER],
+  }),
   validatePathParam,
   validateSchema(SettingsUpdate),
   settingsController.patchSettingsById

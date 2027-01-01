@@ -16,11 +16,15 @@ const eventRow = (overrides: Partial<events> = {}): events => ({
   createdBy: 1,
   createdOn: new Date('2024-01-01T00:00:00.000Z'),
   updatedOn: null,
+  updatedBy: null,
   deletedAt: null,
   deletedBy: null,
   eventTypeId: 1,
   capacity: 10,
   attendeeCount: 0,
+  remindersEnabled: true,
+  reminder24hSentAt: null,
+  reminder1hSentAt: null,
   ...overrides,
 });
 
@@ -69,6 +73,7 @@ describe('Events DAO – Soft Delete (Unit)', () => {
         deletedAt: expect.any(Date),
         deletedBy: 99,
         updatedOn: expect.any(Date),
+        updatedBy: 99,
       },
     });
     expect(result.status).toBe('deleted');

@@ -17,8 +17,7 @@ name: Order-Dependence Audit
 #   - NUNCA es el comportamiento por defecto del nocturno ni del tier PR: el
 #     runner de esa ruta es el rojo del job, no el shuffle. `nightly-full-suite.yml`
 #     sigue corriendo la suite completa en orden natural (sin `--sequence.shuffle`).
-#   - Lista y seeds acotados a propósito: la auditoría fija UN caso por corrida
-#     (ampliar seeds es una decisión posterior, no de hoy).
+#   - Multi-seed (change ci-smart-ordering-gaps, gap B): 3 seeds por corrida.
 
 on:
   schedule:
@@ -34,14 +33,11 @@ concurrency:
   group: order-dependence-audit
   cancel-in-progress: false
 
-env:
-  # Seed fijado y registrado (receta §4.4 del research doc). Cambiarlo es una
-  # decisión explícita: cada seed es una permutación distinta y reproducible.
-  SHUFFLE_SEED: '4242'
+# Seeds fijados y registrados (change ci-smart-ordering-gaps, gap B): 4242, 777, 31337.
 
 jobs:
   audit:
-    name: Order-dependence audit (${{ matrix.workspace }})
+    name: Order-dependence audit (${{ matrix.workspace }} / seed ${{ matrix.seed }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -53,9 +49,27 @@ jobs:
           - workspace: apps/client
             label: client
             script: test:unit
+            seed: '4242'
+          - workspace: apps/client
+            label: client
+            script: test:unit
+            seed: '777'
+          - workspace: apps/client
+            label: client
+            script: test:unit
+            seed: '31337'
           - workspace: apps/server
             label: server
             script: test:unit
+            seed: '4242'
+          - workspace: apps/server
+            label: server
+            script: test:unit
+            seed: '777'
+          - workspace: apps/server
+            label: server
+            script: test:unit
+            seed: '31337'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -68,7 +82,7 @@ jobs:
       - name: Run suite under seeded shuffle
         run: |
           npm run ${{ matrix.script }} --workspace=${{ matrix.workspace }} -- \
-            --sequence.shuffle --sequence.seed="$SHUFFLE_SEED"
+            --sequence.shuffle --sequence.seed="${{ matrix.seed }}"
         shell: bash
 
       - name: Explain audit result (advisory, never gates)
@@ -77,10 +91,33 @@ jobs:
           {
             echo "### Order-dependence audit — advisory (never gates)"
             echo ""
-            echo "Seed: \`$SHUFFLE_SEED\` · workspace: \`${{ matrix.workspace }}\`"
+            echo "Seed: \`${{ matrix.seed }}\` · workspace: \`${{ matrix.workspace }}\`"
             echo ""
             echo "Un test que falla solo en ciertas permutaciones es order-dependente:"
             echo "**arreglarlo, no ordenarlo**. Este workflow NO es un required check."
+          } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      # Confirmation rerun (change ci-smart-ordering-gaps, gap B): re-ejecuta el
+      # MISMO seed que falló para distinguir order-dependent (falla otra vez) de
+      # flaky (pasa en el rerun -> triage flaky). Step-level `if: failure()`
+      # garantiza que solo corre tras un fallo del step anterior en la misma celda.
+      - name: Confirmation rerun (same seed)
+        if: failure()
+        run: |
+          npm run ${{ matrix.script }} --workspace=${{ matrix.workspace }} -- \
+            --sequence.shuffle --sequence.seed="${{ matrix.seed }}"
+        shell: bash
+
+      - name: Explain confirmation result (advisory)
+        if: failure()
+        run: |
+          {
+            echo "### Confirmation rerun — advisory"
+            echo ""
+            echo "Seed: \`${{ matrix.seed }}\` · workspace: \`${{ matrix.workspace }}\`"
+            echo ""
+            echo "Si este rerun pasa -> flaky (triage flaky). Si falla -> order-dependent."
           } >> "$GITHUB_STEP_SUMMARY"
         shell: bash
 

@@ -1,3 +1,9 @@
+import { useTranslation } from 'react-i18next';
+import { format } from 'date-fns';
+import { CgNotes } from 'react-icons/cg';
+import PropTypes from 'prop-types';
+import { useMemo } from 'react';
+
 import {
   Dialog,
   DialogContent,
@@ -7,14 +13,10 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { TiptapEditor } from '@/components/tiptap/TiptapEditor';
-import { useTranslation } from 'react-i18next';
-import { format } from 'date-fns';
-import { useGetMentionsByNoteIdQuery } from '../api/notesAPI';
-import { useGetNoteColumns } from '../hooks';
+import { useGetMentionsByNoteIdQuery } from '@/api/notesAPI';
 import { Spinner } from '@/components/loader/Spinner';
-import { CgNotes } from 'react-icons/cg';
-import PropTypes from 'prop-types';
-import { useMemo } from 'react';
+
+import { useGetNoteColumns } from '../hooks/useGetNoteColumns';
 
 /** Status (column) row: loading spinner, hidden on error, label otherwise. */
 function ViewStatusRow({ isLoadingColumns, isErrorColumns, column }) {

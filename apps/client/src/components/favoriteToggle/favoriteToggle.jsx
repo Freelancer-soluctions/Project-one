@@ -1,7 +1,8 @@
 import { Star, Loader2 } from 'lucide-react';
+import PropTypes from 'prop-types';
+
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import PropTypes from 'prop-types';
 
 const iconSizeClasses = {
   sm: 'h-4 w-4',

@@ -1,5 +1,5 @@
 name: 'Setup Monorepo'
-description: 'Setup Node.js, install dependencies with --ignore-scripts, optionally generate the Prisma client, and cache Vitest (requires prior actions/checkout with fetch-depth: 0 in the calling job)'
+description: 'Setup Node.js, install dependencies with --ignore-scripts, optionally generate the Prisma client, and cache tooling + Vite transforms (requires prior actions/checkout with fetch-depth: 0 in the calling job)'
 inputs:
   prisma:
     description: "Run 'npx prisma generate' in apps/server (required by jobs that import @prisma/client)"
@@ -30,11 +30,34 @@ runs:
       working-directory: apps/server
       shell: bash
 
-    - name: Cache Vitest
+    # Cache de tooling (knip/tia/prisma). El path se acota a subdirectorios
+    # concretos para EXCLUIR el results cache de Vitest
+    # (`node_modules/.cache/vitest`): reordena tests y da señal no determinista
+    # en CI. `actions/cache` NO soporta `exclude:` (era un no-op) — por eso la
+    # exclusión se hace con una lista explícita de subrutas (change
+    # `ci-unit-test-optimization`, D3).
+    - name: Cache tooling
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
-        path: node_modules/.cache
+        path: |
+          node_modules/.cache/knip
+          node_modules/.cache/tia
+          node_modules/.cache/prisma
+          apps/client/node_modules/.cache/tia
+          apps/server/node_modules/.cache/tia
         key: vitest-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
         restore-keys: |
           vitest-${{ runner.os }}-
-        exclude: node_modules/.cache/vitest
+
+    # Transform cache de Vite (dep optimizer), determinista y keyed on lockfile.
+    # No se cachea el results cache de Vitest.
+    - name: Cache Vite transform
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          node_modules/.vite
+          apps/client/node_modules/.vite
+          apps/server/node_modules/.vite
+        key: ${{ runner.os }}-vite-${{ hashFiles('**/package-lock.json') }}
+        restore-keys: |
+          ${{ runner.os }}-vite-

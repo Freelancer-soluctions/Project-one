@@ -22,7 +22,7 @@ Config: `config/kill-switch-drill.json`.
   - Stop condition obligatoria (`stop_condition`, mínimo 10 caracteres); si
     `/health` no responde 200 durante la ventana, se aborta y se restaura el
     flag ON. El registro guarda `stopCondition` y `stopConditionRespected`.
-  - Aprobación: `approval: { environment: 'production', reviewersRequired: true }`.
+  - Aprobación: `approval: { environment: 'production', reviewersRequired: true }` (campo de evidencia; el control real es el Environment gate de GitHub).
 
 ## 2. Pasos del drill (task 1.2)
 

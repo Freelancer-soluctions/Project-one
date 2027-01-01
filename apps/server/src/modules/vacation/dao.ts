@@ -11,6 +11,16 @@ import type {
   VacationsPage,
 } from './types.js';
 
+/** Guard puro de doble aprobación (tarea 3.3): rechaza re-aprobar una vacación ya APPROVED. */
+export const assertNotAlreadyApproved = (
+  currentStatus: VacationRecord['status'],
+  nextStatus: VacationUpdateData['status']
+): void => {
+  if (nextStatus === 'APPROVED' && currentStatus === 'APPROVED') {
+    throw new ClientError('Vacation already approved', 409);
+  }
+};
+
 /**
  * Get all vacation records with optional filters.
  *
@@ -183,17 +193,16 @@ const buildVacationUpdateData = (
 };
 
 /**
- * Update a vacation record by ID (sin efectos sobre el saldo).
- * Para cambios de estado usar `updateVacationWithBalance`.
+ * Update a vacation record by ID.
+ *
+ * Delega en `updateVacationWithBalance` para que ambos caminos compartan el
+ * guard de doble aprobación y el ajuste de saldo (review finding MEDIUM).
  */
 export const updateVacationById = async (
   id: number,
   data: VacationUpdateData
 ) => {
-  return await prisma.vacation.update({
-    where: { id },
-    data: buildVacationUpdateData(data),
-  });
+  return await updateVacationWithBalance(id, data);
 };
 
 /**
@@ -218,6 +227,12 @@ export const updateVacationWithBalance = async (
     if (!current) {
       throw new ClientError('Vacation not found', 404);
     }
+
+    // Guard de doble aprobación (change `ci-narrow-integration-gaps`, tarea 3.3):
+    // con el lock `FOR UPDATE` las dos peticiones concurrentes se serializan;
+    // la segunda ve la vacación ya APPROVED y debe fallar en vez de re-aplicar
+    // la transición.
+    assertNotAlreadyApproved(current.status, data.status);
 
     // Solo se toca el saldo cuando cambian el estado, el empleado o las fechas;
     // un PATCH que solo actualiza comments/reason no debe bloquear ni reescribir el saldo.
