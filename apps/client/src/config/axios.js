@@ -1,9 +1,20 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
 
-import { refreshTokenFecth } from '@/redux/authSlice';
+// NOTE: `store` and `refreshTokenFecth` are intentionally NOT imported at
+// module top-level. Importing them here created a circular dependency with
+// `../redux/store` (which imports every `*API.js`, all of which import this
+// module) and with `@/redux/authSlice` (which imports `@/api/authAPI`, which
+// imports `axiosPublic` from this module). The result was a TDZ error:
+// `Cannot access 'axiosPrivateBaseQuery' before initialization`.
+//
+// `store` is injected after creation via `injectStore()` and
+// `refreshTokenFecth` is loaded lazily inside the response interceptor.
+let storeRef = null;
 
-import { store } from '../redux/store';
+export const injectStore = (store) => {
+  storeRef = store;
+};
 
 // Axios instance
 export const axiosPublic = axios.create({
@@ -60,11 +71,15 @@ axiosPrivate.interceptors.response.use(
 
       // Intenta obtener un nuevo `accessToken` usando el `refreshToken` almacenado en la cookie
       try {
-        await store.dispatch(refreshTokenFecth()); // Refresco la cookie en el servidor
+        // Lazy import breaks the circular dependency with authSlice/store.
+        const { refreshTokenFecth } = await import('@/redux/authSlice');
+        if (storeRef) {
+          await storeRef.dispatch(refreshTokenFecth()); // Refresco la cookie en el servidor
+        }
 
         // Reintenta la solicitud original, agregando el nuevo `accessToken` al header
         originalRequest.headers['Authorization'] =
-          `Bearer ${store?.getState()?.auth?.user?.data.accessToken}`;
+          `Bearer ${storeRef?.getState()?.auth?.user?.data.accessToken}`;
         return axios(originalRequest); // Vuelve a hacer la solicitud original con el nuevo token
       } catch (refreshError) {
         // Si la renovación falla, rechaza la promesa y maneja el error

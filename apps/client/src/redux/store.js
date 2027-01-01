@@ -3,6 +3,7 @@ import { configureStore, combineReducers } from '@reduxjs/toolkit';
 import storageSession from 'redux-persist/lib/storage/session';
 import { persistStore, persistReducer } from 'redux-persist';
 
+import { injectStore } from '@/config/axios';
 import notesApi from '@/api/notesAPI';
 import eventsApi from '@/api/eventsAPI';
 import homeApi from '@/modules/home/api/homeAPI';
@@ -116,6 +117,7 @@ const store = configureStore({
 // store.subscribe(() => {
 //   console.log('Estado persistido:', store.getState());
 // });
+injectStore(store);
 const persistor = persistStore(store);
 
 export { store, persistor };
