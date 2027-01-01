@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2027-01-01
+goal: "Close all10 coverage merge gate gaps (F1-F10) identified by
+  state-of-the-art research: blob path fix, JUnit merge, per-shard artifacts,
+  integration/E2E/narrow coverage gates, timing metrics, retry fallback,
+  mutation merge, flaky aggregation"

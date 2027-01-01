@@ -8,7 +8,7 @@ Reconcile the spec `ci-test-sharding` (requires fixed-name bridge job `test-unit
 
 ### Requirement: Bridge job spec SHALL match implementation
 
-Either the spec requirement SHALL be renamed to reflect the folded merge, or a separate bridge job SHALL be added.
+The spec requirement SHALL be renamed to reflect that the merge is folded into `client-coverage`. No separate bridge job SHALL be added.
 
 #### Scenario: Spec and impl aligned
 

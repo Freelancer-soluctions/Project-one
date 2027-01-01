@@ -233,3 +233,6 @@ como controlar lo que hace el agente suele eliminar o alterar cosas que no se le
 
 -Solucionar todos los errores que tenga skip disabled de reglas, de eslint y otras herramientas al llegar a quality
 - automatizar la creacion de la db de test y ver en que momentos se usa ante la de dev
+
+ci-test-sharding-gaps 
+coverage-merge-gate-sota
