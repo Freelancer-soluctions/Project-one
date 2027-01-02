@@ -5,7 +5,6 @@ import Joi from 'joi';
  */
 export const UpdateAttendeeStatusSchema = Joi.object({
   status: Joi.string().valid('CONFIRMED', 'WAITLIST', 'CANCELLED').required(),
-  reason: Joi.string().max(500).allow(''),
 });
 
 /**

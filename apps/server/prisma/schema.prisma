@@ -338,7 +338,7 @@ model registration_log {
   // Restrict: la auditoría no debe perderse al borrar un attendee.
   attendee attendees @relation("attendeeLogs", fields: [attendeeId], references: [id], onDelete: Restrict)
   event    events    @relation("eventRegistrationLogs", fields: [eventId], references: [id])
-  user     users?    @relation("userRegistrationLogChanged", fields: [changedBy], references: [id])
+  user     users?    @relation("userRegistrationLogChanged", fields: [changedBy], references: [id], onDelete: SetNull)
 
   @@index([eventId, createdOn])
   @@index([attendeeId])

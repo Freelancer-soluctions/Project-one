@@ -305,14 +305,14 @@ describe('Events Soft Delete – Integration', () => {
     expect(res.body.message).toBe('Item updated successfully');
   });
 
-  // 9.19 PATCH with deletedAt: null on active event is a no-op
-  it('PATCH /events/:id with deletedAt: null on active event is a no-op', async () => {
+  // 9.19 PATCH with deletedAt: null on an already-active event is rejected (404)
+  it('PATCH /events/:id with deletedAt: null on active event returns 404', async () => {
     const res = await request(app)
       .patch('/api/v1/events/1')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ deletedAt: null });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(404);
   });
 
   // 9.20 Combined restore + field update

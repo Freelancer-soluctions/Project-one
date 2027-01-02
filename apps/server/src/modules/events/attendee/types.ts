@@ -56,7 +56,6 @@ export interface CreateAttendeeInput {
 /** Body de `PATCH /events/:eventId/attendees/:attendeeId` (cambio de estado admin). */
 export interface UpdateAttendeeStatusInput {
   status: AttendeeStatus;
-  reason?: string;
 }
 
 /** Entrada de `registration_log` (auditoría de cada transición). */

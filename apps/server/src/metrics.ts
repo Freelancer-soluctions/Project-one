@@ -24,6 +24,40 @@ export const sseConnectionsTotal = new client.Counter({
   help: 'Total de conexiones SSE establecidas',
 });
 
+// Counter: conexiones SSE abiertas (alias delta spec)
+export const sseConnectionsOpenedTotal = new client.Counter({
+  name: 'sse_connections_opened_total',
+  help: 'Total de conexiones SSE abiertas exitosamente',
+});
+
+// Counter: conexiones SSE cerradas por motivo
+export const sseConnectionsClosedTotal = new client.Counter({
+  name: 'sse_connections_closed_total',
+  help: 'Total de conexiones SSE cerradas',
+  labelNames: ['close_reason'],
+});
+
+// Gauge: conexiones SSE activas por usuario
+export const sseConnectionsPerUser = new client.Gauge({
+  name: 'sse_connections_per_user',
+  help: 'Conexiones SSE activas por usuario',
+  labelNames: ['userId'],
+});
+
+// Counter: mensajes Redis publicados
+export const sseRedisPublishedTotal = new client.Counter({
+  name: 'sse_redis_published_total',
+  help: 'Total de mensajes publicados a Redis Pub/Sub',
+  labelNames: ['event_type'],
+});
+
+// Counter: mensajes Redis recibidos
+export const sseRedisReceivedTotal = new client.Counter({
+  name: 'sse_redis_received_total',
+  help: 'Total de mensajes recibidos de Redis Pub/Sub',
+  labelNames: ['event_type'],
+});
+
 // Counter: total de eventos SSE entregados
 export const sseEventsDeliveredTotal = new client.Counter({
   name: 'sse_events_delivered_total',

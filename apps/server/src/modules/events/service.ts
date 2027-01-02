@@ -487,7 +487,10 @@ const restoreEventOnPatch = async (
 ): Promise<EventResponse | null> => {
   const restoredEvent = await eventDao.restoreEventById(rowId, userId);
   if (!restoredEvent) return null;
-  if (Object.keys(dataToSave).length <= 1) {
+  const hasExtraFields = Object.keys(dataToSave).some(
+    (key) => key !== 'updatedOn' && key !== 'updatedBy'
+  );
+  if (!hasExtraFields) {
     return formatEventResponse(restoredEvent);
   }
   const updatedEvent = await eventDao.updateEventById(updateData, foreignKeys, {

@@ -87,14 +87,15 @@ describe('AttendButton – RSVP actions (UI)', () => {
   it('shows the backend error and does not notify parent on failure', async () => {
     const user = userEvent.setup();
     registerMock.mockReturnValue({
-      unwrap: () => Promise.reject({ data: { message: 'Event at capacity' } }),
+      unwrap: () =>
+        Promise.reject({ data: { message: 'Event is at capacity' } }),
     });
     const { onStatusChange } = renderButton({ eventId: 15, userStatus: null });
 
     await user.click(screen.getByRole('button', { name: /register/i }));
 
     await waitFor(() =>
-      expect(screen.getByText('Event at capacity')).toBeInTheDocument()
+      expect(screen.getByText('Event is at capacity')).toBeInTheDocument()
     );
     expect(onStatusChange).not.toHaveBeenCalled();
   });

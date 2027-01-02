@@ -85,6 +85,14 @@ export const register = async (
       if (!freshEvent || freshEvent.deletedAt) {
         throw createError(404, 'Event not found');
       }
+      const freshStartInstant = buildEventStartInstant(
+        freshEvent.eventDate,
+        freshEvent.startTime,
+        getBusinessTimeZone()
+      );
+      if (freshStartInstant < new Date()) {
+        throw createError(400, 'Cannot register for past events');
+      }
 
       const freshExisting = await attendeeDao.findAttendeeByUserAndEvent(
         eventId,

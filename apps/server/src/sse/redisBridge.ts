@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
 import type { SseManager } from './SseManager.js';
-import { sseDeliveryErrorsTotal } from '../metrics.js';
+import {
+  sseDeliveryErrorsTotal,
+  sseRedisPublishedTotal,
+  sseRedisReceivedTotal,
+} from '../metrics.js';
 
 export type SseTarget =
   | { type: 'user'; userId: number }
@@ -70,6 +74,7 @@ export class SseRedisBridge {
       data,
       origin: this.instanceId,
     };
+    sseRedisPublishedTotal.inc({ event_type: event });
     this.pubClient
       .publish(`sse:${event}`, JSON.stringify(message))
       .catch(() => {
@@ -89,6 +94,7 @@ export class SseRedisBridge {
     // Self-echo: the publishing instance already delivered locally, so skip
     // its own Redis copy (otherwise every notification is delivered twice).
     if (parsed.origin && parsed.origin === this.instanceId) return;
+    sseRedisReceivedTotal.inc({ event_type: parsed.event });
     if (parsed.target.type === 'user') {
       this.manager.sendToUser(parsed.target.userId, parsed.event, parsed.data);
     } else if (parsed.target.type === 'channel') {

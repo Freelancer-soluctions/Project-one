@@ -377,18 +377,8 @@ export const softDeleteEventById = async (
   id: number,
   userId: number
 ): Promise<SoftDeleteEventResult> => {
-  const event = await prisma.events.findUnique({ where: { id } });
-
-  if (!event) {
-    return { status: 'not-found' };
-  }
-
-  if (event.deletedAt !== null) {
-    return { status: 'already-deleted' };
-  }
-
-  const updatedEvent = await prisma.events.update({
-    where: { id },
+  const updated = await prisma.events.updateMany({
+    where: { id, deletedAt: null },
     data: {
       deletedAt: new Date(),
       deletedBy: userId,
@@ -396,6 +386,19 @@ export const softDeleteEventById = async (
       updatedBy: userId,
     },
   });
+
+  if (updated.count === 0) {
+    const existing = await prisma.events.findUnique({ where: { id } });
+    if (!existing) {
+      return { status: 'not-found' };
+    }
+    return { status: 'already-deleted' };
+  }
+
+  const updatedEvent = await prisma.events.findUnique({ where: { id } });
+  if (!updatedEvent) {
+    return { status: 'not-found' };
+  }
 
   return { status: 'deleted', event: updatedEvent };
 };

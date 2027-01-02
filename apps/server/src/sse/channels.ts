@@ -8,7 +8,7 @@
  */
 
 const USER_CHANNEL_RE = /^user:(\d+)$/;
-const EVENT_CHANNEL_RE = /^event:(\d+)$/;
+const EVENT_CHANNEL_RE = /^event:([a-zA-Z0-9_-]+)$/;
 
 export const validateChannelName = (channel: string): boolean =>
   USER_CHANNEL_RE.test(channel) ||

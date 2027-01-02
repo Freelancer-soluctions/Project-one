@@ -4,14 +4,14 @@
 
 - [ ] 1.1 Verificar en CI logs si "vitest blob reports missing" aparece en client coverage merge gate
 - [ ] 1.2 Si roto: corregir client blob path para que coincida con Vitest 5 defaults (`.vitest/blob/`) o usar path explícito (`.vitest-reports/blob.json` como server)
-- [ ] 1.3 Mirror server pattern: agregar `--outputFile.blob=.vitest-reports/blob.json` a `test:coverage:ci` y `test:changed:ci` en apps/client/package.json
+- [x] 1.3 Mirror server pattern: agregar `--outputFile.blob=.vitest-reports/blob.json` a `test:coverage:ci` y `test:changed:ci` en apps/client/package.json
 - [ ] 1.4 Verificar que ci.yml validates/uploads/merges from the same directory
 
 ## 2. Bridge job reconciliation (F8)
 
 - [ ] 2.1 Decidir: rename spec requirement (merge folded into client-coverage) o add separate bridge job
 - [ ] 2.2 Si add job: crear `test-unit-client-merge` que descarga artifacts, merge JUnit, publica one check
-- [ ] 2.3 Actualizar spec `ci-test-sharding` para reflejar la decisión
+- [x] 2.3 Actualizar spec `ci-test-sharding` para reflejar la decisión
 - [ ] 2.4 Verificar que coverage merge gate sigue funcionando
 
 ## 3. Per-shard artifact naming (F4)
@@ -25,7 +25,7 @@
 ## 4. Duration-based balancing (F2)
 
 - [ ] 4.1 Evaluar `vitest-shard-balancer` (DurationSequencer LPT bin-packing + TimingsReporter)
-- [ ] 4.2 Documentar decisión: adoptar vitest-shard-balancer o esperar Vitest#9184
+- [x] 4.2 Documentar decisión: adoptar vitest-shard-balancer o esperar Vitest#9184
 - [ ] 4.3 Si adoptar: renegotiate `sequence.sequencer` ownership boundary
 - [ ] 4.4 Si adoptar: feed tia-history.json per-file durations as timing source
 
@@ -47,7 +47,7 @@
 
 - [ ] 7.1 Post-merge: assert numTotalTests in merged JSON ≈ sum of shard JSONs
 - [ ] 7.2 O count test files in merged blob vs `vitest list --filesOnly`
-- [ ] 7.3 Implementar incondicionalmente (spec ci-test-sharding requiere union completeness como invariante)
+- [x] 7.3 Implementar incondicionalmente (spec ci-test-sharding requiere union completeness como invariante)
 - [ ] 7.4 Verificar que completeness check falla si falta un test file
 
 ## 8. Balance observability (F7)
