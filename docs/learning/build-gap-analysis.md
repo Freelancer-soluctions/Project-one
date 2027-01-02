@@ -55,7 +55,7 @@
 
 ### Prioridad 2 — Medio (próximo sprint)
 
-#### G2+G3: `postbuild-tests-complete` y `postbuild-analysis-complete` no evalúan skipped
+#### G2+G3: `postbuild-tests-complete` y `postbuild-quality-complete` no evalúan skipped
 
 - **Utilidad**: Garantiza que un job saltado sin autorización no pase como verde.
   Hoy solo verifican `failure` y `cancelled`; un `skipped` no autorizado pasaría.

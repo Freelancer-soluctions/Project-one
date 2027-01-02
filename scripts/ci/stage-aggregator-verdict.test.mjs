@@ -336,7 +336,7 @@ describe('stage-aggregator-verdict (postbuild-tests)', () => {
   });
 });
 
-describe('stage-aggregator-verdict (postbuild-analysis)', () => {
+describe('stage-aggregator-verdict (postbuild-quality)', () => {
   const analysisNeeds = (overrides = {}) => ({
     'repo-discovery': discovery(),
     'build-complete': success,
@@ -348,7 +348,7 @@ describe('stage-aggregator-verdict (postbuild-analysis)', () => {
   it('accepts sonar skips while the SONAR_ENABLED flip is off', () => {
     expect(
       evaluateStageAggregator({
-        mode: 'postbuild-analysis',
+        mode: 'postbuild-quality',
         needs: analysisNeeds(),
       })
     ).toEqual([]);
@@ -357,7 +357,7 @@ describe('stage-aggregator-verdict (postbuild-analysis)', () => {
   it('accepts sonar skips on fork PRs', () => {
     expect(
       evaluateStageAggregator({
-        mode: 'postbuild-analysis',
+        mode: 'postbuild-quality',
         needs: analysisNeeds({
           'repo-discovery': discovery({ client: 'true', server: 'true' }),
         }),
@@ -370,7 +370,7 @@ describe('stage-aggregator-verdict (postbuild-analysis)', () => {
   it('accepts a sonar skip when its area did not change', () => {
     expect(
       evaluateStageAggregator({
-        mode: 'postbuild-analysis',
+        mode: 'postbuild-quality',
         needs: analysisNeeds({
           'repo-discovery': discovery({ client: 'true' }),
           'client-sonarqube': success,
@@ -383,7 +383,7 @@ describe('stage-aggregator-verdict (postbuild-analysis)', () => {
   it('rejects a sonar skip when enabled and its area changed', () => {
     expect(
       evaluateStageAggregator({
-        mode: 'postbuild-analysis',
+        mode: 'postbuild-quality',
         needs: analysisNeeds({
           'repo-discovery': discovery({ server: 'true' }),
           'server-sonarqube': skipped,
@@ -395,7 +395,7 @@ describe('stage-aggregator-verdict (postbuild-analysis)', () => {
 
   it('rejects a skipped build-complete', () => {
     const problematic = evaluateStageAggregator({
-      mode: 'postbuild-analysis',
+      mode: 'postbuild-quality',
       needs: analysisNeeds({
         'build-complete': skipped,
       }),
@@ -406,7 +406,7 @@ describe('stage-aggregator-verdict (postbuild-analysis)', () => {
 
   it('rejects an unknown skipped job (fail-closed)', () => {
     const problematic = evaluateStageAggregator({
-      mode: 'postbuild-analysis',
+      mode: 'postbuild-quality',
       needs: {
         'repo-discovery': discovery(),
         'build-complete': success,
@@ -419,7 +419,7 @@ describe('stage-aggregator-verdict (postbuild-analysis)', () => {
 
   it('does not inherit the postbuild-tests authorization for e2e', () => {
     const problematic = evaluateStageAggregator({
-      mode: 'postbuild-analysis',
+      mode: 'postbuild-quality',
       needs: {
         'repo-discovery': discovery(),
         'build-complete': success,
@@ -440,7 +440,7 @@ describe('stage-aggregator-verdict (ci-complete)', () => {
     'prebuild-tests-complete': success,
     'build-complete': success,
     'postbuild-tests-complete': success,
-    'postbuild-analysis-complete': success,
+    'postbuild-quality-complete': success,
     'zombie-workflow-guard': success,
   };
 
@@ -620,7 +620,7 @@ describe('stage-aggregator-verdict (postbuild-security)', () => {
       'server-sonarqube': skipped,
     };
     const fork = runCliResult({
-      mode: 'postbuild-analysis',
+      mode: 'postbuild-quality',
       needs,
       sonarEnabled: 'true',
       forkPr: 'true',
@@ -628,7 +628,7 @@ describe('stage-aggregator-verdict (postbuild-security)', () => {
     expect(fork.status).toBe(0);
 
     const bad = runCliResult({
-      mode: 'postbuild-analysis',
+      mode: 'postbuild-quality',
       needs,
       sonarEnabled: 'true',
       forkPr: 'false',

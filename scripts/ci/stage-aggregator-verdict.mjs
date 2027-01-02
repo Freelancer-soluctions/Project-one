@@ -5,7 +5,7 @@
 // stage/raíz (change `ci-gaps-priority-1-2`, G2+G3; `build-quality-complete`
 // añadido por `ci-artifact-content-validation`)
 // ============================================================================
-// `postbuild-tests-complete`, `postbuild-security-complete`, `postbuild-analysis-complete`, `ci-complete`,
+// `postbuild-tests-complete`, `postbuild-security-complete`, `postbuild-quality-complete`, `ci-complete`,
 // `build-security-complete` y `build-quality-complete` comparten el mismo
 // contrato que `build-complete`:
 // cualquier resultado distinto de `success` falla (`failure`, `cancelled` o
@@ -17,7 +17,7 @@
 //     de `repo-discovery`); `e2e` vive en `if: false` por diseño incremental;
 //   - postbuild-security: los 5 gates de seguridad son path-scoped a `server`/`shared`
 //     (autorizados solo si el área no cambió);
-//   - postbuild-analysis: `client-sonarqube`/`server-sonarqube` son
+//   - postbuild-quality: `client-sonarqube`/`server-sonarqube` son
 //     path-scoped a `client`/`server` y su skip se autoriza además cuando
 //     `SONAR_ENABLED != 'true'` (flip apagado) o el PR viene de un fork;
 //   - ci-complete: TODOS sus `needs` corren cuando él corre, así que ningún
@@ -70,7 +70,7 @@
 // (`scripts/ci/stage-aggregator-verdict.test.mjs`, `npm run test:scripts`).
 //
 // Uso: node scripts/ci/stage-aggregator-verdict.mjs <mode>
-//   mode ∈ postbuild-tests | postbuild-security | postbuild-analysis | ci-complete | build-security |
+//   mode ∈ postbuild-tests | postbuild-security | postbuild-quality | ci-complete | build-security |
 //          build-quality | build-substage | build-complete |
 //          stage5-packaging | stage5-security | artifact | stage6-testing | stage6-security | stage6-governance |
 //          stage7-testing | stage7-acceptance | stage7-security | stage7-quality | stage7-complete |
@@ -96,7 +96,7 @@ import { fileURLToPath } from 'node:url';
 const DISABLED_JOBS = {
   'postbuild-tests': new Set(['e2e']),
   'postbuild-security': new Set(),
-  'postbuild-analysis': new Set(),
+  'postbuild-quality': new Set(),
   'ci-complete': new Set(),
   'build-security': new Set(),
   'build-quality': new Set(),
@@ -446,7 +446,7 @@ const SCOPED_SECURITY_JOBS = new Map([
   ['container-hardening', 'server'],
 ]);
 
-/** Jobs de análisis path-scoped (solo postbuild-analysis). */
+/** Jobs de análisis path-scoped (solo postbuild-quality). */
 const SCOPED_ANALYSIS_JOBS = new Map([
   ['client-sonarqube', 'client'],
   ['server-sonarqube', 'server'],
@@ -496,7 +496,7 @@ const CONDITIONAL_SKIP_FLAGS = {
 const MODE_LABELS = {
   'postbuild-tests': 'POSTBUILD TESTS',
   'postbuild-security': 'POSTBUILD SECURITY',
-  'postbuild-analysis': 'POSTBUILD ANALYSIS',
+  'postbuild-quality': 'POSTBUILD QUALITY',
   'ci-complete': 'CI COMPLETE',
   'build-security': 'BUILD SECURITY',
   'build-quality': 'BUILD QUALITY',
@@ -590,7 +590,7 @@ function isSkipAuthorized(
     return !(inScope(areaChanged) || inScope(areas.shared));
   }
   const analysisScope = SCOPED_ANALYSIS_JOBS.get(job);
-  if (mode === 'postbuild-analysis' && analysisScope) {
+  if (mode === 'postbuild-quality' && analysisScope) {
     // Sin token/host (`SONAR_ENABLED` apagado) o en fork-PR (sin secrets) el
     // skip es el comportamiento esperado, no un gate evadido.
     if (flags.forkPr === 'true') return true;
@@ -609,11 +609,11 @@ function isSkipAuthorized(
  * Evalúa el veredicto de un agregador de stage.
  *
  * @param {object} input
- * @param {'postbuild-tests'|'postbuild-security'|'postbuild-analysis'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-quality'|'stage7-complete'|'stage8-performance'|'stage8-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'|'stage10-deploy-preconditions'|'stage10-deploy-iac'|'stage10-deploy-db'|'stage10-deploy-strategy'|'stage10-deploy-analysis'|'stage10-deploy-cdn'|'stage10-deploy-testing'|'stage10-deploy-governance'} input.mode
+ * @param {'postbuild-tests'|'postbuild-security'|'postbuild-quality'|'ci-complete'|'build-security'|'build-quality'|'build-substage'|'build-complete'|'stage5-packaging'|'stage5-security'|'artifact'|'stage6-testing'|'stage6-security'|'stage6-governance'|'stage7-testing'|'stage7-acceptance'|'stage7-security'|'stage7-quality'|'stage7-complete'|'stage8-performance'|'stage8-complete'|'stage9-testing'|'stage9-performance'|'stage9-governance'|'stage9-security'|'stage9-complete'|'stage10-deploy-preconditions'|'stage10-deploy-iac'|'stage10-deploy-db'|'stage10-deploy-strategy'|'stage10-deploy-analysis'|'stage10-deploy-cdn'|'stage10-deploy-testing'|'stage10-deploy-governance'} input.mode
  * @param {Record<string, {result?: string}>} input.needs
  * @param {string} [input.event] `github.event_name` (solo build-security)
- * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-analysis)
- * @param {string} [input.forkPr] `pull_request.head.repo.fork` (postbuild-analysis)
+ * @param {string} [input.sonarEnabled] `vars.SONAR_ENABLED` (postbuild-quality)
+ * @param {string} [input.forkPr] `pull_request.head.repo.fork` (postbuild-quality)
  * @param {string} [input.prodHpaEnabled] `vars.PROD_HPA_ENABLED` (stage8-performance)
  * @param {string} [input.frontendEnabled] `vars.FRONTEND_ENABLED` (stage8-performance)
  * @param {string} [input.rateLimitActive] `vars.RATE_LIMIT_LOAD_ACTIVE` (stage8-performance)
@@ -698,8 +698,8 @@ function main() {
     );
     for (const line of problematic) console.error(`   ${line}`);
     console.error(
-      '   Un skip solo se tolera si el job está desactivado por diseño, si (postbuild-tests/postbuild-security/postbuild-analysis) el área no cambió, ' +
-        'si (postbuild-analysis) el flip Sonar está apagado o el PR viene de un fork, o si (build-security) el evento es pull_request.'
+      '   Un skip solo se tolera si el job está desactivado por diseño, si (postbuild-tests/postbuild-security/postbuild-quality) el área no cambió, ' +
+        'si (postbuild-quality) el flip Sonar está apagado o el PR viene de un fork, o si (build-security) el evento es pull_request.'
     );
     process.exit(1);
   }

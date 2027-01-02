@@ -89,7 +89,7 @@ describe('DAG structural invariants (ci.yml)', () => {
     'build-complete',
     'postbuild-tests-complete',
     'postbuild-security-complete',
-    'postbuild-analysis-complete',
+    'postbuild-quality-complete',
     'ci-complete',
   ];
   it('gate aggregators include both !cancelled() and always() in their if condition', () => {
@@ -198,7 +198,7 @@ describe('DAG structural invariants (ci.yml)', () => {
       'image-secret-scan',
       'container-hardening',
     ],
-    'postbuild-analysis-complete': [
+    'postbuild-quality-complete': [
       'repo-discovery',
       'build-complete',
       'client-sonarqube',
@@ -212,7 +212,7 @@ describe('DAG structural invariants (ci.yml)', () => {
       'build-complete',
       'postbuild-tests-complete',
       'postbuild-security-complete',
-      'postbuild-analysis-complete',
+      'postbuild-quality-complete',
       'zombie-workflow-guard',
       'repo-discovery',
     ],
