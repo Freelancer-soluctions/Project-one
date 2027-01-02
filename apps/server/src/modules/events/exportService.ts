@@ -3,6 +3,7 @@ import { getVtimezoneComponent } from '@touch4it/ical-timezones';
 import * as eventDao from './dao.js';
 import { getBusinessTimeZone } from './businessTimeZone.js';
 import type { Event } from './types.js';
+import ClientError from '../../utils/responses&Errors/errors.js';
 
 export interface ExportEventFilters {
   startDate?: string | Date | undefined;
@@ -16,7 +17,20 @@ export interface ExportIcalResult {
 }
 
 const CALENDAR_NAME = 'Project One Events';
+
+/**
+ * Neutralizes CRLF injection in iCal text fields.
+ */
+const sanitizeIcalText = (
+  value: string | null | undefined
+): string | null | undefined => {
+  if (value == null) return value;
+  const idx = value.search(/\r|\n/);
+  const base = idx === -1 ? value : value.slice(0, idx);
+  return String(base).replace(/\r|\n/g, '');
+};
 const MAX_EXPORT_EVENTS = 1000;
+const MAX_EXPORT_RANGE_DAYS = 365;
 
 /**
  * Normalizes an inclusive `endDate` filter to the end of that UTC day so
@@ -25,7 +39,9 @@ const MAX_EXPORT_EVENTS = 1000;
  */
 const normalizeEndDate = (value: string | Date): Date => {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return date;
+  if (Number.isNaN(date.getTime())) {
+    throw new ClientError('Invalid endDate', 400);
+  }
   return new Date(
     Date.UTC(
       date.getUTCFullYear(),
@@ -35,6 +51,24 @@ const normalizeEndDate = (value: string | Date): Date => {
       59,
       59,
       999
+    )
+  );
+};
+
+const normalizeStartDate = (value: string | Date): Date => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new ClientError('Invalid startDate', 400);
+  }
+  return new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+      0,
+      0,
+      0,
+      0
     )
   );
 };
@@ -85,6 +119,7 @@ const composeWallClockDate = (
 export const generateIcalCalendar = (
   events: IcalEventShape[],
   timeZone: string = getBusinessTimeZone()
+  // eslint-disable-next-line complexity -- iCal export aggregates conditional field mapping; refactor tracked separately
 ): string => {
   const calendar = ical({
     name: CALENDAR_NAME,
@@ -111,8 +146,10 @@ export const generateIcalCalendar = (
       ? composeWallClockDate(event.eventDate, event.endTime, !useZone)
       : new Date(start.getTime() + 60 * 60 * 1000);
     const location =
-      event.location ??
-      (event.modality === 'ONLINE' ? event.meetingUrl : null) ??
+      sanitizeIcalText(event.location) ??
+      (event.modality === 'ONLINE'
+        ? sanitizeIcalText(event.meetingUrl)
+        : null) ??
       undefined;
 
     calendar.createEvent({
@@ -120,14 +157,14 @@ export const generateIcalCalendar = (
       start,
       end,
       ...(useZone ? { timezone: timeZone } : {}),
-      summary: event.title,
-      description: event.description ?? '',
+      summary: sanitizeIcalText(event.title) ?? '',
+      description: sanitizeIcalText(event.description ?? '') ?? '',
       ...(location ? { location } : {}),
       url: `/events/${event.id}`,
       ...(event.speaker
         ? {
             organizer: {
-              name: event.speaker,
+              name: sanitizeIcalText(event.speaker) ?? event.speaker,
               email: 'no-reply@project-one.local',
             },
           }
@@ -168,12 +205,35 @@ export const exportEventsIcal = async (
   filters: ExportEventFilters = {},
   timeZone: string = getBusinessTimeZone()
 ): Promise<ExportIcalResult> => {
+  const startDate = filters.startDate
+    ? normalizeStartDate(filters.startDate)
+    : undefined;
+  const endDate = filters.endDate
+    ? normalizeEndDate(filters.endDate)
+    : undefined;
+
+  if (startDate && endDate) {
+    const spanMs = endDate.getTime() - startDate.getTime();
+    const spanDays = Math.ceil(spanMs / (24 * 60 * 60 * 1000));
+    if (spanDays > MAX_EXPORT_RANGE_DAYS) {
+      throw new ClientError(
+        `Date range exceeds ${MAX_EXPORT_RANGE_DAYS} days`,
+        400
+      );
+    }
+  }
+
   const events = await eventDao.getEventsForExport({
-    startDate: filters.startDate ? new Date(filters.startDate) : undefined,
-    endDate: filters.endDate ? normalizeEndDate(filters.endDate) : undefined,
+    startDate,
+    endDate,
     eventType: filters.eventType,
     take: MAX_EXPORT_EVENTS,
   });
+  if (events.length >= MAX_EXPORT_EVENTS) {
+    console.warn(
+      `[ical-export] Export reached the ${MAX_EXPORT_EVENTS}-event cap; results may be truncated.`
+    );
+  }
   return {
     filename: 'events.ics',
     content: generateIcalCalendar(events, timeZone),
