@@ -9,6 +9,22 @@ echo "🔍 Running pre-commit checks..."
 echo "🔧 Running lint-staged..."
 NODE_OPTIONS="--max-old-space-size=4096" npm exec lint-staged -- --concurrent=false || { echo "❌ lint-staged failed"; exit 1; }
 
+# 1b. Lockfile sync (shift-left): catch manifest/lockfile drift at commit time.
+# CI es fail-closed en `npm ci` (setup-monorepo) — este gate replica ese check
+# antes de que el drift llegue al PR (causa raíz PR #244: minimatch 11.0.31 vs .33).
+echo "📦 Lockfile sync (npm ci --dry-run)..."
+if git diff --cached --name-only | grep -Eq '(^|/)package(-lock)?\.json$'; then
+  if ! npm ci --dry-run --ignore-scripts --no-audit --no-fund; then
+    echo "❌ package.json y package-lock.json están desincronizados."
+    echo "   Fix: npm install   (y haz stage de package-lock.json en el mismo commit)"
+    echo "   Escape documentado: git commit --no-verify"
+    exit 1
+  fi
+  echo "✅ Lockfile in sync."
+else
+  echo "⏭️  Sin cambios de manifest en el stage — skip."
+fi
+
 # Herramientas vía Mise (change ci-mise-toolchain-parity, tarea 3.1): `mise which`
 # indica si la herramienta pineada está instalada; si no, fail-open local con aviso.
 mise_has() { command -v mise >/dev/null 2>&1 && mise which "$1" >/dev/null 2>&1; }

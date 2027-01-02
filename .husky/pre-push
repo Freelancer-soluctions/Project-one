@@ -13,6 +13,18 @@ if ! git rev-parse --verify origin/main > /dev/null 2>&1; then
   exit 1
 fi
 
+# --- Lockfile sync gate (shift-left, bloqueante; paridad con `npm ci` de CI) ---
+# Validación nativa de npm: mismo semántica que el `npm ci` de setup-monorepo,
+# sin tocar node_modules (--dry-run) ni ejecutar lifecycle scripts (--ignore-scripts).
+# Desync falla rápido (3-4 s); in-sync ~10 s. Escape: git push --no-verify
+echo "📦 Lockfile sync (npm ci --dry-run)..."
+if ! npm ci --dry-run --ignore-scripts --no-audit --no-fund; then
+  echo "❌ package.json and package-lock.json disagree — CI's `npm ci` will fail (PR #244 mode)."
+  echo "   Fix: npm install   (commit package.json + package-lock.json together)"
+  exit 1
+fi
+echo "✅ Lockfile in sync."
+
 # --- Commit signature gate (L2) ---------------------------------------------
 # Classifies every pushed commit with %G? against the versioned trust store
 # (`allowed_signers` at the worktree root). Unsigned (N) or corrupted (B)
