@@ -3,6 +3,9 @@ import { getSseConfig, type SseConfig } from './config.js';
 import {
   sseActiveConnections,
   sseConnectionsTotal,
+  sseConnectionsOpenedTotal,
+  sseConnectionsClosedTotal,
+  sseConnectionsPerUser,
   sseEventsDeliveredTotal,
   sseDeliveryErrorsTotal,
   sseReconnectionsTotal,
@@ -134,11 +137,13 @@ export class SseManager {
     this.connections.add(connection);
     sseActiveConnections.inc();
     sseConnectionsTotal.inc();
+    sseConnectionsOpenedTotal.inc();
+    sseConnectionsPerUser.inc({ userId: String(userId) });
 
     res.on('close', cleanup);
     res.on('error', () => {
       sseDeliveryErrorsTotal.inc({ error_type: 'stream' });
-      cleanup();
+      this.closeConnection(connection, 'error');
     });
 
     // Initial confirmation event. No `id:` field on purpose: if it carried
@@ -173,7 +178,7 @@ export class SseManager {
     this.pushHistory(userId, { id, event, data });
     const targets = this.byUser.get(userId);
     if (!targets) return id;
-    for (const connection of targets) {
+    for (const connection of [...targets]) {
       connection.lastEventId = id;
       this.writeRaw(connection, formatSseFrame({ id, event, data }));
       this.markEvent(connection, event);
@@ -186,7 +191,7 @@ export class SseManager {
     const targets = this.byChannel.get(channel);
     if (!targets) return id;
     const seenUsers = new Set<number>();
-    for (const connection of targets) {
+    for (const connection of [...targets]) {
       if (!seenUsers.has(connection.userId)) {
         seenUsers.add(connection.userId);
         this.pushHistory(connection.userId, { id, event, data });
@@ -201,7 +206,7 @@ export class SseManager {
   broadcast(event: string, data: unknown): number {
     const id = ++this.eventCounter;
     const seenUsers = new Set<number>();
-    for (const connection of this.connections) {
+    for (const connection of [...this.connections]) {
       if (!seenUsers.has(connection.userId)) {
         seenUsers.add(connection.userId);
         this.pushHistory(connection.userId, { id, event, data });
@@ -224,7 +229,7 @@ export class SseManager {
   startKeepAlive(): void {
     if (this.keepAliveTimer) return;
     this.keepAliveTimer = setInterval(() => {
-      for (const connection of this.connections) {
+      for (const connection of [...this.connections]) {
         this.writeRaw(connection, ':keepalive\n\n');
       }
     }, this.config.keepAliveIntervalMs);
@@ -237,7 +242,10 @@ export class SseManager {
     this.keepAliveTimer = null;
   }
 
-  closeConnection(connection: SseConnection): void {
+  closeConnection(
+    connection: SseConnection,
+    reason = 'client_disconnect'
+  ): void {
     if (!connection.connected) return;
     connection.connected = false;
     if (connection.idleTimer) clearTimeout(connection.idleTimer);
@@ -251,6 +259,8 @@ export class SseManager {
       if (channelSet && channelSet.size === 0) this.byChannel.delete(channel);
     }
     sseActiveConnections.dec();
+    sseConnectionsClosedTotal.inc({ close_reason: reason });
+    sseConnectionsPerUser.dec({ userId: String(connection.userId) });
     if (!connection.res.writableEnded) {
       try {
         connection.res.end();
@@ -297,7 +307,7 @@ export class SseManager {
     });
 
     for (const connection of [...this.connections]) {
-      this.closeConnection(connection);
+      this.closeConnection(connection, 'shutdown');
     }
   }
 
@@ -343,7 +353,7 @@ export class SseManager {
         connection,
         formatSseFrame({ event: 'idle_timeout', data: { closed: true } })
       );
-      this.closeConnection(connection);
+      this.closeConnection(connection, 'idle_timeout');
     }, this.config.idleTimeoutMs);
     connection.idleTimer.unref?.();
   }
@@ -352,7 +362,7 @@ export class SseManager {
     if (!connection.connected) return;
     const { res } = connection;
     if (res.writableEnded || res.destroyed) {
-      this.closeConnection(connection);
+      this.closeConnection(connection, 'error');
       return;
     }
     if (connection.backpressured) {
@@ -370,16 +380,26 @@ export class SseManager {
         connection.backpressured = true;
         const onDrain = () => {
           connection.backpressured = false;
-          while (connection.queue.length > 0) {
-            const next = connection.queue.shift()!;
-            if (!connection.res.write(next)) break;
+          try {
+            while (connection.queue.length > 0) {
+              const next = connection.queue.shift()!;
+              const ok = connection.res.write(next);
+              if (!ok) {
+                connection.backpressured = true;
+                connection.res.once('drain', onDrain);
+                return;
+              }
+            }
+          } catch {
+            sseDeliveryErrorsTotal.inc({ error_type: 'write' });
+            this.closeConnection(connection, 'error');
           }
         };
         res.once('drain', onDrain);
       }
     } catch {
       sseDeliveryErrorsTotal.inc({ error_type: 'write' });
-      this.closeConnection(connection);
+      this.closeConnection(connection, 'error');
     }
   }
 
@@ -394,6 +414,6 @@ export class SseManager {
     } catch {
       // ignore
     }
-    this.closeConnection(connection);
+    this.closeConnection(connection, 'error');
   }
 }

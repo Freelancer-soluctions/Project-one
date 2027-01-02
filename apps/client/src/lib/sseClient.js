@@ -173,7 +173,9 @@ class SseClient {
     if (this.currentChannels.length > 0) {
       params.set('channels', this.currentChannels.join(','));
     }
-    return new ES(`${this.baseUrl}/sse/subscribe?${params.toString()}`);
+    return new ES(`${this.baseUrl}/sse/subscribe?${params.toString()}`, {
+      withCredentials: true,
+    });
   };
 
   connect = async () => {
