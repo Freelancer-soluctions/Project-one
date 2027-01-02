@@ -46,10 +46,22 @@ export const selectDueReminders = (
     );
     const msUntilStart = start.getTime() - now.getTime();
     if (msUntilStart <= 0) continue;
-    if (!event.reminder24hSentAt && msUntilStart <= 24 * HOUR_MS) {
+    // Narrow windows (RM-03b): fire each reminder only inside a ±5 min band
+    // around the target lead time, so events starting sooner/later do not
+    // receive out-of-window reminders.
+    const FIVE_MIN_MS = 5 * 60 * 1000;
+    if (
+      !event.reminder24hSentAt &&
+      msUntilStart >= 24 * HOUR_MS - FIVE_MIN_MS &&
+      msUntilStart <= 24 * HOUR_MS + FIVE_MIN_MS
+    ) {
       due.push({ eventId: event.id, type: '24h' });
     }
-    if (!event.reminder1hSentAt && msUntilStart <= HOUR_MS) {
+    if (
+      !event.reminder1hSentAt &&
+      msUntilStart >= -FIVE_MIN_MS &&
+      msUntilStart <= HOUR_MS
+    ) {
       due.push({ eventId: event.id, type: '1h' });
     }
   }

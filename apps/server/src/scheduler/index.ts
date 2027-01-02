@@ -32,6 +32,7 @@ export const findReminderCandidates = async (): Promise<ReminderCandidate[]> =>
     where: {
       deletedAt: null,
       remindersEnabled: true,
+      eventDate: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
       OR: [{ reminder24hSentAt: null }, { reminder1hSentAt: null }],
     },
     select: {
