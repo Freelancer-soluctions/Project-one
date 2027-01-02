@@ -142,7 +142,7 @@ practice (see §9, issue 4).
 | ------------------------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `postbuild-tests-complete` (5776)    | Postbuild Tests Complete    | repo-discovery, **`build-complete`**, test-integration, test-smoke, image-boot-smoke, contract-pact-consumer, contract-pact, a11y-gate, visual-regression, e2e-critical, e2e | `always()` | Strict script `stage-aggregator-verdict.mjs postbuild-tests`; `e2e` (`if:false`) whitelisted in `DISABLED_JOBS`; skips of path-scoped jobs authorized when area out of scope **or when `build`/`build-complete` did not succeed** |
 | `postbuild-security-complete` (5818) | Postbuild Security Complete | repo-discovery, **`build-complete`**, security-functional, schemathesis-blackbox, zap-baseline, image-secret-scan, container-hardening                                       | `always()` | Strict, `postbuild-security` mode (server/shared path scoping)                                                                                                                                                                    |
-| `postbuild-analysis-complete` (5849) | Postbuild Analysis Complete | repo-discovery, **`build-complete`**, client-sonarqube, server-sonarqube                                                                                                     | `always()` | Strict, `postbuild-analysis` mode; skip authorized if `SONAR_ENABLED != true`, fork PR, or area out of scope                                                                                                                      |
+| `postbuild-quality-complete` (5849)  | Postbuild Quality Complete  | repo-discovery, **`build-complete`**, client-sonarqube, server-sonarqube                                                                                                     | `always()` | Strict, `postbuild-quality` mode; skip authorized if `SONAR_ENABLED != true`, fork PR, or area out of scope                                                                                                                       |
 
 ### Root aggregator + guard
 
@@ -232,7 +232,7 @@ Split three ways (see table in §2, Stage 4):
 | `build-complete` **(ci.yml)** — name `Build Complete`                | ci.yml    | repo-discovery, client-build, server-build                                               | strict (path + CI_MINIMAL skip auth)                               |
 | `postbuild-tests-complete`                                           | ci.yml    | build-complete + 9 test members (`e2e` whitelisted as permanently disabled)              | strict script                                                      |
 | `postbuild-security-complete`                                        | ci.yml    | build-complete + 5 security members                                                      | strict script                                                      |
-| `postbuild-analysis-complete`                                        | ci.yml    | build-complete + 2 SonarQube members                                                     | strict script (SONAR/fork/path auth)                               |
+| `postbuild-quality-complete`                                         | ci.yml    | build-complete + 2 SonarQube members                                                     | strict script (SONAR/fork/path auth)                               |
 | `ci-complete`                                                        | ci.yml    | 4 prebuild + `build-complete` + 3 postbuild + `zombie-workflow-guard` + `repo-discovery` | strict script, CI_MINIMAL-gated                                    |
 
 Topology: **aggregator-of-aggregators** in build.yml (3 sub-aggregators → 1 global), and
@@ -311,7 +311,7 @@ repo-discovery  (path filter; all-true on merge_group/workflow_dispatch)
 │
 ├─► postbuild-tests-complete     ◄── build-complete + 9 test members   (always())
 ├─► postbuild-security-complete  ◄── build-complete + 5 security members (always())
-├─► postbuild-analysis-complete  ◄── build-complete + 2 sonar members   (always())
+├─► postbuild-quality-complete  ◄── build-complete + 2 sonar members   (always())
 │
 └─► ci-complete ("CI Complete")  ◄── 4 prebuild aggregators + build-complete +
                                      3 postbuild aggregators + zombie-workflow-guard +

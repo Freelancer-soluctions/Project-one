@@ -195,7 +195,7 @@ jobs:
   # del design: no migrar el runtime aún). `mise doctor` aporta diagnóstico
   # de entorno (shims, trust, backends).
   toolchain-verify:
-    name: 'Governance: Toolchain Verify (Mise)'
+    name: 'Prebuild Governance: Toolchain Verify (Mise)'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -255,7 +255,7 @@ jobs:
   # Required status check in ruleset 21227644 — bound by job NAME 'Verify Commit Signatures';
   # renaming name: silently breaks ruleset binding
   verify-signatures:
-    name: 'Governance: Verify Commit Signatures'
+    name: 'Prebuild Governance: Verify Commit Signatures'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -507,7 +507,7 @@ jobs:
     # Job-level continue-on-error for non-blocking mode
     # (removed — signature verification failures must propagate to ruleset 21227644)
   commit-lint:
-    name: 'Governance: Commit Lint (Conventional Commits)'
+    name: 'Prebuild Governance: Commit Lint (Conventional Commits)'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -552,7 +552,7 @@ jobs:
   # dos emisores producen dos check runs con el mismo contexto y el ruleset
   # resuelve por el más reciente, enmascarando un rojo con un verde.
   dco:
-    name: 'Governance: DCO'
+    name: 'Prebuild Governance: DCO'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -607,7 +607,7 @@ jobs:
   # Rollback de FASE 2: reponer `continue-on-error: true` y quitar `sast` de
   # `prebuild-governance-complete.needs` (2 líneas).
   sast:
-    name: 'Governance: SAST (Semgrep)'
+    name: 'Prebuild Governance: SAST (Semgrep)'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: github.event_name == 'pull_request'
@@ -675,7 +675,7 @@ jobs:
   # Change ci-dag-gaps-implementation (tasks 2.1-2.3): drives test-unit-client/server
   # via strategy.matrix + fromJSON(needs.test-discovery.outputs.matrix).
   test-discovery:
-    name: 'Test Discovery (affected packages/shards)'
+    name: 'Prebuild Tests: Discovery (affected packages/shards)'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1468,7 +1468,7 @@ jobs:
     #   presencia emitiría un `::error::` falso por artifacts legítimamente ausentes.
     #   El carril PR queda cubierto por propagación: `test-unit-client` sólo corre en PRs.
     if: ${{ !cancelled() && needs.test-unit-client.result == 'success' }}
-    name: 'Prebuild Quality: Client Coverage'
+    name: 'Prebuild Tests: Client Coverage'
     needs: [test-unit-client]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1586,7 +1586,7 @@ jobs:
     # `result != 'skipped'`: hereda el skip del upstream sin ejecutar (y sin emitir un
     # `::error::` falso por artifacts ausentes legítimos).
     if: ${{ !cancelled() && needs.test-unit-server.result != 'skipped' }}
-    name: 'Prebuild Quality: Server Coverage'
+    name: 'Prebuild Tests: Server Coverage'
     needs: [test-unit-server]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1760,7 +1760,7 @@ jobs:
   # scan de texto local (sin red ni instalación), como exige el requirement
   # «pure local text scan (no network, no test execution)».
   snapshot-update-gate:
-    name: 'Prebuild: Snapshot Update Gate'
+    name: 'Prebuild Tests: Snapshot Update Gate'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1780,7 +1780,7 @@ jobs:
   # vía `client-lint` (regla en `error`).
   client-snapshot-size:
     if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
-    name: 'Prebuild: Client Snapshot Size'
+    name: 'Prebuild Tests: Client Snapshot Size'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1804,7 +1804,7 @@ jobs:
   # (no crea duplicados) y omite publicar si no hay cambios de snapshots.
   snapshot-pr-diff:
     if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
-    name: 'Prebuild: Snapshot PR Diff'
+    name: 'Prebuild Tests: Snapshot PR Diff'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1839,7 +1839,7 @@ jobs:
   # a PRs de cliente; script puro Node (sin setup-monorepo).
   snapshot-coverage:
     if: needs.repo-discovery.outputs.client == 'true' && github.event_name == 'pull_request'
-    name: 'Prebuild: Snapshot Coverage'
+    name: 'Prebuild Tests: Snapshot Coverage'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1862,7 +1862,7 @@ jobs:
           if-no-files-found: warn
 
   coverage-floor-guard:
-    name: 'Prebuild Quality: Coverage Floor Guard'
+    name: 'Prebuild Tests: Coverage Floor Guard'
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1887,7 +1887,7 @@ jobs:
   # remain advisory under D18 while every PR gets one blocking full-suite
   # verdict from the same guard used by `npm run coverage:check`.
   coverage-full-gate:
-    name: 'Prebuild Quality: Coverage Full Gate'
+    name: 'Prebuild Tests: Coverage Full Gate'
     # La condición original era `pull_request` como ÚNICA cláusula (task 4.2 de
     # `tia-enterprise-gaps`): se reformula para cubrir también la merge queue, de
     # modo que el veredicto de floors exista antes de integrar.
@@ -3747,7 +3747,7 @@ jobs:
   # bloquea el PR. El resumen sobrevive (`if: always()`).
   docs-validation:
     if: github.event_name == 'pull_request'
-    name: 'Quality: Docs Validation'
+    name: 'Prebuild Quality: Docs Validation'
     needs: repo-discovery
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -4868,7 +4868,7 @@ jobs:
   # nada) falla el job; `schemathesis.toml` fija el seed y hace `fail-on` de
   # missing_auth/rate_limited/missing_test_data/validation_mismatch.
   schemathesis-blackbox:
-    name: 'Postbuild Tests: Schemathesis (OpenAPI black-box)'
+    name: 'Postbuild Security: Schemathesis (OpenAPI black-box)'
     needs: [repo-discovery, build]
     if: (needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true') && needs.build.result == 'success'
     runs-on: ubuntu-latest
@@ -5451,7 +5451,7 @@ jobs:
   # autoriza explícitamente. Prerrequisito: SONAR_TOKEN + SONAR_HOST_URL.
   client-sonarqube:
     if: ${{ vars.SONAR_ENABLED == 'true' && !github.event.pull_request.head.repo.fork && (needs.repo-discovery.outputs.client == 'true' || needs.repo-discovery.outputs.shared == 'true') }}
-    name: 'Quality: Client SonarQube'
+    name: 'Postbuild Quality: Client SonarQube'
     needs: [repo-discovery, client-build, test-unit-client, client-coverage]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -5527,7 +5527,7 @@ jobs:
   # integración existe. Mismo flip `vars.SONAR_ENABLED` y guard de fork-PR.
   server-sonarqube:
     if: ${{ vars.SONAR_ENABLED == 'true' && !github.event.pull_request.head.repo.fork && (needs.repo-discovery.outputs.server == 'true' || needs.repo-discovery.outputs.shared == 'true') }}
-    name: 'Quality: Server SonarQube'
+    name: 'Postbuild Quality: Server SonarQube'
     needs:
       [
         repo-discovery,
@@ -5964,7 +5964,7 @@ jobs:
   # luego blocking. Corre en PRs y dispatch manual; no es dependencia de ningún
   # agregador para no bloquear el merge en la fase de calibración.
   benchmark-regression:
-    name: 'Tests: Benchmarks (advisory)'
+    name: 'Prebuild Tests: Benchmarks (advisory)'
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -5985,7 +5985,7 @@ jobs:
   # solo `*.browser.test.{js,jsx}` corren en Chromium real; advisory
   # (`continue-on-error: true`) hasta calibración.
   browser-mode-tests:
-    name: 'Tests: Browser Mode (advisory)'
+    name: 'Prebuild Tests: Browser Mode (advisory)'
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -6200,10 +6200,10 @@ jobs:
   # client/server y su skip se autoriza solo si el área no cambió, si
   # `SONAR_ENABLED != 'true'` (flip aún apagado) o si el PR viene de un fork
   # (sin secrets). DepCheck se eliminó: Stage 2 lo cubre con knip.
-  postbuild-analysis-complete:
+  postbuild-quality-complete:
     # Clasificación: gate — debe morir con el run (cancel-semantics, D1).
     if: ${{ !cancelled() && always() }}
-    name: Postbuild Analysis Complete
+    name: Postbuild Quality Complete
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
@@ -6225,7 +6225,7 @@ jobs:
           SONAR_ENABLED: ${{ vars.SONAR_ENABLED }}
           FORK_PR: ${{ github.event.pull_request.head.repo.fork }}
         # Veredicto versionado, cubierto por `npm run test:scripts`.
-        run: node scripts/ci/stage-aggregator-verdict.mjs postbuild-analysis
+        run: node scripts/ci/stage-aggregator-verdict.mjs postbuild-quality
 
   # ═══════════════════════════════════════════════════════════════
   # AGGREGATOR — CI Complete — Root verdict over every stage
@@ -6235,7 +6235,7 @@ jobs:
   # (`Prebuild Governance Complete`, `Prebuild Quality Complete`,
   # `Prebuild Security Complete`, `Prebuild Tests Complete`, `Build Complete`,
   # `Postbuild Tests Complete`, `Postbuild Security Complete`,
-  # `Postbuild Analysis Complete`, `zombie-workflow-guard`, `repo-discovery`).
+  # `Postbuild Quality Complete`, `zombie-workflow-guard`, `repo-discovery`).
   # Si cualquiera falla,
   # `CI Complete` falla → merge bloqueado.
   # `Governance: PR Body Lint` (pr-metadata.yml) se mantiene como required
@@ -6261,7 +6261,7 @@ jobs:
       - build-complete
       - postbuild-tests-complete
       - postbuild-security-complete
-      - postbuild-analysis-complete
+      - postbuild-quality-complete
       - zombie-workflow-guard
       - repo-discovery
     permissions:

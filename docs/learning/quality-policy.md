@@ -250,7 +250,7 @@ activación es gradual con dos variables: `vars.SONAR_ENABLED == 'true'` enciend
 scan (primer ciclo informativo) y `vars.SONAR_QUALITY_GATE_WAIT == 'true'` activa
 `sonar.qualitygate.wait` (timeout 300 s) para hacerlo blocking. Mientras estén
 apagadas (o en un PR de fork, sin secrets) el skip lo autoriza el veredicto
-`postbuild-analysis`. Siguen siendo prerrequisitos `SONAR_TOKEN` y `SONAR_HOST_URL`.
+`postbuild-quality`. Siguen siendo prerrequisitos `SONAR_TOKEN` y `SONAR_HOST_URL`.
 
 **Justificación (D2, mitad 1 — valor):** las capas blocking actuales ya cubren el
 merge gate: ESLint (lint + complexity + `ban-ts-comment`), Prettier, typecheck,
@@ -286,11 +286,11 @@ github.repository` (patrón de `archive/2026-09-21-ci-quality-dag`). El job no
   `merge_group` (skip autorizado por evento, §1 regla 3). **El required check
   actual del ruleset (verificado por API, ruleset 21227644) son 3 contextos:
   `Governance: PR Body Lint`, `Prebuild Governance Complete` y `Prebuild Security
-Complete` — ni `CI Complete` ni `Postbuild Analysis Complete` están vinculados
+Complete` — ni `CI Complete` ni `Postbuild Quality Complete` están vinculados
   (CONTEXT-CICD.md §3.2). Consecuencia: si se activa Sonar con el wiring actual
-  (jobs → `postbuild-analysis-complete` → `ci-complete`), un Quality Gate en rojo
+  (jobs → `postbuild-quality-complete` → `ci-complete`), un Quality Gate en rojo
   NO bloquearía el merge; para que "required directo" se materialice habría que
-  añadir un contexto nuevo al ruleset (p. ej. `Postbuild Analysis Complete` o un
+  añadir un contexto nuevo al ruleset (p. ej. `Postbuild Quality Complete` o un
   check Sonar dedicado).**
 
 **Quality Gate (si se activa):** "Sonar way" sobre código nuevo — 0 issues nuevos,

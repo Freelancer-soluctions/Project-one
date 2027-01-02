@@ -603,7 +603,7 @@ ci-complete:
     - prebuild-tests-complete
     - build-complete
     - postbuild-tests-complete
-    - postbuild-analysis-complete
+    - postbuild-quality-complete
     - zombie-workflow-guard
   steps:
     - name: Check for failures
@@ -622,7 +622,7 @@ ci-complete:
 Forma actual: `ci-complete.needs` son **9 entradas** — los 4 agregadores por substage
 (`prebuild-governance-complete`, `prebuild-quality-complete`, `prebuild-security-complete`,
 `prebuild-tests-complete`) + los 3 agregadores de stage (`build-complete`, `postbuild-tests-complete`,
-`postbuild-analysis-complete`) + `zombie-workflow-guard` + `repo-discovery`. La lista plana de 32 jobs de la v1 del
+`postbuild-quality-complete`) + `zombie-workflow-guard` + `repo-discovery`. La lista plana de 32 jobs de la v1 del
 change quedó obsoleta al consolidarse los agregadores de substage.
 
 > **Corrección (change `ci-stage-aggregator-topology`):** `verify-signatures` **nunca** estuvo en

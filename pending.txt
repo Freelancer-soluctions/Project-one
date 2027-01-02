@@ -238,7 +238,5 @@ ci-test-sharding-gaps
 coverage-merge-gate-sota
 
 revision
-add-sse-notification-infrastructure
-add-ical-export
-add-event-reminders
+
 server-fix-role-permits-authorization

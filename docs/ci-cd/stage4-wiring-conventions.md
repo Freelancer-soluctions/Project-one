@@ -17,7 +17,7 @@ Cada job nuevo de Stage 4 SHALL entrar en el agregador de su caja:
 | --------------- | ----------------------------- | -------------------- |
 | TESTING         | `postbuild-tests-complete`    | `postbuild-tests`    |
 | SECURITY        | `postbuild-security-complete` | `postbuild-security` |
-| QUALITY         | `postbuild-analysis-complete` | `postbuild-analysis` |
+| QUALITY         | `postbuild-quality-complete`  | `postbuild-quality`  |
 
 Todo job nuevo SHALL además:
 
@@ -33,7 +33,7 @@ Notas de contrato:
   dependencias directas) — no cambiar esa forma.
 - Path-scope hoy: `SCOPED_TESTING_JOBS`, `SCOPED_SECURITY_JOBS` y `SCOPED_ANALYSIS_JOBS` son
   `Map<job, area>` con scope `client|server` (`server` se autoriza si no cambió `server` ni `shared`; `client`
-  si no cambió `client` ni `shared`). En `postbuild-analysis` además se autoriza el skip de Sonar cuando
+  si no cambió `client` ni `shared`). En `postbuild-quality` además se autoriza el skip de Sonar cuando
   `SONAR_ENABLED != 'true'` o el PR viene de un fork. La autorización de skip se prueba por
   `evaluateStageAggregator`, no con `jq` inline.
 - **SEGURIDAD post-build**: `security-functional`, `schemathesis-blackbox`, `zap-baseline`,
@@ -100,7 +100,7 @@ Todo gate de Stage 4 SHALL declarar explícitamente su modo:
 ## 6. Checklist para un job nuevo de Stage 4
 
 - [ ] Está en `needs` del agregador de su caja (`postbuild-tests-complete`, `postbuild-security-complete` o
-      `postbuild-analysis-complete`) o es nocturno y queda fuera a propósito.
+      `postbuild-quality-complete`) o es nocturno y queda fuera a propósito.
 - [ ] Su path-scope está autorizado en `stage-aggregator-verdict.mjs` (modo de su caja) y `npm run test:scripts` pasa.
 - [ ] Consume `transfer-package` (imagen) o `client-dist` (frontend), o declara que es source-level.
 - [ ] Sube evidencia `evidence-<job>-<run_id>` con `if: always()` y retención ≤400 días.

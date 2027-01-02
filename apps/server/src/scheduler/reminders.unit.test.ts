@@ -34,22 +34,23 @@ const eventAt = (offsetMs: number, overrides: Record<string, unknown> = {}) => {
 const NOW = new Date(Date.UTC(2026, 5, 15, 12, 0, 0));
 
 describe('Event reminders – due selection (Unit)', () => {
-  it('returns 24h and 1h reminders when both windows are due', () => {
-    const due = selectDueReminders([eventAt(30 * 60 * 1000)], NOW, 'UTC');
-    expect(due).toEqual([
-      { eventId: 1, type: '24h' },
-      { eventId: 1, type: '1h' },
-    ]);
-  });
-
-  it('returns only 24h between 1h and 24h before start', () => {
-    const due = selectDueReminders([eventAt(5 * HOUR)], NOW, 'UTC');
+  it('returns 24h reminder only inside the 24h band', () => {
+    const due = selectDueReminders([eventAt(24 * HOUR)], NOW, 'UTC');
     expect(due).toEqual([{ eventId: 1, type: '24h' }]);
   });
 
-  it('returns nothing more than 24h before start or after start', () => {
+  it('returns 1h reminder only inside the 1h band', () => {
+    const due = selectDueReminders([eventAt(30 * 60 * 1000)], NOW, 'UTC');
+    expect(due).toEqual([{ eventId: 1, type: '1h' }]);
+  });
+
+  it('returns nothing outside the narrow reminder bands', () => {
     expect(
-      selectDueReminders([eventAt(25 * HOUR), eventAt(-HOUR)], NOW, 'UTC')
+      selectDueReminders(
+        [eventAt(5 * HOUR), eventAt(25 * HOUR), eventAt(-HOUR)],
+        NOW,
+        'UTC'
+      )
     ).toEqual([]);
   });
 

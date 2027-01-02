@@ -346,12 +346,13 @@ const promoteWaitlistToCapacity = async (
   }
 
   const promotedUsers = await prisma.$transaction(run);
+  const event = await eventDao.getEventById(eventId);
   // Notify after commit so a rolled-back promotion never notifies users.
   for (const userId of promotedUsers) {
     bus.emit(BUS_EVENTS.WAITLIST_PROMOTED, {
       userId,
       eventId,
-      eventTitle: '',
+      eventTitle: event?.title ?? '',
       timestamp: new Date().toISOString(),
     });
   }
@@ -411,9 +412,27 @@ const applyCurrentEventValidations = (
 const resetRemindersIfRescheduled = (
   data: UpdateEventInput,
   startTime: string | undefined,
+  currentEvent: Event | null,
   dataToSave: UpdateEventPayload
 ): void => {
-  if (startTime !== undefined || data.eventDate !== undefined) {
+  if (!currentEvent) return;
+  let changed = false;
+  if (
+    startTime !== undefined &&
+    formatTime(currentEvent.startTime) !== startTime
+  ) {
+    changed = true;
+  }
+  if (data.eventDate !== undefined) {
+    const newDate = new Date(data.eventDate as string | Date);
+    if (
+      !Number.isNaN(newDate.getTime()) &&
+      new Date(currentEvent.eventDate).getTime() !== newDate.getTime()
+    ) {
+      changed = true;
+    }
+  }
+  if (changed) {
     dataToSave.reminder24hSentAt = null;
     dataToSave.reminder1hSentAt = null;
   }
@@ -541,17 +560,21 @@ export const updateEventById = async (
   const isRestoreRequest = deletedAt === null;
   const hasTimeUpdate = startTime !== undefined || endTime !== undefined;
   const hasCapacityUpdate = data.capacity !== undefined;
-  resetRemindersIfRescheduled(data, startTime, dataToSave);
-
   // Fetch current event when a field needs validation/derivation against the
   // persisted row: modality rules, partial time cross-validation (6.1) and
-  // capacity checks/promotions (6.2).
+  // capacity checks/promotions (6.2), plus reminder reset comparison.
   let currentEvent: Event | null = null;
-  if (hasModalityFields(data) || hasTimeUpdate || hasCapacityUpdate) {
+  if (
+    hasModalityFields(data) ||
+    hasTimeUpdate ||
+    hasCapacityUpdate ||
+    data.eventDate !== undefined
+  ) {
     currentEvent = await eventDao.getEventById(rowId);
     if (!currentEvent) {
       return null; // Event not found
     }
+    resetRemindersIfRescheduled(data, startTime, currentEvent, dataToSave);
     const validated = applyCurrentEventValidations(
       currentEvent,
       data,
@@ -662,12 +685,20 @@ export const deleteEventById = async (
   const attendeeUserIds = await eventDao.getAttendeeUserIdsForEvent(rowId);
   const timestamp = new Date().toISOString();
   for (const userId of attendeeUserIds) {
-    bus.emit(BUS_EVENTS.EVENT_CANCELLED, {
-      userId,
-      eventId: rowId,
-      eventTitle: result.event?.title ?? '',
-      timestamp,
-    });
+    try {
+      bus.emit(BUS_EVENTS.EVENT_CANCELLED, {
+        userId,
+        eventId: rowId,
+        eventTitle: result.event?.title ?? '',
+        timestamp,
+      });
+    } catch (err) {
+      console.warn(
+        '[events] Failed to emit EVENT_CANCELLED for user',
+        userId,
+        err
+      );
+    }
   }
   return { status: 200, event: result.event };
 };

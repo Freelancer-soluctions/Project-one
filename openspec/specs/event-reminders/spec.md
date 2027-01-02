@@ -1,12 +1,10 @@
-# Event Reminders — Specification
+# event-reminders Specification
 
-## Capability: event-reminders
+## Purpose
 
-Automated 24-hour and 1-hour reminders delivered via SSE notification (notificationBus → busBridge → SseManager) to registered attendees.
+TBD - created by archiving change add-event-reminders. Update Purpose after archive.
 
-## Model: events.reminders (flag-based, no separate table)
-
-## ADDED Requirements
+## Requirements
 
 ### Requirement: RM-01 — Schema: events model columns
 
@@ -97,8 +95,8 @@ AND a named volume persists Redis data
 #### Scenario: RM-05b — BullMQ connection
 
 WHEN BullMQ connects to Redis
-THEN it uses REDIS_HOST and REDIS_PORT from process.env
-AND falls back to localhost:6379
+THEN it uses REDIS_URL from process.env
+AND falls back to redis://localhost:6379
 
 ### Requirement: RM-06 — Dispatch: send-reminder job
 
